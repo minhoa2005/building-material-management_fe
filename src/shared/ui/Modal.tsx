@@ -1,18 +1,38 @@
-import React from 'react';
-import { Modal as AntdModal, type ModalProps } from 'antd';
+import { Modal as AntModal, type ModalProps as AntModalProps } from 'antd';
+import clsx from 'clsx';
+import type { FC } from 'react';
 
-export type { ModalProps };
+/**
+ * Props của component Modal (thừa hưởng từ Ant Design ModalProps).
+ */
+export type ModalProps = AntModalProps;
 
-type CompoundedModal = React.FC<ModalProps> & {
-  info: typeof AntdModal.info;
-  success: typeof AntdModal.success;
-  error: typeof AntdModal.error;
-  warning: typeof AntdModal.warning;
-  confirm: typeof AntdModal.confirm;
-  destroyAll: typeof AntdModal.destroyAll;
+type CompoundedModal = FC<ModalProps> & {
+  useModal: typeof AntModal.useModal;
+  info: typeof AntModal.info;
+  success: typeof AntModal.success;
+  error: typeof AntModal.error;
+  warning: typeof AntModal.warning;
+  confirm: typeof AntModal.confirm;
+  destroyAll: typeof AntModal.destroyAll;
 };
 
+/**
+ * Hộp thoại nổi (Modal):
+ * Dùng cho các popup xác nhận, form thêm mới/sửa dữ liệu dạng modal.
+ * Tích hợp sẵn các phương thức tĩnh: Modal.confirm, Modal.info, Modal.error, Modal.useModal,...
+ */
 export const Modal: CompoundedModal = Object.assign(
-  (props: ModalProps) => <AntdModal {...props} />,
-  AntdModal,
+  (({ className, ...props }: ModalProps) => (
+    <AntModal className={clsx(className)} {...props} />
+  )) as FC<ModalProps>,
+  {
+    useModal: AntModal.useModal,
+    info: AntModal.info,
+    success: AntModal.success,
+    error: AntModal.error,
+    warning: AntModal.warning,
+    confirm: AntModal.confirm,
+    destroyAll: AntModal.destroyAll,
+  },
 );

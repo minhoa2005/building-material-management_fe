@@ -1,29 +1,40 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 
-const getBaseUrl = (): string => {
-  if (
-    typeof window !== 'undefined' &&
-    window.location?.origin &&
-    window.location.origin !== 'null'
-  ) {
-    return `${window.location.origin}/api`;
-  }
-  return '/api';
-};
+import { env } from '@app/env';
+
+import { getAccessToken } from './authToken';
+import { getCsrfTokenFromCookie } from './csrf';
 
 export const baseApi = createApi({
-  reducerPath: 'baseApi',
+  reducerPath: 'api',
   baseQuery: fetchBaseQuery({
-    baseUrl: getBaseUrl(),
+    baseUrl: env.apiUrl,
+    credentials: 'include',
     prepareHeaders: (headers) => {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const token = getAccessToken();
       if (token) {
-        headers.set('authorization', `Bearer ${token}`);
+        headers.set('Authorization', `Bearer ${token}`);
       }
-      headers.set('Content-Type', 'application/json');
+      const csrfToken = getCsrfTokenFromCookie();
+      if (csrfToken) {
+        headers.set('X-CSRF-Token', csrfToken);
+      }
       return headers;
     },
   }),
   tagTypes: ['Orders'],
   endpoints: () => ({}),
 });
+
+/**
+ * The Claim service returns `ApiGetResponse<T>`, which puts the payload under
+ * `result`. Older deployments answer with the bare payload, so accept both —
+ * a2's dashboardService.ts does the same check before reading the data.
+ */
+export function unwrapResult<T>(payload: T | { result: T }): T {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload) && 'result' in payload) {
+    const inner = (payload as { result: T }).result;
+    if (inner !== null && inner !== undefined) return inner;
+  }
+  return payload as T;
+}

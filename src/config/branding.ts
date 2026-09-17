@@ -1,8 +1,11 @@
 export const branding = {
   appName: 'Name',
+  productName: 'Name',
+  headerTitle: 'Name',
   tagline: 'Enterprise Management System',
   version: '1.0.0',
-  copyright: `© ${new Date().getFullYear()} Name. All rights reserved.`,
+  authHeadline: 'Quản lý hồ sơ bồi thường tập trung, minh bạch và hiệu quả',
+  copyrightHolder: 'Name',
 } as const;
 
-export type BrandingConfig = typeof branding;
+export type Branding = typeof branding;

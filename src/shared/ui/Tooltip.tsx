@@ -1,8 +1,15 @@
-import React from 'react';
-import { Tooltip as AntdTooltip, type TooltipProps } from 'antd';
+import { Tooltip as AntTooltip, type TooltipProps as AntTooltipProps } from 'antd';
+import type { FC } from 'react';
 
-export type { TooltipProps };
+/**
+ * Props của component Tooltip (thừa hưởng từ Ant Design TooltipProps).
+ */
+export type TooltipProps = AntTooltipProps;
 
-export const Tooltip: React.FC<TooltipProps> = (props) => {
-  return <AntdTooltip {...props} />;
+/**
+ * Chú thích giải thích nhanh (Tooltip):
+ * Hiển thị một khung chú thích nhỏ giải thích ý nghĩa của nút bấm, nhãn hoặc icon khi hover chuột qua.
+ */
+export const Tooltip: FC<TooltipProps> = (props) => {
+  return <AntTooltip {...props} />;
 };

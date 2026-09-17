@@ -1,11 +1,461 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: #06a897;
+  --color-brand-hover: #17bfad;
+  --color-brand-dark: #0b877a;
+  --color-brand-light: #e8fbf7;
+
+  --color-text-main: #1f2329;
+  --color-text-secondary: #5a6472;
+  --color-text-muted: #8a94a3;
+
+  --color-bg-app: #f4f8f8;
+  --color-bg-card: #ffffff;
+  --color-bg-surface: #e9f1f0;
+  --color-bg-neutral-pill: #f2f5f6;
+  --color-bg-brand-soft: #e8fbf7;
+
+  --color-bg-input-soft: #f9fafb;
+  --color-bg-row-active: #f2fbf9;
+  --color-bg-pill: #f1f5f9;
+
+  --color-text-pill: #64748b;
+  --color-text-pill-active: #0f172a;
+
+  --color-neutral-bg: #f3f4f6;
+  --color-neutral-text: #4b5563;
+  --color-neutral-border: #e5e7eb;
+
+  --color-table-header-bg: #fafafa;
+  --color-table-row-hover: #f2fbf9;
+
+  --color-border-divider: #f0f0f0;
+  --color-border-standard: #d9d9d9;
+  --color-border-brand: #06a897;
+
+  --color-chart-resolved: #06a897;
+  --color-chart-unresolved: #92e8dc;
+  --color-chart-trend: #0b877a;
+  --color-chart-trend-dot: #f4f8f8;
+  --color-chart-grid: #f0f0f0;
+  --color-chart-donut-inspection: #0a4740;
+  --color-chart-donut-claim: #06a897;
+  --color-chart-donut-approval: #55d7c7;
+  --color-chart-donut-accounting: #c4f4ec;
+  --color-chart-gauge-track: #f0f0f0;
+
+  --color-status-danger: #cf1322;
+  --color-status-danger-light: #fff1f0;
+  --color-status-success: #389e0d;
+  --color-status-success-light: #f6ffed;
+  --color-status-warning: #d48806;
+  --color-status-warning-light: #fffbe6;
+  --color-status-info: #096dd9;
+  --color-status-info-light: #e6f7ff;
+}
+
+/* Hide scrollbar visually while maintaining scroll functionality */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
 
 html,
 body,
 #root {
   height: 100%;
+  width: 100%;
   margin: 0;
   padding: 0;
+  overflow: auto;
 }
+
+.floating-input-control {
+  height: 100% !important;
+  max-height: 100% !important;
+}
+
+.floating-input-control .ant-input,
+.floating-input-control .ant-input-affix-wrapper,
+.floating-input-control .ant-input-number,
+.floating-input-control .ant-input-number-affix-wrapper,
+.floating-input-control .ant-picker,
+.floating-input-control .ant-select,
+.floating-input-control .ant-select-selector,
+.floating-input-control .ant-tree-select .ant-select-selector {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  line-height: inherit !important;
+}
+
+.floating-input-control .ant-input-number-input-wrap,
+.floating-input-control .ant-input-number-input {
+  height: 100% !important;
+  max-height: 100% !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: inherit !important;
+}
+
+.floating-input-control .ant-input-number-handler-wrap {
+  display: none !important;
+}
+
+.floating-input-control .ant-input-affix-wrapper:focus,
+.floating-input-control .ant-input-affix-wrapper-focused,
+.floating-input-control .ant-input:focus,
+.floating-input-control .ant-input-number-focused,
+.floating-input-control .ant-picker-focused,
+.floating-input-control .ant-select-focused .ant-select-selector {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.custom-content-full-modal-wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  height: 100% !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  z-index: 1000 !important;
+}
+
+.custom-content-full-modal-wrap .ant-modal,
+.custom-content-full-modal {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.custom-content-full-modal-wrap .ant-modal-content,
+.custom-content-full-modal-wrap .ant-modal-container,
+.custom-content-full-modal .ant-modal-content,
+.custom-content-full-modal .ant-modal-container {
+  position: absolute !important;
+  inset: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  width: 100% !important;
+  border-radius: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.custom-content-full-modal-wrap .ant-modal-header,
+.custom-content-full-modal .ant-modal-header {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 12px 20px !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+  background: #ffffff !important;
+}
+
+.custom-content-full-modal-wrap .ant-modal-body,
+.custom-content-full-modal .ant-modal-body {
+  flex: 1 1 0% !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 14px 20px !important;
+  background: #ffffff !important;
+}
+
+.custom-content-full-modal-wrap .ant-modal-footer,
+.custom-content-full-modal .ant-modal-footer {
+  flex-shrink: 0 !important;
+  margin-top: auto !important;
+  margin-bottom: 0 !important;
+  padding: 12px 20px !important;
+  border-top: 1px solid #f0f0f0 !important;
+  background: #ffffff !important;
+}
+
+/* ============================================================
+   UNIFIED TABLE STYLE
+   Mọi bảng trong app đi qua cùng một base (`DataTable`) và trông giống bảng
+   "Lịch sử tổn thất": header nền xám, viền ô đầy đủ, dòng cao 40px.
+   Màu lấy từ token, không hardcode thêm ở feature.
+   ============================================================ */
+
+/* --- Header: nền xám, chữ đậm màu chữ chính --- */
+.eclaim-data-table .ant-table-thead > tr > th {
+  background-color: var(--color-table-header-bg) !important;
+  color: var(--color-text-main) !important;
+  font-weight: 600 !important;
+  padding: 8px 12px !important;
+  white-space: nowrap !important;
+}
+
+/* AntD vẽ một vạch phân cách giả giữa các ô header; viền thật của `bordered`
+   đã lo việc đó nên tắt đi để không thành hai đường. */
+.eclaim-data-table .ant-table-thead > tr > th:before {
+  display: none !important;
+}
+
+/* --- Measure row của AntD: ẩn hẳn, nếu không nó chiếm một dòng trống --- */
+.eclaim-data-table .ant-table-measure-row,
+.eclaim-data-table .ant-table-tbody > tr.ant-table-measure-row,
+.eclaim-data-table .ant-table-tbody > tr.ant-table-measure-row > td {
+  height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  line-height: 0 !important;
+  font-size: 0 !important;
+  visibility: hidden !important;
+}
+
+/* --- Ô dữ liệu: cao 40px, không xuống dòng --- */
+.eclaim-data-table .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+  /* Padding dọc nhỏ để một nút cao 40px vẫn nằm gọn trong dòng. */
+  padding: 4px 12px !important;
+  height: 40px !important;
+  white-space: nowrap !important;
+}
+
+/* --- Hover: nền teal rất nhạt --- */
+.eclaim-data-table
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row):not(.empty-placeholder-row):hover
+  > td {
+  background-color: var(--color-table-row-hover) !important;
+}
+
+/* --- Dòng đệm (minRows/padEmptyRows): giữ nền trắng, không bắt chuột --- */
+.eclaim-data-table .empty-placeholder-row > td {
+  background-color: var(--color-bg-card) !important;
+  cursor: default !important;
+  white-space: nowrap !important;
+}
+
+/* --- Dòng đang được chọn --- */
+.eclaim-data-table .grid-row-selected > td {
+  background-color: var(--color-brand-light) !important;
+  color: var(--color-brand-dark) !important;
+  font-weight: 600 !important;
+}
+
+.eclaim-data-table .grid-row-selected > td:first-child {
+  border-left: 3px solid var(--color-brand) !important;
+}
+
+/* --- Thanh cuộn: bật lại riêng cho bảng ---
+   App ẩn scrollbar toàn cục (khối `*` ở đầu file), nên bảng tràn ngang không
+   có gì báo cho người dùng biết là còn cột phía sau. Ba phần tử dưới đây là
+   nơi AntD thực sự cuộn: khung ngoài của DataTable, `.ant-table-content`
+   (bảng không đặt `scroll`) và `.ant-table-body` (bảng có `scroll`). */
+.eclaim-data-table,
+.eclaim-data-table .ant-table-content,
+.eclaim-data-table .ant-table-body {
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--color-text-muted) transparent;
+  -ms-overflow-style: auto !important;
+}
+
+.eclaim-data-table::-webkit-scrollbar,
+.eclaim-data-table .ant-table-content::-webkit-scrollbar,
+.eclaim-data-table .ant-table-body::-webkit-scrollbar {
+  display: block !important;
+  width: 10px !important;
+  height: 10px !important;
+}
+
+.eclaim-data-table::-webkit-scrollbar-track,
+.eclaim-data-table .ant-table-content::-webkit-scrollbar-track,
+.eclaim-data-table .ant-table-body::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 5px;
+}
+
+.eclaim-data-table::-webkit-scrollbar-thumb,
+.eclaim-data-table .ant-table-content::-webkit-scrollbar-thumb,
+.eclaim-data-table .ant-table-body::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 5px;
+}
+
+.eclaim-data-table:hover::-webkit-scrollbar-thumb,
+.eclaim-data-table .ant-table-content:hover::-webkit-scrollbar-thumb,
+.eclaim-data-table .ant-table-body:hover::-webkit-scrollbar-thumb {
+  background-color: #94a3b8;
+}
+
+/* --- Input nhập trực tiếp trong ô: không viền (quy ước UI #8) --- */
+.eclaim-data-table input,
+.eclaim-data-table .ant-input,
+.eclaim-data-table .ant-input-affix-wrapper,
+.eclaim-data-table .ant-select .ant-select-selector {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 2px 8px !important;
+  height: 100% !important;
+  width: 100% !important;
+}
+
+/* Portal Segmented Pill Tabs */
+.portal-ribbon-tabs .ant-tabs-nav,
+.portal-segmented-tabs .ant-tabs-nav {
+  margin-bottom: 12px !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-nav-wrap,
+.portal-segmented-tabs .ant-tabs-nav-wrap {
+  overflow: visible !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-nav-list,
+.portal-segmented-tabs .ant-tabs-nav-list {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+  background: #f1f5f9 !important;
+  padding: 4px !important;
+  border-radius: 8px !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-tab,
+.portal-segmented-tabs .ant-tabs-tab {
+  position: relative !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  background: transparent !important;
+  color: #64748b !important;
+  border: none !important;
+  border-radius: 6px !important;
+  margin: 0 !important;
+  clip-path: none !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-tab:hover,
+.portal-segmented-tabs .ant-tabs-tab:hover {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.6) !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-tab-active,
+.portal-segmented-tabs .ant-tabs-tab-active {
+  background: #ffffff !important;
+  box-shadow:
+    0 1px 3px 0 rgba(0, 0, 0, 0.08),
+    0 1px 2px -1px rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-tab-active .ant-tabs-tab-btn,
+.portal-ribbon-tabs .ant-tabs-tab-active span,
+.portal-segmented-tabs .ant-tabs-tab-active .ant-tabs-tab-btn,
+.portal-segmented-tabs .ant-tabs-tab-active span {
+  color: #0b877a !important;
+  font-weight: 600 !important;
+}
+
+/* Hide Ant Design underline indicator */
+.portal-ribbon-tabs .ant-tabs-ink-bar,
+.portal-segmented-tabs .ant-tabs-ink-bar {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  height: 0 !important;
+}
+
+.portal-ribbon-tabs .ant-tabs-nav::before,
+.portal-segmented-tabs .ant-tabs-nav::before {
+  display: none !important;
+  border-bottom: none !important;
+}
+
+/* Ant Design Form Item Margin Normalization for FloatingInput & Forms */
+.ant-form-item,
+:where(.css-dev-only-do-not-override-viwxw0).ant-form-item,
+:where(.css-var-root).ant-form-item,
+.ant-form-vertical .ant-form-item {
+  margin-bottom: 0px !important;
+}
+
+.ant-form-item-control,
+.ant-form-item-control-input,
+:where(.css-dev-only-do-not-override-viwxw0).ant-form-item .ant-form-item-control-input {
+  min-height: auto !important;
+}
+
+.ant-form-item-explain,
+.ant-form-item-extra,
+.ant-form-item-margin-offset {
+  margin-bottom: 0px !important;
+  min-height: 0px !important;
+}
+
+/* Ant Design Branch Tree Popover Arrow & Panel Styling (matches DatePicker range arrow) */
+.branch-tree-popover .ant-popover-arrow {
+  overflow: visible !important;
+  left: 28px !important;
+  top: 0px !important;
+  z-index: 10 !important;
+}
+
+.branch-tree-popover .ant-popover-arrow::before {
+  background: #ffffff !important;
+  clip-path: path(
+    'M 0 8 A 4 4 0 0 0 2.82842712474619 6.82842712474619 L 6.585786437626905 3.0710678118654755 A 2 2 0 0 1 9.414213562373096 3.0710678118654755 L 13.17157287525381 6.82842712474619 A 4 4 0 0 0 16 8 Z'
+  ) !important;
+  z-index: 2 !important;
+}
+
+.branch-tree-popover .ant-popover-arrow::after {
+  content: '' !important;
+  position: absolute !important;
+  width: 8.97px !important;
+  height: 8.97px !important;
+  bottom: 0px !important;
+  inset-inline: 0px !important;
+  margin: auto !important;
+  border-radius: 0 0 2px 0 !important;
+  transform: translateY(50%) rotate(-135deg) !important;
+  z-index: 1 !important;
+  background: transparent !important;
+  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.08) !important;
+  border-right: 1px solid #d9d9d9 !important;
+  border-bottom: 1px solid #d9d9d9 !important;
+}
+
+.branch-tree-popover .ant-popover-container {
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 6px 16px 0 rgba(0, 0, 0, 0.08),
+    0 3px 6px -4px rgba(0, 0, 0, 0.12),
+    0 9px 28px 8px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* END PORTED COMPONENT STYLES */

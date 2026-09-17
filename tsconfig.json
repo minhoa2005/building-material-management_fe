@@ -21,7 +21,7 @@
       "@features/*": ["./src/features/*"],
       "@shared/*": ["./src/shared/*"],
       "@config/*": ["./src/config/*"],
-      "@test/*": ["./test/*"]
+      "@test/*": ["./src/test/*", "./test/*"]
     },
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },

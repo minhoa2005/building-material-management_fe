@@ -44,7 +44,7 @@ let mockOrders: BackendOrderDto[] = [
 
 export const handlers = [
   // Search / List orders
-  http.post('*/api/orders/search', async ({ request }) => {
+  http.post('*orders/search', async ({ request }) => {
     const filter = ((await request.json().catch(() => ({}))) || {}) as OrderFilter;
     let filtered = [...mockOrders];
 
@@ -74,7 +74,7 @@ export const handlers = [
   }),
 
   // Get order by id
-  http.get('*/api/orders/:id', ({ params }) => {
+  http.get('*orders/:id', ({ params }) => {
     const { id } = params;
     const order = mockOrders.find((o) => o.id === id);
 
@@ -89,7 +89,7 @@ export const handlers = [
   }),
 
   // Update order status
-  http.patch('*/api/orders/:id/status', async ({ params, request }) => {
+  http.patch('*orders/:id/status', async ({ params, request }) => {
     const { id } = params;
     const body = (await request.json()) as { status: OrderStatus };
     const order = mockOrders.find((o) => o.id === id);

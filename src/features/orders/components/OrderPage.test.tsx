@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import { baseApi } from '@shared/lib';
 import { OrderPage } from './OrderPage';
@@ -14,7 +15,11 @@ function renderWithStore(ui: React.ReactElement) {
     middleware: (getDefault) => getDefault().concat(baseApi.middleware),
   });
 
-  return render(<Provider store={store}>{ui}</Provider>);
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </Provider>,
+  );
 }
 
 describe('OrderPage Integration', () => {

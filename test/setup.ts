@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeAll, afterEach, afterAll } from 'vitest';
-import { server } from './msw/server';
+import { server } from '@test/msw/server';
 import { resetMockOrders } from '../mocks/handlers';
 
 // Ant Design requires window.matchMedia
