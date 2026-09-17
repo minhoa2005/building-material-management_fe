@@ -32,7 +32,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
         <button
           type="button"
           onClick={() => onViewDetail(record)}
-          className="font-medium text-blue-600 hover:underline text-left cursor-pointer"
+          className="cursor-pointer font-medium text-brand hover:underline text-left"
         >
           {text}
         </button>
@@ -44,8 +44,8 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       key: 'customerName',
       render: (name: string, record) => (
         <div>
-          <div className="font-medium text-gray-900">{name}</div>
-          <div className="text-xs text-gray-500">{record.customerEmail}</div>
+          <div className="font-medium text-text-main">{name}</div>
+          <div className="text-xs text-text-muted">{record.customerEmail}</div>
         </div>
       ),
     },
@@ -55,7 +55,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       key: 'totalAmount',
       align: 'right',
       render: (amount: number) => (
-        <span className="font-semibold text-gray-900">
+        <span className="font-semibold text-text-main">
           {formatCurrency(amount)}
         </span>
       ),
@@ -65,7 +65,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       dataIndex: 'itemsCount',
       key: 'itemsCount',
       align: 'center',
-      render: (count: number) => <span>{count}</span>,
+      render: (count: number) => <span className="text-text-secondary">{count}</span>,
     },
     {
       title: 'Status',
@@ -82,7 +82,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       dataIndex: 'createdAt',
       key: 'createdAt',
       render: (date: string) => (
-        <span className="text-xs text-gray-500">{formatDate(date)}</span>
+        <span className="text-xs text-text-muted">{formatDate(date)}</span>
       ),
     },
     {
@@ -96,6 +96,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
           <Space size="small">
             <Button
               size="small"
+              variant="outline"
               onClick={() => onViewDetail(record)}
             >
               View
@@ -103,7 +104,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
             {canTransitionOrder(record.status, 'processing') && (
               <Button
                 size="small"
-                type="primary"
+                variant="primary"
                 loading={isUpdating}
                 onClick={() => onStatusChange(record.id, 'processing')}
               >
@@ -113,7 +114,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
             {canTransitionOrder(record.status, 'completed') && (
               <Button
                 size="small"
-                type="primary"
+                variant="primary"
                 loading={isUpdating}
                 onClick={() => onStatusChange(record.id, 'completed')}
               >
@@ -123,7 +124,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
             {canTransitionOrder(record.status, 'cancelled') && (
               <Button
                 size="small"
-                danger
+                variant="danger"
                 loading={isUpdating}
                 onClick={() => onStatusChange(record.id, 'cancelled')}
               >

@@ -1,71 +1,72 @@
-import React, { Suspense } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Spin } from 'antd';
+import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
+import { Outlet } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
-import { branding } from '@config/branding';
+import { Loader } from '@shared/components/Loader';
+import { AppHeader } from './AppHeader';
+import { AppSidebar, type MenuGroup } from './AppSidebar';
 import { routesConfig } from './routes.config';
 
-const { Header, Sider, Content } = Layout;
+export interface MainLayoutProps {
+  groups?: MenuGroup[];
+  userName?: string;
+  userEmail?: string;
+  onLogout?: () => void;
+  notificationsSlot?: ReactNode;
+  title?: string;
+}
 
-export const MainLayout: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+export const MainLayout: FC<MainLayoutProps> = ({
+  groups: propGroups,
+  userName = 'Quản trị viên',
+  userEmail = 'admin@example.com',
+  onLogout = () => {},
+  notificationsSlot,
+  title,
+}) => {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  // Dynamically build menu items from centralized routes configuration
-  const menuItems = routesConfig
-    .filter((route) => route.meta?.sidebar)
-    .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
-    .map((route) => ({
-      key: route.meta?.sidebar?.key || route.path,
-      label: route.meta?.sidebar?.label || route.meta?.title,
-      icon: <ShoppingCartOutlined />,
-      onClick: () => navigate(route.path),
-    }));
+  const defaultGroups: MenuGroup[] = useMemo(
+    () =>
+      routesConfig
+        .filter((route) => route.meta?.sidebar)
+        .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
+        .map((route) => ({
+          key: route.meta?.sidebar?.key || route.path,
+          label: route.meta?.sidebar?.label || route.meta?.title || route.path,
+          icon: <ShoppingCartOutlined />,
+          path: route.path,
+        })),
+    [],
+  );
 
-  const selectedKey = menuItems.find((item) =>
-    location.pathname.startsWith(item.key),
-  )?.key || '/orders';
+  const groups = propGroups ?? defaultGroups;
 
   return (
-    <Layout className="min-h-screen">
-      <Sider
-        breakpoint="lg"
-        collapsedWidth="0"
-        theme="dark"
-        className="border-r border-gray-200"
-      >
-        <div className="flex h-16 items-center px-6 text-white font-bold text-lg tracking-wider border-b border-gray-800">
-          {branding.appName}
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={menuItems}
+    <div className="flex h-screen flex-col overflow-hidden bg-bg-app text-text-main">
+      <AppHeader
+        onToggleMenu={() => setSidebarOpen((prev) => !prev)}
+        isMenuOpen={sidebarOpen}
+        notificationsSlot={notificationsSlot}
+        title={title}
+      />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <AppSidebar
+          groups={groups}
+          isOpen={sidebarOpen}
+          userName={userName}
+          userEmail={userEmail}
+          onLogout={onLogout}
         />
-      </Sider>
-
-      <Layout>
-        <Header className="flex items-center justify-between bg-white px-6 shadow-sm border-b border-gray-100">
-          <div className="font-medium text-gray-700">
-            {branding.tagline}
-          </div>
-          <div className="text-xs text-gray-400">v{branding.version}</div>
-        </Header>
-
-        <Content className="bg-gray-50">
-          <Suspense
-            fallback={
-              <div className="flex h-96 items-center justify-center">
-                <Spin size="large" />
-              </div>
-            }
-          >
+        <main
+          className="relative flex w-full flex-1 flex-col overflow-y-auto overflow-x-auto bg-bg-app"
+          id="main-content-area"
+        >
+          <Suspense fallback={<Loader />}>
             <Outlet />
           </Suspense>
-        </Content>
-      </Layout>
-    </Layout>
+        </main>
+      </div>
+    </div>
   );
 };
 

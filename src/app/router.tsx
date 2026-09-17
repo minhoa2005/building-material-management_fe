@@ -4,7 +4,7 @@ import {
   Navigate,
   type RouteObject,
 } from 'react-router-dom';
-import { Spin } from 'antd';
+import { Loader } from '@shared/components/Loader';
 import { MainLayout } from './MainLayout';
 import { routesConfig, type AppRouteItem } from './routes.config';
 
@@ -45,13 +45,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
 
   const LazyComponent = item.lazyComponent;
   const content = LazyComponent ? (
-    <Suspense
-      fallback={
-        <div className="flex h-64 items-center justify-center">
-          <Spin size="large" />
-        </div>
-      }
-    >
+    <Suspense fallback={<Loader />}>
       <LazyComponent />
     </Suspense>
   ) : null;

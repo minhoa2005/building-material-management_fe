@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { ReloadOutlined } from '@ant-design/icons';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
-import { Input, Select, Button, Space } from '@shared/ui';
+import { Button, SearchFilterInput, Select, Space } from '@shared/ui';
 import { useDebounce } from '@shared/hooks';
 import { useGetOrdersQuery, useUpdateOrderStatusMutation } from '../api/ordersApi';
 import type { Order, OrderStatus } from '../types';
@@ -55,9 +56,14 @@ export const OrderPage: React.FC = () => {
     <PageContainer>
       <PageHeader
         title="Orders"
-        subtitle="Manage and track customer purchase orders"
+        subtitle="Quản lý và theo dõi các đơn đặt hàng trong hệ thống"
         extra={
-          <Button onClick={() => refetch()} loading={isFetching}>
+          <Button
+            variant="outline"
+            leftIcon={<ReloadOutlined />}
+            onClick={() => refetch()}
+            loading={isFetching}
+          >
             Refresh
           </Button>
         }
@@ -65,22 +71,21 @@ export const OrderPage: React.FC = () => {
 
       <SectionCard>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Space className="w-full sm:w-auto" wrap>
-            <Input.Search
+          <Space className="w-full sm:w-auto" wrap size={12}>
+            <SearchFilterInput
               placeholder="Search by order # or customer"
               value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
+              onChange={(val) => {
+                setSearchTerm(val);
                 setCurrentPage(1);
               }}
-              style={{ width: 280 }}
-              allowClear
+              width={300}
             />
             <Select
               placeholder="Filter by Status"
               value={statusFilter}
               onChange={(val) => {
-                setStatusFilter(val);
+                setStatusFilter(val as OrderStatus);
                 setCurrentPage(1);
               }}
               style={{ width: 160 }}
@@ -94,7 +99,7 @@ export const OrderPage: React.FC = () => {
               ]}
             />
           </Space>
-          <span className="text-sm text-gray-500">
+          <span className="text-sm font-medium text-text-muted">
             Total {total} orders
           </span>
         </div>
