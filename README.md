@@ -1,0 +1,76 @@
+# Name
+
+Frontend kiến trúc React production.
+
+## Tech Stack
+
+- **React 19** + **TypeScript** (strict) + **Vite**
+- **React Router** (data routing, lazy load, RBAC)
+- **Redux Toolkit** + **RTK Query** (server state, caching)
+- **Ant Design** (UI primitives qua wrapper `@shared/ui`) + **Tailwind CSS**
+- **Vitest** + **React Testing Library** + **MSW**
+- **pnpm**
+
+## Cấu trúc thư mục
+
+```text
+src/
+├── app/                  # Khởi động & kết nối app (Router, Store, Layout, Error handling, Pages hệ thống)
+│   ├── App.tsx
+│   ├── MainLayout.tsx
+│   ├── router.tsx
+│   ├── routes.config.ts  # Khai báo route tập trung (RBAC, redirect, lazy loading, sidebar meta)
+│   ├── store.ts          # Redux store (baseApi + errorMiddleware)
+│   ├── errorMiddleware.ts
+│   └── pages/            # NotFoundPage (404), ForbiddenPage (403)
+├── config/               # Single source of truth cho branding, màu sắc, theme token
+│   ├── branding.ts
+│   ├── colors.ts
+│   └── theme.ts
+├── features/             # Modules nghiệp vụ độc lập (chỉ export qua index.ts)
+│   └── orders/
+│       ├── api/          # ordersApi.ts (inject vào baseApi), orderMapping.ts
+│       ├── components/   # OrderPage.tsx, OrderTable.tsx, OrderDetail.tsx
+│       ├── lib/          # Logic thuần riêng feature (orderStatus.ts)
+│       ├── types.ts      # DTO & Domain types
+│       ├── constants.ts
+│       └── index.ts      # Public API duy nhất của feature
+├── shared/
+│   ├── ui/               # Controls bọc Antd (Button, Input, Select, Table, Modal, Tag, Space, Tooltip)
+│   ├── components/       # Presentational components (PageContainer, PageHeader, SectionCard)
+│   ├── hooks/            # Hooks dùng chung (useDebounce)
+│   └── lib/              # apiClient (baseApi), formatters (currency, date)
+mocks/                    # MSW handlers mock API
+test/                     # Test setup & MSW node server
+```
+
+## Dependency Rules
+
+Luồng import một chiều bắt buộc:
+
+$$\text{app} \longrightarrow \text{features} \longrightarrow \text{shared} \longrightarrow \text{config}$$
+
+- `shared` **không bao giờ** import từ `features`.
+- Feature không deep-import code nội bộ của feature khác (chỉ qua `@features/<name>`).
+- UI component không gọi API trực tiếp; Page/Container điều phối dữ liệu.
+- Feature không import trực tiếp từ `antd`; dùng wrapper qua `@shared/ui`.
+
+## Path Aliases
+
+| Alias | Đường dẫn |
+|---|---|
+| `@app/*` | `src/app/*` |
+| `@features/*` | `src/features/*` |
+| `@shared/*` | `src/shared/*` |
+| `@config/*` | `src/config/*` |
+| `@test/*` | `test/*` |
+
+## Scripts
+
+```bash
+pnpm dev        # Chạy dev server Vite
+pnpm build      # Typecheck & build production
+pnpm typecheck  # Kiểm tra kiểu TypeScript (tsc --noEmit)
+pnpm lint       # Kiểm tra chuẩn code (eslint .)
+pnpm test       # Chạy unit & integration test (vitest run)
+```
