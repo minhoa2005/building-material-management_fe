@@ -2,9 +2,9 @@ export const branding = {
   appName: 'Name',
   productName: 'Name',
   headerTitle: 'Name',
-  tagline: 'Enterprise Management System',
+  tagline: 'Hệ thống Quản lý Kinh doanh & Kho Gạch Ốp Lát',
   version: '1.0.0',
-  authHeadline: 'Quản lý hồ sơ bồi thường tập trung, minh bạch và hiệu quả',
+  authHeadline: 'Quản lý kinh doanh, tồn kho theo lô và phân phối gạch ốp lát toàn diện',
   copyrightHolder: 'Name',
 } as const;
 

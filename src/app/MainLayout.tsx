@@ -1,7 +1,14 @@
 import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
-import { ShoppingCartOutlined } from '@ant-design/icons';
+import { Outlet, useNavigate } from 'react-router-dom';
+import {
+  AccountBookOutlined,
+  CrownOutlined,
+  InboxOutlined,
+  ShoppingCartOutlined,
+  ShoppingOutlined,
+} from '@ant-design/icons';
 import { Loader } from '@shared/components/Loader';
+import { clearAccessToken } from '@shared/lib/authToken';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
 import { routesConfig } from './routes.config';
@@ -17,27 +24,66 @@ export interface MainLayoutProps {
 
 export const MainLayout: FC<MainLayoutProps> = ({
   groups: propGroups,
-  userName = 'Quản trị viên',
-  userEmail = 'admin@example.com',
-  onLogout = () => {},
+  userName: defaultUserName = 'Chủ cửa hàng (Admin)',
+  userEmail: defaultUserEmail = 'admin@ceratile.vn',
+  onLogout,
   notificationsSlot,
   title,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const navigate = useNavigate();
 
-  const defaultGroups: MenuGroup[] = useMemo(
-    () =>
-      routesConfig
-        .filter((route) => route.meta?.sidebar)
-        .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
-        .map((route) => ({
-          key: route.meta?.sidebar?.key || route.path,
-          label: route.meta?.sidebar?.label || route.meta?.title || route.path,
-          icon: <ShoppingCartOutlined />,
-          path: route.path,
-        })),
-    [],
-  );
+  const savedUser = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('tile_erp_user');
+      return raw ? (JSON.parse(raw) as { name?: string; email?: string }) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const currentUserName = savedUser?.name || defaultUserName;
+  const currentUserEmail = savedUser?.email || defaultUserEmail;
+
+  const handleLogout = () => {
+    clearAccessToken();
+    try {
+      localStorage.removeItem('tile_erp_user');
+    } catch {
+      // Ignore
+    }
+    if (onLogout) {
+      onLogout();
+    }
+    navigate('/login');
+  };
+
+  const defaultGroups: MenuGroup[] = useMemo(() => {
+    const getIcon = (path: string) => {
+      switch (path) {
+        case '/owner':
+          return <CrownOutlined />;
+        case '/sales':
+          return <ShoppingOutlined />;
+        case '/warehouse':
+          return <InboxOutlined />;
+        case '/accountant':
+          return <AccountBookOutlined />;
+        default:
+          return <ShoppingCartOutlined />;
+      }
+    };
+
+    return routesConfig
+      .filter((route) => route.meta?.sidebar)
+      .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
+      .map((route) => ({
+        key: route.meta?.sidebar?.key || route.path,
+        label: route.meta?.sidebar?.label || route.meta?.title || route.path,
+        icon: getIcon(route.path),
+        path: route.path,
+      }));
+  }, []);
 
   const groups = propGroups ?? defaultGroups;
 
@@ -53,9 +99,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
         <AppSidebar
           groups={groups}
           isOpen={sidebarOpen}
-          userName={userName}
-          userEmail={userEmail}
-          onLogout={onLogout}
+          userName={currentUserName}
+          userEmail={currentUserEmail}
+          onLogout={handleLogout}
         />
         <main
           className="relative flex w-full flex-1 flex-col overflow-y-auto overflow-x-auto bg-bg-app"

@@ -1,38 +1,56 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   Navigate,
   type RouteObject,
 } from 'react-router-dom';
 import { Loader } from '@shared/components/Loader';
+import { getAccessToken } from '@shared/lib/authToken';
+import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { routesConfig, type AppRouteItem } from './routes.config';
 
-// Mock user context for role-based access demo
-const CURRENT_USER = {
-  isAuthenticated: true,
-  role: 'admin',
-};
+const LoginPage = lazy(() =>
+  import('@features/auth').then((m) => ({ default: m.LoginPage })),
+);
 
-function wrapWithProtection(
-  element: React.ReactNode,
-  requiresAuth?: boolean,
-  allowedRoles?: string[],
-): React.ReactNode {
-  if (requiresAuth && !CURRENT_USER.isAuthenticated) {
-    return <Navigate to="/forbidden" replace />;
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+  requiresAuth?: boolean;
+  allowedRoles?: string[];
+}
+
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  requiresAuth,
+  allowedRoles,
+}) => {
+  const isAuth = Boolean(getAccessToken());
+
+  if (requiresAuth && !isAuth) {
+    return <Navigate to="/login" replace />;
+  }
+
+  let userRole = 'admin';
+  try {
+    const saved = localStorage.getItem('tile_erp_user');
+    if (saved) {
+      userRole = (JSON.parse(saved) as { role?: string }).role || userRole;
+    }
+  } catch {
+    // Ignore
   }
 
   if (
     allowedRoles &&
     allowedRoles.length > 0 &&
-    !allowedRoles.includes(CURRENT_USER.role)
+    !allowedRoles.includes(userRole)
   ) {
     return <Navigate to="/forbidden" replace />;
   }
 
-  return element;
-}
+  return <>{children}</>;
+};
 
 function transformRouteItem(item: AppRouteItem): RouteObject {
   if (item.redirect) {
@@ -52,15 +70,31 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
 
   return {
     path: item.path === '/' ? '' : item.path,
-    element: wrapWithProtection(
-      content,
-      item.meta?.requiresAuth,
-      item.meta?.allowedRoles,
+    element: (
+      <ProtectedRoute
+        requiresAuth={item.meta?.requiresAuth}
+        allowedRoles={item.meta?.allowedRoles}
+      >
+        {content}
+      </ProtectedRoute>
     ),
   };
 }
 
 export const router = createBrowserRouter([
+  {
+    element: <AuthLayout />,
+    children: [
+      {
+        path: '/login',
+        element: (
+          <Suspense fallback={<Loader />}>
+            <LoginPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
   {
     path: '/',
     element: <MainLayout />,

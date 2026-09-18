@@ -1,0 +1,335 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AccountBookOutlined,
+  AppstoreOutlined,
+  ArrowRightOutlined,
+  CheckCircleOutlined,
+  CrownOutlined,
+  InfoCircleOutlined,
+  InboxOutlined,
+  LockOutlined,
+  ShoppingOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { Alert, Button, Checkbox, Dialog, Input, message } from '@shared/ui';
+import { setAccessToken } from '@shared/lib/authToken';
+
+export interface DemoRolePreset {
+  id: string;
+  roleName: string;
+  roleTitle: string;
+  email: string;
+  password: string;
+  icon: React.ReactNode;
+  desc: string;
+}
+
+export const DEMO_ROLES: DemoRolePreset[] = [
+  {
+    id: 'admin',
+    roleName: 'Quản trị viên',
+    roleTitle: 'Chủ cửa hàng',
+    email: 'admin@ceratile.vn',
+    password: 'Admin@123',
+    icon: <CrownOutlined className="text-amber-500" />,
+    desc: 'Toàn quyền quản trị 42 chức năng, dashboard doanh thu & lợi nhuận',
+  },
+  {
+    id: 'sales',
+    roleName: 'Nhân viên Bán hàng',
+    roleTitle: 'Kinh doanh',
+    email: 'sales@ceratile.vn',
+    password: 'Sales@123',
+    icon: <ShoppingOutlined className="text-emerald-500" />,
+    desc: 'Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách',
+  },
+  {
+    id: 'warehouse',
+    roleName: 'Thủ kho & Điều phối',
+    roleTitle: 'Kho vận',
+    email: 'warehouse@ceratile.vn',
+    password: 'Kho@123',
+    icon: <InboxOutlined className="text-blue-500" />,
+    desc: 'Quản lý số lô & tone màu, kiểm đếm nhập - xuất, điều phối xe',
+  },
+  {
+    id: 'accountant',
+    roleName: 'Kế toán công nợ',
+    roleTitle: 'Kế toán',
+    email: 'accountant@ceratile.vn',
+    password: 'KeToan@123',
+    icon: <AccountBookOutlined className="text-purple-500" />,
+    desc: 'Đối soát công nợ NCC/khách, tiền thu lái xe và hóa đơn MISA',
+  },
+];
+
+export const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+
+  const [username, setUsername] = useState('admin@ceratile.vn');
+  const [password, setPassword] = useState('Admin@123');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [selectedRole, setSelectedRole] = useState<string>('admin');
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+
+  const handleSelectRole = (role: DemoRolePreset) => {
+    setSelectedRole(role.id);
+    setUsername(role.email);
+    setPassword(role.password);
+    setErrorMessage(null);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const trimmedUser = username.trim();
+    const trimmedPass = password.trim();
+
+    if (!trimmedUser) {
+      setErrorMessage('Vui lòng nhập tên đăng nhập hoặc email.');
+      return;
+    }
+
+    if (!trimmedPass) {
+      setErrorMessage('Vui lòng nhập mật khẩu.');
+      return;
+    }
+
+    setLoading(true);
+
+    setTimeout(() => {
+      const activeRole = DEMO_ROLES.find((r) => r.id === selectedRole) || DEMO_ROLES[0];
+
+      // Store mock authentication token
+      setAccessToken(`tile_auth_${activeRole.id}_${Date.now()}`);
+
+      // Persist user context for app header/sidebar
+      try {
+        localStorage.setItem(
+          'tile_erp_user',
+          JSON.stringify({
+            name: activeRole.roleName,
+            role: activeRole.id,
+            email: trimmedUser,
+            roleTitle: activeRole.roleTitle,
+          }),
+        );
+      } catch {
+        // Ignore localStorage quota errors
+      }
+
+      const ROLE_ROUTE_MAP: Record<string, string> = {
+        admin: '/owner',
+        sales: '/sales',
+        warehouse: '/warehouse',
+        accountant: '/accountant',
+      };
+
+      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || '/owner';
+
+      message.success(`Đăng nhập thành công! Chào mừng ${activeRole.roleName}`);
+      setLoading(false);
+      navigate(targetRoute);
+    }, 450);
+  };
+
+  return (
+    <div className="w-full">
+      {/* Brand Header with Ceramic Tile Motif */}
+      <div className="mb-6 flex flex-col items-center text-center">
+        <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
+          <AppstoreOutlined className="text-2xl" />
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 ring-2 ring-white">
+            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          </span>
+        </div>
+
+        <h2 className="text-2xl font-bold tracking-tight text-text-main">
+          CERATILE ERP
+        </h2>
+        <p className="mt-1 text-xs text-text-secondary">
+          Hệ thống Quản lý Kinh doanh &amp; Kho Gạch Ốp Lát
+        </p>
+      </div>
+
+      {/* Role Switcher Demo Cards */}
+      <div className="mb-6 rounded-xl border border-border-divider bg-bg-app/70 p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-semibold text-text-secondary">
+            Chọn nhanh vai trò mẫu (Demo):
+          </span>
+          <span className="text-[11px] text-text-muted">Nhấn để điền tự động</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {DEMO_ROLES.map((role) => {
+            const isSelected = selectedRole === role.id;
+            return (
+              <button
+                key={role.id}
+                type="button"
+                onClick={() => handleSelectRole(role)}
+                className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-left transition-all ${
+                  isSelected
+                    ? 'border-brand bg-brand-light/60 shadow-xs'
+                    : 'border-border-divider bg-bg-card hover:border-brand-hover/60 hover:bg-bg-app'
+                }`}
+              >
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-app text-sm">
+                  {role.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-text-main">
+                    {role.roleTitle}
+                  </div>
+                  <div className="truncate text-[10px] text-text-muted">
+                    {role.roleName}
+                  </div>
+                </div>
+                {isSelected && (
+                  <CheckCircleOutlined className="shrink-0 text-xs text-brand" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Role Capabilities Summary */}
+        <div className="mt-2.5 flex items-center gap-1.5 rounded-md bg-white/80 px-2.5 py-1.5 text-[11px] text-text-secondary border border-border-divider/70">
+          <InfoCircleOutlined className="shrink-0 text-brand" />
+          <span className="truncate">
+            {DEMO_ROLES.find((r) => r.id === selectedRole)?.desc}
+          </span>
+        </div>
+      </div>
+
+      {/* Error Alert */}
+      {errorMessage && (
+        <div className="mb-4">
+          <Alert
+            title={errorMessage}
+            type="error"
+            showIcon
+            closable
+            onClose={() => setErrorMessage(null)}
+          />
+        </div>
+      )}
+
+      {/* Login Form */}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label
+            htmlFor="username"
+            className="mb-1.5 block text-xs font-semibold text-text-main"
+          >
+            Tên đăng nhập hoặc Email
+          </label>
+          <Input
+            id="username"
+            size="large"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="admin@ceratile.vn"
+            prefix={<UserOutlined className="text-text-muted" />}
+            autoComplete="username"
+            allowClear
+            className="rounded-lg !h-11 border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+          />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="password"
+              className="text-xs font-semibold text-text-main"
+            >
+              Mật khẩu
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsForgotModalOpen(true)}
+              className="cursor-pointer text-xs font-medium text-brand hover:underline"
+            >
+              Quên mật khẩu?
+            </button>
+          </div>
+          <Input.Password
+            id="password"
+            size="large"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            prefix={<LockOutlined className="text-text-muted" />}
+            autoComplete="current-password"
+            className="rounded-lg !h-11 border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+          />
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <Checkbox
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+          >
+            <span className="text-xs text-text-secondary select-none">
+              Ghi nhớ đăng nhập
+            </span>
+          </Checkbox>
+        </div>
+
+        <Button
+          htmlType="submit"
+          variant="primary"
+          size="large"
+          loading={loading}
+          rightIcon={<ArrowRightOutlined />}
+          className="!mt-3 !h-11 !w-full rounded-lg text-sm font-semibold shadow-md shadow-brand/20 transition-all hover:shadow-lg hover:shadow-brand/25"
+        >
+          {loading ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
+        </Button>
+      </form>
+
+      {/* Footer Security Note */}
+      <div className="mt-8 border-t border-border-divider pt-4 text-center">
+        <p className="text-[11px] text-text-muted">
+          Hệ thống bảo mật kết nối nội bộ &bull; Kiểm soát truy cập phân quyền chặt chẽ
+        </p>
+      </div>
+
+      {/* Forgot Password Dialog */}
+      <Dialog
+        open={isForgotModalOpen}
+        onClose={() => setIsForgotModalOpen(false)}
+        title="Quên mật khẩu tài khoản"
+        footer={[
+          <Button
+            key="close"
+            variant="primary"
+            onClick={() => setIsForgotModalOpen(false)}
+          >
+            Đã hiểu
+          </Button>,
+        ]}
+      >
+        <div className="py-2 text-sm leading-relaxed text-text-secondary space-y-3">
+          <p>
+            Do tài khoản CERATILE ERP thuộc hệ thống quản trị kho và chuỗi cung ứng nội bộ,
+            mật khẩu được quản lý tập trung bởi Quản trị viên hệ thống.
+          </p>
+          <div className="rounded-lg bg-bg-app p-3 text-xs text-text-main border border-border-divider">
+            <p className="font-semibold mb-1">Quy trình cấp lại mật khẩu:</p>
+            <ul className="list-disc pl-4 space-y-1 text-text-secondary">
+              <li>Liên hệ Bộ phận IT / Ban Quản trị tại quầy văn phòng.</li>
+              <li>Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>.</li>
+              <li>Bạn có thể sử dụng các tài khoản <strong>Demo</strong> bên trên để thử nghiệm tính năng ngay lập tức.</li>
+            </ul>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+};
