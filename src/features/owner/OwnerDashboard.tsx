@@ -30,6 +30,7 @@ import {
   MOCK_SUPPLIER_ORDERS,
   MOCK_TILE_PRODUCTS,
 } from './mockData';
+import { CreateBatchModal } from './components/CreateBatchModal';
 import type { SalesOrderDelivery, TileProduct } from './types';
 
 export const OwnerDashboard: React.FC = () => {
@@ -37,6 +38,20 @@ export const OwnerDashboard: React.FC = () => {
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [period, setPeriod] = useState<string>('month');
+
+  // Products state with localStorage sync
+  const [products, setProducts] = useState<TileProduct[]>(() => {
+    try {
+      const saved = localStorage.getItem('tile_erp_products');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_TILE_PRODUCTS;
+  });
 
   // Modal states
   const [selectedBatchOrder, setSelectedBatchOrder] = useState<SalesOrderDelivery | null>(null);
@@ -46,14 +61,25 @@ export const OwnerDashboard: React.FC = () => {
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
   const [isInventoryAdjModalOpen, setIsInventoryAdjModalOpen] = useState(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
+  const [isCreateBatchModalOpen, setIsCreateBatchModalOpen] = useState(false);
+
+  // Dynamic inventory metrics
+  const totalInventoryM2 = products.reduce((acc, p) => acc + p.stockQty, 0);
+  const totalAvailableM2 = products.reduce((acc, p) => acc + p.availableQty, 0);
+  const totalReservedM2 = products.reduce((acc, p) => acc + p.reservedQty, 0);
+  const inventoryValuation = products.reduce(
+    (acc, p) => acc + p.stockQty * p.importPriceAvg,
+    0,
+  );
 
   // Filtered tile products
-  const filteredProducts = MOCK_TILE_PRODUCTS.filter((prod) => {
+  const filteredProducts = products.filter((prod) => {
     const matchesBrand = brandFilter === 'all' || prod.brand === brandFilter;
     const matchesSearch =
       prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       prod.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      prod.batchNumber.toLowerCase().includes(searchQuery.toLowerCase());
+      prod.batchNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      prod.colorTone.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesBrand && matchesSearch;
   });
 
@@ -134,7 +160,7 @@ export const OwnerDashboard: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               Doanh Thu &amp; Lợi Nhuận (Chức năng 23, 25)
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <DollarOutlined />
             </span>
           </div>
@@ -143,11 +169,11 @@ export const OwnerDashboard: React.FC = () => {
               {formatVND(MOCK_OWNER_KPI.totalRevenue)}
             </div>
             <div className="mt-1 flex items-center gap-2 text-xs">
-              <span className="flex items-center font-semibold text-emerald-600">
+              <span className="flex items-center font-semibold text-brand">
                 <ArrowUpOutlined className="mr-0.5" /> +18.2%
               </span>
               <span className="text-text-muted">Lãi gộp:</span>
-              <span className="font-bold text-emerald-700">
+              <span className="font-bold text-brand-dark">
                 {formatVND(MOCK_OWNER_KPI.grossProfit)} ({MOCK_OWNER_KPI.profitMarginPercent}%)
               </span>
             </div>
@@ -164,25 +190,25 @@ export const OwnerDashboard: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               Tồn Kho Theo Lô (Chức năng 1, 7, 8)
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <AppstoreOutlined />
             </span>
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-text-main">
-              {formatVND(MOCK_OWNER_KPI.inventoryValuation)}
+              {formatVND(inventoryValuation)}
             </div>
             <div className="mt-1 flex items-center gap-2 text-xs">
               <span className="font-bold text-brand">
-                {MOCK_OWNER_KPI.totalInventoryM2.toLocaleString('vi-VN')} m²
+                {totalInventoryM2.toLocaleString('vi-VN')} m²
               </span>
               <span className="text-text-muted">&bull;</span>
-              <span className="text-text-secondary">Tồn khả dụng: 12.300 m²</span>
+              <span className="text-text-secondary">Tồn khả dụng: {totalAvailableM2.toLocaleString('vi-VN')} m²</span>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-border-divider pt-2 text-[11px] text-text-secondary">
             <span>Đã giữ chỗ cho đơn khách:</span>
-            <span className="font-semibold text-amber-600">2.550 m² (Chờ giao)</span>
+            <span className="font-semibold text-brand-dark">{totalReservedM2.toLocaleString('vi-VN')} m² (Chờ giao)</span>
           </div>
         </Card>
 
@@ -192,7 +218,7 @@ export const OwnerDashboard: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               Cân Đối Công Nợ 2 Đầu (Chức năng 18, 19, 24)
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <BankOutlined />
             </span>
           </div>
@@ -209,7 +235,7 @@ export const OwnerDashboard: React.FC = () => {
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-border-divider pt-2 text-[11px] text-text-secondary">
             <span>Phải trả nhà cung cấp:</span>
-            <span className="font-semibold text-rose-600">
+            <span className="font-semibold text-text-main">
               {formatVND(MOCK_OWNER_KPI.payablesSupplier)}
             </span>
           </div>
@@ -221,7 +247,7 @@ export const OwnerDashboard: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               Đơn Hàng &amp; Giao Vận (Chức năng 11, 12, 14)
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <TruckOutlined />
             </span>
           </div>
@@ -230,14 +256,14 @@ export const OwnerDashboard: React.FC = () => {
               {MOCK_OWNER_KPI.activeOrdersCount} Đơn Bán
             </div>
             <div className="mt-1 flex items-center gap-2 text-xs">
-              <span className="font-bold text-blue-600">
+              <span className="font-bold text-brand-dark">
                 {MOCK_OWNER_KPI.splitDeliveryOrdersCount} đơn giao nhiều đợt
               </span>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-border-divider pt-2 text-[11px] text-text-secondary">
             <span>Cảnh báo xuất lệch lô màu:</span>
-            <span className="inline-flex items-center gap-1 font-bold text-amber-600">
+            <span className="inline-flex items-center gap-1 font-bold text-brand">
               <AlertOutlined /> {MOCK_OWNER_KPI.differentBatchAlertsCount} đơn cần duyệt
             </span>
           </div>
@@ -246,14 +272,14 @@ export const OwnerDashboard: React.FC = () => {
 
       {/* Critical Ceramic Tile Industry Alert Banners */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="flex items-start justify-between rounded-xl border border-amber-200 bg-amber-50/80 p-4">
+        <div className="flex items-start justify-between rounded-xl border border-border-divider bg-bg-card p-4">
           <div className="flex items-start gap-3">
-            <ExclamationCircleOutlined className="mt-0.5 text-lg text-amber-600" />
+            <ExclamationCircleOutlined className="mt-0.5 text-lg text-brand" />
             <div>
-              <h3 className="text-xs font-bold text-amber-900">
+              <h3 className="text-xs font-bold text-text-main">
                 Cảnh Báo Lệch Tone Màu Khi Xuất Kho (Quy Tắc Xuất Khác Lô - Chức năng 13)
               </h3>
-              <p className="mt-1 text-xs text-amber-800">
+              <p className="mt-1 text-xs text-text-secondary">
                 Đơn hàng <strong>#DH-2026-088</strong> (Biệt thự Gamuda - 280 m²) đang phải gộp 2
                 lô: <strong>Lô B08 (200m² Tone A2)</strong> và <strong>Lô B09 (80m² Tone A3)</strong>.
                 Khách hàng yêu cầu kiểm tra kỹ chênh lệch màu trước khi bốc xe.
@@ -262,8 +288,8 @@ export const OwnerDashboard: React.FC = () => {
           </div>
           <Button
             size="sm"
-            variant="outline"
-            className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+            variant="primary"
+            className="shrink-0"
             onClick={() => {
               setSelectedBatchOrder(MOCK_SALES_ORDERS[0]);
               setIsBatchModalOpen(true);
@@ -273,14 +299,14 @@ export const OwnerDashboard: React.FC = () => {
           </Button>
         </div>
 
-        <div className="flex items-start justify-between rounded-xl border border-blue-200 bg-blue-50/80 p-4">
+        <div className="flex items-start justify-between rounded-xl border border-border-divider bg-bg-card p-4">
           <div className="flex items-start gap-3">
-            <CheckCircleOutlined className="mt-0.5 text-lg text-blue-600" />
+            <CheckCircleOutlined className="mt-0.5 text-lg text-brand" />
             <div>
-              <h3 className="text-xs font-bold text-blue-900">
+              <h3 className="text-xs font-bold text-text-main">
                 Lái Xe Hoàn Tất Giao Đợt 1 &amp; Nộp Tiền Mặt (Chức năng 14, 20)
               </h3>
-              <p className="mt-1 text-xs text-blue-800">
+              <p className="mt-1 text-xs text-text-secondary">
                 Tài xế Nguyễn Văn Dũng (Xe 29C-882.14) vừa thu <strong>20.000.000 đ</strong> tiền mặt
                 từ khách hàng. Đã đính kèm ảnh chụp chữ ký biên bản giao nhận thực tế.
               </p>
@@ -289,7 +315,7 @@ export const OwnerDashboard: React.FC = () => {
           <Button
             size="sm"
             variant="outline"
-            className="shrink-0 border-blue-300 bg-white text-blue-900 hover:bg-blue-100"
+            className="shrink-0"
             onClick={() => message.success('Đã xác nhận biên bản nộp tiền mặt của lái xe vào két an toàn!')}
           >
             Thu Tiền Két
@@ -392,7 +418,7 @@ export const OwnerDashboard: React.FC = () => {
                   variant="primary"
                   size="sm"
                   leftIcon={<PlusOutlined />}
-                  onClick={() => message.info('Mở màn hình lập phiếu nhập kho theo lô mới')}
+                  onClick={() => setIsCreateBatchModalOpen(true)}
                 >
                   Nhập Kho Lô Mới (Chức năng 7)
                 </Button>
@@ -445,11 +471,9 @@ export const OwnerDashboard: React.FC = () => {
                       <td className="px-3 py-3.5 text-center">
                         <span
                           className={`rounded-full px-2 py-0.5 font-bold ${
-                            prod.availableQty > 100
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : prod.availableQty > 0
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-rose-100 text-rose-800'
+                            prod.availableQty > 0
+                              ? 'bg-brand-light text-brand-dark'
+                              : 'bg-bg-app text-text-muted font-normal'
                           }`}
                         >
                           {prod.availableQty.toLocaleString('vi-VN')} m²
@@ -533,7 +557,7 @@ export const OwnerDashboard: React.FC = () => {
                           Phân bổ: <span className="font-semibold text-brand">{ord.batchAllocated}</span>
                         </div>
                         {ord.isDifferentBatchWarning && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          <span className="mt-1 inline-flex items-center gap-1 rounded bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand-dark">
                             <AlertOutlined /> Xuất 2 lô khác màu
                           </span>
                         )}
@@ -551,10 +575,10 @@ export const OwnerDashboard: React.FC = () => {
                       </td>
                       <td className="px-3 py-3.5 text-right font-mono">
                         <div className="font-bold text-text-main">{formatVND(ord.totalAmount)}</div>
-                        <div className="text-[11px] text-emerald-600">
+                        <div className="text-[11px] text-text-secondary">
                           Đã cọc: {formatVND(ord.depositAmount)}
                         </div>
-                        <div className="text-[10px] text-rose-600 font-semibold">
+                        <div className="text-[10px] text-text-main font-semibold">
                           Còn nợ: {formatVND(ord.remainingAmount)}
                         </div>
                       </td>
@@ -564,7 +588,7 @@ export const OwnerDashboard: React.FC = () => {
                             <div className="font-medium text-text-main">{ord.driverName}</div>
                             <div className="text-[10px] text-text-muted">{ord.truckPlate}</div>
                             {ord.cashCollectedByDriver ? (
-                              <div className="text-[11px] font-bold text-emerald-700">
+                              <div className="text-[11px] font-bold text-brand">
                                 Đã thu: {formatVND(ord.cashCollectedByDriver)}
                               </div>
                             ) : null}
@@ -658,8 +682,8 @@ export const OwnerDashboard: React.FC = () => {
                       </td>
                       <td className="px-3 py-3.5 text-right font-mono">
                         <div className="font-bold text-text-main">{formatVND(sup.totalValue)}</div>
-                        <div className="text-[11px] text-emerald-600">Đã trả: {formatVND(sup.paidAmount)}</div>
-                        <div className="text-[10px] text-rose-600 font-bold">
+                        <div className="text-[11px] text-text-secondary">Đã trả: {formatVND(sup.paidAmount)}</div>
+                        <div className="text-[10px] text-text-main font-bold">
                           Còn nợ: {formatVND(sup.debtRemaining)}
                         </div>
                       </td>
@@ -717,7 +741,7 @@ export const OwnerDashboard: React.FC = () => {
                   <div>
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span>Prime (Gạch 80x80 Khắc Kim &amp; Vân Đá)</span>
-                      <span className="font-bold text-emerald-600">385.000.000 đ &bull; Lãi 28%</span>
+                      <span className="font-bold text-brand-dark">385.000.000 đ &bull; Lãi 28%</span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-bg-app overflow-hidden">
                       <div className="h-full bg-brand rounded-full" style={{ width: '45%' }} />
@@ -727,30 +751,30 @@ export const OwnerDashboard: React.FC = () => {
                   <div>
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span>Viglacera (Gạch Granite 60x60 Men Bóng)</span>
-                      <span className="font-bold text-emerald-600">260.000.000 đ &bull; Lãi 25%</span>
+                      <span className="font-bold text-brand-dark">260.000.000 đ &bull; Lãi 25%</span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-bg-app overflow-hidden">
-                      <div className="h-full bg-teal-500 rounded-full" style={{ width: '30%' }} />
+                      <div className="h-full bg-brand rounded-full opacity-85" style={{ width: '30%' }} />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span>Taicera (Gạch Ốp Tường Men Matt)</span>
-                      <span className="font-bold text-emerald-600">125.000.000 đ &bull; Lãi 22%</span>
+                      <span className="font-bold text-brand-dark">125.000.000 đ &bull; Lãi 22%</span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-bg-app overflow-hidden">
-                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: '15%' }} />
+                      <div className="h-full bg-brand rounded-full opacity-70" style={{ width: '15%' }} />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span>Đồng Tâm (Gạch Lát Sân Vườn Cotto)</span>
-                      <span className="font-bold text-emerald-600">95.400.000 đ &bull; Lãi 24%</span>
+                      <span className="font-bold text-brand-dark">95.400.000 đ &bull; Lãi 24%</span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-bg-app overflow-hidden">
-                      <div className="h-full bg-blue-500 rounded-full" style={{ width: '10%' }} />
+                      <div className="h-full bg-brand rounded-full opacity-55" style={{ width: '10%' }} />
                     </div>
                   </div>
                 </div>
@@ -765,7 +789,7 @@ export const OwnerDashboard: React.FC = () => {
                       <div className="text-[11px] text-text-muted">Hạn thanh toán: 30/09/2026</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-rose-600">125.000.000 đ</div>
+                      <div className="font-bold text-brand">125.000.000 đ</div>
                       <div className="text-[10px] text-text-muted">Đã đặt cọc: 50.000.000 đ</div>
                     </div>
                   </div>
@@ -776,7 +800,7 @@ export const OwnerDashboard: React.FC = () => {
                       <div className="text-[11px] text-text-muted">Hạn thanh toán: 25/09/2026</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-rose-600">85.000.000 đ</div>
+                      <div className="font-bold text-brand">85.000.000 đ</div>
                       <div className="text-[10px] text-text-muted">Hạn mức nợ: 80.000.000 đ</div>
                     </div>
                   </div>
@@ -787,7 +811,7 @@ export const OwnerDashboard: React.FC = () => {
                       <div className="text-[11px] text-text-muted">Hạn thanh toán: 15/10/2026</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-emerald-700">42.500.000 đ</div>
+                      <div className="font-bold text-text-main">42.500.000 đ</div>
                       <div className="text-[10px] text-text-muted">Trong hạn mức tín dụng</div>
                     </div>
                   </div>
@@ -812,7 +836,7 @@ export const OwnerDashboard: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-divider">
-                    {MOCK_TILE_PRODUCTS.map((p) => {
+                    {products.map((p) => {
                       const initialStock = p.stockQty + 200;
                       const importStock = p.stockQty > 1000 ? 1000 : 0;
                       const exportStock = initialStock + importStock - p.stockQty;
@@ -828,10 +852,10 @@ export const OwnerDashboard: React.FC = () => {
                             <span className="text-[11px] text-text-muted">({p.colorTone})</span>
                           </td>
                           <td className="px-3 py-3 text-right font-mono">{initialStock.toLocaleString('vi-VN')} m²</td>
-                          <td className="px-3 py-3 text-right font-mono text-emerald-600 font-semibold">
+                          <td className="px-3 py-3 text-right font-mono text-brand font-semibold">
                             +{importStock.toLocaleString('vi-VN')} m²
                           </td>
-                          <td className="px-3 py-3 text-right font-mono text-rose-600 font-semibold">
+                          <td className="px-3 py-3 text-right font-mono text-text-muted font-semibold">
                             -{exportStock.toLocaleString('vi-VN')} m²
                           </td>
                           <td className="px-3 py-3 text-right font-mono font-bold text-text-main">
@@ -894,8 +918,8 @@ export const OwnerDashboard: React.FC = () => {
                 </span>
               </div>
               <div className="flex justify-between border-t border-border-divider pt-2">
-                <span className="font-semibold text-rose-600">Phân Bổ Lô Kho:</span>
-                <span className="font-bold text-rose-700">{selectedBatchOrder.batchAllocated}</span>
+                <span className="font-semibold text-brand">Phân Bổ Lô Kho:</span>
+                <span className="font-bold text-brand-dark">{selectedBatchOrder.batchAllocated}</span>
               </div>
               <div className="flex justify-between">
                 <span className="font-semibold text-text-main">Mã Màu Ghi Nhận:</span>
@@ -903,7 +927,7 @@ export const OwnerDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-lg bg-emerald-50 p-3 border border-emerald-200 text-emerald-900">
+            <div className="rounded-lg bg-brand-light p-3 border border-brand/30 text-brand-dark">
               <p className="font-bold mb-1">Ghi chú điều hành của Chủ cửa hàng:</p>
               <p>
                 Đã gọi điện trao đổi với Giám sát công trình Hòa Bình: Đồng ý lát lô B08 ở tầng 1 và
@@ -959,13 +983,43 @@ export const OwnerDashboard: React.FC = () => {
                 <span className="text-text-muted">Ngày Sản Xuất:</span>
                 <span>{selectedProduct.manufactureDate}</span>
               </div>
+              {selectedProduct.shadeVariation && (
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Độ Biến Thiên Sắc Độ:</span>
+                  <Tag color="purple">{selectedProduct.shadeVariation}</Tag>
+                </div>
+              )}
+              {selectedProduct.calibre && (
+                <div className="flex justify-between">
+                  <span className="text-text-muted">Vi Sai Kích Thước:</span>
+                  <span className="font-semibold text-text-main">{selectedProduct.calibre}</span>
+                </div>
+              )}
+              {selectedProduct.qualityGrade && (
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Phẩm Cấp Kiểm Đếm:</span>
+                  <Tag color="green">{selectedProduct.qualityGrade}</Tag>
+                </div>
+              )}
+              {selectedProduct.supplierName && (
+                <div className="flex justify-between">
+                  <span className="text-text-muted">Nhà Cung Cấp / Nhà Máy:</span>
+                  <span className="text-text-main font-medium">{selectedProduct.supplierName}</span>
+                </div>
+              )}
+              {selectedProduct.importDocNumber && (
+                <div className="flex justify-between">
+                  <span className="text-text-muted">Mã Phiếu Nhập Kho:</span>
+                  <span className="font-mono text-brand font-semibold">{selectedProduct.importDocNumber}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-border-divider pt-2 font-bold text-text-main">
                 <span>Tồn Kho Thực Tế:</span>
-                <span>{selectedProduct.stockQty} m²</span>
+                <span>{selectedProduct.stockQty.toLocaleString('vi-VN')} m²</span>
               </div>
-              <div className="flex justify-between text-emerald-700 font-bold">
+              <div className="flex justify-between text-brand font-bold">
                 <span>Tồn Khả Dụng Để Bán:</span>
-                <span>{selectedProduct.availableQty} m²</span>
+                <span>{selectedProduct.availableQty.toLocaleString('vi-VN')} m²</span>
               </div>
             </div>
           </div>
@@ -1004,7 +1058,7 @@ export const OwnerDashboard: React.FC = () => {
             <Select
               className="w-full"
               defaultValue="prod-01"
-              options={MOCK_TILE_PRODUCTS.map((p) => ({
+              options={products.map((p) => ({
                 value: p.id,
                 label: `${p.name} - ${p.batchNumber} (Tồn khả dụng: ${p.availableQty} m²)`,
               }))}
@@ -1063,7 +1117,7 @@ export const OwnerDashboard: React.FC = () => {
             <Select
               className="w-full"
               defaultValue="prod-01"
-              options={MOCK_TILE_PRODUCTS.map((p) => ({
+              options={products.map((p) => ({
                 value: p.id,
                 label: `${p.name} - ${p.batchNumber} (Sổ sách: ${p.stockQty} m²)`,
               }))}
@@ -1076,7 +1130,7 @@ export const OwnerDashboard: React.FC = () => {
             </div>
             <div>
               <label className="block font-semibold text-text-main mb-1">Chênh Lệch</label>
-              <Input disabled defaultValue="-10 m² (Hao hụt)" className="bg-rose-50 text-rose-600 font-bold" />
+              <Input disabled defaultValue="-10 m² (Hao hụt)" className="bg-brand-light text-brand-dark font-bold border-brand/30" />
             </div>
           </div>
           <div>
@@ -1151,6 +1205,27 @@ export const OwnerDashboard: React.FC = () => {
           </div>
         </div>
       </Dialog>
+
+      {/* Modal 6: Create & Import New Batch (Chức năng 7 - UC-07) */}
+      <CreateBatchModal
+        open={isCreateBatchModalOpen}
+        onClose={() => setIsCreateBatchModalOpen(false)}
+        onSuccess={(newProduct) => {
+          const updated = [newProduct, ...products];
+          setProducts(updated);
+          try {
+            localStorage.setItem('tile_erp_products', JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+          setIsCreateBatchModalOpen(false);
+          message.success(
+            `Đã tạo và nhập kho thành công Lô ${newProduct.batchNumber} - ${newProduct.name} (${newProduct.stockQty.toLocaleString('vi-VN')} m²)!`,
+          );
+        }}
+        existingProducts={products}
+      />
     </div>
   );
 };
+

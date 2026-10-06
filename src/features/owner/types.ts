@@ -16,6 +16,13 @@ export interface TileProduct {
   availableQty: number; // Tồn khả dụng (m²)
   reservedQty: number; // Đã chốt đơn chờ giao (m²)
   status: 'available' | 'low_stock' | 'out_of_stock';
+  shadeVariation?: 'V1' | 'V2' | 'V3' | 'V4';
+  calibre?: string;
+  supplierName?: string;
+  qualityGrade?: string;
+  totalBoxes?: number;
+  importDocNumber?: string;
+  notes?: string;
 }
 
 export interface SalesOrderDelivery {

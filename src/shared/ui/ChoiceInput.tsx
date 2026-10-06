@@ -31,7 +31,7 @@ export function ChoiceInput<T extends string>({
       role="group"
       aria-label={typeof label === 'string' ? label : undefined}
       className={clsx(
-        'flex h-10 items-center gap-1 rounded-lg border border-border-standard bg-white pl-3 pr-1',
+        'flex h-10 items-center gap-1 rounded-lg border border-border-standard bg-bg-card pl-3 pr-1',
         className,
       )}
     >

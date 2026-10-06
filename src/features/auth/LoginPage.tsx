@@ -32,8 +32,8 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     roleTitle: 'Chủ cửa hàng',
     email: 'admin@ceratile.vn',
     password: 'Admin@123',
-    icon: <CrownOutlined className="text-amber-500" />,
-    desc: 'Toàn quyền quản trị 42 chức năng, dashboard doanh thu & lợi nhuận',
+    icon: <CrownOutlined className="text-brand" />,
+    desc: 'Toàn quyền quản trị danh mục, phê duyệt và báo cáo tổng quan',
   },
   {
     id: 'sales',
@@ -41,7 +41,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     roleTitle: 'Kinh doanh',
     email: 'sales@ceratile.vn',
     password: 'Sales@123',
-    icon: <ShoppingOutlined className="text-emerald-500" />,
+    icon: <ShoppingOutlined className="text-brand" />,
     desc: 'Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách',
   },
   {
@@ -50,7 +50,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     roleTitle: 'Kho vận',
     email: 'warehouse@ceratile.vn',
     password: 'Kho@123',
-    icon: <InboxOutlined className="text-blue-500" />,
+    icon: <InboxOutlined className="text-brand" />,
     desc: 'Quản lý số lô & tone màu, kiểm đếm nhập - xuất, điều phối xe',
   },
   {
@@ -59,7 +59,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     roleTitle: 'Kế toán',
     email: 'accountant@ceratile.vn',
     password: 'KeToan@123',
-    icon: <AccountBookOutlined className="text-purple-500" />,
+    icon: <AccountBookOutlined className="text-brand" />,
     desc: 'Đối soát công nợ NCC/khách, tiền thu lái xe và hóa đơn MISA',
   },
 ];
@@ -143,7 +143,7 @@ export const LoginPage: React.FC = () => {
       <div className="mb-6 flex flex-col items-center text-center">
         <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
           <AppstoreOutlined className="text-2xl" />
-          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 ring-2 ring-white">
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark ring-2 ring-white">
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
           </span>
         </div>

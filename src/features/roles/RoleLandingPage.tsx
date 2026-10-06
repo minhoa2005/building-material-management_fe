@@ -29,13 +29,13 @@ export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({
   const getRoleIcon = () => {
     switch (roleId) {
       case 'sales':
-        return <ShoppingOutlined className="text-4xl text-emerald-500" />;
+        return <ShoppingOutlined className="text-4xl text-brand" />;
       case 'warehouse':
-        return <InboxOutlined className="text-4xl text-blue-500" />;
+        return <InboxOutlined className="text-4xl text-brand" />;
       case 'accountant':
-        return <AccountBookOutlined className="text-4xl text-purple-500" />;
+        return <AccountBookOutlined className="text-4xl text-brand" />;
       default:
-        return <CrownOutlined className="text-4xl text-amber-500" />;
+        return <CrownOutlined className="text-4xl text-brand" />;
     }
   };
 
@@ -122,7 +122,7 @@ export const SalesPage: React.FC = () => (
   />
 );
 
-export const WarehousePage: React.FC = () => (
+export const WarehouseLandingPage: React.FC = () => (
   <RoleLandingPage
     roleId="warehouse"
     roleName="Phân Hệ Thủ Kho & Điều Phối"

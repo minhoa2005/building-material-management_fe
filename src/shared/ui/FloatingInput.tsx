@@ -85,7 +85,10 @@ const SIZE_CLASSES: Record<FloatingInputSize, string> = {
 };
 
 const DEFAULT_RANGE_PLACEHOLDER: [string, string] = ['Từ ngày', 'Đến ngày'];
-const DEFAULT_LABEL_STYLE: CSSProperties = { top: '-8px', backgroundColor: '#ffffff' };
+const DEFAULT_LABEL_STYLE: CSSProperties = {
+  top: '-8px',
+  backgroundColor: 'var(--color-input-label-bg, var(--color-bg-card, #ffffff))',
+};
 
 /**
  * Props của component FloatingInput.
@@ -404,12 +407,12 @@ export const FloatingInput: FC<FloatingInputProps> = ({
               ? '!h-auto !max-h-none !min-h-[40px] items-center px-2.5 py-1'
               : SIZE_CLASSES[size],
           disabled
-            ? 'cursor-not-allowed border-[#d9d9d9] bg-[#f5f5f5] text-[#00000040]'
+            ? 'cursor-not-allowed border-border-standard bg-bg-surface text-text-muted'
             : isError
-              ? 'border-status-danger bg-bg-card focus-within:border-status-danger focus-within:shadow-[0_0_0_2px_rgba(207,19,34,0.1)]'
+              ? 'border-status-danger bg-bg-card focus-within:border-status-danger focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-error)]'
               : isWarning
-                ? 'border-status-warning bg-bg-card focus-within:border-status-warning focus-within:shadow-[0_0_0_2px_rgba(212,136,6,0.1)]'
-                : 'border-border-standard bg-bg-card hover:!border-brand focus-within:!border-brand focus-within:shadow-[0_0_0_2px_rgba(6,168,151,0.12)]',
+                ? 'border-status-warning bg-bg-card focus-within:border-status-warning focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-warning)]'
+                : 'border-border-standard bg-bg-card hover:!border-brand focus-within:!border-brand focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-focus)]',
           containerClassName,
         )}
       >
@@ -420,12 +423,12 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             className={clsx(
               'pointer-events-none absolute left-2.5 z-10 flex select-none items-center gap-1 px-1 text-[11.5px] font-semibold leading-none transition-colors duration-150',
               disabled
-                ? 'text-[#00000040]'
+                ? 'text-text-muted'
                 : isError
                   ? 'text-status-danger'
                   : isWarning
                     ? 'text-status-warning'
-                    : 'text-[#5a6472]',
+                    : 'text-text-secondary',
               labelClassName,
             )}
           >

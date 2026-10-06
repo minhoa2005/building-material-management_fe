@@ -1,58 +1,326 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #06a897;
-  --color-brand-hover: #17bfad;
-  --color-brand-dark: #0b877a;
-  --color-brand-light: #e8fbf7;
+  /* ============================================================
+     1. MÃ MÀU THƯƠNG HIỆU & HỆ MÀU CHỦ ĐẠO (Brand & Color Ramp)
+     Màu đỏ cam đất nung / Terracotta gốm sứ đặc trưng của ngành Gạch Ốp Lát
+     ============================================================ */
+  --color-brand: #11025e;             /* Màu nhận diện chính: Xanh tím đậm Indigo Navy */
+  --color-brand-hover: #24128f;       /* Màu hover nút bấm / liên kết */
+  --color-brand-dark: #0a013b;        /* Màu active, viền nhấn & chữ tiêu đề */
+  --color-brand-light: #eceafb;       /* Màu nền nhẹ highlight, badge, dòng chọn */
 
-  --color-text-main: #1f2329;
-  --color-text-secondary: #5a6472;
-  --color-text-muted: #8a94a3;
+  /* Thang độ đậm nhạt màu chủ đạo (Indigo Ramp 50 - 900) */
+  --color-brand-50: #f6f5fe;
+  --color-brand-100: #eceafb;
+  --color-brand-200: #d9d5f7;
+  --color-brand-300: #bcb4f0;
+  --color-brand-400: #9686e5;
+  --color-brand-500: #6e55d6;
+  --color-brand-600: #11025e;
+  --color-brand-700: #0e024f;
+  --color-brand-800: #0a013b;
+  --color-brand-900: #060126;
 
-  --color-bg-app: #f4f8f8;
-  --color-bg-card: #ffffff;
-  --color-bg-surface: #e9f1f0;
-  --color-bg-neutral-pill: #f2f5f6;
-  --color-bg-brand-soft: #e8fbf7;
+  /* ============================================================
+     2. MÃ MÀU CHỮ & VĂN BẢN (Typography Colors)
+     ============================================================ */
+  --color-text-main: #1f2329;         /* Chữ nội dung chính, độ tương phản cao */
+  --color-text-secondary: #5a6472;    /* Chữ phụ, nhãn thông tin, mô tả */
+  --color-text-muted: #8a94a3;        /* Chữ mờ, placeholder, ghi chú thời gian */
 
-  --color-bg-input-soft: #f9fafb;
-  --color-bg-row-active: #f2fbf9;
-  --color-bg-pill: #f1f5f9;
+  /* ============================================================
+     3. MÃ MÀU NỀN HỆ THỐNG (Background Colors)
+     ============================================================ */
+  --color-bg-app: #f8f9fc;            /* Nền tổng thể ứng dụng: tone xanh xám nhẹ */
+  --color-bg-card: #ffffff;           /* Nền thẻ nội dung, card, bảng */
+  --color-bg-surface: #eff1f7;        /* Nền bề mặt khu vực thao tác */
+  --color-bg-neutral-pill: #f0f2f8;   /* Nền tag/pill trung tính */
+  --color-bg-brand-soft: #eceafb;     /* Nền mềm dịu */
+  --color-bg-input-soft: #fbfbfe;     /* Nền ô nhập liệu nhạt */
+  --color-bg-row-active: #f6f5fe;     /* Nền dòng đang được chọn trong bảng */
+  --color-bg-pill: #f0f2f8;           /* Nền thanh chọn tab chuyển đổi */
 
+  /* ============================================================
+     4. MÃ MÀU VIỀN & PHÂN CÁCH (Border & Divider Colors)
+     ============================================================ */
+  --color-border-divider: #e6e8f0;    /* Đường kẻ phân cách nhẹ */
+  --color-border-standard: #d0d4e4;   /* Viền input, ô nhập liệu tiêu chuẩn */
+  --color-border-brand: #11025e;      /* Viền khi focus hoặc trạng thái kích hoạt */
+
+  /* ============================================================
+     5. MÃ MÀU TRẠNG THÁI NGHIỆP VỤ (Business Status Colors)
+     Áp dụng cho trạng thái đơn hàng, kho bãi, phiếu kiểm kê
+     ============================================================ */
+  /* Nguy hiểm / Lỗi / Hủy đơn / Hàng hư hỏng (Danger) */
+  --color-status-danger: #cf1322;
+  --color-status-danger-light: #fff1f0;
+  --color-status-danger-border: #ffa39e;
+
+  /* Thành công / Đã hoàn thành / Tồn khả dụng (Success) */
+  --color-status-success: #389e0d;
+  --color-status-success-light: #f6ffed;
+  --color-status-success-border: #b7eb8f;
+
+  /* Cảnh báo / Chờ duyệt / Tồn kho thấp (Warning) */
+  --color-status-warning: #d48806;
+  --color-status-warning-light: #fffbe6;
+  --color-status-warning-border: #ffe58f;
+
+  /* Thông tin / Đang xử lý / Tiếp nhận (Info) */
+  --color-status-info: #096dd9;
+  --color-status-info-light: #e6f7ff;
+  --color-status-info-border: #91d5ff;
+
+  /* ============================================================
+     6. MÃ MÀU PHÂN HỆ VAI TRÒ & NGƯỜI DÙNG (Role Theme Colors)
+     ============================================================ */
+  /* Quản lý cửa hàng (Admin / Store Manager) */
+  --color-role-admin: #11025e;
+  --color-role-admin-light: #eceafb;
+  --color-role-admin-dark: #0a013b;
+
+  /* Nhân viên Mua hàng (Purchasing Staff) */
+  --color-role-purchasing: #11025e;
+  --color-role-purchasing-light: #eceafb;
+  --color-role-purchasing-dark: #0a013b;
+
+  /* Thủ kho & Điều phối (Warehouse Keeper) */
+  --color-role-warehouse: #11025e;
+  --color-role-warehouse-light: #eceafb;
+  --color-role-warehouse-dark: #0a013b;
+
+  /* Nhân viên Bán hàng (Sales Staff) */
+  --color-role-sales: #11025e;
+  --color-role-sales-light: #eceafb;
+  --color-role-sales-dark: #0a013b;
+
+  /* Nhân viên Giao hàng (Delivery / Shipper) */
+  --color-role-delivery: #11025e;
+  --color-role-delivery-light: #eceafb;
+  --color-role-delivery-dark: #0a013b;
+
+  /* Kế toán công nợ (Accountant) */
+  --color-role-accountant: #11025e;
+  --color-role-accountant-light: #eceafb;
+  --color-role-accountant-dark: #0a013b;
+
+  /* ============================================================
+     7. MÃ MÀU SẮC GẠCH & TONE MÀU LÔ HÀNG (Tile Colors & Batch Shades)
+     Theo UC-01 (Khai báo mã màu) và UC-07/22 (Theo dõi lô & mã màu)
+     ============================================================ */
+  --color-tile-white: #ffffff;        /* Trắng tinh khiết (Snow White) */
+  --color-tile-ivory: #faf6eb;        /* Trắng ngà / Kem sứ (Ivory/Cream) */
+  --color-tile-grey-light: #e2e8f0;   /* Xám sáng vân khói (Light Grey) */
+  --color-tile-grey-cement: #94a3b8;  /* Xám xi măng bê tông (Cement Grey) */
+  --color-tile-grey-dark: #475569;    /* Xám đậm / Ghi chì (Dark Charcoal) */
+  --color-tile-black: #1e293b;        /* Đen vân đá Marble (Nero Marquina) */
+  --color-tile-wood-oak: #d4a373;     /* Gạch vân gỗ Sồi sáng (Oak Wood) */
+  --color-tile-wood-walnut: #8c5a3c;  /* Gạch vân gỗ Óc chó trầm (Walnut Wood) */
+  --color-tile-wood-teak: #b07d62;    /* Gạch vân gỗ Teak tự nhiên (Teak Wood) */
+  --color-tile-terracotta: #c2410c;   /* Gạch tàu / Đất nung đỏ (Cotto Tile) */
+  --color-tile-marble-carrara: #f8fafc; /* Gạch đá cẩm thạch trắng mây (Carrara) */
+  --color-tile-marble-gold: #fef08a;  /* Gạch đá vàng kim Calacatta Gold */
+
+  /* Thang phân loại độ lệch màu lô gạch (Shade Variation V1 -> V4) */
+  --color-tile-tone-v1: #10b981;      /* V1: Đồng đều màu tuyệt đối giữa các viên */
+  --color-tile-tone-v2: #3b82f6;      /* V2: Biến đổi màu nhẹ trong cùng lô */
+  --color-tile-tone-v3: #f59e0b;      /* V3: Biến đổi màu trung bình */
+  --color-tile-tone-v4: #ef4444;      /* V4: Biến đổi màu ngẫu nhiên (hiệu ứng vân) */
+
+  /* ============================================================
+     8. MÃ MÀU BẢNG & BIỂU ĐỒ BÁO CÁO (Table & Chart Colors)
+     ============================================================ */
   --color-text-pill: #64748b;
   --color-text-pill-active: #0f172a;
-
   --color-neutral-bg: #f3f4f6;
   --color-neutral-text: #4b5563;
   --color-neutral-border: #e5e7eb;
 
-  --color-table-header-bg: #fafafa;
-  --color-table-row-hover: #f2fbf9;
+  --color-table-header-bg: #f8f9fc;
+  --color-table-row-hover: #f6f5fe;
 
-  --color-border-divider: #f0f0f0;
-  --color-border-standard: #d9d9d9;
-  --color-border-brand: #06a897;
+  --color-chart-resolved: #11025e;
+  --color-chart-unresolved: #9686e5;
+  --color-chart-trend: #0a013b;
+  --color-chart-trend-dot: #f8f9fc;
+  --color-chart-grid: #e6e8f0;
+  --color-chart-donut-inspection: #060126;
+  --color-chart-donut-claim: #11025e;
+  --color-chart-donut-approval: #9686e5;
+  --color-chart-donut-accounting: #d9d5f7;
+  --color-chart-gauge-track: #e6e8f0;
 
-  --color-chart-resolved: #06a897;
-  --color-chart-unresolved: #92e8dc;
-  --color-chart-trend: #0b877a;
-  --color-chart-trend-dot: #f4f8f8;
-  --color-chart-grid: #f0f0f0;
-  --color-chart-donut-inspection: #0a4740;
-  --color-chart-donut-claim: #06a897;
-  --color-chart-donut-approval: #55d7c7;
-  --color-chart-donut-accounting: #c4f4ec;
-  --color-chart-gauge-track: #f0f0f0;
+  /* ============================================================
+     8b. MÃ MÀU CHO CÁC COMPONENT GIAO DIỆN (@shared/ui Tokens)
+     Đưa toàn bộ màu của các component trong src/shared/ui ra token ngoài
+     ============================================================ */
+  /* Ô nhập liệu & FloatingInput */
+  --color-input-bg: #ffffff;
+  --color-input-bg-disabled: #eff1f7;
+  --color-input-border: #d0d4e4;
+  --color-input-border-hover: #11025e;
+  --color-input-border-focus: #11025e;
+  --color-input-border-error: #cf1322;
+  --color-input-border-warning: #d48806;
+  --color-input-label-bg: #ffffff;
+  --color-input-label-text: #5a6472;
+  --color-input-text-disabled: #8a94a3;
 
-  --color-status-danger: #cf1322;
-  --color-status-danger-light: #fff1f0;
-  --color-status-success: #389e0d;
-  --color-status-success-light: #f6ffed;
-  --color-status-warning: #d48806;
-  --color-status-warning-light: #fffbe6;
-  --color-status-info: #096dd9;
-  --color-status-info-light: #e6f7ff;
+  /* Nút bấm (Button) */
+  --color-btn-primary-bg: #11025e;
+  --color-btn-primary-hover: #24128f;
+  --color-btn-primary-active: #0a013b;
+  --color-btn-secondary-bg: #eceafb;
+  --color-btn-secondary-text: #11025e;
+  --color-btn-secondary-hover-bg: #d9d5f7;
+  --color-btn-secondary-hover-text: #0a013b;
+  --color-btn-outline-border: #d0d4e4;
+  --color-btn-outline-hover-border: #11025e;
+  --color-btn-outline-hover-text: #11025e;
+  --color-btn-danger-bg: #cf1322;
+  --color-btn-danger-hover: #a8071a;
+  --color-btn-danger-active: #820014;
+
+  /* Thẻ & Khung chứa (Card & Container) */
+  --color-card-bg: #ffffff;
+  --color-card-border: #e6e8f0;
+
+  /* Hộp thoại & Modal (Dialog / Modal) */
+  --color-dialog-bg: #ffffff;
+  --color-dialog-header-border: #e6e8f0;
+  --color-dialog-icon: #11025e;
+
+  /* Menu thả xuống (Dropdown & ActionDropdown) */
+  --color-dropdown-bg: #ffffff;
+  --color-dropdown-border: #e6e8f0;
+  --color-dropdown-hover-bg: #f8f9fc;
+  --color-dropdown-text: #1f2329;
+}
+
+/* ============================================================
+   9. ĐỊNH NGHĨA KÍCH THƯỚC TIÊU CHUẨN (:root Custom Properties)
+   Bao gồm: Kích thước gạch thực tế, Quy cách đóng gói, UI Sizes
+   ============================================================ */
+:root {
+  /* ------------------------------------------------------------
+     A. KÍCH THƯỚC GẠCH VUÔNG (Square Tiles - UC-04: cm / mm)
+     ------------------------------------------------------------ */
+  --tile-size-10x10: 100mm;           /* 10x10 cm: Gạch thẻ, mosaic trang trí */
+  --tile-size-20x20: 200mm;           /* 20x20 cm: Gạch bông cổ điển, lát nhà tắm nhỏ */
+  --tile-size-30x30: 300mm;           /* 30x30 cm: Gạch chống trơn nhà vệ sinh, ban công */
+  --tile-size-40x40: 400mm;           /* 40x40 cm: Gạch lát sân vườn, lối đi ngoài trời */
+  --tile-size-50x50: 500mm;           /* 50x50 cm: Gạch lát sàn công trình dân dụng */
+  --tile-size-60x60: 600mm;           /* 60x60 cm: Gạch lát nền phòng khách thông dụng nhất */
+  --tile-size-80x80: 800mm;           /* 80x80 cm: Gạch Granite/Porcelain phòng khách lớn */
+  --tile-size-100x100: 1000mm;        /* 100x100 cm: Gạch khổ lớn cao cấp */
+  --tile-size-120x120: 1200mm;        /* 120x120 cm: Gạch đại bản biệt thự, khách sạn */
+
+  /* ------------------------------------------------------------
+     B. KÍCH THƯỚC GẠCH CHỮ NHẬT & TẤM LỚN (Rectangle & Slabs - UC-04)
+     ------------------------------------------------------------ */
+  --tile-size-30x60: 300mm 600mm;     /* 30x60 cm: Kích thước ốp tường nhà tắm/bếp phổ biến nhất */
+  --tile-size-40x80: 400mm 800mm;     /* 40x80 cm: Gạch ốp tường sang trọng cao cấp */
+  --tile-size-60x120: 600mm 1200mm;   /* 60x120 cm: Gạch tấm lớn ốp vách TV, mặt tiền, sàn sảnh */
+  --tile-size-80x160: 800mm 1600mm;   /* 80x160 cm: Gạch Slab xương bán sứ khổ lớn */
+  --tile-size-120x240: 1200mm 2400mm; /* 120x240 cm: Gạch Porcelain Slab nguyên tấm kịch trần */
+
+  /* ------------------------------------------------------------
+     C. KÍCH THƯỚC GẠCH THANH GIẢ GỖ (Wood Plank Tiles - UC-04)
+     ------------------------------------------------------------ */
+  --tile-size-15x60: 150mm 600mm;     /* 15x60 cm: Thanh gỗ ốp lát xương cá thông dụng */
+  --tile-size-15x80: 150mm 800mm;     /* 15x80 cm: Thanh gỗ phòng ngủ ấm cúng */
+  --tile-size-15x90: 150mm 900mm;     /* 15x90 cm: Thanh gỗ dài cao cấp nhập khẩu */
+  --tile-size-20x100: 200mm 1000mm;   /* 20x100 cm: Bản gỗ rộng tự nhiên */
+  --tile-size-20x120: 200mm 1200mm;   /* 20x120 cm: Thanh gỗ đại bản cao cấp */
+
+  /* ------------------------------------------------------------
+     D. QUY CÁCH ĐÓNG GÓI TIÊU CHUẨN (Packaging Specs - UC-05, UC-06)
+     Số viên/hộp và m²/hộp dùng làm cơ sở quy đổi tồn kho
+     ------------------------------------------------------------ */
+  /* Gạch 60x60: 4 viên/hộp = 1.44 m²/hộp */
+  --tile-pack-60x60-pcs: 4;
+  --tile-pack-60x60-area: 1.44m2;
+  --tile-pack-60x60-weight: 32kg;
+
+  /* Gạch 80x80: 3 viên/hộp = 1.92 m²/hộp */
+  --tile-pack-80x80-pcs: 3;
+  --tile-pack-80x80-area: 1.92m2;
+  --tile-pack-80x80-weight: 48kg;
+
+  /* Gạch 30x60: 8 viên/hộp = 1.44 m²/hộp */
+  --tile-pack-30x60-pcs: 8;
+  --tile-pack-30x60-area: 1.44m2;
+  --tile-pack-30x60-weight: 29kg;
+
+  /* Gạch 30x30: 11 viên/hộp = 0.99 m²/hộp */
+  --tile-pack-30x30-pcs: 11;
+  --tile-pack-30x30-area: 0.99m2;
+  --tile-pack-30x30-weight: 18kg;
+
+  /* Gạch 60x120: 2 viên/hộp = 1.44 m²/hộp */
+  --tile-pack-60x120-pcs: 2;
+  --tile-pack-60x120-area: 1.44m2;
+  --tile-pack-60x120-weight: 38kg;
+
+  /* Gạch thanh 15x80: 8 viên/hộp = 0.96 m²/hộp */
+  --tile-pack-15x80-pcs: 8;
+  --tile-pack-15x80-area: 0.96m2;
+  --tile-pack-15x80-weight: 21kg;
+
+  /* ------------------------------------------------------------
+     E. KÍCH THƯỚC THÀNH PHẦN GIAO DIỆN (UI Component Sizes & Heights)
+     Đồng bộ với Theme Ant Design và thiết kế hệ thống
+     ------------------------------------------------------------ */
+  /* Chiều cao các ô nhập liệu & nút bấm (Control Heights) */
+  --size-control-sm: 32px;            /* Nút nhỏ, input trong bảng / filter phụ */
+  --size-control-md: 40px;            /* Chiều cao chuẩn hệ thống: nút, input, dropdown */
+  --size-control-lg: 48px;            /* Nút lớn: màn hình login, xác nhận thanh toán */
+
+  /* Kích thước bảng dữ liệu (Data Table Sizes) */
+  --size-table-row: 40px;             /* Chiều cao cố định mỗi dòng dữ liệu */
+  --size-table-header: 40px;          /* Chiều cao dòng tiêu đề cột bảng */
+  --size-table-padding-x: 12px;       /* Khoảng đệm ngang trong mỗi ô */
+  --size-table-padding-y: 4px;        /* Khoảng đệm dọc trong mỗi ô */
+
+  /* Kích thước khung bố cục (Layout Structure Sizes) */
+  --size-header-height: 56px;         /* Chiều cao thanh AppHeader trên cùng */
+  --size-sidebar-width: 274px;        /* Chiều rộng thanh điều hướng AppSidebar khi mở */
+  --size-sidebar-collapsed: 0px;      /* Chiều rộng sidebar khi thu gọn */
+
+  /* Kích thước cửa sổ bật lên (Modal / Dialog / Drawer Widths) */
+  --size-modal-sm: 480px;             /* Hộp thoại thông báo / xác nhận đơn giản */
+  --size-modal-md: 640px;             /* Hộp thoại chỉnh sửa thông tin, form ngắn */
+  --size-modal-lg: 880px;             /* Hộp thoại danh sách sản phẩm, chọn lô hàng */
+  --size-modal-xl: 1140px;            /* Hộp thoại chi tiết đơn hàng, phiếu nhập xuất kho */
+  --size-drawer-width: 460px;         /* Chiều rộng ngăn kéo bộ lọc nâng cao */
+
+  /* Kích thước bo góc chuẩn (Border Radius) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;                   /* Chuẩn bo góc cho Button và Card */
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  /* Kích thước phông chữ hệ thống (Font Sizes) */
+  --font-size-2xs: 10px;              /* Badge nhỏ, chỉ số phụ */
+  --font-size-xs: 11px;               /* Chú thích nhỏ, ngày giờ */
+  --font-size-sm: 12px;               /* Nhãn form, văn bản phụ */
+  --font-size-base: 13.5px;           /* Kích thước chữ cơ sở toàn app */
+  --font-size-md: 14px;               /* Tiêu đề mục nhỏ, chữ nổi bật */
+  --font-size-lg: 16px;               /* Tiêu đề Card, tiêu đề Modal */
+  --font-size-xl: 18px;               /* Tiêu đề phân hệ */
+  --font-size-2xl: 24px;              /* Tiêu đề trang / Trang Login */
+
+  /* ------------------------------------------------------------
+     F. BIẾN MÀU THÀNH PHẦN GIAO DIỆN (UI Component Colors & Focus Rings)
+     ------------------------------------------------------------ */
+  --color-input-shadow-focus: rgba(194, 94, 46, 0.16);
+  --color-input-shadow-error: rgba(207, 19, 34, 0.16);
+  --color-input-shadow-warning: rgba(212, 136, 6, 0.16);
+  --color-input-label-bg: var(--color-bg-card, #ffffff);
+  --color-input-label-text: var(--color-text-secondary, #5a6472);
 }
 
 /* Hide scrollbar visually while maintaining scroll functionality */
@@ -376,7 +644,7 @@ body,
 .portal-ribbon-tabs .ant-tabs-tab-active span,
 .portal-segmented-tabs .ant-tabs-tab-active .ant-tabs-tab-btn,
 .portal-segmented-tabs .ant-tabs-tab-active span {
-  color: #0b877a !important;
+  color: var(--color-brand-dark) !important;
   font-weight: 600 !important;
 }
 

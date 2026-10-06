@@ -250,7 +250,7 @@ export function DataTable<T extends object>({
       )}
       styles={CARD_BODY_STYLES}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider bg-white px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider bg-bg-card px-4 py-2.5">
         <div className="flex items-center gap-2">
           {title ? <span className="text-[13.5px] font-bold text-text-main">{title}</span> : null}
           {displayTotalText ? (

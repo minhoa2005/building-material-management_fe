@@ -36,7 +36,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const savedUser = useMemo(() => {
     try {
       const raw = localStorage.getItem('tile_erp_user');
-      return raw ? (JSON.parse(raw) as { name?: string; email?: string }) : null;
+      return raw
+        ? (JSON.parse(raw) as { name?: string; email?: string; role?: string })
+        : null;
     } catch {
       return null;
     }
@@ -44,6 +46,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
   const currentUserName = savedUser?.name || defaultUserName;
   const currentUserEmail = savedUser?.email || defaultUserEmail;
+  const currentUserRole = savedUser?.role || 'admin';
 
   const handleLogout = () => {
     clearAccessToken();
@@ -75,7 +78,11 @@ export const MainLayout: FC<MainLayoutProps> = ({
     };
 
     return routesConfig
-      .filter((route) => route.meta?.sidebar)
+      .filter(
+        (route) =>
+          Boolean(route.meta?.sidebar) &&
+          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)),
+      )
       .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
       .map((route) => ({
         key: route.meta?.sidebar?.key || route.path,
@@ -83,7 +90,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         icon: getIcon(route.path),
         path: route.path,
       }));
-  }, []);
+  }, [currentUserRole]);
 
   const groups = propGroups ?? defaultGroups;
 

@@ -8,10 +8,10 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
-  pending: 'gold',
-  processing: 'blue',
-  completed: 'green',
-  cancelled: 'red',
+  pending: 'default',
+  processing: '#11025e',
+  completed: '#0a013b',
+  cancelled: 'default',
 };
 
 export const DEFAULT_PAGE_SIZE = 10;

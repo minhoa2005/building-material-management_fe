@@ -90,7 +90,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
                 >
                   <FilterSlidersIcon />
                   {hasActiveFilter ? (
-                    <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-white" />
+                    <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-bg-card" />
                   ) : null}
                 </button>
               </Tooltip>
