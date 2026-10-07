@@ -3,12 +3,13 @@
 @theme {
   /* ============================================================
      1. MÃ MÀU THƯƠNG HIỆU & HỆ MÀU CHỦ ĐẠO (Brand & Color Ramp)
-     Màu đỏ cam đất nung / Terracotta gốm sứ đặc trưng của ngành Gạch Ốp Lát
+     Hệ màu Indigo Navy #11025e chuẩn toàn hệ thống
      ============================================================ */
   --color-brand: #11025e;             /* Màu nhận diện chính: Xanh tím đậm Indigo Navy */
   --color-brand-hover: #24128f;       /* Màu hover nút bấm / liên kết */
   --color-brand-dark: #0a013b;        /* Màu active, viền nhấn & chữ tiêu đề */
   --color-brand-light: #eceafb;       /* Màu nền nhẹ highlight, badge, dòng chọn */
+  --color-brand-shadow: rgba(17, 2, 94, 0.16);
 
   /* Thang độ đậm nhạt màu chủ đạo (Indigo Ramp 50 - 900) */
   --color-brand-50: #f6f5fe;
@@ -28,6 +29,11 @@
   --color-text-main: #1f2329;         /* Chữ nội dung chính, độ tương phản cao */
   --color-text-secondary: #5a6472;    /* Chữ phụ, nhãn thông tin, mô tả */
   --color-text-muted: #8a94a3;        /* Chữ mờ, placeholder, ghi chú thời gian */
+  --color-text-brand: #11025e;        /* Chữ thương hiệu chính */
+  --color-text-brand-dark: #0a013b;   /* Chữ thương hiệu nhấn đậm */
+  --color-text-inverse: #ffffff;      /* Chữ trắng tương phản nền tối */
+  --color-text-danger: #cf1322;       /* Chữ cảnh báo đỏ / lỗi */
+  --color-text-success: #389e0d;      /* Chữ thành công xanh lá */
 
   /* ============================================================
      3. MÃ MÀU NỀN HỆ THỐNG (Background Colors)
@@ -35,11 +41,13 @@
   --color-bg-app: #f8f9fc;            /* Nền tổng thể ứng dụng: tone xanh xám nhẹ */
   --color-bg-card: #ffffff;           /* Nền thẻ nội dung, card, bảng */
   --color-bg-surface: #eff1f7;        /* Nền bề mặt khu vực thao tác */
+  --color-bg-sidebar: #ffffff;        /* Nền thanh điều hướng sidebar */
+  --color-bg-header: #ffffff;         /* Nền thanh điều hướng header */
   --color-bg-neutral-pill: #f0f2f8;   /* Nền tag/pill trung tính */
   --color-bg-brand-soft: #eceafb;     /* Nền mềm dịu */
   --color-bg-input-soft: #fbfbfe;     /* Nền ô nhập liệu nhạt */
   --color-bg-row-active: #f6f5fe;     /* Nền dòng đang được chọn trong bảng */
-  --color-bg-pill: #f0f2f8;           /* Nền thanh chọn tab chuyển đổi */
+  --color-bg-pill: #f1f5f9;           /* Nền thanh chọn tab chuyển đổi */
 
   /* ============================================================
      4. MÃ MÀU VIỀN & PHÂN CÁCH (Border & Divider Colors)
@@ -47,6 +55,8 @@
   --color-border-divider: #e6e8f0;    /* Đường kẻ phân cách nhẹ */
   --color-border-standard: #d0d4e4;   /* Viền input, ô nhập liệu tiêu chuẩn */
   --color-border-brand: #11025e;      /* Viền khi focus hoặc trạng thái kích hoạt */
+  --color-border-brand-dark: #0a013b; /* Viền thương hiệu nhấn đậm */
+  --color-border-brand-soft: #d9d5f7; /* Viền thương hiệu nhạt */
 
   /* ============================================================
      5. MÃ MÀU TRẠNG THÁI NGHIỆP VỤ (Business Status Colors)
@@ -56,6 +66,8 @@
   --color-status-danger: #cf1322;
   --color-status-danger-light: #fff1f0;
   --color-status-danger-border: #ffa39e;
+  --color-status-danger-hover: #a8071a;
+  --color-status-danger-active: #820014;
 
   /* Thành công / Đã hoàn thành / Tồn khả dụng (Success) */
   --color-status-success: #389e0d;
@@ -137,8 +149,18 @@
   --color-neutral-text: #4b5563;
   --color-neutral-border: #e5e7eb;
 
+  --color-pill-bg: #f1f5f9;
+  --color-pill-text: #64748b;
+  --color-pill-active-bg: #ffffff;
+  --color-pill-active-text: #0f172a;
+
   --color-table-header-bg: #f8f9fc;
+  --color-table-header-text: #8a94a3;
   --color-table-row-hover: #f6f5fe;
+  --color-table-cell-text: #1f2329;
+  --color-table-cell-border: #e6e8f0;
+  --color-table-badge-bg: #eceafb;
+  --color-table-badge-text: #11025e;
 
   --color-chart-resolved: #11025e;
   --color-chart-unresolved: #9686e5;
@@ -157,7 +179,10 @@
      ============================================================ */
   /* Ô nhập liệu & FloatingInput */
   --color-input-bg: #ffffff;
-  --color-input-bg-disabled: #eff1f7;
+  --color-input-bg-disabled: #f5f5f5;
+  --color-input-bg-error: #fff1f0;
+  --color-input-text: #1f2329;
+  --color-input-placeholder: #8a94a3;
   --color-input-border: #d0d4e4;
   --color-input-border-hover: #11025e;
   --color-input-border-focus: #11025e;
@@ -171,6 +196,7 @@
   --color-btn-primary-bg: #11025e;
   --color-btn-primary-hover: #24128f;
   --color-btn-primary-active: #0a013b;
+  --color-btn-primary-text: #ffffff;
   --color-btn-secondary-bg: #eceafb;
   --color-btn-secondary-text: #11025e;
   --color-btn-secondary-hover-bg: #d9d5f7;
@@ -196,6 +222,24 @@
   --color-dropdown-border: #e6e8f0;
   --color-dropdown-hover-bg: #f8f9fc;
   --color-dropdown-text: #1f2329;
+
+  /* Thanh điều hướng bên (Sidebar) */
+  --color-sidebar-bg: #ffffff;
+  --color-sidebar-border: #e6e8f0;
+  --color-sidebar-item-bg: transparent;
+  --color-sidebar-item-text: #1f2329;
+  --color-sidebar-item-icon: #1f2329;
+  --color-sidebar-caret: #8a94a3;
+  --color-sidebar-active-bg: #11025e;
+  --color-sidebar-active-text: #ffffff;
+  --color-sidebar-active-icon: #ffffff;
+  --color-sidebar-active-caret: #ffffff;
+  --color-sidebar-submenu-bg: #f8f9fc;
+  --color-sidebar-submenu-divider: #e6e8f0;
+  --color-sidebar-subitem-text: #5a6472;
+  --color-sidebar-subitem-active-bg: #eceafb;
+  --color-sidebar-subitem-active-text: #0a013b;
+  --color-sidebar-subitem-active-border: #11025e;
 }
 
 /* ============================================================
@@ -316,7 +360,8 @@
   /* ------------------------------------------------------------
      F. BIẾN MÀU THÀNH PHẦN GIAO DIỆN (UI Component Colors & Focus Rings)
      ------------------------------------------------------------ */
-  --color-input-shadow-focus: rgba(194, 94, 46, 0.16);
+  --color-brand-shadow: rgba(17, 2, 94, 0.16);
+  --color-input-shadow-focus: rgba(17, 2, 94, 0.16);
   --color-input-shadow-error: rgba(207, 19, 34, 0.16);
   --color-input-shadow-warning: rgba(212, 136, 6, 0.16);
   --color-input-label-bg: var(--color-bg-card, #ffffff);
