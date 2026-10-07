@@ -5,11 +5,11 @@
 This is a React 19, TypeScript, and Vite frontend using Redux Toolkit, Ant Design, and Tailwind CSS.
 
 - `src/app/`: routing, layouts, store, authentication wiring, and error handling.
-- `src/features/`: business modules (`auth`, `orders`, `owner`, `roles`); expose public APIs through `index.ts`.
+- `src/features/`: business modules (`accounts`, `auth`, `orders`, `owner`, `roles`); expose public APIs through `index.ts`.
 - `src/shared/`: reusable UI wrappers, components, hooks, and utilities.
 - `src/config/`: branding, colors, and theme tokens.
 - `src/index.css`: global styles; `dist/` contains generated build output.
-- Tests live beside source files. `test/setup.ts` initializes tests; `src/test/msw/` and `mocks/` provide mock API support.
+- Tests live beside source files. `test/setup.ts` initializes tests; `test/msw/server.ts` and `mocks/handlers.ts` provide mock API support.
 
 Keep imports flowing `app → features → shared → config`. Access other features through their public exports. Use `@shared/ui` wrappers instead of importing Ant Design directly into features; keep API orchestration in pages or containers.
 
@@ -27,6 +27,15 @@ Keep imports flowing `app → features → shared → config`. Access other feat
 ## Coding Style & Naming Conventions
 
 Match existing two-space indentation, single quotes, and semicolons. Use PascalCase for component files, camelCase for utilities, and `use` prefixes for hooks. Prefer configured aliases such as `@shared/*` and `@features/*`. TypeScript is strict; prefix deliberately unused parameters with `_`. No dedicated formatter is configured. Reuse existing utilities before adding abstractions or dependencies.
+
+## UI/UX & Color Palette Guidelines
+
+- **Quy tắc phối màu 60-30-10 (Tối đa 3 màu sắc trên 1 màn hình)**:
+  Mỗi màn hình giao diện tuyệt đối không được vượt quá **3 màu sắc chủ đạo**:
+  1. **Màu nền & trung tính (~60%)**: Trắng (`#ffffff`) và các sắc thái xám nhạt (`#f8f9fc`, `#e6e8f0`) làm nền app, thẻ card, bảng biểu và đường viền.
+  2. **Màu thương hiệu chủ đạo (~30%)**: Tím thương hiệu (`#11025e` / `COLORS.brand.primary`) cho nút bấm chính, menu đang chọn (active), icon trọng tâm và tiêu đề chính.
+  3. **Màu điểm nhấn / trạng thái (~10%)**: Tối đa 1 màu trạng thái duy nhất tùy ngữ cảnh của màn hình (ví dụ: Xanh lá cho thành công/hoạt động, Đỏ cho cảnh báo/khóa, hoặc Xanh dương cho thông tin).
+  - Nghiêm cấm dùng quá nhiều màu hỗn tạp (cầu vồng) trên cùng một màn hình để đảm bảo thị giác gọn gàng, tính nhất quán thương hiệu và chuẩn mực ERP chuyên nghiệp.
 
 ## Testing Guidelines
 

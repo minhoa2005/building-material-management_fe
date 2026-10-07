@@ -2,8 +2,10 @@ import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   Navigate,
+  useRouteError,
   type RouteObject,
 } from 'react-router-dom';
+import { Button } from '@shared/ui';
 import { Loader } from '@shared/components/Loader';
 import { getAccessToken } from '@shared/lib/authToken';
 import { AuthLayout } from './AuthLayout';
@@ -81,9 +83,35 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
   };
 }
 
+const RouteErrorFallback: React.FC = () => {
+  const error = useRouteError() as Error | undefined;
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-bg-app p-6">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-lg border border-border-divider p-8 text-center">
+        <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-50 flex items-center justify-center text-status-error font-bold text-xl">
+          !
+        </div>
+        <h2 className="text-xl font-bold text-text-main mb-2">Đã có lỗi xảy ra</h2>
+        <p className="text-sm text-text-muted mb-6">
+          {error?.message || 'Có sự cố khi tải trang, vui lòng thử lại hoặc tải lại trình duyệt.'}
+        </p>
+        <div className="flex justify-center gap-3">
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Tải lại trang
+          </Button>
+          <Button variant="outline" onClick={() => (window.location.href = '/owner')}>
+            Về trang chủ
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const router = createBrowserRouter([
   {
     element: <AuthLayout />,
+    errorElement: <RouteErrorFallback />,
     children: [
       {
         path: '/login',
@@ -98,6 +126,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
+    errorElement: <RouteErrorFallback />,
     children: routesConfig.map(transformRouteItem),
   },
 ]);

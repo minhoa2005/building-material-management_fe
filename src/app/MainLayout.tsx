@@ -2,10 +2,13 @@ import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
   AccountBookOutlined,
-  CrownOutlined,
+  DashboardOutlined,
   InboxOutlined,
+  SafetyCertificateOutlined,
   ShoppingCartOutlined,
-  ShoppingOutlined,
+  ShopOutlined,
+  TeamOutlined,
+  UserAddOutlined,
 } from '@ant-design/icons';
 import { Loader } from '@shared/components/Loader';
 import { clearAccessToken } from '@shared/lib/authToken';
@@ -65,15 +68,23 @@ export const MainLayout: FC<MainLayoutProps> = ({
     const getIcon = (path: string) => {
       switch (path) {
         case '/owner':
-          return <CrownOutlined />;
+          return <DashboardOutlined />;
+        case '/accounts':
+          return <TeamOutlined />;
+        case '/accounts/create':
+          return <UserAddOutlined />;
+        case '/accounts/roles':
+          return <SafetyCertificateOutlined />;
+        case '/orders':
+          return <ShoppingCartOutlined />;
         case '/sales':
-          return <ShoppingOutlined />;
+          return <ShopOutlined />;
         case '/warehouse':
           return <InboxOutlined />;
         case '/accountant':
           return <AccountBookOutlined />;
         default:
-          return <ShoppingCartOutlined />;
+          return <DashboardOutlined />;
       }
     };
 
@@ -87,6 +98,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
       .map((route) => ({
         key: route.meta?.sidebar?.key || route.path,
         label: route.meta?.sidebar?.label || route.meta?.title || route.path,
+        sectionTitle: route.meta?.sidebar?.sectionTitle,
+        badge: route.meta?.sidebar?.badge,
+        badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
         path: route.path,
       }));

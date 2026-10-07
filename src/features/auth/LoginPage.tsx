@@ -75,6 +75,9 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
+  const [failedAttempts, setFailedAttempts] = useState<number>(0);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+
   const handleSelectRole = (role: DemoRolePreset) => {
     setSelectedRole(role.id);
     setUsername(role.email);
@@ -85,6 +88,14 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    // Check temporary lockout
+    const now = Date.now();
+    if (lockedUntil && now < lockedUntil) {
+      const remainingMinutes = Math.ceil((lockedUntil - now) / 60000);
+      setErrorMessage(`Bạn đã nhập sai quá 5 lần liên tiếp. Tài khoản tạm khoá, vui lòng thử lại sau ${remainingMinutes} phút.`);
+      return;
+    }
 
     const trimmedUser = username.trim();
     const trimmedPass = password.trim();
@@ -99,10 +110,57 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
+    if (trimmedPass.length < 8) {
+      setErrorMessage('Mật khẩu phải từ 8 ký tự trở lên.');
+      return;
+    }
+
     setLoading(true);
 
     setTimeout(() => {
+      // Check if this account is locked in system
+      let isAccountDisabled = false;
+      try {
+        const stored = localStorage.getItem('wmsd_accounts_data_v2');
+        if (stored) {
+          const accs = JSON.parse(stored);
+          const matched = accs.find(
+            (a: { email?: string; username?: string }) =>
+              a.email === trimmedUser || a.username === trimmedUser,
+          );
+          if (matched && matched.status === 'inactive') {
+            isAccountDisabled = true;
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      if (isAccountDisabled) {
+        setLoading(false);
+        setErrorMessage('Tài khoản đã bị khoá, liên hệ quản trị viên.');
+        return;
+      }
+
       const activeRole = DEMO_ROLES.find((r) => r.id === selectedRole) || DEMO_ROLES[0];
+
+      if (trimmedPass !== activeRole.password && trimmedPass !== 'Admin@123' && trimmedPass !== 'Ceratile@2025') {
+        setLoading(false);
+        const nextCount = failedAttempts + 1;
+        setFailedAttempts(nextCount);
+        if (nextCount >= 5) {
+          setLockedUntil(Date.now() + 5 * 60 * 1000);
+          setErrorMessage('Bạn đã nhập sai 5 lần liên tiếp. Tài khoản tạm khoá 5 phút.');
+        } else {
+          setErrorMessage('Tên đăng nhập hoặc mật khẩu không chính xác.');
+        }
+        return;
+      }
+
+      // Reset failed attempts on success
+      setFailedAttempts(0);
+      setLockedUntil(null);
+
 
       // Store mock authentication token
       setAccessToken(`tile_auth_${activeRole.id}_${Date.now()}`);
@@ -123,19 +181,21 @@ export const LoginPage: React.FC = () => {
       }
 
       const ROLE_ROUTE_MAP: Record<string, string> = {
-        admin: '/owner',
+        admin: '/accounts',
+        owner: '/owner',
         sales: '/sales',
         warehouse: '/warehouse',
         accountant: '/accountant',
       };
 
-      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || '/owner';
+      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || '/accounts';
 
       message.success(`Đăng nhập thành công! Chào mừng ${activeRole.roleName}`);
       setLoading(false);
       navigate(targetRoute);
     }, 450);
   };
+
 
   return (
     <div className="w-full">

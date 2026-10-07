@@ -95,14 +95,28 @@ export const Button: FC<ButtonProps> = ({
     }
   }
 
-  const primaryClass =
-    antdType === 'primary' && !isDanger
-      ? '!bg-brand hover:!bg-brand-hover !border-brand text-white shadow-sm'
-      : '';
+  let variantClass = '';
+  if (isDanger) {
+    variantClass =
+      variant === 'danger-outline'
+        ? '!border-btn-danger-bg !text-btn-danger-bg hover:!bg-status-danger-light'
+        : '!bg-btn-danger-bg hover:!bg-btn-danger-hover active:!bg-btn-danger-active !border-btn-danger-bg !text-btn-primary-text shadow-xs';
+  } else if (variant === 'secondary') {
+    variantClass =
+      '!bg-btn-secondary-bg hover:!bg-btn-secondary-hover-bg !text-btn-secondary-text hover:!text-btn-secondary-hover-text !border-transparent';
+  } else if (variant === 'outline') {
+    variantClass =
+      '!border-btn-outline-border hover:!border-btn-outline-hover-border hover:!text-btn-outline-hover-text text-text-main !bg-transparent';
+  } else if (antdType === 'primary') {
+    variantClass =
+      '!bg-btn-primary-bg hover:!bg-btn-primary-hover active:!bg-btn-primary-active !border-btn-primary-bg !text-btn-primary-text shadow-xs';
+  }
 
-  // Mọi nút cao đúng 40px như ô nhập — kể cả size 'sm'. `size` từ đây chỉ còn
-  // điều khiển cỡ chữ và padding ngang, không còn đổi chiều cao.
-  const heightClass = clsx('!h-10 !min-h-10', !children && icon ? '!w-10 !px-0' : '');
+  // Kích thước chuẩn: md/lg cao 40px đồng bộ form; sm/small cao 32px đồng bộ bảng dữ liệu
+  const isSmall = size === 'sm' || size === 'small';
+  const heightClass = isSmall
+    ? clsx('!h-8 !min-h-8 text-xs', !children && icon ? '!w-8 !px-0' : '')
+    : clsx('!h-10 !min-h-10', !children && icon ? '!w-10 !px-0' : '');
 
   const buttonElement = (
     <AntButton
@@ -115,7 +129,7 @@ export const Button: FC<ButtonProps> = ({
       disabled={disabled}
       icon={icon ?? leftIcon}
       onClick={onClick}
-      className={clsx(heightClass, primaryClass, className)}
+      className={clsx(heightClass, variantClass, className)}
       style={style}
       {...rest}
     >

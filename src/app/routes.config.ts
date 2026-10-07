@@ -3,6 +3,9 @@ import React, { lazy } from 'react';
 export interface RouteSidebarMeta {
   label: string;
   key: string;
+  sectionTitle?: string;
+  badge?: string | number;
+  badgeColor?: string;
   icon?: string;
   order?: number;
 }
@@ -38,9 +41,66 @@ export const routesConfig: AppRouteItem[] = [
       requiresAuth: true,
       allowedRoles: ['admin', 'manager'],
       sidebar: {
-        label: 'Tổng Quan Chủ Cửa Hàng',
+        label: 'Tổng Quan Hệ Thống',
+        sectionTitle: 'QUẢN TRỊ VIÊN (WMSD ADMIN)',
         key: '/owner',
         order: 1,
+      },
+    },
+  },
+  {
+    path: '/accounts',
+    lazyComponent: lazy(() =>
+      import('@features/accounts').then((m) => ({ default: m.AccountListPage })),
+    ),
+    meta: {
+      title: 'Quản Lý Tài Khoản',
+      requiresAuth: true,
+      allowedRoles: ['admin'],
+      sidebar: {
+        label: 'Quản Lý Tài Khoản',
+        badge: '6 NV',
+        key: '/accounts',
+        order: 2,
+      },
+    },
+  },
+  {
+    path: '/accounts/create',
+    lazyComponent: lazy(() =>
+      import('@features/accounts').then((m) => ({ default: m.CreateAccountPage })),
+    ),
+    meta: {
+      title: 'Tạo Tài Khoản Nhân Viên',
+      requiresAuth: true,
+      allowedRoles: ['admin'],
+    },
+  },
+  {
+    path: '/accounts/:id',
+    lazyComponent: lazy(() =>
+      import('@features/accounts').then((m) => ({ default: m.AccountDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Tài Khoản',
+      requiresAuth: true,
+      allowedRoles: ['admin'],
+    },
+  },
+  {
+    path: '/accounts/roles',
+
+    lazyComponent: lazy(() =>
+      import('@features/accounts').then((m) => ({ default: m.RolePermissionsPage })),
+    ),
+    meta: {
+      title: 'Phân Quyền & Vai Trò',
+      requiresAuth: true,
+      allowedRoles: ['admin'],
+      sidebar: {
+        label: 'Phân Quyền & Vai Trò',
+        key: '/accounts/roles',
+        order: 3,
       },
     },
   },
@@ -50,13 +110,15 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/orders').then((m) => ({ default: m.OrderPage })),
     ),
     meta: {
-      title: 'Orders',
+      title: 'Đơn Hàng & Giao Nhận',
       requiresAuth: true,
-      allowedRoles: ['admin', 'manager', 'operator', 'sales'],
+      allowedRoles: ['admin', 'sales', 'manager'],
       sidebar: {
         label: 'Đơn Hàng & Giao Nhận',
+        sectionTitle: 'GIÁM SÁT NGHIỆP VỤ',
+        badge: '12',
         key: '/orders',
-        order: 2,
+        order: 4,
       },
     },
   },
@@ -68,11 +130,12 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Kinh Doanh - Bán Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'sales'],
+      allowedRoles: ['sales'],
       sidebar: {
         label: 'Kinh Doanh & Bán Hàng',
+        sectionTitle: 'PHÂN HỆ BÁN HÀNG',
         key: '/sales',
-        order: 3,
+        order: 5,
       },
     },
   },
@@ -84,11 +147,13 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Kho Vận & Điều Phối',
       requiresAuth: true,
-      allowedRoles: ['admin', 'warehouse'],
+      allowedRoles: ['warehouse'],
       sidebar: {
         label: 'Kho Vận & Lô Gạch',
+        sectionTitle: 'PHÂN HỆ KHO VẬN',
+        badge: '3 kho',
         key: '/warehouse',
-        order: 4,
+        order: 6,
       },
     },
   },
@@ -100,11 +165,12 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Kế Toán & Công Nợ',
       requiresAuth: true,
-      allowedRoles: ['admin', 'accountant'],
+      allowedRoles: ['accountant'],
       sidebar: {
         label: 'Kế Toán & Công Nợ',
+        sectionTitle: 'PHÂN HỆ KẾ TOÁN',
         key: '/accountant',
-        order: 5,
+        order: 7,
       },
     },
   },

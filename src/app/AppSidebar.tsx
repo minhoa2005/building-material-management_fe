@@ -12,6 +12,7 @@ export interface MenuItem {
   label: string;
   icon?: ReactNode;
   path: string;
+  badge?: string | number;
 }
 
 export interface MenuGroup {
@@ -19,6 +20,9 @@ export interface MenuGroup {
   label: string;
   icon?: ReactNode;
   path?: string;
+  sectionTitle?: string;
+  badge?: string | number;
+  badgeColor?: string;
   items?: MenuItem[];
 }
 
@@ -51,14 +55,6 @@ const CLOSED_STYLE: CSSProperties = {
   minWidth: '0px',
 };
 
-const ACTIVE_STYLE: CSSProperties = {
-  backgroundColor: COLORS.sidebar.activeBg,
-  color: COLORS.sidebar.activeText,
-};
-const INACTIVE_STYLE: CSSProperties = {
-  backgroundColor: COLORS.sidebar.itemBg,
-  color: COLORS.sidebar.itemText,
-};
 const SUBITEM_ACTIVE_STYLE: CSSProperties = {
   backgroundColor: COLORS.sidebar.subitemActiveBg,
   color: COLORS.sidebar.subitemActiveText,
@@ -89,7 +85,6 @@ export const AppSidebar: FC<AppSidebarProps> = ({
     setOpenGroupKey((prev) => (prev === key ? null : key));
   };
 
-  // fullName tu API co the la chuoi rong, khong phai undefined -> `??` khong do duoc.
   const displayName = userName?.trim() || 'Quản trị hệ thống';
 
   const userInitials = useMemo(() => {
@@ -109,21 +104,19 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       {
         key: 'profile',
         icon: <UserOutlined />,
-        label: 'Thông tin tài khoản',
-        disabled: true,
+        label: 'Thông tin tài khoản (Admin)',
       },
       {
         key: 'settings',
         icon: <SettingOutlined />,
-        label: 'Cài đặt giao diện',
-        disabled: true,
+        label: 'Cài đặt hệ thống WMSD',
       },
       { type: 'divider' },
       {
         key: 'logout',
         icon: <LogoutOutlined />,
         danger: true,
-        label: 'Đăng xuất',
+        label: 'Đăng xuất khỏi hệ thống',
         onClick: onLogout,
       },
     ],
@@ -135,88 +128,153 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       className="flex h-full flex-col overflow-hidden transition-all duration-300"
       style={isOpen ? OPEN_STYLE : CLOSED_STYLE}
     >
-      <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden py-1">
+      {/* Navigation List */}
+      <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden py-2">
         {groups.map((group) => {
           const hasItems = !!group.items?.length;
           const isGroupOpen = openGroupKey === group.key;
           const isDirectActive = !!group.path && location.pathname === group.path;
 
-          if (!hasItems && group.path) {
-            return (
-              <Link
-                key={group.key}
-                to={group.path}
-                className={clsx(
-                  'flex h-[42px] items-center gap-[11px] px-4 text-[14px] transition-all duration-150',
-                  !isDirectActive && 'hover:bg-bg-neutral-pill',
-                )}
-                style={isDirectActive ? ACTIVE_STYLE : INACTIVE_STYLE}
-              >
-                {group.icon ? <span className="flex-shrink-0">{group.icon}</span> : null}
-                <span className="flex-1 truncate">{group.label}</span>
-              </Link>
-            );
-          }
-
           return (
             <div key={group.key} className="flex flex-col">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => toggleGroup(group.key)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    toggleGroup(group.key);
-                  }
-                }}
-                className="flex h-[42px] cursor-pointer items-center gap-[11px] px-4 text-[14px] transition-all duration-150 hover:bg-bg-neutral-pill"
-                style={INACTIVE_STYLE}
-              >
-                {group.icon ? <span className="flex-shrink-0">{group.icon}</span> : null}
-                <span className="flex-1 truncate">{group.label}</span>
-                <span
-                  className="font-mono text-[11px] leading-none"
-                  style={{ color: COLORS.sidebar.caretColor }}
-                >
-                  {isGroupOpen ? '▾' : '▸'}
-                </span>
-              </div>
-              {isGroupOpen && group.items ? (
-                <div className="flex flex-col py-1" style={SUBMENU_CONTAINER_STYLE}>
-                  {group.items.map((item) => {
-                    const isActive = location.pathname === item.path;
-                    return (
-                      <Link
-                        key={item.key}
-                        to={item.path}
-                        className={clsx(
-                          'flex h-[40px] items-center pl-[49px] pr-4 text-[13.5px] transition-colors duration-150',
-                          !isActive && 'hover:bg-bg-neutral-pill',
-                        )}
-                        style={isActive ? SUBITEM_ACTIVE_STYLE : SUBITEM_INACTIVE_STYLE}
-                      >
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    );
-                  })}
+              {/* Section Header if provided */}
+              {group.sectionTitle ? (
+                <div className="mx-3 mt-3 mb-1.5 flex items-center justify-between border-t border-border-divider/60 pt-2.5 text-[10.5px] font-extrabold uppercase tracking-wider text-text-muted first:mt-0 first:border-t-0 first:pt-1">
+                  <span>{group.sectionTitle}</span>
                 </div>
               ) : null}
+
+              {!hasItems && group.path ? (
+                <Link
+                  to={group.path}
+                  className={clsx(
+                    'mx-2.5 my-0.5 flex h-[40px] items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium transition-all duration-150',
+                    isDirectActive
+                      ? 'bg-brand text-white shadow-xs font-semibold'
+                      : 'text-text-main hover:bg-bg-neutral-pill hover:text-brand',
+                  )}
+                >
+                  {group.icon ? (
+                    <span
+                      className={clsx(
+                        'flex-shrink-0 text-[15px]',
+                        isDirectActive ? 'text-white' : 'text-text-secondary',
+                      )}
+                    >
+                      {group.icon}
+                    </span>
+                  ) : null}
+                  <span className="flex-1 truncate">{group.label}</span>
+                  {group.badge ? (
+                    <span
+                      className={clsx(
+                        'rounded-full px-2 py-0.5 text-[10.5px] font-bold leading-none',
+                        isDirectActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-brand-light text-brand',
+                      )}
+                    >
+                      {group.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              ) : (
+                <div className="flex flex-col">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleGroup(group.key)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        toggleGroup(group.key);
+                      }
+                    }}
+                    className="mx-2.5 my-0.5 flex h-[40px] cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium text-text-main transition-all duration-150 hover:bg-bg-neutral-pill hover:text-brand"
+                  >
+                    {group.icon ? (
+                      <span className="flex-shrink-0 text-[15px] text-text-secondary">
+                        {group.icon}
+                      </span>
+                    ) : null}
+                    <span className="flex-1 truncate">{group.label}</span>
+                    <span
+                      className="font-mono text-[11px] leading-none"
+                      style={{ color: COLORS.sidebar.caretColor }}
+                    >
+                      {isGroupOpen ? '▾' : '▸'}
+                    </span>
+                  </div>
+                  {isGroupOpen && group.items ? (
+                    <div className="my-0.5 flex flex-col py-1" style={SUBMENU_CONTAINER_STYLE}>
+                      {group.items.map((item) => {
+                        const isActive = location.pathname === item.path;
+                        return (
+                          <Link
+                            key={item.key}
+                            to={item.path}
+                            className={clsx(
+                              'mx-3 my-0.5 flex h-[36px] items-center rounded-md pl-8 pr-3 text-[13px] transition-colors duration-150',
+                              !isActive && 'text-text-secondary hover:bg-bg-neutral-pill hover:text-brand',
+                            )}
+                            style={isActive ? SUBITEM_ACTIVE_STYLE : SUBITEM_INACTIVE_STYLE}
+                          >
+                            <span className="flex-1 truncate">{item.label}</span>
+                            {item.badge ? (
+                              <span className="rounded-full bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand">
+                                {item.badge}
+                              </span>
+                            ) : null}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </div>
           );
         })}
       </nav>
 
+      {/* WMSD System Status & Quick Info Widget */}
+      <div className="mx-3 mb-2 rounded-xl border border-border-divider bg-bg-app/90 p-3 shadow-2xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-success opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-status-success" />
+            </span>
+            <span className="text-[11.5px] font-bold text-text-main">Hệ Thống WMSD</span>
+          </div>
+          <span className="inline-flex items-center rounded bg-status-success-light px-1.5 py-0.5 text-[10px] font-bold text-status-success">
+            Trực tuyến
+          </span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-text-muted">
+          <span>Cơ sở dữ liệu</span>
+          <span className="font-semibold text-text-main">Thời gian thực</span>
+        </div>
+        <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
+          <span>Phiên quản trị</span>
+          <span className="font-mono font-bold text-brand">#ADM-9842</span>
+        </div>
+        <div className="mt-2 flex items-center justify-between border-t border-border-divider/70 pt-1.5 text-[10.5px] text-text-secondary">
+          <span>Quyền hạn:</span>
+          <span className="font-bold text-brand">Toàn quyền (Admin)</span>
+        </div>
+      </div>
+
       {/* User profile dropdown at the bottom of the sidebar */}
       <div className="border-t border-border-divider p-3">
         <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="topLeft">
-          <div className="flex cursor-pointer select-none items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-bg-neutral-pill">
-            <Avatar size={30} style={AVATAR_STYLE} className="flex-shrink-0">
+          <div className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-bg-neutral-pill">
+            <Avatar size={32} style={AVATAR_STYLE} className="flex-shrink-0">
               {userInitials}
             </Avatar>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium text-text-main">{displayName}</div>
+              <div className="truncate text-[13px] font-bold text-text-main">{displayName}</div>
               {userEmail ? (
-                <div className="truncate text-[11.5px] text-text-muted">{userEmail}</div>
+                <div className="truncate text-[11px] text-text-muted">{userEmail}</div>
               ) : null}
             </div>
           </div>

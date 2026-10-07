@@ -1,3 +1,10 @@
+/**
+ * QUY TẮC MÀU SẮC (UI/UX RULE):
+ * Mỗi màn hình không được vượt quá 3 màu sắc chủ đạo (Quy tắc 60-30-10):
+ * 1. 60% Nền & Trung tính: bg.app (#f8f9fc), bg.card (#ffffff), border.divider (#e6e8f0).
+ * 2. 30% Thương hiệu: brand.primary (#11025e) cho nút chính, menu active, tiêu đề trọng tâm.
+ * 3. 10% Điểm nhấn / Trạng thái: Tối đa 1 màu trạng thái (success | danger | warning | info).
+ */
 export const COLORS = {
   brand: {
     primary: '#11025e',

@@ -110,7 +110,7 @@ export const WarehousePage: React.FC = () => {
             <span className="text-xs text-text-muted">Kho Tổng Miền Bắc</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Quản Lý Lô Gạch &amp; Nhập Xuất Tồn Kho (Chức năng 7 &amp; 8)
+            Quản Lý Lô Gạch &amp; Nhập Xuất Tồn Kho
           </h1>
           <p className="text-xs text-text-secondary">
             Kiểm soát chặt chẽ từng mẻ nung theo Số Lô (Lot/Batch), Tone màu sắc độ, vi sai kích thước Calibre và vị trí kệ kho.
@@ -138,9 +138,10 @@ export const WarehousePage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={() => setIsCreateBatchModalOpen(true)}
           >
-            Tạo Lô / Nhập Kho Mới (Chức năng 7)
+            Tạo Lô / Nhập Kho Mới
           </Button>
         </div>
+
       </div>
 
       {/* KPI Cards */}
@@ -226,11 +227,11 @@ export const WarehousePage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Warning Rule Alert (UC-13) */}
+      {/* Warning Rule Alert */}
       <Alert
         type="warning"
         showIcon
-        message="Nguyên tắc xuất kho gạch ốp lát (Quy tắc xuất chuẩn Lô - Chức năng 13):"
+        message="Nguyên tắc xuất kho gạch ốp lát (Quy tắc xuất chuẩn Lô):"
         description="Ưu tiên tuyệt đối xuất nguyên vẹn cùng một Số Lô (Lot) và Mã Màu (Tone) cho mỗi công trình để tránh sai lệch sắc độ. Nếu bắt buộc phải xuất 2 lô khác nhau, thủ kho phải thông báo với Giám sát công trình và ghi chú rõ vào biên bản giao nhận."
         className="border-amber-200 bg-amber-50/70"
       />
@@ -383,8 +384,9 @@ export const WarehousePage: React.FC = () => {
       <Dialog
         open={isDetailModalOpen}
         onClose={() => setIsDetailModalOpen(false)}
-        title="Thông Tin Kỹ Thuật Lô Gạch &amp; Kiểm Đếm (Chức năng 7 &amp; 8)"
+        title="Thông Tin Kỹ Thuật Lô Gạch &amp; Kiểm Đếm"
         icon={<DropboxOutlined />}
+
         width={580}
         footer={[
           <Button key="close" variant="outline" onClick={() => setIsDetailModalOpen(false)}>
@@ -477,7 +479,7 @@ export const WarehousePage: React.FC = () => {
         )}
       </Dialog>
 
-      {/* Modal: Create & Import Batch (Chức năng 7) */}
+      {/* Modal: Create & Import Batch */}
       <CreateBatchModal
         open={isCreateBatchModalOpen}
         onClose={() => setIsCreateBatchModalOpen(false)}

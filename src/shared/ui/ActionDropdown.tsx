@@ -79,8 +79,8 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
         type="button"
         disabled={disabled}
         className={clsx(
-          'inline-flex h-[40px] items-center gap-2 rounded-md border border-border-divider bg-bg-card px-4 text-[13.5px] font-medium text-text-main transition-colors',
-          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-bg-app',
+          'inline-flex h-[40px] items-center gap-2 rounded-md border border-dropdown-border bg-dropdown-bg px-4 text-[13.5px] font-medium text-dropdown-text transition-colors',
+          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-dropdown-hover-bg',
         )}
       >
         Hành động

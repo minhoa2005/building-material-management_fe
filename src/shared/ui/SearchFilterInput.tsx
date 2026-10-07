@@ -97,7 +97,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
             </div>
           ) : null
         }
-        className="!h-[40px] rounded-lg border-border-standard text-xs shadow-none transition-all hover:!border-brand focus:!border-brand"
+        className="!h-[40px] rounded-lg border-input-border text-xs shadow-none transition-all hover:!border-input-border-hover focus:!border-input-border-focus"
       />
     </div>
   );

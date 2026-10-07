@@ -40,7 +40,7 @@ export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-4xl p-8 space-y-6">
+    <div className="p-6 space-y-6 w-full">
       <Card className="border-border-divider p-6">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-bg-app border border-border-divider shadow-xs">
@@ -113,11 +113,11 @@ export const SalesPage: React.FC = () => (
     roleTitle="Kinh Doanh"
     description="Tạo báo giá, đơn bán hàng, theo dõi tiền cọc và lịch giao nhiều lần cho công trình."
     functionsList={[
-      'Quản lý báo giá & đàm phán giá thương lượng (Chức năng 10)',
-      'Lập đơn bán hàng gồm nhiều mặt hàng (Chức năng 11)',
-      'Kế hoạch giao hàng chia thành nhiều đợt (Chức năng 12)',
-      'Theo dõi tiền đặt cọc & công nợ khách hàng (Chức năng 19)',
-      'Báo cáo doanh số bán theo khách và sản phẩm (Chức năng 23)',
+      'Quản lý báo giá & đàm phán giá thương lượng',
+      'Lập đơn bán hàng gồm nhiều mặt hàng',
+      'Kế hoạch giao hàng chia thành nhiều đợt',
+      'Theo dõi tiền đặt cọc & công nợ khách hàng',
+      'Báo cáo doanh số bán theo khách và sản phẩm',
     ]}
   />
 );
@@ -129,11 +129,11 @@ export const WarehouseLandingPage: React.FC = () => (
     roleTitle="Kho Vận"
     description="Kiểm đếm hàng nhập từ nhà máy, quản lý số lô, mã màu, chuẩn bị xuất kho và điều phối xe."
     functionsList={[
-      'Quản lý nhập kho theo mã hàng, số lô & mã màu (Chức năng 7)',
-      'Theo dõi tồn kho thực tế & tồn khả dụng (Chức năng 8)',
-      'Kiểm kê và điều chỉnh chênh lệch kho (Chức năng 9)',
-      'Lập phiếu xuất kho & cảnh báo khi xuất khác lô (Chức năng 13)',
-      'Quản lý giao nhận hàng nhập từ xe nhà máy (Chức năng 6)',
+      'Quản lý nhập kho theo mã hàng, số lô & mã màu',
+      'Theo dõi tồn kho thực tế & tồn khả dụng',
+      'Kiểm kê và điều chỉnh chênh lệch kho',
+      'Lập phiếu xuất kho & cảnh báo khi xuất khác lô',
+      'Quản lý giao nhận hàng nhập từ xe nhà máy',
     ]}
   />
 );
@@ -145,12 +145,13 @@ export const AccountantPage: React.FC = () => (
     roleTitle="Kế Toán"
     description="Theo dõi công nợ 2 chiều (khách hàng & nhà cung cấp), tiền thu từ lái xe và hóa đơn điện tử MISA."
     functionsList={[
-      'Quản lý công nợ nhà cung cấp & đối chiếu (Chức năng 18)',
-      'Quản lý công nợ khách hàng & thanh toán (Chức năng 19, 20)',
-      'Ghi nhận hóa đơn nhập VAT nhà cung cấp (Chức năng 16)',
-      'Xuất dữ liệu hóa đơn điện tử MISA meInvoice (Chức năng 17)',
-      'Báo cáo lợi nhuận gộp & giá vốn bình quân (Chức năng 21, 25)',
+      'Quản lý công nợ nhà cung cấp & đối chiếu',
+      'Quản lý công nợ khách hàng & thanh toán',
+      'Ghi nhận hóa đơn nhập VAT nhà cung cấp',
+      'Xuất dữ liệu hóa đơn điện tử MISA meInvoice',
+      'Báo cáo lợi nhuận gộp & giá vốn bình quân',
     ]}
   />
 );
+
 

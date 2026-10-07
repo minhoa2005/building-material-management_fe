@@ -20,9 +20,9 @@ export interface AdvancedSearchDrawerProps {
 }
 
 const DRAWER_STYLES: DrawerProps['styles'] = {
-  header: { padding: '16px 20px', borderBottom: '1px solid #f0f0f0' },
+  header: { padding: '16px 20px', borderBottom: '1px solid var(--color-border-divider, #e6e8f0)' },
   body: { padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' },
-  footer: { padding: '12px 20px', borderTop: '1px solid #f0f0f0' },
+  footer: { padding: '12px 20px', borderTop: '1px solid var(--color-border-divider, #e6e8f0)' },
 };
 
 export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({

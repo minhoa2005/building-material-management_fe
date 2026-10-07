@@ -36,13 +36,13 @@ const VARIANT_STYLES = {
     tab: `${baseTab} px-4 py-2.5 text-sm`,
     active: 'border-brand text-brand',
     inactive:
-      'border-transparent text-text-secondary hover:text-text-main hover:border-border-standard cursor-pointer',
+      'border-transparent text-text-secondary hover:text-brand hover:border-brand-400 cursor-pointer',
   },
   sub: {
     bar: 'flex items-center gap-2 border-b border-border-divider bg-bg-card px-4 pt-2',
     tab: `${baseTab} px-3 py-1.5 text-xs`,
     active: 'rounded-t-md border-brand bg-white text-brand shadow-xs',
-    inactive: 'border-transparent text-text-secondary hover:text-text-main cursor-pointer',
+    inactive: 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400 cursor-pointer',
   },
 } as const;
 

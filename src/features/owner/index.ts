@@ -1,5 +1,12 @@
 export { OwnerDashboard } from './OwnerDashboard';
-export { CreateBatchModal } from './components/CreateBatchModal';
+export {
+  CreateBatchModal,
+  ProductBatchTable,
+  SalesOrdersTable,
+  SupplierOrdersTable,
+  InventoryReportTable,
+  LoginAuditTable,
+} from './components';
 export { MOCK_TILE_PRODUCTS, MOCK_OWNER_KPI } from './mockData';
 export type {
   TileProduct,

@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertOutlined,
   AppstoreOutlined,
+  ArrowRightOutlined,
   ArrowUpOutlined,
   BankOutlined,
   CheckCircleOutlined,
+  CrownOutlined,
   DollarOutlined,
   ExclamationCircleOutlined,
-  EyeOutlined,
-  FilePdfOutlined,
+  LockOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
+  TeamOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
 import {
@@ -21,7 +25,6 @@ import {
   Dialog,
   Input,
   Select,
-  Tag,
   message,
 } from '@shared/ui';
 import {
@@ -30,11 +33,19 @@ import {
   MOCK_SUPPLIER_ORDERS,
   MOCK_TILE_PRODUCTS,
 } from './mockData';
-import { CreateBatchModal } from './components/CreateBatchModal';
+import {
+  CreateBatchModal,
+  ProductBatchTable,
+  SalesOrdersTable,
+  SupplierOrdersTable,
+  InventoryReportTable,
+  LoginAuditTable,
+} from './components';
 import type { SalesOrderDelivery, TileProduct } from './types';
 
 export const OwnerDashboard: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'inventory' | 'sales' | 'suppliers' | 'reports'>('inventory');
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'inventory' | 'sales' | 'suppliers' | 'reports' | 'admin'>('inventory');
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [period, setPeriod] = useState<string>('month');
@@ -113,7 +124,7 @@ export const OwnerDashboard: React.FC = () => {
             Bảng Điều Hành Toàn Diện - Chủ Cửa Hàng
           </h1>
           <p className="text-xs text-text-secondary">
-            Giám sát 25 phân hệ: Quản lý gạch theo số lô &amp; mã màu, tồn khả dụng đa kho,
+            Hệ thống quản lý gạch theo số lô &amp; mã màu, tồn khả dụng đa kho,
             tiến độ giao hàng nhiều đợt và cân đối công nợ.
           </p>
         </div>
@@ -134,23 +145,24 @@ export const OwnerDashboard: React.FC = () => {
             variant="outline"
             onClick={() => setIsInventoryAdjModalOpen(true)}
           >
-            Kiểm Kê Kho (CN 9)
+            Kiểm Kê Kho
           </Button>
           <Button
             variant="outline"
             onClick={() => setIsReturnModalOpen(true)}
           >
-            Hàng Trả Lại (CN 15)
+            Hàng Trả Lại
           </Button>
           <Button
             variant="primary"
             leftIcon={<PlusOutlined />}
             onClick={() => setIsNewOrderModalOpen(true)}
           >
-            Tạo Đơn Bán (CN 11)
+            + Tạo Đơn Bán
           </Button>
         </div>
       </div>
+
 
       {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -158,7 +170,7 @@ export const OwnerDashboard: React.FC = () => {
         <Card className="relative overflow-hidden border-border-divider hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Doanh Thu &amp; Lợi Nhuận (Chức năng 23, 25)
+              Doanh Thu &amp; Lợi Nhuận
             </span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <DollarOutlined />
@@ -188,7 +200,7 @@ export const OwnerDashboard: React.FC = () => {
         <Card className="relative overflow-hidden border-border-divider hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Tồn Kho Theo Lô (Chức năng 1, 7, 8)
+              Tồn Kho Theo Lô
             </span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <AppstoreOutlined />
@@ -216,7 +228,7 @@ export const OwnerDashboard: React.FC = () => {
         <Card className="relative overflow-hidden border-border-divider hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Cân Đối Công Nợ 2 Đầu (Chức năng 18, 19, 24)
+              Cân Đối Công Nợ 2 Đầu
             </span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <BankOutlined />
@@ -245,7 +257,7 @@ export const OwnerDashboard: React.FC = () => {
         <Card className="relative overflow-hidden border-border-divider hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Đơn Hàng &amp; Giao Vận (Chức năng 11, 12, 14)
+              Đơn Hàng &amp; Giao Vận
             </span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <TruckOutlined />
@@ -277,7 +289,7 @@ export const OwnerDashboard: React.FC = () => {
             <ExclamationCircleOutlined className="mt-0.5 text-lg text-brand" />
             <div>
               <h3 className="text-xs font-bold text-text-main">
-                Cảnh Báo Lệch Tone Màu Khi Xuất Kho (Quy Tắc Xuất Khác Lô - Chức năng 13)
+                Cảnh Báo Lệch Tone Màu Khi Xuất Kho (Quy Tắc Xuất Khác Lô)
               </h3>
               <p className="mt-1 text-xs text-text-secondary">
                 Đơn hàng <strong>#DH-2026-088</strong> (Biệt thự Gamuda - 280 m²) đang phải gộp 2
@@ -304,7 +316,7 @@ export const OwnerDashboard: React.FC = () => {
             <CheckCircleOutlined className="mt-0.5 text-lg text-brand" />
             <div>
               <h3 className="text-xs font-bold text-text-main">
-                Lái Xe Hoàn Tất Giao Đợt 1 &amp; Nộp Tiền Mặt (Chức năng 14, 20)
+                Lái Xe Hoàn Tất Giao Đợt 1 &amp; Nộp Tiền Mặt
               </h3>
               <p className="mt-1 text-xs text-text-secondary">
                 Tài xế Nguyễn Văn Dũng (Xe 29C-882.14) vừa thu <strong>20.000.000 đ</strong> tiền mặt
@@ -333,10 +345,10 @@ export const OwnerDashboard: React.FC = () => {
               className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
                 activeTab === 'inventory'
                   ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-text-main'
+                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
               }`}
             >
-              <AppstoreOutlined className="mr-1.5" /> Quản Lý Kho &amp; Lô Gạch (Chức năng 1, 7, 8, 9)
+              <AppstoreOutlined className="mr-1.5" /> Quản Lý Kho &amp; Lô Gạch
             </button>
             <button
               type="button"
@@ -344,10 +356,10 @@ export const OwnerDashboard: React.FC = () => {
               className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
                 activeTab === 'sales'
                   ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-text-main'
+                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
               }`}
             >
-              <TruckOutlined className="mr-1.5" /> Đơn Bán &amp; Giao Nhiều Đợt (Chức năng 10, 11, 12, 13, 14)
+              <TruckOutlined className="mr-1.5" /> Đơn Bán &amp; Giao Nhiều Đợt
             </button>
             <button
               type="button"
@@ -355,10 +367,10 @@ export const OwnerDashboard: React.FC = () => {
               className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
                 activeTab === 'suppliers'
                   ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-text-main'
+                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
               }`}
             >
-              <BankOutlined className="mr-1.5" /> Đặt Hàng Nhà Máy &amp; NCC (Chức năng 2, 4, 5, 6, 16, 18)
+              <BankOutlined className="mr-1.5" /> Đặt Hàng Nhà Máy &amp; NCC
             </button>
             <button
               type="button"
@@ -366,25 +378,38 @@ export const OwnerDashboard: React.FC = () => {
               className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
                 activeTab === 'reports'
                   ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-text-main'
+                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
               }`}
             >
-              <DollarOutlined className="mr-1.5" /> Báo Cáo Lãi Lỗ &amp; Công Nợ (Chức năng 21, 22, 23, 24, 25)
+              <DollarOutlined className="mr-1.5" /> Báo Cáo Lãi Lỗ &amp; Công Nợ
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin')}
+              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
+                activeTab === 'admin'
+                  ? 'border-brand text-brand'
+                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
+              }`}
+            >
+              <TeamOutlined className="mr-1.5" /> Quản Trị Hệ Thống WMSD &amp; Tài Khoản
             </button>
           </div>
         </div>
 
+
         {/* Tab 1: Inventory & Lots */}
         {activeTab === 'inventory' && (
           <div className="p-6">
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
                 <Input
                   prefix={<SearchOutlined className="text-text-muted" />}
                   placeholder="Tìm theo mã SKU, tên gạch, số lô..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-72"
+                  className="!w-72 sm:!w-80"
+                  style={{ width: 300 }}
                   allowClear
                 />
                 <Select
@@ -397,7 +422,8 @@ export const OwnerDashboard: React.FC = () => {
                     { value: 'Taicera', label: 'Taicera' },
                     { value: 'Đồng Tâm', label: 'Đồng Tâm' },
                   ]}
-                  className="w-44"
+                  className="!w-44"
+                  style={{ width: 170 }}
                 />
               </div>
 
@@ -420,88 +446,19 @@ export const OwnerDashboard: React.FC = () => {
                   leftIcon={<PlusOutlined />}
                   onClick={() => setIsCreateBatchModalOpen(true)}
                 >
-                  Nhập Kho Lô Mới (Chức năng 7)
+                  Nhập Kho Lô Mới
                 </Button>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-text-secondary">
-                <thead className="bg-bg-app font-semibold uppercase text-text-muted">
-                  <tr>
-                    <th className="px-4 py-3">Mã SKU &amp; Tên Gạch</th>
-                    <th className="px-3 py-3">Nhãn Hàng</th>
-                    <th className="px-3 py-3">Quy Cách &amp; Kích Thước</th>
-                    <th className="px-3 py-3">Số Lô &amp; Mã Màu (Tone)</th>
-                    <th className="px-3 py-3 text-right">Giá Vốn BQ</th>
-                    <th className="px-3 py-3 text-right">Giá Bán</th>
-                    <th className="px-3 py-3 text-center">Tồn Thực Tế</th>
-                    <th className="px-3 py-3 text-center">Khả Dụng</th>
-                    <th className="px-3 py-3">Vị Trí Kho</th>
-                    <th className="px-3 py-3 text-center">Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider">
-                  {filteredProducts.map((prod) => (
-                    <tr key={prod.id} className="hover:bg-bg-app/50 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-text-main">{prod.name}</div>
-                        <div className="font-mono text-[11px] text-text-muted">{prod.sku}</div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <Tag color="cyan">{prod.brand}</Tag>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <div>{prod.dimensions}</div>
-                        <div className="text-[11px] text-text-muted">{prod.packaging}</div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <div className="font-semibold text-brand-dark">{prod.batchNumber}</div>
-                        <div className="text-[11px] text-text-secondary">{prod.colorTone}</div>
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono">
-                        {prod.importPriceAvg.toLocaleString('vi-VN')} đ/m²
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono font-bold text-text-main">
-                        {prod.sellingPrice.toLocaleString('vi-VN')} đ/m²
-                      </td>
-                      <td className="px-3 py-3.5 text-center font-bold text-text-main">
-                        {prod.stockQty.toLocaleString('vi-VN')} m²
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-bold ${
-                            prod.availableQty > 0
-                              ? 'bg-brand-light text-brand-dark'
-                              : 'bg-bg-app text-text-muted font-normal'
-                          }`}
-                        >
-                          {prod.availableQty.toLocaleString('vi-VN')} m²
-                        </span>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <span className="text-[11px] font-medium text-text-secondary">
-                          {prod.warehouseLocation}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon={<EyeOutlined />}
-                          onClick={() => {
-                            setSelectedProduct(prod);
-                            setIsProductModalOpen(true);
-                          }}
-                        >
-                          Chi Tiết
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+
+            <ProductBatchTable
+              products={filteredProducts}
+              onViewDetail={(prod) => {
+                setSelectedProduct(prod);
+                setIsProductModalOpen(true);
+              }}
+            />
           </div>
         )}
 
@@ -511,7 +468,7 @@ export const OwnerDashboard: React.FC = () => {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-text-main">
-                  Danh Sách Đơn Bán Hàng &amp; Tiến Độ Giao Nhiều Đợt (Chức năng 11, 12, 14)
+                  Danh Sách Đơn Bán Hàng &amp; Tiến Độ Giao Nhiều Đợt
                 </h3>
                 <p className="text-xs text-text-secondary">
                   Kiểm soát xuất cùng lô, theo dõi lượng m² đã giao, lái xe thu tiền mặt và hóa đơn MISA.
@@ -523,106 +480,17 @@ export const OwnerDashboard: React.FC = () => {
                 leftIcon={<PlusOutlined />}
                 onClick={() => setIsNewOrderModalOpen(true)}
               >
-                Tạo Đơn Mới (Chức năng 11)
+                Tạo Đơn Mới
               </Button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-text-secondary">
-                <thead className="bg-bg-app font-semibold uppercase text-text-muted">
-                  <tr>
-                    <th className="px-4 py-3">Mã Đơn &amp; Khách Hàng</th>
-                    <th className="px-3 py-3">Mặt Hàng &amp; Lô Phân Bổ</th>
-                    <th className="px-3 py-3 text-center">Khối Lượng</th>
-                    <th className="px-3 py-3 text-center">Tiến Độ Giao</th>
-                    <th className="px-3 py-3 text-right">Tổng Tiền &amp; Cọc</th>
-                    <th className="px-3 py-3">Lái Xe &amp; Thu Tiền</th>
-                    <th className="px-3 py-3 text-center">Hóa Đơn MISA</th>
-                    <th className="px-3 py-3 text-center">Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider">
-                  {MOCK_SALES_ORDERS.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-bg-app/50 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-text-main">{ord.orderCode}</div>
-                        <div className="text-[11px] font-medium text-text-secondary">
-                          {ord.customerName}
-                        </div>
-                        <div className="text-[10px] text-text-muted">{ord.phone}</div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <div className="font-medium text-text-main">{ord.productName}</div>
-                        <div className="text-[11px] text-text-secondary">
-                          Phân bổ: <span className="font-semibold text-brand">{ord.batchAllocated}</span>
-                        </div>
-                        {ord.isDifferentBatchWarning && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand-dark">
-                            <AlertOutlined /> Xuất 2 lô khác màu
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-center font-bold text-text-main">
-                        {ord.totalQty} m²
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        <div className="font-bold text-brand-dark">
-                          {ord.deliveredQty} / {ord.totalQty} m²
-                        </div>
-                        <div className="text-[10px] text-text-muted">
-                          (Đợt {ord.currentPhase}/{ord.deliveryPhases})
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono">
-                        <div className="font-bold text-text-main">{formatVND(ord.totalAmount)}</div>
-                        <div className="text-[11px] text-text-secondary">
-                          Đã cọc: {formatVND(ord.depositAmount)}
-                        </div>
-                        <div className="text-[10px] text-text-main font-semibold">
-                          Còn nợ: {formatVND(ord.remainingAmount)}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        {ord.driverName ? (
-                          <div>
-                            <div className="font-medium text-text-main">{ord.driverName}</div>
-                            <div className="text-[10px] text-text-muted">{ord.truckPlate}</div>
-                            {ord.cashCollectedByDriver ? (
-                              <div className="text-[11px] font-bold text-brand">
-                                Đã thu: {formatVND(ord.cashCollectedByDriver)}
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-text-muted">Chưa điều xe</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {ord.misaInvoiceStatus === 'exported' ? (
-                          <Tag color="success">Đã Xuất HĐĐT</Tag>
-                        ) : ord.misaInvoiceStatus === 'draft' ? (
-                          <Tag color="processing">Bản Nháp</Tag>
-                        ) : (
-                          <Tag color="default">Chưa Xuất</Tag>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedBatchOrder(ord);
-                            setIsBatchModalOpen(true);
-                          }}
-                        >
-                          Xem Đợt Giao
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SalesOrdersTable
+              orders={MOCK_SALES_ORDERS}
+              onViewDelivery={(ord) => {
+                setSelectedBatchOrder(ord);
+                setIsBatchModalOpen(true);
+              }}
+            />
           </div>
         )}
 
@@ -632,7 +500,7 @@ export const OwnerDashboard: React.FC = () => {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-text-main">
-                  Đơn Mua Hàng Nhà Máy &amp; Quản Lý Nhà Cung Cấp (Chức năng 2, 4, 5, 6, 16, 18)
+                  Đơn Mua Hàng Nhà Máy &amp; Quản Lý Nhà Cung Cấp
                 </h3>
                 <p className="text-xs text-text-secondary">
                   Theo dõi xác nhận đơn, kiểm đếm thực nhận theo lô, hóa đơn VAT và công nợ phải trả.
@@ -644,81 +512,16 @@ export const OwnerDashboard: React.FC = () => {
                 leftIcon={<PlusOutlined />}
                 onClick={() => message.info('Mở màn hình lập đơn đặt hàng nhà máy Prime/Viglacera')}
               >
-                Đặt Hàng NCC Mới (Chức năng 4)
+                Đặt Hàng NCC Mới
               </Button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-text-secondary">
-                <thead className="bg-bg-app font-semibold uppercase text-text-muted">
-                  <tr>
-                    <th className="px-4 py-3">Mã PO &amp; Nhà Cung Cấp</th>
-                    <th className="px-3 py-3">Mặt Hàng Đặt</th>
-                    <th className="px-3 py-3 text-center">Đặt / Xác Nhận</th>
-                    <th className="px-3 py-3">Lô Thực Nhận Kho</th>
-                    <th className="px-3 py-3 text-right">Tổng Tiền &amp; Nợ</th>
-                    <th className="px-3 py-3 text-center">Hóa Đơn VAT</th>
-                    <th className="px-3 py-3 text-center">Trạng Thái</th>
-                    <th className="px-3 py-3 text-center">Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider">
-                  {MOCK_SUPPLIER_ORDERS.map((sup) => (
-                    <tr key={sup.id} className="hover:bg-bg-app/50 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-text-main">{sup.poCode}</div>
-                        <div className="font-medium text-text-secondary">{sup.supplierName}</div>
-                        <div className="text-[10px] text-text-muted">Ngày nhận DK: {sup.expectedDate}</div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <div className="font-medium text-text-main">{sup.productName}</div>
-                      </td>
-                      <td className="px-3 py-3.5 text-center font-mono">
-                        <span className="font-bold text-text-main">{sup.orderQty}</span> /{' '}
-                        <span className="font-bold text-brand">{sup.confirmedQty} m²</span>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <span className="font-semibold text-brand-dark">{sup.batchReceived}</span>
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono">
-                        <div className="font-bold text-text-main">{formatVND(sup.totalValue)}</div>
-                        <div className="text-[11px] text-text-secondary">Đã trả: {formatVND(sup.paidAmount)}</div>
-                        <div className="text-[10px] text-text-main font-bold">
-                          Còn nợ: {formatVND(sup.debtRemaining)}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {sup.vatInvoicePdfAttached ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-brand font-medium">
-                            <FilePdfOutlined /> {sup.vatInvoiceNumber}
-                          </span>
-                        ) : (
-                          <span className="text-text-muted">Chưa đính kèm</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {sup.status === 'imported' ? (
-                          <Tag color="success">Đã Nhập Kho</Tag>
-                        ) : sup.status === 'receiving' ? (
-                          <Tag color="processing">Đang Kiểm Đếm</Tag>
-                        ) : (
-                          <Tag color="warning">NCC Đã Xác Nhận</Tag>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => message.info(`Mở biên bản đối chiếu công nợ với ${sup.supplierName}`)}
-                        >
-                          Đối Soát Nợ
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SupplierOrdersTable
+              orders={MOCK_SUPPLIER_ORDERS}
+              onReconciliation={(sup) => {
+                message.info(`Mở biên bản đối chiếu công nợ với ${sup.supplierName}`);
+              }}
+            />
           </div>
         )}
 
@@ -727,7 +530,7 @@ export const OwnerDashboard: React.FC = () => {
           <div className="p-6 space-y-6">
             <div>
               <h3 className="text-sm font-bold text-text-main">
-                Báo Cáo Hoạt Động &amp; Phân Tích Lợi Nhuận (Chức năng 21, 23, 24, 25)
+                Báo Cáo Hoạt Động &amp; Phân Tích Lợi Nhuận
               </h3>
               <p className="text-xs text-text-secondary">
                 Tổng hợp doanh thu, giá vốn bình quân gia quyền và tỷ suất lợi nhuận theo từng thương hiệu gạch.
@@ -819,60 +622,195 @@ export const OwnerDashboard: React.FC = () => {
               </Card>
             </div>
 
-            {/* Comprehensive Nhap - Xuat - Ton Report (Chức năng 22) */}
-            <Card title="Báo Cáo Tổng Hợp Nhập – Xuất – Tồn Kho Gạch (Chức năng 22)" className="border-border-divider">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-text-secondary">
-                  <thead className="bg-bg-app font-semibold uppercase text-text-muted">
-                    <tr>
-                      <th className="px-4 py-3">Mã SKU &amp; Tên Sản Phẩm</th>
-                      <th className="px-3 py-3">Số Lô &amp; Tone</th>
-                      <th className="px-3 py-3 text-right">Tồn Đầu Kỳ</th>
-                      <th className="px-3 py-3 text-right">Nhập Trong Kỳ</th>
-                      <th className="px-3 py-3 text-right">Xuất Trong Kỳ</th>
-                      <th className="px-3 py-3 text-right">Tồn Cuối Kỳ</th>
-                      <th className="px-3 py-3 text-right">Giá Vốn BQ</th>
-                      <th className="px-4 py-3 text-right">Thành Tiền Tồn</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-divider">
-                    {products.map((p) => {
-                      const initialStock = p.stockQty + 200;
-                      const importStock = p.stockQty > 1000 ? 1000 : 0;
-                      const exportStock = initialStock + importStock - p.stockQty;
-                      const valuation = p.stockQty * p.importPriceAvg;
-                      return (
-                        <tr key={p.id} className="hover:bg-bg-app/50 transition-colors">
-                          <td className="px-4 py-3 font-medium text-text-main">
-                            <div>{p.name}</div>
-                            <div className="text-[10px] font-mono text-text-muted">{p.sku}</div>
-                          </td>
-                          <td className="px-3 py-3">
-                            <span className="font-semibold text-brand-dark">{p.batchNumber}</span>{' '}
-                            <span className="text-[11px] text-text-muted">({p.colorTone})</span>
-                          </td>
-                          <td className="px-3 py-3 text-right font-mono">{initialStock.toLocaleString('vi-VN')} m²</td>
-                          <td className="px-3 py-3 text-right font-mono text-brand font-semibold">
-                            +{importStock.toLocaleString('vi-VN')} m²
-                          </td>
-                          <td className="px-3 py-3 text-right font-mono text-text-muted font-semibold">
-                            -{exportStock.toLocaleString('vi-VN')} m²
-                          </td>
-                          <td className="px-3 py-3 text-right font-mono font-bold text-text-main">
-                            {p.stockQty.toLocaleString('vi-VN')} m²
-                          </td>
-                          <td className="px-3 py-3 text-right font-mono">
-                            {p.importPriceAvg.toLocaleString('vi-VN')} đ
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-brand">
-                            {formatVND(valuation)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {/* Comprehensive Nhap - Xuat - Ton Report */}
+            <Card title="Báo Cáo Tổng Hợp Nhập – Xuất – Tồn Kho Gạch" className="border-border-divider">
+              <InventoryReportTable products={products} />
+            </Card>
+          </div>
+        )}
+
+        {/* Tab 5: WMSD System Administration & Accounts */}
+        {activeTab === 'admin' && (
+          <div className="p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-divider pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-bold text-brand">
+                    WMSD ADMIN PORTAL
+                  </span>
+                  <span className="text-xs text-text-muted">Kiến trúc RBAC &amp; Giám sát truy cập</span>
+                </div>
+                <h2 className="text-lg font-black text-text-main mt-1">
+                  Quản Trị Người Dùng &amp; An Ninh Hệ Thống WMSD
+                </h2>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Theo dõi trạng thái các tài khoản nghiệp vụ, lịch sử đăng nhập và điều hướng quản lý tài khoản.
+                </p>
               </div>
+
+              <div className="flex items-center gap-2.5">
+                <Button
+                  variant="primary"
+                  icon={<ArrowRightOutlined />}
+                  onClick={() => navigate('/accounts')}
+                >
+                  Đến Trang Quản Lý Tài Khoản
+                </Button>
+              </div>
+            </div>
+
+            {/* 4 Role Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="p-4 border-ui60-border hover:shadow-xs transition-shadow">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-ui60-muted">Quản Trị Viên (Admin)</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ui30-light text-ui30">
+                    <CrownOutlined />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-ui60-text">1</span>
+                  <span className="text-xs font-semibold text-ui60-secondary">tài khoản</span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-ui60-border text-[11px] text-ui60-muted flex justify-between">
+                  <span>Toàn quyền hệ thống</span>
+                  <span className="text-ui10-success font-semibold">Trực tuyến</span>
+                </div>
+              </Card>
+
+              <Card className="p-4 border-ui60-border hover:shadow-xs transition-shadow">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-ui60-muted">Kinh Doanh (Sales)</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ui30-light text-ui30">
+                    <TeamOutlined />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-ui60-text">2</span>
+                  <span className="text-xs font-semibold text-ui60-secondary">nhân sự</span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-ui60-border text-[11px] text-ui60-muted flex justify-between">
+                  <span>Báo giá, đơn hàng, cọc</span>
+                  <span className="text-ui30 font-semibold">2 Active</span>
+                </div>
+              </Card>
+
+              <Card className="p-4 border-ui60-border hover:shadow-xs transition-shadow">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-ui60-muted">Thủ Kho (Warehouse)</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ui30-light text-ui30">
+                    <TruckOutlined />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-ui60-text">2</span>
+                  <span className="text-xs font-semibold text-ui60-secondary">nhân sự kho</span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-ui60-border text-[11px] text-ui60-muted flex justify-between">
+                  <span>Kho Long Biên &amp; Tây Mỗ</span>
+                  <span className="text-ui10-danger font-semibold">1 Tạm khóa</span>
+                </div>
+              </Card>
+
+              <Card className="p-4 border-ui60-border hover:shadow-xs transition-shadow">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-ui60-muted">Kế Toán (Accountant)</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ui30-light text-ui30">
+                    <SafetyCertificateOutlined />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-ui60-text">1</span>
+                  <span className="text-xs font-semibold text-ui60-secondary">nhân sự</span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-border-divider/70 text-[11px] text-text-muted flex justify-between">
+                  <span>Công nợ &amp; hóa đơn MISA</span>
+                  <span className="text-status-success font-semibold">Active</span>
+                </div>
+              </Card>
+            </div>
+
+            {/* Security Alert & Quick Actions */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Alert banner */}
+              <div className="lg:col-span-2 rounded-xl border border-status-danger-border bg-status-danger-light/50 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-status-danger text-white">
+                    <LockOutlined />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-xs font-bold text-status-danger">
+                      Cảnh Báo Tài Khoản Tạm Khóa An Ninh
+                    </h3>
+                    <p className="text-xs text-text-main mt-1 leading-relaxed">
+                      Tài khoản <strong>@kho.hung (Đỗ Hùng Cường - Thủ kho phụ Tây Mỗ)</strong> đang ở trạng thái TẠM KHÓA do chính sách điều chuyển địa bàn. Mọi phiên đăng nhập qua WMSD đều bị chặn tự động.
+                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => navigate('/accounts')}
+                      >
+                        Kiểm tra &amp; Xử lý tài khoản
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Launchpad */}
+              <Card className="p-4 border-card-border flex flex-col justify-between">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2">
+                    Lối Tắt Quản Trị WMSD
+                  </h4>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/accounts')}
+                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                    >
+                      <span>1. Danh Sách Tài Khoản</span>
+                      <ArrowRightOutlined className="text-text-muted text-[10px]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/accounts/create')}
+                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                    >
+                      <span>2. Khởi Tạo Nhân Viên Mới</span>
+                      <ArrowRightOutlined className="text-text-muted text-[10px]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/accounts/roles')}
+                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                    >
+                      <span>3. Bảng Ma Trận Phân Quyền</span>
+                      <ArrowRightOutlined className="text-text-muted text-[10px]" />
+                    </button>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            {/* Login Audit Log Table */}
+            <Card className="border-card-border p-4">
+              <div className="flex items-center justify-between mb-3 border-b border-border-divider pb-2.5">
+                <div>
+                  <h4 className="text-sm font-bold text-text-main">
+                    Nhật Ký Đăng Nhập &amp; Phiên Truy Cập Hệ Thống
+                  </h4>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Ghi vết bảo mật các lần truy cập gần nhất của nhân sự các phân hệ WMSD
+                  </p>
+                </div>
+                <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand-dark border border-brand/20">
+                  Giám sát Real-time
+                </span>
+              </div>
+
+              <LoginAuditTable />
             </Card>
           </div>
         )}
@@ -882,7 +820,7 @@ export const OwnerDashboard: React.FC = () => {
       <Dialog
         open={isBatchModalOpen}
         onClose={() => setIsBatchModalOpen(false)}
-        title="Kiểm Soát Quy Tắc Xuất Khác Lô & Lệch Tone Màu (Chức năng 13)"
+        title="Kiểm Soát Quy Tắc Xuất Khác Lô & Lệch Tone Màu"
         width={600}
         footer={[
           <Button key="cancel" variant="outline" onClick={() => setIsBatchModalOpen(false)}>
@@ -942,7 +880,7 @@ export const OwnerDashboard: React.FC = () => {
       <Dialog
         open={isProductModalOpen}
         onClose={() => setIsProductModalOpen(false)}
-        title="Thông Tin Chi Tiết Sản Phẩm & Lô Gạch (Chức năng 1, 8)"
+        title="Thông Tin Chi Tiết Sản Phẩm & Lô Gạch"
         width={550}
         footer={[
           <Button key="close" variant="primary" onClick={() => setIsProductModalOpen(false)}>
@@ -986,7 +924,9 @@ export const OwnerDashboard: React.FC = () => {
               {selectedProduct.shadeVariation && (
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted">Độ Biến Thiên Sắc Độ:</span>
-                  <Tag color="purple">{selectedProduct.shadeVariation}</Tag>
+                  <span className="rounded px-2 py-0.5 text-xs font-semibold bg-brand-light text-brand-dark border border-brand/20">
+                    {selectedProduct.shadeVariation}
+                  </span>
                 </div>
               )}
               {selectedProduct.calibre && (
@@ -998,7 +938,9 @@ export const OwnerDashboard: React.FC = () => {
               {selectedProduct.qualityGrade && (
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted">Phẩm Cấp Kiểm Đếm:</span>
-                  <Tag color="green">{selectedProduct.qualityGrade}</Tag>
+                  <span className="rounded px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {selectedProduct.qualityGrade}
+                  </span>
                 </div>
               )}
               {selectedProduct.supplierName && (
@@ -1030,7 +972,7 @@ export const OwnerDashboard: React.FC = () => {
       <Dialog
         open={isNewOrderModalOpen}
         onClose={() => setIsNewOrderModalOpen(false)}
-        title="Tạo Đơn Bán Hàng Gạch Mới (Chức năng 10, 11)"
+        title="Tạo Đơn Bán Hàng Gạch Mới"
         width={550}
         footer={[
           <Button key="cancel" variant="outline" onClick={() => setIsNewOrderModalOpen(false)}>
@@ -1083,17 +1025,17 @@ export const OwnerDashboard: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="block font-semibold text-text-main mb-1">Tiền Đặt Cọc (Chức năng 19)</label>
+            <label className="block font-semibold text-text-main mb-1">Tiền Đặt Cọc</label>
             <Input placeholder="Vd: 20.000.000" defaultValue="20000000" />
           </div>
         </div>
       </Dialog>
 
-      {/* Modal 4: Inventory Adjustment (Chức năng 9) */}
+      {/* Modal 4: Inventory Adjustment */}
       <Dialog
         open={isInventoryAdjModalOpen}
         onClose={() => setIsInventoryAdjModalOpen(false)}
-        title="Lập Phiếu Kiểm Kê & Điều Chỉnh Kho (Chức năng 9)"
+        title="Lập Phiếu Kiểm Kê & Điều Chỉnh Kho"
         width={550}
         footer={[
           <Button key="cancel" variant="outline" onClick={() => setIsInventoryAdjModalOpen(false)}>
@@ -1148,11 +1090,12 @@ export const OwnerDashboard: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* Modal 5: Goods Return Management (Chức năng 15) */}
+      {/* Modal 5: Goods Return Management */}
+
       <Dialog
         open={isReturnModalOpen}
         onClose={() => setIsReturnModalOpen(false)}
-        title="Xử Lý Hàng Khách Trả Lại & Nhập Kho (Chức năng 15)"
+        title="Xử Lý Hàng Khách Trả Lại & Nhập Kho"
         width={550}
         footer={[
           <Button key="cancel" variant="outline" onClick={() => setIsReturnModalOpen(false)}>
@@ -1206,7 +1149,7 @@ export const OwnerDashboard: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* Modal 6: Create & Import New Batch (Chức năng 7 - UC-07) */}
+      {/* Modal 6: Create & Import New Batch */}
       <CreateBatchModal
         open={isCreateBatchModalOpen}
         onClose={() => setIsCreateBatchModalOpen(false)}

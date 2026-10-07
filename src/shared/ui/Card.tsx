@@ -20,7 +20,7 @@ export const Card: CompoundedCard = Object.assign(
   (({ className, ...props }: CardProps) => {
     return (
       <AntCard
-        className={clsx('border-border-divider shadow-2xs rounded-lg', className)}
+        className={clsx('border-card-border bg-card-bg shadow-2xs rounded-lg', className)}
         {...props}
       />
     );

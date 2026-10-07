@@ -119,7 +119,7 @@
 
   /* ============================================================
      7. MÃ MÀU SẮC GẠCH & TONE MÀU LÔ HÀNG (Tile Colors & Batch Shades)
-     Theo UC-01 (Khai báo mã màu) và UC-07/22 (Theo dõi lô & mã màu)
+     Khai báo mã màu & theo dõi lô sắc độ
      ============================================================ */
   --color-tile-white: #ffffff;        /* Trắng tinh khiết (Snow White) */
   --color-tile-ivory: #faf6eb;        /* Trắng ngà / Kem sứ (Ivory/Cream) */
@@ -248,7 +248,7 @@
    ============================================================ */
 :root {
   /* ------------------------------------------------------------
-     A. KÍCH THƯỚC GẠCH VUÔNG (Square Tiles - UC-04: cm / mm)
+     A. KÍCH THƯỚC GẠCH VUÔNG (Square Tiles: cm / mm)
      ------------------------------------------------------------ */
   --tile-size-10x10: 100mm;           /* 10x10 cm: Gạch thẻ, mosaic trang trí */
   --tile-size-20x20: 200mm;           /* 20x20 cm: Gạch bông cổ điển, lát nhà tắm nhỏ */
@@ -261,7 +261,7 @@
   --tile-size-120x120: 1200mm;        /* 120x120 cm: Gạch đại bản biệt thự, khách sạn */
 
   /* ------------------------------------------------------------
-     B. KÍCH THƯỚC GẠCH CHỮ NHẬT & TẤM LỚN (Rectangle & Slabs - UC-04)
+     B. KÍCH THƯỚC GẠCH CHỮ NHẬT & TẤM LỚN (Rectangle & Slabs)
      ------------------------------------------------------------ */
   --tile-size-30x60: 300mm 600mm;     /* 30x60 cm: Kích thước ốp tường nhà tắm/bếp phổ biến nhất */
   --tile-size-40x80: 400mm 800mm;     /* 40x80 cm: Gạch ốp tường sang trọng cao cấp */
@@ -270,7 +270,7 @@
   --tile-size-120x240: 1200mm 2400mm; /* 120x240 cm: Gạch Porcelain Slab nguyên tấm kịch trần */
 
   /* ------------------------------------------------------------
-     C. KÍCH THƯỚC GẠCH THANH GIẢ GỖ (Wood Plank Tiles - UC-04)
+     C. KÍCH THƯỚC GẠCH THANH GIẢ GỖ (Wood Plank Tiles)
      ------------------------------------------------------------ */
   --tile-size-15x60: 150mm 600mm;     /* 15x60 cm: Thanh gỗ ốp lát xương cá thông dụng */
   --tile-size-15x80: 150mm 800mm;     /* 15x80 cm: Thanh gỗ phòng ngủ ấm cúng */
@@ -279,7 +279,7 @@
   --tile-size-20x120: 200mm 1200mm;   /* 20x120 cm: Thanh gỗ đại bản cao cấp */
 
   /* ------------------------------------------------------------
-     D. QUY CÁCH ĐÓNG GÓI TIÊU CHUẨN (Packaging Specs - UC-05, UC-06)
+     D. QUY CÁCH ĐÓNG GÓI TIÊU CHUẨN (Packaging Specs)
      Số viên/hộp và m²/hộp dùng làm cơ sở quy đổi tồn kho
      ------------------------------------------------------------ */
   /* Gạch 60x60: 4 viên/hộp = 1.44 m²/hộp */

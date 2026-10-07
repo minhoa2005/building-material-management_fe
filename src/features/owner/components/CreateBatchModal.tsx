@@ -96,7 +96,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
   const [category, setCategory] = useState(defaultBaseProd?.category || 'Gạch lát nền cao cấp');
   const [dimensionPresetIndex, setDimensionPresetIndex] = useState(0);
 
-  // Batch Specific Fields (UC-01 & UC-07: Quản lý số lô & tone màu)
+  // Batch Specific Fields (Quản lý số lô & tone màu)
   const [batchNumber, setBatchNumber] = useState('Lô B10');
   const [colorTone, setColorTone] = useState(defaultBaseProd?.colorTone || 'Tone Vàng Kem (A2)');
   const [shadeVariation, setShadeVariation] = useState<'V1' | 'V2' | 'V3' | 'V4'>('V1');
@@ -254,7 +254,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Tạo Lô Hàng & Lập Phiếu Nhập Kho Theo Lô Mới (Chức năng 7 - UC-07)"
+      title="Tạo Lô Hàng & Lập Phiếu Nhập Kho Theo Lô Mới"
       icon={<DropboxOutlined />}
       width={780}
       footer={[
@@ -389,7 +389,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-text-main mb-1">
-                Kích Thước &amp; Quy Cách Tiêu Chuẩn (UC-04/05/06):
+                Kích Thước &amp; Quy Cách Tiêu Chuẩn:
               </label>
               <Select
                 className="w-full"
@@ -431,7 +431,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               </span>
               Thông Số Kỹ Thuật Lô Hàng &amp; Tone Sắc Độ (Trọng Tâm Nghiệp Vụ)
             </span>
-            <span className="text-[11px] text-text-muted">UC-01 &amp; UC-07/22</span>
+            <span className="text-[11px] text-text-muted">Quản lý lô &amp; sắc độ</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

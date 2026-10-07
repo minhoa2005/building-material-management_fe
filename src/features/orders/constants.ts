@@ -1,17 +1,17 @@
 import type { OrderStatus } from './types';
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: 'Pending',
-  processing: 'Processing',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
+  pending: 'Chờ duyệt',
+  processing: 'Đang giao hàng',
+  completed: 'Hoàn tất',
+  cancelled: 'Đã hủy đơn',
 };
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
-  pending: 'default',
+  pending: '#d48806',
   processing: '#11025e',
-  completed: '#0a013b',
-  cancelled: 'default',
+  completed: '#389e0d',
+  cancelled: '#cf1322',
 };
 
 export const DEFAULT_PAGE_SIZE = 10;

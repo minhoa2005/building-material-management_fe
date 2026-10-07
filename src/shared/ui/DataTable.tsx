@@ -245,12 +245,12 @@ export function DataTable<T extends object>({
     <Card
       variant="borderless"
       className={clsx(
-        'flex w-full flex-col overflow-hidden rounded-lg border-none bg-bg-card shadow-[0_1px_3px_rgba(0,0,0,0.04)]',
+        'flex w-full flex-col overflow-hidden rounded-lg border-none bg-card-bg shadow-[0_1px_3px_rgba(0,0,0,0.04)]',
         className,
       )}
       styles={CARD_BODY_STYLES}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider bg-bg-card px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-card-border bg-card-bg px-4 py-2.5">
         <div className="flex items-center gap-2">
           {title ? <span className="text-[13.5px] font-bold text-text-main">{title}</span> : null}
           {displayTotalText ? (

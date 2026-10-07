@@ -8,10 +8,11 @@ export const errorMiddleware: Middleware = () => (next) => (action) => {
       data?: { message?: string };
     } | undefined;
 
+    const rawMessage = (action.error as { message?: string })?.message;
     const errorMessage =
       errorPayload?.data?.message ||
-      (action.error as { message?: string })?.message ||
-      'An unexpected error occurred. Please try again.';
+      (rawMessage && rawMessage !== 'Rejected' ? rawMessage : undefined) ||
+      'Có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại.';
 
     // Display error notification globally without component coupling
     if (typeof window !== 'undefined') {

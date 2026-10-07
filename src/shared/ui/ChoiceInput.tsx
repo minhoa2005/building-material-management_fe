@@ -48,8 +48,8 @@ export function ChoiceInput<T extends string>({
             className={clsx(
               'h-8 rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
               active
-                ? 'cursor-default bg-brand text-white'
-                : 'cursor-pointer bg-transparent text-text-secondary hover:bg-bg-brand-soft hover:text-brand',
+                ? 'cursor-default bg-btn-primary-bg text-btn-primary-text'
+                : 'cursor-pointer bg-transparent text-text-secondary hover:bg-btn-secondary-bg hover:text-btn-secondary-text',
             )}
           >
             {option.label}
