@@ -3,10 +3,13 @@ import { useLocation } from 'react-router-dom';
 import {
   DownloadOutlined,
   FilterOutlined,
+  HistoryOutlined,
+  LineChartOutlined,
   RiseOutlined,
   SwapOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Checkbox, Select, Table, Tabs, message } from '@shared/ui';
+import { Button, Card, Checkbox, Select, Table, Tabs, Tag, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 
@@ -28,7 +31,7 @@ export const ReportsPage: React.FC = () => {
       key: '1',
       sku: 'GK-PRI-8080-A1',
       name: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
-      category: 'Gạch lát nền',
+      category: 'Gạch lát nền 80x80',
       startQty: '800 hộp (1.536 m²)',
       startVal: 376320000,
       inQty: '1.000 hộp (1.920 m²)',
@@ -43,7 +46,7 @@ export const ReportsPage: React.FC = () => {
       key: '2',
       sku: 'GK-VIG-6060-A1',
       name: 'Gạch Lát Nền Viglacera Calacatta Marble',
-      category: 'Gạch lát nền',
+      category: 'Gạch lát nền 60x60',
       startQty: '650 hộp (936 m²)',
       startVal: 185328000,
       inQty: '800 hộp (1.152 m²)',
@@ -58,7 +61,7 @@ export const ReportsPage: React.FC = () => {
       key: '3',
       sku: 'GK-TAI-3060-A1',
       name: 'Gạch Ốp Tường Taicera Men Matt Xám',
-      category: 'Gạch ốp tường',
+      category: 'Gạch ốp tường 30x60',
       startQty: '300 hộp (432 m²)',
       startVal: 112320000,
       inQty: '0 hộp',
@@ -111,6 +114,52 @@ export const ReportsPage: React.FC = () => {
     },
   ];
 
+  // Aging & Odd Lots Analysis Data
+  const agingLotsData = [
+    {
+      key: '1',
+      lotCode: 'LO-26-0042',
+      toneCalibre: 'Tone T08 / Calibre C2',
+      sku: 'GK-TAI-3060-A1',
+      name: 'Gạch Ốp Tường Taicera Men Matt Xám',
+      warehouse: 'Kho Hà Nội (Kệ R02-T01)',
+      currentQty: '15 hộp (21.6 m²)',
+      stockValue: 5616000,
+      inDate: '12/03/2026',
+      daysInStock: 210,
+      riskLevel: 'critical',
+      recommendation: 'Xả kho chiết khấu 25% hoặc tặng kèm đơn dự án',
+    },
+    {
+      key: '2',
+      lotCode: 'LO-26-0019',
+      toneCalibre: 'Tone T03 / Calibre C1',
+      sku: 'GK-VIG-6060-A1',
+      name: 'Gạch Viglacera Calacatta Marble',
+      warehouse: 'Kho Đông Anh (Kệ R05-T03)',
+      currentQty: '8 hộp (11.52 m²)',
+      stockValue: 2280960,
+      inDate: '05/04/2026',
+      daysInStock: 187,
+      riskLevel: 'high',
+      recommendation: 'Lô lẻ dưới ngưỡng 10m², bán thanh lý gộp nhà dân',
+    },
+    {
+      key: '3',
+      lotCode: 'LO-26-0033',
+      toneCalibre: 'Tone T12 / Calibre C3',
+      sku: 'GK-PRI-8080-A1',
+      name: 'Gạch Lát Nền Prime Khắc Kim',
+      warehouse: 'Kho Hà Nội (Kệ R01-T04)',
+      currentQty: '20 hộp (38.4 m²)',
+      stockValue: 9408000,
+      inDate: '18/04/2026',
+      daysInStock: 174,
+      riskLevel: 'medium',
+      recommendation: 'Sắp chạm ngưỡng 180 ngày, ưu tiên xuất đơn tiếp theo',
+    },
+  ];
+
   interface StockBalanceRow {
     key: string;
     sku: string;
@@ -140,16 +189,34 @@ export const ReportsPage: React.FC = () => {
     avgDuration: string;
   }
 
+  interface AgingLotRow {
+    key: string;
+    lotCode: string;
+    toneCalibre: string;
+    sku: string;
+    name: string;
+    warehouse: string;
+    currentQty: string;
+    stockValue: number;
+    inDate: string;
+    daysInStock: number;
+    riskLevel: string;
+    recommendation: string;
+  }
+
   const balanceColumns: ColumnsType<StockBalanceRow> = [
     {
-      title: 'Sản Phẩm',
+      title: 'Sản Phẩm & Quy Cách',
       key: 'product',
       fixed: 'left',
       width: 240,
       render: (_, r) => (
         <div>
           <span className="font-semibold text-text-main">{r.name}</span>
-          <span className="block text-[11px] font-mono text-brand">{r.sku}</span>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="font-mono text-[11px] text-brand font-bold">{r.sku}</span>
+            <span className="text-[10px] text-text-muted">&bull; {r.category}</span>
+          </div>
         </div>
       ),
     },
@@ -158,6 +225,7 @@ export const ReportsPage: React.FC = () => {
       dataIndex: 'startQty',
       key: 'startQty',
       width: 140,
+      render: (v) => <span className="text-text-muted">{v}</span>,
     },
     {
       title: 'SL Nhập',
@@ -167,14 +235,14 @@ export const ReportsPage: React.FC = () => {
       render: (v) => <span className="font-semibold text-text-main">+{v}</span>,
     },
     {
-      title: 'SL Xuất',
+      title: 'SL Xuất Bán',
       dataIndex: 'outQty',
       key: 'outQty',
       width: 130,
       render: (v) => <span className="font-semibold text-status-error">-{v}</span>,
     },
     {
-      title: 'Điều Chỉnh',
+      title: 'Điều Chỉnh KCS',
       dataIndex: 'adjQty',
       key: 'adjQty',
       width: 130,
@@ -188,7 +256,7 @@ export const ReportsPage: React.FC = () => {
       render: (v) => <span className="font-bold text-brand font-mono">{v}</span>,
     },
     {
-      title: 'Giá Trị Cuối Kỳ',
+      title: 'Giá Trị Tồn Cuối Kỳ',
       dataIndex: 'endVal',
       key: 'endVal',
       width: 150,
@@ -246,16 +314,16 @@ export const ReportsPage: React.FC = () => {
       width: 110,
     },
     {
-      title: 'SL Nhận',
+      title: 'SL Nhận Thực Tế',
       dataIndex: 'importQty',
       key: 'importQty',
-      width: 110,
+      width: 120,
     },
     {
-      title: 'SL Chênh',
+      title: 'SL Chênh Lệch',
       dataIndex: 'diffQty',
       key: 'diffQty',
-      width: 110,
+      width: 120,
       render: (v) => <span className={v !== '0 hộp' ? 'font-bold text-status-error' : 'text-text-muted'}>{v}</span>,
     },
     {
@@ -266,10 +334,10 @@ export const ReportsPage: React.FC = () => {
       render: (v) => <span className="font-bold text-status-error font-mono">{v}</span>,
     },
     {
-      title: 'Giá Trị Chênh',
+      title: 'Giá Trị Chênh Lệch',
       dataIndex: 'diffValue',
       key: 'diffValue',
-      width: 140,
+      width: 150,
       render: (v) => <span className="font-bold text-status-error font-mono">{formatVND(v)}</span>,
     },
     {
@@ -280,18 +348,85 @@ export const ReportsPage: React.FC = () => {
     },
   ];
 
+  const agingColumns: ColumnsType<AgingLotRow> = [
+    {
+      title: 'Mã Lô & Tone/Cỡ',
+      key: 'lotInfo',
+      width: 200,
+      render: (_, r) => (
+        <div>
+          <span className="font-mono font-bold text-brand">{r.lotCode}</span>
+          <span className="block text-[11px] text-text-muted">{r.toneCalibre}</span>
+        </div>
+      ),
+    },
+    {
+      title: 'Mặt Hàng & Kho Lưu',
+      key: 'itemInfo',
+      render: (_, r) => (
+        <div>
+          <span className="font-semibold text-text-main">{r.name}</span>
+          <span className="block text-[11px] text-text-muted">{r.warehouse}</span>
+        </div>
+      ),
+    },
+    {
+      title: 'Tồn Lô Lẻ',
+      dataIndex: 'currentQty',
+      key: 'currentQty',
+      width: 140,
+      render: (v) => <span className="font-bold text-brand font-mono">{v}</span>,
+    },
+    {
+      title: 'Giá Trị Tồn',
+      dataIndex: 'stockValue',
+      key: 'stockValue',
+      width: 130,
+      render: (v) => <span className="font-bold text-text-main font-mono">{formatVND(v)}</span>,
+    },
+    {
+      title: 'Ngày Nhập & Tuổi Kho',
+      key: 'aging',
+      width: 160,
+      render: (_, r) => (
+        <div>
+          <span className="text-text-main text-xs">{r.inDate}</span>
+          <div className="mt-0.5">
+            <Tag
+              className={`rounded-full text-[10px] px-2 py-0.2 font-semibold ${
+                r.daysInStock >= 180
+                  ? 'bg-status-error/10 border-status-error/30 text-status-error'
+                  : 'bg-amber-50 border-amber-300 text-amber-800'
+              }`}
+            >
+              {r.daysInStock} ngày tồn
+            </Tag>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Đề Xuất Hành Động',
+      dataIndex: 'recommendation',
+      key: 'recommendation',
+      width: 240,
+      render: (rec: string) => <span className="text-xs text-text-secondary font-medium">{rec}</span>,
+    },
+  ];
+
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+      {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              Báo cáo phân tích
+              <LineChartOutlined /> Báo Cáo Phân Tích &amp; Quản Trị P&amp;L
             </span>
-            <span className="text-xs text-text-muted">Báo cáo phân tích chuyên sâu cho Store Owner</span>
+            <span className="text-xs text-text-muted">Dữ liệu tài chính &amp; luân chuyển kho</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Báo Cáo Phân Tích Kho Hàng
+            Báo Cáo Phân Tích Kho &amp; Giá Trị Tồn Hệ Thống
           </h1>
           <p className="text-xs text-text-secondary">
             Tổng hợp dữ liệu luân chuyển hàng, giá trị tồn kho toàn hệ thống và kiểm soát thất thoát chuyển kho.
@@ -307,56 +442,71 @@ export const ReportsPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* KPI METRIC STRIP (5 Standard Cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng giá trị tồn cuối kỳ</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-lg font-black text-brand font-mono">{formatVND(711442000)}</span>
           </div>
-          <span className="text-[11px] text-text-muted">Toàn bộ 2 kho hàng</span>
+          <span className="text-[11px] text-text-muted block mt-0.5">Toàn bộ 2 kho hàng</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Doanh thu xuất kho kỳ này</span>
+          <span className="text-[11px] font-semibold text-status-success uppercase">Doanh thu xuất kho</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-lg font-black text-status-success font-mono">{formatVND(1185000000)}</span>
           </div>
-          <span className="text-[11px] text-text-muted">Tăng +12.4% so với kỳ trước</span>
+          <span className="text-[11px] text-text-muted block mt-0.5">Tăng +12.4% so kỳ trước</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ chênh chuyển kho</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-xl font-black text-brand">0.38%</span>
-            <span className="text-xs text-text-muted">trong ngưỡng an toàn (&le;0.5%)</span>
+            <span className="text-xs text-text-muted">an toàn (&le;0.5%)</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Đã giải trình điều chỉnh</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Vòng quay hàng tồn kho</span>
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Vòng quay tồn kho</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-xl font-black text-text-main">3.2</span>
-            <span className="text-xs text-text-muted">vòng/năm (Turnover)</span>
+            <span className="text-xs text-text-muted">vòng/năm</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Hiệu suất vốn lưu động</span>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs col-span-2 sm:col-span-1">
+          <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
+            <WarningOutlined /> Tồn lâu &gt; 180 ngày
+          </span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-xl font-black text-status-error">3 lô lẻ</span>
+            <span className="text-xs text-text-muted">(71.5 m²)</span>
+          </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Cần áp dụng chính sách xả kho</span>
         </div>
       </div>
 
-      <Card className="border-border-divider p-0 overflow-hidden">
-        <div className="px-4 pt-2 border-b border-border-divider">
+      {/* Main Card with Tabs & Tables */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+        <div className="px-4 pt-2 border-b border-border-divider bg-bg-neutral/10">
           <Tabs
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
             items={[
               { key: 'balance', label: 'Báo Cáo Nhập - Xuất - Tồn' },
               { key: 'transfer', label: 'Báo Cáo Chuyển Kho & Tỉ Lệ Chênh' },
+              { key: 'aging', label: 'Phân Tích Tuổi Kho & Lô Lẻ (>180 ngày)' },
             ]}
           />
         </div>
 
-        {activeTab === 'balance' ? (
+        {activeTab === 'balance' && (
           <div>
-            <div className="p-4 border-b border-border-divider flex flex-wrap items-center justify-between gap-3 bg-bg-neutral-pill/30">
+            <div className="p-3 border-b border-border-divider flex flex-wrap items-center justify-between gap-3 bg-white">
               <div className="flex items-center gap-3">
                 <Select
                   defaultValue="all"
@@ -364,7 +514,7 @@ export const ReportsPage: React.FC = () => {
                     { value: 'all', label: 'Tất cả kho' },
                     ...warehouses.map((w) => ({ value: w.name, label: w.name })),
                   ]}
-                  className="w-44"
+                  className="w-44 !h-9"
                 />
                 <Select
                   defaultValue="month"
@@ -373,7 +523,7 @@ export const ReportsPage: React.FC = () => {
                     { value: 'q3', label: 'Quý III/2026' },
                     { value: 'year', label: 'Năm 2026' },
                   ]}
-                  className="w-36"
+                  className="w-36 !h-9"
                 />
               </div>
 
@@ -414,11 +564,13 @@ export const ReportsPage: React.FC = () => {
               )}
             />
           </div>
-        ) : (
+        )}
+
+        {activeTab === 'transfer' && (
           <div>
-            <div className="p-4 border-b border-border-divider flex items-center gap-3 bg-bg-neutral-pill/30">
+            <div className="p-3 border-b border-border-divider flex items-center gap-3 bg-white">
               <span className="text-xs font-semibold text-text-muted flex items-center gap-1">
-                <FilterOutlined /> Lọc theo tuyến vận chuyển:
+                <FilterOutlined /> Tuyến vận chuyển liên kho:
               </span>
               <Select
                 defaultValue="all"
@@ -427,7 +579,7 @@ export const ReportsPage: React.FC = () => {
                   { value: 'hn_da', label: 'Kho Hà Nội → Kho Đông Anh' },
                   { value: 'da_hn', label: 'Kho Đông Anh → Kho Hà Nội' },
                 ]}
-                className="w-56"
+                className="w-56 !h-9"
               />
             </div>
 
@@ -435,7 +587,27 @@ export const ReportsPage: React.FC = () => {
               columns={transferColumns}
               dataSource={transferReportData}
               pagination={false}
-              scroll={{ x: 1000 }}
+              scroll={{ x: 1050 }}
+            />
+          </div>
+        )}
+
+        {activeTab === 'aging' && (
+          <div>
+            <div className="p-3 border-b border-border-divider flex items-center justify-between gap-3 bg-white">
+              <div className="text-xs text-text-secondary flex items-center gap-1.5">
+                <HistoryOutlined className="text-brand" />
+                <span>
+                  Danh sách lô gạch vượt ngưỡng tồn <strong>180 ngày</strong> hoặc tồn dưới <strong>10 m²</strong> theo chính sách bán hàng.
+                </span>
+              </div>
+            </div>
+
+            <Table
+              columns={agingColumns}
+              dataSource={agingLotsData}
+              pagination={false}
+              scroll={{ x: 1100 }}
             />
           </div>
         )}
