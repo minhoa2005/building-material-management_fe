@@ -6,12 +6,11 @@ import {
   QuestionCircleOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
-import { Layout } from 'antd';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Logo } from '@shared/components/Logo';
-import { Button, Space, Tooltip, Typography } from '@shared/ui';
+import { Button, Layout, Space, Tooltip, Typography } from '@shared/ui';
 
 const { Header } = Layout;
 const { Text } = Typography;

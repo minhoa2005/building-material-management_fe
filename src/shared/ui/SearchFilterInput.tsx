@@ -2,6 +2,7 @@ import { SearchOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
 import type { ChangeEvent, FC } from 'react';
 
+import { Button } from './Button';
 import { Input } from './Input';
 import { Tooltip } from './Tooltip';
 
@@ -82,17 +83,19 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
           onOpenFilter ? (
             <div className="ml-1 flex items-center border-l border-border-divider py-0.5 pl-2">
               <Tooltip title="Tìm kiếm nâng cao">
-                <button
-                  type="button"
+                <Button
+                  type="ghost"
+                  variant="ghost"
+                  size="sm"
                   onClick={onOpenFilter}
                   aria-label="Tìm kiếm nâng cao"
-                  className="relative flex cursor-pointer items-center justify-center rounded border-0 bg-transparent p-1 text-brand transition-colors hover:!bg-bg-brand-soft hover:!text-brand-dark"
+                  className="relative !h-7 !w-7 !min-w-0 !p-0 flex items-center justify-center border-0 text-brand shadow-none hover:!bg-bg-brand-soft hover:!text-brand-dark cursor-pointer"
                 >
                   <FilterSlidersIcon />
                   {hasActiveFilter ? (
                     <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-bg-card" />
                   ) : null}
-                </button>
+                </Button>
               </Tooltip>
             </div>
           ) : null

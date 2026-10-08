@@ -365,28 +365,39 @@ export interface AdjustmentItem {
   productSku: string;
   productName: string;
   lotNumber: string;
-  bookQty: number;
-  actualQty: number;
-  diffQty: number;
+  colorTone?: string;
+  calibre?: string;
+  sqmPerBox?: number;
+  locationCode?: string;
+  bookQty: number; // hộp
+  actualQty: number; // hộp
+  diffQty: number; // hộp (-6 hoặc +2)
+  diffSqm?: number;
   adjustedQty?: number;
   costPrice: number;
   impactValue: number;
   diffHistory90d: string;
+  reason?: string;
 }
 
 export interface StockAdjustment {
   id: string;
   code: string;
   sourceDoc: string;
-  sourceDocType: 'stocktake' | 'defect_note';
+  sourceDocType: 'stocktake' | 'defect_note' | 'transfer_discrepancy' | 'manual';
   warehouseName: string;
+  warehouseZone?: string;
   createdAt: string;
   status: 'pending' | 'approved' | 'applied' | 'rejected';
   totalIncreaseQty: number;
   totalDecreaseQty: number;
   totalImpactValue: number;
+  totalImpactSqm?: number;
   accountingAccount?: 'Hao hụt định mức' | 'Mất mát' | 'Hư hỏng' | 'Sai lệch nhập liệu';
+  approvedBy?: string;
+  approvalDate?: string;
   notes?: string;
+  approvalNotes?: string;
   rejectionReason?: string;
   items: AdjustmentItem[];
 }

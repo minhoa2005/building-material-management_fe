@@ -1,4 +1,4 @@
-import { Empty } from 'antd';
+import { Empty } from '@shared/ui';
 import clsx from 'clsx';
 import type { FC, ReactNode } from 'react';
 

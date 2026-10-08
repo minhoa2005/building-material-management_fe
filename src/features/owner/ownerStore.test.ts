@@ -112,4 +112,59 @@ describe('ownerStore', () => {
       expect(item?.createdAdjustmentCode).toMatch(/^ĐCK-2026-/);
     });
   });
+
+  it('approves a stock adjustment with accounting account and updates status (UC-101)', () => {
+    const adjustments = ownerStore.getAdjustments();
+    const pendingItem = adjustments.find((a) => a.status === 'pending');
+    expect(pendingItem).toBeDefined();
+
+    if (pendingItem) {
+      ownerStore.approveAdjustment(
+        pendingItem.id,
+        'Hao hụt định mức',
+        'Store Owner duyệt định mức hao hụt quý',
+      );
+
+      const updated = ownerStore.getAdjustmentById(pendingItem.id);
+      expect(updated?.status).toBe('applied');
+      expect(updated?.accountingAccount).toBe('Hao hụt định mức');
+      expect(updated?.approvedBy).toBe('Store Owner');
+    }
+  });
+
+  it('batch approves multiple pending stock adjustments', () => {
+    const adjustments = ownerStore.getAdjustments();
+    const pendingIds = adjustments.filter((a) => a.status === 'pending').map((a) => a.id);
+    expect(pendingIds.length).toBeGreaterThanOrEqual(2);
+
+    ownerStore.batchApproveAdjustments(
+      pendingIds,
+      'Hư hỏng',
+      'Duyệt hàng loạt hư hỏng bảo quản',
+    );
+
+    const updatedList = ownerStore.getAdjustments();
+    pendingIds.forEach((id) => {
+      const item = updatedList.find((a) => a.id === id);
+      expect(item?.status).toBe('applied');
+      expect(item?.accountingAccount).toBe('Hư hỏng');
+    });
+  });
+
+  it('rejects a stock adjustment with clear audit reason', () => {
+    const adjustments = ownerStore.getAdjustments();
+    const pendingItem = adjustments.find((a) => a.status === 'pending');
+    expect(pendingItem).toBeDefined();
+
+    if (pendingItem) {
+      ownerStore.rejectAdjustment(
+        pendingItem.id,
+        'Chênh lệch quá lớn cần kiểm đếm lại pallet tầng 3',
+      );
+
+      const updated = ownerStore.getAdjustmentById(pendingItem.id);
+      expect(updated?.status).toBe('rejected');
+      expect(updated?.rejectionReason).toBe('Chênh lệch quá lớn cần kiểm đếm lại pallet tầng 3');
+    }
+  });
 });

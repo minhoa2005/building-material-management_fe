@@ -1,11 +1,10 @@
 import { LogoutOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
-import { Avatar, type MenuProps } from 'antd';
 import clsx from 'clsx';
 import { useMemo, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { COLORS } from '@config/colors';
-import { Dropdown } from '@shared/ui';
+import { Avatar, Dropdown, type MenuProps } from '@shared/ui';
 
 export interface MenuItem {
   key: string;

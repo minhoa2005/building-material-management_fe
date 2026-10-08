@@ -72,11 +72,32 @@ export const AdjustmentDetailPage: React.FC = () => {
       title: 'Mã SP & Lô Gạch',
       key: 'product',
       render: (_, r) => (
-        <div>
-          <span className="font-semibold text-text-main">{r.productName}</span>
-          <div className="text-[11px] text-text-muted mt-0.5">
-            SKU: <strong className="font-mono text-brand">{r.productSku}</strong> &bull; Lô: <strong className="font-mono">{r.lotNumber}</strong>
+        <div className="space-y-1">
+          <span className="font-semibold text-text-main text-xs">{r.productName}</span>
+          <div className="text-[11px] text-text-muted flex flex-wrap items-center gap-1.5">
+            SKU: <strong className="font-mono text-brand">{r.productSku}</strong>
+            &bull; Lô: <strong className="font-mono">{r.lotNumber}</strong>
+            {r.colorTone && (
+              <span className="bg-brand-light text-brand px-1.5 py-0.5 rounded font-semibold text-[10px]">
+                Tone: {r.colorTone}
+              </span>
+            )}
+            {r.calibre && (
+              <span className="bg-bg-neutral text-text-secondary px-1.5 py-0.5 rounded font-mono text-[10px]">
+                Calibre: {r.calibre}
+              </span>
+            )}
           </div>
+          {r.locationCode && (
+            <div className="text-[11px] text-text-secondary">
+              Vị trí kệ: <span className="font-mono font-medium">{r.locationCode}</span>
+            </div>
+          )}
+          {r.reason && (
+            <div className="text-[11px] text-status-error bg-red-50 p-1.5 rounded border border-red-100">
+              Lý do: {r.reason}
+            </div>
+          )}
         </div>
       ),
     },
@@ -84,27 +105,49 @@ export const AdjustmentDetailPage: React.FC = () => {
       title: 'Tồn Sổ Sách',
       dataIndex: 'bookQty',
       key: 'bookQty',
-      width: 120,
-      render: (v) => <span>{v} hộp ({Math.round(v * 1.44)} m²)</span>,
+      width: 125,
+      render: (v, r) => {
+        const sqm = Math.round(v * (r.sqmPerBox || 1.44) * 100) / 100;
+        return (
+          <div className="text-xs">
+            <span className="font-mono">{v} hộp</span>
+            <div className="text-[10px] text-text-muted">({sqm} m²)</div>
+          </div>
+        );
+      },
     },
     {
       title: 'Tồn Thực Tế (Kiểm Kê)',
       dataIndex: 'actualQty',
       key: 'actualQty',
-      width: 140,
-      render: (v) => <strong className="text-text-main font-mono">{v} hộp ({Math.round(v * 1.44)} m²)</strong>,
+      width: 135,
+      render: (v, r) => {
+        const sqm = Math.round(v * (r.sqmPerBox || 1.44) * 100) / 100;
+        return (
+          <div className="text-xs">
+            <strong className="text-text-main font-mono">{v} hộp</strong>
+            <div className="text-[10px] text-text-secondary">({sqm} m²)</div>
+          </div>
+        );
+      },
     },
     {
       title: 'Chênh Lệch Điều Chỉnh',
       dataIndex: 'diffQty',
       key: 'diffQty',
       width: 140,
-      render: (diff: number) => {
+      render: (diff: number, r) => {
         const isNeg = diff < 0;
+        const sqm = r.diffSqm ?? Math.round(diff * (r.sqmPerBox || 1.44) * 100) / 100;
         return (
-          <span className={`font-bold font-mono ${isNeg ? 'text-status-error' : 'text-status-success'}`}>
-            {diff > 0 ? `+${diff}` : diff} hộp ({diff > 0 ? `+${Math.round(diff * 1.44 * 100) / 100}` : Math.round(diff * 1.44 * 100) / 100} m²)
-          </span>
+          <div className="text-xs">
+            <span className={`font-bold font-mono ${isNeg ? 'text-status-error' : 'text-status-success'}`}>
+              {diff > 0 ? `+${diff}` : diff} hộp
+            </span>
+            <div className="text-[10px] text-text-muted">
+              ({diff > 0 ? `+${sqm}` : sqm} m²)
+            </div>
+          </div>
         );
       },
     },
@@ -130,7 +173,7 @@ export const AdjustmentDetailPage: React.FC = () => {
       title: 'Lịch Sử Lệch (90 ngày)',
       dataIndex: 'diffHistory90d',
       key: 'diffHistory90d',
-      width: 150,
+      width: 140,
       render: (hist) => <span className="text-xs text-text-muted">{hist}</span>,
     },
   ];
@@ -197,9 +240,9 @@ export const AdjustmentDetailPage: React.FC = () => {
           )}
         </div>
 
-        {/* THẺ TỔNG HỢP: TỔNG SL TĂNG, TỔNG SL GIẢM, TỔNG GIÁ TRỊ ẢNH HƯỞNG */}
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-bg-neutral-pill p-3.5 rounded-xl border border-border-divider">
+        {/* THẺ TỔNG HỢP: TỔNG SL TĂNG, TỔNG SL GIẢM, TỔNG GIÁ TRỊ ẢNH HƯỞNG, TÁC ĐỘNG M2 */}
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-bg-neutral/40 p-3 rounded-xl border border-border-divider">
             <span className="text-[11px] text-text-muted block uppercase font-semibold">Tổng SL Tăng:</span>
             <span className="text-lg font-bold text-status-success font-mono">
               +{adjustment.totalIncreaseQty} hộp
@@ -207,7 +250,7 @@ export const AdjustmentDetailPage: React.FC = () => {
             <span className="block text-[11px] text-text-muted">Thừa hàng khi kiểm đếm</span>
           </div>
 
-          <div className="bg-bg-neutral-pill p-3.5 rounded-xl border border-border-divider">
+          <div className="bg-bg-neutral/40 p-3 rounded-xl border border-border-divider">
             <span className="text-[11px] text-text-muted block uppercase font-semibold">Tổng SL Giảm:</span>
             <span className="text-lg font-bold text-status-error font-mono">
               -{adjustment.totalDecreaseQty} hộp
@@ -215,14 +258,26 @@ export const AdjustmentDetailPage: React.FC = () => {
             <span className="block text-[11px] text-text-muted">Nứt vỡ, hao hụt lưu kho</span>
           </div>
 
-          <div className="bg-bg-neutral-pill p-3.5 rounded-xl border border-border-divider">
+          <div className="bg-bg-neutral/40 p-3 rounded-xl border border-border-divider">
+            <span className="text-[11px] text-text-muted block uppercase font-semibold">Tác Động m² Ròng:</span>
+            <span className="text-lg font-bold text-text-main font-mono">
+              {adjustment.totalImpactSqm !== undefined ? (
+                <span>{adjustment.totalImpactSqm > 0 ? `+${adjustment.totalImpactSqm}` : adjustment.totalImpactSqm} m²</span>
+              ) : (
+                <span>{Math.round((adjustment.totalIncreaseQty - adjustment.totalDecreaseQty) * 1.44 * 100) / 100} m²</span>
+              )}
+            </span>
+            <span className="block text-[11px] text-text-muted">Quy đổi diện tích lát nền</span>
+          </div>
+
+          <div className="bg-bg-neutral/40 p-3 rounded-xl border border-border-divider">
             <span className="text-[11px] text-text-muted block font-semibold uppercase">
               Tác động tài chính ròng:
             </span>
             <span className="text-lg font-black text-status-error font-mono">
               {formatVND(adjustment.totalImpactValue)}
             </span>
-            <span className="block text-[11px] text-text-muted">Chi phí điều chỉnh vào kết quả KD</span>
+            <span className="block text-[11px] text-text-muted">Chi phí phân bổ vào KQKD</span>
           </div>
         </div>
 
@@ -237,9 +292,22 @@ export const AdjustmentDetailPage: React.FC = () => {
         )}
 
         {adjustment.accountingAccount && (
-          <div className="mt-3 text-xs text-text-secondary bg-white p-3 rounded-lg border border-border-divider flex justify-between items-center">
-            <span>Tài khoản hạch toán chi phí:</span>
-            <strong className="text-brand">{adjustment.accountingAccount}</strong>
+          <div className="mt-3 text-xs text-text-secondary bg-white p-3 rounded-lg border border-border-divider flex flex-col sm:flex-row justify-between gap-1">
+            <div>
+              <span>Tài khoản hạch toán chi phí:</span>{' '}
+              <strong className="text-brand font-semibold">{adjustment.accountingAccount}</strong>
+            </div>
+            {adjustment.approvedBy && (
+              <div className="text-text-muted">
+                Phê duyệt bởi: <strong className="text-text-main">{adjustment.approvedBy}</strong> ({adjustment.approvalDate})
+              </div>
+            )}
+          </div>
+        )}
+
+        {adjustment.rejectionReason && (
+          <div className="mt-3 text-xs text-status-error bg-red-50 p-3 rounded-lg border border-red-200">
+            <strong>Lý do từ chối:</strong> {adjustment.rejectionReason}
           </div>
         )}
       </Card>

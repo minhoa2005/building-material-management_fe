@@ -1,4 +1,4 @@
-import { Drawer } from 'antd';
+import { Drawer } from '@shared/ui';
 import clsx from 'clsx';
 import type { FC, ReactNode } from 'react';
 

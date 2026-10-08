@@ -14,8 +14,7 @@ import {
   UnlockOutlined,
 } from '@ant-design/icons';
 
-import { Tabs } from '@shared/components';
-import { Button, Card, Checkbox, Dialog, Input, Select, Table, message, type ColumnsType } from '@shared/ui';
+import { Button, Card, Checkbox, Dialog, Input, Select, Table, Tabs, message, type ColumnsType } from '@shared/ui';
 import {
   ADMIN_MODULE_SPECS,
   CERATILE_FACILITIES,

@@ -1830,39 +1830,242 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     sourceDoc: 'KK-2026-Q3-HN',
     sourceDocType: 'stocktake',
     warehouseName: 'Kho Hà Nội',
+    warehouseZone: 'Khu K1 (Gạch lát nền)',
     createdAt: '03/10/2026 11:00',
     status: 'pending',
-    totalIncreaseQty: 0,
-    totalDecreaseQty: 6, // hộp
+    totalIncreaseQty: 2,
+    totalDecreaseQty: 8,
     totalImpactValue: -2822400,
-    notes: 'Chênh lệch phát hiện sau kiểm kê Quý III do vỡ vụn khi xếp dỡ xe nâng',
+    totalImpactSqm: -7.68,
+    notes: 'Chênh lệch phát hiện sau kiểm kê Quý III do vỡ vụn khi xếp dỡ xe nâng và sót góc pallet',
     items: [
       {
         id: 'adj-i-1',
         productSku: 'GK-PRI-8080-A1',
-        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
         lotNumber: 'LOT-PRI-202608-B08',
-        bookQty: 656,
-        actualQty: 650,
-        diffQty: -6,
-        costPrice: 245000,
-        impactValue: -2822400,
+        colorTone: 'B08',
+        calibre: 'C2',
+        locationCode: 'K1-A-01-02',
+        sqmPerBox: 1.92,
+        bookQty: 50,
+        actualQty: 48,
+        diffQty: -2,
+        diffSqm: -3.84,
+        costPrice: 470400,
+        impactValue: -940800,
         diffHistory90d: 'Lệch 1 lần (-2 hộp)',
+        reason: 'Vỡ 2 hộp góc pallet khi xe nâng xếp chồng kệ cao',
+      },
+      {
+        id: 'adj-i-2',
+        productSku: 'GK-VGC-8080-A1',
+        productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+        lotNumber: 'LOT-VGC-202607-P01',
+        colorTone: 'V04',
+        calibre: 'C3',
+        locationCode: 'K1-B-02-01',
+        sqmPerBox: 1.44,
+        bookQty: 80,
+        actualQty: 78,
+        diffQty: -2,
+        diffSqm: -2.88,
+        costPrice: 552960,
+        impactValue: -1105920,
+        diffHistory90d: 'Không có lệch 90 ngày',
+        reason: 'Rạn nứt chân chim 2 hộp do ngấm nước mái dột bãi K1',
+      },
+      {
+        id: 'adj-i-3',
+        productSku: 'GO-PRI-3060-B02',
+        productName: 'Gạch Ốp Tường Prime Men Bóng Vân Mây 30x60',
+        lotNumber: 'LOT-PRI-202606-W04',
+        colorTone: 'W01',
+        calibre: 'C1',
+        locationCode: 'K2-A-01-04',
+        sqmPerBox: 1.44,
+        bookQty: 120,
+        actualQty: 122,
+        diffQty: 2,
+        diffSqm: 2.88,
+        costPrice: 282240,
+        impactValue: 564480,
+        diffHistory90d: 'Lệch thừa 1 lần (+1 hộp)',
+        reason: 'Thừa 2 hộp do đợt nhập PO-PRI trước đếm sót ở góc trong',
+      },
+      {
+        id: 'adj-i-4',
+        productSku: 'GK-DT-6060-A1',
+        productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto 60x60',
+        lotNumber: 'LOT-DT-202605-D02',
+        colorTone: 'T02',
+        calibre: 'C2',
+        locationCode: 'B-01-03',
+        sqmPerBox: 1.44,
+        bookQty: 60,
+        actualQty: 56,
+        diffQty: -4,
+        diffSqm: -5.76,
+        costPrice: 335040,
+        impactValue: -1340160,
+        diffHistory90d: 'Lệch 2 lần (-5 hộp)',
+        reason: 'Mẻ góc khi kéo pallet ngoài trời mưa',
       },
     ],
   },
   {
     id: 'adj-02',
-    code: 'YCĐC-2026-0024',
-    sourceDoc: 'BBHL-2026-0912',
-    sourceDocType: 'defect_note',
+    code: 'YCĐC-2026-0028',
+    sourceDoc: 'CK-2026-0105',
+    sourceDocType: 'transfer_discrepancy',
     warehouseName: 'Kho Đông Anh',
-    createdAt: '15/09/2026 09:30',
+    warehouseZone: 'Khu Hàng Hư Hỏng',
+    createdAt: '07/10/2026 10:15',
+    status: 'pending',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 4,
+    totalImpactValue: -1881600,
+    totalImpactSqm: -7.68,
+    notes: 'Vỡ vụn 4 hộp gạch Prime 80x80 trên xe tải chuyển kho CK-2026-0105 do phanh gấp trên cầu Thăng Long',
+    items: [
+      {
+        id: 'adj-i-5',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
+        lotNumber: 'LOT-PRI-202608-B08',
+        colorTone: 'B08',
+        calibre: 'C2',
+        sqmPerBox: 1.92,
+        bookQty: 100,
+        actualQty: 96,
+        diffQty: -4,
+        diffSqm: -7.68,
+        costPrice: 470400,
+        impactValue: -1881600,
+        diffHistory90d: 'Lệch 1 lần (-4 hộp)',
+        reason: 'Xe tải phanh gấp đổ vỡ pallet thùng xe',
+      },
+    ],
+  },
+  {
+    id: 'adj-03',
+    code: 'YCĐC-2026-0029',
+    sourceDoc: 'BBHL-2026-1002',
+    sourceDocType: 'defect_note',
+    warehouseName: 'Kho Hà Nội',
+    warehouseZone: 'Khu K2 (Gạch bóng kiếng)',
+    createdAt: '08/10/2026 09:45',
+    status: 'pending',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 5,
+    totalImpactValue: -1920000,
+    totalImpactSqm: -7.2,
+    notes: 'Thủ kho phát hiện nứt men 5 hộp gạch Catalan Porcelain 60x120 do ẩm sàn bãi trong đợt mưa bão',
+    items: [
+      {
+        id: 'adj-i-6',
+        productSku: 'GK-CAT-6012-P03',
+        productName: 'Gạch Catalan Khổ Lớn Porcelain 60x120',
+        lotNumber: 'LOT-CAT-202606-C02',
+        colorTone: 'C02',
+        calibre: 'C2',
+        sqmPerBox: 1.44,
+        bookQty: 30,
+        actualQty: 25,
+        diffQty: -5,
+        diffSqm: -7.2,
+        costPrice: 384000,
+        impactValue: -1920000,
+        diffHistory90d: 'Lệch 1 lần (-3 hộp)',
+        reason: 'Ẩm chân tường rạn men bề mặt gạch khổ lớn',
+      },
+    ],
+  },
+  {
+    id: 'adj-04',
+    code: 'YCĐC-2026-0024',
+    sourceDoc: 'KK-2026-SEP-LB',
+    sourceDocType: 'stocktake',
+    warehouseName: 'Kho Long Biên',
+    warehouseZone: 'Khu Gạch Lát Nền',
+    createdAt: '26/09/2026 16:30',
     status: 'applied',
     totalIncreaseQty: 0,
-    totalDecreaseQty: 10,
-    totalImpactValue: -2520000,
+    totalDecreaseQty: 2,
+    totalImpactValue: -768000,
+    totalImpactSqm: -2.88,
     accountingAccount: 'Hao hụt định mức',
+    approvedBy: 'Store Owner',
+    approvalDate: '27/09/2026',
+    notes: 'Đã hạch toán hao hụt tự nhiên trong định mức 1.5% sau kiểm kê tháng 9',
+    items: [
+      {
+        id: 'adj-i-7',
+        productSku: 'GK-VGC-8080-A1',
+        productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+        lotNumber: 'LOT-VGC-202607-P01',
+        colorTone: 'V04',
+        calibre: 'C3',
+        sqmPerBox: 1.44,
+        bookQty: 40,
+        actualQty: 38,
+        diffQty: -2,
+        diffSqm: -2.88,
+        costPrice: 384000,
+        impactValue: -768000,
+        diffHistory90d: 'Lệch 1 lần (-2 hộp)',
+      },
+    ],
+  },
+  {
+    id: 'adj-05',
+    code: 'YCĐC-2026-0021',
+    sourceDoc: 'CK-2026-0095',
+    sourceDocType: 'transfer_discrepancy',
+    warehouseName: 'Kho Long Biên',
+    warehouseZone: 'Khu Hàng Hư Hỏng',
+    createdAt: '25/09/2026 14:00',
+    status: 'applied',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 3,
+    totalImpactValue: -588000,
+    totalImpactSqm: -4.32,
+    accountingAccount: 'Hư hỏng',
+    approvedBy: 'Store Owner',
+    approvalDate: '25/09/2026',
+    notes: 'Gạch Prime 30x60 đổ thùng khi xe tải lên dốc cầu Chương Dương',
+    items: [
+      {
+        id: 'adj-i-8',
+        productSku: 'GO-PRI-3060-B02',
+        productName: 'Gạch Ốp Tường Prime Men Bóng 30x60',
+        lotNumber: 'LOT-PRI-202606-W04',
+        colorTone: 'W01',
+        calibre: 'C1',
+        sqmPerBox: 1.44,
+        bookQty: 60,
+        actualQty: 57,
+        diffQty: -3,
+        diffSqm: -4.32,
+        costPrice: 196000,
+        impactValue: -588000,
+        diffHistory90d: 'Lệch 1 lần (-3 hộp)',
+      },
+    ],
+  },
+  {
+    id: 'adj-06',
+    code: 'YCĐC-2026-0018',
+    sourceDoc: 'KK-2026-AUG-DA',
+    sourceDocType: 'stocktake',
+    warehouseName: 'Kho Đông Anh',
+    createdAt: '28/08/2026 10:00',
+    status: 'rejected',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 15,
+    totalImpactValue: -5400000,
+    totalImpactSqm: -21.6,
+    rejectionReason: 'Số lượng lệch 15 hộp vượt quá dung sai cho phép mà không có ảnh hiện trường. Yêu cầu kiểm tra lại sổ sách và camera bốc hàng.',
     items: [],
   },
 ];
@@ -2182,7 +2385,12 @@ export const ownerStore = {
 
   // Adjustments
   getAdjustments(): StockAdjustment[] {
-    return loadFromStorage(STORAGE_KEYS.ADJUSTMENTS, DEFAULT_ADJUSTMENTS);
+    const stored = loadFromStorage<StockAdjustment[] | null>(STORAGE_KEYS.ADJUSTMENTS, null);
+    if (!stored || stored.length < DEFAULT_ADJUSTMENTS.length || !stored[0]?.totalImpactSqm) {
+      saveToStorage(STORAGE_KEYS.ADJUSTMENTS, DEFAULT_ADJUSTMENTS);
+      return DEFAULT_ADJUSTMENTS;
+    }
+    return stored;
   },
   getAdjustmentById(id: string): StockAdjustment | undefined {
     return this.getAdjustments().find((a) => a.id === id);
@@ -2195,11 +2403,36 @@ export const ownerStore = {
     const list = this.getAdjustments();
     const item = list.find((a) => a.id === id);
     if (item) {
-      item.status = 'approved';
+      item.status = 'applied';
       item.accountingAccount = accountingAccount;
-      if (notes) item.notes = notes;
+      item.approvedBy = 'Store Owner';
+      item.approvalDate = '08/10/2026';
+      if (notes) {
+        item.notes = notes;
+        item.approvalNotes = notes;
+      }
       saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
     }
+  },
+  batchApproveAdjustments(
+    ids: string[],
+    accountingAccount: 'Hao hụt định mức' | 'Mất mát' | 'Hư hỏng' | 'Sai lệch nhập liệu' = 'Hao hụt định mức',
+    notes?: string,
+  ): void {
+    const list = this.getAdjustments();
+    list.forEach((item) => {
+      if (ids.includes(item.id) && item.status === 'pending') {
+        item.status = 'applied';
+        item.accountingAccount = accountingAccount;
+        item.approvedBy = 'Store Owner';
+        item.approvalDate = '08/10/2026';
+        if (notes) {
+          item.notes = notes;
+          item.approvalNotes = notes;
+        }
+      }
+    });
+    saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
   },
   rejectAdjustment(id: string, reason: string): void {
     const list = this.getAdjustments();

@@ -18,7 +18,6 @@ import {
   TeamOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
-import { Tabs } from '@shared/components';
 import {
   Alert,
   Button,
@@ -26,6 +25,7 @@ import {
   Dialog,
   Input,
   Select,
+  Tabs,
   message,
 } from '@shared/ui';
 import {

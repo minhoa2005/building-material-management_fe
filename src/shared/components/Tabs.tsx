@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type { FC, ReactNode } from 'react';
+import { Button } from '@shared/ui/Button';
 
 export interface TabItem {
   key: string;
@@ -74,9 +75,10 @@ export const Tabs: FC<TabsProps> = ({
 
             if (useTablListRole) {
               return (
-                <button
+                <Button
                   key={item.key}
-                  type="button"
+                  variant="ghost"
+                  size="sm"
                   role="tab"
                   aria-label={accessibleName}
                   aria-selected={isActive}
@@ -84,28 +86,29 @@ export const Tabs: FC<TabsProps> = ({
                   onClick={() => {
                     if (!isActive) onChange(item.key);
                   }}
-                  className={tabClassName}
+                  className={clsx(tabClassName, '!h-auto !p-0 !min-w-0 !border-0 bg-transparent shadow-none')}
                 >
                   {item.icon}
                   <span>{item.label}</span>
-                </button>
+                </Button>
               );
             }
 
             // sub variant – plain buttons
             return (
-              <button
+              <Button
                 key={item.key}
-                type="button"
+                variant="ghost"
+                size="sm"
                 aria-label={accessibleName}
                 aria-current={isActive ? 'true' : undefined}
                 disabled={isActive}
                 onClick={() => onChange(item.key)}
-                className={tabClassName}
+                className={clsx(tabClassName, '!h-auto !p-0 !min-w-0 !border-0 bg-transparent shadow-none')}
               >
                 {item.icon}
                 <span>{item.label}</span>
-              </button>
+              </Button>
             );
           })}
         </div>

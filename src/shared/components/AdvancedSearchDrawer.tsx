@@ -1,8 +1,7 @@
 import { CloseOutlined, RedoOutlined, SearchOutlined } from '@ant-design/icons';
-import { Drawer, type DrawerProps } from 'antd';
 import type { FC, ReactNode } from 'react';
 
-import { Button } from '@shared/ui';
+import { Button, Drawer, type DrawerProps } from '@shared/ui';
 
 export interface AdvancedSearchDrawerProps {
   open: boolean;

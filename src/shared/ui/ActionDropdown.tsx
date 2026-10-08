@@ -31,6 +31,8 @@ export interface ActionDropdownProps {
   disabled?: boolean;
 }
 
+import { Button } from './Button';
+
 /**
  * Nút bấm dropdown "Hành động":
  * Hiển thị menu danh sách các thao tác có thể thực hiện trên dòng dữ liệu hoặc trang chi tiết.
@@ -75,17 +77,16 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
       placement={placement}
       disabled={disabled}
     >
-      <button
-        type="button"
+      <Button
+        variant="outline"
         disabled={disabled}
         className={clsx(
-          'inline-flex h-[40px] items-center gap-2 rounded-md border border-dropdown-border bg-dropdown-bg px-4 text-[13.5px] font-medium text-dropdown-text transition-colors',
-          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-dropdown-hover-bg',
+          '!h-[40px] rounded-md border border-dropdown-border bg-dropdown-bg !px-4 text-[13.5px] font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
         )}
+        rightIcon={<DownOutlined className="text-[11px] text-text-muted" />}
       >
         Hành động
-        <DownOutlined className="text-[11px] text-text-muted" />
-      </button>
+      </Button>
     </Dropdown>
   );
 };

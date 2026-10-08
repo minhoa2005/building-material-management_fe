@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
+import { Button } from './Button';
 
 export interface ChoiceOption<T extends string> {
   value: T;
@@ -16,8 +17,7 @@ export interface ChoiceInputProps<T extends string> {
 
 /**
  * Khung input 40px chứa group button (quy ước UI #2): nhãn bên trái, các lựa chọn
- * nằm trong cùng viền; lựa chọn đang chọn bị `disabled`. Nút là `<button>` thường
- * (như `SearchFilterInput`) vì `Button` base ép cao 40px, không lọt trong khung.
+ * nằm trong cùng viền; lựa chọn đang chọn bị `disabled`. Sử dụng Button component chuẩn hóa.
  */
 export function ChoiceInput<T extends string>({
   label,
@@ -39,21 +39,22 @@ export function ChoiceInput<T extends string>({
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
+          <Button
             key={option.value}
-            type="button"
+            size="sm"
+            variant={active ? 'primary' : 'ghost'}
             disabled={active}
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={clsx(
-              'h-8 rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
+              '!h-8 rounded-md !px-3 text-[13px] font-semibold border-0 shadow-none',
               active
-                ? 'cursor-default bg-btn-primary-bg text-btn-primary-text'
-                : 'cursor-pointer bg-transparent text-text-secondary hover:bg-btn-secondary-bg hover:text-btn-secondary-text',
+                ? '!bg-btn-primary-bg !text-btn-primary-text cursor-default'
+                : '!bg-transparent !text-text-secondary hover:!bg-btn-secondary-bg hover:!text-btn-secondary-text cursor-pointer',
             )}
           >
             {option.label}
-          </button>
+          </Button>
         );
       })}
     </div>

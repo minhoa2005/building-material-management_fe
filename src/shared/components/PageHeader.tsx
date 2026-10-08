@@ -1,11 +1,9 @@
 import { HomeOutlined } from '@ant-design/icons';
-import { Breadcrumb } from 'antd';
-import type { BreadcrumbItemType } from 'antd/es/breadcrumb/Breadcrumb';
 import clsx from 'clsx';
 import { useMemo, type FC, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Typography } from '@shared/ui';
+import { Breadcrumb, type BreadcrumbItemType, Typography } from '@shared/ui';
 
 const { Title, Text } = Typography;
 
