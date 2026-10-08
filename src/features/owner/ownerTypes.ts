@@ -60,8 +60,8 @@ export interface TileLot {
   productId: string;
   productSku: string;
   productName: string;
-  colorTone: string; // ví dụ: 'Tone A2 - Vàng Kem'
-  calibre: string; // Cỡ gạch: ví dụ 'Cỡ 01 (599x599)'
+  colorTone: string; // ví dụ: 'Tone A2 (Vàng Kem)'
+  calibre: string; // Cỡ gạch: ví dụ 'Cỡ 01 (799x799 mm)'
   manufactureDate: string;
   firstImportDate: string;
   initialImportBoxes: number;
@@ -77,6 +77,34 @@ export interface TileLot {
   quarantineReason?: string;
   toneChangeReason?: string;
   reservedBoxes?: number;
+  // Chi tiết mở rộng chuyên sâu ngành gạch ốp lát:
+  factoryBatchCode?: string; // Mã mẻ nung nhà máy (VD: #M-PR-9921)
+  shadeVariation?: 'V1' | 'V2' | 'V3' | 'V4'; // Mức độ biến đổi sắc độ
+  hexColor?: string; // Mã màu mẫu swatch (#E8D8C8)
+  nominalSize?: string; // Kích thước danh nghĩa (800x800, 600x600...)
+  actualSizeMm?: string; // Kích thước thực tế đo KCS (799x799 mm)
+  dimensionToleranceMm?: number; // Sai số dung sai đo đạc mm (-1.0 mm)
+  grade?: 'A1' | 'A2' | 'B'; // Phẩm cấp kiểm định
+  surface?: string; // Bề mặt (Men bóng, Men Matt, Vi tinh...)
+  material?: string; // Chất liệu xương (Porcelain, Granite, Ceramic)
+  sqmPerBox?: number; // Định mức m²/hộp
+  weightKgPerBox?: number; // Khối lượng kg/hộp
+  palletsCount?: number; // Số pallet lưu kho
+  boxesPerPallet?: number; // Quy cách hộp/pallet
+  agingDays?: number; // Tuổi kho thực tế (ngày)
+  fifoPriority?: number; // Thứ tự ưu tiên xuất FIFO (1, 2, 3...)
+  inspectorName?: string; // Chuyên viên KCS nghiệm thu
+  inspectionDate?: string; // Ngày nghiệm thu KCS
+  salesDiscountSuggested?: number; // % chiết khấu xả hàng đề xuất nếu là lô lẻ
+  historyLogs?: {
+    id: string;
+    timestamp: string;
+    type: 'import' | 'export' | 'quarantine' | 'transfer' | 'adjust';
+    docCode: string;
+    description: string;
+    boxChange: number;
+    actor: string;
+  }[];
 }
 
 export interface ReplenishmentItem {
