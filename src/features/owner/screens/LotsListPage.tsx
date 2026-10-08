@@ -12,7 +12,9 @@ import {
   HistoryOutlined,
   InboxOutlined,
   PercentageOutlined,
+  PlusOutlined,
   PrinterOutlined,
+  QrcodeOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import {
@@ -74,9 +76,7 @@ export const LotsListPage: React.FC = () => {
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detailLot, setDetailLot] = useState<TileLot | null>(null);
 
-  const [printBarcodeModalOpen, setPrintBarcodeModalOpen] = useState(false);
-  const [printLot, setPrintLot] = useState<TileLot | null>(null);
-
+  // EDIT LOT MODAL
   const [editLotModalOpen, setEditLotModalOpen] = useState(false);
   const [selectedLot, setSelectedLot] = useState<TileLot | null>(null);
   const [editTone, setEditTone] = useState('');
@@ -84,8 +84,38 @@ export const LotsListPage: React.FC = () => {
   const [editQualityStatus, setEditQualityStatus] = useState<'normal' | 'monitoring' | 'quarantine'>('normal');
   const [editReason, setEditReason] = useState('');
 
+  // TRACEABILITY MODAL
   const [traceModalOpen, setTraceModalOpen] = useState(false);
   const [traceLot, setTraceLot] = useState<TileLot | null>(null);
+
+  // ==========================================
+  // BARCODE & LABEL CREATOR (TRÌNH TẠO TEM)
+  // ==========================================
+  const [createLabelModalOpen, setCreateLabelModalOpen] = useState(false);
+  const [labelSourceMode, setLabelSourceMode] = useState<'existing' | 'new'>('existing');
+  const [selectedLotForLabel, setSelectedLotForLabel] = useState<string>('');
+  const [labelType, setLabelType] = useState<'pallet' | 'box' | 'odd_lot' | 'quarantine'>('pallet');
+  const [labelProductName, setLabelProductName] = useState('');
+  const [labelProductSku, setLabelProductSku] = useState('');
+  const [labelLotNumber, setLabelLotNumber] = useState('');
+  const [labelFactoryBatchCode, setLabelFactoryBatchCode] = useState('');
+  const [labelColorTone, setLabelColorTone] = useState('');
+  const [labelHexColor, setLabelHexColor] = useState('#E8D8C8');
+  const [labelCalibre, setLabelCalibre] = useState('');
+  const [labelActualSizeMm, setLabelActualSizeMm] = useState('');
+  const [labelToleranceMm, setLabelToleranceMm] = useState<number>(-1.0);
+  const [labelGrade, setLabelGrade] = useState<'A1' | 'A2' | 'B'>('A1');
+  const [labelSupplierName, setLabelSupplierName] = useState('');
+  const [labelNominalSize, setLabelNominalSize] = useState('800x800 mm');
+  const [labelSqmPerBox, setLabelSqmPerBox] = useState<number>(1.44);
+  const [labelWeightKg, setLabelWeightKg] = useState<number>(32);
+  const [labelLocationName, setLabelLocationName] = useState('Kệ A1-02');
+  const [labelCopies, setLabelCopies] = useState<number>(1);
+  const [labelIncludeQr, setLabelIncludeQr] = useState<boolean>(true);
+  const [labelIncludeSpecs, setLabelIncludeSpecs] = useState<boolean>(true);
+  const [labelIncludeWorkerNote, setLabelIncludeWorkerNote] = useState<boolean>(true);
+  const [labelSaveToLots, setLabelSaveToLots] = useState<boolean>(false);
+  const [labelInitialBoxes, setLabelInitialBoxes] = useState<number>(100);
 
   // Advanced search active filters count
   const activeAdvancedCount = useMemo(() => {
@@ -288,11 +318,6 @@ export const LotsListPage: React.FC = () => {
     setDetailDrawerOpen(true);
   };
 
-  const handleOpenPrintBarcode = (lot: TileLot) => {
-    setPrintLot(lot);
-    setPrintBarcodeModalOpen(true);
-  };
-
   const handleOpenEdit = (lot: TileLot) => {
     setSelectedLot(lot);
     setEditTone(lot.colorTone);
@@ -300,6 +325,123 @@ export const LotsListPage: React.FC = () => {
     setEditQualityStatus(lot.qualityStatus);
     setEditReason(lot.quarantineReason || lot.toneChangeReason || '');
     setEditLotModalOpen(true);
+  };
+
+  // Populate label generator fields from a lot
+  const applyLotToLabelState = (lot: TileLot) => {
+    setSelectedLotForLabel(lot.id);
+    setLabelProductName(lot.productName);
+    setLabelProductSku(lot.productSku);
+    setLabelLotNumber(lot.lotNumber);
+    setLabelFactoryBatchCode(lot.factoryBatchCode || '#M-STD');
+    setLabelColorTone(lot.colorTone);
+    setLabelHexColor(lot.hexColor || '#E8D8C8');
+    setLabelCalibre(lot.calibre);
+    setLabelActualSizeMm(lot.actualSizeMm || '799x799 mm');
+    setLabelToleranceMm(lot.dimensionToleranceMm ?? -1.0);
+    setLabelGrade(lot.grade || 'A1');
+    setLabelSupplierName(lot.supplierName);
+    setLabelNominalSize(lot.nominalSize || '800x800 mm');
+    setLabelSqmPerBox(lot.sqmPerBox || 1.44);
+    setLabelWeightKg(lot.weightKgPerBox || 32);
+    setLabelLocationName(lot.locationName || 'Kệ A1-02');
+    setLabelType(lot.qualityStatus === 'quarantine' ? 'quarantine' : lot.isOddLot ? 'odd_lot' : 'pallet');
+    setLabelCopies(1);
+  };
+
+  // Open Label Creator from header (Tạo tem mới)
+  const handleOpenCreateLabel = () => {
+    setLabelSourceMode('existing');
+    if (lots.length > 0) {
+      applyLotToLabelState(lots[0]);
+    } else {
+      setLabelSourceMode('new');
+      setLabelProductName('Gạch Lát Nền Prime 80x80 Khắc Kim');
+      setLabelProductSku('GK-PRI-8080-A1');
+      setLabelLotNumber(`LOT-PRI-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}-N01`);
+      setLabelFactoryBatchCode('#M-PR-9988');
+      setLabelColorTone('Tone A1 (Trắng Khói)');
+      setLabelHexColor('#E8D8C8');
+      setLabelCalibre('Cỡ 01 (799x799 mm)');
+      setLabelActualSizeMm('799x799 mm');
+      setLabelToleranceMm(-1.0);
+      setLabelGrade('A1');
+      setLabelSupplierName('Tập đoàn Prime Group');
+      setLabelNominalSize('800x800 mm');
+      setLabelSqmPerBox(1.92);
+      setLabelWeightKg(34);
+      setLabelLocationName('Kệ A1-01');
+      setLabelType('pallet');
+      setLabelCopies(1);
+    }
+    setCreateLabelModalOpen(true);
+  };
+
+  // Open Label Creator prefilled for a specific lot
+  const handleOpenCreateLabelForLot = (lot: TileLot) => {
+    setLabelSourceMode('existing');
+    applyLotToLabelState(lot);
+    setCreateLabelModalOpen(true);
+  };
+
+  // Handle print action from label creator
+  const handlePrintLabels = () => {
+    if (!labelLotNumber.trim()) {
+      message.error('Mã lô hàng không được để trống!');
+      return;
+    }
+
+    if (labelSourceMode === 'new' && labelSaveToLots) {
+      const newLot: TileLot = {
+        id: `lot-custom-${Date.now()}`,
+        lotNumber: labelLotNumber.trim(),
+        productId: `prod-custom-${Date.now()}`,
+        productSku: labelProductSku.trim() || 'GK-CUSTOM',
+        productName: labelProductName.trim() || 'Gạch Ốp Lát Mới',
+        colorTone: labelColorTone.trim() || 'Tone A1',
+        hexColor: labelHexColor,
+        calibre: labelCalibre.trim() || 'Cỡ 01',
+        actualSizeMm: labelActualSizeMm.trim() || '799x799 mm',
+        dimensionToleranceMm: labelToleranceMm,
+        grade: labelGrade,
+        manufactureDate: new Date().toISOString().split('T')[0],
+        firstImportDate: new Date().toISOString().split('T')[0],
+        initialImportBoxes: labelInitialBoxes,
+        remainingBoxes: labelInitialBoxes,
+        remainingSqm: Number((labelInitialBoxes * labelSqmPerBox).toFixed(1)),
+        isOddLot: labelType === 'odd_lot',
+        qualityStatus: labelType === 'quarantine' ? 'quarantine' : 'normal',
+        supplierName: labelSupplierName.trim() || 'Nhà máy cung ứng',
+        importDocNumber: `NK-${Date.now().toString().slice(-6)}`,
+        warehouseName: 'Kho Hà Nội (Kho Tổng)',
+        locationName: labelLocationName.trim() || 'Kệ A1-01',
+        factoryBatchCode: labelFactoryBatchCode.trim() || '#M-NEW',
+        nominalSize: labelNominalSize,
+        sqmPerBox: labelSqmPerBox,
+        weightKgPerBox: labelWeightKg,
+        shadeVariation: 'V2',
+        agingDays: 1,
+        fifoPriority: lots.length + 1,
+      };
+
+      ownerStore.saveLot(newLot);
+      setLots(ownerStore.getLots());
+      message.success(`Đã lưu lô mới ${newLot.lotNumber} vào danh sách và gửi lệnh in ${labelCopies} tem!`);
+    } else {
+      message.success(
+        `Đã gửi lệnh in ${labelCopies} bản ${
+          labelType === 'pallet'
+            ? 'Tem Pallet (A5)'
+            : labelType === 'box'
+              ? 'Tem Thùng (100x75)'
+              : labelType === 'odd_lot'
+                ? 'Tem Lô lẻ'
+                : 'Tem Phong toả KCS'
+        } cho lô ${labelLotNumber}!`,
+      );
+    }
+
+    setCreateLabelModalOpen(false);
   };
 
   const handleToggleQuarantineInDrawer = (lot: TileLot) => {
@@ -628,7 +770,7 @@ export const LotsListPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 240,
+      width: 250,
       fixed: 'right',
       render: (_, record) => (
         <div className="flex items-center gap-1 flex-wrap">
@@ -654,9 +796,9 @@ export const LotsListPage: React.FC = () => {
             variant="ghost"
             size="sm"
             leftIcon={<BarcodeOutlined />}
-            onClick={() => handleOpenPrintBarcode(record)}
-            className="!px-2 text-text-secondary"
-            title="Xem và in tem mã vạch pallet / thùng"
+            onClick={() => handleOpenCreateLabelForLot(record)}
+            className="!px-2 text-text-main hover:text-brand font-medium"
+            title="Tạo và in tem mã vạch cho lô này"
           >
             In tem
           </Button>
@@ -693,7 +835,7 @@ export const LotsListPage: React.FC = () => {
             Danh Sách Lô Gạch (Tone - Cỡ - KCS)
           </h1>
           <p className="text-xs text-text-secondary">
-            Kiểm soát độ biến thiên sắc độ (V1-V4), dung sai kích thước thực tế (calibre mm), đề xuất chiết khấu xả lô lẻ &lt;10m², và khóa xuất bán tự động theo lô phong toả.
+            Kiểm soát độ biến thiên sắc độ (V1-V4), dung sai kích thước thực tế (calibre mm), đề xuất chiết khấu xả lô lẻ &lt;10m², tạo và in tem mã vạch pallet/thùng đạt chuẩn KCS.
           </p>
         </div>
 
@@ -707,16 +849,10 @@ export const LotsListPage: React.FC = () => {
           </Button>
           <Button
             variant="primary"
-            leftIcon={<PrinterOutlined />}
-            onClick={() => {
-              if (filteredLots.length > 0) {
-                handleOpenPrintBarcode(filteredLots[0]);
-              } else {
-                message.info('Không có lô hàng phù hợp để in tem.');
-              }
-            }}
+            leftIcon={<BarcodeOutlined />}
+            onClick={handleOpenCreateLabel}
           >
-            In tem Pallet
+            Tạo tem mã vạch
           </Button>
         </div>
       </div>
@@ -1216,10 +1352,10 @@ export const LotsListPage: React.FC = () => {
                   size="sm"
                   leftIcon={<BarcodeOutlined />}
                   onClick={() => {
-                    handleOpenPrintBarcode(detailLot);
+                    handleOpenCreateLabelForLot(detailLot);
                   }}
                 >
-                  In tem Pallet
+                  Tạo &amp; In tem
                 </Button>
                 <Button
                   variant="ghost"
@@ -1593,117 +1729,506 @@ export const LotsListPage: React.FC = () => {
         )}
       </Drawer>
 
-      {/* INDUSTRIAL PALLET BARCODE & QR LABEL PRINT MODAL */}
+      {/* ======================================================== */}
+      {/* TRÌNH TẠO & CẤU HÌNH IN TEM MÃ VẠCH (LABEL CREATOR MODAL) */}
+      {/* ======================================================== */}
       <Dialog
-        open={printBarcodeModalOpen}
-        onClose={() => setPrintBarcodeModalOpen(false)}
-        title="Tem Nhãn Pallet / Thùng Gạch Đạt Chuẩn KCS"
-        width={560}
+        open={createLabelModalOpen}
+        onClose={() => setCreateLabelModalOpen(false)}
+        title="Trình Tạo &amp; Cấu Hình Tem Mã Vạch Gạch Ốp Lát"
+        width={960}
         footer={
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-divider">
-            <span className="text-xs text-text-muted">Định dạng in: Khổ A5 hoặc Tem thùng 100x75mm</span>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setPrintBarcodeModalOpen(false)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  message.info('Đã tải file nhãn tem định dạng ZPL / PDF cho máy in mã vạch chuyên dụng!');
+                }}
+              >
+                Tải file ZPL/PDF
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  message.success(`Đã in thử 1 bản mẫu ${labelType.toUpperCase()}! Vui lòng kiểm tra máy in tem.`);
+                }}
+              >
+                In thử 1 bản
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setCreateLabelModalOpen(false)}>
                 Đóng
               </Button>
               <Button
                 variant="primary"
                 leftIcon={<PrinterOutlined />}
-                onClick={() => {
-                  message.success(`Đã gửi lệnh in tem cho lô ${printLot?.lotNumber} tới máy in mã vạch kho!`);
-                  setPrintBarcodeModalOpen(false);
-                }}
+                onClick={handlePrintLabels}
               >
-                In Tem Ngay
+                {labelSourceMode === 'new' && labelSaveToLots
+                  ? `Lưu Lô & In ${labelCopies} Tem`
+                  : `Gửi Lệnh In (${labelCopies} Tem)`}
               </Button>
             </div>
           </div>
         }
       >
-        {printLot && (
-          <div className="space-y-4 py-2">
-            {/* Real Industrial Tile Label Simulation Box */}
-            <div className="border-2 border-text-main rounded-xl p-5 bg-white shadow-sm space-y-4 text-text-main">
-              {/* Top: Factory header */}
-              <div className="flex items-start justify-between border-b-2 border-text-main pb-3">
-                <div>
-                  <h3 className="text-base font-black tracking-wider uppercase text-text-main">
-                    {printLot.supplierName}
-                  </h3>
-                  <p className="text-[11px] text-text-secondary">TIÊU CHUẨN ISO 13006 / TCVN 7745:2007</p>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono font-bold text-xs bg-black text-white px-2 py-0.5 rounded">
-                    PALLET LABEL
-                  </span>
-                  <p className="text-[10px] text-text-secondary mt-1 font-mono">NSX: {printLot.manufactureDate}</p>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 py-2 text-xs">
+          {/* CỘT TRÁI (7 PHẦN): FORM THIẾT LẬP THÔNG SỐ TEM */}
+          <div className="md:col-span-6 space-y-4 max-h-[72vh] overflow-y-auto pr-2">
+            {/* 1. Chọn nguồn dữ liệu */}
+            <div className="bg-bg-neutral-pill p-3 rounded-xl border border-border-divider space-y-2">
+              <span className="font-bold text-text-main text-xs block">1. Nguồn Dữ Liệu Tạo Tem:</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={labelSourceMode === 'existing' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setLabelSourceMode('existing')}
+                  className="rounded-lg !text-xs !py-1 flex-1"
+                >
+                  Chọn từ Lô có sẵn
+                </Button>
+                <Button
+                  variant={labelSourceMode === 'new' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setLabelSourceMode('new')}
+                  className="rounded-lg !text-xs !py-1 flex-1"
+                >
+                  <PlusOutlined /> Tạo tem Lô mới nhập
+                </Button>
               </div>
 
-              {/* Product Info */}
-              <div>
-                <span className="text-xs text-text-muted block font-semibold">TÊN SẢN PHẨM &amp; MÃ SKU:</span>
-                <h4 className="text-lg font-black leading-tight text-text-main">{printLot.productName}</h4>
-                <div className="flex items-center gap-2 mt-1 font-mono text-xs">
-                  <span>SKU: <strong>{printLot.productSku}</strong></span>
-                  <span>&bull;</span>
-                  <span>Mẻ nung: <strong>{printLot.factoryBatchCode || '#M-STD'}</strong></span>
+              {labelSourceMode === 'existing' && (
+                <div className="pt-1">
+                  <Select
+                    value={selectedLotForLabel}
+                    onChange={(val) => {
+                      const found = lots.find((l) => l.id === val);
+                      if (found) applyLotToLabelState(found);
+                    }}
+                    options={lots.map((l) => ({
+                      value: l.id,
+                      label: `${l.lotNumber} - ${l.productName} (${l.colorTone})`,
+                    }))}
+                    className="w-full !h-9 text-xs"
+                  />
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* 3 GIANT CRITICAL BOXES: TONE, CALIBRE, GRADE */}
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="border-2 border-text-main rounded-lg p-2.5 text-center bg-gray-50">
-                  <span className="text-[10px] font-black uppercase text-text-secondary block">TONE MÀU</span>
-                  <span className="text-lg font-black text-brand block mt-0.5">{printLot.colorTone.split(' ')[0]} {printLot.colorTone.split(' ')[1] || ''}</span>
-                  <span className="text-[10px] text-text-muted block truncate">{printLot.colorTone}</span>
+            {/* 2. Chọn loại tem */}
+            <div className="space-y-1.5">
+              <label className="block font-semibold text-text-main">
+                2. Chọn Quy Cách &amp; Loại Tem In:
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <div
+                  onClick={() => {
+                    setLabelType('pallet');
+                    setLabelCopies(1);
+                  }}
+                  className={`cursor-pointer rounded-lg border p-2.5 transition-all text-center ${
+                    labelType === 'pallet'
+                      ? 'border-brand bg-brand-light/30 ring-1 ring-brand text-brand font-bold'
+                      : 'border-border-divider bg-white text-text-main hover:border-brand/40'
+                  }`}
+                >
+                  <span className="block text-xs">Tem Pallet (Khổ A5)</span>
+                  <span className="block text-[10px] text-text-muted mt-0.5">Dán pallet nguyên kiện</span>
                 </div>
-                <div className="border-2 border-text-main rounded-lg p-2.5 text-center bg-gray-50">
-                  <span className="text-[10px] font-black uppercase text-text-secondary block">CỠ GẠCH (CALIBRE)</span>
-                  <span className="text-lg font-black text-text-main block mt-0.5">{printLot.calibre.split(' ')[0]} {printLot.calibre.split(' ')[1] || ''}</span>
-                  <span className="text-[10px] font-mono text-text-muted block">{printLot.actualSizeMm || 'Chuẩn'}</span>
-                </div>
-                <div className="border-2 border-text-main rounded-lg p-2.5 text-center bg-gray-50">
-                  <span className="text-[10px] font-black uppercase text-text-secondary block">PHẨM CẤP</span>
-                  <span className="text-lg font-black text-status-success block mt-0.5">{printLot.grade || 'A1'}</span>
-                  <span className="text-[10px] text-text-muted block">Loại 1 TCVN</span>
-                </div>
-              </div>
 
-              {/* Barcode Graphic Simulation */}
-              <div className="border border-border-standard rounded-lg p-3 bg-white text-center space-y-1.5">
-                {/* SVG Barcode lines */}
-                <div className="flex justify-center items-center h-12 gap-[2px] overflow-hidden">
-                  {[3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 4, 1, 2, 3, 1, 4, 2, 1, 3, 2, 4, 1, 3, 1, 2, 4, 3, 1, 2, 4, 1, 3, 2].map(
-                    (w, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-black h-full"
-                        style={{ width: `${w}px` }}
-                      />
-                    ),
-                  )}
+                <div
+                  onClick={() => {
+                    setLabelType('box');
+                    setLabelCopies(32);
+                  }}
+                  className={`cursor-pointer rounded-lg border p-2.5 transition-all text-center ${
+                    labelType === 'box'
+                      ? 'border-brand bg-brand-light/30 ring-1 ring-brand text-brand font-bold'
+                      : 'border-border-divider bg-white text-text-main hover:border-brand/40'
+                  }`}
+                >
+                  <span className="block text-xs">Tem Thùng (100x75 mm)</span>
+                  <span className="block text-[10px] text-text-muted mt-0.5">Dán từng hộp gạch</span>
                 </div>
-                <span className="font-mono font-bold tracking-widest text-xs block text-text-main">
-                  *{printLot.lotNumber}*
-                </span>
-              </div>
 
-              {/* Specifications Footer */}
-              <div className="grid grid-cols-3 gap-2 text-[11px] text-text-secondary border-t border-border-divider pt-2">
-                <div>
-                  Kích thước: <strong className="text-text-main">{printLot.nominalSize || '800x800 mm'}</strong>
+                <div
+                  onClick={() => {
+                    setLabelType('odd_lot');
+                    setLabelCopies(10);
+                  }}
+                  className={`cursor-pointer rounded-lg border p-2.5 transition-all text-center ${
+                    labelType === 'odd_lot'
+                      ? 'border-amber-600 bg-amber-50 ring-1 ring-amber-600 text-amber-900 font-bold'
+                      : 'border-border-divider bg-white text-text-main hover:border-amber-500/40'
+                  }`}
+                >
+                  <span className="block text-xs">Tem Lô Lẻ (Thanh Lý)</span>
+                  <span className="block text-[10px] text-text-muted mt-0.5">Tag giảm giá xả kho</span>
                 </div>
-                <div>
-                  Quy cách: <strong className="text-text-main">{printLot.sqmPerBox || 1.44} m²/hộp</strong>
-                </div>
-                <div>
-                  Vị trí kệ: <strong className="text-text-main font-mono">{printLot.locationName}</strong>
+
+                <div
+                  onClick={() => {
+                    setLabelType('quarantine');
+                    setLabelCopies(1);
+                  }}
+                  className={`cursor-pointer rounded-lg border p-2.5 transition-all text-center ${
+                    labelType === 'quarantine'
+                      ? 'border-status-error bg-status-error/10 ring-1 ring-status-error text-status-error font-bold'
+                      : 'border-border-divider bg-white text-text-main hover:border-status-error/40'
+                  }`}
+                >
+                  <span className="block text-xs">Tem Phong Toả KCS</span>
+                  <span className="block text-[10px] text-text-muted mt-0.5">Cảnh báo chặn xuất kho</span>
                 </div>
               </div>
             </div>
+
+            {/* 3. Thông số sản phẩm & Tone/Cỡ */}
+            <div className="space-y-3 pt-1 border-t border-border-divider">
+              <div>
+                <label className="block font-semibold text-text-main mb-1">Tên sản phẩm gạch:</label>
+                <Input
+                  value={labelProductName}
+                  onChange={(e) => setLabelProductName(e.target.value)}
+                  placeholder="VD: Gạch Lát Nền Prime Khắc Kim 80x80"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Mã SKU:</label>
+                  <Input
+                    value={labelProductSku}
+                    onChange={(e) => setLabelProductSku(e.target.value)}
+                    placeholder="VD: GK-PRI-8080-A1"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Nhà máy sản xuất:</label>
+                  <Input
+                    value={labelSupplierName}
+                    onChange={(e) => setLabelSupplierName(e.target.value)}
+                    placeholder="VD: Tập đoàn Prime Group"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Mã Lô (Lot Number):</label>
+                  <Input
+                    value={labelLotNumber}
+                    onChange={(e) => setLabelLotNumber(e.target.value)}
+                    placeholder="VD: LOT-PRI-202610-A01"
+                    className="font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Mẻ nung nhà máy:</label>
+                  <Input
+                    value={labelFactoryBatchCode}
+                    onChange={(e) => setLabelFactoryBatchCode(e.target.value)}
+                    placeholder="VD: #M-PR-9988"
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Tone màu gạch:</label>
+                  <Input
+                    value={labelColorTone}
+                    onChange={(e) => setLabelColorTone(e.target.value)}
+                    placeholder="VD: Tone A1 (Trắng Khói)"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Cỡ gạch (Calibre):</label>
+                  <Input
+                    value={labelCalibre}
+                    onChange={(e) => setLabelCalibre(e.target.value)}
+                    placeholder="VD: Cỡ 01 (799x799 mm)"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Phẩm cấp:</label>
+                  <Select
+                    value={labelGrade}
+                    onChange={(val) => setLabelGrade(val as 'A1' | 'A2' | 'B')}
+                    options={[
+                      { value: 'A1', label: 'A1 (Loại 1)' },
+                      { value: 'A2', label: 'A2 (Loại 2)' },
+                      { value: 'B', label: 'B (Thứ phẩm)' },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Kích thước đo mm:</label>
+                  <Input
+                    value={labelActualSizeMm}
+                    onChange={(e) => setLabelActualSizeMm(e.target.value)}
+                    placeholder="799x799 mm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Vị trí kệ kho:</label>
+                  <Input
+                    value={labelLocationName}
+                    onChange={(e) => setLabelLocationName(e.target.value)}
+                    placeholder="Kệ A1-02"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Tùy chọn in & số lượng bản in */}
+            <div className="space-y-2 pt-2 border-t border-border-divider">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-text-main">Số lượng tem cần in:</label>
+                <div className="flex items-center gap-1.5 w-32">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={labelCopies}
+                    onChange={(e) => setLabelCopies(parseInt(e.target.value, 10) || 1)}
+                    className="!text-right !font-mono !font-bold"
+                  />
+                  <span className="text-text-muted">bản</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
+                <Checkbox
+                  checked={labelIncludeQr}
+                  onChange={(e) => setLabelIncludeQr(e.target.checked)}
+                >
+                  <span className="text-xs text-text-main">
+                    In kèm mã QR Code truy xuất nguồn gốc mẻ nung
+                  </span>
+                </Checkbox>
+                <Checkbox
+                  checked={labelIncludeSpecs}
+                  onChange={(e) => setLabelIncludeSpecs(e.target.checked)}
+                >
+                  <span className="text-xs text-text-main">
+                    In thông số quy cách đóng gói (m²/hộp &amp; kg/hộp)
+                  </span>
+                </Checkbox>
+                <Checkbox
+                  checked={labelIncludeWorkerNote}
+                  onChange={(e) => setLabelIncludeWorkerNote(e.target.checked)}
+                >
+                  <span className="text-xs text-text-secondary">
+                    In khuyến cáo kỹ thuật thợ ốp lát (Trộn đều 3-4 thùng)
+                  </span>
+                </Checkbox>
+              </div>
+
+              {labelSourceMode === 'new' && (
+                <div className="bg-brand-light/30 p-2.5 rounded-lg border border-border-brand/40 space-y-2 mt-2">
+                  <Checkbox
+                    checked={labelSaveToLots}
+                    onChange={(e) => setLabelSaveToLots(e.target.checked)}
+                  >
+                    <span className="text-xs font-bold text-brand">
+                      Đồng thời lưu lô mới này vào hệ thống Quản lý lô kho
+                    </span>
+                  </Checkbox>
+                  {labelSaveToLots && (
+                    <div className="flex items-center justify-between pt-1 text-xs">
+                      <span className="text-text-muted">Số lượng hộp nhập kho ban đầu:</span>
+                      <div className="w-24">
+                        <Input
+                          type="number"
+                          min={1}
+                          value={labelInitialBoxes}
+                          onChange={(e) => setLabelInitialBoxes(parseInt(e.target.value, 10) || 1)}
+                          className="!text-right !font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-        )}
+
+          {/* CỘT PHẢI (5 PHẦN): BẢN XEM TRƯỚC TRỰC TIẾP THỜI GIAN THỰC (LIVE PREVIEW) */}
+          <div className="md:col-span-6 bg-bg-neutral/40 rounded-xl p-4 border border-border-divider flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between pb-2 border-b border-border-divider/60">
+                <span className="font-bold text-text-main text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <EyeOutlined className="text-brand" /> Bản xem trước tem in thực tế
+                </span>
+                <span className="font-mono text-[11px] text-text-muted">
+                  {labelType === 'pallet'
+                    ? 'Khổ A5 (148x210mm)'
+                    : labelType === 'box'
+                      ? 'Khổ 100x75mm'
+                      : labelType === 'odd_lot'
+                        ? 'Khổ 80x50mm'
+                        : 'Khổ 100x75mm'}
+                </span>
+              </div>
+
+              {/* KHUNG TEM MÔ PHỎNG DYNAMIC THEO LOẠI */}
+              <div className="mt-3 bg-white border-2 border-text-main rounded-xl p-4 shadow-sm text-text-main space-y-3">
+                {/* 1. Header tem */}
+                <div
+                  className={`flex items-start justify-between border-b-2 pb-2.5 ${
+                    labelType === 'quarantine'
+                      ? 'border-status-error bg-status-error/10 -m-4 p-4 rounded-t-lg'
+                      : 'border-text-main'
+                  }`}
+                >
+                  <div>
+                    <h4 className="font-black text-sm uppercase tracking-wide leading-tight">
+                      {labelSupplierName || 'NHÀ MÁY GẠCH ỐP LÁT'}
+                    </h4>
+                    <p className="text-[10px] text-text-secondary mt-0.5">TIÊU CHUẨN ISO 13006 / TCVN 7745</p>
+                  </div>
+                  <div className="text-right">
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${
+                        labelType === 'quarantine'
+                          ? 'bg-status-error text-white'
+                          : labelType === 'odd_lot'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-black text-white'
+                      }`}
+                    >
+                      {labelType === 'pallet'
+                        ? 'PALLET LABEL'
+                        : labelType === 'box'
+                          ? 'BOX LABEL'
+                          : labelType === 'odd_lot'
+                            ? 'LÔ LẺ XẢ KHO'
+                            : 'PHONG TOẢ KCS'}
+                    </span>
+                    <p className="text-[9px] text-text-muted font-mono mt-0.5">
+                      NSX: {new Date().toLocaleDateString('vi-VN')}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. Banner đặc biệt nếu là lô lẻ hoặc phong toả */}
+                {labelType === 'odd_lot' && (
+                  <div className="bg-amber-50 border border-amber-300 rounded p-1.5 text-center text-amber-900 font-bold text-xs">
+                    TEM LÔ LẺ THANH LÝ &bull; CHIẾT KHẤU ĐẶC BIỆT -20%
+                  </div>
+                )}
+
+                {labelType === 'quarantine' && (
+                  <div className="bg-status-error/10 border border-status-error/40 rounded p-1.5 text-center text-status-error font-bold text-xs">
+                    CHẶN XUẤT BÁN &bull; ĐANG KIỂM ĐỊNH LẠI
+                  </div>
+                )}
+
+                {/* 3. Tên sản phẩm & SKU */}
+                <div>
+                  <span className="text-[10px] text-text-muted block font-semibold uppercase">
+                    Sản phẩm &amp; Mã SKU:
+                  </span>
+                  <h3 className="text-base font-black leading-snug text-text-main">
+                    {labelProductName || 'Gạch Lát Nền'}
+                  </h3>
+                  <div className="flex items-center gap-2 mt-0.5 text-xs font-mono">
+                    <span>SKU: <strong>{labelProductSku || 'GK-SKU'}</strong></span>
+                    <span>&bull;</span>
+                    <span>Mẻ nung: <strong>{labelFactoryBatchCode || '#M-STD'}</strong></span>
+                  </div>
+                </div>
+
+                {/* 4. 3 Ô THÔNG TIN CỐT LÕI (TONE - CỠ - PHẨM CẤP) */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="border-2 border-text-main rounded-lg p-2 text-center bg-gray-50">
+                    <span className="text-[9px] font-black uppercase text-text-secondary block">TONE MÀU</span>
+                    <div className="flex items-center justify-center gap-1 mt-0.5">
+                      <span
+                        className="w-3 h-3 rounded-full border border-gray-400 shrink-0"
+                        style={{ backgroundColor: labelHexColor }}
+                      />
+                      <span className="text-sm font-black text-brand truncate">
+                        {labelColorTone || 'Tone A1'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-2 border-text-main rounded-lg p-2 text-center bg-gray-50">
+                    <span className="text-[9px] font-black uppercase text-text-secondary block">CỠ (CALIBRE)</span>
+                    <span className="text-sm font-black text-text-main block mt-0.5 truncate">
+                      {labelCalibre || 'Cỡ 01'}
+                    </span>
+                    <span className="text-[9px] font-mono text-text-muted block">
+                      {labelActualSizeMm || '799x799'}
+                    </span>
+                  </div>
+
+                  <div className="border-2 border-text-main rounded-lg p-2 text-center bg-gray-50">
+                    <span className="text-[9px] font-black uppercase text-text-secondary block">PHẨM CẤP</span>
+                    <span className="text-sm font-black text-status-success block mt-0.5">
+                      {labelGrade || 'A1'}
+                    </span>
+                    <span className="text-[9px] text-text-muted block">Loại 1 TCVN</span>
+                  </div>
+                </div>
+
+                {/* 5. Barcode & QR Code Layout */}
+                <div className="border border-border-standard rounded-lg p-2.5 bg-white flex items-center justify-between gap-3">
+                  <div className="flex-1 text-center space-y-1">
+                    {/* SVG barcode simulation */}
+                    <div className="flex justify-center items-center h-10 gap-[2px] overflow-hidden">
+                      {[3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 4, 1, 2, 3, 1, 4, 2, 1, 3, 2, 4, 1, 3, 1, 2, 4].map(
+                        (w, idx) => (
+                          <div key={idx} className="bg-black h-full" style={{ width: `${w}px` }} />
+                        ),
+                      )}
+                    </div>
+                    <span className="font-mono font-bold tracking-widest text-[11px] block">
+                      *{labelLotNumber || 'LOT-PREVIEW'}*
+                    </span>
+                  </div>
+
+                  {labelIncludeQr && (
+                    <div className="shrink-0 p-1.5 border border-border-divider rounded bg-gray-50 text-center">
+                      <QrcodeOutlined className="text-3xl text-text-main block" />
+                      <span className="text-[8px] font-mono text-text-muted block mt-0.5">SCAN QR</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 6. Footer specs */}
+                {labelIncludeSpecs && (
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] text-text-secondary border-t border-border-divider pt-2">
+                    <div>Kích thước: <strong>{labelNominalSize}</strong></div>
+                    <div>Quy cách: <strong>{labelSqmPerBox} m²/hộp</strong></div>
+                    <div>Vị trí: <strong className="font-mono">{labelLocationName}</strong></div>
+                  </div>
+                )}
+
+                {labelIncludeWorkerNote && (
+                  <p className="text-[9px] text-text-muted bg-gray-50 p-1.5 rounded border border-gray-200">
+                    Khuyến cáo thợ ốp lát: Trộn đều gạch từ 3-4 thùng trong cùng lô khi thi công để màu sắc và mạch ron hài hòa.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-3 text-center text-[11px] text-text-muted">
+              Định dạng tem tương thích máy in mã vạch Zebra, Godex, Xprinter khổ decal cuộn &amp; giấy A5.
+            </div>
+          </div>
+        </div>
       </Dialog>
 
       {/* EDIT LOT MODAL */}
