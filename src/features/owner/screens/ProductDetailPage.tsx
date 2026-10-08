@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
+  ArrowRightOutlined,
   CheckCircleOutlined,
   CloseOutlined,
   EditOutlined,
@@ -826,7 +827,7 @@ export const ProductDetailPage: React.FC = () => {
                               <span className="text-sm font-bold text-text-main">
                                 Giá vốn gần nhất: <strong>{formatVND(latestCostPrice)}</strong>
                               </span>
-                              <span>&rarr;</span>
+                              <ArrowRightOutlined className="text-[11px] text-text-muted" />
                               <span className="text-sm font-bold text-brand">
                                 Giá bán: <strong>{formatVND(currentSellPrice)}</strong>
                               </span>
@@ -855,8 +856,8 @@ export const ProductDetailPage: React.FC = () => {
                                   <span>
                                     Ngày {item.date} &bull; Người đổi: <strong>{item.changedBy}</strong>
                                   </span>
-                                  <span className="font-mono">
-                                    {formatVND(item.oldPrice)} &rarr;{' '}
+                                  <span className="font-mono flex items-center gap-1.5">
+                                    {formatVND(item.oldPrice)} <ArrowRightOutlined className="text-[10px] text-text-muted" />{' '}
                                     <strong className="text-brand">{formatVND(item.newPrice)}</strong>
                                   </span>
                                 </div>
@@ -886,8 +887,9 @@ export const ProductDetailPage: React.FC = () => {
                           variant="primary"
                           size="sm"
                           onClick={() => navigate(`/products/${product.id}/packaging`)}
+                          rightIcon={<ArrowRightOutlined />}
                         >
-                          Mở trang cấu hình chi tiết &rarr;
+                          Mở trang cấu hình chi tiết
                         </Button>
                       </div>
 
@@ -1266,9 +1268,10 @@ export const ProductDetailPage: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => navigate(`/products/${product.id}/packaging`)}
+                    rightIcon={<ArrowRightOutlined />}
                     className="w-full text-xs"
                   >
-                    Xem chi tiết quy cách đóng gói &rarr;
+                    Xem chi tiết quy cách đóng gói
                   </Button>
                 </div>
               </div>
@@ -1279,9 +1282,10 @@ export const ProductDetailPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   onClick={() => navigate(`/products/${product.id}/packaging`)}
+                  rightIcon={<ArrowRightOutlined />}
                   className="w-full text-xs"
                 >
-                  Cấu hình quy cách ngay &rarr;
+                  Cấu hình quy cách ngay
                 </Button>
               </div>
             )}

@@ -1,4 +1,10 @@
-import { LogoutOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  DownOutlined,
+  LogoutOutlined,
+  RightOutlined,
+  SettingOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import clsx from 'clsx';
 import { useMemo, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -191,10 +197,10 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                     ) : null}
                     <span className="flex-1 truncate text-left">{group.label}</span>
                     <span
-                      className="font-mono text-[11px] leading-none"
+                      className="text-[10px] leading-none"
                       style={{ color: COLORS.sidebar.caretColor }}
                     >
-                      {isGroupOpen ? '▾' : '▸'}
+                      {isGroupOpen ? <DownOutlined /> : <RightOutlined />}
                     </span>
                   </Button>
                   {isGroupOpen && group.items ? (

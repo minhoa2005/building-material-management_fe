@@ -14,6 +14,7 @@ import {
   UpOutlined,
   HistoryOutlined,
   ClockCircleOutlined,
+  ArrowRightOutlined,
 } from '@ant-design/icons';
 import { Button, Card, Dialog, Radio } from '@shared/ui';
 import { ownerStore } from '../ownerStore';
@@ -223,8 +224,8 @@ export const OwnerDashboardPage: React.FC = () => {
                 </span>
                 <span className="text-xs text-text-secondary">yêu cầu chờ duyệt</span>
               </div>
-              <h3 className="mt-1 text-xs font-bold text-text-main">
-                Yêu cầu bổ sung kho &rarr; Kế toán lập PO
+              <h3 className="mt-1 text-xs font-bold text-text-main flex items-center">
+                Yêu cầu bổ sung kho <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> Kế toán lập PO
               </h3>
 
               {/* Thông tin chi tiết nghiệp vụ trên thẻ */}
@@ -295,7 +296,9 @@ export const OwnerDashboardPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-text-muted">Tuyến chuyển:</span>
-                  <span className="font-semibold text-text-main truncate max-w-[130px]">Kho HN &rarr; Đông Anh</span>
+                  <span className="font-semibold text-text-main truncate max-w-[130px] inline-flex items-center">
+                    Kho HN <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> Đông Anh
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-text-muted">Nguyên nhân:</span>
@@ -544,9 +547,9 @@ export const OwnerDashboardPage: React.FC = () => {
                       <div className="flex justify-end gap-2">
                         <Link
                           to="/products?belowMin=true"
-                          className="rounded bg-status-error/10 px-2 py-1 text-[11px] font-bold text-status-error hover:bg-status-error hover:text-white transition-colors"
+                          className="rounded bg-status-error/10 px-2 py-1 text-[11px] font-bold text-status-error hover:bg-status-error hover:text-white transition-colors inline-flex items-center"
                         >
-                          Xem danh sách SKU thiếu hàng &rarr;
+                          Xem danh sách SKU thiếu hàng <RightOutlined className="text-[10px] ml-1" />
                         </Link>
                       </div>
                     </div>
@@ -601,9 +604,9 @@ export const OwnerDashboardPage: React.FC = () => {
                       <div className="flex justify-end">
                         <Link
                           to="/lots?oddOnly=true"
-                          className="rounded bg-brand-light px-2 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-white transition-colors"
+                          className="rounded bg-brand-light px-2 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-white transition-colors inline-flex items-center"
                         >
-                          Lập kế hoạch xả lô lẻ &rarr;
+                          Lập kế hoạch xả lô lẻ <RightOutlined className="text-[10px] ml-1" />
                         </Link>
                       </div>
                     </div>
@@ -656,9 +659,9 @@ export const OwnerDashboardPage: React.FC = () => {
                       <div className="flex justify-end">
                         <Link
                           to="/lots?aging=true"
-                          className="rounded bg-bg-neutral-pill px-2 py-1 text-[11px] font-bold text-text-main hover:bg-brand hover:text-white transition-colors border border-border-divider"
+                          className="rounded bg-bg-neutral-pill px-2 py-1 text-[11px] font-bold text-text-main hover:bg-brand hover:text-white transition-colors border border-border-divider inline-flex items-center"
                         >
-                          Xem chi tiết các lô tồn lâu &rarr;
+                          Xem chi tiết các lô tồn lâu <RightOutlined className="text-[10px] ml-1" />
                         </Link>
                       </div>
                     </div>
@@ -711,9 +714,9 @@ export const OwnerDashboardPage: React.FC = () => {
                       <div className="flex justify-end">
                         <Link
                           to="/lots?damaged=true"
-                          className="rounded bg-status-error/10 px-2 py-1 text-[11px] font-bold text-status-error hover:bg-status-error hover:text-white transition-colors"
+                          className="rounded bg-status-error/10 px-2 py-1 text-[11px] font-bold text-status-error hover:bg-status-error hover:text-white transition-colors inline-flex items-center"
                         >
-                          Xử lý hàng hư hỏng &rarr;
+                          Xử lý hàng hư hỏng <RightOutlined className="text-[10px] ml-1" />
                         </Link>
                       </div>
                     </div>
@@ -770,9 +773,9 @@ export const OwnerDashboardPage: React.FC = () => {
                       <div className="flex justify-end">
                         <Link
                           to="/transfers"
-                          className="rounded bg-bg-neutral-pill px-2 py-1 text-[11px] font-bold text-text-secondary hover:text-brand transition-colors border border-border-divider"
+                          className="rounded bg-bg-neutral-pill px-2 py-1 text-[11px] font-bold text-text-secondary hover:text-brand transition-colors border border-border-divider inline-flex items-center"
                         >
-                          Kiểm tra tiến độ giao hàng &rarr;
+                          Kiểm tra tiến độ giao hàng <RightOutlined className="text-[10px] ml-1" />
                         </Link>
                       </div>
                     </div>
@@ -988,8 +991,8 @@ export const OwnerDashboardPage: React.FC = () => {
                 <span className="text-text-muted">02/10/2026 09:15</span>
               </div>
               <p className="mt-1 font-bold text-text-main">Xử lý chênh lệch chuyển kho liên kho</p>
-              <p className="text-[11px] text-text-secondary mt-0.5">
-                Kho Đông Anh &rarr; Kho Hà Nội: Ghi nhận hao hụt vận chuyển xe tải (-2 hộp Prime 60x60)
+              <p className="text-[11px] text-text-secondary mt-0.5 flex items-center">
+                Kho Đông Anh <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> Kho Hà Nội: Ghi nhận hao hụt vận chuyển xe tải (-2 hộp Prime 60x60)
               </p>
             </div>
             <div className="mt-2 pt-2 border-t border-border-divider/40 flex justify-between items-center text-[11px]">
@@ -1096,7 +1099,9 @@ export const OwnerDashboardPage: React.FC = () => {
                 <div key={t.id} className="p-3 bg-bg-neutral-pill rounded-lg border border-border-divider flex justify-between items-center">
                   <div>
                     <span className="font-mono font-bold text-brand">{t.code}</span>
-                    <p className="text-text-main font-semibold">{t.fromWarehouse} &rarr; {t.toWarehouse}</p>
+                    <p className="text-text-main font-semibold flex items-center">
+                      {t.fromWarehouse} <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> {t.toWarehouse}
+                    </p>
                     <p className="text-status-error font-semibold">Lệch: {t.discrepancy?.diffQty} hộp ({formatVND(t.discrepancy?.diffValue || 0)})</p>
                   </div>
                   <Button

@@ -7,6 +7,7 @@ import {
   LineChartOutlined,
   RiseOutlined,
   SwapOutlined,
+  ArrowRightOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { Button, Card, Checkbox, Select, Table, Tabs, Tag, message } from '@shared/ui';
@@ -294,11 +295,23 @@ export const ReportsPage: React.FC = () => {
       dataIndex: 'route',
       key: 'route',
       width: 220,
-      render: (v) => (
-        <span className="font-bold text-text-main flex items-center gap-1.5">
-          <SwapOutlined className="text-brand" /> {v}
-        </span>
-      ),
+      render: (v) => {
+        const parts = String(v).split('→');
+        return (
+          <span className="font-bold text-text-main flex items-center gap-1.5">
+            <SwapOutlined className="text-brand" />
+            {parts.length > 1 ? (
+              <span className="flex items-center">
+                {parts[0].trim()}
+                <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" />
+                {parts[1].trim()}
+              </span>
+            ) : (
+              v
+            )}
+          </span>
+        );
+      },
     },
     {
       title: 'Số Phiếu',

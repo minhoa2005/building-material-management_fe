@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowRightOutlined,
   BarcodeOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -925,8 +926,9 @@ export const ProductListPage: React.FC = () => {
                 onClick={() => {
                   if (quickViewProduct) navigate(`/products/${quickViewProduct.id}`);
                 }}
+                rightIcon={<ArrowRightOutlined />}
               >
-                Mở trang chi tiết đầy đủ &rarr;
+                Mở trang chi tiết đầy đủ
               </Button>
             </div>
           </div>
@@ -1053,8 +1055,9 @@ export const ProductListPage: React.FC = () => {
                   setBarcodeModalOpen(false);
                   navigate(`/products/${scanResultProduct.id}`);
                 }}
+                rightIcon={<ArrowRightOutlined />}
               >
-                Mở chi tiết sản phẩm &rarr;
+                Mở chi tiết sản phẩm
               </Button>
             )}
           </div>

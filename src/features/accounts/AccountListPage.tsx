@@ -10,6 +10,8 @@ import {
   LockOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
+  ArrowDownOutlined,
+  ArrowUpOutlined,
   ShoppingOutlined,
   UnlockOutlined,
 } from '@ant-design/icons';
@@ -302,7 +304,9 @@ export const AccountListPage: React.FC = () => {
       title: <><div className="flex items-center gap-1">
                     <span>Mã NV</span>
                     {sortField === 'id' && (
-                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                      <span className="text-brand">
+                        {sortDirection === 'asc' ? <ArrowUpOutlined className="text-[10px]" /> : <ArrowDownOutlined className="text-[10px]" />}
+                      </span>
                     )}
                   </div></>,
       align: 'left',
@@ -374,7 +378,9 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
       title: <><div className="flex items-center gap-1">
                     <span>Ngày Tạo</span>
                     {sortField === 'createdAt' && (
-                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                      <span className="text-brand">
+                        {sortDirection === 'asc' ? <ArrowUpOutlined className="text-[10px]" /> : <ArrowDownOutlined className="text-[10px]" />}
+                      </span>
                     )}
                   </div></>,
       align: 'left',

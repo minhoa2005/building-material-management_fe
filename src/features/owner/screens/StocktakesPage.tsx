@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
+  ArrowRightOutlined,
   AuditOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
@@ -1198,8 +1199,12 @@ export const StocktakesPage: React.FC = () => {
               <Button variant="outline" onClick={() => setSimulatorOpen(false)}>
                 Đóng
               </Button>
-              <Button variant="primary" onClick={() => setRevealed(true)}>
-                Mở khóa đối chiếu sổ sách &rarr;
+              <Button
+                variant="primary"
+                onClick={() => setRevealed(true)}
+                rightIcon={<ArrowRightOutlined />}
+              >
+                Mở khóa đối chiếu sổ sách
               </Button>
             </div>
           </div>
@@ -1217,7 +1222,13 @@ export const StocktakesPage: React.FC = () => {
             <div className="flex justify-between items-center">
               <span className="text-text-muted">Số lượng sổ sách trên hệ thống:</span>
               <span className="font-mono font-bold text-brand bg-brand-light px-2 py-0.5 rounded">
-                {revealed ? '50 hộp (96.0 m²)' : '🔒 [ẨN VÌ CHẾ ĐỘ ĐẾM MÙ]'}
+                {revealed ? (
+                  '50 hộp (96.0 m²)'
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <LockOutlined className="text-xs" /> [ẨN VÌ CHẾ ĐỘ ĐẾM MÙ]
+                  </span>
+                )}
               </span>
             </div>
 

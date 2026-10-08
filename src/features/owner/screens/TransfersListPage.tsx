@@ -15,6 +15,7 @@ import {
   SafetyCertificateOutlined,
   SwapOutlined,
   TruckOutlined,
+  ArrowRightOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -368,7 +369,7 @@ export const TransfersListPage: React.FC = () => {
     }
     setEvidenceContext({
       code: item.code,
-      route: `${item.fromWarehouse} ➔ ${item.toWarehouse}`,
+      route: `${item.fromWarehouse} -> ${item.toWarehouse}`,
       driver: item.driverName,
     });
     setSelectedEvidenceIndex(0);
@@ -504,8 +505,8 @@ export const TransfersListPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-text-secondary">
-                Xuất: <strong>{d.exportQty}</strong> &bull; Nhận: <strong>{d.importQty}</strong> &rarr;
+              <span className="text-text-secondary flex items-center">
+                Xuất: <strong>{d.exportQty}</strong> &bull; Nhận: <strong>{d.importQty}</strong> <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" />
               </span>
               <span className={`font-mono font-bold ${isLoss ? 'text-status-error' : 'text-emerald-600'}`}>
                 {isLoss ? `Thiếu ${Math.abs(d.diffQty)} hộp` : `Thừa ${d.diffQty} hộp`}
@@ -1168,8 +1169,8 @@ export const TransfersListPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-text-muted">Giờ xuất phát - Giờ đến:</span>
-                    <p className="font-semibold text-text-main">
-                      {drawerTransfer.departureTime || '08:30'} &rarr; {drawerTransfer.arrivalTime || '09:45'} ({drawerTransfer.distanceKm || 24} km)
+                    <p className="font-semibold text-text-main flex items-center">
+                      {drawerTransfer.departureTime || '08:30'} <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> {drawerTransfer.arrivalTime || '09:45'} ({drawerTransfer.distanceKm || 24} km)
                     </p>
                   </div>
                   <div>
@@ -1297,7 +1298,7 @@ export const TransfersListPage: React.FC = () => {
                         setEvidenceList(drawerTransfer.evidencePhotos || []);
                         setEvidenceContext({
                           code: drawerTransfer.code,
-                          route: `${drawerTransfer.fromWarehouse} ➔ ${drawerTransfer.toWarehouse}`,
+                          route: `${drawerTransfer.fromWarehouse} -> ${drawerTransfer.toWarehouse}`,
                           driver: drawerTransfer.driverName,
                         });
                         setSelectedEvidenceIndex(idx);
@@ -1515,8 +1516,8 @@ export const TransfersListPage: React.FC = () => {
                   {formatVND(quickTransfer.discrepancy.diffValue)}
                 </span>
               </div>
-              <p className="font-semibold text-text-main">
-                {quickTransfer.fromWarehouse} &rarr; {quickTransfer.toWarehouse}
+              <p className="font-semibold text-text-main flex items-center">
+                {quickTransfer.fromWarehouse} <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> {quickTransfer.toWarehouse}
               </p>
               <p className="text-text-muted text-[11px]">
                 {quickTransfer.discrepancy.productName} &bull; Lệch: <strong>{quickTransfer.discrepancy.diffQty} hộp</strong>
@@ -1584,8 +1585,8 @@ export const TransfersListPage: React.FC = () => {
             {selectedPendingItems.map((item) => (
               <div key={item.id} className="flex justify-between items-center text-xs p-1.5 bg-white rounded border border-border-divider/50">
                 <span className="font-mono font-bold text-brand">{item.code}</span>
-                <span className="text-text-main truncate max-w-[200px]">
-                  {item.fromWarehouse} &rarr; {item.toWarehouse}
+                <span className="text-text-main truncate max-w-[200px] flex items-center">
+                  {item.fromWarehouse} <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> {item.toWarehouse}
                 </span>
                 <span className="font-mono font-bold text-status-error">
                   {formatVND(item.discrepancy?.diffValue || 0)}

@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons';
+import { SearchOutlined, SlidersOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
 import type { ChangeEvent, FC } from 'react';
 
@@ -23,18 +23,6 @@ export interface SearchFilterInputProps {
   className?: string;
   width?: number | string;
 }
-
-const FilterSlidersIcon: FC<{ className?: string }> = ({ className }) => (
-  <svg
-    viewBox="0 0 24 24"
-    width="15"
-    height="15"
-    fill="currentColor"
-    className={className ?? 'text-brand'}
-  >
-    <path d="M3 5h10v2H3V5zm14 0h4v2h-4V5zm-2-2h2v6h-2V3zM3 11h4v2H3v-2zm8 0h10v2H11v-2zm-2-2h2v6H9V9zm-6 8h10v2H3v-2zm14 0h4v2h-4v-2zm-2-2h2v6h-2v-6z" />
-  </svg>
-);
 
 const SEARCH_PREFIX_ICON = <SearchOutlined className="mr-1 text-[13.5px] text-text-muted" />;
 
@@ -91,7 +79,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
                   aria-label="Tìm kiếm nâng cao"
                   className="relative !h-7 !w-7 !min-w-0 !p-0 flex items-center justify-center border-0 text-brand shadow-none hover:!bg-bg-brand-soft hover:!text-brand-dark cursor-pointer"
                 >
-                  <FilterSlidersIcon />
+                  <SlidersOutlined className="text-[14px] text-brand" />
                   {hasActiveFilter ? (
                     <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-bg-card" />
                   ) : null}

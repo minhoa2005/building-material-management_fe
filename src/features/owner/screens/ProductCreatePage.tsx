@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
+  ArrowRightOutlined,
   CheckCircleOutlined,
   CopyOutlined,
   FileDoneOutlined,
@@ -848,9 +849,10 @@ export const ProductCreatePage: React.FC = () => {
                 variant="primary"
                 onClick={() => handleSave('packaging')}
                 leftIcon={<FileDoneOutlined />}
+                rightIcon={<ArrowRightOutlined />}
                 className="w-full !justify-center py-2.5 font-bold shadow-xs"
               >
-                Lưu &amp; Cấu hình quy cách đóng gói &rarr;
+                Lưu &amp; Cấu hình quy cách đóng gói
               </Button>
 
               <div className="grid grid-cols-2 gap-2">
