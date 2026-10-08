@@ -141,30 +141,52 @@ export const SalesPolicyPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* KPI METRIC STRIP (5 Standard Cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tham số hệ thống</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">5 / 5</span>
-            <span className="text-xs text-text-muted">quy tắc hoạt động</span>
+            <span className="text-xs text-text-muted">quy tắc</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Vận hành đồng bộ</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Lô lẻ hiện tại trong kho</span>
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Lô lẻ cần xả kho</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{simImpact.oddLotsAffected}</span>
-            <span className="text-xs text-text-muted">lô lẻ cần xả khuyến mãi</span>
+            <span className="text-xs text-text-muted">lô gạch</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">&lt; {defaultOddLotThreshold} m² tồn kho</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-status-success uppercase">Hiệu lực chính sách</span>
-          <div className="mt-1 text-xs font-bold text-status-success flex items-center gap-1">
-            <CheckCircleOutlined /> Đồng bộ tự động
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Hao hụt gợi ý</span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{suggestedLossRate}%</span>
+            <span className="text-xs text-text-muted">diện tích</span>
           </div>
-          <span className="text-[11px] text-text-muted">Áp dụng đồng bộ cho toàn bộ hệ thống bán hàng &amp; kho</span>
+          <span className="text-[11px] text-text-muted block mt-0.5">Trừ hao cắt góc thi công</span>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Ngưỡng tồn lâu</span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{agingThreshold}</span>
+            <span className="text-xs text-text-muted">ngày</span>
+          </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Cảnh báo tồn đọng vốn</span>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs col-span-2 sm:col-span-1">
+          <span className="text-[11px] font-semibold text-status-success uppercase flex items-center gap-1">
+            <CheckCircleOutlined /> Hiệu lực chính sách
+          </span>
+          <div className="mt-1 text-xs font-bold text-status-success">
+            Đồng bộ tự động
+          </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Áp dụng tức thời POS &amp; WMS</span>
         </div>
       </div>
 
