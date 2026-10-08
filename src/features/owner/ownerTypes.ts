@@ -313,6 +313,27 @@ export interface StockTransfer {
   createdAdjustmentCode?: string;
 }
 
+export interface StocktakeItem {
+  id: string;
+  productSku: string;
+  productName: string;
+  lotNumber: string;
+  colorTone?: string;
+  calibre?: string;
+  locationCode?: string; // K1-A-01-02
+  sqmPerBox?: number;
+  bookBoxes: number;
+  count1Boxes?: number;
+  count2Boxes?: number;
+  finalActualBoxes: number;
+  diffBoxes: number;
+  diffSqm: number;
+  costPrice: number;
+  diffValue: number;
+  status: 'matched' | 'over' | 'short';
+  defectReason?: string;
+}
+
 export interface StocktakeAudit {
   id: string;
   code: string;
@@ -330,7 +351,13 @@ export interface StocktakeAudit {
   totalLines: number;
   totalProducts: number;
   estValue: number;
+  accuracyRatePercent?: number; // Ví dụ: 98.6%
+  discrepancyLinesCount?: number;
+  totalDiffValue?: number;
   status: 'draft' | 'in_progress' | 'completed';
+  adjustmentCreated?: boolean;
+  adjustmentCode?: string;
+  items?: StocktakeItem[];
 }
 
 export interface AdjustmentItem {

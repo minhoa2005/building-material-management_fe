@@ -1,31 +1,62 @@
 import React, { useState, useMemo } from 'react';
 import {
+  AuditOutlined,
+  CalendarOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
+  DollarOutlined,
   EyeInvisibleOutlined,
+  EyeOutlined,
   LockOutlined,
   PlusOutlined,
+  SafetyCertificateOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
+  Alert,
   Button,
   Card,
   Checkbox,
   Dialog,
+  Drawer,
   Input,
   SearchFilterInput,
   Select,
   Switch,
   Table,
+  Tabs,
   Tag,
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
-import type { StocktakeAudit } from '../ownerTypes';
+import type { StocktakeAudit, StocktakeItem } from '../ownerTypes';
 
 export const StocktakesPage: React.FC = () => {
   const [audits, setAudits] = useState<StocktakeAudit[]>(() => ownerStore.getStocktakes());
   const warehouses = ownerStore.getWarehouses();
+
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<string>('in_progress');
+
+  // Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedWarehouse, setSelectedWarehouse] = useState('all');
+  const [selectedType, setSelectedType] = useState('all');
+  const [blindOnly, setBlindOnly] = useState(false);
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftWarehouse, setDraftWarehouse] = useState('all');
+  const [draftType, setDraftType] = useState('all');
+  const [draftBlindOnly, setDraftBlindOnly] = useState(false);
+
+  // Detail & Reconciliation Drawer state (680px)
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerAudit, setDrawerAudit] = useState<StocktakeAudit | null>(null);
+  const [drawerTab, setDrawerTab] = useState('items_reconciliation');
+  const [filterDiscrepancyOnly, setFilterDiscrepancyOnly] = useState(false);
 
   // Create Audit Modal (UC-72)
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -33,9 +64,9 @@ export const StocktakesPage: React.FC = () => {
   const [warehouseName, setWarehouseName] = useState(warehouses[0]?.name || 'Kho Hà Nội');
   const [type, setType] = useState<StocktakeAudit['type']>('all');
   const [scope, setScope] = useState('Toàn bộ mặt bằng kệ kho');
-  const [cutOffTime, setCutOffTime] = useState('08/10/2026 18:00');
-  const [countStartDate, setCountStartDate] = useState('09/10/2026 08:00');
-  const [managerName] = useState('Nguyễn Văn Hùng');
+  const [cutOffTime, setCutOffTime] = useState('15/10/2026 18:00');
+  const [countStartDate, setCountStartDate] = useState('16/10/2026 08:00');
+  const [managerName, setManagerName] = useState('Nguyễn Văn Hùng (Trưởng kho)');
   const [blindCount, setBlindCount] = useState(true);
   const [countTimes, setCountTimes] = useState(2);
   const [lockTransactions, setLockTransactions] = useState(true);
@@ -45,38 +76,68 @@ export const StocktakesPage: React.FC = () => {
   const [simulatedCountInput, setSimulatedCountInput] = useState<number>(48);
   const [revealed, setRevealed] = useState(false);
 
-  // Filter state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedWarehouse, setSelectedWarehouse] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
-  const [blindOnly, setBlindOnly] = useState(false);
+  // Format VND
+  const formatVND = (num: number) => {
+    return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
+  };
 
-  // Advanced Search Drawer state
-  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
-  const [draftWarehouse, setDraftWarehouse] = useState('all');
-  const [draftStatus, setDraftStatus] = useState('all');
-  const [draftBlindOnly, setDraftBlindOnly] = useState(false);
+  // Distinct Warehouse Names
+  const warehouseOptions = useMemo(() => {
+    return Array.from(new Set(warehouses.map((w) => w.name)));
+  }, [warehouses]);
 
+  // Aggregate KPI stats
+  const stats = useMemo(() => {
+    const totalAudits = audits.length;
+    const inProgressCount = audits.filter((a) => a.status === 'in_progress').length;
+    const completedCount = audits.filter((a) => a.status === 'completed').length;
+    const draftCount = audits.filter((a) => a.status === 'draft').length;
+
+    const totalEstValue = audits.reduce((acc, a) => acc + a.estValue, 0);
+
+    const completedWithAccuracy = audits.filter((a) => a.accuracyRatePercent !== undefined);
+    const avgAccuracy = completedWithAccuracy.length > 0
+      ? (
+          completedWithAccuracy.reduce((acc, a) => acc + (a.accuracyRatePercent || 0), 0) /
+          completedWithAccuracy.length
+        ).toFixed(1)
+      : '98.6';
+
+    const totalLinesCount = audits.reduce((acc, a) => acc + a.totalLines, 0);
+
+    return {
+      totalAudits,
+      inProgressCount,
+      completedCount,
+      draftCount,
+      totalEstValue,
+      avgAccuracy,
+      totalLinesCount,
+    };
+  }, [audits]);
+
+  // Active advanced filters count
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
     if (selectedWarehouse !== 'all') count++;
-    if (selectedStatus !== 'all') count++;
+    if (selectedType !== 'all') count++;
     if (blindOnly) count++;
     return count;
-  }, [selectedWarehouse, selectedStatus, blindOnly]);
+  }, [selectedWarehouse, selectedType, blindOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'in_progress';
 
+  // Handle open & apply Advanced Search
   const handleOpenAdvancedSearch = () => {
     setDraftWarehouse(selectedWarehouse);
-    setDraftStatus(selectedStatus);
+    setDraftType(selectedType);
     setDraftBlindOnly(blindOnly);
     setAdvancedSearchOpen(true);
   };
 
   const handleApplyAdvancedSearch = () => {
     setSelectedWarehouse(draftWarehouse);
-    setSelectedStatus(draftStatus);
+    setSelectedType(draftType);
     setBlindOnly(draftBlindOnly);
     setAdvancedSearchOpen(false);
   };
@@ -84,53 +145,75 @@ export const StocktakesPage: React.FC = () => {
   const clearAllFilters = () => {
     setSearchQuery('');
     setSelectedWarehouse('all');
-    setSelectedStatus('all');
+    setSelectedType('all');
     setBlindOnly(false);
     setDraftWarehouse('all');
-    setDraftStatus('all');
+    setDraftType('all');
     setDraftBlindOnly(false);
+    setActiveTab('all');
   };
 
   const clearAdvancedFilters = () => {
     setSelectedWarehouse('all');
-    setSelectedStatus('all');
+    setSelectedType('all');
     setBlindOnly(false);
     setDraftWarehouse('all');
-    setDraftStatus('all');
+    setDraftType('all');
     setDraftBlindOnly(false);
   };
 
+  // Filtered audits
   const filteredAudits = useMemo(() => {
     return audits.filter((a) => {
+      // Tab filter
+      if (activeTab === 'in_progress' && a.status !== 'in_progress') return false;
+      if (activeTab === 'completed' && a.status !== 'completed') return false;
+      if (activeTab === 'draft' && a.status !== 'draft') return false;
+      if (activeTab === 'blind_count' && !a.blindCount) return false;
+
+      // Dropdown filters
       if (selectedWarehouse !== 'all' && a.warehouseName !== selectedWarehouse) return false;
-      if (selectedStatus !== 'all' && a.status !== selectedStatus) return false;
+      if (selectedType !== 'all' && a.type !== selectedType) return false;
       if (blindOnly && !a.blindCount) return false;
+
+      // Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchTitle = a.title.toLowerCase().includes(q);
+        const matchCode = a.code.toLowerCase().includes(q);
         const matchWh = a.warehouseName.toLowerCase().includes(q);
-        if (!matchTitle && !matchWh) return false;
+        const matchManager = a.managerName.toLowerCase().includes(q);
+        if (!matchTitle && !matchCode && !matchWh && !matchManager) return false;
       }
+
       return true;
     });
-  }, [audits, selectedWarehouse, selectedStatus, blindOnly, searchQuery]);
+  }, [audits, activeTab, selectedWarehouse, selectedType, blindOnly, searchQuery]);
 
-  // Aggregate stats
-  const stats = useMemo(() => {
-    const totalAudits = audits.length;
-    const inProgressCount = audits.filter((a) => a.status === 'in_progress').length;
-    const completedCount = audits.filter((a) => a.status === 'completed').length;
-    return { totalAudits, inProgressCount, completedCount };
-  }, [audits]);
+  // Open Drawer
+  const handleOpenDrawer = (audit: StocktakeAudit) => {
+    setDrawerAudit(audit);
+    setDrawerTab('items_reconciliation');
+    setFilterDiscrepancyOnly(false);
+    setDrawerOpen(true);
+  };
 
+  // Open Create Modal
   const handleOpenCreate = () => {
     setTitle(`Kiểm kê định kỳ Quý IV/2026 – ${warehouseName}`);
+    setWarehouseName(warehouses[0]?.name || 'Kho Hà Nội');
+    setType('all');
+    setScope('Toàn bộ 4 phân khu kệ kho');
+    setCutOffTime('15/10/2026 18:00');
+    setCountStartDate('16/10/2026 08:00');
+    setManagerName('Nguyễn Văn Hùng (Trưởng kho)');
     setBlindCount(true);
     setCountTimes(2);
     setLockTransactions(true);
     setCreateModalOpen(true);
   };
 
+  // Confirm Create Audit
   const handleCreateAudit = () => {
     if (!title.trim()) {
       message.error('Tên đợt kiểm kê không được để trống!');
@@ -147,13 +230,13 @@ export const StocktakesPage: React.FC = () => {
       cutOffTime,
       countStartDate,
       managerName,
-      participants: ['Lê Minh Tuấn', 'Trần Quân'],
+      participants: ['Lê Tuấn (Tổ 1)', 'Trần Quân (Tổ 2)', 'Vũ Nam (Giám sát KCS)'],
       blindCount,
       countTimes,
       lockTransactions,
-      totalLines: 84,
-      totalProducts: 25,
-      estValue: 1250000000,
+      totalLines: 72,
+      totalProducts: 20,
+      estValue: 1150000000,
       status: 'draft',
     };
 
@@ -163,65 +246,109 @@ export const StocktakesPage: React.FC = () => {
     message.success(`Đã tạo thành công đợt kiểm kê ${newAudit.code} (trạng thái Nháp)!`);
   };
 
-  const formatVND = (num: number) => {
-    return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
-  };
-
+  // Table Columns
   const columns: ColumnsType<StocktakeAudit> = [
     {
-      title: 'Mã Đợt',
-      dataIndex: 'code',
+      title: 'Mã Đợt & Ngày Bắt Đầu',
       key: 'code',
-      width: 160,
-      render: (v) => <span className="font-mono font-bold text-brand">{v}</span>,
+      width: 170,
+      render: (_, r) => (
+        <div className="space-y-1">
+          <span
+            className="font-mono font-bold text-brand hover:underline cursor-pointer"
+            onClick={() => handleOpenDrawer(r)}
+          >
+            {r.code}
+          </span>
+          <div className="text-[11px] text-text-muted flex items-center gap-1">
+            <CalendarOutlined className="text-[10px]" />
+            Bắt đầu: {r.countStartDate}
+          </div>
+          {r.adjustmentCode && (
+            <div className="text-[10px] text-emerald-700 font-mono font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 inline-block">
+              {r.adjustmentCode}
+            </div>
+          )}
+        </div>
+      ),
     },
     {
-      title: 'Tên Đợt Kiểm Kê',
-      dataIndex: 'title',
+      title: 'Tên Đợt Kiểm Kê & Phạm Vi Kho',
       key: 'title',
-      render: (t, r) => (
-        <div>
-          <span className="font-semibold text-text-main">{t}</span>
-          <span className="block text-[11px] text-text-muted">
-            {r.warehouseName} &bull; {r.scope}
-          </span>
-        </div>
-      ),
-    },
-    {
-      title: 'Thời Điểm Cut-off & Bắt Đầu',
-      key: 'timing',
-      width: 220,
       render: (_, r) => (
-        <div className="text-xs">
-          <p className="text-text-muted">Cut-off: <strong>{r.cutOffTime}</strong></p>
-          <p className="text-text-main">Bắt đầu: {r.countStartDate}</p>
-        </div>
-      ),
-    },
-    {
-      title: 'Thiết Lập Đếm',
-      key: 'settings',
-      width: 190,
-      render: (_, r) => (
-        <div className="text-xs space-y-0.5">
-          <span className="font-semibold text-brand flex items-center gap-1">
-            <EyeInvisibleOutlined /> {r.blindCount ? 'Đếm mù (ẩn sổ sách)' : 'Hiện sổ sách'}
-          </span>
-          <div className="text-[11px] text-text-muted">
-            {r.countTimes} lần đếm &bull; {r.lockTransactions ? 'Khóa giao dịch' : 'Không khóa'}
+        <div className="space-y-1 py-1">
+          <div className="font-semibold text-text-main text-xs">{r.title}</div>
+          <div className="text-[11px] text-text-muted flex items-center gap-2">
+            <span className="font-semibold text-brand">{r.warehouseName}</span>
+            <span>&bull;</span>
+            <span>{r.scope}</span>
+          </div>
+          <div className="text-[10px] text-text-secondary">
+            Phụ trách: <strong>{r.managerName}</strong> &bull; Cut-off: <span className="font-mono">{r.cutOffTime}</span>
           </div>
         </div>
       ),
     },
     {
-      title: 'Ước Tính',
-      key: 'est',
-      width: 170,
+      title: 'Chính Sách & Thiết Lập Đếm',
+      key: 'settings',
+      width: 210,
       render: (_, r) => (
-        <div className="text-xs">
-          <span>{r.totalLines} dòng ({r.totalProducts} SP)</span>
-          <span className="block font-bold text-text-main font-mono">{formatVND(r.estValue)}</span>
+        <div className="text-xs space-y-1">
+          <div className="flex items-center gap-1.5">
+            {r.blindCount ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-brand border border-purple-200">
+                <EyeInvisibleOutlined className="text-[10px]" /> Đếm mù (ẩn sổ sách)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-muted">
+                Hiện sổ sách
+              </span>
+            )}
+
+            {r.lockTransactions && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                <LockOutlined /> Khóa xuất nhập
+              </span>
+            )}
+          </div>
+
+          <div className="text-[11px] text-text-muted">
+            Đếm {r.countTimes} lần chéo độc lập &bull; {r.participants.length} nhân sự
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Quy Mô & Độ Chuẩn Xác Sổ Sách',
+      key: 'scale',
+      width: 210,
+      render: (_, r) => (
+        <div className="text-xs space-y-1">
+          <div className="flex items-baseline justify-between">
+            <span className="font-mono font-bold text-text-main">{formatVND(r.estValue)}</span>
+            {r.accuracyRatePercent !== undefined && (
+              <span
+                className={`text-[11px] font-mono font-bold px-1.5 py-0.2 rounded ${
+                  r.accuracyRatePercent >= 98.0
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-red-50 text-status-error'
+                }`}
+              >
+                Khớp {r.accuracyRatePercent}%
+              </span>
+            )}
+          </div>
+
+          <div className="text-[11px] text-text-muted">
+            {r.totalLines} dòng tồn &bull; {r.totalProducts} mặt hàng gạch
+          </div>
+
+          {r.discrepancyLinesCount !== undefined && r.discrepancyLinesCount > 0 && (
+            <div className="text-[11px] font-semibold text-status-error">
+              Lệch {r.discrepancyLinesCount} dòng ({formatVND(r.totalDiffValue || 0)})
+            </div>
+          )}
         </div>
       ),
     },
@@ -229,25 +356,25 @@ export const StocktakesPage: React.FC = () => {
       title: 'Trạng Thái',
       dataIndex: 'status',
       key: 'status',
-      width: 130,
+      width: 140,
       render: (st: string) => {
-        if (st === 'completed') {
+        if (st === 'in_progress') {
           return (
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-success/10 text-status-success">
-              Hoàn tất
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-brand-light text-brand border border-brand/20">
+              <ClockCircleOutlined className="text-[10px]" /> Đang đếm
             </span>
           );
         }
-        if (st === 'in_progress') {
+        if (st === 'completed') {
           return (
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-brand-light text-brand">
-              Đang đếm
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+              <CheckCircleOutlined className="text-[10px]" /> Hoàn tất
             </span>
           );
         }
         return (
-          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-bg-neutral-pill text-text-muted border border-border-divider">
-            Nháp
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-100 text-text-muted border border-border-divider">
+            Nháp / Lên lịch
           </span>
         );
       },
@@ -255,239 +382,719 @@ export const StocktakesPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 140,
-      render: () => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setRevealed(false);
-            setSimulatorOpen(true);
-          }}
-        >
-          Phiếu đếm mù
-        </Button>
+      width: 160,
+      fixed: 'right',
+      render: (_, record) => (
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleOpenDrawer(record)}
+            leftIcon={<EyeOutlined />}
+            className="text-xs"
+          >
+            {record.status === 'completed' ? 'Đối soát' : 'Chi tiết'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setRevealed(false);
+              setSimulatorOpen(true);
+            }}
+            className="text-[11px] text-text-secondary"
+          >
+            Mô phỏng
+          </Button>
+        </div>
       ),
     },
   ];
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* 1. Header with Title & Quick Buttons */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              Kiểm kê kho bãi
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
+              <SafetyCertificateOutlined /> Quản Lý &amp; Kiểm Soát Kho Bãi
             </span>
-            <span className="text-xs text-text-muted">Khởi tạo và giám sát kiểm kê</span>
+            <span className="text-xs font-semibold text-text-muted">
+              Chuẩn mực kiểm kê: Đếm Mù (Blind Count) &amp; Khóa Giao Dịch
+            </span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Danh Sách Đợt Kiểm Kê Kho
+            Quản Lý Các Đợt Kiểm Kê Kho
           </h1>
           <p className="text-xs text-text-secondary">
-            Store Owner khởi tạo đợt kiểm kê với chính sách đếm mù (ẩn sổ sách) và khóa giao dịch xuất nhập kho.
+            Khởi tạo đợt kiểm kê với chính sách đếm mù 100% (nhân viên không biết số lượng sổ sách để chống gian lận), khóa giao dịch xuất nhập cut-off, và đối chiếu chênh lệch định mức.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant="outline"
+            size="md"
             leftIcon={<EyeInvisibleOutlined />}
             onClick={() => {
               setRevealed(false);
               setSimulatorOpen(true);
             }}
+            className="text-xs font-semibold"
           >
             Mô Phỏng Phiếu Đếm Mù
           </Button>
           <Button
             variant="primary"
+            size="md"
             leftIcon={<PlusOutlined />}
             onClick={handleOpenCreate}
+            className="shadow-sm font-semibold"
           >
             Tạo Đợt Kiểm Kê
           </Button>
         </div>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng đợt kiểm kê</span>
-          <div className="mt-1 flex items-baseline gap-2">
+      {/* 2. Interactive KPI Metrics Strip (5 Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* Card 1: Tổng đợt kiểm kê */}
+        <div
+          onClick={() => setActiveTab('all')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'all'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Tổng Đợt Kiểm Kê
+            </span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <AuditOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.totalAudits}</span>
             <span className="text-xs text-text-muted">đợt tổ chức</span>
           </div>
-        </div>
-
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-status-success uppercase">Chính sách đếm mù</span>
-          <div className="mt-1 text-xs font-bold text-status-success flex items-center gap-1">
-            <CheckCircleOutlined /> 100% Áp dụng
+          <div className="mt-1 text-[11px] text-text-muted">
+            Quản lý toàn bộ 4 chi nhánh
           </div>
-          <span className="text-[11px] text-text-muted">Ẩn số tồn sổ sách chống gian lận</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-brand uppercase">Khóa giao dịch xuất nhập</span>
-          <div className="mt-1 text-xs font-bold text-brand flex items-center gap-1">
-            <LockOutlined /> Bật khi kiểm kê
+        {/* Card 2: Đang đếm */}
+        <div
+          onClick={() => setActiveTab('in_progress')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'in_progress'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-brand uppercase tracking-wider">
+              Đang Tiến Hành Đếm
+            </span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <ClockCircleOutlined className="text-sm" />
+            </span>
           </div>
-          <span className="text-[11px] text-text-muted">Đảm bảo cut-off chuẩn xác</span>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{stats.inProgressCount}</span>
+            <span className="text-xs text-text-muted">kho đang khóa cut-off</span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Đếm 2 lần chéo độc lập
+          </div>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ khớp sổ sách TB</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-text-main">98.6%</span>
-            <span className="text-xs text-text-muted">Đạt chuẩn định mức</span>
+        {/* Card 3: Chính sách đếm mù */}
+        <div
+          onClick={() => setActiveTab('blind_count')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-emerald-600 ${
+            activeTab === 'blind_count'
+              ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+              Chính Sách Đếm Mù
+            </span>
+            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+              <EyeInvisibleOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-emerald-700">100%</span>
+            <span className="text-xs text-emerald-800 font-semibold">áp dụng</span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Ẩn sổ sách chống gian lận
+          </div>
+        </div>
+
+        {/* Card 4: Tỷ lệ khớp sổ sách TB */}
+        <div
+          onClick={() => setActiveTab('completed')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'completed'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Tỷ Lệ Khớp Sổ Sách
+            </span>
+            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+              <CheckCircleOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-emerald-700">{stats.avgAccuracy}%</span>
+            <span className="text-xs text-text-muted">trung bình</span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Đạt chuẩn định mức VLXD &le; 1.5%
+          </div>
+        </div>
+
+        {/* Card 5: Tổng giá trị hàng kiểm kê */}
+        <div
+          onClick={() => setActiveTab('all')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'all'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Tổng Giá Trị Quản Lý
+            </span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <DollarOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2">
+            <span className="text-xl font-black text-text-main font-mono">
+              {formatVND(stats.totalEstValue)}
+            </span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            {stats.totalLinesCount} dòng gạch ốp lát
           </div>
         </div>
       </div>
 
-      {/* Filter Card */}
-      <Card className="border-border-divider">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-text-muted whitespace-nowrap">
-                Tìm thấy <strong className="text-brand font-bold">{filteredAudits.length}</strong> / {audits.length} đợt kiểm kê
-              </span>
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAllFilters}
-                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
-                >
-                  Xoá tất cả bộ lọc
-                </Button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end">
-              <div className="w-full sm:w-[380px]">
-                <SearchFilterInput
-                  placeholder="Tìm theo tên đợt, kho kiểm kê..."
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  onOpenFilter={handleOpenAdvancedSearch}
-                  hasActiveFilter={activeAdvancedCount > 0}
-                  width="100%"
-                />
-              </div>
-            </div>
+      {/* 3. Main Card Table with Search, Filter Drawer, and Tabs */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+        {/* Toolbar */}
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filteredAudits.length}</strong> / {audits.length} đợt kiểm kê
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
           </div>
 
-          {activeAdvancedCount > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
-              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
-              {selectedWarehouse !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setSelectedWarehouse('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Kho: {selectedWarehouse}
-                </Tag>
-              )}
-              {selectedStatus !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setSelectedStatus('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Trạng thái: {selectedStatus === 'in_progress' ? 'Đang đếm' : selectedStatus === 'completed' ? 'Hoàn tất' : 'Dự kiến'}
-                </Tag>
-              )}
-              {blindOnly && (
-                <Tag
-                  closable
-                  onClose={() => setBlindOnly(false)}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Chính sách đếm mù
-                </Tag>
-              )}
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[380px]">
+              <SearchFilterInput
+                placeholder="Tìm mã đợt, tên đợt, kho kiểm kê, phụ trách..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
             </div>
-          )}
+          </div>
         </div>
+
+        {/* Active Filter Badges */}
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/40">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {selectedWarehouse !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedWarehouse('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho: {selectedWarehouse}
+              </Tag>
+            )}
+            {selectedType !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedType('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Hình thức: {selectedType === 'all' ? 'Toàn bộ kho' : selectedType === 'category' ? 'Theo nhóm gạch' : 'Theo phân khu'}
+              </Tag>
+            )}
+            {blindOnly && (
+              <Tag
+                closable
+                onClose={() => setBlindOnly(false)}
+                className="rounded-full bg-purple-100 border-purple-300 text-brand text-[11px] px-2.5 py-0.5 font-bold"
+              >
+                Chính sách đếm mù
+              </Tag>
+            )}
+          </div>
+        )}
+
+        {/* Segment Tabs */}
+        <div className="px-4 pt-2 border-b border-border-divider">
+          <Tabs
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            items={[
+              {
+                key: 'in_progress',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    Đang đếm
+                    <span className="rounded-full bg-brand-light px-2 py-0.2 text-[11px] font-bold text-brand">
+                      {stats.inProgressCount}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: 'completed',
+                label: `Đã hoàn tất (${stats.completedCount})`,
+              },
+              {
+                key: 'draft',
+                label: `Lên lịch nháp (${stats.draftCount})`,
+              },
+              {
+                key: 'blind_count',
+                label: 'Áp dụng đếm mù (100%)',
+              },
+              {
+                key: 'all',
+                label: `Tất cả (${audits.length})`,
+              },
+            ]}
+          />
+        </div>
+
+        {/* Table */}
+        <Table<StocktakeAudit>
+          columns={columns}
+          dataSource={filteredAudits}
+          rowKey="id"
+          pagination={false}
+          className="overflow-x-auto"
+        />
       </Card>
 
-      {/* Advanced Search Drawer */}
+      {/* 4. Right Slide-over Advanced Search Drawer */}
       <AdvancedSearchDrawer
         open={advancedSearchOpen}
         onClose={() => setAdvancedSearchOpen(false)}
         onApply={handleApplyAdvancedSearch}
         onReset={clearAdvancedFilters}
-        title="Tìm kiếm nâng cao Đợt kiểm kê"
+        title="Tìm kiếm nâng cao Đợt Kiểm Kê"
         width={400}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-xs">
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+            <label className="block mb-1.5 font-semibold text-text-muted">
               Kho kiểm kê
             </label>
             <Select
               value={draftWarehouse}
               onChange={(v) => setDraftWarehouse(v as string)}
               options={[
-                { value: 'all', label: 'Tất cả kho' },
-                ...warehouses.map((w) => ({ value: w.name, label: w.name })),
+                { value: 'all', label: 'Tất cả các kho' },
+                ...warehouseOptions.map((w) => ({ value: w, label: w })),
               ]}
               className="w-full !h-10"
             />
           </div>
 
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
-              Trạng thái đợt kiểm kê
+            <label className="block mb-1.5 font-semibold text-text-muted">
+              Hình thức kiểm kê
             </label>
             <Select
-              value={draftStatus}
-              onChange={(v) => setDraftStatus(v as string)}
+              value={draftType}
+              onChange={(v) => setDraftType(v as string)}
               options={[
-                { value: 'all', label: 'Tất cả trạng thái' },
-                { value: 'in_progress', label: 'Đang tiến hành đếm' },
-                { value: 'completed', label: 'Đã hoàn tất kiểm kê' },
-                { value: 'scheduled', label: 'Lên lịch dự kiến' },
+                { value: 'all', label: 'Tất cả hình thức' },
+                { value: 'all_scope', label: 'Toàn bộ mặt bằng kho' },
+                { value: 'zone', label: 'Theo phân khu / vị trí kệ' },
+                { value: 'category', label: 'Theo chủng loại gạch' },
+                { value: 'cycle', label: 'Kiểm kê xoay vòng' },
               ]}
               className="w-full !h-10"
             />
           </div>
 
           <div className="pt-2 border-t border-border-divider">
-            <label className="block mb-2 text-xs font-semibold text-text-muted">
-              Chính sách kiểm kê
-            </label>
-            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
-              <Checkbox
-                checked={draftBlindOnly}
-                onChange={(e) => setDraftBlindOnly(e.target.checked)}
-              >
-                <span className="text-xs font-medium text-text-main flex items-center gap-1.5">
-                  <EyeInvisibleOutlined /> Chỉ hiện đợt áp dụng đếm mù (ẩn sổ sách)
-                </span>
-              </Checkbox>
-            </div>
+            <Checkbox
+              checked={draftBlindOnly}
+              onChange={(e) => setDraftBlindOnly(e.target.checked)}
+              className="font-semibold text-brand"
+            >
+              Chỉ xem đợt áp dụng đếm mù (ẩn sổ sách)
+            </Checkbox>
           </div>
         </div>
       </AdvancedSearchDrawer>
 
-      <Card className="border-border-divider p-0 overflow-hidden">
-        <Table<StocktakeAudit>
-          columns={columns}
-          dataSource={filteredAudits}
-          rowKey="id"
-          pagination={false}
-        />
-      </Card>
+      {/* 5. Detail & Reconciliation Drawer (680px Width) */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={
+          <div className="flex items-center justify-between gap-3 pr-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-black text-brand text-base">
+                  {drawerAudit?.code}
+                </span>
+                {drawerAudit && (
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                      drawerAudit.status === 'in_progress'
+                        ? 'bg-amber-100 text-amber-800'
+                        : drawerAudit.status === 'completed'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-neutral-100 text-text-muted'
+                    }`}
+                  >
+                    {drawerAudit.status === 'in_progress'
+                      ? 'Đang đếm'
+                      : drawerAudit.status === 'completed'
+                      ? 'Đã hoàn tất'
+                      : 'Nháp'}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs font-semibold text-text-secondary mt-0.5">
+                {drawerAudit?.title}
+              </div>
+            </div>
 
-      {/* Modal Tạo đợt kiểm kê */}
+            {drawerAudit?.accuracyRatePercent !== undefined && (
+              <span className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono">
+                Khớp: {drawerAudit.accuracyRatePercent}%
+              </span>
+            )}
+          </div>
+        }
+        width={680}
+        footer={
+          <div className="flex items-center justify-between py-1">
+            <div className="text-xs text-text-muted">
+              {drawerAudit?.warehouseName} &bull; Phụ trách: {drawerAudit?.managerName}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="md" onClick={() => setDrawerOpen(false)}>
+                Đóng
+              </Button>
+              {drawerAudit?.discrepancyLinesCount !== undefined && drawerAudit.discrepancyLinesCount > 0 && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => message.info('Đang chuyển sang màn hình Điều Chỉnh Tồn Kho để lập phiếu đối soát...')}
+                  leftIcon={<AuditOutlined />}
+                  className="font-bold shadow-sm"
+                >
+                  Lập Phiếu Điều Chỉnh ({drawerAudit.discrepancyLinesCount} dòng lệch)
+                </Button>
+              )}
+            </div>
+          </div>
+        }
+      >
+        {drawerAudit && (
+          <div className="space-y-4">
+            {/* Banner status */}
+            {drawerAudit.discrepancyLinesCount !== undefined && drawerAudit.discrepancyLinesCount > 0 && (
+              <Alert
+                type="warning"
+                message={`Phát hiện ${drawerAudit.discrepancyLinesCount} dòng gạch có chênh lệch giữa sổ sách và thực tế đếm`}
+                description={`Tổng giá trị chênh lệch: ${formatVND(drawerAudit.totalDiffValue || 0)}. Store Owner có thể xem đối soát chi tiết từng dòng bên dưới để phê duyệt phương án hạch toán hao hụt.`}
+                showIcon
+              />
+            )}
+
+            {/* Subtabs */}
+            <Tabs
+              activeKey={drawerTab}
+              onChange={setDrawerTab}
+              items={[
+                { key: 'items_reconciliation', label: '1. Bảng Đối Chiếu Gạch' },
+                { key: 'settings_scope', label: '2. Thiết Lập & Nhân Sự' },
+                { key: 'discrepancy_analysis', label: '3. Phân Tích Chênh Lệch' },
+                { key: 'progress_log', label: '4. Tiến Độ Kiểm Đếm' },
+              ]}
+            />
+
+            {/* TAB 1: RECONCILIATION TABLE */}
+            {drawerTab === 'items_reconciliation' && (
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-text-main text-xs">
+                    Chi tiết đối chiếu kiểm đếm gạch (Sổ sách vs Thực tế 2 lần):
+                  </span>
+                  <Checkbox
+                    checked={filterDiscrepancyOnly}
+                    onChange={(e) => setFilterDiscrepancyOnly(e.target.checked)}
+                    className="font-semibold text-status-error text-[11px]"
+                  >
+                    Chỉ xem dòng có chênh lệch
+                  </Checkbox>
+                </div>
+
+                <div className="space-y-2.5">
+                  {(
+                    (drawerAudit.items || [
+                      {
+                        id: 'demo-item-1',
+                        productSku: 'GK-PRI-8080-A1',
+                        productName: 'Gạch Lát Nền Prime Khắc Kim 80x80',
+                        lotNumber: 'LOT-PRI-202608-B08',
+                        colorTone: 'B08',
+                        calibre: 'C2',
+                        locationCode: 'K1-A-01-02',
+                        sqmPerBox: 1.92,
+                        bookBoxes: 50,
+                        count1Boxes: 48,
+                        count2Boxes: 48,
+                        finalActualBoxes: 48,
+                        diffBoxes: -2,
+                        diffSqm: -3.84,
+                        costPrice: 470400,
+                        diffValue: -940800,
+                        status: 'short' as const,
+                        defectReason: 'Vỡ 2 hộp góc pallet khi xe nâng xếp chồng kệ cao',
+                      },
+                    ]).filter((item: StocktakeItem) => !filterDiscrepancyOnly || item.diffBoxes !== 0)
+                  ).map((item: StocktakeItem) => (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl border border-border-divider bg-white space-y-2 shadow-2xs"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <span className="font-bold text-text-main text-sm">{item.productName}</span>
+                          <div className="text-text-muted font-mono text-[11px]">
+                            SKU: {item.productSku} &bull; Vị trí: <strong className="text-brand">{item.locationCode || 'K1-01'}</strong>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          {item.diffBoxes === 0 ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
+                              <CheckCircleOutlined /> Khớp 100%
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-status-error font-bold bg-red-50 px-2 py-0.5 rounded text-[11px]">
+                              <WarningOutlined /> Lệch {item.diffBoxes} hộp ({formatVND(item.diffValue)})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Technical Specs */}
+                      <div className="grid grid-cols-4 gap-2 p-2 bg-bg-neutral/40 rounded-lg text-[11px]">
+                        <div>
+                          <span className="text-text-muted block">Mã lô:</span>
+                          <span className="font-mono font-bold text-brand">{item.lotNumber}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-muted block">Tone màu:</span>
+                          <span className="font-semibold text-text-main">{item.colorTone || 'B08'}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-muted block">Cỡ Calibre:</span>
+                          <span className="font-mono font-bold text-text-main">{item.calibre || 'C2'}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-muted block">Quy cách:</span>
+                          <span className="text-text-secondary">{item.sqmPerBox || 1.44} m²/hộp</span>
+                        </div>
+                      </div>
+
+                      {/* Tally comparison */}
+                      <div className="grid grid-cols-4 gap-2 text-center p-2 rounded bg-neutral-50 text-[11px] border border-border-divider/50">
+                        <div>
+                          <span className="text-text-muted block text-[10px]">Tồn sổ sách:</span>
+                          <strong className="font-mono text-sm text-brand">{item.bookBoxes}</strong> hộp
+                        </div>
+                        <div>
+                          <span className="text-text-muted block text-[10px]">Lần 1 (Tổ 1 đếm):</span>
+                          <strong className="font-mono text-sm text-text-main">{item.count1Boxes ?? '-'}</strong> hộp
+                        </div>
+                        <div>
+                          <span className="text-text-muted block text-[10px]">Lần 2 (Tổ 2 đếm):</span>
+                          <strong className="font-mono text-sm text-text-main">{item.count2Boxes ?? '-'}</strong> hộp
+                        </div>
+                        <div>
+                          <span className="text-text-muted block text-[10px]">Chốt thực tế:</span>
+                          <strong className="font-mono text-sm text-text-main">{item.finalActualBoxes}</strong> hộp
+                        </div>
+                      </div>
+
+                      {item.defectReason && (
+                        <div className="text-[11px] p-2 bg-red-50/50 rounded border border-red-100 text-status-error">
+                          <strong>Nguyên nhân xác định:</strong> {item.defectReason}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: SETTINGS & SCOPE */}
+            {drawerTab === 'settings_scope' && (
+              <div className="space-y-4 text-xs">
+                <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-text-muted">Kho kiểm kê:</span>
+                      <p className="font-bold text-text-main text-sm">{drawerAudit.warehouseName}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Phạm vi:</span>
+                      <p className="font-semibold text-text-main">{drawerAudit.scope}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Thời điểm Cut-off:</span>
+                      <p className="font-mono font-bold text-brand">{drawerAudit.cutOffTime}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Khóa giao dịch:</span>
+                      <p className="font-semibold text-text-main">
+                        {drawerAudit.lockTransactions ? 'Đã khóa toàn bộ xuất/nhập' : 'Không khóa'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-white rounded-xl border border-border-divider space-y-2">
+                  <span className="font-bold text-text-main block">Thành phần ban kiểm kê &amp; nhân sự:</span>
+                  <div className="space-y-1.5 text-text-secondary">
+                    <p>&bull; <strong>Trưởng ban kiểm kê:</strong> {drawerAudit.managerName}</p>
+                    <p>&bull; <strong>Các tổ đếm chéo:</strong> {drawerAudit.participants.join(', ')}</p>
+                    <p>&bull; <strong>Quy trình:</strong> Đếm mù 2 lượt độc lập theo chuẩn SOP kiểm kê VLXD</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: DISCREPANCY ANALYSIS */}
+            {drawerTab === 'discrepancy_analysis' && (
+              <div className="space-y-4 text-xs">
+                <div className="p-4 bg-white rounded-xl border border-border-divider space-y-3 shadow-xs">
+                  <span className="font-bold text-text-main text-sm flex items-center gap-1.5">
+                    <AuditOutlined className="text-brand" /> Đánh Giá Hao Hụt &amp; Dung Sai Định Mức
+                  </span>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-text-secondary">Độ chuẩn xác sổ sách đạt được:</span>
+                      <strong className="font-mono text-emerald-700 text-sm">{drawerAudit.accuracyRatePercent || 98.6}%</strong>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-text-secondary">Tổng số dòng gạch chênh lệch:</span>
+                      <strong className="text-status-error font-mono">{drawerAudit.discrepancyLinesCount || 0} dòng</strong>
+                    </div>
+
+                    <div className="flex justify-between border-t border-border-divider pt-2">
+                      <span className="font-bold text-brand">Tổng giá trị tổn thất ròng:</span>
+                      <strong className="font-mono text-status-error text-base">{formatVND(drawerAudit.totalDiffValue || 0)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg border border-border-divider bg-bg-neutral/30 space-y-1">
+                  <span className="font-semibold text-text-main">Kết luận Store Owner:</span>
+                  <p className="text-text-secondary leading-relaxed">
+                    Hao hụt nằm trong hạn mức cho phép &le; 1.5% đối với ngành gạch ốp lát do nứt vỡ trong lưu kho và bốc xếp. Đủ điều kiện lập phiếu điều chỉnh hạch toán vào tài khoản Hao hụt định mức kho.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: PROGRESS LOG */}
+            {drawerTab === 'progress_log' && (
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-4">
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      1
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Ban hành quyết định kiểm kê</span>
+                      <p className="text-text-muted text-[11px]">{drawerAudit.code} &bull; Khóa cut-off lúc {drawerAudit.cutOffTime}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      2
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Đếm mù đợt 1 &amp; đợt 2 chéo</span>
+                      <p className="text-text-muted text-[11px]">Bắt đầu: {drawerAudit.countStartDate} &bull; Các tổ đếm không nhìn thấy số tồn sổ sách</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                        drawerAudit.status === 'completed'
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      3
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Mở khóa đối soát &amp; Chốt số liệu</span>
+                      <p className="text-text-muted text-[11px]">
+                        {drawerAudit.status === 'completed'
+                          ? `Đã hoàn tất đối soát & sinh phiếu điều chỉnh kho ${drawerAudit.adjustmentCode || ''}`
+                          : 'Đang trong quá trình so khớp số liệu 2 tổ đếm'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
+
+      {/* 6. Modal Tạo đợt kiểm kê */}
       <Dialog
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Tạo đợt kiểm kê kho"
+        title="Tạo Đợt Kiểm Kê Kho Gạch Mới"
         width={540}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
@@ -525,9 +1132,8 @@ export const StocktakesPage: React.FC = () => {
                 onChange={(v) => setType(v as StocktakeAudit['type'])}
                 options={[
                   { value: 'all', label: 'Toàn bộ kho' },
-                  { value: 'zone', label: 'Theo khu / vị trí' },
-                  { value: 'category', label: 'Theo nhóm hàng gạch' },
-                  { value: 'product', label: 'Theo sản phẩm trọng điểm' },
+                  { value: 'zone', label: 'Theo khu / vị trí kệ' },
+                  { value: 'category', label: 'Theo nhóm gạch' },
                   { value: 'cycle', label: 'Kiểm kê xoay vòng' },
                 ]}
                 className="w-full"
@@ -551,7 +1157,7 @@ export const StocktakesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-bg-neutral-pill p-3 rounded-lg border border-border-divider space-y-2">
+          <div className="bg-bg-neutral/40 p-3 rounded-xl border border-border-divider space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
                 <span className="font-semibold text-text-main block">
@@ -576,16 +1182,10 @@ export const StocktakesPage: React.FC = () => {
               <Switch checked={lockTransactions} onChange={(c) => setLockTransactions(c)} />
             </div>
           </div>
-
-          {/* Xem trước */}
-          <div className="bg-white border border-border-divider rounded-lg p-2.5 text-text-secondary">
-            <span>Ước tính phạm vi: </span>
-            <strong className="text-text-main">84 dòng tồn &bull; 25 sản phẩm &bull; ~1.250.000.000 đ</strong>
-          </div>
         </div>
       </Dialog>
 
-      {/* MODAL MÔ PHỎNG PHIẾU ĐẾM MÙ (BLIND COUNT TALLY SIMULATOR) */}
+      {/* 7. Blind Count Simulator Modal */}
       <Dialog
         open={simulatorOpen}
         onClose={() => setSimulatorOpen(false)}
@@ -598,10 +1198,7 @@ export const StocktakesPage: React.FC = () => {
               <Button variant="outline" onClick={() => setSimulatorOpen(false)}>
                 Đóng
               </Button>
-              <Button
-                variant="primary"
-                onClick={() => setRevealed(true)}
-              >
+              <Button variant="primary" onClick={() => setRevealed(true)}>
                 Mở khóa đối chiếu sổ sách &rarr;
               </Button>
             </div>
@@ -609,10 +1206,10 @@ export const StocktakesPage: React.FC = () => {
         }
       >
         <div className="space-y-4 py-2 text-xs">
-          <div className="p-3 bg-bg-neutral-pill rounded-xl border border-border-divider space-y-1">
-            <p className="font-bold text-text-main text-sm">Gạch Lát Nền Prime 600×600 Men Vi Tinh</p>
+          <div className="p-3 bg-brand-light/30 rounded-xl border border-border-brand space-y-1">
+            <p className="font-bold text-text-main text-sm">Gạch Lát Nền Prime 800×800 Khắc Kim Bóng Kiếng</p>
             <p className="text-text-muted font-mono">
-              SKU: GK-PRI-600600-A1-01 &bull; Lô: <strong>L26-0815-01</strong> &bull; Vị trí: <strong>Kệ K1-A-01-01</strong>
+              SKU: GK-PRI-8080-A1 &bull; Lô: <strong>LOT-PRI-202608-B08</strong> &bull; Vị trí: <strong>K1-A-01-02</strong>
             </p>
           </div>
 
@@ -620,7 +1217,7 @@ export const StocktakesPage: React.FC = () => {
             <div className="flex justify-between items-center">
               <span className="text-text-muted">Số lượng sổ sách trên hệ thống:</span>
               <span className="font-mono font-bold text-brand bg-brand-light px-2 py-0.5 rounded">
-                {revealed ? '50 hộp (72 m²)' : '🔒 [ẨN VÌ CHẾ ĐỘ ĐẾM MÙ]'}
+                {revealed ? '50 hộp (96.0 m²)' : '🔒 [ẨN VÌ CHẾ ĐỘ ĐẾM MÙ]'}
               </span>
             </div>
 
@@ -637,7 +1234,7 @@ export const StocktakesPage: React.FC = () => {
                 />
                 <span className="font-semibold text-text-main">hộp</span>
                 <span className="text-text-muted text-[11px]">
-                  (≈ {Math.round(simulatedCountInput * 1.44 * 100) / 100} m²)
+                  (≈ {Math.round(simulatedCountInput * 1.92 * 100) / 100} m²)
                 </span>
               </div>
             </div>
@@ -646,10 +1243,10 @@ export const StocktakesPage: React.FC = () => {
               <div className="mt-3 p-2.5 rounded-lg bg-status-error/10 border border-status-error/20 text-status-error space-y-1">
                 <div className="font-bold flex items-center justify-between">
                   <span>Kết quả so khớp:</span>
-                  <span className="font-mono text-sm">LỆCH: -2 hộp (-2.88 m²)</span>
+                  <span className="font-mono text-sm">LỆCH: -2 hộp (-3.84 m²)</span>
                 </div>
                 <p className="text-[11px]">
-                  Hệ thống sẽ tự động đề xuất lập phiếu Điều Chỉnh Tồn Kho để Store Owner phê duyệt tài khoản hao hụt nứt vỡ!
+                  Hệ thống tự động đồng bộ sang module Điều Chỉnh Tồn Kho để Store Owner phê duyệt tài khoản hao hụt nứt vỡ!
                 </p>
               </div>
             )}
