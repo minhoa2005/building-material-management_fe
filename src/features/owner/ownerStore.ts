@@ -1,0 +1,972 @@
+import type {
+  PackagingLevel,
+  TileProductDetail,
+  TileLot,
+  ReplenishmentOrder,
+  SupplierReturnOrder,
+  Warehouse,
+  WarehouseLocation,
+  StockTransfer,
+  StocktakeAudit,
+  StockAdjustment,
+  SalesPolicy,
+  SupplierPartner,
+} from './ownerTypes';
+
+const STORAGE_KEYS = {
+  PRODUCTS: 'tile_erp_owner_products',
+  LOTS: 'tile_erp_owner_lots',
+  REPLENISHMENTS: 'tile_erp_owner_replenishments',
+  SUPPLIER_RETURNS: 'tile_erp_owner_supplier_returns',
+  WAREHOUSES: 'tile_erp_owner_warehouses',
+  LOCATIONS: 'tile_erp_owner_locations',
+  TRANSFERS: 'tile_erp_owner_transfers',
+  STOCKTAKES: 'tile_erp_owner_stocktakes',
+  ADJUSTMENTS: 'tile_erp_owner_adjustments',
+  SALES_POLICY: 'tile_erp_owner_sales_policy',
+  SUPPLIERS: 'tile_erp_owner_suppliers',
+};
+
+const DEFAULT_SALES_POLICY: SalesPolicy = {
+  allowOverStockOrder: false,
+  suggestedLossRate: 0,
+  defaultOddLotThreshold: 10,
+  returnDaysWindow: 30,
+  agingInventoryThresholdDays: 180,
+  changeLog: [
+    {
+      id: 'log-1',
+      changedAt: '01/09/2026 09:00',
+      changedBy: 'Trần Văn Minh (Chủ CH)',
+      field: 'Ngưỡng lô lẻ mặc định',
+      oldValue: '15 m²',
+      newValue: '10 m²',
+    },
+    {
+      id: 'log-2',
+      changedAt: '15/08/2026 14:20',
+      changedBy: 'Trần Văn Minh (Chủ CH)',
+      field: 'Thời hạn nhận hàng trả',
+      oldValue: '45 ngày',
+      newValue: '30 ngày',
+    },
+  ],
+};
+
+const DEFAULT_SUPPLIERS: SupplierPartner[] = [
+  {
+    id: 'sup-01',
+    code: 'NCC-PRI',
+    name: 'Công ty Cổ phần Prime Group',
+    categories: 'Gạch lát nền, Gạch ốp tường',
+    phone: '024 3855 8899',
+    email: 'contact@prime.vn',
+    defectRate90d: 0.8,
+    status: 'active',
+  },
+  {
+    id: 'sup-02',
+    code: 'NCC-VIG',
+    name: 'Tổng công ty Viglacera - CTCP',
+    categories: 'Gạch Granite, Ceramic cao cấp',
+    phone: '024 3553 6688',
+    email: 'sales@viglacera.com.vn',
+    defectRate90d: 1.2,
+    status: 'active',
+  },
+  {
+    id: 'sup-03',
+    code: 'NCC-TAI',
+    name: 'Công ty Taicera Enterprise Việt Nam',
+    categories: 'Gạch men Matt chống bám bẩn',
+    phone: '0251 356 0124',
+    email: 'order@taicera.com',
+    defectRate90d: 0.5,
+    status: 'active',
+  },
+  {
+    id: 'sup-04',
+    code: 'NCC-DT',
+    name: 'Công ty Cổ phần Đồng Tâm',
+    categories: 'Gạch sân vườn ngoại thất Cotto',
+    phone: '0272 387 2233',
+    email: 'dongtam@dongtam.com.vn',
+    defectRate90d: 3.4,
+    status: 'suspended',
+    statusReason: 'Tỉ lệ mẻ cạnh khi giao hàng cao, tạm dừng nhập tháng 9',
+  },
+];
+
+const DEFAULT_PRODUCTS: TileProductDetail[] = [
+  {
+    id: 'prod-01',
+    sku: 'GK-PRI-8080-A1',
+    name: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+    category: 'Gạch lát nền',
+    dimensions: { length: 800, width: 800, thickness: 10 },
+    surface: 'Bóng',
+    material: 'Granite',
+    grade: 'A1',
+    brand: 'Prime',
+    origin: 'Việt Nam',
+    baseUnit: 'Viên',
+    sqmPerPiece: 0.64,
+    isLotManaged: true,
+    oddLotThreshold: 10,
+    minStockSqm: 500,
+    maxStockSqm: 3000,
+    refPrice: 245000,
+    defaultSupplier: 'Công ty Cổ phần Prime Group',
+    status: 'active',
+    packaging: [
+      { id: 'pkg-1', name: 'Viên', factor: 1, sqm: 0.64, isDefaultImport: false, isDefaultExport: false },
+      { id: 'pkg-2', name: 'Hộp', factor: 3, sqm: 1.92, isDefaultImport: false, isDefaultExport: true, weightKg: 42 },
+      { id: 'pkg-3', name: 'Pallet', factor: 144, sqm: 92.16, isDefaultImport: true, isDefaultExport: false, weightKg: 2050 },
+    ],
+    currentStockSqm: 1850,
+    currentBoxes: 963,
+    createdAt: '10/05/2026',
+    priceHistory: [
+      { date: '01/09/2026', oldPrice: 235000, newPrice: 245000, changedBy: 'Trần Văn Minh' },
+    ],
+  },
+  {
+    id: 'prod-02',
+    sku: 'GK-PRI-8080-A2',
+    name: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng (Loại 2)',
+    category: 'Gạch lát nền',
+    dimensions: { length: 800, width: 800, thickness: 10 },
+    surface: 'Bóng',
+    material: 'Granite',
+    grade: 'A2',
+    brand: 'Prime',
+    origin: 'Việt Nam',
+    baseUnit: 'Viên',
+    sqmPerPiece: 0.64,
+    isLotManaged: true,
+    oddLotThreshold: 10,
+    minStockSqm: 200,
+    maxStockSqm: 1500,
+    refPrice: 195000,
+    defaultSupplier: 'Công ty Cổ phần Prime Group',
+    status: 'active',
+    packaging: [
+      { id: 'pkg-1', name: 'Viên', factor: 1, sqm: 0.64, isDefaultImport: false, isDefaultExport: false },
+      { id: 'pkg-2', name: 'Hộp', factor: 3, sqm: 1.92, isDefaultImport: false, isDefaultExport: true, weightKg: 42 },
+      { id: 'pkg-3', name: 'Pallet', factor: 144, sqm: 92.16, isDefaultImport: true, isDefaultExport: false, weightKg: 2050 },
+    ],
+    currentStockSqm: 420,
+    currentBoxes: 218,
+    createdAt: '12/05/2026',
+  },
+  {
+    id: 'prod-03',
+    sku: 'GK-VIG-6060-A1',
+    name: 'Gạch Lát Nền Viglacera Calacatta Marble',
+    category: 'Gạch lát nền',
+    dimensions: { length: 600, width: 600, thickness: 9 },
+    surface: 'Bóng',
+    material: 'Porcelain',
+    grade: 'A1',
+    brand: 'Viglacera',
+    origin: 'Việt Nam',
+    baseUnit: 'Viên',
+    sqmPerPiece: 0.36,
+    isLotManaged: true,
+    oddLotThreshold: 10,
+    minStockSqm: 600,
+    maxStockSqm: 2500,
+    refPrice: 198000,
+    defaultSupplier: 'Tổng công ty Viglacera - CTCP',
+    status: 'active',
+    packaging: [
+      { id: 'pkg-1', name: 'Viên', factor: 1, sqm: 0.36, isDefaultImport: false, isDefaultExport: false },
+      { id: 'pkg-2', name: 'Hộp', factor: 4, sqm: 1.44, isDefaultImport: false, isDefaultExport: true, weightKg: 30 },
+      { id: 'pkg-3', name: 'Pallet', factor: 160, sqm: 57.6, isDefaultImport: true, isDefaultExport: false, weightKg: 1250 },
+    ],
+    currentStockSqm: 1200,
+    currentBoxes: 833,
+    createdAt: '15/06/2026',
+  },
+  {
+    id: 'prod-04',
+    sku: 'GK-TAI-3060-A1',
+    name: 'Gạch Ốp Tường Taicera Men Matt Xám Xi Măng',
+    category: 'Gạch ốp tường',
+    dimensions: { length: 300, width: 600, thickness: 8.5 },
+    surface: 'Mờ',
+    material: 'Ceramic',
+    grade: 'A1',
+    brand: 'Taicera',
+    origin: 'Đài Loan / VN',
+    baseUnit: 'Viên',
+    sqmPerPiece: 0.18,
+    isLotManaged: true,
+    oddLotThreshold: 10,
+    minStockSqm: 400,
+    maxStockSqm: 1800,
+    refPrice: 260000,
+    defaultSupplier: 'Công ty Taicera Enterprise Việt Nam',
+    status: 'active',
+    packaging: [
+      { id: 'pkg-1', name: 'Viên', factor: 1, sqm: 0.18, isDefaultImport: false, isDefaultExport: false },
+      { id: 'pkg-2', name: 'Hộp', factor: 8, sqm: 1.44, isDefaultImport: false, isDefaultExport: true, weightKg: 28 },
+    ],
+    currentStockSqm: 80, // Dưới tồn tối thiểu (400)
+    currentBoxes: 55,
+    createdAt: '01/07/2026',
+  },
+  {
+    id: 'prod-05',
+    sku: 'GK-DT-6060-A1',
+    name: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto',
+    category: 'Gạch ngoại thất',
+    dimensions: { length: 600, width: 600, thickness: 12 },
+    surface: 'Nhám',
+    material: 'Ceramic',
+    grade: 'A1',
+    brand: 'Đồng Tâm',
+    origin: 'Việt Nam',
+    baseUnit: 'Viên',
+    sqmPerPiece: 0.36,
+    isLotManaged: true,
+    oddLotThreshold: 10,
+    minStockSqm: 300,
+    maxStockSqm: 1500,
+    refPrice: 175000,
+    defaultSupplier: 'Công ty Cổ phần Đồng Tâm',
+    status: 'inactive', // Ngừng kinh doanh
+    packaging: [
+      { id: 'pkg-1', name: 'Viên', factor: 1, sqm: 0.36, isDefaultImport: false, isDefaultExport: false },
+      { id: 'pkg-2', name: 'Hộp', factor: 4, sqm: 1.44, isDefaultImport: false, isDefaultExport: true, weightKg: 34 },
+    ],
+    currentStockSqm: 150,
+    currentBoxes: 104,
+    createdAt: '20/05/2026',
+  },
+];
+
+const DEFAULT_LOTS: TileLot[] = [
+  {
+    id: 'lot-01',
+    lotNumber: 'LOT-PRI-202608-B08',
+    productId: 'prod-01',
+    productSku: 'GK-PRI-8080-A1',
+    productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+    colorTone: 'Tone A2 (Vàng Kem)',
+    calibre: 'Cỡ 01 (799x799 mm)',
+    manufactureDate: '12/08/2026',
+    firstImportDate: '15/08/2026',
+    initialImportBoxes: 1000,
+    remainingBoxes: 650,
+    remainingSqm: 1248,
+    isOddLot: false,
+    qualityStatus: 'normal',
+    supplierName: 'Công ty Cổ phần Prime Group',
+    importDocNumber: 'PNK-2026-0815',
+    warehouseName: 'Kho Hà Nội',
+    locationName: 'K1-A-01-02',
+    reservedBoxes: 50,
+  },
+  {
+    id: 'lot-02',
+    lotNumber: 'LOT-PRI-202608-B09',
+    productId: 'prod-01',
+    productSku: 'GK-PRI-8080-A1',
+    colorTone: 'Tone A1 (Vàng Sáng)',
+    calibre: 'Cỡ 01 (799x799 mm)',
+    productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+    manufactureDate: '18/08/2026',
+    firstImportDate: '22/08/2026',
+    initialImportBoxes: 500,
+    remainingBoxes: 4, // Lô lẻ (4 hộp = 7.68 m² < ngưỡng 10 m²)
+    remainingSqm: 7.68,
+    isOddLot: true,
+    qualityStatus: 'normal',
+    supplierName: 'Công ty Cổ phần Prime Group',
+    importDocNumber: 'PNK-2026-0822',
+    warehouseName: 'Kho Hà Nội',
+    locationName: 'K1-A-01-03',
+  },
+  {
+    id: 'lot-03',
+    lotNumber: 'LOT-VIG-202607-V12',
+    productId: 'prod-03',
+    productSku: 'GK-VIG-6060-A1',
+    productName: 'Gạch Lát Nền Viglacera Calacatta Marble',
+    colorTone: 'Tone W1 (Trắng Mây Nhạt)',
+    calibre: 'Cỡ 02 (600x600 mm)',
+    manufactureDate: '25/07/2026',
+    firstImportDate: '30/07/2026',
+    initialImportBoxes: 800,
+    remainingBoxes: 833,
+    remainingSqm: 1200,
+    isOddLot: false,
+    qualityStatus: 'normal',
+    supplierName: 'Tổng công ty Viglacera - CTCP',
+    importDocNumber: 'PNK-2026-0730',
+    warehouseName: 'Kho Hà Nội',
+    locationName: 'K2-B-02-01',
+  },
+  {
+    id: 'lot-04',
+    lotNumber: 'LOT-TAI-202606-T04',
+    productId: 'prod-04',
+    productSku: 'GK-TAI-3060-A1',
+    productName: 'Gạch Ốp Tường Taicera Men Matt Xám Xi Măng',
+    colorTone: 'Tone G3 (Xám Xi Măng Sẫm)',
+    calibre: 'Cỡ 01 (299x599 mm)',
+    manufactureDate: '10/01/2026', // Tồn hơn 180 ngày (tồn lâu)
+    firstImportDate: '15/01/2026',
+    initialImportBoxes: 400,
+    remainingBoxes: 55,
+    remainingSqm: 79.2,
+    isOddLot: false,
+    qualityStatus: 'monitoring',
+    supplierName: 'Công ty Taicera Enterprise Việt Nam',
+    importDocNumber: 'PNK-2026-0115',
+    warehouseName: 'Kho Đông Anh',
+    locationName: 'K1-C-01-01',
+    notes: 'Lô lưu kho trên 200 ngày, khách mua cần kiểm tra kỹ tone vỏ hộp',
+  },
+  {
+    id: 'lot-05',
+    lotNumber: 'LOT-DT-202605-D02',
+    productId: 'prod-05',
+    productSku: 'GK-DT-6060-A1',
+    productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto',
+    colorTone: 'Tone R2 (Đỏ Gạch Trầm)',
+    calibre: 'Cỡ 01 (599x599 mm)',
+    manufactureDate: '05/05/2026',
+    firstImportDate: '10/05/2026',
+    initialImportBoxes: 200,
+    remainingBoxes: 20,
+    remainingSqm: 28.8,
+    isOddLot: false,
+    qualityStatus: 'quarantine', // Phong toả
+    supplierName: 'Công ty Cổ phần Đồng Tâm',
+    importDocNumber: 'PNK-2026-0510',
+    warehouseName: 'Kho Đông Anh',
+    locationName: 'KL-01-01',
+    quarantineReason: 'Mẻ cạnh hàng loạt góc trên do lỗi vận chuyển xe tải NCC',
+  },
+];
+
+const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
+  {
+    id: 'rep-01',
+    code: 'YCBS-2026-0042',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    createdAt: '05/10/2026 08:30',
+    daysPending: 3, // Cảnh báo > 2 ngày
+    status: 'pending',
+    createdBy: 'Nguyễn Văn Hùng (Thủ kho)',
+    notes: 'Gạch Taicera 30x60 đã chạm đáy tồn an toàn sau công trình Vin Cổ Loa xuất 350 m²',
+    items: [
+      {
+        id: 'rep-item-1',
+        productId: 'prod-04',
+        productSku: 'GK-TAI-3060-A1',
+        productName: 'Gạch Ốp Tường Taicera Men Matt Xám Xi Măng',
+        unit: 'Hộp (1.44 m²)',
+        currentStockSqm: 80,
+        minStockSqm: 400,
+        incomingPOQty: 0,
+        avgSale30Days: 450,
+        requestedQty: 300,
+        approvedQty: 300,
+      },
+      {
+        id: 'rep-item-2',
+        productId: 'prod-02',
+        productSku: 'GK-PRI-8080-A2',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng (Loại 2)',
+        unit: 'Hộp (1.92 m²)',
+        currentStockSqm: 420,
+        minStockSqm: 500,
+        incomingPOQty: 100,
+        avgSale30Days: 280,
+        requestedQty: 150,
+        approvedQty: 150,
+      },
+    ],
+  },
+  {
+    id: 'rep-02',
+    code: 'YCBS-2026-0039',
+    warehouseName: 'Kho Đông Anh',
+    createdAt: '01/10/2026 14:15',
+    daysPending: 7,
+    status: 'approved',
+    createdBy: 'Lê Minh Tuấn (NV Kho)',
+    notes: 'Đã duyệt chuyển sang kế toán lập PO ngày 02/10',
+    items: [
+      {
+        id: 'rep-item-3',
+        productId: 'prod-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        unit: 'Hộp (1.92 m²)',
+        currentStockSqm: 1200,
+        minStockSqm: 1000,
+        incomingPOQty: 200,
+        avgSale30Days: 800,
+        requestedQty: 500,
+        approvedQty: 400,
+      },
+    ],
+  },
+];
+
+const DEFAULT_SUPPLIER_RETURNS: SupplierReturnOrder[] = [
+  {
+    id: 'ret-01',
+    code: 'YCTH-2026-0018',
+    supplierName: 'Công ty Cổ phần Đồng Tâm',
+    createdAt: '06/10/2026 10:20',
+    status: 'pending',
+    returnTotalValue: 12600000,
+    supplierDefectRate90d: 3.4,
+    previousReturnsCount: 4,
+    notes: 'Lô gạch ngoại thất Cotto bị mẻ góc 36 hộp khi kiểm đếm nhập kho',
+    items: [
+      {
+        id: 'ret-i-1',
+        productId: 'prod-05',
+        productSku: 'GK-DT-6060-A1',
+        productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto',
+        lotNumber: 'LOT-DT-202605-D02',
+        stockQty: 36,
+        requestedQty: 36,
+        approvedQty: 36,
+        unit: 'Hộp (1.44 m²)',
+        unitPrice: 252000,
+        reason: 'Mẻ góc và rạn men bề mặt khi bốc dỡ',
+      },
+    ],
+  },
+];
+
+const DEFAULT_TRANSFERS: StockTransfer[] = [
+  {
+    id: 'tr-01',
+    code: 'CK-2026-0105',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Đông Anh',
+    transferDate: '07/10/2026',
+    status: 'discrepancy_pending',
+    discrepancyHistoryCount90d: 2,
+    cumulativeDiscrepancyValue: 8450000,
+    discrepancy: {
+      productSku: 'GK-PRI-8080-A1',
+      productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+      lotNumber: 'LOT-PRI-202608-B08',
+      exportQty: 100, // hộp
+      importQty: 96,
+      diffQty: -4, // thiếu 4 hộp
+      diffValue: 1881600, // 4 hộp x 1.92 m² x 245,000đ
+      reason: 'Xe tải phanh gấp trên cầu Thăng Long làm đổ vỡ 4 hộp gạch',
+      proposal: 'Ghi nhận vỡ do vận chuyển (chuyển 4 hộp sang Khu hàng hư hỏng)',
+    },
+  },
+  {
+    id: 'tr-02',
+    code: 'CK-2026-0098',
+    fromWarehouse: 'Kho Đông Anh',
+    toWarehouse: 'Kho Hà Nội',
+    transferDate: '28/09/2026',
+    status: 'completed',
+    discrepancyHistoryCount90d: 1,
+    cumulativeDiscrepancyValue: 0,
+  },
+];
+
+const DEFAULT_WAREHOUSES: Warehouse[] = [
+  {
+    id: 'wh-01',
+    code: 'KHO-HN',
+    name: 'Kho Hà Nội (Kho Tổng)',
+    address: 'Km 12 Đường Ngọc Hồi, Thanh Trì, Hà Nội',
+    zones: ['Khu K1 (Gạch lát nền)', 'Khu K2 (Gạch bóng kiếng)', 'Bãi lưu ngoài trời', 'Khu cách ly'],
+  },
+  {
+    id: 'wh-02',
+    code: 'KHO-DA',
+    name: 'Kho Đông Anh',
+    address: 'KCN Thăng Long, Đông Anh, Hà Nội',
+    zones: ['Khu A (Gạch ốp tường)', 'Khu B (Gạch ngoại thất)', 'Khu hàng lỗi'],
+  },
+];
+
+const DEFAULT_LOCATIONS: WarehouseLocation[] = [
+  {
+    id: 'loc-01',
+    code: 'K1-A-01-02',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội',
+    zone: 'Khu K1',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 1,
+    allowMixProducts: true,
+    allowMixLots: false, // Tránh nhầm tone
+    currentBoxes: 650,
+    currentSqm: 1248,
+    fillPercent: 81,
+    status: 'active',
+  },
+  {
+    id: 'loc-02',
+    code: 'K2-B-02-01',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội',
+    zone: 'Khu K2',
+    type: 'pallet_rack',
+    capacityPallets: 10,
+    maxWeightKg: 20000,
+    pickOrder: 2,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 833,
+    currentSqm: 1200,
+    fillPercent: 83,
+    status: 'active',
+  },
+  {
+    id: 'loc-03',
+    code: 'K1-C-01-01',
+    warehouseId: 'wh-02',
+    warehouseName: 'Kho Đông Anh',
+    zone: 'Khu A',
+    type: 'pallet_rack',
+    capacityPallets: 4,
+    maxWeightKg: 8000,
+    pickOrder: 3,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 55,
+    currentSqm: 79.2,
+    fillPercent: 25,
+    status: 'active',
+  },
+  {
+    id: 'loc-04',
+    code: 'KL-01-01',
+    warehouseId: 'wh-02',
+    warehouseName: 'Kho Đông Anh',
+    zone: 'Khu hàng lỗi',
+    type: 'defect',
+    capacityPallets: 2,
+    maxWeightKg: 4000,
+    pickOrder: 99,
+    allowMixProducts: true,
+    allowMixLots: true,
+    currentBoxes: 20,
+    currentSqm: 28.8,
+    fillPercent: 50,
+    status: 'active',
+  },
+];
+
+const DEFAULT_STOCKTAKES: StocktakeAudit[] = [
+  {
+    id: 'st-01',
+    code: 'KK-2026-Q3-HN',
+    title: 'Kiểm kê định kỳ Quý III/2026 – Kho Hà Nội',
+    warehouseName: 'Kho Hà Nội',
+    type: 'all',
+    scope: 'Toàn bộ vị trí kệ Kho Hà Nội',
+    cutOffTime: '30/09/2026 18:00',
+    countStartDate: '01/10/2026 08:00',
+    managerName: 'Nguyễn Văn Hùng',
+    participants: ['Lê Tuấn', 'Trần Quân', 'Vũ Nam'],
+    blindCount: true,
+    countTimes: 2,
+    lockTransactions: true,
+    totalLines: 148,
+    totalProducts: 45,
+    estValue: 2450000000,
+    status: 'completed',
+  },
+  {
+    id: 'st-02',
+    code: 'KK-2026-M10-DA',
+    title: 'Kiểm kê xoay vòng Khu Gạch ốp tường – Kho Đông Anh',
+    warehouseName: 'Kho Đông Anh',
+    type: 'category',
+    scope: 'Nhóm gạch ốp tường Ceramic',
+    cutOffTime: '06/10/2026 17:00',
+    countStartDate: '07/10/2026 08:00',
+    managerName: 'Lê Minh Tuấn',
+    participants: ['Đỗ Hưng'],
+    blindCount: true,
+    countTimes: 1,
+    lockTransactions: false,
+    totalLines: 32,
+    totalProducts: 12,
+    estValue: 480000000,
+    status: 'in_progress',
+  },
+];
+
+const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
+  {
+    id: 'adj-01',
+    code: 'YCĐC-2026-0027',
+    sourceDoc: 'KK-2026-Q3-HN',
+    sourceDocType: 'stocktake',
+    warehouseName: 'Kho Hà Nội',
+    createdAt: '03/10/2026 11:00',
+    status: 'pending',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 6, // hộp
+    totalImpactValue: -2822400,
+    notes: 'Chênh lệch phát hiện sau kiểm kê Quý III do vỡ vụn khi xếp dỡ xe nâng',
+    items: [
+      {
+        id: 'adj-i-1',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        lotNumber: 'LOT-PRI-202608-B08',
+        bookQty: 656,
+        actualQty: 650,
+        diffQty: -6,
+        costPrice: 245000,
+        impactValue: -2822400,
+        diffHistory90d: 'Lệch 1 lần (-2 hộp)',
+      },
+    ],
+  },
+  {
+    id: 'adj-02',
+    code: 'YCĐC-2026-0024',
+    sourceDoc: 'BBHL-2026-0912',
+    sourceDocType: 'defect_note',
+    warehouseName: 'Kho Đông Anh',
+    createdAt: '15/09/2026 09:30',
+    status: 'applied',
+    totalIncreaseQty: 0,
+    totalDecreaseQty: 10,
+    totalImpactValue: -2520000,
+    accountingAccount: 'Hao hụt định mức',
+    items: [],
+  },
+];
+
+const MONTHLY_12_BALANCE = [
+  { month: 'T11/25', importVal: 1850, exportVal: 1420, stockVal: 3200 },
+  { month: 'T12/25', importVal: 2400, exportVal: 2100, stockVal: 3500 },
+  { month: 'T01/26', importVal: 1200, exportVal: 1650, stockVal: 3050 },
+  { month: 'T02/26', importVal: 800, exportVal: 750, stockVal: 3100 },
+  { month: 'T03/26', importVal: 2100, exportVal: 1900, stockVal: 3300 },
+  { month: 'T04/26', importVal: 2350, exportVal: 2050, stockVal: 3600 },
+  { month: 'T05/26', importVal: 2800, exportVal: 2400, stockVal: 4000 },
+  { month: 'T06/26', importVal: 2500, exportVal: 2600, stockVal: 3900 },
+  { month: 'T07/26', importVal: 2900, exportVal: 2750, stockVal: 4050 },
+  { month: 'T08/26', importVal: 3100, exportVal: 2900, stockVal: 4250 },
+  { month: 'T09/26', importVal: 2700, exportVal: 2850, stockVal: 4100 },
+  { month: 'T10/26', importVal: 2950, exportVal: 2600, stockVal: 4450 },
+];
+
+// Helper functions for safe storage
+function loadFromStorage<T>(key: string, defaultVal: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // fallback
+  }
+  return defaultVal;
+}
+
+function saveToStorage<T>(key: string, val: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore
+  }
+}
+
+export const ownerStore = {
+  // Products
+  getProducts(): TileProductDetail[] {
+    return loadFromStorage(STORAGE_KEYS.PRODUCTS, DEFAULT_PRODUCTS);
+  },
+  getProductById(id: string): TileProductDetail | undefined {
+    return this.getProducts().find((p) => p.id === id || p.sku === id);
+  },
+  saveProduct(product: TileProductDetail): void {
+    const list = this.getProducts();
+    const index = list.findIndex((p) => p.id === product.id);
+    if (index >= 0) {
+      list[index] = product;
+    } else {
+      list.unshift(product);
+    }
+    saveToStorage(STORAGE_KEYS.PRODUCTS, list);
+  },
+  toggleProductStatus(id: string): TileProductDetail | undefined {
+    const list = this.getProducts();
+    const p = list.find((item) => item.id === id);
+    if (p) {
+      p.status = p.status === 'active' ? 'inactive' : 'active';
+      saveToStorage(STORAGE_KEYS.PRODUCTS, list);
+      return p;
+    }
+    return undefined;
+  },
+
+  // Packaging
+  updatePackaging(productId: string, packaging: PackagingLevel[]): void {
+    const p = this.getProductById(productId);
+    if (p) {
+      p.packaging = packaging;
+      this.saveProduct(p);
+    }
+  },
+
+  // Lots
+  getLots(): TileLot[] {
+    return loadFromStorage(STORAGE_KEYS.LOTS, DEFAULT_LOTS);
+  },
+  getLotById(id: string): TileLot | undefined {
+    return this.getLots().find((l) => l.id === id);
+  },
+  saveLot(lot: TileLot): void {
+    const list = this.getLots();
+    const index = list.findIndex((l) => l.id === lot.id);
+    if (index >= 0) {
+      list[index] = lot;
+    } else {
+      list.unshift(lot);
+    }
+    saveToStorage(STORAGE_KEYS.LOTS, list);
+  },
+
+  // Replenishments
+  getReplenishments(): ReplenishmentOrder[] {
+    return loadFromStorage(STORAGE_KEYS.REPLENISHMENTS, DEFAULT_REPLENISHMENTS);
+  },
+  getReplenishmentById(id: string): ReplenishmentOrder | undefined {
+    return this.getReplenishments().find((r) => r.id === id);
+  },
+  approveReplenishment(id: string, notes?: string, approvedQtys?: Record<string, number>): void {
+    const list = this.getReplenishments();
+    const item = list.find((r) => r.id === id);
+    if (item) {
+      item.status = 'approved';
+      if (notes) item.notes = notes;
+      if (approvedQtys) {
+        item.items = item.items.map((i) => ({
+          ...i,
+          approvedQty: approvedQtys[i.id] !== undefined ? approvedQtys[i.id] : i.requestedQty,
+        }));
+      }
+      saveToStorage(STORAGE_KEYS.REPLENISHMENTS, list);
+    }
+  },
+  rejectReplenishment(id: string, reason: string): void {
+    const list = this.getReplenishments();
+    const item = list.find((r) => r.id === id);
+    if (item) {
+      item.status = 'rejected';
+      item.rejectionReason = reason;
+      saveToStorage(STORAGE_KEYS.REPLENISHMENTS, list);
+    }
+  },
+
+  // Supplier Returns
+  getSupplierReturns(): SupplierReturnOrder[] {
+    return loadFromStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
+  },
+  getSupplierReturnById(id: string): SupplierReturnOrder | undefined {
+    return this.getSupplierReturns().find((r) => r.id === id);
+  },
+  approveSupplierReturn(
+    id: string,
+    compensationType: 'refund' | 'exchange' | 'debt_deduction',
+    notes?: string,
+  ): void {
+    const list = this.getSupplierReturns();
+    const item = list.find((r) => r.id === id);
+    if (item) {
+      item.status = 'approved';
+      item.compensationType = compensationType;
+      if (notes) item.notes = notes;
+      saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
+    }
+  },
+  rejectSupplierReturn(id: string, reason: string): void {
+    const list = this.getSupplierReturns();
+    const item = list.find((r) => r.id === id);
+    if (item) {
+      item.status = 'rejected';
+      item.rejectionReason = reason;
+      saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
+    }
+  },
+
+  // Warehouses & Locations
+  getWarehouses(): Warehouse[] {
+    return loadFromStorage(STORAGE_KEYS.WAREHOUSES, DEFAULT_WAREHOUSES);
+  },
+  getLocations(): WarehouseLocation[] {
+    return loadFromStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
+  },
+  saveLocation(location: WarehouseLocation): void {
+    const list = this.getLocations();
+    const index = list.findIndex((l) => l.id === location.id);
+    if (index >= 0) {
+      list[index] = location;
+    } else {
+      list.unshift(location);
+    }
+    saveToStorage(STORAGE_KEYS.LOCATIONS, list);
+  },
+
+  // Transfers
+  getTransfers(): StockTransfer[] {
+    return loadFromStorage(STORAGE_KEYS.TRANSFERS, DEFAULT_TRANSFERS);
+  },
+  approveTransferDiscrepancy(
+    id: string,
+    resolution: 'source_loss' | 'dest_excess' | 'transit_damage' | 'recount',
+    notes?: string,
+  ): void {
+    const list = this.getTransfers();
+    const item = list.find((t) => t.id === id);
+    if (item && item.discrepancy) {
+      item.status = 'completed';
+      item.discrepancy.resolvedType = resolution;
+      if (notes) item.discrepancy.notes = notes;
+      saveToStorage(STORAGE_KEYS.TRANSFERS, list);
+    }
+  },
+  rejectTransferDiscrepancy(id: string, reason: string): void {
+    const list = this.getTransfers();
+    const item = list.find((t) => t.id === id);
+    if (item) {
+      item.status = 'rejected';
+      item.rejectionReason = reason;
+      saveToStorage(STORAGE_KEYS.TRANSFERS, list);
+    }
+  },
+
+  // Stocktakes
+  getStocktakes(): StocktakeAudit[] {
+    return loadFromStorage(STORAGE_KEYS.STOCKTAKES, DEFAULT_STOCKTAKES);
+  },
+  saveStocktake(audit: StocktakeAudit): void {
+    const list = this.getStocktakes();
+    const idx = list.findIndex((a) => a.id === audit.id);
+    if (idx >= 0) {
+      list[idx] = audit;
+    } else {
+      list.unshift(audit);
+    }
+    saveToStorage(STORAGE_KEYS.STOCKTAKES, list);
+  },
+
+  // Adjustments
+  getAdjustments(): StockAdjustment[] {
+    return loadFromStorage(STORAGE_KEYS.ADJUSTMENTS, DEFAULT_ADJUSTMENTS);
+  },
+  getAdjustmentById(id: string): StockAdjustment | undefined {
+    return this.getAdjustments().find((a) => a.id === id);
+  },
+  approveAdjustment(
+    id: string,
+    accountingAccount: 'Hao hụt định mức' | 'Mất mát' | 'Hư hỏng' | 'Sai lệch nhập liệu',
+    notes?: string,
+  ): void {
+    const list = this.getAdjustments();
+    const item = list.find((a) => a.id === id);
+    if (item) {
+      item.status = 'approved';
+      item.accountingAccount = accountingAccount;
+      if (notes) item.notes = notes;
+      saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
+    }
+  },
+  rejectAdjustment(id: string, reason: string): void {
+    const list = this.getAdjustments();
+    const item = list.find((a) => a.id === id);
+    if (item) {
+      item.status = 'rejected';
+      item.rejectionReason = reason;
+      saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
+    }
+  },
+
+  // Sales Policy
+  getSalesPolicy(): SalesPolicy {
+    return loadFromStorage(STORAGE_KEYS.SALES_POLICY, DEFAULT_SALES_POLICY);
+  },
+  saveSalesPolicy(policy: SalesPolicy): void {
+    saveToStorage(STORAGE_KEYS.SALES_POLICY, policy);
+  },
+
+  // Suppliers
+  getSuppliers(): SupplierPartner[] {
+    return loadFromStorage(STORAGE_KEYS.SUPPLIERS, DEFAULT_SUPPLIERS);
+  },
+  toggleSupplierStatus(id: string, reason?: string): void {
+    const list = this.getSuppliers();
+    const item = list.find((s) => s.id === id);
+    if (item) {
+      item.status = item.status === 'active' ? 'suspended' : 'active';
+      if (reason) item.statusReason = reason;
+      saveToStorage(STORAGE_KEYS.SUPPLIERS, list);
+    }
+  },
+
+  // Dashboard KPIs and Warnings
+  getDashboardMetrics() {
+    const replenishments = this.getReplenishments();
+    const transfers = this.getTransfers();
+    const adjustments = this.getAdjustments();
+    const returns = this.getSupplierReturns();
+    const products = this.getProducts();
+    const lots = this.getLots();
+    const policy = this.getSalesPolicy();
+
+    const pendingReplenishments = replenishments.filter((r) => r.status === 'pending').length;
+    const pendingTransfers = transfers.filter((t) => t.status === 'discrepancy_pending').length;
+    const pendingAdjustments = adjustments.filter((a) => a.status === 'pending').length;
+    const pendingReturns = returns.filter((r) => r.status === 'pending').length;
+
+    const lowStockProducts = products.filter((p) => p.currentStockSqm < p.minStockSqm).length;
+    const oddLotsSqm = lots
+      .filter((l) => l.isOddLot || l.remainingSqm < policy.defaultOddLotThreshold)
+      .reduce((sum, l) => sum + l.remainingSqm, 0);
+
+    const agingLotsValue = lots
+      .filter((l) => l.qualityStatus === 'monitoring')
+      .reduce((sum, l) => sum + l.remainingSqm * 240000, 0);
+
+    const damagedLotsValue = lots
+      .filter((l) => l.qualityStatus === 'quarantine')
+      .reduce((sum, l) => sum + l.remainingSqm * 175000, 0);
+
+    const overdueOrdersCount = 2; // Giả lập 2 yêu cầu xuất giao quá ngày
+
+    return {
+      pendingApprovals: {
+        replenishments: pendingReplenishments,
+        transfers: pendingTransfers,
+        adjustments: pendingAdjustments,
+        returns: pendingReturns,
+        total: pendingReplenishments + pendingTransfers + pendingAdjustments + pendingReturns,
+      },
+      inventoryWarnings: {
+        lowStockProducts,
+        oddLotsSqm: Math.round(oddLotsSqm * 10) / 10,
+        agingLotsValue,
+        damagedLotsValue,
+        overdueOrdersCount,
+      },
+      monthly12Balance: MONTHLY_12_BALANCE,
+    };
+  },
+};

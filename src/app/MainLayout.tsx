@@ -2,11 +2,20 @@ import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
   AccountBookOutlined,
+  AppstoreOutlined,
+  AuditOutlined,
+  BarChartOutlined,
+  BarcodeOutlined,
+  CheckSquareOutlined,
   DashboardOutlined,
   InboxOutlined,
+  RollbackOutlined,
   SafetyCertificateOutlined,
-  ShoppingCartOutlined,
+  SettingOutlined,
   ShopOutlined,
+  ShoppingCartOutlined,
+  SlidersOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
@@ -69,6 +78,29 @@ export const MainLayout: FC<MainLayoutProps> = ({
       switch (path) {
         case '/owner':
           return <DashboardOutlined />;
+        case '/products':
+          return <AppstoreOutlined />;
+        case '/lots':
+          return <BarcodeOutlined />;
+        case '/replenishments':
+          return <CheckSquareOutlined />;
+        case '/supplier-returns':
+          return <RollbackOutlined />;
+        case '/warehouses':
+          return <InboxOutlined />;
+        case '/transfers':
+          return <SwapOutlined />;
+        case '/stocktakes':
+          return <AuditOutlined />;
+        case '/adjustments':
+          return <SlidersOutlined />;
+        case '/suppliers':
+          return <ShopOutlined />;
+        case '/reports/stock-balance':
+        case '/reports/transfer':
+          return <BarChartOutlined />;
+        case '/settings/sales-policy':
+          return <SettingOutlined />;
         case '/accounts':
           return <TeamOutlined />;
         case '/accounts/create':

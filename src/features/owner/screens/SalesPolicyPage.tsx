@@ -1,0 +1,335 @@
+import React, { useState, useMemo } from 'react';
+import {
+  CalculatorOutlined,
+  CheckCircleOutlined,
+  HistoryOutlined,
+  SaveOutlined,
+  SettingOutlined,
+} from '@ant-design/icons';
+import { Button, Card, Input, Switch, Table, message } from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import { ownerStore } from '../ownerStore';
+import type { SalesPolicy } from '../ownerTypes';
+
+export const SalesPolicyPage: React.FC = () => {
+  const [policy, setPolicy] = useState<SalesPolicy>(() => ownerStore.getSalesPolicy());
+  const lots = useMemo(() => ownerStore.getLots(), []);
+
+  // Form states
+  const [allowOverStock, setAllowOverStock] = useState(policy.allowOverStockOrder);
+  const [suggestedLossRate, setSuggestedLossRate] = useState(policy.suggestedLossRate);
+  const [defaultOddLotThreshold, setDefaultOddLotThreshold] = useState(policy.defaultOddLotThreshold);
+  const [returnDaysWindow, setReturnDaysWindow] = useState(policy.returnDaysWindow);
+  const [agingThreshold, setAgingThreshold] = useState(policy.agingInventoryThresholdDays);
+
+  // Simulation test input
+  const [simTestSqm, setSimTestSqm] = useState(120);
+
+  // Computed simulation impact
+  const simImpact = useMemo(() => {
+    const lossSqm = Math.round((simTestSqm * (Number(suggestedLossRate) || 0) / 100) * 100) / 100;
+    const totalOrderSqm = simTestSqm + lossSqm;
+    const boxesExported = Math.ceil(totalOrderSqm / 1.44);
+    const oddLotsAffected = lots.filter(
+      (l) => l.remainingSqm < (Number(defaultOddLotThreshold) || 10),
+    ).length;
+
+    return { lossSqm, totalOrderSqm, boxesExported, oddLotsAffected };
+  }, [simTestSqm, suggestedLossRate, defaultOddLotThreshold, lots]);
+
+  const handleSave = () => {
+    const logs = [...policy.changeLog];
+
+    const addLog = (
+      field: string,
+      oldVal: string | number | boolean,
+      newVal: string | number | boolean,
+    ) => {
+      if (oldVal !== newVal) {
+        logs.unshift({
+          id: `log-${Date.now()}-${Math.random()}`,
+          changedAt: new Date().toLocaleString('vi-VN'),
+          changedBy: 'Trần Văn Minh (Chủ CH)',
+          field,
+          oldValue: String(oldVal),
+          newValue: String(newVal),
+        });
+      }
+    };
+
+    addLog('Cho phép đặt vượt tồn', policy.allowOverStockOrder, allowOverStock);
+    addLog('% hao hụt gợi ý', policy.suggestedLossRate, suggestedLossRate);
+    addLog('Ngưỡng lô lẻ mặc định', policy.defaultOddLotThreshold, defaultOddLotThreshold);
+    addLog('Thời hạn nhận hàng trả', policy.returnDaysWindow, returnDaysWindow);
+    addLog('Ngưỡng tồn lâu', policy.agingInventoryThresholdDays, agingThreshold);
+
+    const updated: SalesPolicy = {
+      allowOverStockOrder: allowOverStock,
+      suggestedLossRate: Number(suggestedLossRate) || 0,
+      defaultOddLotThreshold: Number(defaultOddLotThreshold) || 10,
+      returnDaysWindow: Number(returnDaysWindow) || 30,
+      agingInventoryThresholdDays: Number(agingThreshold) || 180,
+      changeLog: logs,
+    };
+
+    ownerStore.saveSalesPolicy(updated);
+    setPolicy(updated);
+    message.success('Đã lưu cấu hình chính sách bán hàng & kho toàn hệ thống!');
+  };
+
+  const columns: ColumnsType<SalesPolicy['changeLog'][number]> = [
+    {
+      title: 'Thời Gian',
+      dataIndex: 'changedAt',
+      key: 'changedAt',
+      width: 170,
+    },
+    {
+      title: 'Người Thực Hiện',
+      dataIndex: 'changedBy',
+      key: 'changedBy',
+      width: 190,
+      render: (v) => <span className="font-semibold text-text-main">{v}</span>,
+    },
+    {
+      title: 'Tham Số Thay Đổi',
+      dataIndex: 'field',
+      key: 'field',
+      render: (f) => <span className="font-bold text-brand">{f}</span>,
+    },
+    {
+      title: 'Giá Trị Cũ',
+      dataIndex: 'oldValue',
+      key: 'oldValue',
+      width: 140,
+      render: (v) => <span className="text-text-muted">{String(v)}</span>,
+    },
+    {
+      title: 'Giá Trị Mới',
+      dataIndex: 'newValue',
+      key: 'newValue',
+      width: 140,
+      render: (v) => <strong className="text-text-main">{String(v)}</strong>,
+    },
+  ];
+
+  return (
+    <div className="space-y-6 p-6 max-w-4xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border-divider/60 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
+              M-O18 &bull; Purchasing &amp; sales policy
+            </span>
+            <span className="text-xs text-text-muted">Cấu hình quy chuẩn toàn hệ thống</span>
+          </div>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
+            Chính Sách Bán Hàng &amp; Ngưỡng Kho
+          </h1>
+          <p className="text-xs text-text-secondary">
+            Thiết lập các tham số vận hành nghiệp vụ gạch: vượt tồn, hao hụt gợi ý, lô lẻ và hạn trả hàng.
+          </p>
+        </div>
+
+        <Button
+          variant="primary"
+          leftIcon={<SaveOutlined />}
+          onClick={handleSave}
+        >
+          Lưu Thiết Lập
+        </Button>
+      </div>
+
+      {/* KPI METRIC STRIP */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Tham số hệ thống</span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">5 / 5</span>
+            <span className="text-xs text-text-muted">quy tắc hoạt động</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Lô lẻ hiện tại trong kho</span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{simImpact.oddLotsAffected}</span>
+            <span className="text-xs text-text-muted">lô lẻ cần xả khuyến mãi</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold text-status-success uppercase">Hiệu lực chính sách</span>
+          <div className="mt-1 text-xs font-bold text-status-success flex items-center gap-1">
+            <CheckCircleOutlined /> Đồng bộ tự động
+          </div>
+          <span className="text-[11px] text-text-muted">Áp dụng tức thì cho M-S07, M-S08, M-O03</span>
+        </div>
+      </div>
+
+      {/* Form Cấu Hình 5 Tham Số */}
+      <Card className="border-border-divider space-y-4">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-text-main flex items-center gap-2">
+          <SettingOutlined /> 5 Tham Số Nghiệp Vụ Vận Hành
+        </h2>
+
+        {/* 1. Cho phép đặt vượt tồn */}
+        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div>
+            <span className="font-semibold text-text-main text-xs block">
+              1. Cho phép đặt vượt tồn khả dụng
+            </span>
+            <span className="text-[11px] text-text-muted">
+              Áp dụng màn M-S07: Cho phép nhân viên kinh doanh gửi đơn đặt khi SL xuất vượt tồn kho
+            </span>
+          </div>
+          <Switch checked={allowOverStock} onChange={(c) => setAllowOverStock(c)} />
+        </div>
+
+        {/* 2. % hao hụt gợi ý */}
+        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div>
+            <span className="font-semibold text-text-main text-xs block">
+              2. % Hao hụt gợi ý cho công trình cắt gạch (0–15%)
+            </span>
+            <span className="text-[11px] text-text-muted">
+              Màn M-S07: Giá trị mặc định gợi ý khách mua thêm để trừ hao khi thi công cắt góc
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              value={suggestedLossRate}
+              onChange={(e) => setSuggestedLossRate(Number(e.target.value))}
+              className="w-20 font-bold"
+            />
+            <span className="text-xs font-bold text-text-muted">%</span>
+          </div>
+        </div>
+
+        {/* 3. Ngưỡng lô lẻ mặc định */}
+        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div>
+            <span className="font-semibold text-text-main text-xs block">
+              3. Ngưỡng tồn lô lẻ mặc định (m²)
+            </span>
+            <span className="text-[11px] text-text-muted">
+              Màn M-O03 &bull; M-O06: Lô hàng dưới ngưỡng này sẽ tự động gắn tag "Lô lẻ" để ưu tiên xả
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              value={defaultOddLotThreshold}
+              onChange={(e) => setDefaultOddLotThreshold(Number(e.target.value))}
+              className="w-24 font-bold"
+            />
+            <span className="text-xs font-bold text-text-muted">m²</span>
+          </div>
+        </div>
+
+        {/* 4. Thời hạn nhận hàng trả */}
+        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div>
+            <span className="font-semibold text-text-main text-xs block">
+              4. Thời hạn nhận hàng trả lại từ khách hàng (ngày)
+            </span>
+            <span className="text-[11px] text-text-muted">
+              Màn M-S08 &bull; M-N36: Quá số ngày kể từ ngày xuất kho sẽ bị hệ thống cảnh báo hoặc chặn nhận trả
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              value={returnDaysWindow}
+              onChange={(e) => setReturnDaysWindow(Number(e.target.value))}
+              className="w-24 font-bold"
+            />
+            <span className="text-xs font-bold text-text-muted">ngày</span>
+          </div>
+        </div>
+
+        {/* 5. Ngưỡng tồn lâu */}
+        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div>
+            <span className="font-semibold text-text-main text-xs block">
+              5. Ngưỡng phân loại hàng tồn lâu (ngày)
+            </span>
+            <span className="text-[11px] text-text-muted">
+              M-O01 Khối 2: Lô hàng lưu kho quá ngưỡng này sẽ được liệt kê vào mục cảnh báo tồn lâu
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              value={agingThreshold}
+              onChange={(e) => setAgingThreshold(Number(e.target.value))}
+              className="w-24 font-bold"
+            />
+            <span className="text-xs font-bold text-text-muted">ngày</span>
+          </div>
+        </div>
+      </Card>
+
+      {/* MÔ PHỎNG TÁC ĐỘNG CHÍNH SÁCH THỰC TẾ (SIMULATOR) */}
+      <Card className="border-border-divider">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-text-main mb-3 flex items-center gap-2">
+          <CalculatorOutlined className="text-brand" />
+          Mô Phỏng Tác Động Khi Áp Dụng Chính Sách (Sandbox)
+        </h2>
+
+        <div className="p-4 rounded-xl border border-border-divider bg-bg-neutral-pill grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <label className="block text-text-muted font-semibold mb-1">
+              Khách mua lát nền (m²):
+            </label>
+            <Input
+              type="number"
+              value={simTestSqm}
+              onChange={(e) => setSimTestSqm(Number(e.target.value))}
+              className="font-mono font-bold"
+            />
+          </div>
+
+          <div>
+            <span className="text-text-muted font-semibold block mb-1">
+              Gợi ý cộng thêm ({suggestedLossRate}%):
+            </span>
+            <div className="p-2 rounded bg-white border border-border-divider font-mono font-bold text-brand">
+              +{simImpact.lossSqm} m² (Tổng: {simImpact.totalOrderSqm} m²)
+            </div>
+          </div>
+
+          <div>
+            <span className="text-text-muted font-semibold block mb-1">
+              Kho xuất thực tế (Nguyên hộp):
+            </span>
+            <div className="p-2 rounded bg-white border border-border-divider font-mono font-bold text-text-main">
+              {simImpact.boxesExported} hộp ({Math.round(simImpact.boxesExported * 1.44 * 100) / 100} m²)
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Nhật ký thay đổi */}
+      <Card className="border-border-divider p-0 overflow-hidden">
+        <div className="p-4 border-b border-border-divider">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-text-main flex items-center gap-1.5">
+            <HistoryOutlined /> Nhật Ký Thay Đổi Chính Sách (Audit Log)
+          </h3>
+          <p className="text-[11px] text-text-muted">
+            Mọi thay đổi đều được ghi vết và chỉ áp dụng cho chứng từ phát sinh sau thời điểm thay đổi.
+          </p>
+        </div>
+
+        <Table
+          columns={columns}
+          dataSource={policy.changeLog}
+          rowKey="id"
+          pagination={false}
+        />
+      </Card>
+    </div>
+  );
+};

@@ -1,0 +1,268 @@
+export type TileGrade = 'A1' | 'A2' | 'A3';
+export type TileSurface = 'Bóng' | 'Mờ' | 'Nhám' | 'Khác';
+export type TileMaterial = 'Ceramic' | 'Porcelain' | 'Granite' | 'Khác';
+export type TileCategory =
+  | 'Gạch lát nền'
+  | 'Gạch ốp tường'
+  | 'Gạch ngoại thất'
+  | 'Gạch trang trí';
+
+export interface PackagingLevel {
+  id: string;
+  name: string; // 'Viên' | 'Hộp' | 'Pallet'
+  factor: number; // Tỉ lệ quy đổi về Viên
+  sqm: number; // m²/đơn vị
+  barcode?: string;
+  isDefaultImport: boolean;
+  isDefaultExport: boolean;
+  dimensions?: string; // D x R x C
+  weightKg?: number; // kg
+}
+
+export interface TileProductDetail {
+  id: string;
+  sku: string;
+  name: string;
+  barcode?: string;
+  category: TileCategory;
+  description?: string;
+  images?: string[];
+  dimensions: {
+    length: number; // mm
+    width: number; // mm
+    thickness?: number; // mm
+  };
+  surface: TileSurface;
+  material: TileMaterial;
+  grade: TileGrade;
+  usageLocation?: string[];
+  brand: string;
+  origin?: string;
+  baseUnit: 'Viên';
+  sqmPerPiece: number; // mm * mm / 1,000,000
+  isLotManaged: boolean;
+  oddLotThreshold: number; // m²
+  minStockSqm: number;
+  maxStockSqm: number;
+  refPrice: number; // đ/m²
+  defaultSupplier: string;
+  status: 'active' | 'inactive';
+  packaging: PackagingLevel[];
+  currentStockSqm: number;
+  currentBoxes: number;
+  createdAt: string;
+  priceHistory?: { date: string; oldPrice: number; newPrice: number; changedBy: string }[];
+}
+
+export interface TileLot {
+  id: string;
+  lotNumber: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  colorTone: string; // ví dụ: 'Tone A2 - Vàng Kem'
+  calibre: string; // Cỡ gạch: ví dụ 'Cỡ 01 (599x599)'
+  manufactureDate: string;
+  firstImportDate: string;
+  initialImportBoxes: number;
+  remainingBoxes: number;
+  remainingSqm: number;
+  isOddLot: boolean;
+  qualityStatus: 'normal' | 'monitoring' | 'quarantine';
+  supplierName: string;
+  importDocNumber: string;
+  warehouseName: string;
+  locationName: string;
+  notes?: string;
+  quarantineReason?: string;
+  toneChangeReason?: string;
+  reservedBoxes?: number;
+}
+
+export interface ReplenishmentItem {
+  id: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  unit: string;
+  currentStockSqm: number;
+  minStockSqm: number;
+  incomingPOQty: number;
+  avgSale30Days: number;
+  requestedQty: number; // SL đề xuất (hộp / m²)
+  approvedQty?: number; // SL duyệt (0 đến requested)
+}
+
+export interface ReplenishmentOrder {
+  id: string;
+  code: string;
+  warehouseName: string;
+  createdAt: string;
+  daysPending: number;
+  status: 'pending' | 'approved' | 'rejected';
+  createdBy: string;
+  notes?: string;
+  rejectionReason?: string;
+  items: ReplenishmentItem[];
+}
+
+export interface SupplierReturnItem {
+  id: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  lotNumber: string;
+  stockQty: number;
+  requestedQty: number;
+  approvedQty?: number;
+  unit: string;
+  unitPrice: number;
+  reason: string;
+}
+
+export interface SupplierReturnOrder {
+  id: string;
+  code: string;
+  supplierName: string;
+  createdAt: string;
+  status: 'pending' | 'approved' | 'rejected';
+  compensationType?: 'refund' | 'exchange' | 'debt_deduction';
+  returnTotalValue: number;
+  supplierDefectRate90d: number;
+  previousReturnsCount: number;
+  notes?: string;
+  rejectionReason?: string;
+  items: SupplierReturnItem[];
+}
+
+export interface WarehouseLocation {
+  id: string;
+  code: string;
+  warehouseId: string;
+  warehouseName: string;
+  zone: string;
+  type: 'pallet_rack' | 'floor' | 'yard' | 'defect' | 'quarantine';
+  capacityPallets: number;
+  maxWeightKg: number;
+  pickOrder: number;
+  allowMixProducts: boolean;
+  allowMixLots: boolean;
+  currentBoxes: number;
+  currentSqm: number;
+  fillPercent: number;
+  status: 'active' | 'inactive';
+}
+
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  zones: string[];
+}
+
+export interface TransferDiscrepancy {
+  productSku: string;
+  productName: string;
+  lotNumber: string;
+  exportQty: number;
+  importQty: number;
+  diffQty: number;
+  diffValue: number;
+  reason: string;
+  proposal: string;
+  resolvedType?: 'source_loss' | 'dest_excess' | 'transit_damage' | 'recount';
+  notes?: string;
+}
+
+export interface StockTransfer {
+  id: string;
+  code: string;
+  fromWarehouse: string;
+  toWarehouse: string;
+  transferDate: string;
+  status: 'discrepancy_pending' | 'completed' | 'rejected';
+  discrepancy?: TransferDiscrepancy;
+  discrepancyHistoryCount90d: number;
+  cumulativeDiscrepancyValue: number;
+  rejectionReason?: string;
+}
+
+export interface StocktakeAudit {
+  id: string;
+  code: string;
+  title: string;
+  warehouseName: string;
+  type: 'all' | 'zone' | 'category' | 'product' | 'cycle';
+  scope: string;
+  cutOffTime: string;
+  countStartDate: string;
+  managerName: string;
+  participants: string[];
+  blindCount: boolean;
+  countTimes: number;
+  lockTransactions: boolean;
+  totalLines: number;
+  totalProducts: number;
+  estValue: number;
+  status: 'draft' | 'in_progress' | 'completed';
+}
+
+export interface AdjustmentItem {
+  id: string;
+  productSku: string;
+  productName: string;
+  lotNumber: string;
+  bookQty: number;
+  actualQty: number;
+  diffQty: number;
+  adjustedQty?: number;
+  costPrice: number;
+  impactValue: number;
+  diffHistory90d: string;
+}
+
+export interface StockAdjustment {
+  id: string;
+  code: string;
+  sourceDoc: string;
+  sourceDocType: 'stocktake' | 'defect_note';
+  warehouseName: string;
+  createdAt: string;
+  status: 'pending' | 'approved' | 'applied' | 'rejected';
+  totalIncreaseQty: number;
+  totalDecreaseQty: number;
+  totalImpactValue: number;
+  accountingAccount?: 'Hao hụt định mức' | 'Mất mát' | 'Hư hỏng' | 'Sai lệch nhập liệu';
+  notes?: string;
+  rejectionReason?: string;
+  items: AdjustmentItem[];
+}
+
+export interface SalesPolicy {
+  allowOverStockOrder: boolean;
+  suggestedLossRate: number; // 0-15 %
+  defaultOddLotThreshold: number; // m²
+  returnDaysWindow: number; // ngày
+  agingInventoryThresholdDays: number; // ngày
+  changeLog: {
+    id: string;
+    changedAt: string;
+    changedBy: string;
+    field: string;
+    oldValue: string | number | boolean;
+    newValue: string | number | boolean;
+  }[];
+}
+
+export interface SupplierPartner {
+  id: string;
+  code: string;
+  name: string;
+  categories: string;
+  phone: string;
+  email: string;
+  defectRate90d: number;
+  status: 'active' | 'suspended';
+  statusReason?: string;
+}
