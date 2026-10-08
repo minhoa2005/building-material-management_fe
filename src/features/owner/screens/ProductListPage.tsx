@@ -5,8 +5,10 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   DownloadOutlined,
+  EditOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
+  InboxOutlined,
   PlusOutlined,
   QrcodeOutlined,
   SearchOutlined,
@@ -221,25 +223,26 @@ export const ProductListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Tên mẫu',
+      title: 'Tên mẫu sản phẩm',
       dataIndex: 'name',
       key: 'name',
+      minWidth: 260,
       render: (name: string, record) => (
-        <div>
+        <div className="min-w-[240px]">
           <div className="flex items-center gap-2">
             <span
               onClick={() => navigate(`/products/${record.id}`)}
-              className="font-semibold text-text-main hover:text-brand cursor-pointer"
+              className="font-semibold text-text-main hover:text-brand cursor-pointer hover:underline"
             >
               {name}
             </span>
           </div>
-          <div className="text-[11px] text-text-muted flex items-center gap-2 mt-0.5">
-            <span>{record.brand}</span>
+          <div className="text-[11px] text-text-muted flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
+            <span className="font-medium text-text-secondary">{record.brand}</span>
             <span>&bull;</span>
             <span>{record.material}</span>
             <span>&bull;</span>
-            <span className="text-text-secondary">Bề mặt {record.surface}</span>
+            <span>Men {record.surface}</span>
           </div>
         </div>
       ),
@@ -407,16 +410,17 @@ export const ProductListPage: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 150,
+      width: 175,
       fixed: 'right',
       render: (_, record) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setQuickViewProduct(record)}
             title="Xem nhanh thông số"
             leftIcon={<EyeOutlined />}
+            className="!px-2 text-xs"
           >
             Xem
           </Button>
@@ -425,6 +429,8 @@ export const ProductListPage: React.FC = () => {
             size="sm"
             onClick={() => navigate(`/products/${record.id}`)}
             title="Chi tiết & Lịch sử"
+            leftIcon={<EditOutlined />}
+            className="!px-2 text-xs"
           >
             Sửa
           </Button>
@@ -433,6 +439,8 @@ export const ProductListPage: React.FC = () => {
             size="sm"
             onClick={() => navigate(`/products/${record.id}/packaging`)}
             title="Cấu hình quy cách đóng gói"
+            leftIcon={<InboxOutlined />}
+            className="!px-2 text-xs"
           >
             Hộp
           </Button>
@@ -540,9 +548,12 @@ export const ProductListPage: React.FC = () => {
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Chính sách kho</span>
-          <div className="mt-1 text-xs font-semibold text-brand">Xuất nguyên hộp 100%</div>
-          <span className="text-[11px] text-text-muted">Lô = Tone màu + Cỡ (calibre)</span>
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ xuất bán khả dụng</span>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="text-xl font-black text-status-success">94.6%</span>
+            <span className="text-xs text-text-muted">chuẩn A1/A2</span>
+          </div>
+          <span className="text-[11px] text-text-muted">Xuất theo kiện nguyên hộp</span>
         </div>
       </div>
 
@@ -655,7 +666,7 @@ export const ProductListPage: React.FC = () => {
           dataSource={filteredProducts}
           rowKey="id"
           pagination={{ pageSize: 10, showTotal: (total) => `Tổng cộng ${total} sản phẩm` }}
-          scroll={{ x: 1250 }}
+          scroll={{ x: 1450 }}
           locale={{
             emptyText: (
               <div className="py-8 text-center">
