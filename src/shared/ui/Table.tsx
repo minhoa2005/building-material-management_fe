@@ -2,8 +2,13 @@ import {
   Table as AntTable,
   type TableProps as AntTableProps,
   type TableColumnsType as AntTableColumnsType,
+  type TablePaginationConfig as AntTablePaginationConfig,
 } from 'antd';
+import type { TableRowSelection as AntTableRowSelection } from 'antd/es/table/interface';
 import clsx from 'clsx';
+
+export type TablePaginationConfig = AntTablePaginationConfig;
+export type TableRowSelection<T = unknown> = AntTableRowSelection<T>;
 
 /**
  * Kiểu dữ liệu định nghĩa danh sách các cột trong bảng (ColumnsType).

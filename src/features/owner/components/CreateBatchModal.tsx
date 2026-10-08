@@ -287,29 +287,24 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             Phương Thức Khai Báo Lô Hàng:
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div
-              role="button"
-              tabIndex={0}
+            <Button
+              variant="ghost"
               onClick={() => setMode('existing_product')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') setMode('existing_product');
-              }}
-              className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
+              className={`!h-auto !flex !items-center !justify-start !gap-2.5 !rounded-lg border !p-2.5 text-left transition-all ${
                 mode === 'existing_product'
-                  ? 'border-brand bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
-                  : 'border-border-divider bg-bg-card hover:bg-bg-app text-text-secondary'
+                  ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
+                  : '!border-border-divider !bg-bg-card hover:!bg-bg-app text-text-secondary'
               }`}
             >
-              <AppstoreAddOutlined className="text-base text-brand" />
-              <div>
+              <AppstoreAddOutlined className="text-base text-brand flex-shrink-0" />
+              <div className="text-left">
                 <div className="font-bold text-text-main">Nhập thêm Lô mới cho mẫu gạch đã có</div>
                 <div className="text-[11px] text-text-muted">Chọn mã gạch có sẵn và khai báo số lô/tone mới</div>
               </div>
-            </div>
+            </Button>
 
-            <div
-              role="button"
-              tabIndex={0}
+            <Button
+              variant="ghost"
               onClick={() => {
                 setMode('new_product');
                 setProductName('');
@@ -317,27 +312,18 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 setBatchNumber('Lô M01');
                 setColorTone('Tone Sáng (T1)');
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  setMode('new_product');
-                  setProductName('');
-                  setSku('');
-                  setBatchNumber('Lô M01');
-                  setColorTone('Tone Sáng (T1)');
-                }
-              }}
-              className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
+              className={`!h-auto !flex !items-center !justify-start !gap-2.5 !rounded-lg border !p-2.5 text-left transition-all ${
                 mode === 'new_product'
-                  ? 'border-brand bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
-                  : 'border-border-divider bg-bg-card hover:bg-bg-app text-text-secondary'
+                  ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
+                  : '!border-border-divider !bg-bg-card hover:!bg-bg-app text-text-secondary'
               }`}
             >
-              <ShopOutlined className="text-base text-brand" />
-              <div>
+              <ShopOutlined className="text-base text-brand flex-shrink-0" />
+              <div className="text-left">
                 <div className="font-bold text-text-main">Khai báo mẫu gạch mới &amp; Tạo lô đầu</div>
                 <div className="text-[11px] text-text-muted">Nhập sản phẩm mới chưa từng có trong danh mục</div>
               </div>
-            </div>
+            </Button>
           </div>
         </div>
 

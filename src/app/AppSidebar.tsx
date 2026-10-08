@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties, type FC, type ReactNode } from '
 import { Link, useLocation } from 'react-router-dom';
 
 import { COLORS } from '@config/colors';
-import { Avatar, Dropdown, type MenuProps } from '@shared/ui';
+import { Avatar, Button, Dropdown, type MenuProps } from '@shared/ui';
 
 export interface MenuItem {
   key: string;
@@ -179,30 +179,24 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                 </Link>
               ) : (
                 <div className="flex flex-col">
-                  <div
-                    role="button"
-                    tabIndex={0}
+                  <Button
+                    variant="ghost"
                     onClick={() => toggleGroup(group.key)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        toggleGroup(group.key);
-                      }
-                    }}
-                    className="mx-2.5 my-0.5 flex h-[40px] cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium text-text-main transition-all duration-150 hover:bg-bg-neutral-pill hover:text-brand"
+                    className="!mx-2.5 !my-0.5 !flex !h-[40px] !w-[calc(100%-20px)] !items-center !justify-start !gap-2.5 !rounded-lg !px-3 !text-[13.5px] !font-medium !text-text-main hover:!bg-bg-neutral-pill hover:!text-brand !border-0 !shadow-none"
                   >
                     {group.icon ? (
                       <span className="flex-shrink-0 text-[15px] text-text-secondary">
                         {group.icon}
                       </span>
                     ) : null}
-                    <span className="flex-1 truncate">{group.label}</span>
+                    <span className="flex-1 truncate text-left">{group.label}</span>
                     <span
                       className="font-mono text-[11px] leading-none"
                       style={{ color: COLORS.sidebar.caretColor }}
                     >
                       {isGroupOpen ? '▾' : '▸'}
                     </span>
-                  </div>
+                  </Button>
                   {isGroupOpen && group.items ? (
                     <div className="my-0.5 flex flex-col py-1" style={SUBMENU_CONTAINER_STYLE}>
                       {group.items.map((item) => {

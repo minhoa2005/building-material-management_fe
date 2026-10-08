@@ -5,8 +5,7 @@ import {
   useRouteError,
   type RouteObject,
 } from 'react-router-dom';
-import { Button } from '@shared/ui';
-import { Loader } from '@shared/components/Loader';
+import { Button, Loader } from '@shared/ui';
 import { getAccessToken } from '@shared/lib/authToken';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';

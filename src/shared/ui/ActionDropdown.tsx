@@ -1,5 +1,5 @@
 import { CloseOutlined, DownOutlined } from '@ant-design/icons';
-import { Dropdown, type DropdownProps, type MenuProps } from 'antd';
+import { Dropdown, type DropdownProps, type MenuProps } from './Dropdown';
 import clsx from 'clsx';
 import type { FC, ReactNode } from 'react';
 

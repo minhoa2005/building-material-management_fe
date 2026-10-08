@@ -7,12 +7,12 @@ import {
   ReloadOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
-import { PageHeader } from '@shared/components/PageHeader';
 import {
   AdvancedSearchDrawer,
   Button,
   Card,
   Input,
+  PageHeader,
   SearchFilterInput,
   Select,
   Tag,

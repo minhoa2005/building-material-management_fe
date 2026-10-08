@@ -19,7 +19,7 @@ import {
   TeamOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
-import { Loader } from '@shared/components/Loader';
+import { Loader } from '@shared/ui';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';

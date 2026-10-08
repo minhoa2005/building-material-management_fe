@@ -1,13 +1,11 @@
 import { DownloadOutlined } from '@ant-design/icons';
-import { type TablePaginationConfig } from 'antd';
-import type { TableRowSelection } from 'antd/es/table/interface';
 import clsx from 'clsx';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from './Button';
 import { Card } from './Card';
 import { Pagination } from './Pagination';
-import { Table, type ColumnsType } from './Table';
+import { Table, type ColumnsType, type TablePaginationConfig, type TableRowSelection } from './Table';
 
 /**
  * Props của component DataTable:

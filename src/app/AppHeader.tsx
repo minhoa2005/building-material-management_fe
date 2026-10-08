@@ -9,8 +9,7 @@ import {
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Logo } from '@shared/components/Logo';
-import { Button, Layout, Space, Tooltip, Typography } from '@shared/ui';
+import { Button, Layout, Logo, Space, Tooltip, Typography } from '@shared/ui';
 
 const { Header } = Layout;
 const { Text } = Typography;

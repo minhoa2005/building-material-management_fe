@@ -14,13 +14,13 @@ import {
   UnlockOutlined,
 } from '@ant-design/icons';
 
-import { PageHeader } from '@shared/components/PageHeader';
 import {
   AdvancedSearchDrawer,
   Button,
   Card,
   Dialog,
   Input,
+  PageHeader,
   SearchFilterInput,
   Select,
   Table,

@@ -242,26 +242,20 @@ export const LoginPage: React.FC = () => {
           {DEMO_ROLES.map((role) => {
             const isSelected = selectedRole === role.id;
             return (
-              <div
+              <Button
                 key={role.id}
-                role="button"
-                tabIndex={0}
+                variant="ghost"
                 onClick={() => handleSelectRole(role)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    handleSelectRole(role);
-                  }
-                }}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-left transition-all last:col-span-2 ${
+                className={`!h-auto !flex !items-center !justify-start !gap-2 !rounded-lg border !p-2 text-left transition-all last:col-span-2 ${
                   isSelected
-                    ? 'border-brand bg-brand-light/60 shadow-xs'
-                    : 'border-border-divider bg-bg-card hover:border-brand-hover/60 hover:bg-bg-app'
+                    ? '!border-brand !bg-brand-light/60 shadow-xs'
+                    : '!border-border-divider !bg-bg-card hover:!border-brand-hover/60 hover:!bg-bg-app'
                 }`}
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-app text-sm">
                   {role.icon}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 text-left">
                   <div className="truncate text-xs font-semibold text-text-main">
                     {role.roleTitle}
                   </div>
@@ -272,7 +266,7 @@ export const LoginPage: React.FC = () => {
                 {isSelected && (
                   <CheckCircleOutlined className="shrink-0 text-xs text-brand" />
                 )}
-              </div>
+              </Button>
             );
           })}
         </div>

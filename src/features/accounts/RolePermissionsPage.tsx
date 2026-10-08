@@ -8,8 +8,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 
-import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Checkbox, Table, message, type ColumnsType } from '@shared/ui';
+import { Button, Card, Checkbox, PageHeader, Table, message, type ColumnsType } from '@shared/ui';
 
 import {
   ADMIN_MODULE_SPECS,

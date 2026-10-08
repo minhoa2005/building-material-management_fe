@@ -11,8 +11,7 @@ import {
 } from '@ant-design/icons';
 
 
-import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Checkbox, Dialog, Input, message, Radio, Switch } from '@shared/ui';
+import { Button, Card, Checkbox, Dialog, Input, message, PageHeader, Radio, Switch } from '@shared/ui';
 import {
   CERATILE_FACILITIES,
   getStoredAccounts,
