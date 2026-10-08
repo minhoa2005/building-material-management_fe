@@ -1,7 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   ExclamationCircleOutlined,
   HistoryOutlined,
+  MailOutlined,
+  PhoneOutlined,
+  SafetyCertificateOutlined,
+  ShopOutlined,
+  ThunderboltOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
@@ -9,10 +17,12 @@ import {
   Card,
   Checkbox,
   Dialog,
+  Drawer,
   Input,
   SearchFilterInput,
   Select,
   Table,
+  Tabs,
   Tag,
   message,
 } from '@shared/ui';
@@ -23,15 +33,16 @@ import type { SupplierPartner } from '../ownerTypes';
 export const SuppliersListPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<SupplierPartner[]>(() => ownerStore.getSuppliers());
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [highDefectOnly, setHighDefectOnly] = useState(false);
 
-  // Modal states
+  // Modal & Drawer states
   const [toggleModalOpen, setToggleModalOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<SupplierPartner | null>(null);
   const [reason, setReason] = useState('');
 
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detailSupplier, setDetailSupplier] = useState<SupplierPartner | null>(null);
 
   // Advanced Search Drawer state
@@ -46,7 +57,7 @@ export const SuppliersListPage: React.FC = () => {
     return count;
   }, [statusFilter, highDefectOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'all';
 
   const handleOpenAdvancedSearch = () => {
     setDraftStatus(statusFilter);
@@ -61,6 +72,7 @@ export const SuppliersListPage: React.FC = () => {
   };
 
   const clearAllFilters = () => {
+    setActiveTab('all');
     setSearchQuery('');
     setStatusFilter('all');
     setHighDefectOnly(false);
@@ -75,30 +87,41 @@ export const SuppliersListPage: React.FC = () => {
     setDraftHighDefectOnly(false);
   };
 
-  const filtered = useMemo(() => {
-    return suppliers.filter((s) => {
-      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
-      if (highDefectOnly && s.defectRate90d <= 2.0) return false;
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        s.code.toLowerCase().includes(q) ||
-        s.name.toLowerCase().includes(q) ||
-        s.categories.toLowerCase().includes(q)
-      );
-    });
-  }, [suppliers, statusFilter, highDefectOnly, searchQuery]);
-
   // Aggregate stats
   const stats = useMemo(() => {
     const totalCount = suppliers.length;
     const activeCount = suppliers.filter((s) => s.status === 'active').length;
     const suspendedCount = suppliers.filter((s) => s.status === 'suspended').length;
-    const avgDefect = suppliers.length > 0
-      ? Math.round((suppliers.reduce((acc, s) => acc + s.defectRate90d, 0) / suppliers.length) * 10) / 10
-      : 1.4;
-    return { totalCount, activeCount, suspendedCount, avgDefect };
+    const highDefectCount = suppliers.filter((s) => s.defectRate90d > 2.0).length;
+    const avgDefect =
+      suppliers.length > 0
+        ? Math.round((suppliers.reduce((acc, s) => acc + s.defectRate90d, 0) / suppliers.length) * 10) / 10
+        : 1.4;
+    return { totalCount, activeCount, suspendedCount, highDefectCount, avgDefect };
   }, [suppliers]);
+
+  const filtered = useMemo(() => {
+    return suppliers.filter((s) => {
+      // Tab filter
+      if (activeTab === 'active' && s.status !== 'active') return false;
+      if (activeTab === 'suspended' && s.status !== 'suspended') return false;
+      if (activeTab === 'high_defect' && s.defectRate90d <= 2.0) return false;
+
+      // Drawer filters
+      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+      if (highDefectOnly && s.defectRate90d <= 2.0) return false;
+
+      // Search
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        s.code.toLowerCase().includes(q) ||
+        s.name.toLowerCase().includes(q) ||
+        s.categories.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q)
+      );
+    });
+  }, [suppliers, activeTab, statusFilter, highDefectOnly, searchQuery]);
 
   const handleOpenToggle = (sup: SupplierPartner) => {
     setSelectedSupplier(sup);
@@ -114,7 +137,11 @@ export const SuppliersListPage: React.FC = () => {
     }
 
     ownerStore.toggleSupplierStatus(selectedSupplier.id, reason);
-    setSuppliers(ownerStore.getSuppliers());
+    const updatedList = ownerStore.getSuppliers();
+    setSuppliers(updatedList);
+    if (detailSupplier && detailSupplier.id === selectedSupplier.id) {
+      setDetailSupplier(updatedList.find((s) => s.id === selectedSupplier.id) || null);
+    }
     setToggleModalOpen(false);
     message.success(
       `Đã ${selectedSupplier.status === 'active' ? 'ngừng hợp tác với' : 'kích hoạt lại'} ${selectedSupplier.name}`,
@@ -126,11 +153,11 @@ export const SuppliersListPage: React.FC = () => {
       title: 'Mã NCC',
       dataIndex: 'code',
       key: 'code',
-      width: 130,
+      width: 120,
       render: (v) => <span className="font-mono font-bold text-brand">{v}</span>,
     },
     {
-      title: 'Tên Nhà Cung Cấp',
+      title: 'Tên Nhà Máy & Danh Mục',
       dataIndex: 'name',
       key: 'name',
       render: (name, record) => (
@@ -138,39 +165,52 @@ export const SuppliersListPage: React.FC = () => {
           <span
             onClick={() => {
               setDetailSupplier(record);
-              setDetailModalOpen(true);
+              setDetailDrawerOpen(true);
             }}
-            className="font-semibold text-text-main hover:text-brand cursor-pointer"
+            className="font-bold text-text-main hover:text-brand cursor-pointer text-[13px]"
           >
             {name}
           </span>
-          <span className="block text-[11px] text-text-muted">{record.categories}</span>
+          <span className="block text-[11px] text-text-muted mt-0.5">{record.categories}</span>
         </div>
       ),
     },
     {
-      title: 'Điện Thoại & Email',
+      title: 'Liên Hệ Đặt Hàng PO',
       key: 'contact',
       width: 220,
       render: (_, r) => (
-        <div className="text-xs">
-          <p className="font-medium text-text-main">{r.phone}</p>
-          <p className="text-text-muted">{r.email}</p>
+        <div className="text-xs space-y-0.5">
+          <p className="font-medium text-text-main flex items-center gap-1.5">
+            <PhoneOutlined className="text-text-muted text-[11px]" /> {r.phone}
+          </p>
+          <p className="text-text-muted flex items-center gap-1.5 truncate">
+            <MailOutlined className="text-text-muted text-[11px]" /> {r.email}
+          </p>
         </div>
       ),
     },
     {
-      title: 'Tỉ Lệ Hàng Lỗi 90 Ngày',
+      title: 'Tỉ Lệ Lỗi 90 Ngày',
       dataIndex: 'defectRate90d',
       key: 'defectRate90d',
-      width: 190,
+      width: 180,
       render: (rate: number) => {
         const isHigh = rate > 2.0;
         return (
-          <span className={isHigh ? 'font-bold text-status-error flex items-center gap-1' : 'font-semibold text-text-main'}>
-            {isHigh && <ExclamationCircleOutlined />}
-            {rate}% {isHigh && '(Vượt ngưỡng)'}
-          </span>
+          <div>
+            <span
+              className={`inline-flex items-center gap-1 font-bold text-xs ${
+                isHigh ? 'text-status-error' : 'text-text-main'
+              }`}
+            >
+              {isHigh && <ExclamationCircleOutlined />}
+              {rate}%
+            </span>
+            <span className="block text-[10px] text-text-muted">
+              {isHigh ? 'Vượt ngưỡng an toàn (>2%)' : 'Đạt chuẩn KCS ISO 10545'}
+            </span>
+          </div>
         );
       },
     },
@@ -178,18 +218,18 @@ export const SuppliersListPage: React.FC = () => {
       title: 'Trạng Thái',
       dataIndex: 'status',
       key: 'status',
-      width: 150,
+      width: 160,
       render: (status: string) => {
         if (status === 'suspended') {
           return (
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-error/10 text-status-error">
-              Tạm ngừng hợp tác
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-status-error/10 border border-status-error/30 text-status-error">
+              <CloseCircleOutlined className="text-[10px]" /> Tạm dừng hợp tác
             </span>
           );
         }
         return (
-          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-success/10 text-status-success">
-            Đang hợp tác
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-status-success/10 border border-status-success/30 text-status-success">
+            <CheckCircleOutlined className="text-[10px]" /> Đang hợp tác
           </span>
         );
       },
@@ -197,7 +237,7 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Thao Tác (Store Owner)',
       key: 'actions',
-      width: 180,
+      width: 200,
       render: (_, record) => (
         <div className="flex items-center gap-2">
           <Button
@@ -205,7 +245,7 @@ export const SuppliersListPage: React.FC = () => {
             size="sm"
             onClick={() => {
               setDetailSupplier(record);
-              setDetailModalOpen(true);
+              setDetailDrawerOpen(true);
             }}
           >
             Chi tiết
@@ -224,116 +264,207 @@ export const SuppliersListPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+      {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              Quản lý nhà cung cấp
+              <SafetyCertificateOutlined /> Đối Tác Sản Xuất Gạch Ốp Lát
             </span>
-            <span className="text-xs text-text-muted">Đối tác cung ứng vật tư</span>
+            <span className="text-xs text-text-muted">Thẩm quyền phê duyệt &amp; ký kết hợp đồng đại lý</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Danh Sách Nhà Cung Cấp
+            Danh Sách Nhà Cung Cấp &amp; Đối Tác Sản Xuất
           </h1>
           <p className="text-xs text-text-secondary">
-            Store Owner chỉ xem và bật/tắt quyền hợp tác (tạo mới/sửa thuộc thẩm quyền Kế toán).
+            Store Owner quản lý danh mục nhà máy cung ứng, kiểm soát chất lượng KCS 90 ngày và quyết định tạm dừng/kích hoạt hợp tác tạo PO.
           </p>
         </div>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng số NCC</span>
+      {/* KPI METRIC STRIP (5 Standard Interactive Cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* Card 1: Tổng NCC */}
+        <div
+          onClick={() => setActiveTab('all')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+            activeTab === 'all'
+              ? 'border-brand bg-white ring-2 ring-brand/20'
+              : 'border-border-divider bg-white hover:border-brand/40'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng số NCC</span>
+            <ShopOutlined className="text-brand text-sm" />
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.totalCount}</span>
-            <span className="text-xs text-text-muted">nhà máy đối tác</span>
+            <span className="text-xs text-text-muted">nhà máy</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5 truncate">Prime, Viglacera, Taicera...</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-status-success uppercase">Đang hợp tác tích cực</span>
+        {/* Card 2: Đang hợp tác */}
+        <div
+          onClick={() => setActiveTab('active')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+            activeTab === 'active'
+              ? 'border-status-success bg-status-success/5 ring-2 ring-status-success/20'
+              : 'border-border-divider bg-white hover:border-status-success/40'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-status-success uppercase flex items-center gap-1">
+              <CheckCircleOutlined /> Đang hợp tác
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-status-success">{stats.activeCount}</span>
-            <span className="text-xs text-text-muted">được phép đặt PO</span>
+            <span className="text-xs text-text-muted">đối tác PO</span>
           </div>
+          <span className="text-[11px] text-text-secondary block mt-0.5 truncate">Được phép phát hành đơn mua</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-status-error uppercase">Tạm dừng hợp tác</span>
+        {/* Card 3: Tạm dừng hợp tác */}
+        <div
+          onClick={() => setActiveTab('suspended')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+            activeTab === 'suspended'
+              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
+              : 'border-border-divider bg-white hover:border-status-error/40'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
+              <CloseCircleOutlined /> Tạm dừng
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-status-error">{stats.suspendedCount}</span>
-            <span className="text-xs text-text-muted">chặn tạo đơn mua</span>
+            <span className="text-xs text-text-muted">đối tác</span>
           </div>
+          <span className="text-[11px] text-status-error font-medium block mt-0.5 truncate">Khóa chức năng tạo PO</span>
         </div>
 
+        {/* Card 4: Tỉ lệ lỗi bình quân */}
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ lỗi bình quân 90d</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-text-main">{stats.avgDefect}%</span>
-            <span className="text-xs text-text-muted">toàn bộ danh mục</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ lỗi 90 ngày</span>
+            <WarningOutlined className="text-brand text-sm" />
           </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{stats.avgDefect}%</span>
+            <span className="text-xs text-text-muted">bình quân</span>
+          </div>
+          <span className="text-[11px] text-text-muted block mt-0.5 truncate">Tiêu chuẩn nứt vỡ, cong vênh</span>
+        </div>
+
+        {/* Card 5: Vượt ngưỡng lỗi */}
+        <div
+          onClick={() => setActiveTab('high_defect')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+            activeTab === 'high_defect'
+              ? 'border-amber-600 bg-amber-50/50 ring-2 ring-amber-600/20'
+              : 'border-border-divider bg-white hover:border-amber-500/40'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-amber-800 uppercase flex items-center gap-1">
+              <ThunderboltOutlined /> Cảnh báo lỗi &gt; 2%
+            </span>
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-amber-800">{stats.highDefectCount}</span>
+            <span className="text-xs text-text-muted">nhà máy</span>
+          </div>
+          <span className="text-[11px] text-amber-700 font-medium block mt-0.5 truncate">Áp dụng phạt 5% giá trị</span>
         </div>
       </div>
 
-      {/* Filter Card */}
-      <Card className="border-border-divider">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-text-muted whitespace-nowrap">
-                Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {suppliers.length} nhà cung cấp
-              </span>
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAllFilters}
-                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
-                >
-                  Xoá tất cả bộ lọc
-                </Button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end">
-              <div className="w-full sm:w-[380px]">
-                <SearchFilterInput
-                  placeholder="Tìm theo tên NCC, mã NCC, nhóm hàng..."
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  onOpenFilter={handleOpenAdvancedSearch}
-                  hasActiveFilter={activeAdvancedCount > 0}
-                  width="100%"
-                />
-              </div>
-            </div>
+      {/* Main Table Unified Card */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+        {/* Search & Action Bar */}
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {suppliers.length} nhà cung cấp
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
           </div>
 
-          {activeAdvancedCount > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
-              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
-              {statusFilter !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setStatusFilter('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Trạng thái: {statusFilter === 'active' ? 'Đang hợp tác' : 'Tạm dừng'}
-                </Tag>
-              )}
-              {highDefectOnly && (
-                <Tag
-                  closable
-                  onClose={() => setHighDefectOnly(false)}
-                  className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
-                >
-                  Tỷ lệ lỗi &gt; 2.0%
-                </Tag>
-              )}
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[380px]">
+              <SearchFilterInput
+                placeholder="Tìm theo tên NCC, mã nhà máy, nhóm hàng..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
             </div>
-          )}
+          </div>
         </div>
+
+        {/* Active Filter Chips */}
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {statusFilter !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setStatusFilter('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Trạng thái: {statusFilter === 'active' ? 'Đang hợp tác' : 'Tạm dừng'}
+              </Tag>
+            )}
+            {highDefectOnly && (
+              <Tag
+                closable
+                onClose={() => setHighDefectOnly(false)}
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Tỷ lệ lỗi &gt; 2.0%
+              </Tag>
+            )}
+          </div>
+        )}
+
+        {/* Segment Tabs */}
+        <div className="px-4 pt-2 border-b border-border-divider bg-bg-neutral/10">
+          <Tabs
+            activeKey={activeTab}
+            onChange={(k) => setActiveTab(k)}
+            items={[
+              { key: 'all', label: `Tất cả (${stats.totalCount})` },
+              { key: 'active', label: `Đang hợp tác (${stats.activeCount})` },
+              { key: 'suspended', label: `Tạm dừng (${stats.suspendedCount})` },
+              { key: 'high_defect', label: `Cảnh báo lỗi >2% (${stats.highDefectCount})` },
+            ]}
+          />
+        </div>
+
+        {/* Main Table */}
+        <Table<SupplierPartner>
+          columns={columns}
+          dataSource={filtered}
+          rowKey="id"
+          pagination={{
+            pageSize: 10,
+            showTotal: (t) => `Tổng cộng ${t} nhà cung cấp`,
+          }}
+          scroll={{ x: 1050 }}
+        />
       </Card>
 
       {/* Advanced Search Drawer */}
@@ -380,14 +511,139 @@ export const SuppliersListPage: React.FC = () => {
         </div>
       </AdvancedSearchDrawer>
 
-      <Card className="border-border-divider p-0 overflow-hidden">
-        <Table<SupplierPartner>
-          columns={columns}
-          dataSource={filtered}
-          rowKey="id"
-          pagination={false}
-        />
-      </Card>
+      {/* SUPPLIER DETAIL SLIDE-OVER DRAWER (640px) */}
+      <Drawer
+        open={detailDrawerOpen}
+        onClose={() => setDetailDrawerOpen(false)}
+        title={
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-sm font-bold text-brand bg-brand-light px-2 py-0.5 rounded">
+              {detailSupplier?.code}
+            </span>
+            <span className="text-base font-extrabold text-text-main truncate">
+              {detailSupplier?.name}
+            </span>
+          </div>
+        }
+        width={640}
+        footer={
+          <div className="flex items-center justify-between p-3 border-t border-border-divider bg-white">
+            <Button variant="outline" onClick={() => setDetailDrawerOpen(false)}>
+              Đóng
+            </Button>
+            {detailSupplier && (
+              <Button
+                variant={detailSupplier.status === 'active' ? 'danger-outline' : 'primary'}
+                onClick={() => {
+                  handleOpenToggle(detailSupplier);
+                }}
+              >
+                {detailSupplier.status === 'active' ? 'Ngừng hợp tác' : 'Kích hoạt lại hợp tác'}
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {detailSupplier && (
+          <div className="space-y-4 text-xs">
+            {/* Status Alert Banner */}
+            <div
+              className={`p-3 rounded-xl border flex items-center justify-between ${
+                detailSupplier.status === 'active'
+                  ? 'bg-status-success/5 border-status-success/30 text-status-success'
+                  : 'bg-status-error/5 border-status-error/30 text-status-error'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {detailSupplier.status === 'active' ? (
+                  <CheckCircleOutlined className="text-base" />
+                ) : (
+                  <CloseCircleOutlined className="text-base" />
+                )}
+                <div>
+                  <div className="font-bold">
+                    {detailSupplier.status === 'active' ? 'Đang hợp tác tích cực' : 'Đang tạm dừng hợp tác'}
+                  </div>
+                  <div className="text-[11px] opacity-80">
+                    {detailSupplier.status === 'active'
+                      ? 'Được quyền tạo đơn PO bổ sung kho'
+                      : detailSupplier.statusReason || 'Chặn tạo đơn mua hàng mới'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Quick Stat Cards */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-3 rounded-xl border border-border-divider bg-bg-neutral/30">
+                <span className="text-[11px] text-text-muted block">Tỷ lệ lỗi 90 ngày:</span>
+                <span
+                  className={`text-lg font-black font-mono ${
+                    detailSupplier.defectRate90d > 2.0 ? 'text-status-error' : 'text-brand'
+                  }`}
+                >
+                  {detailSupplier.defectRate90d}%
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">
+                  {detailSupplier.defectRate90d > 2.0 ? 'Vượt ngưỡng 2.0% phạt tiền' : 'Đạt chuẩn ISO chất lượng'}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl border border-border-divider bg-bg-neutral/30">
+                <span className="text-[11px] text-text-muted block">Số đơn PO hoàn tất:</span>
+                <span className="text-lg font-black font-mono text-brand">12 đơn PO</span>
+                <span className="text-[11px] text-text-muted block mt-0.5">Năm 2026</span>
+              </div>
+
+              <div className="p-3 rounded-xl border border-border-divider bg-bg-neutral/30">
+                <span className="text-[11px] text-text-muted block">Doanh số mua hàng:</span>
+                <span className="text-sm font-black font-mono text-brand truncate block">4.850.000.000 đ</span>
+                <span className="text-[10px] text-text-muted block mt-0.5">Tích lũy từ đầu năm</span>
+              </div>
+
+              <div className="p-3 rounded-xl border border-border-divider bg-bg-neutral/30">
+                <span className="text-[11px] text-text-muted block">Công nợ gối đầu:</span>
+                <span className="text-sm font-black font-mono text-status-error truncate block">1.250.000.000 đ</span>
+                <span className="text-[10px] text-text-muted block mt-0.5">Hạn thanh toán 45 ngày</span>
+              </div>
+            </div>
+
+            {/* Thông tin nhà máy & liên hệ */}
+            <div className="rounded-xl border border-border-divider bg-white p-3.5 space-y-2.5">
+              <h3 className="font-bold text-text-main uppercase tracking-wider text-[11px]">
+                Hồ Sơ Doanh Nghiệp &amp; Đầu Mối PO
+              </h3>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="text-text-muted block text-[11px]">Số điện thoại:</span>
+                  <span className="font-semibold text-text-main">{detailSupplier.phone}</span>
+                </div>
+                <div>
+                  <span className="text-text-muted block text-[11px]">Email đặt hàng:</span>
+                  <span className="font-semibold text-text-main">{detailSupplier.email}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-text-muted block text-[11px]">Danh mục gạch cung ứng:</span>
+                  <span className="font-semibold text-text-main">{detailSupplier.categories}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tiêu chuẩn KCS & Lịch sử đổi trả */}
+            <div className="rounded-xl border border-border-divider bg-white p-3.5 space-y-2">
+              <h3 className="font-bold text-text-main uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                <HistoryOutlined className="text-brand" /> Cam Kết Chất Lượng &amp; Bảo Hành
+              </h3>
+              <div className="text-[11px] text-text-secondary space-y-1">
+                <div>&bull; Tiêu chuẩn phân loại: Gạch loại 1 (A1), sai lệch kích thước &le; 0.5mm.</div>
+                <div>&bull; Đồng nhất Tone màu và Calibre kích thước theo từng lô pallet đóng màng co.</div>
+                <div>&bull; Quy định đổi trả: Bồi thường hoặc trừ công nợ 100% đối với gạch vỡ nứt do vận chuyển nhà máy.</div>
+                <div>&bull; Phạt bổ sung 5% giá trị lô nếu tỉ lệ lỗi kiểm định nghiệm thu vượt quá 2.0%.</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Drawer>
 
       {/* Modal toggle partnership (UC-22) */}
       <Dialog
@@ -424,75 +680,6 @@ export const SuppliersListPage: React.FC = () => {
                 placeholder="VD: Tỉ lệ nứt vỡ vượt quy định; hoặc đã cải thiện kiểm định chất lượng..."
                 rows={3}
               />
-            </div>
-          </div>
-        )}
-      </Dialog>
-
-      {/* Detail Modal */}
-      <Dialog
-        open={detailModalOpen}
-        onClose={() => setDetailModalOpen(false)}
-        title="Thông tin nhà cung cấp"
-        width={520}
-        footer={
-          <div className="flex justify-end pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setDetailModalOpen(false)}>
-              Đóng
-            </Button>
-          </div>
-        }
-      >
-        {detailSupplier && (
-          <div className="space-y-3 py-2 text-xs divide-y divide-border-divider/60">
-            <div className="pb-2">
-              <span className="text-text-muted block">Mã &amp; Tên NCC:</span>
-              <p className="font-bold text-text-main text-base">
-                <span className="font-mono text-brand mr-2">{detailSupplier.code}</span>
-                {detailSupplier.name}
-              </p>
-              <span className="text-text-secondary mt-0.5 block">{detailSupplier.categories}</span>
-            </div>
-
-            <div className="py-2 grid grid-cols-2 gap-2">
-              <div>
-                <span className="text-text-muted block">Điện thoại liên hệ:</span>
-                <span className="font-semibold text-text-main">{detailSupplier.phone}</span>
-              </div>
-              <div>
-                <span className="text-text-muted block">Email đặt hàng:</span>
-                <span className="font-semibold text-text-main">{detailSupplier.email}</span>
-              </div>
-            </div>
-
-            <div className="py-2">
-              <span className="text-text-muted block">Danh mục vật tư cung cấp:</span>
-              <span className="font-semibold text-text-main">{detailSupplier.categories}</span>
-            </div>
-
-            <div className="py-2 grid grid-cols-2 gap-2">
-              <div className="p-2.5 rounded bg-bg-neutral-pill border border-border-divider">
-                <span className="text-[11px] text-text-muted block">Tỉ lệ lỗi hàng 90 ngày:</span>
-                <span className="font-bold text-status-error text-sm">{detailSupplier.defectRate90d}%</span>
-              </div>
-              <div className="p-2.5 rounded bg-bg-neutral-pill border border-border-divider">
-                <span className="text-[11px] text-text-muted block">Trạng thái hợp tác:</span>
-                <span className="font-bold text-brand text-sm">
-                  {detailSupplier.status === 'active' ? 'Đang hợp tác' : 'Tạm ngừng'}
-                </span>
-              </div>
-            </div>
-
-            {/* Lịch sử giao dịch tóm lược */}
-            <div className="pt-2 space-y-1">
-              <span className="font-semibold text-text-main flex items-center gap-1">
-                <HistoryOutlined /> Lịch sử hợp tác &amp; đơn đặt hàng (PO):
-              </span>
-              <div className="text-[11px] text-text-secondary space-y-0.5">
-                <div>&bull; Đã thực hiện <strong>12 đơn PO</strong> hoàn tất trong năm 2026.</div>
-                <div>&bull; Doanh số mua hàng tích lũy: <strong>4.850.000.000 đ</strong>.</div>
-                <div>&bull; Công nợ hiện hành cần đối soát: <strong>1.250.000.000 đ</strong>.</div>
-              </div>
             </div>
           </div>
         )}
