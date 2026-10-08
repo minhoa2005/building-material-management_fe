@@ -2,9 +2,20 @@ import React, { useState, useMemo } from 'react';
 import {
   ExclamationCircleOutlined,
   HistoryOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog, Input, Table, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { SupplierPartner } from '../ownerTypes';
@@ -12,18 +23,62 @@ import type { SupplierPartner } from '../ownerTypes';
 export const SuppliersListPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<SupplierPartner[]>(() => ownerStore.getSuppliers());
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [highDefectOnly, setHighDefectOnly] = useState(false);
 
-  // Modal toggle partnership
+  // Modal states
   const [toggleModalOpen, setToggleModalOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<SupplierPartner | null>(null);
   const [reason, setReason] = useState('');
 
-  // Modal view detail
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailSupplier, setDetailSupplier] = useState<SupplierPartner | null>(null);
 
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState('all');
+  const [draftHighDefectOnly, setDraftHighDefectOnly] = useState(false);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (statusFilter !== 'all') count++;
+    if (highDefectOnly) count++;
+    return count;
+  }, [statusFilter, highDefectOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftStatus(statusFilter);
+    setDraftHighDefectOnly(highDefectOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setStatusFilter(draftStatus);
+    setHighDefectOnly(draftHighDefectOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setHighDefectOnly(false);
+    setDraftStatus('all');
+    setDraftHighDefectOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setStatusFilter('all');
+    setHighDefectOnly(false);
+    setDraftStatus('all');
+    setDraftHighDefectOnly(false);
+  };
+
   const filtered = useMemo(() => {
     return suppliers.filter((s) => {
+      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+      if (highDefectOnly && s.defectRate90d <= 2.0) return false;
       const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -32,7 +87,7 @@ export const SuppliersListPage: React.FC = () => {
         s.categories.toLowerCase().includes(q)
       );
     });
-  }, [suppliers, searchQuery]);
+  }, [suppliers, statusFilter, highDefectOnly, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -168,7 +223,7 @@ export const SuppliersListPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -221,17 +276,109 @@ export const SuppliersListPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Filter Card */}
       <Card className="border-border-divider">
-        <div className="max-w-md">
-          <Input
-            placeholder="Tìm theo tên NCC, mã NCC, nhóm hàng..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            prefix={<SearchOutlined className="text-text-muted" />}
-            allowClear
-          />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {suppliers.length} nhà cung cấp
+              </span>
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                >
+                  Xoá tất cả bộ lọc
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="w-full sm:w-[380px]">
+                <SearchFilterInput
+                  placeholder="Tìm theo tên NCC, mã NCC, nhóm hàng..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  onOpenFilter={handleOpenAdvancedSearch}
+                  hasActiveFilter={activeAdvancedCount > 0}
+                  width="100%"
+                />
+              </div>
+            </div>
+          </div>
+
+          {activeAdvancedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
+              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+              {statusFilter !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setStatusFilter('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Trạng thái: {statusFilter === 'active' ? 'Đang hợp tác' : 'Tạm dừng'}
+                </Tag>
+              )}
+              {highDefectOnly && (
+                <Tag
+                  closable
+                  onClose={() => setHighDefectOnly(false)}
+                  className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+                >
+                  Tỷ lệ lỗi &gt; 2.0%
+                </Tag>
+              )}
+            </div>
+          )}
         </div>
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Nhà cung cấp"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Tình trạng hợp tác
+            </label>
+            <Select
+              value={draftStatus}
+              onChange={(v) => setDraftStatus(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'active', label: 'Đang hợp tác tích cực' },
+                { value: 'suspended', label: 'Tạm dừng hợp tác' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Tiêu chuẩn chất lượng
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftHighDefectOnly}
+                onChange={(e) => setDraftHighDefectOnly(e.target.checked)}
+              >
+                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                  <ExclamationCircleOutlined /> Chỉ hiện đối tác có tỷ lệ lỗi vượt mức (&gt; 2.0%)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
 
       <Card className="border-border-divider p-0 overflow-hidden">
         <Table<SupplierPartner>

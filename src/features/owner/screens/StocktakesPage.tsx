@@ -5,7 +5,20 @@ import {
   LockOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog, Input, Select, Switch, Table, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Switch,
+  Table,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { StocktakeAudit } from '../ownerTypes';
@@ -31,6 +44,76 @@ export const StocktakesPage: React.FC = () => {
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [simulatedCountInput, setSimulatedCountInput] = useState<number>(48);
   const [revealed, setRevealed] = useState(false);
+
+  // Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedWarehouse, setSelectedWarehouse] = useState('all');
+  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [blindOnly, setBlindOnly] = useState(false);
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftWarehouse, setDraftWarehouse] = useState('all');
+  const [draftStatus, setDraftStatus] = useState('all');
+  const [draftBlindOnly, setDraftBlindOnly] = useState(false);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedWarehouse !== 'all') count++;
+    if (selectedStatus !== 'all') count++;
+    if (blindOnly) count++;
+    return count;
+  }, [selectedWarehouse, selectedStatus, blindOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftWarehouse(selectedWarehouse);
+    setDraftStatus(selectedStatus);
+    setDraftBlindOnly(blindOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedWarehouse(draftWarehouse);
+    setSelectedStatus(draftStatus);
+    setBlindOnly(draftBlindOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedWarehouse('all');
+    setSelectedStatus('all');
+    setBlindOnly(false);
+    setDraftWarehouse('all');
+    setDraftStatus('all');
+    setDraftBlindOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setSelectedWarehouse('all');
+    setSelectedStatus('all');
+    setBlindOnly(false);
+    setDraftWarehouse('all');
+    setDraftStatus('all');
+    setDraftBlindOnly(false);
+  };
+
+  const filteredAudits = useMemo(() => {
+    return audits.filter((a) => {
+      if (selectedWarehouse !== 'all' && a.warehouseName !== selectedWarehouse) return false;
+      if (selectedStatus !== 'all' && a.status !== selectedStatus) return false;
+      if (blindOnly && !a.blindCount) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const matchTitle = a.title.toLowerCase().includes(q);
+        const matchWh = a.warehouseName.toLowerCase().includes(q);
+        if (!matchTitle && !matchWh) return false;
+      }
+      return true;
+    });
+  }, [audits, selectedWarehouse, selectedStatus, blindOnly, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -189,7 +272,7 @@ export const StocktakesPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -262,10 +345,139 @@ export const StocktakesPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Filter Card */}
+      <Card className="border-border-divider">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tìm thấy <strong className="text-brand font-bold">{filteredAudits.length}</strong> / {audits.length} đợt kiểm kê
+              </span>
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                >
+                  Xoá tất cả bộ lọc
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="w-full sm:w-[380px]">
+                <SearchFilterInput
+                  placeholder="Tìm theo tên đợt, kho kiểm kê..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  onOpenFilter={handleOpenAdvancedSearch}
+                  hasActiveFilter={activeAdvancedCount > 0}
+                  width="100%"
+                />
+              </div>
+            </div>
+          </div>
+
+          {activeAdvancedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
+              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+              {selectedWarehouse !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedWarehouse('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Kho: {selectedWarehouse}
+                </Tag>
+              )}
+              {selectedStatus !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedStatus('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Trạng thái: {selectedStatus === 'in_progress' ? 'Đang đếm' : selectedStatus === 'completed' ? 'Hoàn tất' : 'Dự kiến'}
+                </Tag>
+              )}
+              {blindOnly && (
+                <Tag
+                  closable
+                  onClose={() => setBlindOnly(false)}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Chính sách đếm mù
+                </Tag>
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Đợt kiểm kê"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kho kiểm kê
+            </label>
+            <Select
+              value={draftWarehouse}
+              onChange={(v) => setDraftWarehouse(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả kho' },
+                ...warehouses.map((w) => ({ value: w.name, label: w.name })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Trạng thái đợt kiểm kê
+            </label>
+            <Select
+              value={draftStatus}
+              onChange={(v) => setDraftStatus(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'in_progress', label: 'Đang tiến hành đếm' },
+                { value: 'completed', label: 'Đã hoàn tất kiểm kê' },
+                { value: 'scheduled', label: 'Lên lịch dự kiến' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Chính sách kiểm kê
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftBlindOnly}
+                onChange={(e) => setDraftBlindOnly(e.target.checked)}
+              >
+                <span className="text-xs font-medium text-text-main flex items-center gap-1.5">
+                  <EyeInvisibleOutlined /> Chỉ hiện đợt áp dụng đếm mù (ẩn sổ sách)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
+
       <Card className="border-border-divider p-0 overflow-hidden">
         <Table<StocktakeAudit>
           columns={columns}
-          dataSource={audits}
+          dataSource={filteredAudits}
           rowKey="id"
           pagination={false}
         />

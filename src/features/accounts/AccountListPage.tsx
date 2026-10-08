@@ -10,13 +10,24 @@ import {
   LockOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
-  SearchOutlined,
   ShoppingOutlined,
   UnlockOutlined,
 } from '@ant-design/icons';
 
 import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Dialog, Input, Select, message , Table, type ColumnsType } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tag,
+  message,
+  type ColumnsType,
+} from '@shared/ui';
 import {
   addAccountActivityLog,
   getStoredAccounts,
@@ -55,6 +66,56 @@ export const AccountListPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftRoleFilter, setDraftRoleFilter] = useState<string>('all');
+  const [draftStatusFilter, setDraftStatusFilter] = useState<string>('all');
+  const [draftDateFrom, setDraftDateFrom] = useState<string>('');
+  const [draftDateTo, setDraftDateTo] = useState<string>('');
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (roleFilter !== 'all') count++;
+    if (statusFilter !== 'all') count++;
+    if (dateFrom || dateTo) count++;
+    return count;
+  }, [roleFilter, statusFilter, dateFrom, dateTo]);
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftRoleFilter(roleFilter);
+    setDraftStatusFilter(statusFilter);
+    setDraftDateFrom(dateFrom);
+    setDraftDateTo(dateTo);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setRoleFilter(draftRoleFilter);
+    setStatusFilter(draftStatusFilter);
+    setDateFrom(draftDateFrom);
+    setDateTo(draftDateTo);
+    setCurrentPage(1);
+    setAdvancedSearchOpen(false);
+  };
+
+  const handleClearAdvancedFilters = () => {
+    setRoleFilter('all');
+    setStatusFilter('all');
+    setDateFrom('');
+    setDateTo('');
+    setDraftRoleFilter('all');
+    setDraftStatusFilter('all');
+    setDraftDateFrom('');
+    setDraftDateTo('');
+    setCurrentPage(1);
+  };
+
+  const handleResetAllFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    handleClearAdvancedFilters();
+  };
 
   // Sorting: code | createdAt, dir: asc | desc (default: createdAt desc)
   const [sortField, setSortField] = useState<'id' | 'createdAt'>('createdAt');
@@ -409,96 +470,88 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
         }
       />
 
-      {/* FILTER & SEARCH BAR */}
-      <Card className="p-4 border border-border-divider bg-white">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-          {/* Ô tìm kiếm debounce 300ms (Mã NV, Họ tên, Email, SĐT) */}
-          <div className="md:col-span-4">
-            <Input
-              prefix={<SearchOutlined className="text-text-muted" />}
-              placeholder="Tìm theo mã NV, họ tên, email, SĐT..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="!h-9"
-            />
-          </div>
-
-          {/* Lọc vai trò */}
-          <div className="md:col-span-2">
-            <Select
-              value={roleFilter}
-              onChange={(v) => {
-                setRoleFilter(v);
-                setCurrentPage(1);
-              }}
-              className="w-full !h-9"
-              options={[
-                { value: 'all', label: 'Tất cả vai trò' },
-                { value: 'admin', label: 'Admin' },
-                { value: 'owner', label: 'Store Owner' },
-                { value: 'accountant', label: 'Accountant' },
-                { value: 'warehouse', label: 'Inventory Staff' },
-                { value: 'sales', label: 'Sales Staff' },
-              ]}
-            />
-          </div>
-
-          {/* Lọc trạng thái */}
-          <div className="md:col-span-2">
-            <Select
-              value={statusFilter}
-              onChange={(v) => {
-                setStatusFilter(v);
-                setCurrentPage(1);
-              }}
-              className="w-full !h-9"
-              options={[
-                { value: 'all', label: 'Tất cả trạng thái' },
-                { value: 'active', label: 'Đang hoạt động' },
-                { value: 'inactive', label: 'Đã khoá' },
-              ]}
-            />
-          </div>
-
-          {/* Lọc khoảng ngày tạo */}
-          <div className="md:col-span-3 flex items-center gap-1.5">
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="!h-9 !w-full !text-xs"
-              title="Từ ngày"
-            />
-            <span className="text-xs text-text-muted">-</span>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="!h-9 !w-full !text-xs"
-              title="Đến ngày"
-            />
-          </div>
-
-          {/* Xoá bộ lọc nếu đang active */}
-          <div className="md:col-span-1 flex justify-end">
-            {(searchInput || roleFilter !== 'all' || statusFilter !== 'all' || dateFrom || dateTo) && (
+      {/* FILTER & SEARCH TOOLBAR */}
+      <Card className="border-border-divider p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-text-muted">
+              Tìm thấy <strong className="text-brand">{filteredAccounts.length}</strong> / {accounts.length} tài khoản
+            </span>
+            {(searchInput || activeAdvancedCount > 0) && (
               <Button
-                variant="outline"
-                onClick={handleResetFilters}
-                className="text-xs px-2 !h-9"
-                title="Xoá tất cả bộ lọc"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetAllFilters}
+                className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
               >
-                Xoá lọc
+                Xoá tất cả bộ lọc
               </Button>
             )}
           </div>
+
+          <div className="w-full sm:w-[380px]">
+            <SearchFilterInput
+              placeholder="Tìm theo mã NV, họ tên, email, SĐT..."
+              value={searchInput}
+              onChange={(val) => setSearchInput(val)}
+              onOpenFilter={handleOpenAdvancedSearch}
+              hasActiveFilter={activeAdvancedCount > 0}
+              width="100%"
+            />
+          </div>
         </div>
+
+        {/* Active Filter Tags */}
+        {activeAdvancedCount > 0 && (
+          <div className="mt-3 pt-3 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+            {roleFilter !== 'all' && (
+              <Tag
+                color="blue"
+                closable
+                onClose={() => {
+                  setRoleFilter('all');
+                  setCurrentPage(1);
+                }}
+              >
+                Vai trò: {ROLE_META[roleFilter as StaffRole]?.label || roleFilter}
+              </Tag>
+            )}
+            {statusFilter !== 'all' && (
+              <Tag
+                color={statusFilter === 'active' ? 'green' : 'red'}
+                closable
+                onClose={() => {
+                  setStatusFilter('all');
+                  setCurrentPage(1);
+                }}
+              >
+                Trạng thái: {statusFilter === 'active' ? 'Đang hoạt động' : 'Đã khoá'}
+              </Tag>
+            )}
+            {(dateFrom || dateTo) && (
+              <Tag
+                color="purple"
+                closable
+                onClose={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                  setCurrentPage(1);
+                }}
+              >
+                Ngày tạo: {dateFrom || '...'} ~ {dateTo || '...'}
+              </Tag>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleClearAdvancedFilters}
+              className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+            >
+              Đặt lại
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* TABLE */}
@@ -671,6 +724,82 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
           </div>
         </div>
       </Dialog>
+      {/* ADVANCED SEARCH DRAWER */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        title="Tìm Kiếm Nâng Cao - Tài Khoản"
+        onApply={handleApplyAdvancedSearch}
+        onReset={() => {
+          setDraftRoleFilter('all');
+          setDraftStatusFilter('all');
+          setDraftDateFrom('');
+          setDraftDateTo('');
+        }}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Phân Quyền / Vai Trò:
+            </label>
+            <Select
+              value={draftRoleFilter}
+              onChange={(val) => setDraftRoleFilter(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả vai trò' },
+                { value: 'admin', label: 'Admin' },
+                { value: 'owner', label: 'Store Owner' },
+                { value: 'accountant', label: 'Accountant' },
+                { value: 'warehouse', label: 'Inventory Staff' },
+                { value: 'sales', label: 'Sales Staff' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Trạng Thái Tài Khoản:
+            </label>
+            <Select
+              value={draftStatusFilter}
+              onChange={(val) => setDraftStatusFilter(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'active', label: 'Đang hoạt động' },
+                { value: 'inactive', label: 'Đã khoá' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Khoảng Ngày Tạo Tài Khoản:
+            </label>
+            <div className="space-y-2">
+              <div>
+                <span className="text-[11px] text-text-muted block mb-0.5">Từ ngày:</span>
+                <Input
+                  type="date"
+                  value={draftDateFrom}
+                  onChange={(e) => setDraftDateFrom(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <span className="text-[11px] text-text-muted block mb-0.5">Đến ngày:</span>
+                <Input
+                  type="date"
+                  value={draftDateTo}
+                  onChange={(e) => setDraftDateTo(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };

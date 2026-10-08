@@ -2,11 +2,23 @@ import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ExclamationCircleOutlined,
-  SearchOutlined,
   SwapOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog, Input, Select, Table, Tabs, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tabs,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { StockTransfer } from '../ownerTypes';
@@ -18,6 +30,67 @@ export const TransfersListPage: React.FC = () => {
     return searchParams.get('tab') === 'discrepancy' ? 'discrepancy_pending' : 'discrepancy_pending';
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFromWh, setSelectedFromWh] = useState('all');
+  const [selectedToWh, setSelectedToWh] = useState('all');
+  const [discrepancyOnly, setDiscrepancyOnly] = useState(false);
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftFromWh, setDraftFromWh] = useState('all');
+  const [draftToWh, setDraftToWh] = useState('all');
+  const [draftDiscrepancyOnly, setDraftDiscrepancyOnly] = useState(false);
+
+  const warehouseOptions = useMemo(() => {
+    const set = new Set<string>();
+    transfers.forEach((t) => {
+      set.add(t.fromWarehouse);
+      set.add(t.toWarehouse);
+    });
+    return Array.from(set);
+  }, [transfers]);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedFromWh !== 'all') count++;
+    if (selectedToWh !== 'all') count++;
+    if (discrepancyOnly) count++;
+    return count;
+  }, [selectedFromWh, selectedToWh, discrepancyOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftFromWh(selectedFromWh);
+    setDraftToWh(selectedToWh);
+    setDraftDiscrepancyOnly(discrepancyOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedFromWh(draftFromWh);
+    setSelectedToWh(draftToWh);
+    setDiscrepancyOnly(draftDiscrepancyOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedFromWh('all');
+    setSelectedToWh('all');
+    setDiscrepancyOnly(false);
+    setDraftFromWh('all');
+    setDraftToWh('all');
+    setDraftDiscrepancyOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setSelectedFromWh('all');
+    setSelectedToWh('all');
+    setDiscrepancyOnly(false);
+    setDraftFromWh('all');
+    setDraftToWh('all');
+    setDraftDiscrepancyOnly(false);
+  };
 
   // Modal approve discrepancy UC-69
   const [approveModalOpen, setApproveModalOpen] = useState(false);
@@ -32,6 +105,9 @@ export const TransfersListPage: React.FC = () => {
   const filtered = useMemo(() => {
     return transfers.filter((t) => {
       if (activeTab !== 'all' && t.status !== activeTab) return false;
+      if (selectedFromWh !== 'all' && t.fromWarehouse !== selectedFromWh) return false;
+      if (selectedToWh !== 'all' && t.toWarehouse !== selectedToWh) return false;
+      if (discrepancyOnly && (!t.discrepancy || t.discrepancy.diffValue <= 0)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = t.code.toLowerCase().includes(q);
@@ -41,7 +117,7 @@ export const TransfersListPage: React.FC = () => {
       }
       return true;
     });
-  }, [transfers, activeTab, searchQuery]);
+  }, [transfers, activeTab, selectedFromWh, selectedToWh, discrepancyOnly, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -209,7 +285,7 @@ export const TransfersListPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -258,17 +334,69 @@ export const TransfersListPage: React.FC = () => {
       </div>
 
       <Card className="border-border-divider p-0 overflow-hidden">
-        <div className="p-3 border-b border-border-divider flex items-center justify-between">
-          <div className="max-w-xs w-full">
-            <Input
-              placeholder="Tìm mã phiếu hoặc tên kho..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {transfers.length} chuyến chuyển kho
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[360px]">
+              <SearchFilterInput
+                placeholder="Tìm mã phiếu hoặc tên kho..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
+            </div>
           </div>
         </div>
+
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {selectedFromWh !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedFromWh('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho xuất: {selectedFromWh}
+              </Tag>
+            )}
+            {selectedToWh !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedToWh('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho nhập: {selectedToWh}
+              </Tag>
+            )}
+            {discrepancyOnly && (
+              <Tag
+                closable
+                onClose={() => setDiscrepancyOnly(false)}
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Có chênh lệch phát sinh
+              </Tag>
+            )}
+          </div>
+        )}
 
         <div className="px-4 pt-2 border-b border-border-divider">
           <Tabs
@@ -290,6 +418,64 @@ export const TransfersListPage: React.FC = () => {
           pagination={false}
         />
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Chuyển kho"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kho xuất hàng
+            </label>
+            <Select
+              value={draftFromWh}
+              onChange={(v) => setDraftFromWh(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả kho xuất' },
+                ...warehouseOptions.map((w) => ({ value: w, label: w })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kho đích nhận hàng
+            </label>
+            <Select
+              value={draftToWh}
+              onChange={(v) => setDraftToWh(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả kho đích' },
+                ...warehouseOptions.map((w) => ({ value: w, label: w })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Cảnh báo chuyến hàng
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftDiscrepancyOnly}
+                onChange={(e) => setDraftDiscrepancyOnly(e.target.checked)}
+              >
+                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                  <ExclamationCircleOutlined /> Chỉ hiện chuyến có chênh lệch tồn ({stats.pendingCount} chuyến)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
 
       {/* Modal Duyệt Xử Lý */}
       <Dialog

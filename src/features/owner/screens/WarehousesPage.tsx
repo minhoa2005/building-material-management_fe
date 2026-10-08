@@ -5,7 +5,19 @@ import {
   PlusOutlined,
   TableOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog, Input, Select, Switch, Table, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Switch,
+  Table,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { Warehouse, WarehouseLocation } from '../ownerTypes';
@@ -36,13 +48,74 @@ export const WarehousesPage: React.FC = () => {
   const [allowMixProducts, setAllowMixProducts] = useState(true);
   const [allowMixLots, setAllowMixLots] = useState(false);
 
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'pallet_rack' | 'floor_bulk' | 'shelf'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [fillFilter, setFillFilter] = useState<'all' | 'full' | 'available' | 'empty'>('all');
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftTypeFilter, setDraftTypeFilter] = useState<'all' | 'pallet_rack' | 'floor_bulk' | 'shelf'>('all');
+  const [draftStatusFilter, setDraftStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [draftFillFilter, setDraftFillFilter] = useState<'all' | 'full' | 'available' | 'empty'>('all');
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (typeFilter !== 'all') count++;
+    if (statusFilter !== 'all') count++;
+    if (fillFilter !== 'all') count++;
+    return count;
+  }, [typeFilter, statusFilter, fillFilter]);
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftTypeFilter(typeFilter);
+    setDraftStatusFilter(statusFilter);
+    setDraftFillFilter(fillFilter);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setTypeFilter(draftTypeFilter);
+    setStatusFilter(draftStatusFilter);
+    setFillFilter(draftFillFilter);
+    setAdvancedSearchOpen(false);
+  };
+
+  const handleClearAdvancedFilters = () => {
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setFillFilter('all');
+    setDraftTypeFilter('all');
+    setDraftStatusFilter('all');
+    setDraftFillFilter('all');
+  };
+
+  const handleResetAllFilters = () => {
+    setSearchQuery('');
+    handleClearAdvancedFilters();
+  };
+
   const filteredLocations = useMemo(() => {
     return locations.filter((loc) => {
       if (selectedWarehouseId !== 'all' && loc.warehouseId !== selectedWarehouseId) return false;
       if (selectedZone !== 'all' && loc.zone !== selectedZone) return false;
+      if (typeFilter !== 'all' && loc.type !== typeFilter) return false;
+      if (statusFilter !== 'all' && loc.status !== statusFilter) return false;
+      if (fillFilter === 'full' && loc.fillPercent < 85) return false;
+      if (fillFilter === 'empty' && loc.currentBoxes > 0) return false;
+      if (fillFilter === 'available' && (loc.fillPercent >= 85 || loc.currentBoxes === 0)) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const matchCode = loc.code.toLowerCase().includes(q);
+        const matchZone = loc.zone.toLowerCase().includes(q);
+        const matchWh = loc.warehouseName.toLowerCase().includes(q);
+        if (!matchCode && !matchZone && !matchWh) return false;
+      }
       return true;
     });
-  }, [locations, selectedWarehouseId, selectedZone]);
+  }, [locations, selectedWarehouseId, selectedZone, typeFilter, statusFilter, fillFilter, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -384,7 +457,80 @@ export const WarehousesPage: React.FC = () => {
         </div>
 
         {/* Cột phải: Bảng hoặc Sơ đồ Grid */}
-        <div className="lg:col-span-9">
+        <div className="lg:col-span-9 space-y-3">
+          {/* SEARCH & FILTER TOOLBAR */}
+          <Card className="border-border-divider p-3.5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-text-muted">
+                  Hiển thị <strong className="text-brand">{filteredLocations.length}</strong> / {locations.length} vị trí
+                </span>
+                {(searchQuery || activeAdvancedCount > 0) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetAllFilters}
+                    className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
+                  >
+                    Xoá tất cả bộ lọc
+                  </Button>
+                )}
+              </div>
+
+              <div className="w-full sm:w-[360px]">
+                <SearchFilterInput
+                  placeholder="Tìm theo mã vị trí (K1-...), khu, kho..."
+                  value={searchQuery}
+                  onChange={(val) => setSearchQuery(val)}
+                  onOpenFilter={handleOpenAdvancedSearch}
+                  hasActiveFilter={activeAdvancedCount > 0}
+                  width="100%"
+                />
+              </div>
+            </div>
+
+            {/* Active Filter Tags */}
+            {activeAdvancedCount > 0 && (
+              <div className="mt-2.5 pt-2.5 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+                {typeFilter !== 'all' && (
+                  <Tag
+                    color="blue"
+                    closable
+                    onClose={() => setTypeFilter('all')}
+                  >
+                    Loại: {typeFilter === 'pallet_rack' ? 'Kệ Selective (Pallet)' : typeFilter === 'floor_bulk' ? 'Sàn Bulk (Xếp sàn)' : 'Kệ tay vươn / Nhẹ'}
+                  </Tag>
+                )}
+                {statusFilter !== 'all' && (
+                  <Tag
+                    color={statusFilter === 'active' ? 'green' : 'red'}
+                    closable
+                    onClose={() => setStatusFilter('all')}
+                  >
+                    Trạng thái: {statusFilter === 'active' ? 'Sử dụng' : 'Khóa'}
+                  </Tag>
+                )}
+                {fillFilter !== 'all' && (
+                  <Tag
+                    color="purple"
+                    closable
+                    onClose={() => setFillFilter('all')}
+                  >
+                    Lấp đầy: {fillFilter === 'full' ? 'Gần đầy (≥85%)' : fillFilter === 'empty' ? 'Còn trống hoàn toàn' : 'Đang chứa một phần'}
+                  </Tag>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleClearAdvancedFilters}
+                  className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+                >
+                  Đặt lại
+                </Button>
+              </div>
+            )}
+          </Card>
           {viewMode === 'table' ? (
             <Card className="border-border-divider p-0 overflow-hidden">
               <Table<WarehouseLocation>
@@ -532,6 +678,71 @@ export const WarehousesPage: React.FC = () => {
           </div>
         </div>
       </Dialog>
+
+      {/* ADVANCED SEARCH DRAWER */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        title="Tìm Kiếm Nâng Cao - Vị Trí Kệ Kho"
+        onApply={handleApplyAdvancedSearch}
+        onReset={() => {
+          setDraftTypeFilter('all');
+          setDraftStatusFilter('all');
+          setDraftFillFilter('all');
+        }}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Loại Vị Trí Lưu Trữ:
+            </label>
+            <Select
+              value={draftTypeFilter}
+              onChange={(val) => setDraftTypeFilter(val as 'all' | 'pallet_rack' | 'floor_bulk' | 'shelf')}
+              options={[
+                { value: 'all', label: 'Tất cả loại kệ / sàn' },
+                { value: 'pallet_rack', label: 'Kệ Selective tải nặng (Pallet)' },
+                { value: 'floor_bulk', label: 'Sàn Bulk (Xếp chồng bệt)' },
+                { value: 'shelf', label: 'Kệ tay vươn / Kệ nhẹ' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Trạng Thái Vị Trí:
+            </label>
+            <Select
+              value={draftStatusFilter}
+              onChange={(val) => setDraftStatusFilter(val as 'all' | 'active' | 'inactive')}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'active', label: 'Đang khả dụng (Sử dụng)' },
+                { value: 'inactive', label: 'Đang bảo trì / Khóa' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Mức Độ Lấp Đầy Vị Trí:
+            </label>
+            <Select
+              value={draftFillFilter}
+              onChange={(val) => setDraftFillFilter(val as 'all' | 'full' | 'available' | 'empty')}
+              options={[
+                { value: 'all', label: 'Tất cả mức lấp đầy' },
+                { value: 'empty', label: 'Vị trí còn trống hoàn toàn (0%)' },
+                { value: 'available', label: 'Đang chứa một phần (1% - 84%)' },
+                { value: 'full', label: 'Vị trí gần đầy hoặc đầy (≥85%)' },
+              ]}
+              className="w-full"
+            />
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };

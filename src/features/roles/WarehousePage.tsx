@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   AlertOutlined,
   AppstoreOutlined,
@@ -7,14 +7,14 @@ import {
   EyeOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
 import {
+  AdvancedSearchDrawer,
   Alert,
   Button,
   Card,
   Dialog,
-  Input,
+  SearchFilterInput,
   Select,
   Tag,
   message, Table, type ColumnsType } from '@shared/ui';
@@ -39,6 +39,42 @@ export const WarehousePage: React.FC = () => {
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftBrandFilter, setDraftBrandFilter] = useState('all');
+  const [draftStatusFilter, setDraftStatusFilter] = useState('all');
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (brandFilter !== 'all') count++;
+    if (statusFilter !== 'all') count++;
+    return count;
+  }, [brandFilter, statusFilter]);
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftBrandFilter(brandFilter);
+    setDraftStatusFilter(statusFilter);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setBrandFilter(draftBrandFilter);
+    setStatusFilter(draftStatusFilter);
+    setAdvancedSearchOpen(false);
+  };
+
+  const handleClearAdvancedFilters = () => {
+    setBrandFilter('all');
+    setStatusFilter('all');
+    setDraftBrandFilter('all');
+    setDraftStatusFilter('all');
+  };
+
+  const handleResetAllFilters = () => {
+    setSearchQuery('');
+    handleClearAdvancedFilters();
+  };
 
   // Modals
   const [isCreateBatchModalOpen, setIsCreateBatchModalOpen] = useState(false);
@@ -345,46 +381,73 @@ export const WarehousePage: React.FC = () => {
 
       {/* Main Table Card */}
       <div className="rounded-xl border border-border-divider bg-bg-card shadow-2xs">
-        <div className="p-4 border-b border-border-divider flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              prefix={<SearchOutlined className="text-text-muted" />}
-              placeholder="Tìm theo SKU, tên gạch, số lô, mã màu, vị trí kệ..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-80"
-              allowClear
-            />
+        <div className="p-4 border-b border-border-divider">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-text-muted">
+                Hiển thị <strong className="text-brand">{filteredProducts.length}</strong> / {products.length} mẻ lô gạch
+              </span>
+              {(searchQuery || activeAdvancedCount > 0) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetAllFilters}
+                  className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
+                >
+                  Xoá tất cả bộ lọc
+                </Button>
+              )}
+            </div>
 
-            <Select
-              value={brandFilter}
-              onChange={(val) => setBrandFilter(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả Nhãn Hàng' },
-                { value: 'Prime', label: 'Prime Group' },
-                { value: 'Viglacera', label: 'Viglacera' },
-                { value: 'Taicera', label: 'Taicera' },
-                { value: 'Đồng Tâm', label: 'Đồng Tâm' },
-              ]}
-              className="w-44"
-            />
-
-            <Select
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả Trạng Thái' },
-                { value: 'available', label: 'Còn Hàng' },
-                { value: 'low_stock', label: 'Sắp Hết Hàng' },
-                { value: 'out_of_stock', label: 'Hết Hàng' },
-              ]}
-              className="w-40"
-            />
+            <div className="w-full sm:w-[380px]">
+              <SearchFilterInput
+                placeholder="Tìm theo SKU, tên gạch, số lô, mã màu..."
+                value={searchQuery}
+                onChange={(val) => setSearchQuery(val)}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
+            </div>
           </div>
 
-          <div className="text-xs text-text-secondary">
-            Hiển thị <strong>{filteredProducts.length}</strong> / {products.length} mẻ lô gạch
-          </div>
+          {/* Active Filter Tags */}
+          {activeAdvancedCount > 0 && (
+            <div className="mt-3 pt-3 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+              {brandFilter !== 'all' && (
+                <Tag
+                  color="blue"
+                  closable
+                  onClose={() => setBrandFilter('all')}
+                >
+                  Nhãn hàng: {brandFilter}
+                </Tag>
+              )}
+              {statusFilter !== 'all' && (
+                <Tag
+                  color={statusFilter === 'available' ? 'green' : statusFilter === 'low_stock' ? 'orange' : 'red'}
+                  closable
+                  onClose={() => setStatusFilter('all')}
+                >
+                  Trạng thái:{' '}
+                  {statusFilter === 'available'
+                    ? 'Còn hàng'
+                    : statusFilter === 'low_stock'
+                    ? 'Sắp hết hàng'
+                    : 'Hết hàng'}
+                </Tag>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleClearAdvancedFilters}
+                className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+              >
+                Đặt lại
+              </Button>
+            </div>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -504,6 +567,55 @@ export const WarehousePage: React.FC = () => {
         onSuccess={handleCreateBatchSuccess}
         existingProducts={products}
       />
+
+      {/* ADVANCED SEARCH DRAWER */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        title="Tìm Kiếm Nâng Cao - Lô Gạch Kho Vận"
+        onApply={handleApplyAdvancedSearch}
+        onReset={() => {
+          setDraftBrandFilter('all');
+          setDraftStatusFilter('all');
+        }}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Nhãn Hàng / Thương Hiệu:
+            </label>
+            <Select
+              value={draftBrandFilter}
+              onChange={(val) => setDraftBrandFilter(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả Nhãn Hàng' },
+                { value: 'Prime', label: 'Prime Group' },
+                { value: 'Viglacera', label: 'Viglacera' },
+                { value: 'Taicera', label: 'Taicera' },
+                { value: 'Đồng Tâm', label: 'Đồng Tâm' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Trạng Thái Tồn Kho:
+            </label>
+            <Select
+              value={draftStatusFilter}
+              onChange={(val) => setDraftStatusFilter(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả Trạng Thái' },
+                { value: 'available', label: 'Còn Hàng' },
+                { value: 'low_stock', label: 'Sắp Hết Hàng' },
+                { value: 'out_of_stock', label: 'Hết Hàng' },
+              ]}
+              className="w-full"
+            />
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };

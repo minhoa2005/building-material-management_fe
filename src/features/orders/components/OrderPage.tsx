@@ -5,11 +5,19 @@ import {
   DollarOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SearchOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
 import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Input, Select, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Input,
+  SearchFilterInput,
+  Select,
+  Tag,
+  message,
+} from '@shared/ui';
 import { useDebounce } from '@shared/hooks';
 import { formatCurrency } from '@shared/lib';
 import {
@@ -74,12 +82,47 @@ export const OrderPage: React.FC = () => {
     refetch();
   };
 
-  const handleResetFilters = () => {
-    setSearchTerm('');
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftStatusFilter, setDraftStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [draftDateFrom, setDraftDateFrom] = useState('');
+  const [draftDateTo, setDraftDateTo] = useState('');
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (statusFilter !== 'all') count++;
+    if (dateFrom || dateTo) count++;
+    return count;
+  }, [statusFilter, dateFrom, dateTo]);
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftStatusFilter(statusFilter);
+    setDraftDateFrom(dateFrom);
+    setDraftDateTo(dateTo);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setStatusFilter(draftStatusFilter);
+    setDateFrom(draftDateFrom);
+    setDateTo(draftDateTo);
+    setCurrentPage(1);
+    setAdvancedSearchOpen(false);
+  };
+
+  const handleClearAdvancedFilters = () => {
     setStatusFilter('all');
     setDateFrom('');
     setDateTo('');
+    setDraftStatusFilter('all');
+    setDraftDateFrom('');
+    setDraftDateTo('');
     setCurrentPage(1);
+  };
+
+  const handleResetAllFilters = () => {
+    setSearchTerm('');
+    handleClearAdvancedFilters();
   };
 
   const rawOrders = useMemo(() => data?.data ?? [], [data?.data]);
@@ -118,8 +161,6 @@ export const OrderPage: React.FC = () => {
       cancelledCount,
     };
   }, [rawOrders]);
-
-  const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'all' || dateFrom || dateTo);
 
   return (
     <div className="p-6 space-y-6 w-full max-w-[1600px] mx-auto">
@@ -287,79 +328,85 @@ export const OrderPage: React.FC = () => {
           </Button>
         </div>
 
-        {/* Filter Inputs Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-          {/* Search Input */}
-          <div className="md:col-span-5">
-            <Input
-              prefix={<SearchOutlined className="text-text-muted" />}
-              placeholder="Tìm theo mã đơn (DH-...), tên khách, SĐT, loại gạch..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="!h-9"
-              allowClear
-            />
-          </div>
-
-          {/* Status Dropdown */}
-          <div className="md:col-span-3">
-            <Select
-              value={statusFilter}
-              onChange={(v) => {
-                setStatusFilter(v as OrderStatus | 'all');
-                setCurrentPage(1);
-              }}
-              className="w-full !h-9"
-              options={[
-                { value: 'all', label: 'Tất cả trạng thái' },
-                { value: 'pending', label: 'Chờ duyệt tiếp nhận' },
-                { value: 'processing', label: 'Đang vận chuyển' },
-                { value: 'completed', label: 'Đã hoàn tất đơn' },
-                { value: 'cancelled', label: 'Đã hủy đơn hàng' },
-              ]}
-            />
-          </div>
-          <div className="md:col-span-3 flex items-center gap-1.5">
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="!h-9 !w-full !text-xs shadow-2xs"
-              title="Từ ngày"
-            />
-            <span className="text-xs text-text-muted">-</span>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="!h-9 !w-full !text-xs shadow-2xs"
-              title="Đến ngày"
-            />
-          </div>
-
-          {/* Reset button */}
-          <div className="md:col-span-1 flex justify-end">
-            {hasActiveFilters && (
+        {/* Search Toolbar Row */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-text-muted">
+              Tìm thấy <strong className="text-brand">{orders.length}</strong> / {rawOrders.length} đơn hàng
+            </span>
+            {(searchTerm || activeAdvancedCount > 0) && (
               <Button
-                variant="outline"
-                onClick={handleResetFilters}
-                className="text-xs px-2.5 !h-9 w-full md:w-auto"
-                title="Xóa bộ lọc"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetAllFilters}
+                className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
               >
-                Xóa lọc
+                Xoá tất cả bộ lọc
               </Button>
             )}
           </div>
+
+          <div className="w-full sm:w-[380px]">
+            <SearchFilterInput
+              placeholder="Tìm theo mã đơn (DH-...), tên khách, SĐT..."
+              value={searchTerm}
+              onChange={(val) => {
+                setSearchTerm(val);
+                setCurrentPage(1);
+              }}
+              onOpenFilter={handleOpenAdvancedSearch}
+              hasActiveFilter={activeAdvancedCount > 0}
+              width="100%"
+            />
+          </div>
         </div>
+
+        {/* Active Filter Tags */}
+        {activeAdvancedCount > 0 && (
+          <div className="pt-2 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+            {statusFilter !== 'all' && (
+              <Tag
+                color="blue"
+                closable
+                onClose={() => {
+                  setStatusFilter('all');
+                  setCurrentPage(1);
+                }}
+              >
+                Trạng thái:{' '}
+                {statusFilter === 'pending'
+                  ? 'Chờ duyệt tiếp nhận'
+                  : statusFilter === 'processing'
+                  ? 'Đang vận chuyển'
+                  : statusFilter === 'completed'
+                  ? 'Đã hoàn tất'
+                  : 'Đã hủy'}
+              </Tag>
+            )}
+            {(dateFrom || dateTo) && (
+              <Tag
+                color="purple"
+                closable
+                onClose={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                  setCurrentPage(1);
+                }}
+              >
+                Thời gian: {dateFrom || '...'} ~ {dateTo || '...'}
+              </Tag>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleClearAdvancedFilters}
+              className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+            >
+              Đặt lại
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* 4. ORDERS DATA TABLE */}
@@ -387,6 +434,65 @@ export const OrderPage: React.FC = () => {
         onSubmit={handleCreateOrder}
         loading={isCreating}
       />
+
+      {/* ADVANCED SEARCH DRAWER */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        title="Tìm Kiếm Nâng Cao - Đơn Hàng"
+        onApply={handleApplyAdvancedSearch}
+        onReset={() => {
+          setDraftStatusFilter('all');
+          setDraftDateFrom('');
+          setDraftDateTo('');
+        }}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Trạng Thái Đơn Hàng:
+            </label>
+            <Select
+              value={draftStatusFilter}
+              onChange={(v) => setDraftStatusFilter(v as OrderStatus | 'all')}
+              className="w-full"
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'pending', label: 'Chờ duyệt tiếp nhận' },
+                { value: 'processing', label: 'Đang vận chuyển' },
+                { value: 'completed', label: 'Đã hoàn tất đơn' },
+                { value: 'cancelled', label: 'Đã hủy đơn hàng' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Thời Gian Phát Sinh Đơn:
+            </label>
+            <div className="space-y-2">
+              <div>
+                <span className="text-[11px] text-text-muted block mb-0.5">Từ ngày:</span>
+                <Input
+                  type="date"
+                  value={draftDateFrom}
+                  onChange={(e) => setDraftDateFrom(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <span className="text-[11px] text-text-muted block mb-0.5">Đến ngày:</span>
+                <Input
+                  type="date"
+                  value={draftDateTo}
+                  onChange={(e) => setDraftDateTo(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };

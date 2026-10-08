@@ -3,9 +3,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExclamationCircleOutlined,
   RightOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Input, Table, Tabs } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tabs,
+  Tag,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { StockAdjustment } from '../ownerTypes';
@@ -19,10 +28,59 @@ export const AdjustmentsListPage: React.FC = () => {
     return searchParams.get('status') || 'pending';
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedWarehouse, setSelectedWarehouse] = useState('all');
+  const [lossOnly, setLossOnly] = useState(false);
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftWarehouse, setDraftWarehouse] = useState('all');
+  const [draftLossOnly, setDraftLossOnly] = useState(false);
+
+  const warehouseOptions = useMemo(() => {
+    return Array.from(new Set(adjustments.map((a) => a.warehouseName)));
+  }, [adjustments]);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedWarehouse !== 'all') count++;
+    if (lossOnly) count++;
+    return count;
+  }, [selectedWarehouse, lossOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftWarehouse(selectedWarehouse);
+    setDraftLossOnly(lossOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedWarehouse(draftWarehouse);
+    setLossOnly(draftLossOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedWarehouse('all');
+    setLossOnly(false);
+    setDraftWarehouse('all');
+    setDraftLossOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setSelectedWarehouse('all');
+    setLossOnly(false);
+    setDraftWarehouse('all');
+    setDraftLossOnly(false);
+  };
 
   const filtered = useMemo(() => {
     return adjustments.filter((a) => {
       if (activeTab !== 'all' && a.status !== activeTab) return false;
+      if (selectedWarehouse !== 'all' && a.warehouseName !== selectedWarehouse) return false;
+      if (lossOnly && a.totalImpactValue >= 0) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = a.code.toLowerCase().includes(q);
@@ -32,7 +90,7 @@ export const AdjustmentsListPage: React.FC = () => {
       }
       return true;
     });
-  }, [adjustments, activeTab, searchQuery]);
+  }, [adjustments, activeTab, selectedWarehouse, lossOnly, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -150,7 +208,7 @@ export const AdjustmentsListPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -199,17 +257,60 @@ export const AdjustmentsListPage: React.FC = () => {
       </div>
 
       <Card className="border-border-divider p-0 overflow-hidden">
-        <div className="p-3 border-b border-border-divider flex items-center justify-between">
-          <div className="max-w-xs w-full">
-            <Input
-              placeholder="Tìm mã phiếu hoặc chứng từ nguồn..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {adjustments.length} phiếu điều chỉnh
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[360px]">
+              <SearchFilterInput
+                placeholder="Tìm mã phiếu hoặc chứng từ nguồn..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
+            </div>
           </div>
         </div>
+
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {selectedWarehouse !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedWarehouse('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho: {selectedWarehouse}
+              </Tag>
+            )}
+            {lossOnly && (
+              <Tag
+                closable
+                onClose={() => setLossOnly(false)}
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Giảm tồn kho (Hao hụt/Hỏng)
+              </Tag>
+            )}
+          </div>
+        )}
 
         <div className="px-4 pt-2 border-b border-border-divider">
           <Tabs
@@ -231,6 +332,49 @@ export const AdjustmentsListPage: React.FC = () => {
           pagination={false}
         />
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Điều chỉnh kho"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kho phát sinh điều chỉnh
+            </label>
+            <Select
+              value={draftWarehouse}
+              onChange={(v) => setDraftWarehouse(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả kho hàng' },
+                ...warehouseOptions.map((w) => ({ value: w, label: w })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Loại biến động tài chính
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftLossOnly}
+                onChange={(e) => setDraftLossOnly(e.target.checked)}
+              >
+                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                  <ExclamationCircleOutlined /> Chỉ hiện phiếu giảm tồn kho (Hao hụt / Vỡ nứt)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };

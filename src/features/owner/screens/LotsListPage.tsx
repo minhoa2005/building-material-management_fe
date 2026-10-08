@@ -3,9 +3,20 @@ import { useSearchParams } from 'react-router-dom';
 import {
   DownloadOutlined,
   ExclamationCircleOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Checkbox, Dialog, Input, Select, Table, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { TileLot } from '../ownerTypes';
@@ -24,6 +35,71 @@ export const LotsListPage: React.FC = () => {
   const [inStockOnly, setInStockOnly] = useState<boolean>(true);
   const [agingOnly, setAgingOnly] = useState<boolean>(() => searchParams.get('aging') === 'true');
   const [damagedOnly, setDamagedOnly] = useState<boolean>(() => searchParams.get('damaged') === 'true');
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftQuality, setDraftQuality] = useState<string>('all');
+  const [draftInStockOnly, setDraftInStockOnly] = useState<boolean>(true);
+  const [draftOddOnly, setDraftOddOnly] = useState<boolean>(false);
+  const [draftAgingOnly, setDraftAgingOnly] = useState<boolean>(false);
+  const [draftDamagedOnly, setDraftDamagedOnly] = useState<boolean>(false);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedQuality !== 'all') count++;
+    if (!inStockOnly) count++;
+    if (oddOnly) count++;
+    if (agingOnly) count++;
+    if (damagedOnly) count++;
+    return count;
+  }, [selectedQuality, inStockOnly, oddOnly, agingOnly, damagedOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftQuality(selectedQuality);
+    setDraftInStockOnly(inStockOnly);
+    setDraftOddOnly(oddOnly);
+    setDraftAgingOnly(agingOnly);
+    setDraftDamagedOnly(damagedOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedQuality(draftQuality);
+    setInStockOnly(draftInStockOnly);
+    setOddOnly(draftOddOnly);
+    setAgingOnly(draftAgingOnly);
+    setDamagedOnly(draftDamagedOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedQuality('all');
+    setInStockOnly(true);
+    setOddOnly(false);
+    setAgingOnly(false);
+    setDamagedOnly(false);
+    setDraftQuality('all');
+    setDraftInStockOnly(true);
+    setDraftOddOnly(false);
+    setDraftAgingOnly(false);
+    setDraftDamagedOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setSelectedQuality('all');
+    setInStockOnly(true);
+    setOddOnly(false);
+    setAgingOnly(false);
+    setDamagedOnly(false);
+    setDraftQuality('all');
+    setDraftInStockOnly(true);
+    setDraftOddOnly(false);
+    setDraftAgingOnly(false);
+    setDraftDamagedOnly(false);
+  };
 
   // Edit Lot Modal (UC-17)
   const [editLotModalOpen, setEditLotModalOpen] = useState(false);
@@ -265,7 +341,7 @@ export const LotsListPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -347,47 +423,176 @@ export const LotsListPage: React.FC = () => {
 
       {/* Filter Card */}
       <Card className="border-border-divider">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
-            <Input
-              placeholder="Mã lô, mã SP, tên gạch, tone màu..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tìm thấy <strong className="text-brand font-bold">{filteredLots.length}</strong> / {lots.length} lô hàng
+              </span>
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                >
+                  Xoá tất cả bộ lọc
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="w-full sm:w-[380px]">
+                <SearchFilterInput
+                  placeholder="Mã lô, mã SP, tên gạch, tone màu..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  onOpenFilter={handleOpenAdvancedSearch}
+                  hasActiveFilter={activeAdvancedCount > 0}
+                  width="100%"
+                />
+              </div>
+            </div>
           </div>
 
+          {/* Active Filter Chips / Tags */}
+          {activeAdvancedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
+              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+
+              {selectedQuality !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedQuality('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Chất lượng: {selectedQuality === 'normal' ? 'Bình thường' : selectedQuality === 'monitoring' ? 'Theo dõi' : 'Phong toả'}
+                </Tag>
+              )}
+
+              {!inStockOnly && (
+                <Tag
+                  closable
+                  onClose={() => setInStockOnly(true)}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Bao gồm hết tồn (0 m²)
+                </Tag>
+              )}
+
+              {oddOnly && (
+                <Tag
+                  closable
+                  onClose={() => setOddOnly(false)}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5 font-semibold"
+                >
+                  Lô lẻ (&lt;{salesPolicy.defaultOddLotThreshold} m²)
+                </Tag>
+              )}
+
+              {agingOnly && (
+                <Tag
+                  closable
+                  onClose={() => setAgingOnly(false)}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Lưu kho &gt; 180 ngày
+                </Tag>
+              )}
+
+              {damagedOnly && (
+                <Tag
+                  closable
+                  onClose={() => setDamagedOnly(false)}
+                  className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+                >
+                  Lô phong toả ({stats.quarantineCount} lô)
+                </Tag>
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Lô hàng"
+        width={420}
+      >
+        <div className="flex flex-col gap-4">
           <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Trạng thái chất lượng lô
+            </label>
             <Select
-              value={selectedQuality}
-              onChange={(val) => setSelectedQuality(val as string)}
+              value={draftQuality}
+              onChange={(val) => setDraftQuality(val as string)}
               options={[
                 { value: 'all', label: 'Tất cả trạng thái chất lượng' },
                 { value: 'normal', label: 'Bình thường' },
-                { value: 'monitoring', label: 'Theo dõi' },
+                { value: 'monitoring', label: 'Theo dõi (> 180 ngày)' },
                 { value: 'quarantine', label: 'Phong toả (Chờ xử lý)' },
               ]}
-              className="w-full"
+              className="w-full !h-10"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Checkbox checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)}>
-              <span className="text-xs font-semibold text-text-main">Còn tồn &gt; 0</span>
-            </Checkbox>
-            <Checkbox checked={oddOnly} onChange={(e) => setOddOnly(e.target.checked)}>
-              <span className="text-xs font-semibold text-brand">Lô lẻ</span>
-            </Checkbox>
-            <Checkbox checked={agingOnly} onChange={(e) => setAgingOnly(e.target.checked)}>
-              <span className="text-xs font-semibold text-text-main">&gt; 180 ngày</span>
-            </Checkbox>
-            <Checkbox checked={damagedOnly} onChange={(e) => setDamagedOnly(e.target.checked)}>
-              <span className="text-xs font-semibold text-status-error">Phong toả</span>
-            </Checkbox>
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Tiêu chí lọc tồn kho &amp; Đặc thù lô
+            </label>
+            <div className="space-y-2.5 rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <div>
+                <Checkbox
+                  checked={draftInStockOnly}
+                  onChange={(e) => setDraftInStockOnly(e.target.checked)}
+                >
+                  <span className="text-xs font-medium text-text-main">
+                    Chỉ hiện lô còn tồn (&gt; 0 hộp)
+                  </span>
+                </Checkbox>
+              </div>
+
+              <div>
+                <Checkbox
+                  checked={draftOddOnly}
+                  onChange={(e) => setDraftOddOnly(e.target.checked)}
+                >
+                  <span className="text-xs font-semibold text-brand">
+                    Chỉ hiện lô lẻ cần xả khuyến mãi (&lt; {salesPolicy.defaultOddLotThreshold} m²)
+                  </span>
+                </Checkbox>
+              </div>
+
+              <div>
+                <Checkbox
+                  checked={draftAgingOnly}
+                  onChange={(e) => setDraftAgingOnly(e.target.checked)}
+                >
+                  <span className="text-xs font-medium text-text-main">
+                    Lô tồn kho lâu (&gt; 180 ngày)
+                  </span>
+                </Checkbox>
+              </div>
+
+              <div>
+                <Checkbox
+                  checked={draftDamagedOnly}
+                  onChange={(e) => setDraftDamagedOnly(e.target.checked)}
+                >
+                  <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                    <ExclamationCircleOutlined /> Lô phong toả (Quarantine - Chặn xuất)
+                  </span>
+                </Checkbox>
+              </div>
+            </div>
           </div>
         </div>
-      </Card>
+      </AdvancedSearchDrawer>
 
       {/* Table */}
       <Card className="border-border-divider p-0 overflow-hidden">

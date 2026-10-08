@@ -2,9 +2,20 @@ import React, { useState, useMemo } from 'react';
 import {
   CameraOutlined,
   ExclamationCircleOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog, Input, Select, Table, Tabs, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Dialog,
+  Input,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tabs,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { SupplierReturnOrder } from '../ownerTypes';
@@ -15,6 +26,53 @@ export const SupplierReturnsPage: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState('pending');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSupplier, setSelectedSupplier] = useState('all');
+  const [selectedCompensation, setSelectedCompensation] = useState('all');
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftSupplier, setDraftSupplier] = useState('all');
+  const [draftCompensation, setDraftCompensation] = useState('all');
+
+  const supplierOptions = useMemo(() => {
+    return Array.from(new Set(returns.map((r) => r.supplierName)));
+  }, [returns]);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedSupplier !== 'all') count++;
+    if (selectedCompensation !== 'all') count++;
+    return count;
+  }, [selectedSupplier, selectedCompensation]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftSupplier(selectedSupplier);
+    setDraftCompensation(selectedCompensation);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedSupplier(draftSupplier);
+    setSelectedCompensation(draftCompensation);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedSupplier('all');
+    setSelectedCompensation('all');
+    setDraftSupplier('all');
+    setDraftCompensation('all');
+  };
+
+  const clearAdvancedFilters = () => {
+    setSelectedSupplier('all');
+    setSelectedCompensation('all');
+    setDraftSupplier('all');
+    setDraftCompensation('all');
+  };
 
   // Modal approve UC-100
   const [approveModalOpen, setApproveModalOpen] = useState(false);
@@ -32,6 +90,8 @@ export const SupplierReturnsPage: React.FC = () => {
   const filtered = useMemo(() => {
     return returns.filter((r) => {
       if (activeTab !== 'all' && r.status !== activeTab) return false;
+      if (selectedSupplier !== 'all' && r.supplierName !== selectedSupplier) return false;
+      if (selectedCompensation !== 'all' && r.compensationType !== selectedCompensation) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = r.code.toLowerCase().includes(q);
@@ -40,7 +100,7 @@ export const SupplierReturnsPage: React.FC = () => {
       }
       return true;
     });
-  }, [returns, activeTab, searchQuery]);
+  }, [returns, activeTab, selectedSupplier, selectedCompensation, searchQuery]);
 
   // Aggregate metrics
   const stats = useMemo(() => {
@@ -214,7 +274,7 @@ export const SupplierReturnsPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -263,17 +323,60 @@ export const SupplierReturnsPage: React.FC = () => {
       </div>
 
       <Card className="border-border-divider p-0 overflow-hidden">
-        <div className="p-3 border-b border-border-divider flex items-center justify-between">
-          <div className="max-w-xs w-full">
-            <Input
-              placeholder="Tìm mã phiếu hoặc tên NCC..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {returns.length} phiếu trả
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[360px]">
+              <SearchFilterInput
+                placeholder="Tìm mã phiếu hoặc tên NCC..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
+            </div>
           </div>
         </div>
+
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {selectedSupplier !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedSupplier('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Nhà cung cấp: {selectedSupplier}
+              </Tag>
+            )}
+            {selectedCompensation !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedCompensation('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Bồi hoàn: {selectedCompensation === 'refund' ? 'Hoàn tiền' : selectedCompensation === 'exchange' ? 'Đổi lô mới' : 'Cấn trừ công nợ'}
+              </Tag>
+            )}
+          </div>
+        )}
 
         <div className="px-4 pt-2 border-b border-border-divider">
           <Tabs
@@ -295,6 +398,50 @@ export const SupplierReturnsPage: React.FC = () => {
           pagination={false}
         />
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Trả hàng NCC"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Nhà cung cấp
+            </label>
+            <Select
+              value={draftSupplier}
+              onChange={(v) => setDraftSupplier(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả nhà cung cấp' },
+                ...supplierOptions.map((sup) => ({ value: sup, label: sup })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Hình thức bồi hoàn mong muốn
+            </label>
+            <Select
+              value={draftCompensation}
+              onChange={(v) => setDraftCompensation(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả hình thức bồi hoàn' },
+                { value: 'debt_deduction', label: 'Cấn trừ công nợ' },
+                { value: 'refund', label: 'Hoàn tiền trực tiếp' },
+                { value: 'exchange', label: 'Đổi lô gạch mới' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
 
       {/* Modal Duyệt UC-100 kèm xem trước cấn trừ công nợ */}
       <Dialog

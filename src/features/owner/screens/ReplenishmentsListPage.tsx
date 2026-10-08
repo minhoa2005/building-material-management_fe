@@ -3,10 +3,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExclamationCircleOutlined,
   RightOutlined,
-  SearchOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Input, Select, Table, Tabs, message } from '@shared/ui';
+import {
+  AdvancedSearchDrawer,
+  Button,
+  Card,
+  Checkbox,
+  SearchFilterInput,
+  Select,
+  Table,
+  Tabs,
+  Tag,
+  message,
+} from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { ReplenishmentOrder } from '../ownerTypes';
@@ -24,11 +34,54 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('all');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+
+  // Advanced Search Drawer state
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+  const [draftWarehouse, setDraftWarehouse] = useState('all');
+  const [draftOverdueOnly, setDraftOverdueOnly] = useState(false);
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (warehouseFilter !== 'all') count++;
+    if (overdueOnly) count++;
+    return count;
+  }, [warehouseFilter, overdueOnly]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftWarehouse(warehouseFilter);
+    setDraftOverdueOnly(overdueOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setWarehouseFilter(draftWarehouse);
+    setOverdueOnly(draftOverdueOnly);
+    setAdvancedSearchOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setWarehouseFilter('all');
+    setOverdueOnly(false);
+    setDraftWarehouse('all');
+    setDraftOverdueOnly(false);
+  };
+
+  const clearAdvancedFilters = () => {
+    setWarehouseFilter('all');
+    setOverdueOnly(false);
+    setDraftWarehouse('all');
+    setDraftOverdueOnly(false);
+  };
 
   const filtered = useMemo(() => {
     return replenishments.filter((r) => {
       if (activeTab !== 'all' && r.status !== activeTab) return false;
       if (warehouseFilter !== 'all' && !r.warehouseName.includes(warehouseFilter)) return false;
+      if (overdueOnly && (r.status !== 'pending' || r.daysPending <= 2)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = r.code.toLowerCase().includes(q);
@@ -39,7 +92,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       }
       return true;
     });
-  }, [replenishments, activeTab, warehouseFilter, searchQuery]);
+  }, [replenishments, activeTab, warehouseFilter, overdueOnly, searchQuery]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -174,7 +227,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -229,30 +282,59 @@ export const ReplenishmentsListPage: React.FC = () => {
       {/* Filter and Table Card */}
       <Card className="border-border-divider p-0 overflow-hidden">
         <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex-1 max-w-sm">
-            <Input
-              placeholder="Tìm mã phiếu hoặc SKU gạch..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {replenishments.length} phiếu
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted">Kho:</span>
-            <Select
-              value={warehouseFilter}
-              onChange={(v) => setWarehouseFilter(v as string)}
-              options={[
-                { value: 'all', label: 'Tất cả các kho' },
-                { value: 'Hà Nội', label: 'Kho Hà Nội' },
-                { value: 'Đông Anh', label: 'Kho Đông Anh' },
-              ]}
-              className="w-40"
-            />
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[360px]">
+              <SearchFilterInput
+                placeholder="Tìm mã phiếu hoặc SKU gạch..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
+            </div>
           </div>
         </div>
+
+        {activeAdvancedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+            {warehouseFilter !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setWarehouseFilter('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho: {warehouseFilter}
+              </Tag>
+            )}
+            {overdueOnly && (
+              <Tag
+                closable
+                onClose={() => setOverdueOnly(false)}
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Quá hạn 48h ({stats.overdueCount} phiếu)
+              </Tag>
+            )}
+          </div>
+        )}
 
         <div className="px-4 pt-2 border-b border-border-divider">
           <Tabs
@@ -282,6 +364,50 @@ export const ReplenishmentsListPage: React.FC = () => {
           pagination={false}
         />
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={clearAdvancedFilters}
+        title="Tìm kiếm nâng cao Phiếu bổ sung"
+        width={400}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kho yêu cầu bổ sung
+            </label>
+            <Select
+              value={draftWarehouse}
+              onChange={(v) => setDraftWarehouse(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả các kho' },
+                { value: 'Hà Nội', label: 'Kho Hà Nội' },
+                { value: 'Đông Anh', label: 'Kho Đông Anh' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-2 text-xs font-semibold text-text-muted">
+              Cảnh báo tiến độ
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftOverdueOnly}
+                onChange={(e) => setDraftOverdueOnly(e.target.checked)}
+              >
+                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                  <WarningOutlined /> Chỉ hiện phiếu chờ duyệt quá hạn 48h ({stats.overdueCount} phiếu)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
     </div>
   );
 };
