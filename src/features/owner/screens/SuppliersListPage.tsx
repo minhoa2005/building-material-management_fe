@@ -173,7 +173,7 @@ export const SuppliersListPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O07 &bull; UC-18, 19, 22
+              Quản lý nhà cung cấp
             </span>
             <span className="text-xs text-text-muted">Đối tác cung ứng vật tư</span>
           </div>
@@ -181,7 +181,7 @@ export const SuppliersListPage: React.FC = () => {
             Danh Sách Nhà Cung Cấp
           </h1>
           <p className="text-xs text-text-secondary">
-            Store Owner chỉ xem và bật/tắt quyền hợp tác (tạo mới/sửa thuộc thẩm quyền Kế toán M-K04).
+            Store Owner chỉ xem và bật/tắt quyền hợp tác (tạo mới/sửa thuộc thẩm quyền Kế toán).
           </p>
         </div>
       </div>
@@ -282,11 +282,11 @@ export const SuppliersListPage: React.FC = () => {
         )}
       </Dialog>
 
-      {/* Detail Modal (UC-19) */}
+      {/* Detail Modal */}
       <Dialog
         open={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
-        title="Thông tin nhà cung cấp (UC-19 Chế độ xem)"
+        title="Thông tin nhà cung cấp"
         width={520}
         footer={
           <div className="flex justify-end pt-2 border-t border-border-divider">

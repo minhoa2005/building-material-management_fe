@@ -193,7 +193,7 @@ export const TransfersListPage: React.FC = () => {
               size="sm"
               onClick={() => handleOpenApprove(record)}
             >
-              Duyệt (UC-69)
+              Duyệt
             </Button>
             <Button
               variant="danger-outline"
@@ -215,7 +215,7 @@ export const TransfersListPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O12 &bull; UC-61, 69
+              Chuyển kho &amp; Chênh lệch
             </span>
             <span className="text-xs text-text-muted">Quyền phê duyệt chênh lệch độc quyền</span>
           </div>
@@ -291,11 +291,11 @@ export const TransfersListPage: React.FC = () => {
         />
       </Card>
 
-      {/* Modal Duyệt Xử Lý UC-69 */}
+      {/* Modal Duyệt Xử Lý */}
       <Dialog
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
-        title="Phê duyệt xử lý chênh lệch chuyển kho (UC-69)"
+        title="Phê duyệt xử lý chênh lệch chuyển kho"
         width={520}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">

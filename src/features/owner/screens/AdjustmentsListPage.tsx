@@ -143,7 +143,7 @@ export const AdjustmentsListPage: React.FC = () => {
           onClick={() => navigate(`/adjustments/${r.id}`)}
           rightIcon={<RightOutlined className="text-[10px]" />}
         >
-          {r.status === 'pending' ? 'Duyệt (M-O15)' : 'Xem chi tiết'}
+          {r.status === 'pending' ? 'Duyệt' : 'Xem chi tiết'}
         </Button>
       ),
     },
@@ -156,7 +156,7 @@ export const AdjustmentsListPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O14 &bull; UC-77, 78, 80
+              Điều chỉnh tồn kho
             </span>
             <span className="text-xs text-text-muted">Phê duyệt điều chỉnh tồn kho</span>
           </div>

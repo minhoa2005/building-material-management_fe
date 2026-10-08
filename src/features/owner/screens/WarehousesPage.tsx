@@ -89,7 +89,7 @@ export const WarehousesPage: React.FC = () => {
   const handleToggleLocationStatus = (loc: WarehouseLocation) => {
     if (loc.status === 'active' && loc.currentBoxes > 0) {
       message.error(
-        `Quy tắc UC-45: Không thể ngừng dùng vị trí ${loc.code} vì vẫn còn tồn ${loc.currentBoxes} hộp (${loc.currentSqm} m²)! Vui lòng chuyển vị trí hàng trước.`,
+        `Không thể ngừng dùng vị trí ${loc.code} vì vẫn còn tồn ${loc.currentBoxes} hộp (${loc.currentSqm} m²)! Vui lòng chuyển vị trí hàng trước.`,
       );
       return;
     }
@@ -246,7 +246,7 @@ export const WarehousesPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O11 &bull; UC-41, 43, 44, 45
+              Kho &amp; Vị trí lưu trữ
             </span>
             <span className="text-xs text-text-muted">Cấu trúc mặt bằng kho</span>
           </div>
@@ -283,7 +283,7 @@ export const WarehousesPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={handleOpenCreate}
           >
-            + Tạo Vị Trí (UC-43)
+            + Tạo Vị Trí Mới
           </Button>
         </div>
       </div>
@@ -451,7 +451,7 @@ export const WarehousesPage: React.FC = () => {
       <Dialog
         open={locationModalOpen}
         onClose={() => setLocationModalOpen(false)}
-        title={editingLocation ? 'Sửa vị trí lưu trữ (UC-44)' : 'Tạo mới vị trí lưu trữ (UC-43)'}
+        title={editingLocation ? 'Sửa vị trí lưu trữ' : 'Tạo mới vị trí lưu trữ'}
         width={520}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">

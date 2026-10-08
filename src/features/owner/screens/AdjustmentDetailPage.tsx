@@ -147,7 +147,7 @@ export const AdjustmentDetailPage: React.FC = () => {
         >
           Quay lại danh sách điều chỉnh
         </Button>
-        <span className="text-xs text-text-muted">UC-78, 80 Phê duyệt điều chỉnh tồn kho</span>
+        <span className="text-xs text-text-muted">Phê duyệt điều chỉnh tồn kho</span>
       </div>
 
       {/* Header Info */}
@@ -191,7 +191,7 @@ export const AdjustmentDetailPage: React.FC = () => {
                 leftIcon={<CheckCircleOutlined />}
                 onClick={() => setApproveModalOpen(true)}
               >
-                Duyệt điều chỉnh (UC-80)
+                Duyệt điều chỉnh
               </Button>
             </div>
           )}
@@ -261,11 +261,11 @@ export const AdjustmentDetailPage: React.FC = () => {
         />
       </Card>
 
-      {/* Modal Duyệt UC-80 kèm xem trước định khoản kế toán */}
+      {/* Modal Duyệt kèm xem trước định khoản kế toán */}
       <Dialog
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
-        title="Phê duyệt điều chỉnh tồn kho (UC-80)"
+        title="Phê duyệt điều chỉnh tồn kho"
         width={520}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">

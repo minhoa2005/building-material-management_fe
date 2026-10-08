@@ -286,7 +286,7 @@ export const ReportsPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O16 / M-O17 &bull; UC-102, 105
+              Báo cáo phân tích
             </span>
             <span className="text-xs text-text-muted">Báo cáo phân tích chuyên sâu cho Store Owner</span>
           </div>
@@ -348,8 +348,8 @@ export const ReportsPage: React.FC = () => {
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
             items={[
-              { key: 'balance', label: 'Báo Cáo Nhập - Xuất - Tồn (UC-102)' },
-              { key: 'transfer', label: 'Báo Cáo Chuyển Kho & Tỉ Lệ Chênh (UC-105)' },
+              { key: 'balance', label: 'Báo Cáo Nhập - Xuất - Tồn' },
+              { key: 'transfer', label: 'Báo Cáo Chuyển Kho & Tỉ Lệ Chênh' },
             ]}
           />
         </div>

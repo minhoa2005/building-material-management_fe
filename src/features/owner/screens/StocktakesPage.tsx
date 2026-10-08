@@ -194,7 +194,7 @@ export const StocktakesPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O13 &bull; UC-70, 72
+              Kiểm kê kho bãi
             </span>
             <span className="text-xs text-text-muted">Khởi tạo và giám sát kiểm kê</span>
           </div>
@@ -222,7 +222,7 @@ export const StocktakesPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={handleOpenCreate}
           >
-            + Tạo Đợt Kiểm Kê (UC-72)
+            + Tạo Đợt Kiểm Kê
           </Button>
         </div>
       </div>
@@ -271,11 +271,11 @@ export const StocktakesPage: React.FC = () => {
         />
       </Card>
 
-      {/* Modal Tạo đợt kiểm kê UC-72 */}
+      {/* Modal Tạo đợt kiểm kê */}
       <Dialog
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Tạo đợt kiểm kê kho (UC-72)"
+        title="Tạo đợt kiểm kê kho"
         width={540}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
@@ -437,7 +437,7 @@ export const StocktakesPage: React.FC = () => {
                   <span className="font-mono text-sm">LỆCH: -2 hộp (-2.88 m²)</span>
                 </div>
                 <p className="text-[11px]">
-                  Hệ thống sẽ tự động đề xuất lập phiếu Điều Chỉnh Tồn Kho (M-O14/M-O15) để Store Owner phê duyệt tài khoản hao hụt nứt vỡ!
+                  Hệ thống sẽ tự động đề xuất lập phiếu Điều Chỉnh Tồn Kho để Store Owner phê duyệt tài khoản hao hụt nứt vỡ!
                 </p>
               </div>
             )}

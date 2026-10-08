@@ -120,7 +120,7 @@ export const SalesPolicyPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O18 &bull; Purchasing &amp; sales policy
+              Chính sách bán hàng &amp; Ngưỡng kho
             </span>
             <span className="text-xs text-text-muted">Cấu hình quy chuẩn toàn hệ thống</span>
           </div>
@@ -164,7 +164,7 @@ export const SalesPolicyPage: React.FC = () => {
           <div className="mt-1 text-xs font-bold text-status-success flex items-center gap-1">
             <CheckCircleOutlined /> Đồng bộ tự động
           </div>
-          <span className="text-[11px] text-text-muted">Áp dụng tức thì cho M-S07, M-S08, M-O03</span>
+          <span className="text-[11px] text-text-muted">Áp dụng đồng bộ cho toàn bộ hệ thống bán hàng &amp; kho</span>
         </div>
       </div>
 
@@ -181,7 +181,7 @@ export const SalesPolicyPage: React.FC = () => {
               1. Cho phép đặt vượt tồn khả dụng
             </span>
             <span className="text-[11px] text-text-muted">
-              Áp dụng màn M-S07: Cho phép nhân viên kinh doanh gửi đơn đặt khi SL xuất vượt tồn kho
+              Áp dụng cho đơn bán hàng: Cho phép nhân viên kinh doanh gửi đơn đặt khi SL xuất vượt tồn kho
             </span>
           </div>
           <Switch checked={allowOverStock} onChange={(c) => setAllowOverStock(c)} />
@@ -194,7 +194,7 @@ export const SalesPolicyPage: React.FC = () => {
               2. % Hao hụt gợi ý cho công trình cắt gạch (0–15%)
             </span>
             <span className="text-[11px] text-text-muted">
-              Màn M-S07: Giá trị mặc định gợi ý khách mua thêm để trừ hao khi thi công cắt góc
+              Đơn bán hàng: Giá trị mặc định gợi ý khách mua thêm để trừ hao khi thi công cắt góc
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -215,7 +215,7 @@ export const SalesPolicyPage: React.FC = () => {
               3. Ngưỡng tồn lô lẻ mặc định (m²)
             </span>
             <span className="text-[11px] text-text-muted">
-              Màn M-O03 &bull; M-O06: Lô hàng dưới ngưỡng này sẽ tự động gắn tag "Lô lẻ" để ưu tiên xả
+              Lô hàng dưới ngưỡng này sẽ tự động gắn tag "Lô lẻ" để ưu tiên xả
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -236,7 +236,7 @@ export const SalesPolicyPage: React.FC = () => {
               4. Thời hạn nhận hàng trả lại từ khách hàng (ngày)
             </span>
             <span className="text-[11px] text-text-muted">
-              Màn M-S08 &bull; M-N36: Quá số ngày kể từ ngày xuất kho sẽ bị hệ thống cảnh báo hoặc chặn nhận trả
+              Quá số ngày kể từ ngày xuất kho sẽ bị hệ thống cảnh báo hoặc chặn nhận trả
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -257,7 +257,7 @@ export const SalesPolicyPage: React.FC = () => {
               5. Ngưỡng phân loại hàng tồn lâu (ngày)
             </span>
             <span className="text-[11px] text-text-muted">
-              M-O01 Khối 2: Lô hàng lưu kho quá ngưỡng này sẽ được liệt kê vào mục cảnh báo tồn lâu
+              Lô hàng lưu kho quá ngưỡng này sẽ được liệt kê vào mục cảnh báo tồn lâu
             </span>
           </div>
           <div className="flex items-center gap-2">

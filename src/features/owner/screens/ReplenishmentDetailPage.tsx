@@ -227,7 +227,7 @@ export const ReplenishmentDetailPage: React.FC = () => {
         >
           Quay lại danh sách bổ sung
         </Button>
-        <span className="text-xs text-text-muted">UC-24, UC-26 Phê duyệt bổ sung hàng</span>
+        <span className="text-xs text-text-muted">Phê duyệt bổ sung hàng</span>
       </div>
 
       {/* Header Info Card */}
@@ -291,7 +291,7 @@ export const ReplenishmentDetailPage: React.FC = () => {
                 leftIcon={<CheckCircleOutlined />}
                 onClick={() => setApproveModalOpen(true)}
               >
-                Phê duyệt (UC-26)
+                Phê duyệt
               </Button>
             </div>
           )}
@@ -350,11 +350,11 @@ export const ReplenishmentDetailPage: React.FC = () => {
         />
       </Card>
 
-      {/* Modal Approve UC-26 */}
+      {/* Modal Approve */}
       <Dialog
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
-        title="Xác nhận phê duyệt yêu cầu bổ sung hàng (UC-26)"
+        title="Xác nhận phê duyệt yêu cầu bổ sung hàng"
         width={480}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
@@ -391,7 +391,7 @@ export const ReplenishmentDetailPage: React.FC = () => {
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ chối yêu cầu bổ sung hàng (UC-26)"
+        title="Từ chối yêu cầu bổ sung hàng"
         width={480}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">

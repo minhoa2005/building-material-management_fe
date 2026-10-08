@@ -198,7 +198,7 @@ export const SupplierReturnsPage: React.FC = () => {
               size="sm"
               onClick={() => handleOpenApprove(record)}
             >
-              Duyệt (UC-100)
+              Duyệt
             </Button>
             <Button
               variant="danger-outline"
@@ -220,7 +220,7 @@ export const SupplierReturnsPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              M-O10 &bull; UC-100
+              Trả hàng nhà cung cấp
             </span>
             <span className="text-xs text-text-muted">Quyền phê duyệt độc quyền Store Owner</span>
           </div>
@@ -300,7 +300,7 @@ export const SupplierReturnsPage: React.FC = () => {
       <Dialog
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
-        title="Phê duyệt trả hàng nhà cung cấp (UC-100)"
+        title="Phê duyệt trả hàng nhà cung cấp"
         width={520}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
@@ -417,7 +417,7 @@ export const SupplierReturnsPage: React.FC = () => {
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ chối yêu cầu trả hàng NCC (UC-100)"
+        title="Từ chối yêu cầu trả hàng NCC"
         width={450}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
