@@ -39,7 +39,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Bảng Điều Hành - Chủ Cửa Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'manager'],
+      allowedRoles: ['admin', 'owner'],
       sidebar: {
         label: 'Tổng Quan Hệ Thống',
         sectionTitle: 'QUẢN TRỊ VIÊN (WMSD ADMIN)',
@@ -112,7 +112,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Đơn Hàng & Giao Nhận',
       requiresAuth: true,
-      allowedRoles: ['admin', 'sales', 'manager'],
+      allowedRoles: ['admin', 'sales', 'owner'],
       sidebar: {
         label: 'Đơn Hàng & Giao Nhận',
         sectionTitle: 'GIÁM SÁT NGHIỆP VỤ',

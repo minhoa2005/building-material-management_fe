@@ -14,7 +14,8 @@ import {
   UnlockOutlined,
 } from '@ant-design/icons';
 
-import { Button, Card, Dialog, Input, Select, message } from '@shared/ui';
+import { Tabs } from '@shared/components';
+import { Button, Card, Checkbox, Dialog, Input, Select, Table, message, type ColumnsType } from '@shared/ui';
 import {
   ADMIN_MODULE_SPECS,
   CERATILE_FACILITIES,
@@ -25,6 +26,8 @@ import {
   saveAccount,
 } from './mockData';
 import type {
+  ActivityLogItem,
+  ModulePermissionSpec,
   PermissionAction,
   StaffAccount,
   StaffRole,
@@ -390,6 +393,164 @@ export const AccountDetailPage: React.FC = () => {
   };
 
 
+  const logColumns: ColumnsType<ActivityLogItem> = [
+    {
+      key: 'column-0',
+      title: <>Thời gian</>,
+      align: 'left',
+      fixed: 'left',
+      render: (_, log) => (<div className="font-mono text-text-secondary">{log.timestamp}</div>),
+    },
+    {
+      key: 'column-1',
+      title: <>Hành động</>,
+      align: 'left',
+      render: (_, log) => (<div className="font-semibold text-brand">{log.action}</div>),
+    },
+    {
+      key: 'column-2',
+      title: <>Người thực hiện</>,
+      align: 'left',
+      render: (_, log) => (<div className="font-mono text-text-main">@{log.performedBy}</div>),
+    },
+    {
+      key: 'column-3',
+      title: <>Địa chỉ IP</>,
+      align: 'left',
+      render: (_, log) => (<div className="font-mono text-text-muted">{log.ipAddress}</div>),
+    },
+    {
+      key: 'column-4',
+      title: <>Thiết bị</>,
+      align: 'left',
+      render: (_, log) => (<div className="text-text-secondary">{log.device}</div>),
+    },
+    {
+      key: 'column-5',
+      title: <>Chi tiết thay đổi</>,
+      align: 'left',
+      render: (_, log) => (<div className="text-text-main">{log.details || '—'}</div>),
+    },
+  ];
+
+  const permissionColumns: ColumnsType<ModulePermissionSpec> = [
+    {
+      key: 'moduleName',
+      title: 'Phân Hệ / Module',
+      dataIndex: 'moduleName',
+      width: 240,
+      render: (name: string) => <span className="font-semibold text-text-main">{name}</span>,
+    },
+    {
+      key: 'view',
+      title: 'Xem (View)',
+      align: 'center',
+      width: 110,
+      render: (_, mod) => {
+        const isSupported = mod.supportedActions.includes('view');
+        if (!isSupported) return <span className="text-text-muted">—</span>;
+        const permState = effectiveMatrix[mod.moduleId]?.['view'];
+        const isEnabled = Boolean(permState?.enabled);
+        const isOverridden = Boolean(permState?.isOverridden);
+        return (
+          <div className="inline-flex items-center gap-1.5 justify-center">
+            <Checkbox
+              checked={isEnabled}
+              onChange={() => handleToggleOverride(mod.moduleId, 'view')}
+              aria-label={`${mod.moduleName} - view`}
+            />
+            {isOverridden && (
+              <span className="text-[10px] text-brand font-bold bg-brand-light/70 px-1 rounded">
+                Riêng
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'create',
+      title: 'Tạo (Create)',
+      align: 'center',
+      width: 110,
+      render: (_, mod) => {
+        const isSupported = mod.supportedActions.includes('create');
+        if (!isSupported) return <span className="text-text-muted">—</span>;
+        const permState = effectiveMatrix[mod.moduleId]?.['create'];
+        const isEnabled = Boolean(permState?.enabled);
+        const isOverridden = Boolean(permState?.isOverridden);
+        return (
+          <div className="inline-flex items-center gap-1.5 justify-center">
+            <Checkbox
+              checked={isEnabled}
+              onChange={() => handleToggleOverride(mod.moduleId, 'create')}
+              aria-label={`${mod.moduleName} - create`}
+            />
+            {isOverridden && (
+              <span className="text-[10px] text-brand font-bold bg-brand-light/70 px-1 rounded">
+                Riêng
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'edit',
+      title: 'Sửa (Edit)',
+      align: 'center',
+      width: 110,
+      render: (_, mod) => {
+        const isSupported = mod.supportedActions.includes('edit');
+        if (!isSupported) return <span className="text-text-muted">—</span>;
+        const permState = effectiveMatrix[mod.moduleId]?.['edit'];
+        const isEnabled = Boolean(permState?.enabled);
+        const isOverridden = Boolean(permState?.isOverridden);
+        return (
+          <div className="inline-flex items-center gap-1.5 justify-center">
+            <Checkbox
+              checked={isEnabled}
+              onChange={() => handleToggleOverride(mod.moduleId, 'edit')}
+              aria-label={`${mod.moduleName} - edit`}
+            />
+            {isOverridden && (
+              <span className="text-[10px] text-brand font-bold bg-brand-light/70 px-1 rounded">
+                Riêng
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'approve',
+      title: 'Duyệt (Approve)',
+      align: 'center',
+      width: 110,
+      render: (_, mod) => {
+        const isSupported = mod.supportedActions.includes('approve');
+        if (!isSupported) return <span className="text-text-muted">—</span>;
+        const permState = effectiveMatrix[mod.moduleId]?.['approve'];
+        const isEnabled = Boolean(permState?.enabled);
+        const isOverridden = Boolean(permState?.isOverridden);
+        return (
+          <div className="inline-flex items-center gap-1.5 justify-center">
+            <Checkbox
+              checked={isEnabled}
+              onChange={() => handleToggleOverride(mod.moduleId, 'approve')}
+              aria-label={`${mod.moduleName} - approve`}
+            />
+            {isOverridden && (
+              <span className="text-[10px] text-brand font-bold bg-brand-light/70 px-1 rounded">
+                Riêng
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="p-6 space-y-6 w-full">
       {/* HEADER: Avatar, Mã NV, Họ Tên, Tag Trạng thái & Action buttons */}
@@ -463,41 +624,24 @@ export const AccountDetailPage: React.FC = () => {
       </div>
 
       {/* 3 TABS NAVIGATION */}
-      <div className="flex border-b border-border-divider gap-6">
-        <button
-          type="button"
-          onClick={() => setActiveTab('info')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'info'
-              ? 'border-brand text-brand'
-              : 'border-transparent text-text-muted hover:text-brand hover:border-brand-400'
-          }`}
-        >
-          Thông Tin Cá Nhân &amp; Tài Khoản
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('roles')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'roles'
-              ? 'border-brand text-brand'
-              : 'border-transparent text-text-muted hover:text-brand hover:border-brand-400'
-          }`}
-        >
-          Vai Trò &amp; Phân Quyền
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('logs')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'logs'
-              ? 'border-brand text-brand'
-              : 'border-transparent text-text-muted hover:text-brand hover:border-brand-400'
-          }`}
-        >
-          Nhật Ký Hoạt Động ({account.activityLogs?.length || 0})
-        </button>
-      </div>
+      <Tabs
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as 'info' | 'roles' | 'logs')}
+        items={[
+          {
+            key: 'info',
+            label: 'Thông Tin Cá Nhân & Tài Khoản',
+          },
+          {
+            key: 'roles',
+            label: 'Vai Trò & Phân Quyền',
+          },
+          {
+            key: 'logs',
+            label: `Nhật Ký Hoạt Động (${account.activityLogs?.length || 0})`,
+          },
+        ]}
+      />
 
       {/* TAB 1: THÔNG TIN */}
       {activeTab === 'info' && (
@@ -613,12 +757,12 @@ export const AccountDetailPage: React.FC = () => {
                 Ngày sinh:
               </label>
               {isEditing ? (
-                <input
+                <Input
                   type="date"
                   max={maxDobDate}
                   value={editDob}
                   onChange={(e) => setEditDob(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-border-divider bg-white text-sm text-text-main focus:outline-none focus:border-brand"
+                  className="!h-10"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -675,9 +819,10 @@ export const AccountDetailPage: React.FC = () => {
                     {CERATILE_FACILITIES.filter((f) => f.type === 'warehouse').map((f) => {
                       const isChecked = editWarehouses.includes(f.value);
                       return (
-                        <button
+                        <Button
                           key={f.value}
-                          type="button"
+                          variant={isChecked ? 'primary' : 'outline'}
+                          size="sm"
                           onClick={() => {
                             if (isChecked) {
                               if (editWarehouses.length > 1) {
@@ -689,14 +834,10 @@ export const AccountDetailPage: React.FC = () => {
                               setEditWarehouses([...editWarehouses, f.value]);
                             }
                           }}
-                          className={`px-2.5 py-1 rounded text-xs border cursor-pointer font-medium ${
-                            isChecked
-                              ? 'bg-brand text-white border-brand'
-                              : 'bg-white text-text-main border-border-divider hover:bg-bg-app'
-                          }`}
+                          className="!h-7 !px-2.5 !text-xs font-medium"
                         >
                           {f.value}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -762,14 +903,15 @@ export const AccountDetailPage: React.FC = () => {
                   <SafetyCertificateOutlined />
                   <span>{ROLE_NAMES[r]}</span>
                   {account.roles.length > 1 && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => handleRemoveRole(r)}
-                      className="ml-1 text-text-muted hover:text-status-error text-sm font-bold cursor-pointer"
+                      className="!h-auto !min-h-0 !p-0 ml-1 !text-text-muted hover:!text-status-error text-sm font-bold"
                       title="Gỡ vai trò"
                     >
                       ×
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))}
@@ -812,61 +954,13 @@ export const AccountDetailPage: React.FC = () => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border border-border-divider">
-                <thead className="bg-bg-app border-b border-border-divider text-text-secondary">
-                  <tr>
-                    <th className="p-3 font-bold text-text-main w-64">Phân Hệ / Module</th>
-                    <th className="p-3 font-bold text-center w-28">Xem (View)</th>
-                    <th className="p-3 font-bold text-center w-28">Tạo (Create)</th>
-                    <th className="p-3 font-bold text-center w-28">Sửa (Edit)</th>
-                    <th className="p-3 font-bold text-center w-28">Duyệt (Approve)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider">
-                  {ADMIN_MODULE_SPECS.map((mod) => {
-                    return (
-                      <tr key={mod.moduleId} className="hover:bg-bg-app/40">
-                        <td className="p-3 font-semibold text-text-main">
-                          {mod.moduleName}
-                        </td>
-
-                        {(['view', 'create', 'edit', 'approve'] as PermissionAction[]).map((action) => {
-                          const isSupported = mod.supportedActions.includes(action);
-                          if (!isSupported) {
-                            return (
-                              <td key={action} className="p-3 text-center text-text-muted">
-                                —
-                              </td>
-                            );
-                          }
-
-                          const permState = effectiveMatrix[mod.moduleId]?.[action];
-                          const isEnabled = Boolean(permState?.enabled);
-                          const isOverridden = Boolean(permState?.isOverridden);
-
-                          return (
-                            <td key={action} className="p-3 text-center">
-                              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={isEnabled}
-                                  onChange={() => handleToggleOverride(mod.moduleId, action)}
-                                  className="rounded text-brand focus:ring-brand"
-                                />
-                                {isOverridden && (
-                                  <span className="text-[10px] text-brand font-bold bg-brand-light/70 px-1 rounded">
-                                    Riêng
-                                  </span>
-                                )}
-                              </label>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <Table<ModulePermissionSpec>
+                rowKey="moduleId"
+                columns={permissionColumns}
+                dataSource={ADMIN_MODULE_SPECS}
+                pagination={false}
+                scroll={{ x: 700 }}
+              />
             </div>
           </Card>
         </div>
@@ -891,19 +985,19 @@ export const AccountDetailPage: React.FC = () => {
                 onChange={(e) => setLogSearchText(e.target.value)}
                 className="w-56 !h-9"
               />
-              <input
+              <Input
                 type="date"
                 value={logDateFrom}
                 onChange={(e) => setLogDateFrom(e.target.value)}
-                className="h-9 px-2 rounded border border-border-divider text-xs bg-white text-text-main"
+                className="!h-9 !w-36 text-xs"
                 title="Từ ngày"
               />
               <span className="text-xs text-text-muted">-</span>
-              <input
+              <Input
                 type="date"
                 value={logDateTo}
                 onChange={(e) => setLogDateTo(e.target.value)}
-                className="h-9 px-2 rounded border border-border-divider text-xs bg-white text-text-main"
+                className="!h-9 !w-36 text-xs"
                 title="Đến ngày"
               />
               {(logSearchText || logDateFrom || logDateTo) && (
@@ -922,38 +1016,14 @@ export const AccountDetailPage: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border border-border-divider">
-              <thead className="bg-bg-app border-b border-border-divider text-text-secondary">
-                <tr>
-                  <th className="p-3 font-bold w-40">Thời gian</th>
-                  <th className="p-3 font-bold w-48">Hành động</th>
-                  <th className="p-3 font-bold w-36">Người thực hiện</th>
-                  <th className="p-3 font-bold w-32">Địa chỉ IP</th>
-                  <th className="p-3 font-bold w-40">Thiết bị</th>
-                  <th className="p-3 font-bold">Chi tiết thay đổi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-divider">
-                {filteredLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="p-6 text-center text-text-muted">
-                      Không có bản ghi nhật ký hoạt động nào phù hợp.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-bg-app/40">
-                      <td className="p-3 font-mono text-text-secondary">{log.timestamp}</td>
-                      <td className="p-3 font-semibold text-brand">{log.action}</td>
-                      <td className="p-3 font-mono text-text-main">@{log.performedBy}</td>
-                      <td className="p-3 font-mono text-text-muted">{log.ipAddress}</td>
-                      <td className="p-3 text-text-secondary">{log.device}</td>
-                      <td className="p-3 text-text-main">{log.details || '—'}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <Table<ActivityLogItem>
+            rowKey="id"
+            columns={logColumns}
+            dataSource={filteredLogs}
+            pagination={false}
+            scroll={{ x: 900 }}
+            locale={{ emptyText: <>Không có bản ghi nhật ký hoạt động nào phù hợp.</> }}
+          />
           </div>
         </Card>
       )}

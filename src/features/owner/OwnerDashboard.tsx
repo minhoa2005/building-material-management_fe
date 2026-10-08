@@ -18,6 +18,7 @@ import {
   TeamOutlined,
   TruckOutlined,
 } from '@ant-design/icons';
+import { Tabs } from '@shared/components';
 import {
   Alert,
   Button,
@@ -337,65 +338,37 @@ export const OwnerDashboard: React.FC = () => {
 
       {/* Main Tabs Navigation */}
       <div className="rounded-xl border border-border-divider bg-bg-card shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between border-b border-border-divider px-6 pt-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('inventory')}
-              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
-                activeTab === 'inventory'
-                  ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
-              }`}
-            >
-              <AppstoreOutlined className="mr-1.5" /> Quản Lý Kho &amp; Lô Gạch
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('sales')}
-              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
-                activeTab === 'sales'
-                  ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
-              }`}
-            >
-              <TruckOutlined className="mr-1.5" /> Đơn Bán &amp; Giao Nhiều Đợt
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('suppliers')}
-              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
-                activeTab === 'suppliers'
-                  ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
-              }`}
-            >
-              <BankOutlined className="mr-1.5" /> Đặt Hàng Nhà Máy &amp; NCC
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('reports')}
-              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
-                activeTab === 'reports'
-                  ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
-              }`}
-            >
-              <DollarOutlined className="mr-1.5" /> Báo Cáo Lãi Lỗ &amp; Công Nợ
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('admin')}
-              className={`cursor-pointer px-4 py-3 text-xs font-bold transition-all border-b-2 ${
-                activeTab === 'admin'
-                  ? 'border-brand text-brand'
-                  : 'border-transparent text-text-secondary hover:text-brand hover:border-brand-400'
-              }`}
-            >
-              <TeamOutlined className="mr-1.5" /> Quản Trị Hệ Thống WMSD &amp; Tài Khoản
-            </button>
-          </div>
-        </div>
+        <Tabs
+          activeKey={activeTab}
+          onChange={(k) => setActiveTab(k as 'inventory' | 'sales' | 'suppliers' | 'reports' | 'admin')}
+          items={[
+            {
+              key: 'inventory',
+              label: 'Quản Lý Kho & Lô Gạch',
+              icon: <AppstoreOutlined />,
+            },
+            {
+              key: 'sales',
+              label: 'Đơn Bán & Giao Nhiều Đợt',
+              icon: <TruckOutlined />,
+            },
+            {
+              key: 'suppliers',
+              label: 'Đặt Hàng Nhà Máy & NCC',
+              icon: <BankOutlined />,
+            },
+            {
+              key: 'reports',
+              label: 'Báo Cáo Lãi Lỗ & Công Nợ',
+              icon: <DollarOutlined />,
+            },
+            {
+              key: 'admin',
+              label: 'Quản Trị Hệ Thống WMSD & Tài Khoản',
+              icon: <TeamOutlined />,
+            },
+          ]}
+        />
 
 
         {/* Tab 1: Inventory & Lots */}
@@ -765,30 +738,30 @@ export const OwnerDashboard: React.FC = () => {
                     Lối Tắt Quản Trị WMSD
                   </h4>
                   <div className="space-y-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
                       onClick={() => navigate('/accounts')}
-                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                      className="!w-full !justify-between !h-auto !p-2 bg-bg-app hover:bg-brand-light !text-xs font-medium !text-text-main flex items-center transition-colors"
                     >
                       <span>1. Danh Sách Tài Khoản</span>
                       <ArrowRightOutlined className="text-text-muted text-[10px]" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="outline"
                       onClick={() => navigate('/accounts/create')}
-                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                      className="!w-full !justify-between !h-auto !p-2 bg-bg-app hover:bg-brand-light !text-xs font-medium !text-text-main flex items-center transition-colors"
                     >
                       <span>2. Khởi Tạo Nhân Viên Mới</span>
                       <ArrowRightOutlined className="text-text-muted text-[10px]" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="outline"
                       onClick={() => navigate('/accounts/roles')}
-                      className="w-full text-left p-2 rounded-lg bg-bg-app hover:bg-brand-light text-xs font-medium text-text-main flex items-center justify-between transition-colors"
+                      className="!w-full !justify-between !h-auto !p-2 bg-bg-app hover:bg-brand-light !text-xs font-medium !text-text-main flex items-center transition-colors"
                     >
                       <span>3. Bảng Ma Trận Phân Quyền</span>
                       <ArrowRightOutlined className="text-text-muted text-[10px]" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </Card>

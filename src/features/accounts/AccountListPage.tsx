@@ -16,7 +16,7 @@ import {
 } from '@ant-design/icons';
 
 import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Dialog, Input, Select, message } from '@shared/ui';
+import { Button, Card, Dialog, Input, Select, message , Table, type ColumnsType } from '@shared/ui';
 import {
   addAccountActivityLog,
   getStoredAccounts,
@@ -235,6 +235,154 @@ export const AccountListPage: React.FC = () => {
     message.success(`Đã mở khoá tài khoản ${unlockTargetAccount.id} (${unlockTargetAccount.fullName}) thành công.`);
   };
 
+  const columns: ColumnsType<StaffAccount> = [
+    {
+      key: 'column-0',
+      title: <><div className="flex items-center gap-1">
+                    <span>Mã NV</span>
+                    {sortField === 'id' && (
+                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                    )}
+                  </div></>,
+      align: 'left',
+      fixed: 'left',
+      onHeaderCell: () => ({ onClick: () => handleToggleSort('id'), className: 'cursor-pointer' }),
+      render: (_, acc) => (<div className="font-mono font-bold text-brand">{acc.id}</div>),
+    },
+    {
+      key: 'column-1',
+      title: <>Họ và Tên</>,
+      align: 'left',
+      render: (_, acc) => (<div className=""><div className="font-semibold text-text-main hover:underline text-brand">
+                          {acc.fullName}
+                        </div>
+                        <div className="text-[11px] text-text-muted font-mono">@{acc.username}</div></div>),
+    },
+    {
+      key: 'column-2',
+      title: <>Email</>,
+      align: 'left',
+      render: (_, acc) => (<div className="text-text-secondary">{acc.email}</div>),
+    },
+    {
+      key: 'column-3',
+      title: <>Số Điện Thoại</>,
+      align: 'left',
+      render: (_, acc) => (<div className="text-text-secondary font-mono">{acc.phone || '—'}</div>),
+    },
+    {
+      key: 'column-4',
+      title: <>Vai Trò</>,
+      align: 'left',
+      render: (_, acc) => {
+const accRoles = acc.roles || [acc.role];
+const firstRole = accRoles[0];
+const extraRolesCount = accRoles.length - 1;
+return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-light/60 text-brand border border-brand/20">
+                            {ROLE_META[firstRole]?.icon}
+                            {ROLE_META[firstRole]?.label || firstRole}
+                          </span>
+                          {extraRolesCount > 0 && (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-bg-app text-text-secondary border border-border-divider"
+                              title={accRoles.slice(1).map((r) => ROLE_META[r]?.label || r).join(', ')}
+                            >
+                              +{extraRolesCount}
+                            </span>
+                          )}
+                        </div></div>);
+      },
+    },
+    {
+      key: 'column-5',
+      title: <>Trạng Thái</>,
+      align: 'left',
+      render: (_, acc) => (<div className="">{acc.status === 'active' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircleOutlined className="text-[10px]" /> Hoạt động
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-status-error border border-red-200">
+                            <CloseCircleOutlined className="text-[10px]" /> Đã khoá
+                          </span>
+                        )}</div>),
+    },
+    {
+      key: 'column-6',
+      title: <><div className="flex items-center gap-1">
+                    <span>Ngày Tạo</span>
+                    {sortField === 'createdAt' && (
+                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                    )}
+                  </div></>,
+      align: 'left',
+      onHeaderCell: () => ({ onClick: () => handleToggleSort('createdAt'), className: 'cursor-pointer' }),
+      render: (_, acc) => (<div className="font-mono text-text-secondary">{acc.createdAt}</div>),
+    },
+    {
+      key: 'column-7',
+      title: <>Thao Tác</>,
+      align: 'right',
+      onCell: () => ({ onClick: (e) => e.stopPropagation() }),
+      render: (_, acc) => (<div className="text-right"><div className="flex items-center justify-end gap-1.5">
+                          {/* Xem chi tiết */}
+                          <Button
+                            variant="outline"
+                            className="!h-7 px-2 text-xs"
+                            icon={<EyeOutlined />}
+                            onClick={() => navigate(`/accounts/${acc.id}`)}
+                            title="Xem chi tiết"
+                          >
+                            Xem
+                          </Button>
+
+                          {/* Sửa thông tin */}
+                          <Button
+                            variant="outline"
+                            className="!h-7 px-2 text-xs"
+                            icon={<EditOutlined />}
+                            onClick={() => navigate(`/accounts/${acc.id}?edit=1`)}
+                            title="Sửa thông tin"
+                          >
+                            Sửa
+                          </Button>
+
+                          {/* Khoá / Mở khoá */}
+                          {acc.status === 'active' ? (
+                            <Button
+                              variant="outline"
+                              className="!h-7 px-2 text-xs text-status-error hover:bg-red-50 border-red-200"
+                              icon={<LockOutlined />}
+                              onClick={() => {
+                                if (
+                                  acc.username === 'admin' ||
+                                  acc.email === currentLoggedInUser.email
+                                ) {
+                                  message.error('Không được phép tự khoá tài khoản của chính mình.');
+                                  return;
+                                }
+                                setLockTargetAccount(acc);
+                              }}
+                              title="Khoá tài khoản"
+                            >
+                              Khoá
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              className="!h-7 px-2 text-xs text-brand hover:bg-brand-light"
+                              icon={<UnlockOutlined />}
+                              onClick={() => setUnlockTargetAccount(acc)}
+                              title="Mở khoá tài khoản"
+                            >
+                              Mở
+                            </Button>
+                          )}
+                        </div></div>),
+    },
+  ];
+
   return (
     <div className="p-6 space-y-6 w-full">
       <PageHeader
@@ -314,25 +462,25 @@ export const AccountListPage: React.FC = () => {
 
           {/* Lọc khoảng ngày tạo */}
           <div className="md:col-span-3 flex items-center gap-1.5">
-            <input
+            <Input
               type="date"
               value={dateFrom}
               onChange={(e) => {
                 setDateFrom(e.target.value);
                 setCurrentPage(1);
               }}
-              className="h-9 w-full px-2 rounded border border-border-divider text-xs bg-white text-text-main"
+              className="!h-9 !w-full !text-xs"
               title="Từ ngày"
             />
             <span className="text-xs text-text-muted">-</span>
-            <input
+            <Input
               type="date"
               value={dateTo}
               onChange={(e) => {
                 setDateTo(e.target.value);
                 setCurrentPage(1);
               }}
-              className="h-9 w-full px-2 rounded border border-border-divider text-xs bg-white text-text-main"
+              className="!h-9 !w-full !text-xs"
               title="Đến ngày"
             />
           </div>
@@ -363,76 +511,30 @@ export const AccountListPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             <span>Dòng mỗi trang:</span>
-            <select
+            <Select
               value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+              onChange={(val) => {
+                setPageSize(Number(val));
                 setCurrentPage(1);
               }}
-              className="h-7 px-2 rounded border border-border-divider bg-white text-xs text-text-main"
-            >
-              <option value={10}>10 dòng</option>
-              <option value={20}>20 dòng</option>
-              <option value={50}>50 dòng</option>
-            </select>
+              className="!h-7 !text-xs w-28"
+              options={[
+                { value: 10, label: '10 dòng' },
+                { value: 20, label: '20 dòng' },
+                { value: 50, label: '50 dòng' },
+              ]}
+            />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-bg-app border-b border-border-divider text-text-secondary">
-              <tr>
-                {/* Mã NV (Cố định, sortable) */}
-                <th
-                  onClick={() => handleToggleSort('id')}
-                  className="p-3 font-bold text-text-main cursor-pointer hover:bg-bg-app/80 w-28 select-none"
-                >
-                  <div className="flex items-center gap-1">
-                    <span>Mã NV</span>
-                    {sortField === 'id' && (
-                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                    )}
-                  </div>
-                </th>
-
-                {/* Họ và tên */}
-                <th className="p-3 font-bold text-text-main">Họ và Tên</th>
-
-                {/* Email */}
-                <th className="p-3 font-bold text-text-main">Email</th>
-
-                {/* Số điện thoại */}
-                <th className="p-3 font-bold text-text-main">Số Điện Thoại</th>
-
-                {/* Vai trò */}
-                <th className="p-3 font-bold text-text-main">Vai Trò</th>
-
-                {/* Trạng thái */}
-                <th className="p-3 font-bold text-text-main w-32">Trạng Thái</th>
-
-                {/* Ngày tạo (sortable) */}
-                <th
-                  onClick={() => handleToggleSort('createdAt')}
-                  className="p-3 font-bold text-text-main cursor-pointer hover:bg-bg-app/80 w-32 select-none"
-                >
-                  <div className="flex items-center gap-1">
-                    <span>Ngày Tạo</span>
-                    {sortField === 'createdAt' && (
-                      <span className="text-brand">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                    )}
-                  </div>
-                </th>
-
-                {/* Thao tác */}
-                <th className="p-3 font-bold text-text-main text-right w-44">Thao Tác</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-border-divider">
-              {paginatedAccounts.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-10 text-center">
-                    {accounts.length === 0 ? (
+          <Table<StaffAccount>
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedAccounts}
+            pagination={false}
+            scroll={{ x: 1100 }}
+            locale={{ emptyText: <>{accounts.length === 0 ? (
                       <div className="space-y-3">
                         <p className="text-sm text-text-muted">Chưa có tài khoản nào trong hệ thống.</p>
                         <Button
@@ -452,139 +554,9 @@ export const AccountListPage: React.FC = () => {
                           Xoá Bộ Lọc Tìm Kiếm
                         </Button>
                       </div>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                paginatedAccounts.map((acc) => {
-                  const accRoles = acc.roles || [acc.role];
-                  const firstRole = accRoles[0];
-                  const extraRolesCount = accRoles.length - 1;
-
-                  return (
-                    <tr
-                      key={acc.id}
-                      onClick={() => navigate(`/accounts/${acc.id}`)}
-                      className="hover:bg-bg-app/50 transition-colors cursor-pointer"
-                    >
-                      {/* Cột Mã NV */}
-                      <td className="p-3 font-mono font-bold text-brand">{acc.id}</td>
-
-                      {/* Cột Họ và tên (Click navigate M-A04) */}
-                      <td className="p-3">
-                        <div className="font-semibold text-text-main hover:underline text-brand">
-                          {acc.fullName}
-                        </div>
-                        <div className="text-[11px] text-text-muted font-mono">@{acc.username}</div>
-                      </td>
-
-                      {/* Cột Email */}
-                      <td className="p-3 text-text-secondary">{acc.email}</td>
-
-                      {/* Cột SĐT */}
-                      <td className="p-3 text-text-secondary font-mono">{acc.phone || '—'}</td>
-
-                      {/* Cột Vai trò: Hiển thị 1 tag + "+N" nếu nhiều */}
-                      <td className="p-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-light/60 text-brand border border-brand/20">
-                            {ROLE_META[firstRole]?.icon}
-                            {ROLE_META[firstRole]?.label || firstRole}
-                          </span>
-                          {extraRolesCount > 0 && (
-                            <span
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-bg-app text-text-secondary border border-border-divider"
-                              title={accRoles.slice(1).map((r) => ROLE_META[r]?.label || r).join(', ')}
-                            >
-                              +{extraRolesCount}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Cột Trạng thái */}
-                      <td className="p-3">
-                        {acc.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircleOutlined className="text-[10px]" /> Hoạt động
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-status-error border border-red-200">
-                            <CloseCircleOutlined className="text-[10px]" /> Đã khoá
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Cột Ngày tạo */}
-                      <td className="p-3 font-mono text-text-secondary">{acc.createdAt}</td>
-
-                      {/* Cột Thao tác */}
-                      <td
-                        className="p-3 text-right"
-                        onClick={(e) => e.stopPropagation()} // Stop row click
-                      >
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Xem chi tiết */}
-                          <Button
-                            variant="outline"
-                            className="!h-7 px-2 text-xs"
-                            icon={<EyeOutlined />}
-                            onClick={() => navigate(`/accounts/${acc.id}`)}
-                            title="Xem chi tiết"
-                          >
-                            Xem
-                          </Button>
-
-                          {/* Sửa thông tin */}
-                          <Button
-                            variant="outline"
-                            className="!h-7 px-2 text-xs"
-                            icon={<EditOutlined />}
-                            onClick={() => navigate(`/accounts/${acc.id}?edit=1`)}
-                            title="Sửa thông tin"
-                          >
-                            Sửa
-                          </Button>
-
-                          {/* Khoá / Mở khoá */}
-                          {acc.status === 'active' ? (
-                            <Button
-                              variant="outline"
-                              className="!h-7 px-2 text-xs text-status-error hover:bg-red-50 border-red-200"
-                              icon={<LockOutlined />}
-                              onClick={() => {
-                                if (
-                                  acc.username === 'admin' ||
-                                  acc.email === currentLoggedInUser.email
-                                ) {
-                                  message.error('Không được phép tự khoá tài khoản của chính mình.');
-                                  return;
-                                }
-                                setLockTargetAccount(acc);
-                              }}
-                              title="Khoá tài khoản"
-                            >
-                              Khoá
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              className="!h-7 px-2 text-xs text-brand hover:bg-brand-light"
-                              icon={<UnlockOutlined />}
-                              onClick={() => setUnlockTargetAccount(acc)}
-                              title="Mở khoá tài khoản"
-                            >
-                              Mở
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                    )}</> }}
+            onRow={(acc) => ({ onClick: () => navigate(`/accounts/${acc.id}`), className: 'cursor-pointer' })}
+          />
         </div>
 
         {/* PAGINATION FOOTER */}
@@ -612,18 +584,15 @@ export const AccountListPage: React.FC = () => {
                   (pg >= currentPage - 1 && pg <= currentPage + 1)
                 ) {
                   return (
-                    <button
+                    <Button
                       key={pg}
-                      type="button"
+                      variant={pg === currentPage ? 'primary' : 'outline'}
+                      size="sm"
                       onClick={() => setCurrentPage(pg)}
-                      className={`w-7 h-7 rounded text-xs font-semibold cursor-pointer ${
-                        pg === currentPage
-                          ? 'bg-brand text-white'
-                          : 'bg-white border border-border-divider text-text-main hover:bg-bg-app'
-                      }`}
+                      className="!w-7 !h-7 !min-h-0 !p-0 !text-xs font-semibold"
                     >
                       {pg}
-                    </button>
+                    </Button>
                   );
                 }
                 return null;

@@ -12,7 +12,7 @@ import {
 
 
 import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, Dialog, Input, message } from '@shared/ui';
+import { Button, Card, Checkbox, Dialog, Input, message, Radio, Switch } from '@shared/ui';
 import {
   CERATILE_FACILITIES,
   getStoredAccounts,
@@ -321,13 +321,14 @@ export const CreateAccountPage: React.FC = () => {
                 <label className="text-xs font-semibold text-text-main">
                   Mã nhân viên <span className="text-status-error">*</span>
                 </label>
-                <button
-                  type="button"
+                <Button
+                  variant="link"
+                  size="sm"
                   onClick={generateStaffCode}
-                  className="text-xs text-brand font-medium hover:underline flex items-center gap-1 cursor-pointer"
+                  className="!h-auto !min-h-0 !p-0 text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <ReloadOutlined className="text-[10px]" /> Tự sinh mã
-                </button>
+                </Button>
               </div>
               <Input
                 placeholder="Ví dụ: NV007 (3–20 ký tự chữ và số)"
@@ -389,12 +390,12 @@ export const CreateAccountPage: React.FC = () => {
               <label className="text-xs font-semibold text-text-main mb-1.5 block">
                 Ngày sinh (≥ 18 tuổi)
               </label>
-              <input
+              <Input
                 type="date"
                 max={maxDobDate}
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-border-divider bg-white text-sm text-text-main focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                className="!h-10"
               />
             </div>
 
@@ -446,13 +447,14 @@ export const CreateAccountPage: React.FC = () => {
                 <label className="text-xs font-semibold text-text-main">
                   Mật khẩu tạm <span className="text-status-error">*</span>
                 </label>
-                <button
-                  type="button"
+                <Button
+                  variant="link"
+                  size="sm"
                   onClick={generatePassword}
-                  className="text-xs text-brand font-medium hover:underline flex items-center gap-1 cursor-pointer"
+                  className="!h-auto !min-h-0 !p-0 text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <KeyOutlined className="text-[10px]" /> Tạo ngẫu nhiên
-                </button>
+                </Button>
               </div>
               <Input
                 type="text"
@@ -474,15 +476,11 @@ export const CreateAccountPage: React.FC = () => {
                 Nhân viên sẽ được yêu cầu đổi mật khẩu bảo mật trước khi thao tác các tính năng ERP.
               </div>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={mustChangePassword}
-                onChange={(e) => setMustChangePassword(e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand" />
-            </label>
+            <Switch
+              checked={mustChangePassword}
+              onChange={(checked) => setMustChangePassword(checked)}
+              aria-label="Bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên"
+            />
           </div>
 
           {/* Vai trò nghiệp vụ (Multi-select) */}
@@ -504,11 +502,11 @@ export const CreateAccountPage: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={isChecked}
                         onChange={() => {}} // handled by div click
-                        className="rounded text-brand focus:ring-brand"
+                        aria-label={opt.label}
+                        className="pointer-events-none"
                       />
                       <span className="text-xs font-bold">{opt.label}</span>
                     </div>
@@ -543,11 +541,11 @@ export const CreateAccountPage: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={isChecked}
                           onChange={() => {}}
-                          className="rounded text-brand focus:ring-brand"
+                          aria-label={f.label}
+                          className="pointer-events-none"
                         />
                         <span className="text-xs font-semibold">{f.label}</span>
                       </div>
@@ -564,30 +562,18 @@ export const CreateAccountPage: React.FC = () => {
             <label className="text-xs font-semibold text-text-main mb-2 block">
               Trạng thái ban đầu <span className="text-status-error">*</span>:
             </label>
-            <div className="flex items-center gap-6">
-              <label className="inline-flex items-center gap-2 text-xs text-text-main cursor-pointer">
-                <input
-                  type="radio"
-                  name="initialStatus"
-                  value="active"
-                  checked={initialStatus === 'active'}
-                  onChange={() => setInitialStatus('active')}
-                  className="text-brand focus:ring-brand"
-                />
-                <span className="font-medium text-brand">Đang hoạt động (Mặc định)</span>
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs text-text-main cursor-pointer">
-                <input
-                  type="radio"
-                  name="initialStatus"
-                  value="inactive"
-                  checked={initialStatus === 'inactive'}
-                  onChange={() => setInitialStatus('inactive')}
-                  className="text-status-error focus:ring-status-error"
-                />
-                <span className="font-medium text-status-error">Đã khoá</span>
-              </label>
-            </div>
+            <Radio.Group
+              value={initialStatus}
+              onChange={(e) => setInitialStatus(e.target.value as AccountStatus)}
+              className="flex items-center gap-6"
+            >
+              <Radio value="active" className="!text-xs font-medium text-brand">
+                Đang hoạt động (Mặc định)
+              </Radio>
+              <Radio value="inactive" className="!text-xs font-medium text-status-error">
+                Đã khoá
+              </Radio>
+            </Radio.Group>
           </div>
         </Card>
 

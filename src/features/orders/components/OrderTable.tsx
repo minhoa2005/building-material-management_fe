@@ -39,14 +39,15 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       width: 170,
       render: (text: string, record) => (
         <div>
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => onViewDetail(record)}
-            className="cursor-pointer font-bold text-brand hover:underline text-left block text-[13.5px]"
+            className="!h-auto !min-h-0 !p-0 font-bold text-brand hover:underline text-left block text-[13.5px]"
             title="Xem chi tiết đơn hàng"
           >
             {text}
-          </button>
+          </Button>
           <div className="text-[11px] text-text-muted mt-0.5">
             {formatDate(record.createdAt)}
           </div>

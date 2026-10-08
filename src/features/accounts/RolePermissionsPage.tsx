@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons';
 
 import { PageHeader } from '@shared/components/PageHeader';
-import { Button, Card, message } from '@shared/ui';
+import { Button, Card, Checkbox, Table, message, type ColumnsType } from '@shared/ui';
 
 import {
   ADMIN_MODULE_SPECS,
@@ -17,7 +17,7 @@ import {
   getStoredRoleMatrices,
   saveStoredRoleMatrices,
 } from './mockData';
-import type { PermissionAction, RolePermissionMatrix, StaffRole } from './types';
+import type { ModulePermissionSpec, PermissionAction, RolePermissionMatrix, StaffRole } from './types';
 
 const ROLE_KEYS: StaffRole[] = ['admin', 'owner', 'sales', 'warehouse', 'accountant'];
 
@@ -125,6 +125,52 @@ export const RolePermissionsPage: React.FC = () => {
       `Đã lưu cấu hình ma trận phân quyền cho vai trò ${currentRoleMatrix.roleName}! Thay đổi đã áp dụng cho ${roleAccountCounts[activeRoleKey]} tài khoản.`,
     );
   };
+
+  const roleColumns: ColumnsType<ModulePermissionSpec> = [
+    {
+      key: 'moduleName',
+      title: 'Module Nghiệp Vụ',
+      dataIndex: 'moduleName',
+      width: 240,
+      render: (name: string) => <span className="font-semibold text-text-main">{name}</span>,
+    },
+    ...(['view', 'create', 'edit', 'approve'] as PermissionAction[]).map((action) => ({
+      key: action,
+      title: (
+        <div className="flex flex-col items-center gap-1">
+          <span className="font-bold text-text-main">
+            {action === 'view' ? 'Xem' : action === 'create' ? 'Tạo' : action === 'edit' ? 'Sửa' : 'Duyệt'}
+          </span>
+          <Button
+            variant="link"
+            size="sm"
+            onClick={() => handleToggleAllColumn(action)}
+            className="!h-auto !min-h-0 !p-0 text-[10px] text-brand hover:underline"
+          >
+            Chọn tất cả
+          </Button>
+        </div>
+      ),
+      align: 'center' as const,
+      width: 110,
+      render: (_: unknown, mod: ModulePermissionSpec) => {
+        const isSupported = mod.supportedActions.includes(action);
+        if (!isSupported) {
+          return <span className="text-text-muted">—</span>;
+        }
+
+        const isChecked = Boolean(currentRoleMatrix.actions[mod.moduleId]?.[action]);
+
+        return (
+          <Checkbox
+            checked={isChecked}
+            onChange={() => handleToggleAction(mod.moduleId, action)}
+            aria-label={`${mod.moduleName} - ${action}`}
+          />
+        );
+      },
+    })),
+  ];
 
   return (
     <div className="p-6 space-y-6 w-full">
@@ -252,109 +298,13 @@ export const RolePermissionsPage: React.FC = () => {
 
             {/* Bảng 14 Module chuẩn M-A05 */}
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border border-border-divider">
-                <thead className="bg-bg-app border-b border-border-divider text-text-secondary">
-                  <tr>
-                    <th className="p-3 font-bold text-text-main w-60">Module Nghiệp Vụ</th>
-
-                    {/* Header Cột: Xem */}
-                    <th className="p-3 text-center w-28">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="font-bold text-text-main">Xem</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAllColumn('view')}
-                          className="text-[10px] text-brand hover:underline cursor-pointer"
-                        >
-                          Chọn tất cả
-                        </button>
-                      </div>
-                    </th>
-
-                    {/* Header Cột: Tạo */}
-                    <th className="p-3 text-center w-28">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="font-bold text-text-main">Tạo</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAllColumn('create')}
-                          className="text-[10px] text-brand hover:underline cursor-pointer"
-                        >
-                          Chọn tất cả
-                        </button>
-                      </div>
-                    </th>
-
-                    {/* Header Cột: Sửa */}
-                    <th className="p-3 text-center w-28">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="font-bold text-text-main">Sửa</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAllColumn('edit')}
-                          className="text-[10px] text-brand hover:underline cursor-pointer"
-                        >
-                          Chọn tất cả
-                        </button>
-                      </div>
-                    </th>
-
-                    {/* Header Cột: Duyệt */}
-                    <th className="p-3 text-center w-28">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="font-bold text-text-main">Duyệt</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAllColumn('approve')}
-                          className="text-[10px] text-brand hover:underline cursor-pointer"
-                        >
-                          Chọn tất cả
-                        </button>
-                      </div>
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border-divider">
-                  {ADMIN_MODULE_SPECS.map((mod, index) => {
-                    const rowBg = index % 2 === 0 ? 'bg-white' : 'bg-bg-app/20';
-
-                    return (
-                      <tr key={mod.moduleId} className={`${rowBg} hover:bg-bg-app/60`}>
-                        <td className="p-3 font-semibold text-text-main">
-                          {mod.moduleName}
-                        </td>
-
-                        {(['view', 'create', 'edit', 'approve'] as PermissionAction[]).map((action) => {
-                          const isSupported = mod.supportedActions.includes(action);
-                          if (!isSupported) {
-                            return (
-                              <td key={action} className="p-3 text-center text-text-muted">
-                                —
-                              </td>
-                            );
-                          }
-
-                          const isChecked = Boolean(
-                            currentRoleMatrix.actions[mod.moduleId]?.[action],
-                          );
-
-                          return (
-                            <td key={action} className="p-3 text-center">
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => handleToggleAction(mod.moduleId, action)}
-                                className="w-4 h-4 rounded text-brand focus:ring-brand cursor-pointer"
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <Table<ModulePermissionSpec>
+                rowKey="moduleId"
+                columns={roleColumns}
+                dataSource={ADMIN_MODULE_SPECS}
+                pagination={false}
+                scroll={{ x: 700 }}
+              />
             </div>
 
             {/* Footer action */}

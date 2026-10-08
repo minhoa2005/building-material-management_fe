@@ -287,9 +287,13 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             Phương Thức Khai Báo Lô Hàng:
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => setMode('existing_product')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setMode('existing_product');
+              }}
               className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
                 mode === 'existing_product'
                   ? 'border-brand bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
@@ -301,16 +305,26 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 <div className="font-bold text-text-main">Nhập thêm Lô mới cho mẫu gạch đã có</div>
                 <div className="text-[11px] text-text-muted">Chọn mã gạch có sẵn và khai báo số lô/tone mới</div>
               </div>
-            </button>
+            </div>
 
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => {
                 setMode('new_product');
                 setProductName('');
                 setSku('');
                 setBatchNumber('Lô M01');
                 setColorTone('Tone Sáng (T1)');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  setMode('new_product');
+                  setProductName('');
+                  setSku('');
+                  setBatchNumber('Lô M01');
+                  setColorTone('Tone Sáng (T1)');
+                }
               }}
               className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
                 mode === 'new_product'
@@ -323,7 +337,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 <div className="font-bold text-text-main">Khai báo mẫu gạch mới &amp; Tạo lô đầu</div>
                 <div className="text-[11px] text-text-muted">Nhập sản phẩm mới chưa từng có trong danh mục</div>
               </div>
-            </button>
+            </div>
           </div>
         </div>
 
@@ -440,13 +454,14 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 <label className="font-semibold text-text-main">
                   Số Lô Hàng (Lot/Batch) <span className="text-red-500">*</span>
                 </label>
-                <button
-                  type="button"
+                <Button
+                  variant="link"
+                  size="sm"
                   onClick={handleGenerateBatchCode}
-                  className="text-[10px] text-brand hover:underline cursor-pointer font-medium"
+                  className="!h-auto !min-h-0 !p-0 text-[10px] text-brand hover:underline font-medium"
                 >
                   Sinh mã
-                </button>
+                </Button>
               </div>
               <Input
                 value={batchNumber}

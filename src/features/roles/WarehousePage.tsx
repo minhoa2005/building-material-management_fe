@@ -17,8 +17,7 @@ import {
   Input,
   Select,
   Tag,
-  message,
-} from '@shared/ui';
+  message, Table, type ColumnsType } from '@shared/ui';
 import { CreateBatchModal, MOCK_TILE_PRODUCTS } from '@features/owner';
 import type { TileProduct } from '@features/owner';
 
@@ -96,6 +95,114 @@ export const WarehousePage: React.FC = () => {
         return <Tag color="default">V1 • Chuẩn</Tag>;
     }
   };
+
+  const columns: ColumnsType<TileProduct> = [
+    {
+      key: 'column-0',
+      title: <>Mã SKU &amp; Tên Mặt Hàng</>,
+      align: 'left',
+      fixed: 'left',
+      render: (_, prod) => (<div className=""><div className="font-bold text-text-main">{prod.name}</div>
+                    <div className="font-mono text-[11px] text-text-muted">{prod.sku}</div></div>),
+    },
+    {
+      key: 'column-1',
+      title: <>Nhãn Hàng</>,
+      align: 'left',
+      render: (_, prod) => (<div className=""><Tag color="cyan">{prod.brand}</Tag></div>),
+    },
+    {
+      key: 'column-2',
+      title: <>Kích Thước &amp; Đóng Gói</>,
+      align: 'left',
+      render: (_, prod) => (<div className=""><div>{prod.dimensions}</div>
+                    <div className="text-[11px] text-text-muted">{prod.packaging}</div></div>),
+    },
+    {
+      key: 'column-3',
+      title: <>Số Lô &amp; Mã Màu (Tone)</>,
+      align: 'left',
+      render: (_, prod) => (<div className=""><div className="font-bold text-brand-dark flex items-center gap-1.5">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand-light text-brand text-[10px] font-mono font-bold">
+                        Lô
+                      </span>
+                      {prod.batchNumber}
+                    </div>
+                    <div className="text-[11px] font-medium text-text-secondary">{prod.colorTone}</div></div>),
+    },
+    {
+      key: 'column-4',
+      title: <>Độ Biến Sắc &amp; Calibre</>,
+      align: 'left',
+      render: (_, prod) => (<div className=""><div>{getShadeTag(prod.shadeVariation)}</div>
+                    <div className="text-[10px] text-text-muted mt-0.5">
+                      {prod.calibre || 'Calibre 0 (Chuẩn)'}
+                    </div></div>),
+    },
+    {
+      key: 'column-5',
+      title: <>Tồn Thực Tế</>,
+      align: 'center',
+      render: (_, prod) => (<div className="text-center"><div className="font-bold text-text-main font-mono">
+                      {prod.stockQty.toLocaleString('vi-VN')} m²
+                    </div>
+                    {prod.totalBoxes ? (
+                      <div className="text-[10px] text-text-muted">
+                        ~{prod.totalBoxes.toLocaleString('vi-VN')} thùng
+                      </div>
+                    ) : null}</div>),
+    },
+    {
+      key: 'column-6',
+      title: <>Khả Dụng</>,
+      align: 'center',
+      render: (_, prod) => (<div className="text-center"><span
+                      className={`inline-block rounded-full px-2.5 py-0.5 font-bold font-mono ${
+                        prod.availableQty > 0
+                          ? 'bg-brand-light text-brand-dark'
+                          : 'bg-bg-app text-text-muted'
+                      }`}
+                    >
+                      {prod.availableQty.toLocaleString('vi-VN')} m²
+                    </span></div>),
+    },
+    {
+      key: 'column-7',
+      title: <>Vị Trí Kệ Kho</>,
+      align: 'left',
+      render: (_, prod) => (<div className=""><span className="rounded bg-bg-app px-2 py-1 font-mono text-[11px] text-text-main border border-border-divider">
+                      {prod.warehouseLocation}
+                    </span></div>),
+    },
+    {
+      key: 'column-8',
+      title: <>Trạng Thái</>,
+      align: 'center',
+      render: (_, prod) => (<div className="text-center">{prod.status === 'available' ? (
+                      <Tag color="success">Còn Hàng</Tag>
+                    ) : prod.status === 'low_stock' ? (
+                      <Tag color="warning">Sắp Hết</Tag>
+                    ) : (
+                      <Tag color="error">Hết Hàng</Tag>
+                    )}</div>),
+    },
+    {
+      key: 'column-9',
+      title: <>Thao Tác</>,
+      align: 'center',
+      render: (_, prod) => (<div className="text-center"><Button
+                      variant="outline"
+                      size="sm"
+                      icon={<EyeOutlined />}
+                      onClick={() => {
+                        setSelectedProduct(prod);
+                        setIsDetailModalOpen(true);
+                      }}
+                    >
+                      Chi Tiết
+                    </Button></div>),
+    },
+  ];
 
   return (
     <div className="space-y-6 p-6">
@@ -281,102 +388,13 @@ export const WarehousePage: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-text-secondary">
-            <thead className="bg-bg-app font-semibold uppercase text-text-muted">
-              <tr>
-                <th className="px-4 py-3">Mã SKU &amp; Tên Mặt Hàng</th>
-                <th className="px-3 py-3">Nhãn Hàng</th>
-                <th className="px-3 py-3">Kích Thước &amp; Đóng Gói</th>
-                <th className="px-3 py-3">Số Lô &amp; Mã Màu (Tone)</th>
-                <th className="px-3 py-3">Độ Biến Sắc &amp; Calibre</th>
-                <th className="px-3 py-3 text-center">Tồn Thực Tế</th>
-                <th className="px-3 py-3 text-center">Khả Dụng</th>
-                <th className="px-3 py-3">Vị Trí Kệ Kho</th>
-                <th className="px-3 py-3 text-center">Trạng Thái</th>
-                <th className="px-3 py-3 text-center">Thao Tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-divider">
-              {filteredProducts.map((prod) => (
-                <tr key={prod.id} className="hover:bg-bg-app/50 transition-colors">
-                  <td className="px-4 py-3.5">
-                    <div className="font-bold text-text-main">{prod.name}</div>
-                    <div className="font-mono text-[11px] text-text-muted">{prod.sku}</div>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <Tag color="cyan">{prod.brand}</Tag>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <div>{prod.dimensions}</div>
-                    <div className="text-[11px] text-text-muted">{prod.packaging}</div>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <div className="font-bold text-brand-dark flex items-center gap-1.5">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand-light text-brand text-[10px] font-mono font-bold">
-                        Lô
-                      </span>
-                      {prod.batchNumber}
-                    </div>
-                    <div className="text-[11px] font-medium text-text-secondary">{prod.colorTone}</div>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <div>{getShadeTag(prod.shadeVariation)}</div>
-                    <div className="text-[10px] text-text-muted mt-0.5">
-                      {prod.calibre || 'Calibre 0 (Chuẩn)'}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3.5 text-center">
-                    <div className="font-bold text-text-main font-mono">
-                      {prod.stockQty.toLocaleString('vi-VN')} m²
-                    </div>
-                    {prod.totalBoxes ? (
-                      <div className="text-[10px] text-text-muted">
-                        ~{prod.totalBoxes.toLocaleString('vi-VN')} thùng
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3.5 text-center">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 font-bold font-mono ${
-                        prod.availableQty > 0
-                          ? 'bg-brand-light text-brand-dark'
-                          : 'bg-bg-app text-text-muted'
-                      }`}
-                    >
-                      {prod.availableQty.toLocaleString('vi-VN')} m²
-                    </span>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <span className="rounded bg-bg-app px-2 py-1 font-mono text-[11px] text-text-main border border-border-divider">
-                      {prod.warehouseLocation}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3.5 text-center">
-                    {prod.status === 'available' ? (
-                      <Tag color="success">Còn Hàng</Tag>
-                    ) : prod.status === 'low_stock' ? (
-                      <Tag color="warning">Sắp Hết</Tag>
-                    ) : (
-                      <Tag color="error">Hết Hàng</Tag>
-                    )}
-                  </td>
-                  <td className="px-3 py-3.5 text-center">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={<EyeOutlined />}
-                      onClick={() => {
-                        setSelectedProduct(prod);
-                        setIsDetailModalOpen(true);
-                      }}
-                    >
-                      Chi Tiết
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table<TileProduct>
+            rowKey="id"
+            columns={columns}
+            dataSource={filteredProducts}
+            pagination={false}
+            scroll={{ x: 1400 }}
+          />
         </div>
       </div>
 

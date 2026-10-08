@@ -1,4 +1,5 @@
 import React from 'react';
+import { Table, type ColumnsType } from '@shared/ui';
 
 export interface LoginAuditItem {
   time: string;
@@ -79,41 +80,58 @@ export const LoginAuditTable: React.FC<LoginAuditTableProps> = ({
   logs = DEFAULT_LOGS,
   className = '',
 }) => {
+  const columns: ColumnsType<LoginAuditItem> = [
+    {
+      key: 'column-0',
+      title: <>Thời Gian</>,
+      align: 'left',
+      fixed: 'left',
+      render: (_, log) => (<div className="font-mono text-text-muted">{log.time}</div>),
+    },
+    {
+      key: 'column-1',
+      title: <>Nhân Sự / @Username</>,
+      align: 'left',
+      render: (_, log) => (<div className=""><span className="font-bold text-text-main">{log.name}</span>
+                <span className="block text-[11px] text-text-muted">@{log.user}</span></div>),
+    },
+    {
+      key: 'column-2',
+      title: <>Vai Trò</>,
+      align: 'left',
+      render: (_, log) => (<div className=""><span className={`px-2 py-0.5 rounded text-[11px] font-bold ${log.roleBg}`}>
+                  {log.role}
+                </span></div>),
+    },
+    {
+      key: 'column-3',
+      title: <>Địa Chỉ IP</>,
+      align: 'left',
+      render: (_, log) => (<div className="font-mono text-text-secondary">{log.ip}</div>),
+    },
+    {
+      key: 'column-4',
+      title: <>Thiết Bị / Client</>,
+      align: 'left',
+      render: (_, log) => (<div className="text-text-muted">{log.client}</div>),
+    },
+    {
+      key: 'column-5',
+      title: <>Trạng Thái</>,
+      align: 'right',
+      render: (_, log) => (<div className={`text-right font-semibold ${log.statusColor}`}>{log.status}</div>),
+    },
+  ];
+
   return (
     <div className={`overflow-x-auto ${className}`}>
-      <table className="w-full text-left text-xs text-text-secondary">
-        <thead>
-          <tr className="border-b border-border-divider text-[11px] font-bold text-text-muted uppercase bg-bg-app">
-            <th className="py-2.5 px-3">Thời Gian</th>
-            <th className="py-2.5 px-3">Nhân Sự / @Username</th>
-            <th className="py-2.5 px-3">Vai Trò</th>
-            <th className="py-2.5 px-3">Địa Chỉ IP</th>
-            <th className="py-2.5 px-3">Thiết Bị / Client</th>
-            <th className="py-2.5 px-3 text-right">Trạng Thái</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-divider">
-          {logs.map((log, idx) => (
-            <tr key={idx} className="hover:bg-bg-app/50 transition-colors">
-              <td className="py-2.5 px-3 font-mono text-text-muted">{log.time}</td>
-              <td className="py-2.5 px-3">
-                <span className="font-bold text-text-main">{log.name}</span>
-                <span className="block text-[11px] text-text-muted">@{log.user}</span>
-              </td>
-              <td className="py-2.5 px-3">
-                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${log.roleBg}`}>
-                  {log.role}
-                </span>
-              </td>
-              <td className="py-2.5 px-3 font-mono text-text-secondary">{log.ip}</td>
-              <td className="py-2.5 px-3 text-text-muted">{log.client}</td>
-              <td className={`py-2.5 px-3 text-right font-semibold ${log.statusColor}`}>
-                {log.status}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Table<LoginAuditItem>
+            rowKey={(log) => `${log.time}-${log.user}-${log.ip}`}
+            columns={columns}
+            dataSource={logs}
+            pagination={false}
+            scroll={{ x: 900 }}
+          />
     </div>
   );
 };

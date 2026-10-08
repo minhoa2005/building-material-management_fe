@@ -9,6 +9,7 @@ import {
   InfoCircleOutlined,
   InboxOutlined,
   LockOutlined,
+  ShopOutlined,
   ShoppingOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -29,11 +30,20 @@ export const DEMO_ROLES: DemoRolePreset[] = [
   {
     id: 'admin',
     roleName: 'Quản trị viên',
-    roleTitle: 'Chủ cửa hàng',
+    roleTitle: 'Quản trị hệ thống',
     email: 'admin@ceratile.vn',
     password: 'Admin@123',
     icon: <CrownOutlined className="text-brand" />,
-    desc: 'Toàn quyền quản trị danh mục, phê duyệt và báo cáo tổng quan',
+    desc: 'Quản lý tài khoản nhân viên, vai trò và quyền; không tham gia nghiệp vụ kho',
+  },
+  {
+    id: 'owner',
+    roleName: 'Chủ cửa hàng',
+    roleTitle: 'Ban điều hành',
+    email: 'owner@ceratile.vn',
+    password: 'Owner@123',
+    icon: <ShopOutlined className="text-brand" />,
+    desc: 'Cấu hình sản phẩm & lô, phê duyệt bổ sung / chuyển kho / điều chỉnh tồn / trả hàng NCC, xem báo cáo',
   },
   {
     id: 'sales',
@@ -51,7 +61,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     email: 'warehouse@ceratile.vn',
     password: 'Kho@123',
     icon: <InboxOutlined className="text-brand" />,
-    desc: 'Quản lý số lô & tone màu, kiểm đếm nhập - xuất, điều phối xe',
+    desc: 'Nhập - kiểm - cất hàng, chuyển vị trí / chuyển kho, kiểm kê, soạn hàng xuất kho',
   },
   {
     id: 'accountant',
@@ -60,7 +70,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     email: 'accountant@ceratile.vn',
     password: 'KeToan@123',
     icon: <AccountBookOutlined className="text-brand" />,
-    desc: 'Đối soát công nợ NCC/khách, tiền thu lái xe và hóa đơn MISA',
+    desc: 'Nhà cung cấp, yêu cầu bổ sung, đơn mua hàng, công nợ nhập và trả hàng NCC',
   },
 ];
 
@@ -142,7 +152,10 @@ export const LoginPage: React.FC = () => {
         return;
       }
 
-      const activeRole = DEMO_ROLES.find((r) => r.id === selectedRole) || DEMO_ROLES[0];
+      const activeRole =
+        DEMO_ROLES.find((r) => r.email.toLowerCase() === trimmedUser.toLowerCase()) ||
+        DEMO_ROLES.find((r) => r.id === selectedRole) ||
+        DEMO_ROLES[0];
 
       if (trimmedPass !== activeRole.password && trimmedPass !== 'Admin@123' && trimmedPass !== 'Ceratile@2025') {
         setLoading(false);
@@ -229,11 +242,17 @@ export const LoginPage: React.FC = () => {
           {DEMO_ROLES.map((role) => {
             const isSelected = selectedRole === role.id;
             return (
-              <button
+              <div
                 key={role.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => handleSelectRole(role)}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-left transition-all ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    handleSelectRole(role);
+                  }
+                }}
+                className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-left transition-all last:col-span-2 ${
                   isSelected
                     ? 'border-brand bg-brand-light/60 shadow-xs'
                     : 'border-border-divider bg-bg-card hover:border-brand-hover/60 hover:bg-bg-app'
@@ -253,7 +272,7 @@ export const LoginPage: React.FC = () => {
                 {isSelected && (
                   <CheckCircleOutlined className="shrink-0 text-xs text-brand" />
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -310,13 +329,14 @@ export const LoginPage: React.FC = () => {
             >
               Mật khẩu
             </label>
-            <button
-              type="button"
+            <Button
+              variant="link"
+              size="sm"
               onClick={() => setIsForgotModalOpen(true)}
-              className="cursor-pointer text-xs font-medium text-brand hover:underline"
+              className="!h-auto !min-h-0 !p-0 !text-xs font-medium text-brand hover:underline"
             >
               Quên mật khẩu?
-            </button>
+            </Button>
           </div>
           <Input.Password
             id="password"

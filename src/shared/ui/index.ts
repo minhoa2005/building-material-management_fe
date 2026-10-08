@@ -22,6 +22,7 @@ export * from './SearchFilterInput';
 export * from './Select';
 export * from './Space';
 export * from './Spin';
+export * from './Switch';
 export * from './Table';
 export * from './Tabs';
 export * from './Tag';

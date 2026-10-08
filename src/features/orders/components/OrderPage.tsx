@@ -82,7 +82,7 @@ export const OrderPage: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const rawOrders = data?.data ?? [];
+  const rawOrders = useMemo(() => data?.data ?? [], [data?.data]);
   const total = data?.total ?? 0;
 
   // Filter client-side by date if provided
@@ -230,76 +230,61 @@ export const OrderPage: React.FC = () => {
       <Card className="p-4 border border-border-divider bg-white rounded-xl shadow-2xs space-y-3.5">
         {/* Quick Filter Status Tabs */}
         <div className="flex flex-wrap items-center gap-2 border-b border-border-divider/70 pb-3 text-xs">
-          <button
-            type="button"
+          <Button
+            variant={statusFilter === 'all' ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => {
               setStatusFilter('all');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              statusFilter === 'all'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-bg-app text-text-secondary hover:bg-bg-neutral-pill hover:text-brand'
-            }`}
+            className="!h-8 !px-3 font-semibold !text-xs"
           >
             Tất Cả ({kpis.totalCount})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={statusFilter === 'processing' ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => {
               setStatusFilter('processing');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              statusFilter === 'processing'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-bg-app text-text-secondary hover:bg-bg-neutral-pill hover:text-brand'
-            }`}
+            className="!h-8 !px-3 font-semibold !text-xs"
           >
             Đang Giao Hàng ({kpis.processingCount})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={statusFilter === 'pending' ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => {
               setStatusFilter('pending');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              statusFilter === 'pending'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-bg-app text-text-secondary hover:bg-bg-neutral-pill hover:text-brand'
-            }`}
+            className="!h-8 !px-3 font-semibold !text-xs"
           >
             Chờ Tiếp Nhận ({kpis.pendingCount})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={statusFilter === 'completed' ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => {
               setStatusFilter('completed');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              statusFilter === 'completed'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-bg-app text-text-secondary hover:bg-bg-neutral-pill hover:text-brand'
-            }`}
+            className="!h-8 !px-3 font-semibold !text-xs"
           >
             Đã Hoàn Tất ({kpis.completedCount})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={statusFilter === 'cancelled' ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => {
               setStatusFilter('cancelled');
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              statusFilter === 'cancelled'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-bg-app text-text-secondary hover:bg-bg-neutral-pill hover:text-brand'
-            }`}
+            className="!h-8 !px-3 font-semibold !text-xs"
           >
             Đã Hủy Đơn ({kpis.cancelledCount})
-          </button>
+          </Button>
         </div>
 
         {/* Filter Inputs Grid */}
@@ -337,28 +322,26 @@ export const OrderPage: React.FC = () => {
               ]}
             />
           </div>
-
-          {/* Date range inputs */}
           <div className="md:col-span-3 flex items-center gap-1.5">
-            <input
+            <Input
               type="date"
               value={dateFrom}
               onChange={(e) => {
                 setDateFrom(e.target.value);
                 setCurrentPage(1);
               }}
-              className="h-9 w-full px-2 rounded-lg border border-border-divider text-xs bg-white text-text-main shadow-2xs"
+              className="!h-9 !w-full !text-xs shadow-2xs"
               title="Từ ngày"
             />
             <span className="text-xs text-text-muted">-</span>
-            <input
+            <Input
               type="date"
               value={dateTo}
               onChange={(e) => {
                 setDateTo(e.target.value);
                 setCurrentPage(1);
               }}
-              className="h-9 w-full px-2 rounded-lg border border-border-divider text-xs bg-white text-text-main shadow-2xs"
+              className="!h-9 !w-full !text-xs shadow-2xs"
               title="Đến ngày"
             />
           </div>
