@@ -136,7 +136,7 @@ export const AdjustmentDetailPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6 p-6 max-w-5xl mx-auto">
+    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between border-b border-border-divider/60 pb-3">
         <Button
