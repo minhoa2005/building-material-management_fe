@@ -463,16 +463,16 @@ export const TransfersListPage: React.FC = () => {
     {
       title: 'Tuyến Đường & Phương Tiện',
       key: 'route',
-      width: 260,
+      width: 275,
       render: (_, r) => (
         <div className="space-y-1.5">
           <div className="font-semibold text-text-main text-xs flex items-center gap-1.5">
-            <span className="truncate max-w-[110px]">{r.fromWarehouse}</span>
-            <SwapOutlined className="text-brand shrink-0" />
-            <span className="truncate max-w-[110px]">{r.toWarehouse}</span>
+            <span className="truncate max-w-[125px]">{r.fromWarehouse}</span>
+            <SwapOutlined className="text-brand shrink-0 text-xs mx-0.5" />
+            <span className="truncate max-w-[125px]">{r.toWarehouse}</span>
           </div>
 
-          <div className="text-[11px] text-text-muted flex items-center gap-1">
+          <div className="text-[11px] text-text-muted flex items-center gap-1.5">
             <TruckOutlined className="text-text-secondary" />
             <span className="font-mono font-bold text-text-main">{r.vehiclePlate || '29C-842.15'}</span>
             <span>•</span>
@@ -489,6 +489,7 @@ export const TransfersListPage: React.FC = () => {
     {
       title: 'Mặt Hàng & Chi Tiết Chênh Lệch',
       key: 'discrepancy',
+      width: 310,
       render: (_, r) => {
         if (!r.discrepancy) {
           return (
@@ -645,11 +646,11 @@ export const TransfersListPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
       {/* 1. Header with Title & Quick Batch Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between pb-1">
+        <div className="space-y-1.5 max-w-3xl">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
               <SafetyCertificateOutlined /> Điều Vận & Logistics Liên Kho
             </span>
@@ -657,15 +658,15 @@ export const TransfersListPage: React.FC = () => {
               Độc quyền quyết định chênh lệch: Store Owner
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-text-main">
             Điều Chuyển Kho & Xử Lý Chênh Lệch Gạch
           </h1>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
             Kiểm soát hư hao, bể vỡ khi xe tải vận chuyển gạch giữa Kho Tổng và các chi nhánh. Phân định trách nhiệm (vận chuyển / kho xuất / kiểm đếm lại) và tự động sinh phiếu điều chỉnh kho kế toán.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap sm:shrink-0 pt-1">
           <Button
             variant="outline"
             size="md"
@@ -701,11 +702,11 @@ export const TransfersListPage: React.FC = () => {
       </div>
 
       {/* 2. Interactive KPI Metrics Strip (5 Cards) - 60-30-10 rule */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
         {/* Card 1: Chênh Lệch Chờ Duyệt */}
         <div
           onClick={() => setActiveTab('discrepancy_pending')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-4 sm:p-4.5 shadow-xs transition-all flex flex-col justify-between ${
             activeTab === 'discrepancy_pending'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white hover:border-brand/40'
@@ -719,19 +720,20 @@ export const TransfersListPage: React.FC = () => {
               <ClockCircleOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-[26px] font-black text-brand tracking-tight">{stats.pendingCount}</span>
             <span className="text-xs font-semibold text-text-muted">chuyến xe</span>
           </div>
-          <div className="mt-1 text-[11px] font-bold text-brand font-mono">
-            {formatVND(stats.pendingLossValue)}
+          <div className="mt-2.5 pt-2 border-t border-border-divider/50 flex items-center justify-between text-[11px]">
+            <span className="text-text-muted">Tổn thất ước tính:</span>
+            <span className="font-bold text-brand font-mono">{formatVND(stats.pendingLossValue)}</span>
           </div>
         </div>
 
         {/* Card 2: Thiệt Hại Vỡ Vận Chuyển (10% Status Accent) */}
         <div
           onClick={() => setActiveTab('transit_damage')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-4 sm:p-4.5 shadow-xs transition-all flex flex-col justify-between ${
             activeTab === 'transit_damage'
               ? 'border-status-error bg-red-50/40 ring-1 ring-status-error'
               : 'border-border-divider bg-white hover:border-status-error/40'
@@ -745,12 +747,12 @@ export const TransfersListPage: React.FC = () => {
               <AlertOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2">
-            <span className="text-xl font-black text-status-error font-mono">
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-xl sm:text-[22px] font-black text-status-error font-mono tracking-tight">
               {formatVND(stats.transitDamageVal)}
             </span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2.5 pt-2 border-t border-status-error/20 text-[11px] text-text-muted truncate">
             Đổ pallet, tài xế hỗ trợ bồi thường
           </div>
         </div>
@@ -758,7 +760,7 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 3: Thất Thoát Kho Xuất */}
         <div
           onClick={() => setActiveTab('source_loss')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-4 sm:p-4.5 shadow-xs transition-all flex flex-col justify-between ${
             activeTab === 'source_loss'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white hover:border-brand/40'
@@ -772,12 +774,12 @@ export const TransfersListPage: React.FC = () => {
               <WarningOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2">
-            <span className="text-xl font-black text-brand font-mono">
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-xl sm:text-[22px] font-black text-brand font-mono tracking-tight">
               {formatVND(stats.sourceLossVal)}
             </span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2.5 pt-2 border-t border-border-divider/50 text-[11px] text-text-muted truncate">
             Bốc thiếu gạch tại kệ kho nguồn
           </div>
         </div>
@@ -785,7 +787,7 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 4: Chuyển Kho Hoàn Tất */}
         <div
           onClick={() => setActiveTab('completed')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-4 sm:p-4.5 shadow-xs transition-all flex flex-col justify-between ${
             activeTab === 'completed'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white hover:border-brand/40'
@@ -799,11 +801,11 @@ export const TransfersListPage: React.FC = () => {
               <CheckCircleOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.completedCount}</span>
-            <span className="text-xs text-text-muted">chuyến an toàn</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-[26px] font-black text-brand tracking-tight">{stats.completedCount}</span>
+            <span className="text-xs font-semibold text-text-muted">chuyến an toàn</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2.5 pt-2 border-t border-border-divider/50 text-[11px] text-text-muted truncate">
             Không phát sinh khiếu nại vỡ
           </div>
         </div>
@@ -811,7 +813,7 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 5: Tổng Sản Lượng Điều Chuyển */}
         <div
           onClick={() => setActiveTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-4 sm:p-4.5 shadow-xs transition-all flex flex-col justify-between ${
             activeTab === 'all'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white hover:border-brand/40'
@@ -825,11 +827,11 @@ export const TransfersListPage: React.FC = () => {
               <SwapOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.totalBoxesVolume}</span>
-            <span className="text-xs text-text-muted">hộp ({stats.totalSqmVolume.toFixed(0)} m²)</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-[26px] font-black text-brand tracking-tight">{stats.totalBoxesVolume}</span>
+            <span className="text-xs font-semibold text-text-muted">hộp ({stats.totalSqmVolume.toFixed(0)} m²)</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2.5 pt-2 border-t border-border-divider/50 text-[11px] text-text-muted truncate">
             Luân chuyển điều phối liên chi nhánh
           </div>
         </div>
@@ -837,16 +839,16 @@ export const TransfersListPage: React.FC = () => {
 
       {/* 3. Batch Selection Toolbar (if any rows selected) */}
       {selectedRowKeys.length > 0 && (
-        <div className="flex items-center justify-between bg-brand-light border border-border-brand rounded-xl px-4 py-2.5">
+        <div className="flex items-center justify-between bg-brand-light border border-border-brand rounded-xl px-5 py-3 shadow-xs">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-xs text-brand">
-              Đã chọn <strong className="text-sm font-black">{selectedRowKeys.length}</strong> chuyến
+            <span className="font-semibold text-xs sm:text-sm text-brand">
+              Đã chọn <strong className="text-sm sm:text-base font-black">{selectedRowKeys.length}</strong> chuyến
               {selectedPendingItems.length > 0 && (
                 <span> ({selectedPendingItems.length} chuyến chờ xử lý, tổng giá trị chênh lệch: <strong className="font-mono">{formatVND(selectedTotalLoss)}</strong>)</span>
               )}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {selectedPendingItems.length > 0 && (
               <Button
                 variant="primary"
@@ -870,19 +872,19 @@ export const TransfersListPage: React.FC = () => {
       )}
 
       {/* 4. Main Card Table with Search, Filter Drawer, and Tabs */}
-      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">
         {/* Toolbar */}
-        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="px-5 py-4 sm:px-6 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="text-xs text-text-muted whitespace-nowrap">
-              Tìm thấy <strong className="text-brand font-bold">{filteredTransfers.length}</strong> / {transfers.length} chuyến chuyển kho
+            <span className="text-xs sm:text-sm text-text-secondary whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold text-sm sm:text-base">{filteredTransfers.length}</strong> / {transfers.length} chuyến chuyển kho
             </span>
             {hasActiveFilters && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+                className="text-text-muted hover:text-status-error text-xs font-medium !px-2.5"
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -890,7 +892,7 @@ export const TransfersListPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end">
-            <div className="w-full sm:w-[380px]">
+            <div className="w-full sm:w-[400px] lg:w-[440px]">
               <SearchFilterInput
                 placeholder="Tìm mã phiếu, kho xuất, kho đích, lái xe, biển số..."
                 value={searchQuery}
@@ -905,7 +907,7 @@ export const TransfersListPage: React.FC = () => {
 
         {/* Active Filter Badges */}
         {activeAdvancedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/40">
+          <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 sm:px-6 border-b border-border-divider/50 bg-bg-neutral/40">
             <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
             {selectedFromWh !== 'all' && (
               <Tag
@@ -947,7 +949,7 @@ export const TransfersListPage: React.FC = () => {
         )}
 
         {/* Segment Tabs */}
-        <div className="px-4 pt-2 border-b border-border-divider">
+        <div className="px-5 pt-3 sm:px-6 sm:pt-4 border-b border-border-divider bg-bg-neutral/15">
           <Tabs
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
@@ -955,9 +957,9 @@ export const TransfersListPage: React.FC = () => {
               {
                 key: 'discrepancy_pending',
                 label: (
-                  <span className="flex items-center gap-1.5 font-semibold">
+                  <span className="flex items-center gap-1.5 font-semibold text-xs sm:text-sm">
                     Chênh lệch chờ duyệt
-                    <span className="rounded-full bg-brand-light px-2 py-0.2 text-[11px] font-bold text-brand">
+                    <span className="rounded-full bg-brand-light px-2 py-0.5 text-[11px] font-bold text-brand">
                       {stats.pendingCount}
                     </span>
                   </span>
