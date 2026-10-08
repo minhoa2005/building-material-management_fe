@@ -42,4 +42,40 @@ describe('ownerStore', () => {
     const reverted = ownerStore.toggleProductStatus(first.id);
     expect(reverted?.status).toBe(initialStatus);
   });
+
+  it('approves supplier return with 5% penalty when defect rate > 2% (UC-100)', () => {
+    const returns = ownerStore.getSupplierReturns();
+    const highDefectPending = returns.find((r) => r.status === 'pending' && r.supplierDefectRate90d > 2.0);
+    expect(highDefectPending).toBeDefined();
+
+    if (highDefectPending) {
+      ownerStore.approveSupplierReturn(
+        highDefectPending.id,
+        'debt_deduction',
+        'Store Owner duyệt cấn trừ công nợ kèm phạt 5%',
+        true,
+      );
+
+      const updated = ownerStore.getSupplierReturnById(highDefectPending.id);
+      expect(updated?.status).toBe('approved');
+      expect(updated?.compensationType).toBe('debt_deduction');
+      expect(updated?.penaltyApplied).toBe(true);
+      expect(updated?.penaltyAmount).toBe(Math.round(highDefectPending.returnTotalValue * 0.05));
+    }
+  });
+
+  it('batch approves multiple pending supplier returns', () => {
+    const returns = ownerStore.getSupplierReturns();
+    const pendingIds = returns.filter((r) => r.status === 'pending').map((r) => r.id);
+    expect(pendingIds.length).toBeGreaterThanOrEqual(2);
+
+    ownerStore.batchApproveSupplierReturns(pendingIds, 'debt_deduction', 'Duyệt hàng loạt');
+
+    const updatedReturns = ownerStore.getSupplierReturns();
+    pendingIds.forEach((id) => {
+      const item = updatedReturns.find((r) => r.id === id);
+      expect(item?.status).toBe('approved');
+      expect(item?.compensationType).toBe('debt_deduction');
+    });
+  });
 });

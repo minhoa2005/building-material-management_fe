@@ -148,32 +148,72 @@ export interface ReplenishmentOrder {
   expectedDeliveryDate?: string; // Dự kiến ngày giao
 }
 
+export type DefectType =
+  | 'chipping'
+  | 'warpage'
+  | 'glaze_crack'
+  | 'shade_mismatch'
+  | 'calibre_mismatch'
+  | 'surface_pinhole';
+
+export interface SupplierReturnEvidence {
+  id: string;
+  title: string;
+  description: string;
+  defectSeverity: 'critical' | 'major' | 'minor';
+  tag: string;
+  imageUrl?: string;
+}
+
 export interface SupplierReturnItem {
   id: string;
   productId: string;
   productSku: string;
   productName: string;
   lotNumber: string;
+  colorTone?: string; // Ví dụ: T02, V04, W01
+  calibre?: string; // Ví dụ: C1, C2, C3
+  sqmPerBox?: number; // Hệ số m²/hộp (1.44, 1.92, 0.96)
+  boxesCount?: number; // Số hộp
+  totalSqm?: number; // Tổng diện tích m²
   stockQty: number;
-  requestedQty: number;
+  requestedQty: number; // Hộp hoặc m²
   approvedQty?: number;
   unit: string;
   unitPrice: number;
+  totalItemValue?: number;
+  defectType?: DefectType;
+  defectTypeLabel?: string;
+  defectSeverity?: 'critical' | 'major' | 'minor';
   reason: string;
+  palletNo?: string;
 }
 
 export interface SupplierReturnOrder {
   id: string;
   code: string;
   supplierName: string;
+  supplierCode?: string;
   createdAt: string;
+  warehouseName?: string;
+  warehouseZone?: string;
   status: 'pending' | 'approved' | 'rejected';
   compensationType?: 'refund' | 'exchange' | 'debt_deduction';
   returnTotalValue: number;
   supplierDefectRate90d: number;
   previousReturnsCount: number;
+  kcsInspector?: string;
+  kcsReportCode?: string;
+  supplierTotalDebt?: number;
+  penaltyApplied?: boolean;
+  penaltyRatePercent?: number; // Thường là 5%
+  penaltyAmount?: number;
+  finalSettlementValue?: number; // Giá trị sau khi trừ hoặc cộng phạt
+  exchangeRequirement?: string; // Yêu cầu đổi bù
   notes?: string;
+  approvalNotes?: string;
   rejectionReason?: string;
+  evidencePhotos?: SupplierReturnEvidence[];
   items: SupplierReturnItem[];
 }
 

@@ -867,25 +867,357 @@ const DEFAULT_SUPPLIER_RETURNS: SupplierReturnOrder[] = [
     id: 'ret-01',
     code: 'YCTH-2026-0018',
     supplierName: 'Công ty Cổ phần Đồng Tâm',
+    supplierCode: 'NCC-DT',
     createdAt: '06/10/2026 10:20',
+    warehouseName: 'Kho Đông Anh',
+    warehouseZone: 'Khu Hàng Lỗi K2 (Bãi D)',
     status: 'pending',
-    returnTotalValue: 12600000,
-    supplierDefectRate90d: 3.4,
+    compensationType: 'debt_deduction',
+    returnTotalValue: 18144000,
+    supplierDefectRate90d: 3.4, // Vượt ngưỡng 2.0%
     previousReturnsCount: 4,
-    notes: 'Lô gạch ngoại thất Cotto bị mẻ góc 36 hộp khi kiểm đếm nhập kho',
+    kcsInspector: 'Lê Văn Thắng (KCS Kho Đông Anh)',
+    kcsReportCode: 'BBKĐ-2026-0042',
+    supplierTotalDebt: 1250000000,
+    penaltyApplied: true,
+    penaltyRatePercent: 5,
+    penaltyAmount: 907200,
+    finalSettlementValue: 19051200,
+    notes: 'Lô gạch ngoại thất Cotto bị mẻ góc 72 hộp khi bốc dỡ từ xe tải nhà máy.',
+    evidencePhotos: [
+      {
+        id: 'ev-01',
+        title: 'Mẻ góc & sứt cạnh viền gạch',
+        description: '72 hộp bị sứt mẻ góc 3-5mm do pallet xô lệch khi vận chuyển đường dài từ Long An',
+        defectSeverity: 'critical',
+        tag: 'Mẻ cạnh',
+      },
+      {
+        id: 'ev-02',
+        title: 'Rạn men chân chim bề mặt',
+        description: '18 hộp xuất hiện vết rạn chân chim viền góc khi soi đèn kiểm định KCS',
+        defectSeverity: 'major',
+        tag: 'Rạn men',
+      },
+      {
+        id: 'ev-03',
+        title: 'Biên bản đồng kiểm nhận dỡ hàng',
+        description: 'Biên bản hiện trường có chữ ký xác nhận của tài xế xe tải nhà máy Đồng Tâm',
+        defectSeverity: 'minor',
+        tag: 'Biên bản',
+      },
+    ],
     items: [
       {
         id: 'ret-i-1',
         productId: 'prod-05',
         productSku: 'GK-DT-6060-A1',
-        productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto',
+        productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto 60x60',
         lotNumber: 'LOT-DT-202605-D02',
-        stockQty: 36,
-        requestedQty: 36,
-        approvedQty: 36,
+        colorTone: 'T02 (Đỏ đất)',
+        calibre: 'C2',
+        sqmPerBox: 1.44,
+        boxesCount: 72,
+        totalSqm: 103.68,
+        stockQty: 72,
+        requestedQty: 72,
+        approvedQty: 72,
         unit: 'Hộp (1.44 m²)',
         unitPrice: 252000,
-        reason: 'Mẻ góc và rạn men bề mặt khi bốc dỡ',
+        totalItemValue: 18144000,
+        defectType: 'chipping',
+        defectTypeLabel: 'Mẻ góc & sứt cạnh viền',
+        defectSeverity: 'critical',
+        palletNo: 'PL-DT-08',
+        reason: 'Mẻ góc vát viền 3-5mm và rạn men bề mặt do va đập thùng không lót mút xốp',
+      },
+    ],
+  },
+  {
+    id: 'ret-02',
+    code: 'YCTH-2026-0019',
+    supplierName: 'Tổng Công ty Viglacera - CTCP',
+    supplierCode: 'NCC-VGC',
+    createdAt: '07/10/2026 09:15',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    warehouseZone: 'Khu Cách Ly Kiểm Định (Ô A-04)',
+    status: 'pending',
+    compensationType: 'exchange',
+    returnTotalValue: 34560000,
+    supplierDefectRate90d: 2.8, // Vượt ngưỡng 2.0%
+    previousReturnsCount: 3,
+    kcsInspector: 'Trần Hoàng Hải (Trưởng ban KCS)',
+    kcsReportCode: 'BBKĐ-2026-0048',
+    supplierTotalDebt: 2450000000,
+    penaltyApplied: false,
+    notes: 'Gạch Granite Viglacera Platinum 80x80 cong vênh bề mặt vượt ngưỡng tiêu chuẩn TCVN 7745',
+    exchangeRequirement: 'Yêu cầu nhà máy giao bù 90 hộp lô mới đúng Tone V04, Calibre C3 chuẩn phẳng',
+    evidencePhotos: [
+      {
+        id: 'ev-04',
+        title: 'Đo độ võng thước căn lá',
+        description: 'Độ cong tâm đo bằng dưỡng căn lá đạt 1.85mm (ngưỡng TCVN cho phép <= 0.8mm)',
+        defectSeverity: 'critical',
+        tag: 'Cong vênh',
+      },
+      {
+        id: 'ev-05',
+        title: 'Chênh lệch đường chéo 2 đầu',
+        description: 'Sai số đường chéo hai đầu viên gạch lệch 2.2mm không thể khít đường ron 2mm',
+        defectSeverity: 'major',
+        tag: 'Sai kích thước',
+      },
+      {
+        id: 'ev-06',
+        title: 'Thử nghiệm ghép mặt công trình',
+        description: 'Thợ ốp công trình Ecopark từ chối nhận hàng vì gờ cạnh bị kênh mặt phẳng',
+        defectSeverity: 'critical',
+        tag: 'Hiện trường',
+      },
+    ],
+    items: [
+      {
+        id: 'ret-i-2',
+        productId: 'prod-02',
+        productSku: 'GK-VGC-8080-A1',
+        productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+        lotNumber: 'LOT-VGC-202607-P01',
+        colorTone: 'V04 (Xám khói)',
+        calibre: 'C3',
+        sqmPerBox: 1.44,
+        boxesCount: 90,
+        totalSqm: 129.6,
+        stockQty: 90,
+        requestedQty: 90,
+        approvedQty: 90,
+        unit: 'Hộp (1.44 m²)',
+        unitPrice: 384000,
+        totalItemValue: 34560000,
+        defectType: 'warpage',
+        defectTypeLabel: 'Cong vênh bề mặt quá dung sai',
+        defectSeverity: 'critical',
+        palletNo: 'PL-VGC-14',
+        reason: 'Độ võng mặt cong vênh > 1.8mm, sai lệch đường chéo vượt tiêu chuẩn TCVN',
+      },
+    ],
+  },
+  {
+    id: 'ret-03',
+    code: 'YCTH-2026-0020',
+    supplierName: 'Công ty Cổ phần Tập đoàn Prime',
+    supplierCode: 'NCC-PRI',
+    createdAt: '08/10/2026 08:30',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    warehouseZone: 'Khu Hàng Chờ Xử Lý (Ô C-02)',
+    status: 'pending',
+    compensationType: 'exchange',
+    returnTotalValue: 8820000,
+    supplierDefectRate90d: 1.1, // An toàn
+    previousReturnsCount: 1,
+    kcsInspector: 'Đỗ Mạnh Cường (KCS)',
+    kcsReportCode: 'BBKĐ-2026-0051',
+    supplierTotalDebt: 890000000,
+    penaltyApplied: false,
+    notes: 'Sai lệch tone màu: Bao bì in Tone W01 nhưng ruột men thực tế ngả vàng Tone W03',
+    exchangeRequirement: 'Đổi 45 hộp lô mới chuẩn Tone W01 trắng vân khói đồng bộ dự án',
+    evidencePhotos: [
+      {
+        id: 'ev-07',
+        title: 'So sánh viên mẫu chuẩn vs thực tế',
+        description: 'Viên mẫu chuẩn W01 đặt cạnh viên thực tế bị ngả vàng tone W03 rất rõ dưới ánh sáng ban ngày',
+        defectSeverity: 'major',
+        tag: 'Lệch Tone',
+      },
+      {
+        id: 'ev-08',
+        title: 'Nhãn mác dán trên bao bì hộp',
+        description: 'Vỏ hộp in sai mã tem dán xuất xưởng từ phân xưởng nung Prime Tiền Phong',
+        defectSeverity: 'minor',
+        tag: 'Nhãn mác',
+      },
+    ],
+    items: [
+      {
+        id: 'ret-i-3',
+        productId: 'prod-03',
+        productSku: 'GO-PRI-3060-B02',
+        productName: 'Gạch Ốp Tường Prime Men Bóng Vân Mây 30x60',
+        lotNumber: 'LOT-PRI-202606-W04',
+        colorTone: 'W01 (Bao bì) / W03 (Ruột men)',
+        calibre: 'C1',
+        sqmPerBox: 1.44,
+        boxesCount: 45,
+        totalSqm: 64.8,
+        stockQty: 45,
+        requestedQty: 45,
+        approvedQty: 45,
+        unit: 'Hộp (1.44 m²)',
+        unitPrice: 196000,
+        totalItemValue: 8820000,
+        defectType: 'shade_mismatch',
+        defectTypeLabel: 'Lệch tone màu men bao bì vs thực tế',
+        defectSeverity: 'major',
+        palletNo: 'PL-PRI-03',
+        reason: 'Men thực tế lệch tone vàng W03, không đồng bộ với lô trước đã giao cho khách dự án',
+      },
+    ],
+  },
+  {
+    id: 'ret-04',
+    code: 'YCTH-2026-0015',
+    supplierName: 'Công ty TNHH Gạch Men Taicera',
+    supplierCode: 'NCC-TAI',
+    createdAt: '03/10/2026 14:10',
+    warehouseName: 'Kho Đông Anh',
+    warehouseZone: 'Khu Hàng Đã Xử Lý Xuất Trả',
+    status: 'approved',
+    compensationType: 'debt_deduction',
+    returnTotalValue: 26400000,
+    supplierDefectRate90d: 0.9,
+    previousReturnsCount: 2,
+    kcsInspector: 'Vũ Đình Toàn (KCS)',
+    kcsReportCode: 'BBKĐ-2026-0038',
+    supplierTotalDebt: 1680000000,
+    penaltyApplied: false,
+    finalSettlementValue: 26400000,
+    notes: 'Đã ký biên bản đối soát và trừ trực tiếp vào đợt thanh toán ủy nhiệm chi ngày 05/10.',
+    approvalNotes: 'Duyệt trừ công nợ đợt thanh toán kỳ 1 tháng 10. Kho Đông Anh bàn giao gạch cho xe NCC Taicera đến nhận hàng ngày 04/10.',
+    evidencePhotos: [
+      {
+        id: 'ev-09',
+        title: 'Bọt khí lỗ kim mặt men thạch anh',
+        description: 'Bề mặt bóng kính xuất hiện lỗ kim li ti rải rác > 5 nốt/viên, không đạt chuẩn loại 1',
+        defectSeverity: 'minor',
+        tag: 'Lỗ kim',
+      },
+    ],
+    items: [
+      {
+        id: 'ret-i-4',
+        productId: 'prod-08',
+        productSku: 'GK-TAI-6060-G01',
+        productName: 'Gạch Đồng Chất Taicera Thạch Anh Mờ 60x60',
+        lotNumber: 'LOT-TAI-202604-T08',
+        colorTone: 'T08 (Xám xi măng)',
+        calibre: 'C2',
+        sqmPerBox: 1.44,
+        boxesCount: 80,
+        totalSqm: 115.2,
+        stockQty: 80,
+        requestedQty: 80,
+        approvedQty: 80,
+        unit: 'Hộp (1.44 m²)',
+        unitPrice: 330000,
+        totalItemValue: 26400000,
+        defectType: 'surface_pinhole',
+        defectTypeLabel: 'Lỗ kim bọt men rải rác',
+        defectSeverity: 'minor',
+        palletNo: 'PL-TAI-11',
+        reason: 'Lỗ kim và bọt khí men rải rác mặt bóng kính vượt quá 5 vết/viên',
+      },
+    ],
+  },
+  {
+    id: 'ret-05',
+    code: 'YCTH-2026-0012',
+    supplierName: 'Công ty Cổ phần Gạch Catalan',
+    supplierCode: 'NCC-CAT',
+    createdAt: '29/09/2026 11:45',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    warehouseZone: 'Khu Hàng Đổi Trả Chờ Bù',
+    status: 'approved',
+    compensationType: 'exchange',
+    returnTotalValue: 15600000,
+    supplierDefectRate90d: 1.4,
+    previousReturnsCount: 2,
+    kcsInspector: 'Nguyễn Văn Tuấn (KCS)',
+    kcsReportCode: 'BBKĐ-2026-0035',
+    supplierTotalDebt: 750000000,
+    notes: 'NCC Catalan cam kết giao bù lô mới cùng Tone C02 vào chuyến xe ngày 12/10.',
+    approvalNotes: 'Duyệt phương án đổi lô mới cùng quy cách. Yêu cầu kho kiểm tra kỹ Calibre C2 trước khi nhập kho.',
+    exchangeRequirement: 'Đổi bù 30 hộp gạch Catalan Porcelain 60x120 Calibre C2 chuẩn',
+    evidencePhotos: [
+      {
+        id: 'ev-10',
+        title: 'Rạn nứt men viền khổ lớn 60x120',
+        description: 'Vết nứt chân chim góc cạnh do sốc nhiệt làm nứt lớp men bóng kính khi ép phôi',
+        defectSeverity: 'major',
+        tag: 'Rạn nứt men',
+      },
+    ],
+    items: [
+      {
+        id: 'ret-i-5',
+        productId: 'prod-09',
+        productSku: 'GK-CAT-6012-P03',
+        productName: 'Gạch Catalan Khổ Lớn Porcelain 60x120',
+        lotNumber: 'LOT-CAT-202606-C02',
+        colorTone: 'C02 (Vân mây Carrara)',
+        calibre: 'C2',
+        sqmPerBox: 1.44,
+        boxesCount: 30,
+        totalSqm: 43.2,
+        stockQty: 30,
+        requestedQty: 30,
+        approvedQty: 30,
+        unit: 'Hộp (1.44 m²)',
+        unitPrice: 520000,
+        totalItemValue: 15600000,
+        defectType: 'glaze_crack',
+        defectTypeLabel: 'Rạn nứt men sốc nhiệt',
+        defectSeverity: 'major',
+        palletNo: 'PL-CAT-02',
+        reason: 'Rạn nứt men chân chim góc cạnh do sốc nhiệt trong lò nung nhà máy',
+      },
+    ],
+  },
+  {
+    id: 'ret-06',
+    code: 'YCTH-2026-0009',
+    supplierName: 'Công ty Cổ phần Tập đoàn Prime',
+    supplierCode: 'NCC-PRI',
+    createdAt: '25/09/2026 16:30',
+    warehouseName: 'Kho Đông Anh',
+    warehouseZone: 'Bãi Dỡ Hàng Xe Nâng',
+    status: 'rejected',
+    returnTotalValue: 6200000,
+    supplierDefectRate90d: 1.1,
+    previousReturnsCount: 1,
+    kcsInspector: 'Lê Văn Thắng (KCS Kho Đông Anh)',
+    kcsReportCode: 'BBKĐ-2026-0028',
+    supplierTotalDebt: 890000000,
+    rejectionReason: 'Biên bản xác định lỗi do xe nâng nội bộ va quệt góc pallet tại bãi dỡ hàng Kho Đông Anh sau khi đã ký nhận đủ với lái xe nhà máy. Kho làm thủ tục xuất hủy nội bộ, không chuyển trả NCC.',
+    evidencePhotos: [
+      {
+        id: 'ev-11',
+        title: 'Vết va quệt càng xe nâng kho',
+        description: 'Vết rách bao bì và vỡ góc khớp với kích thước bản càng xe nâng Toyota số 2',
+        defectSeverity: 'minor',
+        tag: 'Lỗi nội bộ',
+      },
+    ],
+    items: [
+      {
+        id: 'ret-i-6',
+        productId: 'prod-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
+        lotNumber: 'LOT-PRI-202608-B08',
+        colorTone: 'B08',
+        calibre: 'C2',
+        sqmPerBox: 1.92,
+        boxesCount: 16,
+        totalSqm: 30.72,
+        stockQty: 16,
+        requestedQty: 16,
+        unit: 'Hộp (1.92 m²)',
+        unitPrice: 387500,
+        totalItemValue: 6200000,
+        defectType: 'chipping',
+        defectTypeLabel: 'Bể vỡ va quệt càng nâng',
+        defectSeverity: 'minor',
+        palletNo: 'PL-PRI-09',
+        reason: 'Vỡ cạnh hộp do va quệt xe nâng nội bộ kho trong quá trình sắp xếp pallet',
       },
     ],
   },
@@ -1238,7 +1570,12 @@ export const ownerStore = {
 
   // Supplier Returns
   getSupplierReturns(): SupplierReturnOrder[] {
-    return loadFromStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
+    const stored = loadFromStorage<SupplierReturnOrder[] | null>(STORAGE_KEYS.SUPPLIER_RETURNS, null);
+    if (!stored || stored.length < DEFAULT_SUPPLIER_RETURNS.length || !stored[0]?.kcsReportCode) {
+      saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
+      return DEFAULT_SUPPLIER_RETURNS;
+    }
+    return stored;
   },
   getSupplierReturnById(id: string): SupplierReturnOrder | undefined {
     return this.getSupplierReturns().find((r) => r.id === id);
@@ -1247,15 +1584,50 @@ export const ownerStore = {
     id: string,
     compensationType: 'refund' | 'exchange' | 'debt_deduction',
     notes?: string,
+    penaltyApplied?: boolean,
+    approvedQtys?: Record<string, number>,
   ): void {
     const list = this.getSupplierReturns();
     const item = list.find((r) => r.id === id);
     if (item) {
       item.status = 'approved';
       item.compensationType = compensationType;
-      if (notes) item.notes = notes;
+      if (notes) {
+        item.notes = notes;
+        item.approvalNotes = notes;
+      }
+      if (penaltyApplied !== undefined) {
+        item.penaltyApplied = penaltyApplied;
+        item.penaltyRatePercent = penaltyApplied ? 5 : 0;
+        item.penaltyAmount = penaltyApplied ? Math.round(item.returnTotalValue * 0.05) : 0;
+        item.finalSettlementValue = item.returnTotalValue + (item.penaltyAmount || 0);
+      }
+      if (approvedQtys) {
+        item.items = item.items.map((i) => ({
+          ...i,
+          approvedQty: approvedQtys[i.id] !== undefined ? approvedQtys[i.id] : i.requestedQty,
+        }));
+      }
       saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
     }
+  },
+  batchApproveSupplierReturns(
+    ids: string[],
+    compensationType: 'refund' | 'exchange' | 'debt_deduction' = 'debt_deduction',
+    notes?: string,
+  ): void {
+    const list = this.getSupplierReturns();
+    list.forEach((item) => {
+      if (ids.includes(item.id) && item.status === 'pending') {
+        item.status = 'approved';
+        item.compensationType = compensationType;
+        if (notes) {
+          item.notes = notes;
+          item.approvalNotes = notes;
+        }
+      }
+    });
+    saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
   },
   rejectSupplierReturn(id: string, reason: string): void {
     const list = this.getSupplierReturns();
