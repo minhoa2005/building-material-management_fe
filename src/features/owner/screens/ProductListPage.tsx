@@ -457,7 +457,7 @@ export const ProductListPage: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate(`/products/${record.id}`)}
+            onClick={() => navigate(`/products/${record.id}?mode=edit`)}
             title="Chi tiết & Lịch sử"
             leftIcon={<EditOutlined />}
             className="!px-2 text-xs"
