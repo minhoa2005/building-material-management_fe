@@ -4,14 +4,17 @@ import {
   BarcodeOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
+  DownOutlined,
   DownloadOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
+  FilterOutlined,
   InboxOutlined,
   PlusOutlined,
   QrcodeOutlined,
   SearchOutlined,
+  UpOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
 import {
@@ -23,6 +26,7 @@ import {
   Select,
   Switch,
   Table,
+  Tag,
   Tooltip,
   message,
 } from '@shared/ui';
@@ -48,6 +52,7 @@ export const ProductListPage: React.FC = () => {
   const [belowMinOnly, setBelowMinOnly] = useState<boolean>(() => {
     return searchParams.get('belowMin') === 'true';
   });
+  const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
 
   // Quick View Drawer / Modal state
   const [quickViewProduct, setQuickViewProduct] = useState<TileProductDetail | null>(null);
@@ -73,6 +78,15 @@ export const ProductListPage: React.FC = () => {
     const set = new Set<string>();
     products.forEach((p) => {
       set.add(`${p.dimensions.length}×${p.dimensions.width}`);
+    });
+    return Array.from(set);
+  }, [products]);
+
+  // Distinct suppliers from products
+  const supplierOptions = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.defaultSupplier) set.add(p.defaultSupplier);
     });
     return Array.from(set);
   }, [products]);
@@ -169,14 +183,34 @@ export const ProductListPage: React.FC = () => {
     setBelowMinOnly(false);
   };
 
-  const hasActiveFilters =
-    searchQuery ||
-    selectedCategory !== 'all' ||
-    selectedDimension !== 'all' ||
-    selectedGrade !== 'all' ||
-    selectedSupplier !== 'all' ||
-    selectedStatus !== 'all' ||
-    belowMinOnly;
+  const clearAdvancedFilters = () => {
+    setSelectedCategory('all');
+    setSelectedDimension('all');
+    setSelectedGrade('all');
+    setSelectedSupplier('all');
+    setSelectedStatus('all');
+    setBelowMinOnly(false);
+  };
+
+  const activeAdvancedCount = useMemo(() => {
+    let count = 0;
+    if (selectedCategory !== 'all') count++;
+    if (selectedDimension !== 'all') count++;
+    if (selectedGrade !== 'all') count++;
+    if (selectedSupplier !== 'all') count++;
+    if (selectedStatus !== 'all') count++;
+    if (belowMinOnly) count++;
+    return count;
+  }, [
+    selectedCategory,
+    selectedDimension,
+    selectedGrade,
+    selectedSupplier,
+    selectedStatus,
+    belowMinOnly,
+  ]);
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
 
   const formatVND = (num: number) => {
     return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
@@ -557,101 +591,269 @@ export const ProductListPage: React.FC = () => {
 
       {/* Filter Card */}
       <Card className="border-border-divider">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {/* Ô tìm kiếm */}
-          <div className="lg:col-span-2">
-            <Input
-              placeholder="Mã SKU, tên mẫu, barcode EAN-13..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefix={<SearchOutlined className="text-text-muted" />}
-              allowClear
-            />
-          </div>
-
-          {/* Nhóm hàng */}
-          <div>
-            <Select
-              value={selectedCategory}
-              onChange={(val) => setSelectedCategory(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả nhóm hàng' },
-                { value: 'Gạch lát nền', label: 'Gạch lát nền' },
-                { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
-                { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
-                { value: 'Gạch trang trí', label: 'Gạch trang trí' },
-              ]}
-              className="w-full"
-            />
-          </div>
-
-          {/* Kích thước */}
-          <div>
-            <Select
-              value={selectedDimension}
-              onChange={(val) => setSelectedDimension(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả kích thước' },
-                ...dimensionOptions.map((dim) => ({
-                  value: dim,
-                  label: `${dim} mm`,
-                })),
-              ]}
-              className="w-full"
-            />
-          </div>
-
-          {/* Phân loại */}
-          <div>
-            <Select
-              value={selectedGrade}
-              onChange={(val) => setSelectedGrade(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả phân loại' },
-                { value: 'A1', label: 'Loại 1 (A1)' },
-                { value: 'A2', label: 'Loại 2 (A2)' },
-                { value: 'A3', label: 'Loại 3 (A3)' },
-              ]}
-              className="w-full"
-            />
-          </div>
-
-          {/* Trạng thái */}
-          <div>
-            <Select
-              value={selectedStatus}
-              onChange={(val) => setSelectedStatus(val as string)}
-              options={[
-                { value: 'all', label: 'Tất cả trạng thái' },
-                { value: 'active', label: 'Đang kinh doanh' },
-                { value: 'inactive', label: 'Ngừng kinh doanh' },
-              ]}
-              className="w-full"
-            />
-          </div>
-        </div>
-
-        {/* Checkbox Dưới tồn tối thiểu & Clear Filters */}
-        <div className="mt-3 flex flex-wrap items-center justify-between border-t border-border-divider/50 pt-3">
-          <div className="flex items-center gap-4">
-            <Checkbox
-              checked={belowMinOnly}
-              onChange={(e) => setBelowMinOnly(e.target.checked)}
-            >
-              <span className="text-xs font-semibold text-status-error flex items-center gap-1">
-                <ExclamationCircleOutlined /> Chỉ hiện SKU dưới tồn tối thiểu ({kpiMetrics.lowStockCount})
-              </span>
-            </Checkbox>
-          </div>
-
-          {hasActiveFilters && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-text-muted">
-                Tìm thấy <strong>{filteredProducts.length}</strong> / {products.length} sản phẩm
-              </span>
-              <Button variant="link" size="sm" onClick={clearAllFilters}>
-                Xoá tất cả bộ lọc
+        <div className="flex flex-col gap-3">
+          {/* Main 1-Line Search Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex flex-1 items-center gap-2 max-w-2xl">
+              <Input
+                placeholder="Tìm kiếm theo mã SKU, tên mẫu gạch, barcode EAN-13..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                prefix={<SearchOutlined className="text-text-muted" />}
+                allowClear
+                className="!h-10 text-xs flex-1 rounded-lg"
+              />
+              <Button
+                variant={advancedSearchOpen ? 'primary' : 'outline'}
+                onClick={() => setAdvancedSearchOpen((prev) => !prev)}
+                className="!h-10 px-3.5 flex items-center gap-2 shrink-0 font-medium text-xs rounded-lg"
+                title="Mở bộ lọc tìm kiếm nâng cao"
+              >
+                <FilterOutlined />
+                <span>Tìm kiếm nâng cao</span>
+                {activeAdvancedCount > 0 && (
+                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-status-danger px-1.5 text-[11px] font-bold text-white leading-none">
+                    {activeAdvancedCount}
+                  </span>
+                )}
+                {advancedSearchOpen ? (
+                  <UpOutlined className="text-[10px]" />
+                ) : (
+                  <DownOutlined className="text-[10px]" />
+                )}
               </Button>
+            </div>
+
+            <div className="flex items-center gap-3 justify-between sm:justify-end">
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                >
+                  Xoá tất cả bộ lọc
+                </Button>
+              )}
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tìm thấy <strong className="text-brand font-bold">{filteredProducts.length}</strong> / {products.length} sản phẩm
+              </span>
+            </div>
+          </div>
+
+          {/* Active Filter Chips / Tags */}
+          {activeAdvancedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
+              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+
+              {selectedCategory !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedCategory('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Nhóm: {selectedCategory}
+                </Tag>
+              )}
+
+              {selectedDimension !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedDimension('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Kích thước: {selectedDimension} mm
+                </Tag>
+              )}
+
+              {selectedGrade !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedGrade('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Phân loại: {selectedGrade === 'A1' ? 'Loại 1 (A1)' : selectedGrade === 'A2' ? 'Loại 2 (A2)' : 'Loại 3 (A3)'}
+                </Tag>
+              )}
+
+              {selectedSupplier !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedSupplier('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Nhà cung cấp: {selectedSupplier}
+                </Tag>
+              )}
+
+              {selectedStatus !== 'all' && (
+                <Tag
+                  closable
+                  onClose={() => setSelectedStatus('all')}
+                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                >
+                  Trạng thái: {selectedStatus === 'active' ? 'Đang bán' : 'Tạm dừng'}
+                </Tag>
+              )}
+
+              {belowMinOnly && (
+                <Tag
+                  closable
+                  onClose={() => setBelowMinOnly(false)}
+                  className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+                >
+                  Dưới tồn tối thiểu ({kpiMetrics.lowStockCount} SKU)
+                </Tag>
+              )}
+            </div>
+          )}
+
+          {/* Advanced Search Collapsible Panel */}
+          {advancedSearchOpen && (
+            <div className="mt-1 rounded-xl border border-border-divider bg-bg-neutral/40 p-4 transition-all">
+              <div className="mb-3.5 flex items-center justify-between border-b border-border-divider/70 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <FilterOutlined className="text-brand text-sm" />
+                  <span className="text-xs font-bold text-text-main uppercase tracking-wide">
+                    Tiêu chí lọc nâng cao
+                  </span>
+                  {activeAdvancedCount > 0 && (
+                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
+                      Đang áp dụng {activeAdvancedCount} tiêu chí
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {activeAdvancedCount > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearAdvancedFilters}
+                      className="text-text-muted hover:text-text-main text-xs !h-7 !px-2.5"
+                    >
+                      Đặt lại tiêu chí
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAdvancedSearchOpen(false)}
+                    className="text-xs !h-7 !px-3 font-medium"
+                  >
+                    Thu gọn
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+                {/* 1. Nhóm hàng */}
+                <div>
+                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
+                    Nhóm hàng gạch
+                  </label>
+                  <Select
+                    value={selectedCategory}
+                    onChange={(val) => setSelectedCategory(val as string)}
+                    options={[
+                      { value: 'all', label: 'Tất cả nhóm hàng' },
+                      { value: 'Gạch lát nền', label: 'Gạch lát nền' },
+                      { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
+                      { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
+                      { value: 'Gạch trang trí', label: 'Gạch trang trí' },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+
+                {/* 2. Kích thước quy cách */}
+                <div>
+                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
+                    Kích thước quy cách
+                  </label>
+                  <Select
+                    value={selectedDimension}
+                    onChange={(val) => setSelectedDimension(val as string)}
+                    options={[
+                      { value: 'all', label: 'Tất cả kích thước' },
+                      ...dimensionOptions.map((dim) => ({
+                        value: dim,
+                        label: `${dim} mm`,
+                      })),
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+
+                {/* 3. Phân loại phẩm cấp */}
+                <div>
+                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
+                    Phẩm cấp chất lượng
+                  </label>
+                  <Select
+                    value={selectedGrade}
+                    onChange={(val) => setSelectedGrade(val as string)}
+                    options={[
+                      { value: 'all', label: 'Tất cả phân loại' },
+                      { value: 'A1', label: 'Loại 1 (A1)' },
+                      { value: 'A2', label: 'Loại 2 (A2)' },
+                      { value: 'A3', label: 'Loại 3 (A3)' },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+
+                {/* 4. Nhà cung cấp */}
+                <div>
+                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
+                    Nhà cung cấp
+                  </label>
+                  <Select
+                    value={selectedSupplier}
+                    onChange={(val) => setSelectedSupplier(val as string)}
+                    options={[
+                      { value: 'all', label: 'Tất cả nhà cung cấp' },
+                      ...supplierOptions.map((sup) => ({
+                        value: sup,
+                        label: sup,
+                      })),
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+
+                {/* 5. Trạng thái kinh doanh */}
+                <div>
+                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
+                    Trạng thái kinh doanh
+                  </label>
+                  <Select
+                    value={selectedStatus}
+                    onChange={(val) => setSelectedStatus(val as string)}
+                    options={[
+                      { value: 'all', label: 'Tất cả trạng thái' },
+                      { value: 'active', label: 'Đang bán' },
+                      { value: 'inactive', label: 'Tạm dừng' },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Dưới tồn tối thiểu */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border-divider/50 pt-3">
+                <Checkbox
+                  checked={belowMinOnly}
+                  onChange={(e) => setBelowMinOnly(e.target.checked)}
+                >
+                  <span className="text-xs font-semibold text-status-error flex items-center gap-1">
+                    <ExclamationCircleOutlined /> Chỉ hiện SKU dưới tồn tối thiểu ({kpiMetrics.lowStockCount} SKU)
+                  </span>
+                </Checkbox>
+                <span className="text-[11px] text-text-muted italic">
+                  Các tiêu chí lọc được cập nhật ngay lập tức vào bảng dữ liệu bên dưới
+                </span>
+              </div>
             </div>
           )}
         </div>
