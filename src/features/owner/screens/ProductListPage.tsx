@@ -223,20 +223,18 @@ export const ProductListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Tên mẫu sản phẩm',
+      title: 'Tên Sản Phẩm',
       dataIndex: 'name',
       key: 'name',
-      minWidth: 260,
+      width: 280,
       render: (name: string, record) => (
-        <div className="min-w-[240px]">
-          <div className="flex items-center gap-2">
-            <span
-              onClick={() => navigate(`/products/${record.id}`)}
-              className="font-semibold text-text-main hover:text-brand cursor-pointer hover:underline"
-            >
-              {name}
-            </span>
-          </div>
+        <div className="max-w-[270px]">
+          <span
+            onClick={() => navigate(`/products/${record.id}`)}
+            className="font-semibold text-text-main hover:text-brand cursor-pointer hover:underline text-xs block"
+          >
+            {name}
+          </span>
           <div className="text-[11px] text-text-muted flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
             <span className="font-medium text-text-secondary">{record.brand}</span>
             <span>&bull;</span>
@@ -259,8 +257,8 @@ export const ProductListPage: React.FC = () => {
       key: 'dimensions',
       width: 120,
       render: (_, record) => (
-        <span className="font-mono text-xs font-medium text-text-main">
-          {record.dimensions.length}×{record.dimensions.width} mm
+        <span className="font-mono text-xs font-medium text-text-main whitespace-nowrap">
+          {record.dimensions.length} &times; {record.dimensions.width} mm
         </span>
       ),
     },
@@ -268,18 +266,18 @@ export const ProductListPage: React.FC = () => {
       title: 'Phân loại',
       dataIndex: 'grade',
       key: 'grade',
-      width: 90,
+      width: 110,
       render: (grade: string) => {
         const isA1 = grade === 'A1';
         return (
           <span
-            className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border ${
+            className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${
               isA1
                 ? 'bg-brand/10 text-brand border-brand/20'
                 : 'bg-bg-neutral-pill text-text-secondary border-border-divider'
             }`}
           >
-            Loại {grade}
+            Loại {grade === 'A1' ? '1 (A1)' : grade === 'A2' ? '2 (A2)' : '3 (A3)'}
           </span>
         );
       },
@@ -398,11 +396,11 @@ export const ProductListPage: React.FC = () => {
           <span
             className={
               status === 'active'
-                ? 'text-xs text-text-main'
-                : 'text-xs text-status-error font-medium'
+                ? 'text-xs text-status-success font-semibold whitespace-nowrap'
+                : 'text-xs text-text-muted whitespace-nowrap'
             }
           >
-            {status === 'active' ? 'Đang KD' : 'Ngừng KD'}
+            {status === 'active' ? 'Đang bán' : 'Tạm dừng'}
           </span>
         </div>
       ),
@@ -410,10 +408,10 @@ export const ProductListPage: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 175,
+      width: 215,
       fixed: 'right',
       render: (_, record) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
           <Button
             variant="ghost"
             size="sm"
@@ -442,7 +440,7 @@ export const ProductListPage: React.FC = () => {
             leftIcon={<InboxOutlined />}
             className="!px-2 text-xs"
           >
-            Hộp
+            Quy cách
           </Button>
         </div>
       ),
@@ -464,7 +462,7 @@ export const ProductListPage: React.FC = () => {
             Danh Sách Sản Phẩm (Gạch Ốp Lát)
           </h1>
           <p className="text-xs text-text-secondary">
-            Actor duy nhất có quyền ghi: khai báo SKU, quy cách bao bì, giá tham chiếu và quản lý trạng thái kinh doanh.
+            Quản lý danh mục gạch ốp lát: khai báo SKU, cấu hình quy cách đóng gói, giá bán tham chiếu và trạng thái kinh doanh.
           </p>
         </div>
 
@@ -495,7 +493,7 @@ export const ProductListPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={() => navigate('/products/create')}
           >
-            + Tạo Sản Phẩm Mới
+            Tạo Sản Phẩm Mới
           </Button>
         </div>
       </div>
@@ -506,7 +504,7 @@ export const ProductListPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng SKU danh mục</span>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="text-xl font-black text-brand">{kpiMetrics.totalSkus}</span>
-            <span className="text-xs text-text-muted">mã ({kpiMetrics.activeSkus} đang KD)</span>
+            <span className="text-xs text-text-muted">mã ({kpiMetrics.activeSkus} đang bán)</span>
           </div>
         </div>
 
@@ -535,7 +533,7 @@ export const ProductListPage: React.FC = () => {
             <span className="text-xs text-text-muted">SKU cần đặt thêm</span>
           </div>
           <span className="text-[10px] text-status-error font-medium underline">
-            {belowMinOnly ? 'Đang lọc SKU thiếu' : 'Nhấn để lọc nhanh'}
+            {belowMinOnly ? 'Đang lọc SKU thiếu' : `Nhấp để lọc ${kpiMetrics.lowStockCount} SKU thiếu`}
           </span>
         </div>
 
@@ -666,7 +664,7 @@ export const ProductListPage: React.FC = () => {
           dataSource={filteredProducts}
           rowKey="id"
           pagination={{ pageSize: 10, showTotal: (total) => `Tổng cộng ${total} sản phẩm` }}
-          scroll={{ x: 1450 }}
+          scroll={{ x: 1680 }}
           locale={{
             emptyText: (
               <div className="py-8 text-center">

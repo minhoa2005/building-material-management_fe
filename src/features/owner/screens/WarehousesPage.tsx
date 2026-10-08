@@ -283,7 +283,7 @@ export const WarehousesPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={handleOpenCreate}
           >
-            + Tạo Vị Trí Mới
+            Tạo Vị Trí Mới
           </Button>
         </div>
       </div>

@@ -222,7 +222,7 @@ export const StocktakesPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={handleOpenCreate}
           >
-            + Tạo Đợt Kiểm Kê
+            Tạo Đợt Kiểm Kê
           </Button>
         </div>
       </div>

@@ -112,7 +112,7 @@ export const OwnerDashboardPage: React.FC = () => {
             leftIcon={<PlusOutlined />}
             onClick={() => navigate('/products/create')}
           >
-            + Khai Báo Sản Phẩm Mới
+            Khai Báo Sản Phẩm Mới
           </Button>
         </div>
       </div>
