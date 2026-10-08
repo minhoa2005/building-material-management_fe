@@ -361,14 +361,15 @@ export const WarehousesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* KPI METRIC STRIP (5 Standard Cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng vị trí kệ lưu</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.totalLocations}</span>
-            <span className="text-xs text-text-muted">vị trí ({stats.activeLocations} khả dụng)</span>
+            <span className="text-xs text-text-muted">vị trí ({stats.activeLocations} dùng)</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Sơ đồ mặt bằng kho tổng</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
@@ -377,20 +378,33 @@ export const WarehousesPage: React.FC = () => {
             <span className="text-2xl font-black text-brand">{stats.avgFill}%</span>
             <span className="text-xs text-text-muted">dung tích kho</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Hiệu suất sử dụng sàn</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Tải trọng lưu trữ thực tế</span>
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Tải trọng lưu thực tế</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.totalWeightTon}</span>
-            <span className="text-xs text-text-muted">tấn gạch (An toàn sàn)</span>
+            <span className="text-xs text-text-muted">tấn gạch</span>
           </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Kiểm soát an toàn sàn</span>
         </div>
 
         <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Quy tắc chặn trộn lô</span>
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Vị trí trống sẵn sàng</span>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-status-success">
+              {locations.filter((l) => l.fillPercent === 0).length}
+            </span>
+            <span className="text-xs text-text-muted">ô kệ</span>
+          </div>
+          <span className="text-[11px] text-text-muted block mt-0.5">Sẵn sàng nhận hàng nhập</span>
+        </div>
+
+        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs col-span-2 sm:col-span-1">
+          <span className="text-[11px] font-semibold text-text-muted uppercase">Chặn trộn Tone / Lô</span>
           <div className="mt-1 text-xs font-bold text-status-success">100% Tuân Thủ</div>
-          <span className="text-[11px] text-text-muted">Không ghép khác Tone trên cùng kệ</span>
+          <span className="text-[11px] text-text-muted block mt-0.5">Không ghép khác Tone trên cùng kệ</span>
         </div>
       </div>
 
@@ -495,27 +509,31 @@ export const WarehousesPage: React.FC = () => {
                 <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
                 {typeFilter !== 'all' && (
                   <Tag
-                    color="blue"
                     closable
                     onClose={() => setTypeFilter('all')}
+                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
                   >
                     Loại: {typeFilter === 'pallet_rack' ? 'Kệ Selective (Pallet)' : typeFilter === 'floor_bulk' ? 'Sàn Bulk (Xếp sàn)' : 'Kệ tay vươn / Nhẹ'}
                   </Tag>
                 )}
                 {statusFilter !== 'all' && (
                   <Tag
-                    color={statusFilter === 'active' ? 'green' : 'red'}
                     closable
                     onClose={() => setStatusFilter('all')}
+                    className={`rounded-full text-[11px] px-2.5 py-0.5 font-semibold ${
+                      statusFilter === 'active'
+                        ? 'bg-status-success/10 border-status-success/30 text-status-success'
+                        : 'bg-status-error/10 border-status-error/30 text-status-error'
+                    }`}
                   >
                     Trạng thái: {statusFilter === 'active' ? 'Sử dụng' : 'Khóa'}
                   </Tag>
                 )}
                 {fillFilter !== 'all' && (
                   <Tag
-                    color="purple"
                     closable
                     onClose={() => setFillFilter('all')}
+                    className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
                   >
                     Lấp đầy: {fillFilter === 'full' ? 'Gần đầy (≥85%)' : fillFilter === 'empty' ? 'Còn trống hoàn toàn' : 'Đang chứa một phần'}
                   </Tag>
