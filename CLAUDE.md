@@ -14,6 +14,7 @@ Commands, layering rules, style, the 3-color UI rule, and testing conventions li
 - **Only `orders` hits the API.** `owner` and `accounts` render from local `mockData.ts`.
 - **Env.** `src/app/env.ts` throws at import if `VITE_API_URL` is unset; Vitest injects it in `vite.config.ts`.
 - **Theme.** Colors/tokens come from `src/config/` (`COLORS`, `theme.ts`) and Tailwind tokens in `src/index.css` (`bg-bg-app`, `text-text-main`, …). `uiSlice` (theme mode) exists but is not registered in `store.ts`.
+- **Pre-built components only (No default/native HTML elements):** Always import UI elements from `@shared/ui` (`<Button>`, `<Input>`, `<Select>`, `<Table>`, `<Dialog>`, `<Card>`, `<Tag>`, `<SearchFilterInput>`, `<AdvancedSearchDrawer>`). Never use native HTML `<button>`, `<input>`, `<select>`, `<table>`, etc. directly in features/screens. Never import directly from `antd` in features.
 
 ## Gotchas
 

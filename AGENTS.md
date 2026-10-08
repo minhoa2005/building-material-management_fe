@@ -28,7 +28,23 @@ Keep imports flowing `app → features → shared → config`. Access other feat
 
 Match existing two-space indentation, single quotes, and semicolons. Use PascalCase for component files, camelCase for utilities, and `use` prefixes for hooks. Prefer configured aliases such as `@shared/*` and `@features/*`. TypeScript is strict; prefix deliberately unused parameters with `_`. No dedicated formatter is configured. Reuse existing utilities before adding abstractions or dependencies.
 
-## UI/UX & Color Palette Guidelines
+## UI/UX & Component Guidelines (Quy Tắc Dùng Component Có Sẵn)
+
+- **TUYỆT ĐỐI KHÔNG dùng thẻ HTML mặc định / native elements trong màn hình & features**:
+  - Không dùng thẻ `<button>` mặc định → **Bắt buộc dùng `<Button>` từ `@shared/ui`**.
+  - Không dùng thẻ `<input>` mặc định → **Bắt buộc dùng `<Input>` hoặc các biến thể từ `@shared/ui`**.
+  - Không dùng thẻ `<select>` mặc định → **Bắt buộc dùng `<Select>` từ `@shared/ui`**.
+  - Không dùng thẻ `<table>` mặc định → **Bắt buộc dùng `<Table>` từ `@shared/ui`**.
+  - Không dùng thẻ `<dialog>` mặc định → **Bắt buộc dùng `<Dialog>` từ `@shared/ui`**.
+  - Không dùng thẻ `<textarea>` mặc định → **Bắt buộc dùng `<Input.TextArea>` từ `@shared/ui`**.
+  - Không dùng thẻ `<input type="checkbox">` mặc định → **Bắt buộc dùng `<Checkbox>` từ `@shared/ui`**.
+
+- **TUYỆT ĐỐI KHÔNG import trực tiếp thư viện bên ngoài (Ant Design / antd) trong `features/` hay `pages/`**:
+  - Toàn bộ UI components đều phải thông qua các wrapper đã chuẩn hóa tại `@shared/ui` để đảm bảo tính nhất quán về giao diện và hành vi.
+
+- **Chuẩn hóa thanh tìm kiếm & bộ lọc trên các màn hình danh sách**:
+  - Mọi màn hình danh sách dữ liệu bắt buộc dùng `@shared/ui/SearchFilterInput` căn bên phải và `@shared/ui/AdvancedSearchDrawer` bay ra từ bên phải cho các tiêu chí lọc nâng cao.
+  - Hiển thị các tiêu chí lọc đang kích hoạt bằng component `<Tag>` từ `@shared/ui` có nút đóng `(x)` bên dưới thanh tìm kiếm.
 
 - **Quy tắc phối màu 60-30-10 (Tối đa 3 màu sắc trên 1 màn hình)**:
   Mỗi màn hình giao diện tuyệt đối không được vượt quá **3 màu sắc chủ đạo**:
