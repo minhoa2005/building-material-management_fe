@@ -2277,6 +2277,9 @@ export const ownerStore = {
       item.rejectionReason = reason;
       saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
     }
+  },  resetSupplierReturns(): SupplierReturnOrder[] {
+    saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
+    return DEFAULT_SUPPLIER_RETURNS;
   },
 
   // Warehouses & Locations

@@ -11,6 +11,7 @@ import {
   EyeOutlined,
   FileDoneOutlined,
   PictureOutlined,
+  ReloadOutlined,
   RollbackOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
@@ -25,6 +26,7 @@ import {
   Checkbox,
   Dialog,
   Drawer,
+  EmptyState,
   Input,
   SearchFilterInput,
   Select,
@@ -48,8 +50,11 @@ export const SupplierReturnsPage: React.FC = () => {
     ownerStore.getSupplierReturns(),
   );
 
-  // Quick segment tab filter
-  const [activeTab, setActiveTab] = useState<string>('pending');
+  // Quick segment tab filter (defaults to 'pending' if pending exists, else 'all')
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const list = ownerStore.getSupplierReturns();
+    return list.some((r) => r.status === 'pending') ? 'pending' : 'all';
+  });
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -399,6 +404,15 @@ export const SupplierReturnsPage: React.FC = () => {
     message.success(`Đã phê duyệt thành công ${ids.length} phiếu trả hàng NCC!`);
   };
 
+  // Reset Mock Data
+  const handleResetMockData = () => {
+    const fresh = ownerStore.resetSupplierReturns();
+    setReturns(fresh);
+    setActiveTab('pending');
+    setSelectedRowKeys([]);
+    message.success('Đã khôi phục dữ liệu mẫu phiếu trả hàng NCC (bao gồm 3 phiếu chờ duyệt)!');
+  };
+
   // Open Evidence Preview Modal
   const handleViewEvidence = (item: SupplierReturnOrder) => {
     if (item.evidencePhotos && item.evidencePhotos.length > 0) {
@@ -524,7 +538,7 @@ export const SupplierReturnsPage: React.FC = () => {
               )}
             </div>
             <div className="text-[10px] text-text-muted">
-              Đã trả trước đó: <strong>{r.previousReturnsCount} lần</strong> &bull; BB:{' '}
+              Đã trả trước đó: <strong>{r.previousReturnsCount} lần</strong> • BB:{' '}
               <span className="font-mono text-brand font-medium">{r.kcsReportCode || 'BBKĐ-01'}</span>
             </div>
           </div>
@@ -578,7 +592,7 @@ export const SupplierReturnsPage: React.FC = () => {
                 </div>
 
                 <div className="text-[11px] text-text-muted italic line-clamp-1">
-                  &ldquo;{firstItem.reason}&rdquo;
+                  &quot;{firstItem.reason}&quot;
                 </div>
               </div>
             )}
@@ -746,6 +760,16 @@ export const SupplierReturnsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<ReloadOutlined />}
+            onClick={handleResetMockData}
+            className="text-xs font-semibold"
+          >
+            Dữ liệu mẫu
+          </Button>
+
           {selectedPendingItems.length > 0 && (
             <Button
               variant="primary"
@@ -770,22 +794,22 @@ export const SupplierReturnsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Interactive KPI Metrics Strip (5 Cards) */}
+      {/* 2. Interactive KPI Metrics Strip (5 Cards) - 60-30-10 rule */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Card 1: Chờ Duyệt */}
         <div
           onClick={() => setActiveTab('pending')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'pending'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Phiếu Chờ Duyệt
             </span>
-            <span className="rounded-full bg-amber-500/10 p-1.5 text-amber-600">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <ClockCircleOutlined className="text-sm" />
             </span>
           </div>
@@ -793,21 +817,21 @@ export const SupplierReturnsPage: React.FC = () => {
             <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
             <span className="text-xs font-semibold text-text-muted">phiếu</span>
           </div>
-          <div className="mt-1 text-[11px] font-bold text-status-error font-mono">
+          <div className="mt-1 text-[11px] font-bold text-brand font-mono">
             {formatVND(stats.pendingValue)}
           </div>
         </div>
 
-        {/* Card 2: Cảnh Báo Lỗi NCC > 2.0% */}
+        {/* Card 2: Cảnh Báo Lỗi NCC > 2.0% (10% Status Accent) */}
         <div
           onClick={() => {
             setActiveTab('high_defect');
             setHighDefectOnly(true);
           }}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-status-error ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'high_defect'
-              ? 'border-status-error bg-red-50/50 ring-1 ring-status-error'
-              : 'border-border-divider bg-white'
+              ? 'border-status-error bg-red-50/40 ring-1 ring-status-error'
+              : 'border-border-divider bg-white hover:border-status-error/40'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -823,17 +847,17 @@ export const SupplierReturnsPage: React.FC = () => {
             <span className="text-xs text-text-muted">nhà máy</span>
           </div>
           <div className="mt-1 text-[11px] text-text-muted">
-            Vượt ngưỡng dung sai &bull; Áp phạt 5%
+            Vượt ngưỡng dung sai • Áp phạt 5%
           </div>
         </div>
 
         {/* Card 3: Tổng Giá Trị Hàng Trả */}
         <div
           onClick={() => setActiveTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'all'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -857,22 +881,22 @@ export const SupplierReturnsPage: React.FC = () => {
         {/* Card 4: Đã Cấn Trừ Công Nợ */}
         <div
           onClick={() => setActiveTab('debt_deduction')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'debt_deduction'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Đã Cấn Trừ Công Nợ
             </span>
-            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <CheckCircleOutlined className="text-sm" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-black text-emerald-700 font-mono">
+            <span className="text-xl font-black text-brand font-mono">
               {formatVND(stats.debtDeductedValue)}
             </span>
           </div>
@@ -884,22 +908,22 @@ export const SupplierReturnsPage: React.FC = () => {
         {/* Card 5: Chờ Đổi Lô Hàng Bù */}
         <div
           onClick={() => setActiveTab('exchange')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-blue-500 ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'exchange'
-              ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500'
-              : 'border-border-divider bg-white'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Chờ Đổi Lô Mới
             </span>
-            <span className="rounded-full bg-blue-500/10 p-1.5 text-blue-600">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <SyncOutlined className="text-sm" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-blue-700">{stats.exchangeCount}</span>
+            <span className="text-2xl font-black text-brand">{stats.exchangeCount}</span>
             <span className="text-xs text-text-muted">lô gạch bù</span>
           </div>
           <div className="mt-1 text-[11px] text-text-muted">
@@ -1092,6 +1116,28 @@ export const SupplierReturnsPage: React.FC = () => {
           rowKey="id"
           pagination={false}
           className="overflow-x-auto"
+          locale={{
+            emptyText: (
+              <EmptyState
+                description="Không tìm thấy phiếu trả hàng nhà cung cấp nào phù hợp"
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                      Xoá bộ lọc
+                    </Button>
+                  ) : stats.pendingCount === 0 && activeTab === 'pending' ? (
+                    <Button variant="primary" size="sm" onClick={() => setActiveTab('all')}>
+                      Xem tất cả phiếu ({returns.length})
+                    </Button>
+                  ) : (
+                    <Button variant="outline" size="sm" leftIcon={<ReloadOutlined />} onClick={handleResetMockData}>
+                      Khôi phục dữ liệu mẫu
+                    </Button>
+                  )
+                }
+              />
+            ),
+          }}
         />
       </Card>
 
@@ -1358,7 +1404,7 @@ export const SupplierReturnsPage: React.FC = () => {
                             </span>
                             {item.totalSqm && (
                               <span className="text-text-muted">
-                                ({item.totalSqm.toFixed(1)} m² &bull; hệ số {item.sqmPerBox || 1.44} m²/hộp)
+                                ({item.totalSqm.toFixed(1)} m² • hệ số {item.sqmPerBox || 1.44} m²/hộp)
                               </span>
                             )}
                           </div>
@@ -1610,7 +1656,7 @@ export const SupplierReturnsPage: React.FC = () => {
                     </span>
                     <div>
                       <span className="font-bold text-text-main">Tiếp nhận &amp; Bốc dỡ hàng tại kho</span>
-                      <p className="text-text-muted text-[11px]">06/10/2026 08:30 &bull; Thủ kho phát hiện dấu hiệu mẻ vát cạnh pallet</p>
+                      <p className="text-text-muted text-[11px]">06/10/2026 08:30 • Thủ kho phát hiện dấu hiệu mẻ vát cạnh pallet</p>
                     </div>
                   </div>
 
@@ -1620,7 +1666,7 @@ export const SupplierReturnsPage: React.FC = () => {
                     </span>
                     <div>
                       <span className="font-bold text-text-main">Ban KCS lập biên bản kiểm định hiện trường</span>
-                      <p className="text-text-muted text-[11px]">{drawerReturn.createdAt} &bull; Chuyên viên {drawerReturn.kcsInspector} ký lập biên bản số {drawerReturn.kcsReportCode}</p>
+                      <p className="text-text-muted text-[11px]">{drawerReturn.createdAt} • Chuyên viên {drawerReturn.kcsInspector} ký lập biên bản số {drawerReturn.kcsReportCode}</p>
                     </div>
                   </div>
 
@@ -1692,7 +1738,7 @@ export const SupplierReturnsPage: React.FC = () => {
               </div>
               <p className="font-semibold text-text-main">{quickApproveItem.supplierName}</p>
               <p className="text-text-muted text-[11px]">
-                Tỉ lệ lỗi 90d: <strong>{quickApproveItem.supplierDefectRate90d}%</strong> &bull; Kho: {quickApproveItem.warehouseName}
+                Tỉ lệ lỗi 90d: <strong>{quickApproveItem.supplierDefectRate90d}%</strong> • Kho: {quickApproveItem.warehouseName}
               </p>
             </div>
 
@@ -1901,21 +1947,22 @@ export const SupplierReturnsPage: React.FC = () => {
               {evidenceList.length > 1 && (
                 <div className="flex gap-2 pt-2 overflow-x-auto">
                   {evidenceList.map((photo, idx) => (
-                    <div
+                    <Button
                       key={photo.id}
+                      variant="ghost"
                       onClick={() => setSelectedEvidenceIndex(idx)}
-                      className={`cursor-pointer p-2 rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
+                      className={`!h-auto !p-2 !block rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
                         selectedEvidenceIndex === idx
-                          ? 'border-brand bg-brand-light ring-1 ring-brand'
-                          : 'border-border-divider bg-white hover:border-text-muted'
+                          ? '!border-brand !bg-brand-light ring-1 ring-brand'
+                          : '!border-border-divider !bg-white hover:!border-text-muted'
                       }`}
                     >
-                      <CameraOutlined className="text-sm text-brand mb-1 block" />
+                      <CameraOutlined className="text-sm text-brand mb-1 block mx-auto" />
                       <span className="text-[11px] font-semibold text-text-main line-clamp-1 block">
                         {photo.title}
                       </span>
                       <span className="text-[10px] text-text-muted block">{photo.tag}</span>
-                    </div>
+                    </Button>
                   ))}
                 </div>
               )}
