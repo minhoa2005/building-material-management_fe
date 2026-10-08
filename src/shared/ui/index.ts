@@ -31,3 +31,4 @@ export * from './Tooltip';
 export * from './Tree';
 export * from './Typography';
 export * from './Upload';
+export { AdvancedSearchDrawer, type AdvancedSearchDrawerProps } from '../components/AdvancedSearchDrawer';

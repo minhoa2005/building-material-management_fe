@@ -60,21 +60,22 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
           <div className="flex items-center gap-2.5">
             {onReset ? (
               <Button
+                variant="outline"
                 icon={<RedoOutlined className="text-xs" />}
                 onClick={onReset}
                 aria-label={resetText}
-                className="rounded-md border-border-standard px-4 font-medium text-text-main hover:!border-border-standard"
+                className="rounded-md border-border-standard px-4 font-medium text-text-main hover:!border-border-standard hover:!text-text-main"
               >
                 {resetText}
               </Button>
             ) : null}
             <Button
-              type="primary"
+              variant="primary"
               icon={<SearchOutlined />}
               loading={loading}
               onClick={handleApply}
               aria-label={applyText}
-              className="!bg-brand hover:!bg-brand-hover !border-brand flex items-center gap-1.5 rounded-md px-5 font-medium shadow-sm"
+              className="!bg-brand hover:!bg-brand-hover !border-brand flex items-center gap-1.5 rounded-md px-5 font-medium shadow-sm text-white"
             >
               {applyText}
             </Button>

@@ -4,25 +4,23 @@ import {
   BarcodeOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  DownOutlined,
   DownloadOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
-  FilterOutlined,
   InboxOutlined,
   PlusOutlined,
   QrcodeOutlined,
-  SearchOutlined,
-  UpOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
 import {
+  AdvancedSearchDrawer,
   Button,
   Card,
   Checkbox,
   Dialog,
   Input,
+  SearchFilterInput,
   Select,
   Switch,
   Table,
@@ -181,6 +179,12 @@ export const ProductListPage: React.FC = () => {
     setSelectedSupplier('all');
     setSelectedStatus('all');
     setBelowMinOnly(false);
+    setDraftCategory('all');
+    setDraftDimension('all');
+    setDraftGrade('all');
+    setDraftSupplier('all');
+    setDraftStatus('all');
+    setDraftBelowMin(false);
   };
 
   const clearAdvancedFilters = () => {
@@ -190,6 +194,44 @@ export const ProductListPage: React.FC = () => {
     setSelectedSupplier('all');
     setSelectedStatus('all');
     setBelowMinOnly(false);
+    setDraftCategory('all');
+    setDraftDimension('all');
+    setDraftGrade('all');
+    setDraftSupplier('all');
+    setDraftStatus('all');
+    setDraftBelowMin(false);
+  };
+
+  // Draft filter state for AdvancedSearchDrawer
+  const [draftCategory, setDraftCategory] = useState<string>('all');
+  const [draftDimension, setDraftDimension] = useState<string>('all');
+  const [draftGrade, setDraftGrade] = useState<string>('all');
+  const [draftSupplier, setDraftSupplier] = useState<string>('all');
+  const [draftStatus, setDraftStatus] = useState<string>('all');
+  const [draftBelowMin, setDraftBelowMin] = useState<boolean>(false);
+
+  const handleOpenAdvancedSearch = () => {
+    setDraftCategory(selectedCategory);
+    setDraftDimension(selectedDimension);
+    setDraftGrade(selectedGrade);
+    setDraftSupplier(selectedSupplier);
+    setDraftStatus(selectedStatus);
+    setDraftBelowMin(belowMinOnly);
+    setAdvancedSearchOpen(true);
+  };
+
+  const handleApplyAdvancedSearch = () => {
+    setSelectedCategory(draftCategory);
+    setSelectedDimension(draftDimension);
+    setSelectedGrade(draftGrade);
+    setSelectedSupplier(draftSupplier);
+    setSelectedStatus(draftStatus);
+    setBelowMinOnly(draftBelowMin);
+    setAdvancedSearchOpen(false);
+  };
+
+  const handleResetAdvancedSearch = () => {
+    clearAdvancedFilters();
   };
 
   const activeAdvancedCount = useMemo(() => {
@@ -590,39 +632,12 @@ export const ProductListPage: React.FC = () => {
       {/* Filter Card */}
       <Card className="border-border-divider">
         <div className="flex flex-col gap-3">
-          {/* Main 1-Line Search Bar */}
+          {/* Main Toolbar: Left = Info & Clear, Right = SearchFilterInput */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex flex-1 items-center gap-2 max-w-2xl">
-              <Input
-                placeholder="Tìm kiếm theo mã SKU, tên mẫu gạch, barcode EAN-13..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                prefix={<SearchOutlined className="text-text-muted" />}
-                allowClear
-                className="!h-10 text-xs flex-1 rounded-lg"
-              />
-              <Button
-                variant={advancedSearchOpen ? 'primary' : 'outline'}
-                onClick={() => setAdvancedSearchOpen((prev) => !prev)}
-                className="!h-10 px-3.5 flex items-center gap-2 shrink-0 font-medium text-xs rounded-lg"
-                title="Mở bộ lọc tìm kiếm nâng cao"
-              >
-                <FilterOutlined />
-                <span>Tìm kiếm nâng cao</span>
-                {activeAdvancedCount > 0 && (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-status-danger px-1.5 text-[11px] font-bold text-white leading-none">
-                    {activeAdvancedCount}
-                  </span>
-                )}
-                {advancedSearchOpen ? (
-                  <UpOutlined className="text-[10px]" />
-                ) : (
-                  <DownOutlined className="text-[10px]" />
-                )}
-              </Button>
-            </div>
-
-            <div className="flex items-center gap-3 justify-between sm:justify-end">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tìm thấy <strong className="text-brand font-bold">{filteredProducts.length}</strong> / {products.length} sản phẩm
+              </span>
               {hasActiveFilters && (
                 <Button
                   variant="ghost"
@@ -633,9 +648,19 @@ export const ProductListPage: React.FC = () => {
                   Xoá tất cả bộ lọc
                 </Button>
               )}
-              <span className="text-xs text-text-muted whitespace-nowrap">
-                Tìm thấy <strong className="text-brand font-bold">{filteredProducts.length}</strong> / {products.length} sản phẩm
-              </span>
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="w-full sm:w-[380px]">
+                <SearchFilterInput
+                  placeholder="Tìm theo mã SKU, tên mẫu gạch, barcode..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  onOpenFilter={handleOpenAdvancedSearch}
+                  hasActiveFilter={activeAdvancedCount > 0}
+                  width="100%"
+                />
+              </div>
             </div>
           </div>
 
@@ -705,157 +730,123 @@ export const ProductListPage: React.FC = () => {
               )}
             </div>
           )}
-
-          {/* Advanced Search Collapsible Panel */}
-          {advancedSearchOpen && (
-            <div className="mt-1 rounded-xl border border-border-divider bg-bg-neutral/40 p-4 transition-all">
-              <div className="mb-3.5 flex items-center justify-between border-b border-border-divider/70 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <FilterOutlined className="text-brand text-sm" />
-                  <span className="text-xs font-bold text-text-main uppercase tracking-wide">
-                    Tiêu chí lọc nâng cao
-                  </span>
-                  {activeAdvancedCount > 0 && (
-                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
-                      Đang áp dụng {activeAdvancedCount} tiêu chí
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {activeAdvancedCount > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={clearAdvancedFilters}
-                      className="text-text-muted hover:text-text-main text-xs !h-7 !px-2.5"
-                    >
-                      Đặt lại tiêu chí
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setAdvancedSearchOpen(false)}
-                    className="text-xs !h-7 !px-3 font-medium"
-                  >
-                    Thu gọn
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-                {/* 1. Nhóm hàng */}
-                <div>
-                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
-                    Nhóm hàng gạch
-                  </label>
-                  <Select
-                    value={selectedCategory}
-                    onChange={(val) => setSelectedCategory(val as string)}
-                    options={[
-                      { value: 'all', label: 'Tất cả nhóm hàng' },
-                      { value: 'Gạch lát nền', label: 'Gạch lát nền' },
-                      { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
-                      { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
-                      { value: 'Gạch trang trí', label: 'Gạch trang trí' },
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* 2. Kích thước quy cách */}
-                <div>
-                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
-                    Kích thước quy cách
-                  </label>
-                  <Select
-                    value={selectedDimension}
-                    onChange={(val) => setSelectedDimension(val as string)}
-                    options={[
-                      { value: 'all', label: 'Tất cả kích thước' },
-                      ...dimensionOptions.map((dim) => ({
-                        value: dim,
-                        label: `${dim} mm`,
-                      })),
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* 3. Phân loại phẩm cấp */}
-                <div>
-                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
-                    Phẩm cấp chất lượng
-                  </label>
-                  <Select
-                    value={selectedGrade}
-                    onChange={(val) => setSelectedGrade(val as string)}
-                    options={[
-                      { value: 'all', label: 'Tất cả phân loại' },
-                      { value: 'A1', label: 'Loại 1 (A1)' },
-                      { value: 'A2', label: 'Loại 2 (A2)' },
-                      { value: 'A3', label: 'Loại 3 (A3)' },
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* 4. Nhà cung cấp */}
-                <div>
-                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
-                    Nhà cung cấp
-                  </label>
-                  <Select
-                    value={selectedSupplier}
-                    onChange={(val) => setSelectedSupplier(val as string)}
-                    options={[
-                      { value: 'all', label: 'Tất cả nhà cung cấp' },
-                      ...supplierOptions.map((sup) => ({
-                        value: sup,
-                        label: sup,
-                      })),
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* 5. Trạng thái kinh doanh */}
-                <div>
-                  <label className="block mb-1 text-[11px] font-semibold text-text-muted">
-                    Trạng thái kinh doanh
-                  </label>
-                  <Select
-                    value={selectedStatus}
-                    onChange={(val) => setSelectedStatus(val as string)}
-                    options={[
-                      { value: 'all', label: 'Tất cả trạng thái' },
-                      { value: 'active', label: 'Đang bán' },
-                      { value: 'inactive', label: 'Tạm dừng' },
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-
-              {/* Dưới tồn tối thiểu */}
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border-divider/50 pt-3">
-                <Checkbox
-                  checked={belowMinOnly}
-                  onChange={(e) => setBelowMinOnly(e.target.checked)}
-                >
-                  <span className="text-xs font-semibold text-status-error flex items-center gap-1">
-                    <ExclamationCircleOutlined /> Chỉ hiện SKU dưới tồn tối thiểu ({kpiMetrics.lowStockCount} SKU)
-                  </span>
-                </Checkbox>
-                <span className="text-[11px] text-text-muted italic">
-                  Các tiêu chí lọc được cập nhật ngay lập tức vào bảng dữ liệu bên dưới
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </Card>
+
+      {/* Advanced Search Drawer */}
+      <AdvancedSearchDrawer
+        open={advancedSearchOpen}
+        onClose={() => setAdvancedSearchOpen(false)}
+        onApply={handleApplyAdvancedSearch}
+        onReset={handleResetAdvancedSearch}
+        title="Tìm kiếm nâng cao Sản phẩm"
+        width={420}
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Nhóm hàng gạch
+            </label>
+            <Select
+              value={draftCategory}
+              onChange={(val) => setDraftCategory(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả nhóm hàng' },
+                { value: 'Gạch lát nền', label: 'Gạch lát nền' },
+                { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
+                { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
+                { value: 'Gạch trang trí', label: 'Gạch trang trí' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Kích thước quy cách
+            </label>
+            <Select
+              value={draftDimension}
+              onChange={(val) => setDraftDimension(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả kích thước' },
+                ...dimensionOptions.map((dim) => ({
+                  value: dim,
+                  label: `${dim} mm`,
+                })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Phẩm cấp chất lượng
+            </label>
+            <Select
+              value={draftGrade}
+              onChange={(val) => setDraftGrade(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả phân loại' },
+                { value: 'A1', label: 'Loại 1 (A1)' },
+                { value: 'A2', label: 'Loại 2 (A2)' },
+                { value: 'A3', label: 'Loại 3 (A3)' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Nhà cung cấp
+            </label>
+            <Select
+              value={draftSupplier}
+              onChange={(val) => setDraftSupplier(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả nhà cung cấp' },
+                ...supplierOptions.map((sup) => ({
+                  value: sup,
+                  label: sup,
+                })),
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Trạng thái kinh doanh
+            </label>
+            <Select
+              value={draftStatus}
+              onChange={(val) => setDraftStatus(val as string)}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'active', label: 'Đang bán' },
+                { value: 'inactive', label: 'Tạm dừng' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+              Cảnh báo tồn kho
+            </label>
+            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
+              <Checkbox
+                checked={draftBelowMin}
+                onChange={(e) => setDraftBelowMin(e.target.checked)}
+              >
+                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                  <ExclamationCircleOutlined /> Chỉ hiện SKU dưới tồn tối thiểu ({kpiMetrics.lowStockCount} SKU)
+                </span>
+              </Checkbox>
+            </div>
+          </div>
+        </div>
+      </AdvancedSearchDrawer>
 
       {/* Products Table */}
       <Card className="border-border-divider p-0 overflow-hidden">
