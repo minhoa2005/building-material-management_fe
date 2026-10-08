@@ -297,19 +297,49 @@ export const ReplenishmentDetailPage: React.FC = () => {
           )}
         </div>
 
-        {/* Financial outlay preview banner */}
-        <div className="mt-4 rounded-xl bg-bg-neutral-pill p-3.5 border border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-          <div>
-            <span className="text-[11px] text-text-muted uppercase font-bold tracking-wider">
-              Tạm tính tài chính &amp; dòng tiền chi trả NCC
-            </span>
-            <div className="mt-0.5 text-text-secondary">
-              Ước tính theo giá vốn bình quân danh mục gạch hiện hành.
+        {/* 4 Thẻ chỉ số tổng hợp */}
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3">
+            <span className="text-[11px] font-semibold uppercase text-text-muted">Tổng danh mục SKU</span>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-black text-brand font-mono">{order.items.length}</span>
+              <span className="text-xs text-text-muted">mã gạch</span>
             </div>
+            <span className="text-[11px] text-text-secondary block mt-0.5">Xuất nguyên hộp tiêu chuẩn</span>
           </div>
-          <div className="text-right">
-            <span className="text-[11px] text-text-muted">Tổng ngân sách mua dự kiến:</span>
-            <div className="text-base font-black text-brand font-mono">{formatVND(estimatedCost)}</div>
+
+          <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3">
+            <span className="text-[11px] font-semibold uppercase text-text-muted">Tổng số hộp đề xuất</span>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-black text-text-main font-mono">
+                {order.items.reduce((acc, i) => acc + (approvedQtys[i.id] ?? i.requestedQty), 0)}
+              </span>
+              <span className="text-xs text-text-muted">hộp</span>
+            </div>
+            <span className="text-[11px] text-text-secondary block mt-0.5">Khối lượng vận chuyển xe tải</span>
+          </div>
+
+          <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3">
+            <span className="text-[11px] font-semibold uppercase text-text-muted">Diện tích quy đổi</span>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-black text-brand font-mono">
+                {Number(
+                  order.items
+                    .reduce((acc, i) => acc + (approvedQtys[i.id] ?? i.requestedQty) * (i.sqmPerBox || 1.44), 0)
+                    .toFixed(1),
+                )}
+              </span>
+              <span className="text-xs text-text-muted">m²</span>
+            </div>
+            <span className="text-[11px] text-text-secondary block mt-0.5">Tiêu chuẩn lát nền công trình</span>
+          </div>
+
+          <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3">
+            <span className="text-[11px] font-semibold uppercase text-text-muted">Dự toán ngân sách chi</span>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-black text-brand font-mono truncate">{formatVND(estimatedCost)}</span>
+            </div>
+            <span className="text-[11px] text-text-secondary block mt-0.5">Chuyển Kế toán lập PO nhà máy</span>
           </div>
         </div>
 

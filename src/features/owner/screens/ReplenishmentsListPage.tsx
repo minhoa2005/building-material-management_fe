@@ -26,6 +26,7 @@ import {
   SearchFilterInput,
   Select,
   Table,
+  Tabs,
   Tag,
   message,
 } from '@shared/ui';
@@ -741,179 +742,142 @@ export const ReplenishmentsListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Segment Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-bg-neutral-pill rounded-xl border border-border-divider w-full sm:w-max overflow-x-auto">
-        <Button
-          variant={activeTab === 'pending' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('pending')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
-        >
-          Chờ duyệt ({stats.pendingCount})
-        </Button>
-        <Button
-          variant={activeTab === 'urgent' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('urgent')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap text-status-error hover:!text-status-error"
-        >
-          Cấp bách / Đứt hàng ({stats.urgentCount})
-        </Button>
-        <Button
-          variant={activeTab === 'overdue' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('overdue')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap text-amber-800 hover:!text-amber-800"
-        >
-          Quá hạn 48h ({stats.overdueCount})
-        </Button>
-        <Button
-          variant={activeTab === 'approved' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('approved')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap text-status-success hover:!text-status-success"
-        >
-          Đã phê duyệt ({stats.approvedCount})
-        </Button>
-        <Button
-          variant={activeTab === 'rejected' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('rejected')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
-        >
-          Đã từ chối ({stats.rejectedCount})
-        </Button>
-        <Button
-          variant={activeTab === 'all' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => setActiveTab('all')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
-        >
-          Tất cả ({stats.totalCount})
-        </Button>
-      </div>
-
-      {/* Filter Card & Standard Search Input */}
-      <Card className="border-border-divider">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-text-muted whitespace-nowrap">
-                Hiển thị <strong className="text-brand font-bold">{filtered.length}</strong> / {replenishments.length} phiếu bổ sung
-              </span>
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAllFilters}
-                  className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
-                >
-                  Xoá tất cả bộ lọc
-                </Button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end">
-              <div className="w-full sm:w-[420px]">
-                <SearchFilterInput
-                  placeholder="Mã phiếu, kho, mã SKU, tên gạch, NCC..."
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  onOpenFilter={handleOpenAdvancedSearch}
-                  hasActiveFilter={activeAdvancedCount > 0}
-                  width="100%"
-                />
-              </div>
-            </div>
+      {/* Main Table Card */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+        {/* Search & Filter Header */}
+        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-muted whitespace-nowrap">
+              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {replenishments.length} phiếu bổ sung
+            </span>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+              >
+                Xoá tất cả bộ lọc
+              </Button>
+            )}
           </div>
 
-          {/* Active Filter Chips / Tags */}
-          {(activeAdvancedCount > 0 || activeTab !== 'pending') && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-divider/50">
-              <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
-
-              {activeTab !== 'pending' && (
-                <Tag
-                  closable
-                  onClose={() => setActiveTab('pending')}
-                  className="rounded-full bg-brand-light border-border-brand text-brand text-[11px] px-2.5 py-0.5 font-semibold"
-                >
-                  Trạng thái: {
-                    activeTab === 'urgent'
-                      ? 'Cấp bách (Đứt hàng)'
-                      : activeTab === 'overdue'
-                        ? 'Quá hạn 48h'
-                        : activeTab === 'approved'
-                          ? 'Đã duyệt'
-                          : activeTab === 'rejected'
-                            ? 'Đã từ chối'
-                            : 'Tất cả'
-                  }
-                </Tag>
-              )}
-
-              {warehouseFilter !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setWarehouseFilter('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Kho: {warehouseFilter}
-                </Tag>
-              )}
-
-              {priorityFilter !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setPriorityFilter('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Ưu tiên: {priorityFilter === 'urgent' ? 'Cấp bách' : priorityFilter === 'high' ? 'Cao' : 'Tiêu chuẩn'}
-                </Tag>
-              )}
-
-              {supplierFilter !== 'all' && (
-                <Tag
-                  closable
-                  onClose={() => setSupplierFilter('all')}
-                  className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
-                >
-                  Nhà cung cấp: {supplierFilter}
-                </Tag>
-              )}
-
-              {overdueOnly && (
-                <Tag
-                  closable
-                  onClose={() => setOverdueOnly(false)}
-                  className="rounded-full bg-amber-50 border-amber-300 text-amber-800 text-[11px] px-2.5 py-0.5 font-semibold"
-                >
-                  Quá hạn 48h
-                </Tag>
-              )}
-
-              {urgentOnly && (
-                <Tag
-                  closable
-                  onClose={() => setUrgentOnly(false)}
-                  className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
-                >
-                  Nguy cơ đứt hàng
-                </Tag>
-              )}
-
-              {highValueOnly && (
-                <Tag
-                  closable
-                  onClose={() => setHighValueOnly(false)}
-                  className="rounded-full bg-blue-50 border-blue-300 text-blue-800 text-[11px] px-2.5 py-0.5 font-semibold"
-                >
-                  Giá trị lớn (&gt;100 triệu)
-                </Tag>
-              )}
+          <div className="flex items-center justify-end">
+            <div className="w-full sm:w-[400px]">
+              <SearchFilterInput
+                placeholder="Mã phiếu, kho, mã SKU, tên gạch, NCC..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onOpenFilter={handleOpenAdvancedSearch}
+                hasActiveFilter={activeAdvancedCount > 0}
+                width="100%"
+              />
             </div>
-          )}
+          </div>
         </div>
+
+        {/* Active Filter Chips / Tags */}
+        {(activeAdvancedCount > 0 || (activeTab !== 'pending' && activeTab !== 'all')) && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+            <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
+
+            {warehouseFilter !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setWarehouseFilter('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Kho: {warehouseFilter}
+              </Tag>
+            )}
+
+            {priorityFilter !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setPriorityFilter('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Ưu tiên: {priorityFilter === 'urgent' ? 'Cấp bách' : priorityFilter === 'high' ? 'Cao' : 'Tiêu chuẩn'}
+              </Tag>
+            )}
+
+            {supplierFilter !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSupplierFilter('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Nhà cung cấp: {supplierFilter}
+              </Tag>
+            )}
+
+            {overdueOnly && (
+              <Tag
+                closable
+                onClose={() => setOverdueOnly(false)}
+                className="rounded-full bg-amber-50 border-amber-300 text-amber-800 text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Quá hạn 48h
+              </Tag>
+            )}
+
+            {urgentOnly && (
+              <Tag
+                closable
+                onClose={() => setUrgentOnly(false)}
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Nguy cơ đứt hàng
+              </Tag>
+            )}
+
+            {highValueOnly && (
+              <Tag
+                closable
+                onClose={() => setHighValueOnly(false)}
+                className="rounded-full bg-blue-50 border-blue-300 text-blue-800 text-[11px] px-2.5 py-0.5 font-semibold"
+              >
+                Giá trị lớn (&gt;100 triệu)
+              </Tag>
+            )}
+          </div>
+        )}
+
+        {/* Standard Segment Tabs */}
+        <div className="px-4 pt-2 border-b border-border-divider bg-bg-neutral/10">
+          <Tabs
+            activeKey={activeTab}
+            onChange={(k) => setActiveTab(k)}
+            items={[
+              { key: 'pending', label: `Chờ duyệt (${stats.pendingCount})` },
+              { key: 'urgent', label: `Cấp bách / Đứt hàng (${stats.urgentCount})` },
+              { key: 'overdue', label: `Quá hạn 48h (${stats.overdueCount})` },
+              { key: 'approved', label: `Đã phê duyệt (${stats.approvedCount})` },
+              { key: 'rejected', label: `Đã từ chối (${stats.rejectedCount})` },
+              { key: 'all', label: `Tất cả (${stats.totalCount})` },
+            ]}
+          />
+        </div>
+
+        {/* Main Table */}
+        <Table<ReplenishmentOrder>
+          columns={columns}
+          dataSource={filtered}
+          rowKey="id"
+          rowSelection={
+            activeTab === 'pending'
+              ? {
+                  selectedRowKeys,
+                  onChange: (keys) => setSelectedRowKeys(keys),
+                }
+              : undefined
+          }
+          pagination={{
+            pageSize: 10,
+            showTotal: (t) => `Tổng cộng ${t} phiếu bổ sung`,
+          }}
+          scroll={{ x: 1380 }}
+        />
       </Card>
 
       {/* Advanced Search Drawer */}
@@ -957,7 +921,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 { value: 'high', label: 'Ưu tiên cao' },
                 { value: 'normal', label: 'Tiêu chuẩn (Định kỳ)' },
               ]}
-              className="w-full"
+              className="w-full !h-10"
             />
           </div>
 
@@ -976,7 +940,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 { value: 'Đồng Tâm', label: 'Gạch Đồng Tâm' },
                 { value: 'Catalan', label: 'Catalan Ceramics' },
               ]}
-              className="w-full"
+              className="w-full !h-10"
             />
           </div>
 
@@ -1021,28 +985,6 @@ export const ReplenishmentsListPage: React.FC = () => {
           </div>
         </div>
       </AdvancedSearchDrawer>
-
-      {/* Main Table Card */}
-      <Card className="border-border-divider p-0 overflow-hidden">
-        <Table<ReplenishmentOrder>
-          columns={columns}
-          dataSource={filtered}
-          rowKey="id"
-          rowSelection={
-            activeTab === 'pending'
-              ? {
-                  selectedRowKeys,
-                  onChange: (keys) => setSelectedRowKeys(keys),
-                }
-              : undefined
-          }
-          pagination={{
-            pageSize: 10,
-            showTotal: (t) => `Tổng cộng ${t} phiếu bổ sung`,
-          }}
-          scroll={{ x: 1380 }}
-        />
-      </Card>
 
       {/* REPLENISHMENT QUICK REVIEW & APPROVAL DRAWER (640px) */}
       <Drawer
