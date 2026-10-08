@@ -237,8 +237,7 @@ export const ProductListPage: React.FC = () => {
       title: 'Mã SP',
       dataIndex: 'sku',
       key: 'sku',
-      fixed: 'left',
-      width: 150,
+      width: 140,
       sorter: (a, b) => a.sku.localeCompare(b.sku),
       render: (sku: string, record) => (
         <div className="flex items-center gap-1.5">
@@ -442,8 +441,7 @@ export const ProductListPage: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 215,
-      fixed: 'right',
+      width: 270,
       render: (_, record) => (
         <div className="flex items-center gap-1.5 whitespace-nowrap">
           <Button
@@ -866,7 +864,7 @@ export const ProductListPage: React.FC = () => {
           dataSource={filteredProducts}
           rowKey="id"
           pagination={{ pageSize: 10, showTotal: (total) => `Tổng cộng ${total} sản phẩm` }}
-          scroll={{ x: 1680 }}
+          scroll={{ x: 'max-content' }}
           locale={{
             emptyText: (
               <div className="py-8 text-center">
