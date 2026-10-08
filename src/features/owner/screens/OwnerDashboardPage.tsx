@@ -15,7 +15,7 @@ import {
   HistoryOutlined,
   ClockCircleOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dialog } from '@shared/ui';
+import { Button, Card, Dialog, Radio } from '@shared/ui';
 import { ownerStore } from '../ownerStore';
 
 export const OwnerDashboardPage: React.FC = () => {
@@ -465,27 +465,23 @@ export const OwnerDashboardPage: React.FC = () => {
                     Khối 2: Cảnh Báo Tồn Kho &amp; Dị Thường Hệ Thống
                   </h2>
                 </div>
-                <div className="flex items-center gap-1">
-                  <button
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={warningFilter === 'all' ? 'primary' : 'outline'}
                     onClick={() => setWarningFilter('all')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
-                      warningFilter === 'all'
-                        ? 'bg-brand text-white'
-                        : 'bg-bg-neutral-pill text-text-muted hover:text-text-main'
-                    }`}
+                    className="!h-6 !min-h-0 !px-2.5 text-[10px] font-bold"
                   >
                     Tất cả (5)
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={warningFilter === 'critical' ? 'danger' : 'outline'}
                     onClick={() => setWarningFilter('critical')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
-                      warningFilter === 'critical'
-                        ? 'bg-status-error text-white'
-                        : 'bg-bg-neutral-pill text-text-muted hover:text-text-main'
-                    }`}
+                    className="!h-6 !min-h-0 !px-2.5 text-[10px] font-bold"
                   >
                     Khẩn cấp (3)
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -811,28 +807,15 @@ export const OwnerDashboardPage: React.FC = () => {
 
                 {/* Đơn vị hiển thị & Chú giải */}
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center rounded-lg border border-border-divider bg-bg-neutral-pill p-0.5 text-[11px]">
-                    <button
-                      onClick={() => setChartUnit('value')}
-                      className={`px-2 py-0.5 rounded font-bold transition-colors ${
-                        chartUnit === 'value'
-                          ? 'bg-brand text-white shadow-2xs'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Triệu VNĐ
-                    </button>
-                    <button
-                      onClick={() => setChartUnit('volume')}
-                      className={`px-2 py-0.5 rounded font-bold transition-colors ${
-                        chartUnit === 'volume'
-                          ? 'bg-brand text-white shadow-2xs'
-                          : 'text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      Sản Lượng (m²)
-                    </button>
-                  </div>
+                  <Radio.Group
+                    size="small"
+                    value={chartUnit}
+                    onChange={(e) => setChartUnit(e.target.value as 'value' | 'volume')}
+                    buttonStyle="solid"
+                  >
+                    <Radio.Button value="value">Triệu VNĐ</Radio.Button>
+                    <Radio.Button value="volume">Sản Lượng (m²)</Radio.Button>
+                  </Radio.Group>
 
                   <div className="flex items-center gap-3 text-xs font-semibold">
                     <div className="flex items-center gap-1.5">
