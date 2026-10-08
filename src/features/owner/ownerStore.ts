@@ -1229,31 +1229,291 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     code: 'CK-2026-0105',
     fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
     toWarehouse: 'Kho Đông Anh',
-    transferDate: '07/10/2026',
+    transferDate: '07/10/2026 08:30',
+    driverName: 'Nguyễn Văn Hùng',
+    driverPhone: '0912.834.567',
+    vehiclePlate: '29C-842.15',
+    vehicleType: 'Xe tải Isuzu 2.5T có bạt thùng lót đệm',
+    distanceKm: 24,
+    departureTime: '07/10/2026 08:30',
+    arrivalTime: '07/10/2026 09:45',
+    totalBoxes: 120,
+    totalSqm: 216.0,
+    totalValue: 56400000,
     status: 'discrepancy_pending',
     discrepancyHistoryCount90d: 2,
     cumulativeDiscrepancyValue: 8450000,
+    evidencePhotos: [
+      {
+        id: 'tev-01',
+        title: 'Đổ thùng vỡ góc pallet tại sàn xe',
+        description: 'Dây đai chằng pallet số 2 bị đứt khi xe phanh gấp trên cầu Thăng Long, 4 hộp rơi xuống sàn xe vỡ nát',
+        tag: 'Vỡ do vận chuyển',
+      },
+      {
+        id: 'tev-02',
+        title: 'Biên bản đồng kiểm tài xế & thủ kho',
+        description: 'Tài xế Nguyễn Văn Hùng xác nhận sự cố và ký biên bản giao nhận thiếu 4 hộp gạch',
+        tag: 'Biên bản hiện trường',
+      },
+    ],
     discrepancy: {
       productSku: 'GK-PRI-8080-A1',
-      productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+      productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
       lotNumber: 'LOT-PRI-202608-B08',
-      exportQty: 100, // hộp
+      colorTone: 'B08',
+      calibre: 'C2',
+      exportQty: 100,
       importQty: 96,
       diffQty: -4, // thiếu 4 hộp
       diffValue: 1881600, // 4 hộp x 1.92 m² x 245,000đ
-      reason: 'Xe tải phanh gấp trên cầu Thăng Long làm đổ vỡ 4 hộp gạch',
-      proposal: 'Ghi nhận vỡ do vận chuyển (chuyển 4 hộp sang Khu hàng hư hỏng)',
+      reason: 'Xe tải phanh gấp tránh xe máy trên cầu Thăng Long làm đứt đai pallet, vỡ 4 hộp gạch',
+      proposal: 'Ghi nhận vỡ do vận chuyển (chuyển 4 hộp sang Khu Hàng Hư Hỏng Kho Đông Anh), tài xế hỗ trợ 50%',
+      faultParty: 'transporter',
     },
+    items: [
+      {
+        id: 'tri-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
+        lotNumber: 'LOT-PRI-202608-B08',
+        colorTone: 'B08',
+        calibre: 'C2',
+        sqmPerBox: 1.92,
+        exportBoxes: 100,
+        importBoxes: 96,
+        diffBoxes: -4,
+        totalSqm: 192.0,
+        unitPrice: 470400,
+        diffValue: 1881600,
+        palletNo: 'PL-PRI-08',
+        reason: 'Vỡ 4 hộp do đứt đai pallet thùng xe',
+      },
+      {
+        id: 'tri-02',
+        productSku: 'GO-PRI-3060-B02',
+        productName: 'Gạch Ốp Tường Prime Men Bóng 30x60',
+        lotNumber: 'LOT-PRI-202606-W04',
+        colorTone: 'W01',
+        calibre: 'C1',
+        sqmPerBox: 1.44,
+        exportBoxes: 20,
+        importBoxes: 20,
+        diffBoxes: 0,
+        totalSqm: 28.8,
+        unitPrice: 196000,
+        diffValue: 0,
+        palletNo: 'PL-PRI-02',
+      },
+    ],
   },
   {
     id: 'tr-02',
-    code: 'CK-2026-0098',
+    code: 'CK-2026-0108',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Hà Đông',
+    transferDate: '08/10/2026 14:00',
+    driverName: 'Trần Đình Trọng',
+    driverPhone: '0988.234.901',
+    vehiclePlate: '29H-631.82',
+    vehicleType: 'Xe tải Hyundai 3.5T mui bạt',
+    distanceKm: 16,
+    departureTime: '08/10/2026 14:00',
+    arrivalTime: '08/10/2026 14:50',
+    totalBoxes: 150,
+    totalSqm: 216.0,
+    totalValue: 72000000,
+    status: 'discrepancy_pending',
+    discrepancyHistoryCount90d: 1,
+    cumulativeDiscrepancyValue: 1152000,
+    evidencePhotos: [
+      {
+        id: 'tev-03',
+        title: 'Camera bốc hàng bãi xuất kho Tổng',
+        description: 'Trích xuất camera bãi xuất kho Tổng lúc 13:45 cho thấy xe nâng chỉ đưa lên 78 hộp gạch thay vì 80 hộp',
+        tag: 'Camera giám sát',
+      },
+    ],
+    discrepancy: {
+      productSku: 'GK-VGC-8080-A1',
+      productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+      lotNumber: 'LOT-VGC-202607-P01',
+      colorTone: 'V04',
+      calibre: 'C3',
+      exportQty: 80,
+      importQty: 78,
+      diffQty: -2,
+      diffValue: 1152000,
+      reason: 'Thủ kho Kho Tổng bốc thiếu 2 hộp tại ô kệ K1 lúc mưa giông bốc vội, tài xế không đồng kiểm số lượng',
+      proposal: 'Ghi nhận thất thoát tại kho nguồn (Kho Tổng xuất bù 2 hộp vào chuyến xe sáng mai)',
+      faultParty: 'source_warehouse',
+    },
+    items: [
+      {
+        id: 'tri-03',
+        productSku: 'GK-VGC-8080-A1',
+        productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+        lotNumber: 'LOT-VGC-202607-P01',
+        colorTone: 'V04',
+        calibre: 'C3',
+        sqmPerBox: 1.44,
+        exportBoxes: 80,
+        importBoxes: 78,
+        diffBoxes: -2,
+        totalSqm: 115.2,
+        unitPrice: 576000,
+        diffValue: 1152000,
+        palletNo: 'PL-VGC-05',
+        reason: 'Bốc thiếu 2 hộp tại kệ K1 kho xuất',
+      },
+    ],
+  },
+  {
+    id: 'tr-03',
+    code: 'CK-2026-0110',
     fromWarehouse: 'Kho Đông Anh',
-    toWarehouse: 'Kho Hà Nội',
-    transferDate: '28/09/2026',
-    status: 'completed',
+    toWarehouse: 'Kho Long Biên',
+    transferDate: '08/10/2026 10:15',
+    driverName: 'Lê Văn Cường',
+    driverPhone: '0973.541.229',
+    vehiclePlate: '29D-445.71',
+    vehicleType: 'Xe tải Hino 5T chuyên dụng chở gạch',
+    distanceKm: 18,
+    departureTime: '08/10/2026 10:15',
+    arrivalTime: '08/10/2026 11:10',
+    totalBoxes: 90,
+    totalSqm: 129.6,
+    totalValue: 46800000,
+    status: 'discrepancy_pending',
     discrepancyHistoryCount90d: 1,
     cumulativeDiscrepancyValue: 0,
+    evidencePhotos: [
+      {
+        id: 'tev-04',
+        title: 'Tem nhãn bao bì sai Calibre C3',
+        description: 'Vỏ hộp in Calibre C3 (lệch 2mm so với Calibre C2 của đơn hàng dự án)',
+        tag: 'Sai Calibre',
+      },
+    ],
+    discrepancy: {
+      productSku: 'GK-CAT-6012-P03',
+      productName: 'Gạch Catalan Khổ Lớn Porcelain 60x120',
+      lotNumber: 'LOT-CAT-202606-C03',
+      colorTone: 'C02',
+      calibre: 'C3',
+      exportQty: 30,
+      importQty: 0,
+      diffQty: -30,
+      diffValue: 15600000,
+      reason: 'Lệnh điều chuyển yêu cầu Calibre C2 chuẩn dự án, kho nguồn xuất nhầm Lô Calibre C3. Kho Long Biên từ chối nhập',
+      proposal: 'Yêu cầu chuyển trả ngược lại Kho Đông Anh để xuất đúng lô Calibre C2 chuẩn',
+      faultParty: 'source_warehouse',
+    },
+    items: [
+      {
+        id: 'tri-04',
+        productSku: 'GK-CAT-6012-P03',
+        productName: 'Gạch Catalan Khổ Lớn Porcelain 60x120',
+        lotNumber: 'LOT-CAT-202606-C03',
+        colorTone: 'C02',
+        calibre: 'C3',
+        sqmPerBox: 1.44,
+        exportBoxes: 30,
+        importBoxes: 0,
+        diffBoxes: -30,
+        totalSqm: 43.2,
+        unitPrice: 520000,
+        diffValue: 15600000,
+        palletNo: 'PL-CAT-04',
+        reason: 'Nhầm lô Calibre C3 thay vì C2',
+      },
+    ],
+  },
+  {
+    id: 'tr-04',
+    code: 'CK-2026-0098',
+    fromWarehouse: 'Kho Đông Anh',
+    toWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    transferDate: '28/09/2026 09:00',
+    driverName: 'Nguyễn Văn Hùng',
+    driverPhone: '0912.834.567',
+    vehiclePlate: '29C-842.15',
+    vehicleType: 'Xe tải Isuzu 2.5T',
+    distanceKm: 24,
+    departureTime: '28/09/2026 09:00',
+    arrivalTime: '28/09/2026 10:15',
+    totalBoxes: 80,
+    totalSqm: 115.2,
+    totalValue: 38400000,
+    status: 'completed',
+    discrepancyHistoryCount90d: 0,
+    cumulativeDiscrepancyValue: 0,
+  },
+  {
+    id: 'tr-05',
+    code: 'CK-2026-0095',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Long Biên',
+    transferDate: '25/09/2026 13:30',
+    driverName: 'Trần Đình Trọng',
+    driverPhone: '0988.234.901',
+    vehiclePlate: '29H-631.82',
+    vehicleType: 'Xe tải Hyundai 3.5T',
+    distanceKm: 14,
+    departureTime: '25/09/2026 13:30',
+    arrivalTime: '25/09/2026 14:15',
+    totalBoxes: 160,
+    totalSqm: 230.4,
+    totalValue: 64000000,
+    status: 'completed',
+    createdAdjustmentCode: 'ĐCK-2026-0088',
+    approvalNotes: 'Đã duyệt ghi nhận vỡ 3 hộp trong quá trình vận chuyển. Kế toán đã hạch toán tài khoản Chi phí hư hỏng hàng bán.',
+    discrepancy: {
+      productSku: 'GO-PRI-3060-B02',
+      productName: 'Gạch Ốp Tường Prime Men Bóng 30x60',
+      lotNumber: 'LOT-PRI-202606-W04',
+      exportQty: 60,
+      importQty: 57,
+      diffQty: -3,
+      diffValue: 588000,
+      resolvedType: 'transit_damage',
+      reason: 'Đổ thùng khi xe lên dốc cầu Chương Dương',
+      proposal: 'Chuyển hàng hư hỏng',
+    },
+    discrepancyHistoryCount90d: 1,
+    cumulativeDiscrepancyValue: 588000,
+  },
+  {
+    id: 'tr-06',
+    code: 'CK-2026-0091',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Đông Anh',
+    transferDate: '20/09/2026 15:45',
+    driverName: 'Lê Văn Cường',
+    driverPhone: '0973.541.229',
+    vehiclePlate: '29D-445.71',
+    vehicleType: 'Xe tải Hino 5T',
+    distanceKm: 24,
+    departureTime: '20/09/2026 15:45',
+    arrivalTime: '20/09/2026 17:00',
+    totalBoxes: 140,
+    totalSqm: 201.6,
+    totalValue: 52000000,
+    status: 'rejected',
+    rejectionReason: 'Báo thiếu 10 hộp gạch nhưng không có biên bản ký xác nhận đồng kiểm của lái xe. Yêu cầu hai đầu kho trích xuất camera bốc dỡ đếm lại lần 2.',
+    discrepancyHistoryCount90d: 2,
+    cumulativeDiscrepancyValue: 4500000,
+    discrepancy: {
+      productSku: 'GK-DT-6060-A1',
+      productName: 'Gạch Ngoại Thất Đồng Tâm Cotto 60x60',
+      lotNumber: 'LOT-DT-202605-D02',
+      exportQty: 70,
+      importQty: 60,
+      diffQty: -10,
+      diffValue: 2520000,
+      reason: 'Kho nhận đếm thiếu 10 hộp so với phiếu xuất',
+      proposal: 'Yêu cầu đếm lại',
+    },
   },
 ];
 
@@ -1659,11 +1919,19 @@ export const ownerStore = {
 
   // Transfers
   getTransfers(): StockTransfer[] {
-    return loadFromStorage(STORAGE_KEYS.TRANSFERS, DEFAULT_TRANSFERS);
+    const stored = loadFromStorage<StockTransfer[] | null>(STORAGE_KEYS.TRANSFERS, null);
+    if (!stored || stored.length < DEFAULT_TRANSFERS.length || !stored[0]?.driverName) {
+      saveToStorage(STORAGE_KEYS.TRANSFERS, DEFAULT_TRANSFERS);
+      return DEFAULT_TRANSFERS;
+    }
+    return stored;
+  },
+  getTransferById(id: string): StockTransfer | undefined {
+    return this.getTransfers().find((t) => t.id === id);
   },
   approveTransferDiscrepancy(
     id: string,
-    resolution: 'source_loss' | 'dest_excess' | 'transit_damage' | 'recount',
+    resolution: 'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount',
     notes?: string,
   ): void {
     const list = this.getTransfers();
@@ -1671,9 +1939,36 @@ export const ownerStore = {
     if (item && item.discrepancy) {
       item.status = 'completed';
       item.discrepancy.resolvedType = resolution;
-      if (notes) item.discrepancy.notes = notes;
+      if (notes) {
+        item.discrepancy.notes = notes;
+        item.approvalNotes = notes;
+      }
+      if (!item.createdAdjustmentCode) {
+        item.createdAdjustmentCode = `ĐCK-2026-${Math.floor(100 + Math.random() * 900)}`;
+      }
       saveToStorage(STORAGE_KEYS.TRANSFERS, list);
     }
+  },
+  batchApproveTransferDiscrepancies(
+    ids: string[],
+    resolution: 'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount' = 'transit_damage',
+    notes?: string,
+  ): void {
+    const list = this.getTransfers();
+    list.forEach((item) => {
+      if (ids.includes(item.id) && item.status === 'discrepancy_pending' && item.discrepancy) {
+        item.status = 'completed';
+        item.discrepancy.resolvedType = resolution;
+        if (notes) {
+          item.discrepancy.notes = notes;
+          item.approvalNotes = notes;
+        }
+        if (!item.createdAdjustmentCode) {
+          item.createdAdjustmentCode = `ĐCK-2026-${Math.floor(100 + Math.random() * 900)}`;
+        }
+      }
+    });
+    saveToStorage(STORAGE_KEYS.TRANSFERS, list);
   },
   rejectTransferDiscrepancy(id: string, reason: string): void {
     const list = this.getTransfers();

@@ -78,4 +78,38 @@ describe('ownerStore', () => {
       expect(item?.compensationType).toBe('debt_deduction');
     });
   });
+
+  it('approves transfer discrepancy and auto-generates adjustment code (UC-69)', () => {
+    const transfers = ownerStore.getTransfers();
+    const pendingTransfer = transfers.find((t) => t.status === 'discrepancy_pending');
+    expect(pendingTransfer).toBeDefined();
+
+    if (pendingTransfer) {
+      ownerStore.approveTransferDiscrepancy(
+        pendingTransfer.id,
+        'transit_damage',
+        'Duyệt vỡ do vận chuyển',
+      );
+
+      const updated = ownerStore.getTransferById(pendingTransfer.id);
+      expect(updated?.status).toBe('completed');
+      expect(updated?.discrepancy?.resolvedType).toBe('transit_damage');
+      expect(updated?.createdAdjustmentCode).toMatch(/^ĐCK-2026-/);
+    }
+  });
+
+  it('batch approves multiple pending transfer discrepancies', () => {
+    const transfers = ownerStore.getTransfers();
+    const pendingIds = transfers.filter((t) => t.status === 'discrepancy_pending').map((t) => t.id);
+    expect(pendingIds.length).toBeGreaterThanOrEqual(2);
+
+    ownerStore.batchApproveTransferDiscrepancies(pendingIds, 'transit_damage', 'Duyệt đồng loạt');
+
+    const updatedTransfers = ownerStore.getTransfers();
+    pendingIds.forEach((id) => {
+      const item = updatedTransfers.find((t) => t.id === id);
+      expect(item?.status).toBe('completed');
+      expect(item?.createdAdjustmentCode).toMatch(/^ĐCK-2026-/);
+    });
+  });
 });

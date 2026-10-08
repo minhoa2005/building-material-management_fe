@@ -1,16 +1,30 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  ExclamationCircleOutlined,
+  AlertOutlined,
+  CameraOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+  DollarOutlined,
+  DownloadOutlined,
+  EyeOutlined,
+  FileDoneOutlined,
+  PictureOutlined,
+  RollbackOutlined,
+  SafetyCertificateOutlined,
   SwapOutlined,
   TruckOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
+  Alert,
   Button,
   Card,
   Checkbox,
   Dialog,
+  Drawer,
   Input,
   SearchFilterInput,
   Select,
@@ -21,25 +35,72 @@ import {
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
-import type { StockTransfer } from '../ownerTypes';
+import type {
+  StockTransfer,
+  TransferEvidence,
+} from '../ownerTypes';
 
 export const TransfersListPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const [transfers, setTransfers] = useState<StockTransfer[]>(() => ownerStore.getTransfers());
+
+  // Active Tab
   const [activeTab, setActiveTab] = useState<string>(() => {
-    return searchParams.get('tab') === 'discrepancy' ? 'discrepancy_pending' : 'discrepancy_pending';
+    return searchParams.get('tab') || 'discrepancy_pending';
   });
+
+  // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFromWh, setSelectedFromWh] = useState('all');
   const [selectedToWh, setSelectedToWh] = useState('all');
+  const [selectedResolution, setSelectedResolution] = useState('all');
   const [discrepancyOnly, setDiscrepancyOnly] = useState(false);
+
+  // Selection state for batch processing
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   // Advanced Search Drawer state
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
   const [draftFromWh, setDraftFromWh] = useState('all');
   const [draftToWh, setDraftToWh] = useState('all');
+  const [draftResolution, setDraftResolution] = useState('all');
   const [draftDiscrepancyOnly, setDraftDiscrepancyOnly] = useState(false);
 
+  // Review Drawer state (680px)
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTransfer, setDrawerTransfer] = useState<StockTransfer | null>(null);
+  const [drawerTab, setDrawerTab] = useState('overview');
+  const [resolutionChoice, setResolutionChoice] = useState<'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount'>('transit_damage');
+  const [drawerNotes, setDrawerNotes] = useState('');
+
+  // Quick Approve Modal
+  const [quickApproveModalOpen, setQuickApproveModalOpen] = useState(false);
+  const [quickTransfer, setQuickTransfer] = useState<StockTransfer | null>(null);
+  const [quickResolution, setQuickResolution] = useState<'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount'>('transit_damage');
+  const [quickNotes, setQuickNotes] = useState('');
+
+  // Reject Modal (Yêu cầu đếm lại)
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectTransfer, setRejectTransfer] = useState<StockTransfer | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  // Batch Approve Modal
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchResolution, setBatchResolution] = useState<'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount'>('transit_damage');
+  const [batchNotes, setBatchNotes] = useState('');
+
+  // Evidence Preview Modal
+  const [evidenceModalOpen, setEvidenceModalOpen] = useState(false);
+  const [evidenceList, setEvidenceList] = useState<TransferEvidence[]>([]);
+  const [evidenceContext, setEvidenceContext] = useState<{ code: string; route: string; driver?: string } | null>(null);
+  const [selectedEvidenceIndex, setSelectedEvidenceIndex] = useState(0);
+
+  // Currency Formatter
+  const formatVND = (num: number) => {
+    return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
+  };
+
+  // Distinct Warehouses
   const warehouseOptions = useMemo(() => {
     const set = new Set<string>();
     transfers.forEach((t) => {
@@ -49,19 +110,60 @@ export const TransfersListPage: React.FC = () => {
     return Array.from(set);
   }, [transfers]);
 
+  // Aggregate KPI metrics
+  const stats = useMemo(() => {
+    const pendingTransfers = transfers.filter((t) => t.status === 'discrepancy_pending');
+    const pendingCount = pendingTransfers.length;
+    const pendingLossValue = pendingTransfers.reduce(
+      (acc, t) => acc + (t.discrepancy?.diffValue || 0),
+      0,
+    );
+
+    const transitDamageList = transfers.filter(
+      (t) => t.discrepancy?.resolvedType === 'transit_damage' || t.discrepancy?.proposal?.includes('vận chuyển'),
+    );
+    const transitDamageVal = transitDamageList.reduce((acc, t) => acc + (t.discrepancy?.diffValue || 0), 0);
+
+    const sourceLossList = transfers.filter(
+      (t) => t.discrepancy?.resolvedType === 'source_loss' || t.discrepancy?.faultParty === 'source_warehouse',
+    );
+    const sourceLossVal = sourceLossList.reduce((acc, t) => acc + (t.discrepancy?.diffValue || 0), 0);
+
+    const completedCount = transfers.filter((t) => t.status === 'completed').length;
+    const rejectedCount = transfers.filter((t) => t.status === 'rejected').length;
+
+    const totalSqmVolume = transfers.reduce((acc, t) => acc + (t.totalSqm || 150), 0);
+    const totalBoxesVolume = transfers.reduce((acc, t) => acc + (t.totalBoxes || 100), 0);
+
+    return {
+      pendingCount,
+      pendingLossValue,
+      transitDamageVal,
+      sourceLossVal,
+      completedCount,
+      rejectedCount,
+      totalSqmVolume,
+      totalBoxesVolume,
+    };
+  }, [transfers]);
+
+  // Count active advanced filters
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
     if (selectedFromWh !== 'all') count++;
     if (selectedToWh !== 'all') count++;
+    if (selectedResolution !== 'all') count++;
     if (discrepancyOnly) count++;
     return count;
-  }, [selectedFromWh, selectedToWh, discrepancyOnly]);
+  }, [selectedFromWh, selectedToWh, selectedResolution, discrepancyOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'discrepancy_pending';
 
+  // Open & Apply Advanced Search
   const handleOpenAdvancedSearch = () => {
     setDraftFromWh(selectedFromWh);
     setDraftToWh(selectedToWh);
+    setDraftResolution(selectedResolution);
     setDraftDiscrepancyOnly(discrepancyOnly);
     setAdvancedSearchOpen(true);
   };
@@ -69,6 +171,7 @@ export const TransfersListPage: React.FC = () => {
   const handleApplyAdvancedSearch = () => {
     setSelectedFromWh(draftFromWh);
     setSelectedToWh(draftToWh);
+    setSelectedResolution(draftResolution);
     setDiscrepancyOnly(draftDiscrepancyOnly);
     setAdvancedSearchOpen(false);
   };
@@ -77,141 +180,356 @@ export const TransfersListPage: React.FC = () => {
     setSearchQuery('');
     setSelectedFromWh('all');
     setSelectedToWh('all');
+    setSelectedResolution('all');
     setDiscrepancyOnly(false);
     setDraftFromWh('all');
     setDraftToWh('all');
+    setDraftResolution('all');
     setDraftDiscrepancyOnly(false);
+    setActiveTab('all');
   };
 
   const clearAdvancedFilters = () => {
     setSelectedFromWh('all');
     setSelectedToWh('all');
+    setSelectedResolution('all');
     setDiscrepancyOnly(false);
     setDraftFromWh('all');
     setDraftToWh('all');
+    setDraftResolution('all');
     setDraftDiscrepancyOnly(false);
   };
 
-  // Modal approve discrepancy UC-69
-  const [approveModalOpen, setApproveModalOpen] = useState(false);
-  const [selectedTransfer, setSelectedTransfer] = useState<StockTransfer | null>(null);
-  const [resolution, setResolution] = useState<'source_loss' | 'dest_excess' | 'transit_damage' | 'recount'>('transit_damage');
-  const [notes, setNotes] = useState('');
-
-  // Modal reject
-  const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-
-  const filtered = useMemo(() => {
+  // Filtered transfers
+  const filteredTransfers = useMemo(() => {
     return transfers.filter((t) => {
-      if (activeTab !== 'all' && t.status !== activeTab) return false;
+      // Tab filter
+      if (activeTab === 'discrepancy_pending' && t.status !== 'discrepancy_pending') return false;
+      if (activeTab === 'completed' && t.status !== 'completed') return false;
+      if (activeTab === 'rejected' && t.status !== 'rejected') return false;
+      if (activeTab === 'transit_damage' && t.discrepancy?.resolvedType !== 'transit_damage' && !t.discrepancy?.proposal?.includes('vận chuyển')) return false;
+      if (activeTab === 'source_loss' && t.discrepancy?.resolvedType !== 'source_loss' && t.discrepancy?.faultParty !== 'source_warehouse') return false;
+      if (activeTab === 'tone_calibre_mismatch' && t.discrepancy?.resolvedType !== 'tone_calibre_mismatch' && !t.discrepancy?.reason?.includes('Calibre')) return false;
+
+      // Dropdown filters
       if (selectedFromWh !== 'all' && t.fromWarehouse !== selectedFromWh) return false;
       if (selectedToWh !== 'all' && t.toWarehouse !== selectedToWh) return false;
+      if (selectedResolution !== 'all' && t.discrepancy?.resolvedType !== selectedResolution) return false;
       if (discrepancyOnly && (!t.discrepancy || t.discrepancy.diffValue <= 0)) return false;
+
+      // Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = t.code.toLowerCase().includes(q);
         const matchFrom = t.fromWarehouse.toLowerCase().includes(q);
         const matchTo = t.toWarehouse.toLowerCase().includes(q);
-        if (!matchCode && !matchFrom && !matchTo) return false;
+        const matchDriver = (t.driverName || '').toLowerCase().includes(q);
+        const matchPlate = (t.vehiclePlate || '').toLowerCase().includes(q);
+        const matchItem = t.discrepancy
+          ? t.discrepancy.productName.toLowerCase().includes(q) ||
+            t.discrepancy.productSku.toLowerCase().includes(q) ||
+            t.discrepancy.lotNumber.toLowerCase().includes(q) ||
+            t.discrepancy.reason.toLowerCase().includes(q)
+          : false;
+
+        if (!matchCode && !matchFrom && !matchTo && !matchDriver && !matchPlate && !matchItem) {
+          return false;
+        }
       }
+
       return true;
     });
-  }, [transfers, activeTab, selectedFromWh, selectedToWh, discrepancyOnly, searchQuery]);
+  }, [
+    transfers,
+    activeTab,
+    selectedFromWh,
+    selectedToWh,
+    selectedResolution,
+    discrepancyOnly,
+    searchQuery,
+  ]);
 
-  // Aggregate stats
-  const stats = useMemo(() => {
-    const pendingCount = transfers.filter((t) => t.status === 'discrepancy_pending').length;
-    const totalDiscrepancyVal = transfers
-      .filter((t) => t.status === 'discrepancy_pending')
-      .reduce((acc, t) => acc + (t.discrepancy?.diffValue || 0), 0);
-    const completedCount = transfers.filter((t) => t.status === 'completed').length;
-    return { pendingCount, totalDiscrepancyVal, completedCount };
-  }, [transfers]);
+  // Selected Pending Items for Batch Processing
+  const selectedPendingItems = useMemo(() => {
+    return transfers.filter((t) => selectedRowKeys.includes(t.id) && t.status === 'discrepancy_pending');
+  }, [transfers, selectedRowKeys]);
 
-  const handleOpenApprove = (item: StockTransfer) => {
-    setSelectedTransfer(item);
-    setResolution('transit_damage');
-    setNotes(item.discrepancy?.proposal || '');
-    setApproveModalOpen(true);
+  const selectedTotalLoss = useMemo(() => {
+    return selectedPendingItems.reduce((acc, t) => acc + (t.discrepancy?.diffValue || 0), 0);
+  }, [selectedPendingItems]);
+
+  // Handle open Drawer
+  const handleOpenDrawer = (item: StockTransfer) => {
+    setDrawerTransfer(item);
+    setDrawerTab('overview');
+    setResolutionChoice(item.discrepancy?.resolvedType || 'transit_damage');
+    setDrawerNotes(item.discrepancy?.notes || item.approvalNotes || item.discrepancy?.proposal || '');
+    setDrawerOpen(true);
   };
 
+  // Confirm Drawer Approval
+  const handleConfirmDrawerApproval = () => {
+    if (!drawerTransfer) return;
+    ownerStore.approveTransferDiscrepancy(
+      drawerTransfer.id,
+      resolutionChoice,
+      drawerNotes.trim() || undefined,
+    );
+    const updated = ownerStore.getTransfers();
+    setTransfers(updated);
+    setDrawerOpen(false);
+    message.success(
+      `Đã phê duyệt xử lý chênh lệch phiếu chuyển kho ${drawerTransfer.code}! Hệ thống tự động sinh phiếu điều chỉnh kho.`,
+    );
+  };
+
+  // Quick Approve
+  const handleOpenQuickApprove = (item: StockTransfer) => {
+    setQuickTransfer(item);
+    setQuickResolution(item.discrepancy?.resolvedType || 'transit_damage');
+    setQuickNotes(item.discrepancy?.proposal || '');
+    setQuickApproveModalOpen(true);
+  };
+
+  const handleConfirmQuickApprove = () => {
+    if (!quickTransfer) return;
+    ownerStore.approveTransferDiscrepancy(
+      quickTransfer.id,
+      quickResolution,
+      quickNotes.trim() || 'Store Owner duyệt theo đề xuất thủ kho',
+    );
+    const updated = ownerStore.getTransfers();
+    setTransfers(updated);
+    setQuickApproveModalOpen(false);
+    message.success(`Đã phê duyệt hướng xử lý cho chuyến ${quickTransfer.code}!`);
+  };
+
+  // Reject / Request Recount
   const handleOpenReject = (item: StockTransfer) => {
-    setSelectedTransfer(item);
+    setRejectTransfer(item);
     setRejectReason('');
     setRejectModalOpen(true);
   };
 
-  const handleConfirmApprove = () => {
-    if (!selectedTransfer) return;
-    ownerStore.approveTransferDiscrepancy(selectedTransfer.id, resolution, notes);
-    setTransfers(ownerStore.getTransfers());
-    setApproveModalOpen(false);
-    message.success(
-      `Đã phê duyệt xử lý chênh lệch phiếu chuyển kho ${selectedTransfer.code}! Đã tự động sinh phiếu điều chỉnh kho.`,
-    );
-  };
-
   const handleConfirmReject = () => {
-    if (!selectedTransfer) return;
+    if (!rejectTransfer) return;
     if (!rejectReason.trim()) {
-      message.error('Bắt buộc phải nhập lý do yêu cầu đếm lại!');
+      message.error('Bắt buộc phải nhập lý do yêu cầu kiểm đếm lại!');
       return;
     }
-    ownerStore.rejectTransferDiscrepancy(selectedTransfer.id, rejectReason.trim());
-    setTransfers(ownerStore.getTransfers());
+    ownerStore.rejectTransferDiscrepancy(rejectTransfer.id, rejectReason.trim());
+    const updated = ownerStore.getTransfers();
+    setTransfers(updated);
     setRejectModalOpen(false);
-    message.warning(`Đã trả phiếu ${selectedTransfer.code} về kho để kiểm đếm lại.`);
+    if (drawerOpen && drawerTransfer?.id === rejectTransfer.id) {
+      setDrawerOpen(false);
+    }
+    message.warning(`Đã trả phiếu ${rejectTransfer.code} về kho để kiểm đếm lại.`);
   };
 
-  const formatVND = (num: number) => {
-    return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+  // Batch Approve
+  const handleOpenBatchApprove = () => {
+    if (selectedPendingItems.length === 0) {
+      message.warning('Vui lòng chọn ít nhất 1 chuyến chuyển kho chờ duyệt!');
+      return;
+    }
+    setBatchResolution('transit_damage');
+    setBatchNotes('');
+    setBatchModalOpen(true);
   };
 
+  const handleConfirmBatchApprove = () => {
+    const ids = selectedPendingItems.map((t) => t.id);
+    ownerStore.batchApproveTransferDiscrepancies(
+      ids,
+      batchResolution,
+      batchNotes.trim() || 'Duyệt đồng loạt xử lý chênh lệch chuyển kho',
+    );
+    const updated = ownerStore.getTransfers();
+    setTransfers(updated);
+    setSelectedRowKeys([]);
+    setBatchModalOpen(false);
+    message.success(`Đã phê duyệt đồng loạt ${ids.length} chuyến chuyển kho!`);
+  };
+
+  // Evidence Preview
+  const handleViewEvidence = (item: StockTransfer) => {
+    if (item.evidencePhotos && item.evidencePhotos.length > 0) {
+      setEvidenceList(item.evidencePhotos);
+    } else {
+      setEvidenceList([
+        {
+          id: 'tev-default-1',
+          title: 'Ảnh thùng gạch vỡ trên xe',
+          description: `Hiện trường kiểm đếm khi mở bạt xe ${item.vehiclePlate || '29C-842.15'} tại kho đích`,
+          tag: 'Hiện trường vận chuyển',
+        },
+      ]);
+    }
+    setEvidenceContext({
+      code: item.code,
+      route: `${item.fromWarehouse} ➔ ${item.toWarehouse}`,
+      driver: item.driverName,
+    });
+    setSelectedEvidenceIndex(0);
+    setEvidenceModalOpen(true);
+  };
+
+  // Resolution Tag Helper
+  const renderResolutionTag = (resType?: string) => {
+    switch (resType) {
+      case 'transit_damage':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-red-100 text-status-error border border-red-200">
+            <TruckOutlined className="text-[10px]" /> Vỡ do vận chuyển
+          </span>
+        );
+      case 'source_loss':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+            <WarningOutlined className="text-[10px]" /> Thất thoát kho xuất
+          </span>
+        );
+      case 'dest_excess':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <CheckCircleOutlined className="text-[10px]" /> Nhận thừa kho đích
+          </span>
+        );
+      case 'tone_calibre_mismatch':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+            <RollbackOutlined className="text-[10px]" /> Sai Tone/Calibre (Chuyển trả)
+          </span>
+        );
+      case 'recount':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-secondary border border-border-divider">
+            <ClockCircleOutlined className="text-[10px]" /> Yêu cầu đếm lại
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-muted">
+            Chưa xác định
+          </span>
+        );
+    }
+  };
+
+  // Table Columns
   const columns: ColumnsType<StockTransfer> = [
     {
-      title: 'Mã Phiếu',
-      dataIndex: 'code',
+      title: 'Mã Phiếu & Thời Gian',
       key: 'code',
-      width: 150,
-      render: (v) => <span className="font-mono font-bold text-brand">{v}</span>,
-    },
-    {
-      title: 'Tuyến Chuyển Kho',
-      key: 'route',
+      width: 170,
       render: (_, r) => (
-        <div>
-          <span className="font-semibold text-text-main flex items-center gap-1.5">
-            {r.fromWarehouse} <SwapOutlined className="text-text-muted" /> {r.toWarehouse}
+        <div className="space-y-1">
+          <span
+            className="font-mono font-bold text-brand hover:underline cursor-pointer"
+            onClick={() => handleOpenDrawer(r)}
+          >
+            {r.code}
           </span>
-          <span className="text-[11px] text-text-muted flex items-center gap-1 mt-0.5">
-            <TruckOutlined /> Xe tải 2.5T &bull; Biển số: 29C-842.15
-          </span>
+          <div className="text-[11px] text-text-muted flex items-center gap-1">
+            <ClockCircleOutlined className="text-[10px]" />
+            {r.transferDate}
+          </div>
+          {r.createdAdjustmentCode && (
+            <div className="text-[10px] text-emerald-700 font-mono font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 inline-block">
+              {r.createdAdjustmentCode}
+            </div>
+          )}
         </div>
       ),
     },
     {
-      title: 'Ngày Chuyển',
-      dataIndex: 'transferDate',
-      key: 'transferDate',
-      width: 120,
+      title: 'Tuyến Đường & Phương Tiện',
+      key: 'route',
+      width: 260,
+      render: (_, r) => (
+        <div className="space-y-1.5">
+          <div className="font-semibold text-text-main text-xs flex items-center gap-1.5">
+            <span className="truncate max-w-[110px]">{r.fromWarehouse}</span>
+            <SwapOutlined className="text-brand shrink-0" />
+            <span className="truncate max-w-[110px]">{r.toWarehouse}</span>
+          </div>
+
+          <div className="text-[11px] text-text-muted flex items-center gap-1">
+            <TruckOutlined className="text-text-secondary" />
+            <span className="font-mono font-bold text-text-main">{r.vehiclePlate || '29C-842.15'}</span>
+            <span>&bull;</span>
+            <span>{r.driverName || 'Nguyễn Văn Hùng'}</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-[10px] text-text-secondary">
+            {r.distanceKm && <span>Cự ly: {r.distanceKm} km</span>}
+            {r.totalBoxes && <span>&bull; Tổng tải: {r.totalBoxes} hộp ({r.totalSqm?.toFixed(1)} m²)</span>}
+          </div>
+        </div>
+      ),
     },
     {
-      title: 'Chi Tiết Chênh Lệch (Xuất - Nhận)',
+      title: 'Mặt Hàng & Chi Tiết Chênh Lệch',
       key: 'discrepancy',
       render: (_, r) => {
-        if (!r.discrepancy) return <span className="text-text-muted">Không chênh lệch</span>;
+        if (!r.discrepancy) {
+          return (
+            <div className="space-y-1 text-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <CheckCircleOutlined className="text-[10px]" /> Khớp 100% số lượng
+              </span>
+              <div className="text-[11px] text-text-muted">
+                {r.totalBoxes || 80} hộp &bull; {r.totalSqm || 115.2} m² không phát sinh hư hỏng
+              </div>
+            </div>
+          );
+        }
+
         const d = r.discrepancy;
+        const isLoss = d.diffQty < 0;
+
         return (
-          <div className="text-xs space-y-0.5">
-            <p className="font-bold text-text-main">
-              {d.productName} &bull; Lô: <span className="font-mono text-brand">{d.lotNumber}</span>
-            </p>
-            <p className="text-text-secondary">
-              Xuất: {d.exportQty} hộp &bull; Nhận: {d.importQty} hộp &rarr;{' '}
-              <strong className="text-status-error font-mono">Lệch {d.diffQty} hộp ({formatVND(d.diffValue)})</strong>
-            </p>
-            <p className="text-[11px] text-text-muted">Nguyên nhân báo: {d.reason}</p>
+          <div className="space-y-1.5 py-1 text-xs">
+            <div className="font-semibold text-text-main line-clamp-1">
+              {d.productName}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-text-muted">
+              <span>
+                Lô: <strong className="font-mono text-brand">{d.lotNumber}</strong>
+              </span>
+              {d.colorTone && <span>Tone: <strong>{d.colorTone}</strong></span>}
+              {d.calibre && <span>Cỡ: <strong className="font-mono">{d.calibre}</strong></span>}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-text-secondary">
+                Xuất: <strong>{d.exportQty}</strong> &bull; Nhận: <strong>{d.importQty}</strong> &rarr;
+              </span>
+              <span className={`font-mono font-bold ${isLoss ? 'text-status-error' : 'text-emerald-600'}`}>
+                {isLoss ? `Thiếu ${Math.abs(d.diffQty)} hộp` : `Thừa ${d.diffQty} hộp`}
+              </span>
+              <span className="font-mono font-bold text-status-error">
+                ({formatVND(d.diffValue)})
+              </span>
+            </div>
+
+            <div className="text-[11px] text-text-muted italic line-clamp-1">
+              &ldquo;{d.reason}&rdquo;
+            </div>
+
+            <div className="pt-0.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<CameraOutlined />}
+                onClick={() => handleViewEvidence(r)}
+                className="!h-6 !px-1.5 text-[11px] text-brand hover:bg-brand-light !border-0 font-medium"
+              >
+                Xem {r.evidencePhotos?.length || 2} ảnh hiện trường vỡ gạch
+              </Button>
+            </div>
           </div>
         );
       },
@@ -221,63 +539,88 @@ export const TransfersListPage: React.FC = () => {
       key: 'history',
       width: 180,
       render: (_, r) => (
-        <div className="text-[11px] text-text-muted space-y-0.5">
-          <div>Lệch: <strong>{r.discrepancyHistoryCount90d} lần</strong></div>
-          <div>Luỹ kế thiệt hại: <strong className="text-status-error">{formatVND(r.cumulativeDiscrepancyValue)}</strong></div>
+        <div className="text-[11px] text-text-muted space-y-1">
+          <div>
+            Số lần lệch: <strong className={r.discrepancyHistoryCount90d > 1 ? 'text-status-error' : 'text-text-main'}>
+              {r.discrepancyHistoryCount90d} lần
+            </strong>
+          </div>
+          <div>
+            Lũy kế thiệt hại:{' '}
+            <strong className="text-status-error font-mono">
+              {formatVND(r.cumulativeDiscrepancyValue)}
+            </strong>
+          </div>
         </div>
       ),
     },
     {
-      title: 'Trạng Thái',
-      dataIndex: 'status',
+      title: 'Trạng Thái & Hướng Xử Lý',
       key: 'status',
-      width: 160,
-      render: (st: string) => {
-        if (st === 'discrepancy_pending') {
+      width: 170,
+      render: (_, r) => {
+        if (r.status === 'discrepancy_pending') {
           return (
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-error/15 text-status-error">
-              Chênh lệch chờ duyệt
-            </span>
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 border border-amber-500/30">
+                <ClockCircleOutlined className="text-[10px]" /> Chênh lệch chờ duyệt
+              </span>
+              <div className="text-[10px] text-text-muted">Đề xuất: {r.discrepancy?.proposal ? 'Vỡ do xe' : 'Đếm lại'}</div>
+            </div>
           );
         }
-        if (st === 'completed') {
+
+        if (r.status === 'completed') {
           return (
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-success/10 text-status-success">
-              Đã hoàn tất
-            </span>
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+                <CheckCircleOutlined className="text-[10px]" /> Đã hoàn tất
+              </span>
+              {r.discrepancy && (
+                <div>{renderResolutionTag(r.discrepancy.resolvedType)}</div>
+              )}
+            </div>
           );
         }
+
         return (
-          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-status-error/10 text-status-error">
-            Yêu cầu đếm lại
-          </span>
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-status-error/10 text-status-error border border-status-error/30">
+              <CloseCircleOutlined className="text-[10px]" /> Yêu cầu đếm lại
+            </span>
+            <div className="text-[10px] text-text-muted line-clamp-1">{r.rejectionReason}</div>
+          </div>
         );
       },
     },
     {
-      title: 'Thao Tác (Store Owner)',
+      title: 'Thao Tác',
       key: 'actions',
-      width: 170,
+      width: 160,
+      fixed: 'right',
       render: (_, record) => {
-        if (record.status !== 'discrepancy_pending') {
-          return <span className="text-xs text-text-muted">Đã xử lý</span>;
-        }
+        const isPending = record.status === 'discrepancy_pending';
         return (
           <div className="flex items-center gap-1.5">
             <Button
-              variant="primary"
+              variant="outline"
               size="sm"
-              onClick={() => handleOpenApprove(record)}
+              onClick={() => handleOpenDrawer(record)}
+              leftIcon={<EyeOutlined />}
+              className="text-xs"
             >
-              Duyệt
+              {isPending ? 'Thẩm định' : 'Chi tiết'}
             </Button>
-            <Button
-              variant="danger-outline"
-              size="sm"
-              onClick={() => handleOpenReject(record)}
-            >
-              Từ chối
-            </Button>
+            {isPending && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleOpenQuickApprove(record)}
+                className="text-xs"
+              >
+                Duyệt
+              </Button>
+            )}
           </div>
         );
       },
@@ -286,65 +629,233 @@ export const TransfersListPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
-      {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* 1. Header with Title & Quick Batch Actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              Chuyển kho &amp; Chênh lệch
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
+              <SafetyCertificateOutlined /> Điều Vận &amp; Logistics Liên Kho
             </span>
-            <span className="text-xs text-text-muted">Quyền phê duyệt chênh lệch độc quyền</span>
+            <span className="text-xs font-semibold text-text-muted">
+              Độc quyền quyết định chênh lệch: Store Owner
+            </span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Điều Chuyển Kho &amp; Xử Lý Chênh Lệch
+            Điều Chuyển Kho &amp; Xử Lý Chênh Lệch Gạch
           </h1>
           <p className="text-xs text-text-secondary">
-            Mặc định mở tab Chênh lệch chờ duyệt. Quyết định hướng ghi nhận mất mát, vỡ do vận chuyển hoặc yêu cầu đếm lại.
+            Kiểm soát hư hao, bể vỡ khi xe tải vận chuyển gạch giữa Kho Tổng và các chi nhánh. Phân định trách nhiệm (vận chuyển / kho xuất / kiểm đếm lại) và tự động sinh phiếu điều chỉnh kho kế toán.
           </p>
         </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {selectedPendingItems.length > 0 && (
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<CheckCircleOutlined />}
+              onClick={handleOpenBatchApprove}
+              className="shadow-sm font-semibold"
+            >
+              Duyệt nhanh đã chọn ({selectedPendingItems.length})
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<DownloadOutlined />}
+            onClick={() => message.info('Đang xuất báo cáo tổn thất & chênh lệch chuyển kho tháng 10/2026 sang Excel...')}
+            className="text-xs font-semibold"
+          >
+            Xuất Báo Cáo
+          </Button>
+        </div>
       </div>
 
-      {/* KPI METRIC STRIP */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Chênh lệch chờ duyệt</span>
-          <div className="mt-1 flex items-baseline gap-2">
+      {/* 2. Interactive KPI Metrics Strip (5 Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* Card 1: Chênh Lệch Chờ Duyệt */}
+        <div
+          onClick={() => setActiveTab('discrepancy_pending')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'discrepancy_pending'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Chênh Lệch Chờ Quyết
+            </span>
+            <span className="rounded-full bg-amber-500/10 p-1.5 text-amber-600">
+              <ClockCircleOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
-            <span className="text-xs text-text-muted">chuyến chuyển kho</span>
+            <span className="text-xs font-semibold text-text-muted">chuyến xe</span>
+          </div>
+          <div className="mt-1 text-[11px] font-bold text-status-error font-mono">
+            {formatVND(stats.pendingLossValue)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
-            <ExclamationCircleOutlined /> Tổng giá trị chênh lệch phát sinh
-          </span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-xl font-black text-status-error">{formatVND(stats.totalDiscrepancyVal)}</span>
+        {/* Card 2: Thiệt Hại Vỡ Vận Chuyển */}
+        <div
+          onClick={() => setActiveTab('transit_damage')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-status-error ${
+            activeTab === 'transit_damage'
+              ? 'border-status-error bg-red-50/50 ring-1 ring-status-error'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-status-error uppercase tracking-wider flex items-center gap-1">
+              <TruckOutlined /> Vỡ Do Vận Chuyển
+            </span>
+            <span className="rounded-full bg-status-error/10 p-1.5 text-status-error">
+              <AlertOutlined className="text-sm" />
+            </span>
           </div>
-          <span className="text-[11px] text-text-muted">Cần xác định trách nhiệm xe / kho</span>
+          <div className="mt-2">
+            <span className="text-xl font-black text-status-error font-mono">
+              {formatVND(stats.transitDamageVal)}
+            </span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Đổ pallet, tài xế hỗ trợ bồi thường
+          </div>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <span className="text-[11px] font-semibold text-text-muted uppercase">Chuyển kho thành công</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-text-main">{stats.completedCount}</span>
-            <span className="text-xs text-text-muted">chuyến hoàn tất trong kỳ</span>
+        {/* Card 3: Thất Thoát Kho Xuất */}
+        <div
+          onClick={() => setActiveTab('source_loss')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-amber-600 ${
+            activeTab === 'source_loss'
+              ? 'border-amber-600 bg-amber-50/50 ring-1 ring-amber-600'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
+              Lệch Đếm Kho Xuất
+            </span>
+            <span className="rounded-full bg-amber-500/10 p-1.5 text-amber-700">
+              <WarningOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2">
+            <span className="text-xl font-black text-amber-800 font-mono">
+              {formatVND(stats.sourceLossVal)}
+            </span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Bốc thiếu gạch tại kệ kho nguồn
+          </div>
+        </div>
+
+        {/* Card 4: Chuyển Kho Hoàn Tất */}
+        <div
+          onClick={() => setActiveTab('completed')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-emerald-600 ${
+            activeTab === 'completed'
+              ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Hoàn Tất Khớp 100%
+            </span>
+            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+              <CheckCircleOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-emerald-700">{stats.completedCount}</span>
+            <span className="text-xs text-text-muted">chuyến an toàn</span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Không phát sinh khiếu nại vỡ
+          </div>
+        </div>
+
+        {/* Card 5: Tổng Sản Lượng Điều Chuyển */}
+        <div
+          onClick={() => setActiveTab('all')}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+            activeTab === 'all'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Tổng Sản Lượng Chuyển
+            </span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <SwapOutlined className="text-sm" />
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{stats.totalBoxesVolume}</span>
+            <span className="text-xs text-text-muted">hộp ({stats.totalSqmVolume.toFixed(0)} m²)</span>
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted">
+            Luân chuyển điều phối liên chi nhánh
           </div>
         </div>
       </div>
 
-      <Card className="border-border-divider p-0 overflow-hidden">
+      {/* 3. Batch Selection Toolbar (if any rows selected) */}
+      {selectedRowKeys.length > 0 && (
+        <div className="flex items-center justify-between bg-brand-light border border-border-brand rounded-xl px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-xs text-brand">
+              Đã chọn <strong className="text-sm font-black">{selectedRowKeys.length}</strong> chuyến
+              {selectedPendingItems.length > 0 && (
+                <span> ({selectedPendingItems.length} chuyến chờ xử lý, tổng giá trị chênh lệch: <strong className="font-mono">{formatVND(selectedTotalLoss)}</strong>)</span>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {selectedPendingItems.length > 0 && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleOpenBatchApprove}
+                leftIcon={<CheckCircleOutlined />}
+              >
+                Duyệt xử lý đồng loạt ngay
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedRowKeys([])}
+              className="text-text-muted hover:text-text-main text-xs"
+            >
+              Bỏ chọn
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Main Card Table with Search, Filter Drawer, and Tabs */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+        {/* Toolbar */}
         <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-xs text-text-muted whitespace-nowrap">
-              Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {transfers.length} chuyến chuyển kho
+              Tìm thấy <strong className="text-brand font-bold">{filteredTransfers.length}</strong> / {transfers.length} chuyến chuyển kho
             </span>
             {hasActiveFilters && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -352,9 +863,9 @@ export const TransfersListPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end">
-            <div className="w-full sm:w-[360px]">
+            <div className="w-full sm:w-[380px]">
               <SearchFilterInput
-                placeholder="Tìm mã phiếu hoặc tên kho..."
+                placeholder="Tìm mã phiếu, kho xuất, kho đích, lái xe, biển số..."
                 value={searchQuery}
                 onChange={setSearchQuery}
                 onOpenFilter={handleOpenAdvancedSearch}
@@ -365,8 +876,9 @@ export const TransfersListPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Active Filter Badges */}
         {activeAdvancedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/40">
             <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
             {selectedFromWh !== 'all' && (
               <Tag
@@ -383,55 +895,102 @@ export const TransfersListPage: React.FC = () => {
                 onClose={() => setSelectedToWh('all')}
                 className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
               >
-                Kho nhập: {selectedToWh}
+                Kho đích: {selectedToWh}
+              </Tag>
+            )}
+            {selectedResolution !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedResolution('all')}
+                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+              >
+                Hướng xử lý: {selectedResolution}
               </Tag>
             )}
             {discrepancyOnly && (
               <Tag
                 closable
                 onClose={() => setDiscrepancyOnly(false)}
-                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
+                className="rounded-full bg-red-100 border-red-300 text-status-error text-[11px] px-2.5 py-0.5 font-bold"
               >
-                Có chênh lệch phát sinh
+                Chỉ hiện chuyến có chênh lệch
               </Tag>
             )}
           </div>
         )}
 
+        {/* Segment Tabs */}
         <div className="px-4 pt-2 border-b border-border-divider">
           <Tabs
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
             items={[
-              { key: 'discrepancy_pending', label: `Chênh lệch chờ duyệt (${stats.pendingCount})` },
-              { key: 'completed', label: 'Đã hoàn tất' },
-              { key: 'rejected', label: 'Yêu cầu đếm lại' },
-              { key: 'all', label: 'Tất cả phiếu' },
+              {
+                key: 'discrepancy_pending',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    Chênh lệch chờ duyệt
+                    <span className="rounded-full bg-brand-light px-2 py-0.2 text-[11px] font-bold text-brand">
+                      {stats.pendingCount}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: 'completed',
+                label: `Đã hoàn tất (${stats.completedCount})`,
+              },
+              {
+                key: 'transit_damage',
+                label: 'Vỡ do vận chuyển',
+              },
+              {
+                key: 'source_loss',
+                label: 'Thất thoát kho nguồn',
+              },
+              {
+                key: 'tone_calibre_mismatch',
+                label: 'Sai Tone/Calibre',
+              },
+              {
+                key: 'rejected',
+                label: `Yêu cầu đếm lại (${stats.rejectedCount})`,
+              },
+              {
+                key: 'all',
+                label: `Tất cả chuyến (${transfers.length})`,
+              },
             ]}
           />
         </div>
 
+        {/* Table */}
         <Table<StockTransfer>
+          rowSelection={{
+            selectedRowKeys,
+            onChange: (keys) => setSelectedRowKeys(keys),
+          }}
           columns={columns}
-          dataSource={filtered}
+          dataSource={filteredTransfers}
           rowKey="id"
           pagination={false}
+          className="overflow-x-auto"
         />
       </Card>
 
-      {/* Advanced Search Drawer */}
+      {/* 5. Right Slide-over Advanced Search Drawer */}
       <AdvancedSearchDrawer
         open={advancedSearchOpen}
         onClose={() => setAdvancedSearchOpen(false)}
         onApply={handleApplyAdvancedSearch}
         onReset={clearAdvancedFilters}
-        title="Tìm kiếm nâng cao Chuyển kho"
+        title="Tìm kiếm & Bộ lọc nâng cao Chuyển Kho"
         width={400}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-xs">
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
-              Kho xuất hàng
+            <label className="block mb-1.5 font-semibold text-text-muted">
+              Kho xuất hàng (Nguồn)
             </label>
             <Select
               value={draftFromWh}
@@ -445,85 +1004,542 @@ export const TransfersListPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+            <label className="block mb-1.5 font-semibold text-text-muted">
               Kho đích nhận hàng
             </label>
             <Select
               value={draftToWh}
               onChange={(v) => setDraftToWh(v as string)}
               options={[
-                { value: 'all', label: 'Tất cả kho đích' },
+                { value: 'all', label: 'Tất cả kho nhận' },
                 ...warehouseOptions.map((w) => ({ value: w, label: w })),
               ]}
               className="w-full !h-10"
             />
           </div>
 
-          <div className="pt-2 border-t border-border-divider">
-            <label className="block mb-2 text-xs font-semibold text-text-muted">
-              Cảnh báo chuyến hàng
+          <div>
+            <label className="block mb-1.5 font-semibold text-text-muted">
+              Hướng phân định trách nhiệm
             </label>
-            <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
-              <Checkbox
-                checked={draftDiscrepancyOnly}
-                onChange={(e) => setDraftDiscrepancyOnly(e.target.checked)}
-              >
-                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
-                  <ExclamationCircleOutlined /> Chỉ hiện chuyến có chênh lệch tồn ({stats.pendingCount} chuyến)
-                </span>
-              </Checkbox>
-            </div>
+            <Select
+              value={draftResolution}
+              onChange={(v) => setDraftResolution(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả hướng xử lý' },
+                { value: 'transit_damage', label: 'Vỡ do vận chuyển (chuyển hàng hư hỏng)' },
+                { value: 'source_loss', label: 'Thất thoát kho nguồn (kho xuất chịu chi phí)' },
+                { value: 'dest_excess', label: 'Nhận thừa kho đích (nhập thêm vào tồn kho)' },
+                { value: 'tone_calibre_mismatch', label: 'Sai Tone/Calibre (chuyển trả kho tổng)' },
+                { value: 'recount', label: 'Yêu cầu kiểm đếm lại lần 2' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-border-divider">
+            <Checkbox
+              checked={draftDiscrepancyOnly}
+              onChange={(e) => setDraftDiscrepancyOnly(e.target.checked)}
+              className="font-semibold text-status-error"
+            >
+              Chỉ xem các chuyến có chênh lệch tồn kho
+            </Checkbox>
           </div>
         </div>
       </AdvancedSearchDrawer>
 
-      {/* Modal Duyệt Xử Lý */}
+      {/* 6. Review & Approval Drawer (680px Width) */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={
+          <div className="flex items-center justify-between gap-3 pr-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-black text-brand text-base">
+                  {drawerTransfer?.code}
+                </span>
+                {drawerTransfer && (
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                      drawerTransfer.status === 'discrepancy_pending'
+                        ? 'bg-amber-100 text-amber-800'
+                        : drawerTransfer.status === 'completed'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {drawerTransfer.status === 'discrepancy_pending'
+                      ? 'Chênh lệch chờ duyệt'
+                      : drawerTransfer.status === 'completed'
+                      ? 'Đã hoàn tất'
+                      : 'Yêu cầu đếm lại'}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs font-semibold text-text-secondary mt-0.5 flex items-center gap-1.5">
+                <span>{drawerTransfer?.fromWarehouse}</span>
+                <SwapOutlined className="text-brand" />
+                <span>{drawerTransfer?.toWarehouse}</span>
+              </div>
+            </div>
+
+            {drawerTransfer?.discrepancy && (
+              <span className="px-2 py-1 rounded bg-status-error/15 text-status-error border border-status-error/30 text-xs font-bold flex items-center gap-1">
+                <AlertOutlined /> Thiệt hại: {formatVND(drawerTransfer.discrepancy.diffValue)}
+              </span>
+            )}
+          </div>
+        }
+        width={680}
+        footer={
+          drawerTransfer?.status === 'discrepancy_pending' ? (
+            <div className="flex items-center justify-between py-1">
+              <Button
+                variant="danger-outline"
+                size="md"
+                onClick={() => handleOpenReject(drawerTransfer)}
+              >
+                Yêu cầu đếm lại
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="md" onClick={() => setDrawerOpen(false)}>
+                  Đóng
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={handleConfirmDrawerApproval}
+                  leftIcon={<CheckCircleOutlined />}
+                  className="font-bold shadow-sm"
+                >
+                  Phê duyệt hướng xử lý
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-end py-1">
+              <Button variant="outline" size="md" onClick={() => setDrawerOpen(false)}>
+                Đóng
+              </Button>
+            </div>
+          )
+        }
+      >
+        {drawerTransfer && (
+          <div className="space-y-4">
+            {/* Discrepancy Banner */}
+            {drawerTransfer.discrepancy && (
+              <Alert
+                type="warning"
+                message={`Phát hiện chênh lệch ${Math.abs(drawerTransfer.discrepancy.diffQty)} hộp gạch trên chuyến vận chuyển`}
+                description={`Nguyên nhân báo cáo: ${drawerTransfer.discrepancy.reason}. Store Owner cần chỉ đạo hướng ghi nhận tổn thất tài chính và điều chỉnh sổ kho.`}
+                showIcon
+              />
+            )}
+
+            {/* Drawer Subtabs */}
+            <Tabs
+              activeKey={drawerTab}
+              onChange={setDrawerTab}
+              items={[
+                { key: 'overview', label: '1. Chuyến Hàng & Gạch Lô' },
+                { key: 'evidence', label: '2. Hiện Trường Vỡ Gạch' },
+                { key: 'resolution', label: '3. Phân Trách Nhiệm & Sổ Kho' },
+                { key: 'audit_log', label: '4. Nhật Ký Điều Vận' },
+              ]}
+            />
+
+            {/* TAB 1: OVERVIEW */}
+            {drawerTab === 'overview' && (
+              <div className="space-y-4 text-xs">
+                {/* Logistics Info Card */}
+                <div className="grid grid-cols-2 gap-3 p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider">
+                  <div>
+                    <span className="text-text-muted">Phương tiện vận chuyển:</span>
+                    <p className="font-semibold text-text-main text-sm">{drawerTransfer.vehiclePlate || '29C-842.15'}</p>
+                    <p className="text-[11px] text-text-secondary">{drawerTransfer.vehicleType || 'Xe tải Isuzu 2.5T'}</p>
+                  </div>
+                  <div>
+                    <span className="text-text-muted">Tài xế phụ trách:</span>
+                    <p className="font-semibold text-text-main text-sm">{drawerTransfer.driverName || 'Nguyễn Văn Hùng'}</p>
+                    <p className="text-[11px] text-text-secondary">SĐT: {drawerTransfer.driverPhone || '0912.834.567'}</p>
+                  </div>
+                  <div>
+                    <span className="text-text-muted">Giờ xuất phát - Giờ đến:</span>
+                    <p className="font-semibold text-text-main">
+                      {drawerTransfer.departureTime || '08:30'} &rarr; {drawerTransfer.arrivalTime || '09:45'} ({drawerTransfer.distanceKm || 24} km)
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-text-muted">Lịch sử tuyến 90 ngày:</span>
+                    <p className="font-semibold text-text-main">
+                      Lệch: {drawerTransfer.discrepancyHistoryCount90d} lần &bull; Lũy kế: {formatVND(drawerTransfer.cumulativeDiscrepancyValue)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Items in transfer */}
+                <div>
+                  <h4 className="font-bold text-text-main mb-2">Danh sách gạch điều chuyển trên chuyến xe:</h4>
+                  <div className="space-y-3">
+                    {(drawerTransfer.items || [
+                      {
+                        id: 'demo-1',
+                        productSku: drawerTransfer.discrepancy?.productSku || 'GK-PRI-8080-A1',
+                        productName: drawerTransfer.discrepancy?.productName || 'Gạch Lát Nền Prime Khắc Kim 80x80',
+                        lotNumber: drawerTransfer.discrepancy?.lotNumber || 'LOT-PRI-202608-B08',
+                        colorTone: drawerTransfer.discrepancy?.colorTone || 'B08',
+                        calibre: drawerTransfer.discrepancy?.calibre || 'C2',
+                        sqmPerBox: 1.92,
+                        exportBoxes: drawerTransfer.discrepancy?.exportQty || 100,
+                        importBoxes: drawerTransfer.discrepancy?.importQty || 96,
+                        diffBoxes: drawerTransfer.discrepancy?.diffQty || -4,
+                        totalSqm: 192.0,
+                        unitPrice: 470400,
+                        diffValue: drawerTransfer.discrepancy?.diffValue || 1881600,
+                        palletNo: 'PL-PRI-08',
+                        reason: drawerTransfer.discrepancy?.reason || 'Vỡ 4 hộp trên sàn xe',
+                      },
+                    ]).map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3.5 rounded-xl border border-border-divider bg-white space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex justify-between items-start gap-2">
+                          <div>
+                            <span className="font-bold text-text-main text-sm">{item.productName}</span>
+                            <div className="text-text-muted font-mono text-[11px]">SKU: {item.productSku}</div>
+                          </div>
+                          {item.diffBoxes !== 0 && (
+                            <span className="font-mono font-bold text-status-error text-sm">
+                              Lệch: {formatVND(item.diffValue)}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Spec strip */}
+                        <div className="grid grid-cols-4 gap-2 p-2 bg-bg-neutral/40 rounded-lg text-[11px]">
+                          <div>
+                            <span className="text-text-muted block">Mã lô:</span>
+                            <span className="font-mono font-bold text-brand">{item.lotNumber}</span>
+                          </div>
+                          <div>
+                            <span className="text-text-muted block">Tone màu:</span>
+                            <span className="font-semibold text-text-main">{item.colorTone || 'B08'}</span>
+                          </div>
+                          <div>
+                            <span className="text-text-muted block">Cỡ Calibre:</span>
+                            <span className="font-mono font-bold text-text-main">{item.calibre || 'C2'}</span>
+                          </div>
+                          <div>
+                            <span className="text-text-muted block">Pallet:</span>
+                            <span className="font-mono text-text-secondary">{item.palletNo || 'PL-01'}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs pt-1 border-t border-border-divider/50">
+                          <div className="flex items-center gap-3">
+                            <span>Xuất: <strong>{item.exportBoxes} hộp</strong></span>
+                            <span>Nhận: <strong>{item.importBoxes} hộp</strong></span>
+                            <span className={`font-mono font-bold ${item.diffBoxes < 0 ? 'text-status-error' : 'text-emerald-600'}`}>
+                              ({item.diffBoxes < 0 ? `Thiếu ${Math.abs(item.diffBoxes)}` : `Thừa ${item.diffBoxes}`} hộp)
+                            </span>
+                          </div>
+                          <div className="text-text-muted">
+                            Đơn giá: <span className="font-mono text-text-main">{formatVND(item.unitPrice)}</span>/hộp
+                          </div>
+                        </div>
+
+                        {item.reason && (
+                          <div className="text-[11px] p-2 bg-red-50/50 rounded border border-red-100 text-status-error">
+                            <strong>Biên bản:</strong> {item.reason}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: EVIDENCE PHOTOS */}
+            {drawerTab === 'evidence' && (
+              <div className="space-y-4 text-xs">
+                <div className="p-3 bg-brand-light/30 rounded-xl border border-border-brand space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-brand">
+                    <CameraOutlined /> Ảnh Chụp Biên Bản Đồng Kiểm Hiện Trường
+                  </div>
+                  <p className="text-text-secondary">
+                    Biên bản do thủ kho giao nhận và lái xe {drawerTransfer.driverName} đồng kiểm xác nhận lúc mở cửa bạt thùng xe.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(drawerTransfer.evidencePhotos || [
+                    {
+                      id: 'demo-p-1',
+                      title: 'Đổ thùng vỡ góc pallet tại sàn xe',
+                      description: 'Dây đai đứt làm đổ 4 hộp gạch xuống sàn xe vỡ nát góc',
+                      tag: 'Vỡ do vận chuyển',
+                    },
+                    {
+                      id: 'demo-p-2',
+                      title: 'Biên bản đồng kiểm giao nhận',
+                      description: 'Chữ ký của tài xế và thủ kho nhận hàng xác nhận thiếu 4 hộp',
+                      tag: 'Biên bản hiện trường',
+                    },
+                  ]).map((photo, idx) => (
+                    <div
+                      key={photo.id}
+                      onClick={() => {
+                        setEvidenceList(drawerTransfer.evidencePhotos || []);
+                        setEvidenceContext({
+                          code: drawerTransfer.code,
+                          route: `${drawerTransfer.fromWarehouse} ➔ ${drawerTransfer.toWarehouse}`,
+                          driver: drawerTransfer.driverName,
+                        });
+                        setSelectedEvidenceIndex(idx);
+                        setEvidenceModalOpen(true);
+                      }}
+                      className="cursor-pointer group p-3 rounded-xl border border-border-divider bg-white hover:border-brand hover:shadow-md transition-all flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="h-28 rounded-lg bg-bg-neutral flex flex-col items-center justify-center p-2 text-center group-hover:bg-brand-light/30 transition-colors">
+                          <PictureOutlined className="text-3xl text-brand mb-1.5" />
+                          <span className="text-[10px] text-text-muted font-mono">IMG-TRANSFER-00{idx + 1}.JPG</span>
+                        </div>
+                        <div className="mt-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-text-main text-xs">{photo.title}</span>
+                            <span className="text-[10px] px-1.5 py-0.2 bg-red-100 text-status-error rounded font-semibold">
+                              {photo.tag}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-text-muted line-clamp-2">{photo.description}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-2 border-t border-border-divider/50 flex items-center justify-between text-[11px] text-brand font-medium">
+                        <span>Phóng to xem chi tiết</span>
+                        <CameraOutlined />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: RESOLUTION & ADJUSTMENT */}
+            {drawerTab === 'resolution' && (
+              <div className="space-y-4 text-xs">
+                {/* Financial Impact */}
+                <div className="p-4 rounded-xl border border-border-divider bg-white space-y-3 shadow-xs">
+                  <div className="font-bold text-text-main text-sm flex items-center justify-between border-b border-border-divider pb-2">
+                    <span className="flex items-center gap-1.5">
+                      <DollarOutlined className="text-brand" /> Dự Toán Tổn Thất &amp; Hạch Toán Sổ Kho
+                    </span>
+                    <span className="text-text-muted text-xs font-normal">Đơn vị: VNĐ</span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between text-text-secondary">
+                      <span>Tổng giá trị chuyến hàng chuyển kho:</span>
+                      <span className="font-mono font-bold text-text-main">
+                        {formatVND(drawerTransfer.totalValue || 56400000)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between text-status-error font-semibold">
+                      <span>Giá trị chênh lệch hư hao / thiếu (-):</span>
+                      <span className="font-mono font-bold">
+                        -{formatVND(drawerTransfer.discrepancy?.diffValue || 0)}
+                      </span>
+                    </div>
+
+                    <div className="pt-2 border-t border-border-divider flex justify-between items-baseline">
+                      <div>
+                        <span className="font-bold text-brand text-sm">Mã phiếu điều chỉnh kho sinh tự động:</span>
+                        <p className="text-[10px] text-text-muted">Hệ thống tự động đồng bộ sang module Điều Chỉnh Kho sau khi duyệt</p>
+                      </div>
+                      <span className="font-mono font-black text-brand text-base">
+                        {drawerTransfer.createdAdjustmentCode || 'ĐCK-2026-TỰ ĐỘNG'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Resolution Selector */}
+                {drawerTransfer.status === 'discrepancy_pending' && (
+                  <div className="space-y-3 p-3.5 rounded-xl border border-brand/30 bg-brand-light/20">
+                    <label className="block font-bold text-brand text-sm">
+                      Hướng phân định trách nhiệm cuối cùng (Store Owner):
+                    </label>
+
+                    <Select
+                      value={resolutionChoice}
+                      onChange={(v) =>
+                        setResolutionChoice(
+                          v as 'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount',
+                        )
+                      }
+                      options={[
+                        {
+                          value: 'transit_damage',
+                          label: 'Ghi nhận vỡ do vận chuyển (chuyển phần vỡ sang Khu Hàng Hư Hỏng, tài xế hỗ trợ 50%)',
+                        },
+                        {
+                          value: 'source_loss',
+                          label: 'Ghi nhận thất thoát kho nguồn (Kho xuất bốc thiếu, thủ kho xuất chịu phạt)',
+                        },
+                        {
+                          value: 'dest_excess',
+                          label: 'Ghi nhận thừa tại kho đích (nhập thêm vào tồn kho chi nhánh)',
+                        },
+                        {
+                          value: 'tone_calibre_mismatch',
+                          label: 'Sai Tone/Calibre (yêu cầu xe chuyển trả ngược lại kho tổng để đúng lô dự án)',
+                        },
+                        {
+                          value: 'recount',
+                          label: 'Yêu cầu kiểm đếm lại lần 2 (soi camera bốc dỡ)',
+                        },
+                      ]}
+                      className="w-full"
+                    />
+
+                    <div>
+                      <label className="block font-semibold text-text-main mb-1">
+                        Ghi chú chỉ đạo Store Owner:
+                      </label>
+                      <Input.TextArea
+                        value={drawerNotes}
+                        onChange={(e) => setDrawerNotes(e.target.value)}
+                        placeholder="VD: Lập biên bản tài xế hỗ trợ 50% chi phí, chuyển 4 hộp vào kho hàng hỏng..."
+                        rows={2}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: AUDIT LOG */}
+            {drawerTab === 'audit_log' && (
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-4">
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      1
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Lập lệnh điều chuyển kho</span>
+                      <p className="text-text-muted text-[11px]">Thủ kho lập phiếu điều chuyển {drawerTransfer.code} từ {drawerTransfer.fromWarehouse}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      2
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Bốc xếp lên xe &amp; Vận chuyển trên đường</span>
+                      <p className="text-text-muted text-[11px]">Tài xế {drawerTransfer.driverName} điều khiển xe {drawerTransfer.vehiclePlate} ({drawerTransfer.distanceKm || 24} km)</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 h-6 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      3
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Giao nhận &amp; Phát hiện chênh lệch</span>
+                      <p className="text-text-muted text-[11px]">{drawerTransfer.arrivalTime || '09:45'} &bull; Thủ kho {drawerTransfer.toWarehouse} lập biên bản chênh lệch</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                        drawerTransfer.status === 'completed'
+                          ? 'bg-emerald-500 text-white'
+                          : drawerTransfer.status === 'rejected'
+                          ? 'bg-status-error text-white'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      4
+                    </span>
+                    <div>
+                      <span className="font-bold text-text-main">Phê duyệt của Store Owner</span>
+                      <p className="text-text-muted text-[11px]">
+                        {drawerTransfer.status === 'discrepancy_pending'
+                          ? 'Đang chờ Store Owner phê duyệt phương án xử lý chênh lệch'
+                          : drawerTransfer.status === 'completed'
+                          ? `Đã hoàn tất xử lý: ${drawerTransfer.discrepancy?.resolvedType || 'Khớp 100%'}`
+                          : `Đã yêu cầu đếm lại: ${drawerTransfer.rejectionReason}`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
+
+      {/* 7. Quick Approve Modal */}
       <Dialog
-        open={approveModalOpen}
-        onClose={() => setApproveModalOpen(false)}
-        title="Phê duyệt xử lý chênh lệch chuyển kho"
-        width={520}
+        open={quickApproveModalOpen}
+        onClose={() => setQuickApproveModalOpen(false)}
+        title="Duyệt nhanh xử lý chênh lệch chuyển kho"
+        width={500}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setApproveModalOpen(false)}>
+            <Button variant="outline" onClick={() => setQuickApproveModalOpen(false)}>
               Huỷ
             </Button>
-            <Button variant="primary" onClick={handleConfirmApprove}>
+            <Button variant="primary" onClick={handleConfirmQuickApprove}>
               Xác nhận hướng xử lý
             </Button>
           </div>
         }
       >
-        {selectedTransfer && selectedTransfer.discrepancy && (
-          <div className="space-y-4 py-2 text-xs">
-            <div className="bg-bg-neutral-pill p-3.5 rounded-xl border border-border-divider space-y-1">
-              <p className="font-bold text-text-main">
-                Phiếu: <span className="font-mono text-brand">{selectedTransfer.code}</span> ({selectedTransfer.fromWarehouse} &rarr; {selectedTransfer.toWarehouse})
+        {quickTransfer && quickTransfer.discrepancy && (
+          <div className="space-y-3 py-2 text-xs">
+            <div className="p-3 bg-brand-light/30 rounded-xl border border-border-brand space-y-1">
+              <div className="flex justify-between items-center">
+                <span className="font-mono font-bold text-brand">{quickTransfer.code}</span>
+                <span className="font-mono font-bold text-status-error">
+                  {formatVND(quickTransfer.discrepancy.diffValue)}
+                </span>
+              </div>
+              <p className="font-semibold text-text-main">
+                {quickTransfer.fromWarehouse} &rarr; {quickTransfer.toWarehouse}
               </p>
-              <p className="text-text-secondary">
-                {selectedTransfer.discrepancy.productName} &bull; Lô:{' '}
-                <span className="font-mono font-bold">{selectedTransfer.discrepancy.lotNumber}</span>
-              </p>
-              <p className="text-status-error font-semibold">
-                Lệch: {selectedTransfer.discrepancy.diffQty} hộp &bull; Giá trị chênh:{' '}
-                {formatVND(selectedTransfer.discrepancy.diffValue)}
+              <p className="text-text-muted text-[11px]">
+                {quickTransfer.discrepancy.productName} &bull; Lệch: <strong>{quickTransfer.discrepancy.diffQty} hộp</strong>
               </p>
             </div>
 
             <div>
               <label className="block font-semibold text-text-main mb-1">
-                Hướng xử lý cuối cùng (Store Owner quyết định):
+                Hướng phân định trách nhiệm:
               </label>
               <Select
-                value={resolution}
+                value={quickResolution}
                 onChange={(v) =>
-                  setResolution(v as 'source_loss' | 'dest_excess' | 'transit_damage' | 'recount')
+                  setQuickResolution(
+                    v as 'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount',
+                  )
                 }
                 options={[
-                  { value: 'transit_damage', label: 'Ghi nhận vỡ do vận chuyển (chuyển phần vỡ sang Khu Hàng Hư Hỏng)' },
-                  { value: 'source_loss', label: 'Ghi nhận mất mát tại kho nguồn (kho xuất chịu chi phí)' },
-                  { value: 'dest_excess', label: 'Ghi nhận thừa tại kho đích (nhập thêm vào kho đích)' },
-                  { value: 'recount', label: 'Yêu cầu nhân viên 2 kho đếm lại lần 2' },
+                  { value: 'transit_damage', label: 'Ghi nhận vỡ do vận chuyển (chuyển hàng hư hỏng)' },
+                  { value: 'source_loss', label: 'Thất thoát kho nguồn (kho xuất chịu chi phí)' },
+                  { value: 'dest_excess', label: 'Nhận thừa kho đích (nhập thêm vào tồn kho)' },
+                  { value: 'tone_calibre_mismatch', label: 'Sai Tone/Calibre (chuyển trả kho tổng)' },
+                  { value: 'recount', label: 'Yêu cầu kiểm đếm lại lần 2' },
                 ]}
                 className="w-full"
               />
@@ -532,21 +1548,95 @@ export const TransfersListPage: React.FC = () => {
             <div>
               <label className="block font-semibold text-text-main mb-1">Ghi chú quyết định:</label>
               <Input.TextArea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="VD: Xe tải gặp sự cố đổ vỡ trên đường, lập biên bản tài xế và chuyển 4 hộp vào kho hàng hỏng..."
-                rows={3}
+                value={quickNotes}
+                onChange={(e) => setQuickNotes(e.target.value)}
+                placeholder="VD: Duyệt chuyển 4 hộp vào kho hàng hỏng..."
+                rows={2}
               />
             </div>
           </div>
         )}
       </Dialog>
 
-      {/* Modal Từ chối */}
+      {/* 8. Batch Approve Modal */}
+      <Dialog
+        open={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        title={`Phê duyệt đồng loạt ${selectedPendingItems.length} chuyến chuyển kho`}
+        width={550}
+        footer={
+          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
+            <Button variant="outline" onClick={() => setBatchModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button variant="primary" onClick={handleConfirmBatchApprove} leftIcon={<CheckCircleOutlined />}>
+              Xác nhận duyệt ({formatVND(selectedTotalLoss)})
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 py-2 text-xs">
+          <p className="text-text-secondary">
+            Bạn đang phê duyệt hướng xử lý cho <strong>{selectedPendingItems.length}</strong> chuyến chuyển kho có chênh lệch:
+          </p>
+
+          <div className="max-h-40 overflow-y-auto space-y-1.5 p-2 bg-bg-neutral/40 rounded-xl border border-border-divider">
+            {selectedPendingItems.map((item) => (
+              <div key={item.id} className="flex justify-between items-center text-xs p-1.5 bg-white rounded border border-border-divider/50">
+                <span className="font-mono font-bold text-brand">{item.code}</span>
+                <span className="text-text-main truncate max-w-[200px]">
+                  {item.fromWarehouse} &rarr; {item.toWarehouse}
+                </span>
+                <span className="font-mono font-bold text-status-error">
+                  {formatVND(item.discrepancy?.diffValue || 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-between items-center p-2.5 bg-brand-light/30 rounded-lg border border-brand/20">
+            <span className="font-bold text-brand">Tổng giá trị chênh lệch:</span>
+            <span className="font-mono font-black text-brand text-base">{formatVND(selectedTotalLoss)}</span>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-text-main mb-1">
+              Hướng áp dụng cho tất cả chuyến:
+            </label>
+            <Select
+              value={batchResolution}
+              onChange={(v) =>
+                setBatchResolution(
+                  v as 'source_loss' | 'dest_excess' | 'transit_damage' | 'tone_calibre_mismatch' | 'recount',
+                )
+              }
+              options={[
+                { value: 'transit_damage', label: 'Ghi nhận vỡ do vận chuyển (chuyển hàng hư hỏng)' },
+                { value: 'source_loss', label: 'Thất thoát kho nguồn (kho xuất chịu chi phí)' },
+                { value: 'dest_excess', label: 'Nhận thừa kho đích (nhập thêm vào tồn kho)' },
+                { value: 'tone_calibre_mismatch', label: 'Sai Tone/Calibre (chuyển trả kho tổng)' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-text-main mb-1">Ghi chú quyết định:</label>
+            <Input.TextArea
+              value={batchNotes}
+              onChange={(e) => setBatchNotes(e.target.value)}
+              placeholder="VD: Duyệt đồng loạt chuyển gạch vỡ sang kho hàng hỏng..."
+              rows={2}
+            />
+          </div>
+        </div>
+      </Dialog>
+
+      {/* 9. Reject Modal (Yêu cầu đếm lại) */}
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ chối xử lý chênh lệch - Yêu cầu đếm lại"
+        title="Yêu cầu kiểm đếm lại chuyển kho"
         width={450}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
@@ -554,25 +1644,130 @@ export const TransfersListPage: React.FC = () => {
               Huỷ
             </Button>
             <Button variant="danger" onClick={handleConfirmReject}>
-              Xác nhận trả về
+              Xác nhận trả về đếm lại
             </Button>
           </div>
         }
       >
         <div className="space-y-3 py-2 text-xs">
           <p className="text-text-secondary">
-            Bắt buộc phải nhập lý do yêu cầu đếm lại để thủ kho hai đầu tiến hành đối soát thùng hàng.
+            Bắt buộc phải nhập lý do yêu cầu đếm lại để thủ kho hai đầu đối soát camera và kiểm đếm thùng hàng.
           </p>
+
+          <div>
+            <span className="text-[11px] text-text-muted block mb-1">Gợi ý lý do từ chối nhanh:</span>
+            <div className="flex flex-wrap gap-1">
+              {[
+                'Không có biên bản đồng kiểm của lái xe',
+                'Số lượng chênh lệch lớn bất thường',
+                'Yêu cầu kiểm tra camera bãi xe bốc hàng',
+              ].map((reason) => (
+                <span
+                  key={reason}
+                  onClick={() => setRejectReason(reason)}
+                  className="cursor-pointer px-2 py-0.5 rounded bg-bg-neutral hover:bg-brand-light text-[11px] text-text-secondary border border-border-divider"
+                >
+                  {reason}
+                </span>
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="block font-semibold text-text-main mb-1">
-              Lý do từ chối <span className="text-status-error">*</span>:
+              Lý do yêu cầu đếm lại <span className="text-status-error">*</span>:
             </label>
             <Input.TextArea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="VD: Số lượng chênh lệch lớn bất thường, yêu cầu kiểm tra lại camera bốc xếp tại kho xuất..."
+              placeholder="Nhập lý do chi tiết..."
               rows={3}
             />
+          </div>
+        </div>
+      </Dialog>
+
+      {/* 10. Evidence Photo Viewer Dialog */}
+      <Dialog
+        open={evidenceModalOpen}
+        onClose={() => setEvidenceModalOpen(false)}
+        title="Biên Bản Đồng Kiểm &amp; Ảnh Hiện Trường Vỡ Gạch"
+        width={650}
+        footer={
+          <div className="flex justify-between items-center pt-2 border-t border-border-divider">
+            <span className="text-xs text-text-muted">
+              Ảnh {selectedEvidenceIndex + 1} / {evidenceList.length}
+            </span>
+            <Button variant="outline" onClick={() => setEvidenceModalOpen(false)}>
+              Đóng
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 py-2 text-xs">
+          {evidenceContext && (
+            <div className="p-2.5 bg-bg-neutral/40 rounded-lg flex items-center justify-between text-xs">
+              <div>
+                <span className="font-mono font-bold text-brand mr-2">{evidenceContext.code}</span>
+                <span className="text-text-secondary">{evidenceContext.route}</span>
+              </div>
+              <span className="text-text-muted text-[11px]">
+                Lái xe: {evidenceContext.driver || 'Nguyễn Văn Hùng'}
+              </span>
+            </div>
+          )}
+
+          {/* Active Photo */}
+          {evidenceList[selectedEvidenceIndex] && (
+            <div className="space-y-2">
+              <div className="h-56 rounded-xl bg-bg-neutral border border-border-divider flex flex-col items-center justify-center p-4 text-center">
+                <PictureOutlined className="text-5xl text-brand mb-2 opacity-80" />
+                <span className="text-sm font-bold text-text-main">
+                  {evidenceList[selectedEvidenceIndex].title}
+                </span>
+                <span className="text-xs text-text-muted mt-1 max-w-md">
+                  {evidenceList[selectedEvidenceIndex].description}
+                </span>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-status-error/15 text-status-error text-[11px] font-bold border border-status-error/30">
+                    {evidenceList[selectedEvidenceIndex].tag}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-white text-text-muted text-[11px] border border-border-divider font-mono">
+                    Hiện trường xác thực
+                  </span>
+                </div>
+              </div>
+
+              {/* Thumbnails */}
+              {evidenceList.length > 1 && (
+                <div className="flex gap-2 pt-2 overflow-x-auto">
+                  {evidenceList.map((photo, idx) => (
+                    <div
+                      key={photo.id}
+                      onClick={() => setSelectedEvidenceIndex(idx)}
+                      className={`cursor-pointer p-2 rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
+                        selectedEvidenceIndex === idx
+                          ? 'border-brand bg-brand-light ring-1 ring-brand'
+                          : 'border-border-divider bg-white hover:border-text-muted'
+                      }`}
+                    >
+                      <CameraOutlined className="text-sm text-brand mb-1 block" />
+                      <span className="text-[11px] font-semibold text-text-main line-clamp-1 block">
+                        {photo.title}
+                      </span>
+                      <span className="text-[10px] text-text-muted block">{photo.tag}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="p-2.5 rounded bg-brand-light border border-brand/20 text-brand text-[11px] flex items-center gap-2">
+            <FileDoneOutlined className="text-sm shrink-0" />
+            <span>
+              Xác nhận: Có biên bản ký nhận đồng kiểm giữa tài xế và thủ kho đích, đủ cơ sở xử lý điều chỉnh sổ kho.
+            </span>
           </div>
         </div>
       </Dialog>
