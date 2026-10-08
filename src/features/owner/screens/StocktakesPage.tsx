@@ -10,6 +10,7 @@ import {
   EyeOutlined,
   LockOutlined,
   PlusOutlined,
+  ReloadOutlined,
   SafetyCertificateOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -21,6 +22,7 @@ import {
   Checkbox,
   Dialog,
   Drawer,
+  EmptyState,
   Input,
   SearchFilterInput,
   Select,
@@ -38,8 +40,8 @@ export const StocktakesPage: React.FC = () => {
   const [audits, setAudits] = useState<StocktakeAudit[]>(() => ownerStore.getStocktakes());
   const warehouses = ownerStore.getWarehouses();
 
-  // Active Tab
-  const [activeTab, setActiveTab] = useState<string>('in_progress');
+  // Active Tab: default to 'all' for full overview
+  const [activeTab, setActiveTab] = useState<string>('all');
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,8 +95,10 @@ export const StocktakesPage: React.FC = () => {
     const inProgressCount = audits.filter((a) => a.status === 'in_progress').length;
     const completedCount = audits.filter((a) => a.status === 'completed').length;
     const draftCount = audits.filter((a) => a.status === 'draft').length;
+    const discrepancyCount = audits.filter((a) => (a.discrepancyLinesCount ?? 0) > 0).length;
 
     const totalEstValue = audits.reduce((acc, a) => acc + a.estValue, 0);
+    const totalDiffValue = audits.reduce((acc, a) => acc + Math.abs(a.totalDiffValue || 0), 0);
 
     const completedWithAccuracy = audits.filter((a) => a.accuracyRatePercent !== undefined);
     const avgAccuracy = completedWithAccuracy.length > 0
@@ -111,7 +115,9 @@ export const StocktakesPage: React.FC = () => {
       inProgressCount,
       completedCount,
       draftCount,
+      discrepancyCount,
       totalEstValue,
+      totalDiffValue,
       avgAccuracy,
       totalLinesCount,
     };
@@ -126,7 +132,7 @@ export const StocktakesPage: React.FC = () => {
     return count;
   }, [selectedWarehouse, selectedType, blindOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'in_progress';
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'all';
 
   // Handle open & apply Advanced Search
   const handleOpenAdvancedSearch = () => {
@@ -163,14 +169,21 @@ export const StocktakesPage: React.FC = () => {
     setDraftBlindOnly(false);
   };
 
+  // Reset Mock Data handler
+  const handleResetMockData = () => {
+    const list = ownerStore.resetStocktakes();
+    setAudits(list);
+    message.success('Đã tải lại toàn bộ 7 đợt kiểm kê mẫu với chi tiết gạch ốp lát!');
+  };
+
   // Filtered audits
   const filteredAudits = useMemo(() => {
     return audits.filter((a) => {
       // Tab filter
       if (activeTab === 'in_progress' && a.status !== 'in_progress') return false;
+      if (activeTab === 'discrepancy' && (!a.discrepancyLinesCount || a.discrepancyLinesCount === 0)) return false;
       if (activeTab === 'completed' && a.status !== 'completed') return false;
       if (activeTab === 'draft' && a.status !== 'draft') return false;
-      if (activeTab === 'blind_count' && !a.blindCount) return false;
 
       // Dropdown filters
       if (selectedWarehouse !== 'all' && a.warehouseName !== selectedWarehouse) return false;
@@ -252,21 +265,23 @@ export const StocktakesPage: React.FC = () => {
     {
       title: 'Mã Đợt & Ngày Bắt Đầu',
       key: 'code',
-      width: 170,
+      width: 175,
       render: (_, r) => (
         <div className="space-y-1">
-          <span
-            className="font-mono font-bold text-brand hover:underline cursor-pointer"
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => handleOpenDrawer(r)}
+            className="p-0 h-auto font-mono font-bold text-brand hover:underline"
           >
             {r.code}
-          </span>
+          </Button>
           <div className="text-[11px] text-text-muted flex items-center gap-1">
             <CalendarOutlined className="text-[10px]" />
             Bắt đầu: {r.countStartDate}
           </div>
           {r.adjustmentCode && (
-            <div className="text-[10px] text-emerald-700 font-mono font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 inline-block">
+            <div className="text-[10px] text-brand font-mono font-semibold bg-bg-neutral px-1.5 py-0.5 rounded border border-border-divider inline-block">
               {r.adjustmentCode}
             </div>
           )}
@@ -279,13 +294,13 @@ export const StocktakesPage: React.FC = () => {
       render: (_, r) => (
         <div className="space-y-1 py-1">
           <div className="font-semibold text-text-main text-xs">{r.title}</div>
-          <div className="text-[11px] text-text-muted flex items-center gap-2">
+          <div className="text-[11px] text-text-muted flex items-center gap-1.5 flex-wrap">
             <span className="font-semibold text-brand">{r.warehouseName}</span>
-            <span>&bull;</span>
+            <span>•</span>
             <span>{r.scope}</span>
           </div>
           <div className="text-[10px] text-text-secondary">
-            Phụ trách: <strong>{r.managerName}</strong> &bull; Cut-off: <span className="font-mono">{r.cutOffTime}</span>
+            Phụ trách: <strong>{r.managerName}</strong> • Cut-off: <span className="font-mono">{r.cutOffTime}</span>
           </div>
         </div>
       ),
@@ -293,29 +308,29 @@ export const StocktakesPage: React.FC = () => {
     {
       title: 'Chính Sách & Thiết Lập Đếm',
       key: 'settings',
-      width: 210,
+      width: 220,
       render: (_, r) => (
-        <div className="text-xs space-y-1">
-          <div className="flex items-center gap-1.5">
+        <div className="text-xs space-y-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {r.blindCount ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-brand border border-purple-200">
-                <EyeInvisibleOutlined className="text-[10px]" /> Đếm mù (ẩn sổ sách)
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+                <EyeInvisibleOutlined className="text-[10px]" /> Đếm mù (ẩn sổ)
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-muted">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-neutral text-text-muted border border-border-divider">
                 Hiện sổ sách
               </span>
             )}
 
             {r.lockTransactions && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                <LockOutlined /> Khóa xuất nhập
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-bg-neutral text-text-secondary border border-border-divider">
+                <LockOutlined className="text-[9px]" /> Khóa xuất nhập
               </span>
             )}
           </div>
 
           <div className="text-[11px] text-text-muted">
-            Đếm {r.countTimes} lần chéo độc lập &bull; {r.participants.length} nhân sự
+            Đếm {r.countTimes} lần chéo độc lập • {r.participants.length} nhân sự
           </div>
         </div>
       ),
@@ -323,17 +338,17 @@ export const StocktakesPage: React.FC = () => {
     {
       title: 'Quy Mô & Độ Chuẩn Xác Sổ Sách',
       key: 'scale',
-      width: 210,
+      width: 220,
       render: (_, r) => (
         <div className="text-xs space-y-1">
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-baseline justify-between gap-1">
             <span className="font-mono font-bold text-text-main">{formatVND(r.estValue)}</span>
             {r.accuracyRatePercent !== undefined && (
               <span
-                className={`text-[11px] font-mono font-bold px-1.5 py-0.2 rounded ${
+                className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${
                   r.accuracyRatePercent >= 98.0
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-red-50 text-status-error'
+                    ? 'bg-bg-neutral text-text-main border border-border-divider'
+                    : 'bg-status-error/10 text-status-error border border-status-error/20'
                 }`}
               >
                 Khớp {r.accuracyRatePercent}%
@@ -342,14 +357,18 @@ export const StocktakesPage: React.FC = () => {
           </div>
 
           <div className="text-[11px] text-text-muted">
-            {r.totalLines} dòng tồn &bull; {r.totalProducts} mặt hàng gạch
+            {r.totalLines} dòng tồn • {r.totalProducts} mặt hàng gạch
           </div>
 
-          {r.discrepancyLinesCount !== undefined && r.discrepancyLinesCount > 0 && (
-            <div className="text-[11px] font-semibold text-status-error">
-              Lệch {r.discrepancyLinesCount} dòng ({formatVND(r.totalDiffValue || 0)})
+          {r.discrepancyLinesCount !== undefined && r.discrepancyLinesCount > 0 ? (
+            <div className="text-[11px] font-semibold text-status-error flex items-center gap-1">
+              <WarningOutlined className="text-[10px]" /> Lệch {r.discrepancyLinesCount} dòng ({formatVND(r.totalDiffValue || 0)})
             </div>
-          )}
+          ) : r.status === 'completed' ? (
+            <div className="text-[11px] font-medium text-text-muted">
+              Số liệu chuẩn xác 100%
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -368,13 +387,13 @@ export const StocktakesPage: React.FC = () => {
         }
         if (st === 'completed') {
           return (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-bg-neutral text-brand border border-border-brand/40">
               <CheckCircleOutlined className="text-[10px]" /> Hoàn tất
             </span>
           );
         }
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-100 text-text-muted border border-border-divider">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-bg-neutral text-text-muted border border-border-divider">
             Nháp / Lên lịch
           </span>
         );
@@ -413,27 +432,36 @@ export const StocktakesPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
       {/* 1. Header with Title & Quick Buttons */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between pb-1">
+        <div className="space-y-1.5 max-w-2xl xl:max-w-3xl">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
-              <SafetyCertificateOutlined /> Quản Lý &amp; Kiểm Soát Kho Bãi
+              <SafetyCertificateOutlined /> Quản Lý & Kiểm Soát Kho Bãi
             </span>
             <span className="text-xs font-semibold text-text-muted">
-              Chuẩn mực kiểm kê: Đếm Mù (Blind Count) &amp; Khóa Giao Dịch
+              Chuẩn mực kiểm kê: Đếm Mù (Blind Count) & Khóa Giao Dịch
             </span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Quản Lý Các Đợt Kiểm Kê Kho
           </h1>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-text-secondary leading-relaxed">
             Khởi tạo đợt kiểm kê với chính sách đếm mù 100% (nhân viên không biết số lượng sổ sách để chống gian lận), khóa giao dịch xuất nhập cut-off, và đối chiếu chênh lệch định mức.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 pt-1">
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<ReloadOutlined />}
+            onClick={handleResetMockData}
+            className="text-xs font-semibold"
+          >
+            Dữ liệu mẫu
+          </Button>
           <Button
             variant="outline"
             size="md"
@@ -444,7 +472,7 @@ export const StocktakesPage: React.FC = () => {
             }}
             className="text-xs font-semibold"
           >
-            Mô Phỏng Phiếu Đếm Mù
+            Mô phỏng đếm mù
           </Button>
           <Button
             variant="primary"
@@ -458,12 +486,12 @@ export const StocktakesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Interactive KPI Metrics Strip (5 Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* 2. Interactive KPI Metrics Strip (5 Cards) - 60-30-10 & 3-Tier Design */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* Card 1: Tổng đợt kiểm kê */}
         <div
           onClick={() => setActiveTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
             activeTab === 'all'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white'
@@ -473,23 +501,23 @@ export const StocktakesPage: React.FC = () => {
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Tổng Đợt Kiểm Kê
             </span>
-            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+            <span className="rounded-full bg-brand-light p-2 text-brand">
               <AuditOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.totalAudits}</span>
             <span className="text-xs text-text-muted">đợt tổ chức</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
-            Quản lý toàn bộ 4 chi nhánh
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted">
+            Toàn bộ 4 chi nhánh & kho tổng
           </div>
         </div>
 
         {/* Card 2: Đang đếm */}
         <div
           onClick={() => setActiveTab('in_progress')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
             activeTab === 'in_progress'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white'
@@ -497,51 +525,51 @@ export const StocktakesPage: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-brand uppercase tracking-wider">
-              Đang Tiến Hành Đếm
+              Đang Kiểm Đếm
             </span>
-            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+            <span className="rounded-full bg-brand-light p-2 text-brand">
               <ClockCircleOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.inProgressCount}</span>
             <span className="text-xs text-text-muted">kho đang khóa cut-off</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted">
             Đếm 2 lần chéo độc lập
           </div>
         </div>
 
-        {/* Card 3: Chính sách đếm mù */}
+        {/* Card 3: Chênh lệch cần xử lý (Single status accent) */}
         <div
-          onClick={() => setActiveTab('blind_count')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-emerald-600 ${
-            activeTab === 'blind_count'
-              ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+          onClick={() => setActiveTab('discrepancy')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-status-error ${
+            activeTab === 'discrepancy'
+              ? 'border-status-error bg-status-error/5 ring-1 ring-status-error'
               : 'border-border-divider bg-white'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
-              Chính Sách Đếm Mù
+            <span className="text-[11px] font-bold text-status-error uppercase tracking-wider">
+              Lệch Cần Xử Lý
             </span>
-            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
-              <EyeInvisibleOutlined className="text-sm" />
+            <span className="rounded-full bg-status-error/10 p-2 text-status-error">
+              <WarningOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-700">100%</span>
-            <span className="text-xs text-emerald-800 font-semibold">áp dụng</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-status-error">{stats.discrepancyCount}</span>
+            <span className="text-xs text-status-error font-semibold">đợt lệch tồn</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
-            Ẩn sổ sách chống gian lận
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-status-error font-medium truncate">
+            Tổn thất: {formatVND(stats.totalDiffValue)}
           </div>
         </div>
 
-        {/* Card 4: Tỷ lệ khớp sổ sách TB */}
+        {/* Card 4: Tỷ lệ chuẩn xác TB */}
         <div
           onClick={() => setActiveTab('completed')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
             activeTab === 'completed'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white'
@@ -549,25 +577,25 @@ export const StocktakesPage: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-              Tỷ Lệ Khớp Sổ Sách
+              Độ Chuẩn Xác TB
             </span>
-            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+            <span className="rounded-full bg-brand-light p-2 text-brand">
               <CheckCircleOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-700">{stats.avgAccuracy}%</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{stats.avgAccuracy}%</span>
             <span className="text-xs text-text-muted">trung bình</span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
-            Đạt chuẩn định mức VLXD &le; 1.5%
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted">
+            Đạt định mức ngành gạch ≤ 1.5%
           </div>
         </div>
 
         {/* Card 5: Tổng giá trị hàng kiểm kê */}
         <div
           onClick={() => setActiveTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
             activeTab === 'all'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
               : 'border-border-divider bg-white'
@@ -575,27 +603,27 @@ export const StocktakesPage: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-              Tổng Giá Trị Quản Lý
+              Tổng Giá Trị Hàng Hóa
             </span>
-            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+            <span className="rounded-full bg-brand-light p-2 text-brand">
               <DollarOutlined className="text-sm" />
             </span>
           </div>
-          <div className="mt-2">
-            <span className="text-xl font-black text-text-main font-mono">
+          <div className="mt-2.5">
+            <span className="text-xl sm:text-2xl font-black text-text-main font-mono">
               {formatVND(stats.totalEstValue)}
             </span>
           </div>
-          <div className="mt-1 text-[11px] text-text-muted">
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted">
             {stats.totalLinesCount} dòng gạch ốp lát
           </div>
         </div>
       </div>
 
       {/* 3. Main Card Table with Search, Filter Drawer, and Tabs */}
-      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">
         {/* Toolbar */}
-        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="px-5 py-4 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-xs text-text-muted whitespace-nowrap">
               Tìm thấy <strong className="text-brand font-bold">{filteredAudits.length}</strong> / {audits.length} đợt kiểm kê
@@ -613,7 +641,7 @@ export const StocktakesPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end">
-            <div className="w-full sm:w-[380px]">
+            <div className="w-full sm:w-[400px] lg:w-[440px]">
               <SearchFilterInput
                 placeholder="Tìm mã đợt, tên đợt, kho kiểm kê, phụ trách..."
                 value={searchQuery}
@@ -628,13 +656,13 @@ export const StocktakesPage: React.FC = () => {
 
         {/* Active Filter Badges */}
         {activeAdvancedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/40">
+          <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 border-b border-border-divider/50 bg-bg-neutral/40">
             <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
             {selectedWarehouse !== 'all' && (
               <Tag
                 closable
                 onClose={() => setSelectedWarehouse('all')}
-                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                className="rounded-full bg-brand-light border-border-brand text-brand text-[11px] px-2.5 py-0.5"
               >
                 Kho: {selectedWarehouse}
               </Tag>
@@ -643,7 +671,7 @@ export const StocktakesPage: React.FC = () => {
               <Tag
                 closable
                 onClose={() => setSelectedType('all')}
-                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                className="rounded-full bg-brand-light border-border-brand text-brand text-[11px] px-2.5 py-0.5"
               >
                 Hình thức: {selectedType === 'all' ? 'Toàn bộ kho' : selectedType === 'category' ? 'Theo nhóm gạch' : 'Theo phân khu'}
               </Tag>
@@ -652,7 +680,7 @@ export const StocktakesPage: React.FC = () => {
               <Tag
                 closable
                 onClose={() => setBlindOnly(false)}
-                className="rounded-full bg-purple-100 border-purple-300 text-brand text-[11px] px-2.5 py-0.5 font-bold"
+                className="rounded-full bg-brand-light border-border-brand text-brand text-[11px] px-2.5 py-0.5 font-bold"
               >
                 Chính sách đếm mù
               </Tag>
@@ -660,20 +688,37 @@ export const StocktakesPage: React.FC = () => {
           </div>
         )}
 
-        {/* Segment Tabs */}
-        <div className="px-4 pt-2 border-b border-border-divider">
+        {/* Lifecycle Tabs */}
+        <div className="px-5 pt-2 border-b border-border-divider">
           <Tabs
             activeKey={activeTab}
             onChange={setActiveTab}
             items={[
               {
+                key: 'all',
+                label: `Tất cả (${audits.length})`,
+              },
+              {
                 key: 'in_progress',
                 label: (
                   <span className="flex items-center gap-1.5 font-semibold">
-                    Đang đếm
-                    <span className="rounded-full bg-brand-light px-2 py-0.2 text-[11px] font-bold text-brand">
+                    Đang kiểm đếm
+                    <span className="rounded-full bg-brand-light px-2 py-0.5 text-[11px] font-bold text-brand">
                       {stats.inProgressCount}
                     </span>
+                  </span>
+                ),
+              },
+              {
+                key: 'discrepancy',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    Có chênh lệch
+                    {stats.discrepancyCount > 0 && (
+                      <span className="rounded-full bg-status-error/10 px-2 py-0.5 text-[11px] font-bold text-status-error">
+                        {stats.discrepancyCount}
+                      </span>
+                    )}
                   </span>
                 ),
               },
@@ -683,15 +728,7 @@ export const StocktakesPage: React.FC = () => {
               },
               {
                 key: 'draft',
-                label: `Lên lịch nháp (${stats.draftCount})`,
-              },
-              {
-                key: 'blind_count',
-                label: 'Áp dụng đếm mù (100%)',
-              },
-              {
-                key: 'all',
-                label: `Tất cả (${audits.length})`,
+                label: `Kế hoạch nháp (${stats.draftCount})`,
               },
             ]}
           />
@@ -704,6 +741,28 @@ export const StocktakesPage: React.FC = () => {
           rowKey="id"
           pagination={false}
           className="overflow-x-auto"
+          locale={{
+            emptyText: (
+              <EmptyState
+                variant="simple"
+                description={
+                  <div className="space-y-1 py-4">
+                    <p className="text-sm font-semibold text-text-main">Không tìm thấy đợt kiểm kê phù hợp</p>
+                    <p className="text-xs text-text-muted">
+                      Vui lòng thử tìm kiếm với từ khóa khác hoặc điều chỉnh bộ lọc kho / trạng thái
+                    </p>
+                  </div>
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                      Xoá tất cả bộ lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ),
+          }}
         />
       </Card>
 
@@ -777,9 +836,9 @@ export const StocktakesPage: React.FC = () => {
                   <span
                     className={`px-2 py-0.5 rounded text-xs font-bold ${
                       drawerAudit.status === 'in_progress'
-                        ? 'bg-amber-100 text-amber-800'
+                        ? 'bg-brand-light text-brand'
                         : drawerAudit.status === 'completed'
-                        ? 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-bg-neutral text-brand border border-border-divider'
                         : 'bg-neutral-100 text-text-muted'
                     }`}
                   >
@@ -797,7 +856,7 @@ export const StocktakesPage: React.FC = () => {
             </div>
 
             {drawerAudit?.accuracyRatePercent !== undefined && (
-              <span className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono">
+              <span className="px-2 py-1 rounded bg-bg-neutral text-text-main border border-border-divider text-xs font-bold font-mono">
                 Khớp: {drawerAudit.accuracyRatePercent}%
               </span>
             )}
@@ -807,7 +866,7 @@ export const StocktakesPage: React.FC = () => {
         footer={
           <div className="flex items-center justify-between py-1">
             <div className="text-xs text-text-muted">
-              {drawerAudit?.warehouseName} &bull; Phụ trách: {drawerAudit?.managerName}
+              {drawerAudit?.warehouseName} • Phụ trách: {drawerAudit?.managerName}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="md" onClick={() => setDrawerOpen(false)}>
@@ -901,17 +960,17 @@ export const StocktakesPage: React.FC = () => {
                         <div>
                           <span className="font-bold text-text-main text-sm">{item.productName}</span>
                           <div className="text-text-muted font-mono text-[11px]">
-                            SKU: {item.productSku} &bull; Vị trí: <strong className="text-brand">{item.locationCode || 'K1-01'}</strong>
+                            SKU: {item.productSku} • Vị trí: <strong className="text-brand">{item.locationCode || 'K1-01'}</strong>
                           </div>
                         </div>
 
                         <div className="text-right">
                           {item.diffBoxes === 0 ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
-                              <CheckCircleOutlined /> Khớp 100%
+                            <span className="inline-flex items-center gap-1 text-text-main font-bold bg-bg-neutral px-2 py-0.5 rounded text-[11px] border border-border-divider">
+                              <CheckCircleOutlined className="text-brand" /> Khớp 100%
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-status-error font-bold bg-red-50 px-2 py-0.5 rounded text-[11px]">
+                            <span className="inline-flex items-center gap-1 text-status-error font-bold bg-status-error/10 px-2 py-0.5 rounded text-[11px] border border-status-error/20">
                               <WarningOutlined /> Lệch {item.diffBoxes} hộp ({formatVND(item.diffValue)})
                             </span>
                           )}
@@ -959,7 +1018,7 @@ export const StocktakesPage: React.FC = () => {
                       </div>
 
                       {item.defectReason && (
-                        <div className="text-[11px] p-2 bg-red-50/50 rounded border border-red-100 text-status-error">
+                        <div className="text-[11px] p-2 bg-status-error/5 rounded border border-status-error/20 text-status-error">
                           <strong>Nguyên nhân xác định:</strong> {item.defectReason}
                         </div>
                       )}
@@ -996,11 +1055,11 @@ export const StocktakesPage: React.FC = () => {
                 </div>
 
                 <div className="p-3.5 bg-white rounded-xl border border-border-divider space-y-2">
-                  <span className="font-bold text-text-main block">Thành phần ban kiểm kê &amp; nhân sự:</span>
+                  <span className="font-bold text-text-main block">Thành phần ban kiểm kê & nhân sự:</span>
                   <div className="space-y-1.5 text-text-secondary">
-                    <p>&bull; <strong>Trưởng ban kiểm kê:</strong> {drawerAudit.managerName}</p>
-                    <p>&bull; <strong>Các tổ đếm chéo:</strong> {drawerAudit.participants.join(', ')}</p>
-                    <p>&bull; <strong>Quy trình:</strong> Đếm mù 2 lượt độc lập theo chuẩn SOP kiểm kê VLXD</p>
+                    <p>• <strong>Trưởng ban kiểm kê:</strong> {drawerAudit.managerName}</p>
+                    <p>• <strong>Các tổ đếm chéo:</strong> {drawerAudit.participants.join(', ')}</p>
+                    <p>• <strong>Quy trình:</strong> Đếm mù 2 lượt độc lập theo chuẩn SOP kiểm kê VLXD</p>
                   </div>
                 </div>
               </div>
@@ -1011,13 +1070,13 @@ export const StocktakesPage: React.FC = () => {
               <div className="space-y-4 text-xs">
                 <div className="p-4 bg-white rounded-xl border border-border-divider space-y-3 shadow-xs">
                   <span className="font-bold text-text-main text-sm flex items-center gap-1.5">
-                    <AuditOutlined className="text-brand" /> Đánh Giá Hao Hụt &amp; Dung Sai Định Mức
+                    <AuditOutlined className="text-brand" /> Đánh Giá Hao Hụt & Dung Sai Định Mức
                   </span>
 
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
                       <span className="text-text-secondary">Độ chuẩn xác sổ sách đạt được:</span>
-                      <strong className="font-mono text-emerald-700 text-sm">{drawerAudit.accuracyRatePercent || 98.6}%</strong>
+                      <strong className="font-mono text-brand text-sm">{drawerAudit.accuracyRatePercent || 98.6}%</strong>
                     </div>
 
                     <div className="flex justify-between">
@@ -1035,7 +1094,7 @@ export const StocktakesPage: React.FC = () => {
                 <div className="p-3 rounded-lg border border-border-divider bg-bg-neutral/30 space-y-1">
                   <span className="font-semibold text-text-main">Kết luận Store Owner:</span>
                   <p className="text-text-secondary leading-relaxed">
-                    Hao hụt nằm trong hạn mức cho phép &le; 1.5% đối với ngành gạch ốp lát do nứt vỡ trong lưu kho và bốc xếp. Đủ điều kiện lập phiếu điều chỉnh hạch toán vào tài khoản Hao hụt định mức kho.
+                    Hao hụt nằm trong hạn mức cho phép ≤ 1.5% đối với ngành gạch ốp lát do nứt vỡ trong lưu kho và bốc xếp. Đủ điều kiện lập phiếu điều chỉnh hạch toán vào tài khoản Hao hụt định mức kho.
                   </p>
                 </div>
               </div>
@@ -1046,22 +1105,22 @@ export const StocktakesPage: React.FC = () => {
               <div className="space-y-3 text-xs">
                 <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-4">
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       1
                     </span>
                     <div>
                       <span className="font-bold text-text-main">Ban hành quyết định kiểm kê</span>
-                      <p className="text-text-muted text-[11px]">{drawerAudit.code} &bull; Khóa cut-off lúc {drawerAudit.cutOffTime}</p>
+                      <p className="text-text-muted text-[11px]">{drawerAudit.code} • Khóa cut-off lúc {drawerAudit.cutOffTime}</p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       2
                     </span>
                     <div>
-                      <span className="font-bold text-text-main">Đếm mù đợt 1 &amp; đợt 2 chéo</span>
-                      <p className="text-text-muted text-[11px]">Bắt đầu: {drawerAudit.countStartDate} &bull; Các tổ đếm không nhìn thấy số tồn sổ sách</p>
+                      <span className="font-bold text-text-main">Đếm mù đợt 1 & đợt 2 chéo</span>
+                      <p className="text-text-muted text-[11px]">Bắt đầu: {drawerAudit.countStartDate} • Các tổ đếm không nhìn thấy số tồn sổ sách</p>
                     </div>
                   </div>
 
@@ -1069,14 +1128,14 @@ export const StocktakesPage: React.FC = () => {
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                         drawerAudit.status === 'completed'
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-brand text-white'
+                          : 'bg-brand-light text-brand'
                       }`}
                     >
                       3
                     </span>
                     <div>
-                      <span className="font-bold text-text-main">Mở khóa đối soát &amp; Chốt số liệu</span>
+                      <span className="font-bold text-text-main">Mở khóa đối soát & Chốt số liệu</span>
                       <p className="text-text-muted text-[11px]">
                         {drawerAudit.status === 'completed'
                           ? `Đã hoàn tất đối soát & sinh phiếu điều chỉnh kho ${drawerAudit.adjustmentCode || ''}`
@@ -1214,7 +1273,7 @@ export const StocktakesPage: React.FC = () => {
           <div className="p-3 bg-brand-light/30 rounded-xl border border-border-brand space-y-1">
             <p className="font-bold text-text-main text-sm">Gạch Lát Nền Prime 800×800 Khắc Kim Bóng Kiếng</p>
             <p className="text-text-muted font-mono">
-              SKU: GK-PRI-8080-A1 &bull; Lô: <strong>LOT-PRI-202608-B08</strong> &bull; Vị trí: <strong>K1-A-01-02</strong>
+              SKU: GK-PRI-8080-A1 • Lô: <strong>LOT-PRI-202608-B08</strong> • Vị trí: <strong>K1-A-01-02</strong>
             </p>
           </div>
 
