@@ -119,6 +119,14 @@ export interface ReplenishmentItem {
   avgSale30Days: number;
   requestedQty: number; // SL đề xuất (hộp / m²)
   approvedQty?: number; // SL duyệt (0 đến requested)
+  sqmPerBox?: number;
+  supplierName?: string;
+  estUnitPrice?: number; // đ/m² hoặc đ/hộp
+  leadTimeDays?: number; // Thời gian giao hàng từ nhà máy
+  urgency?: 'critical' | 'high' | 'normal';
+  daysUntilStockout?: number; // Số ngày dự kiến cạn tồn
+  colorTone?: string;
+  calibre?: string;
 }
 
 export interface ReplenishmentOrder {
@@ -132,6 +140,12 @@ export interface ReplenishmentOrder {
   notes?: string;
   rejectionReason?: string;
   items: ReplenishmentItem[];
+  priority?: 'urgent' | 'high' | 'normal'; // Mức độ ưu tiên
+  supplierName?: string; // Nhà máy cung ứng chính
+  estimatedTotalBudget?: number; // Tổng dự toán kinh phí đ
+  accountingPOCode?: string; // Mã PO kế toán lập sau khi duyệt
+  approvalNotes?: string; // Ghi chú chỉ đạo của Store Owner khi duyệt
+  expectedDeliveryDate?: string; // Dự kiến ngày giao
 }
 
 export interface SupplierReturnItem {
