@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertOutlined,
+  ArrowRightOutlined,
   CameraOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -11,11 +12,11 @@ import {
   EyeOutlined,
   FileDoneOutlined,
   PictureOutlined,
+  ReloadOutlined,
   RollbackOutlined,
   SafetyCertificateOutlined,
   SwapOutlined,
   TruckOutlined,
-  ArrowRightOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -26,6 +27,7 @@ import {
   Checkbox,
   Dialog,
   Drawer,
+  EmptyState,
   Input,
   SearchFilterInput,
   Select,
@@ -45,9 +47,12 @@ export const TransfersListPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const [transfers, setTransfers] = useState<StockTransfer[]>(() => ownerStore.getTransfers());
 
-  // Active Tab
+  // Active Tab (defaults to 'discrepancy_pending' if pending exists, else 'all')
   const [activeTab, setActiveTab] = useState<string>(() => {
-    return searchParams.get('tab') || 'discrepancy_pending';
+    const urlTab = searchParams.get('tab');
+    if (urlTab) return urlTab;
+    const list = ownerStore.getTransfers();
+    return list.some((t) => t.status === 'discrepancy_pending') ? 'discrepancy_pending' : 'all';
   });
 
   // Search & Filter state
@@ -353,6 +358,15 @@ export const TransfersListPage: React.FC = () => {
     message.success(`Đã phê duyệt đồng loạt ${ids.length} chuyến chuyển kho!`);
   };
 
+  // Reset Mock Data
+  const handleResetMockData = () => {
+    const fresh = ownerStore.resetTransfers();
+    setTransfers(fresh);
+    setActiveTab('discrepancy_pending');
+    setSelectedRowKeys([]);
+    message.success('Đã khôi phục dữ liệu mẫu điều chuyển kho (gồm các chuyến chênh lệch cần quyết định)!');
+  };
+
   // Evidence Preview
   const handleViewEvidence = (item: StockTransfer) => {
     if (item.evidencePhotos && item.evidencePhotos.length > 0) {
@@ -426,12 +440,14 @@ export const TransfersListPage: React.FC = () => {
       width: 170,
       render: (_, r) => (
         <div className="space-y-1">
-          <span
-            className="font-mono font-bold text-brand hover:underline cursor-pointer"
+          <Button
+            variant="link"
+            size="sm"
+            className="!h-auto !p-0 font-mono font-bold text-brand hover:underline"
             onClick={() => handleOpenDrawer(r)}
           >
             {r.code}
-          </span>
+          </Button>
           <div className="text-[11px] text-text-muted flex items-center gap-1">
             <ClockCircleOutlined className="text-[10px]" />
             {r.transferDate}
@@ -459,13 +475,13 @@ export const TransfersListPage: React.FC = () => {
           <div className="text-[11px] text-text-muted flex items-center gap-1">
             <TruckOutlined className="text-text-secondary" />
             <span className="font-mono font-bold text-text-main">{r.vehiclePlate || '29C-842.15'}</span>
-            <span>&bull;</span>
+            <span>•</span>
             <span>{r.driverName || 'Nguyễn Văn Hùng'}</span>
           </div>
 
           <div className="flex items-center gap-2 text-[10px] text-text-secondary">
             {r.distanceKm && <span>Cự ly: {r.distanceKm} km</span>}
-            {r.totalBoxes && <span>&bull; Tổng tải: {r.totalBoxes} hộp ({r.totalSqm?.toFixed(1)} m²)</span>}
+            {r.totalBoxes && <span>• Tổng tải: {r.totalBoxes} hộp ({r.totalSqm?.toFixed(1)} m²)</span>}
           </div>
         </div>
       ),
@@ -481,7 +497,7 @@ export const TransfersListPage: React.FC = () => {
                 <CheckCircleOutlined className="text-[10px]" /> Khớp 100% số lượng
               </span>
               <div className="text-[11px] text-text-muted">
-                {r.totalBoxes || 80} hộp &bull; {r.totalSqm || 115.2} m² không phát sinh hư hỏng
+                {r.totalBoxes || 80} hộp • {r.totalSqm || 115.2} m² không phát sinh hư hỏng
               </div>
             </div>
           );
@@ -506,7 +522,7 @@ export const TransfersListPage: React.FC = () => {
 
             <div className="flex items-center gap-2 text-xs">
               <span className="text-text-secondary flex items-center">
-                Xuất: <strong>{d.exportQty}</strong> &bull; Nhận: <strong>{d.importQty}</strong> <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" />
+                Xuất: <strong>{d.exportQty}</strong> • Nhận: <strong>{d.importQty}</strong> <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" />
               </span>
               <span className={`font-mono font-bold ${isLoss ? 'text-status-error' : 'text-emerald-600'}`}>
                 {isLoss ? `Thiếu ${Math.abs(d.diffQty)} hộp` : `Thừa ${d.diffQty} hộp`}
@@ -517,7 +533,7 @@ export const TransfersListPage: React.FC = () => {
             </div>
 
             <div className="text-[11px] text-text-muted italic line-clamp-1">
-              &ldquo;{d.reason}&rdquo;
+              "{d.reason}"
             </div>
 
             <div className="pt-0.5">
@@ -635,14 +651,14 @@ export const TransfersListPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
-              <SafetyCertificateOutlined /> Điều Vận &amp; Logistics Liên Kho
+              <SafetyCertificateOutlined /> Điều Vận & Logistics Liên Kho
             </span>
             <span className="text-xs font-semibold text-text-muted">
               Độc quyền quyết định chênh lệch: Store Owner
             </span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Điều Chuyển Kho &amp; Xử Lý Chênh Lệch Gạch
+            Điều Chuyển Kho & Xử Lý Chênh Lệch Gạch
           </h1>
           <p className="text-xs text-text-secondary">
             Kiểm soát hư hao, bể vỡ khi xe tải vận chuyển gạch giữa Kho Tổng và các chi nhánh. Phân định trách nhiệm (vận chuyển / kho xuất / kiểm đếm lại) và tự động sinh phiếu điều chỉnh kho kế toán.
@@ -650,6 +666,16 @@ export const TransfersListPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<ReloadOutlined />}
+            onClick={handleResetMockData}
+            className="text-xs font-semibold"
+          >
+            Dữ liệu mẫu
+          </Button>
+
           {selectedPendingItems.length > 0 && (
             <Button
               variant="primary"
@@ -674,22 +700,22 @@ export const TransfersListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Interactive KPI Metrics Strip (5 Cards) */}
+      {/* 2. Interactive KPI Metrics Strip (5 Cards) - 60-30-10 rule */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Card 1: Chênh Lệch Chờ Duyệt */}
         <div
           onClick={() => setActiveTab('discrepancy_pending')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'discrepancy_pending'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Chênh Lệch Chờ Quyết
             </span>
-            <span className="rounded-full bg-amber-500/10 p-1.5 text-amber-600">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <ClockCircleOutlined className="text-sm" />
             </span>
           </div>
@@ -697,18 +723,18 @@ export const TransfersListPage: React.FC = () => {
             <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
             <span className="text-xs font-semibold text-text-muted">chuyến xe</span>
           </div>
-          <div className="mt-1 text-[11px] font-bold text-status-error font-mono">
+          <div className="mt-1 text-[11px] font-bold text-brand font-mono">
             {formatVND(stats.pendingLossValue)}
           </div>
         </div>
 
-        {/* Card 2: Thiệt Hại Vỡ Vận Chuyển */}
+        {/* Card 2: Thiệt Hại Vỡ Vận Chuyển (10% Status Accent) */}
         <div
           onClick={() => setActiveTab('transit_damage')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-status-error ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'transit_damage'
-              ? 'border-status-error bg-red-50/50 ring-1 ring-status-error'
-              : 'border-border-divider bg-white'
+              ? 'border-status-error bg-red-50/40 ring-1 ring-status-error'
+              : 'border-border-divider bg-white hover:border-status-error/40'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -732,22 +758,22 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 3: Thất Thoát Kho Xuất */}
         <div
           onClick={() => setActiveTab('source_loss')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-amber-600 ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'source_loss'
-              ? 'border-amber-600 bg-amber-50/50 ring-1 ring-amber-600'
-              : 'border-border-divider bg-white'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Lệch Đếm Kho Xuất
             </span>
-            <span className="rounded-full bg-amber-500/10 p-1.5 text-amber-700">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <WarningOutlined className="text-sm" />
             </span>
           </div>
           <div className="mt-2">
-            <span className="text-xl font-black text-amber-800 font-mono">
+            <span className="text-xl font-black text-brand font-mono">
               {formatVND(stats.sourceLossVal)}
             </span>
           </div>
@@ -759,22 +785,22 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 4: Chuyển Kho Hoàn Tất */}
         <div
           onClick={() => setActiveTab('completed')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-emerald-600 ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'completed'
-              ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
-              : 'border-border-divider bg-white'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
               Hoàn Tất Khớp 100%
             </span>
-            <span className="rounded-full bg-emerald-500/10 p-1.5 text-emerald-600">
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
               <CheckCircleOutlined className="text-sm" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-700">{stats.completedCount}</span>
+            <span className="text-2xl font-black text-brand">{stats.completedCount}</span>
             <span className="text-xs text-text-muted">chuyến an toàn</span>
           </div>
           <div className="mt-1 text-[11px] text-text-muted">
@@ -785,10 +811,10 @@ export const TransfersListPage: React.FC = () => {
         {/* Card 5: Tổng Sản Lượng Điều Chuyển */}
         <div
           onClick={() => setActiveTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'all'
               ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -976,6 +1002,27 @@ export const TransfersListPage: React.FC = () => {
           rowKey="id"
           pagination={false}
           className="overflow-x-auto"
+          locale={{
+            emptyText: (
+              <EmptyState
+                description="Không tìm thấy chuyến chuyển kho nào phù hợp với bộ lọc hiện tại"
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSearchQuery('');
+                        clearAdvancedFilters();
+                      }}
+                    >
+                      Xóa bộ lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ),
+          }}
         />
       </Card>
 
@@ -1176,7 +1223,7 @@ export const TransfersListPage: React.FC = () => {
                   <div>
                     <span className="text-text-muted">Lịch sử tuyến 90 ngày:</span>
                     <p className="font-semibold text-text-main">
-                      Lệch: {drawerTransfer.discrepancyHistoryCount90d} lần &bull; Lũy kế: {formatVND(drawerTransfer.cumulativeDiscrepancyValue)}
+                      Lệch: {drawerTransfer.discrepancyHistoryCount90d} lần • Lũy kế: {formatVND(drawerTransfer.cumulativeDiscrepancyValue)}
                     </p>
                   </div>
                 </div>
@@ -1292,8 +1339,9 @@ export const TransfersListPage: React.FC = () => {
                       tag: 'Biên bản hiện trường',
                     },
                   ]).map((photo, idx) => (
-                    <div
+                    <Button
                       key={photo.id}
+                      variant="ghost"
                       onClick={() => {
                         setEvidenceList(drawerTransfer.evidencePhotos || []);
                         setEvidenceContext({
@@ -1304,7 +1352,7 @@ export const TransfersListPage: React.FC = () => {
                         setSelectedEvidenceIndex(idx);
                         setEvidenceModalOpen(true);
                       }}
-                      className="cursor-pointer group p-3 rounded-xl border border-border-divider bg-white hover:border-brand hover:shadow-md transition-all flex flex-col justify-between"
+                      className="!h-auto !p-3 !block group rounded-xl border border-border-divider bg-white hover:!border-brand hover:shadow-md transition-all text-left whitespace-normal w-full"
                     >
                       <div>
                         <div className="h-28 rounded-lg bg-bg-neutral flex flex-col items-center justify-center p-2 text-center group-hover:bg-brand-light/30 transition-colors">
@@ -1326,7 +1374,7 @@ export const TransfersListPage: React.FC = () => {
                         <span>Phóng to xem chi tiết</span>
                         <CameraOutlined />
                       </div>
-                    </div>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -1339,7 +1387,7 @@ export const TransfersListPage: React.FC = () => {
                 <div className="p-4 rounded-xl border border-border-divider bg-white space-y-3 shadow-xs">
                   <div className="font-bold text-text-main text-sm flex items-center justify-between border-b border-border-divider pb-2">
                     <span className="flex items-center gap-1.5">
-                      <DollarOutlined className="text-brand" /> Dự Toán Tổn Thất &amp; Hạch Toán Sổ Kho
+                      <DollarOutlined className="text-brand" /> Dự Toán Tổn Thất & Hạch Toán Sổ Kho
                     </span>
                     <span className="text-text-muted text-xs font-normal">Đơn vị: VNĐ</span>
                   </div>
@@ -1445,7 +1493,7 @@ export const TransfersListPage: React.FC = () => {
                       2
                     </span>
                     <div>
-                      <span className="font-bold text-text-main">Bốc xếp lên xe &amp; Vận chuyển trên đường</span>
+                      <span className="font-bold text-text-main">Bốc xếp lên xe & Vận chuyển trên đường</span>
                       <p className="text-text-muted text-[11px]">Tài xế {drawerTransfer.driverName} điều khiển xe {drawerTransfer.vehiclePlate} ({drawerTransfer.distanceKm || 24} km)</p>
                     </div>
                   </div>
@@ -1455,8 +1503,8 @@ export const TransfersListPage: React.FC = () => {
                       3
                     </span>
                     <div>
-                      <span className="font-bold text-text-main">Giao nhận &amp; Phát hiện chênh lệch</span>
-                      <p className="text-text-muted text-[11px]">{drawerTransfer.arrivalTime || '09:45'} &bull; Thủ kho {drawerTransfer.toWarehouse} lập biên bản chênh lệch</p>
+                      <span className="font-bold text-text-main">Giao nhận & Phát hiện chênh lệch</span>
+                      <p className="text-text-muted text-[11px]">{drawerTransfer.arrivalTime || '09:45'} • Thủ kho {drawerTransfer.toWarehouse} lập biên bản chênh lệch</p>
                     </div>
                   </div>
 
@@ -1520,7 +1568,7 @@ export const TransfersListPage: React.FC = () => {
                 {quickTransfer.fromWarehouse} <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" /> {quickTransfer.toWarehouse}
               </p>
               <p className="text-text-muted text-[11px]">
-                {quickTransfer.discrepancy.productName} &bull; Lệch: <strong>{quickTransfer.discrepancy.diffQty} hộp</strong>
+                {quickTransfer.discrepancy.productName} • Lệch: <strong>{quickTransfer.discrepancy.diffQty} hộp</strong>
               </p>
             </div>
 
@@ -1663,13 +1711,13 @@ export const TransfersListPage: React.FC = () => {
                 'Số lượng chênh lệch lớn bất thường',
                 'Yêu cầu kiểm tra camera bãi xe bốc hàng',
               ].map((reason) => (
-                <span
+                <Tag
                   key={reason}
                   onClick={() => setRejectReason(reason)}
-                  className="cursor-pointer px-2 py-0.5 rounded bg-bg-neutral hover:bg-brand-light text-[11px] text-text-secondary border border-border-divider"
+                  className="cursor-pointer px-2 py-0.5 rounded bg-bg-neutral hover:bg-brand-light text-[11px] text-text-secondary border border-border-divider hover:text-brand hover:border-brand"
                 >
                   {reason}
-                </span>
+                </Tag>
               ))}
             </div>
           </div>
@@ -1692,7 +1740,7 @@ export const TransfersListPage: React.FC = () => {
       <Dialog
         open={evidenceModalOpen}
         onClose={() => setEvidenceModalOpen(false)}
-        title="Biên Bản Đồng Kiểm &amp; Ảnh Hiện Trường Vỡ Gạch"
+        title="Biên Bản Đồng Kiểm & Ảnh Hiện Trường Vỡ Gạch"
         width={650}
         footer={
           <div className="flex justify-between items-center pt-2 border-t border-border-divider">
@@ -1743,21 +1791,22 @@ export const TransfersListPage: React.FC = () => {
               {evidenceList.length > 1 && (
                 <div className="flex gap-2 pt-2 overflow-x-auto">
                   {evidenceList.map((photo, idx) => (
-                    <div
+                    <Button
                       key={photo.id}
+                      variant="ghost"
                       onClick={() => setSelectedEvidenceIndex(idx)}
-                      className={`cursor-pointer p-2 rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
+                      className={`!h-auto !p-2 !block rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
                         selectedEvidenceIndex === idx
-                          ? 'border-brand bg-brand-light ring-1 ring-brand'
-                          : 'border-border-divider bg-white hover:border-text-muted'
+                          ? '!border-brand !bg-brand-light ring-1 ring-brand'
+                          : '!border-border-divider !bg-white hover:!border-text-muted'
                       }`}
                     >
-                      <CameraOutlined className="text-sm text-brand mb-1 block" />
+                      <CameraOutlined className="text-sm text-brand mb-1 block mx-auto" />
                       <span className="text-[11px] font-semibold text-text-main line-clamp-1 block">
                         {photo.title}
                       </span>
                       <span className="text-[10px] text-text-muted block">{photo.tag}</span>
-                    </div>
+                    </Button>
                   ))}
                 </div>
               )}

@@ -2362,6 +2362,10 @@ export const ownerStore = {
       saveToStorage(STORAGE_KEYS.TRANSFERS, list);
     }
   },
+  resetTransfers(): StockTransfer[] {
+    saveToStorage(STORAGE_KEYS.TRANSFERS, DEFAULT_TRANSFERS);
+    return DEFAULT_TRANSFERS;
+  },
 
   // Stocktakes
   getStocktakes(): StocktakeAudit[] {
