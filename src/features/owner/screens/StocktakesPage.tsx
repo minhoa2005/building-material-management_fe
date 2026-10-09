@@ -920,7 +920,7 @@ export const StocktakesPage: React.FC = () => {
             )}
           </div>
         }
-        width={680}
+        width={740}
         footer={
           <div className="flex items-center justify-between py-1">
             <div className="text-xs text-text-muted">
@@ -1101,9 +1101,40 @@ export const StocktakesPage: React.FC = () => {
                           </div>
                         </div>
 
+                        {/* Financial & Variance details */}
+                        <div className="grid grid-cols-3 gap-2 p-2 bg-bg-neutral/40 rounded-lg text-[11px] border border-border-divider/50">
+                          <div>
+                            <span className="text-text-muted block text-[10px]">Đơn giá vốn:</span>
+                            <span className="font-mono text-text-main">{formatVND(item.costPrice)}/hộp</span>
+                          </div>
+                          <div>
+                            <span className="text-text-muted block text-[10px]">Chênh lệch:</span>
+                            <span className={`font-mono font-bold ${item.diffBoxes === 0 ? 'text-brand' : 'text-status-error'}`}>
+                              {item.diffBoxes > 0 ? `+${item.diffBoxes}` : item.diffBoxes} hộp ({item.diffSqm > 0 ? `+${item.diffSqm}` : item.diffSqm} m²)
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-text-muted block text-[10px]">Trị giá ảnh hưởng:</span>
+                            <span className={`font-mono font-bold ${item.diffValue < 0 ? 'text-status-error' : item.diffValue > 0 ? 'text-brand' : 'text-text-main'}`}>
+                              {formatVND(item.diffValue)}
+                            </span>
+                          </div>
+                        </div>
+
                         {item.defectReason && (
-                          <div className="text-[11px] p-2 bg-status-error/5 rounded border border-status-error/20 text-status-error">
-                            <strong>Nguyên nhân xác định:</strong> {item.defectReason}
+                          <div className="text-[11px] p-2 bg-status-error/5 rounded border border-status-error/20 text-status-error flex justify-between items-center gap-2">
+                            <span><strong>Nguyên nhân xác định:</strong> {item.defectReason}</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setDrawerOpen(false);
+                                navigate('/adjustments');
+                              }}
+                              className="text-status-error hover:bg-status-error/10 text-xs font-semibold shrink-0 !h-6 !px-2"
+                            >
+                              Xử lý điều chỉnh →
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -1207,6 +1238,45 @@ export const StocktakesPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Discrepancy Items List Table in Tab 3 */}
+                {drawerAudit.items && drawerAudit.items.filter((i) => i.diffBoxes !== 0).length > 0 && (
+                  <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-2.5 shadow-2xs">
+                    <span className="font-bold text-text-main text-xs uppercase tracking-wider block">
+                      Danh Sách Các Dòng Lệch Tồn Thực Tế ({drawerAudit.items.filter((i) => i.diffBoxes !== 0).length} dòng)
+                    </span>
+                    <div className="space-y-2">
+                      {drawerAudit.items
+                        .filter((i) => i.diffBoxes !== 0)
+                        .map((disc) => (
+                          <div
+                            key={disc.id}
+                            className="p-2.5 rounded-lg border border-border-divider bg-bg-neutral/30 flex justify-between items-center text-xs"
+                          >
+                            <div>
+                              <div className="font-bold text-text-main">{disc.productName}</div>
+                              <div className="text-[11px] text-text-muted font-mono">
+                                SKU: {disc.productSku} • Lô: {disc.lotNumber} • Vị trí: {disc.locationCode || 'K1-01'}
+                              </div>
+                              {disc.defectReason && (
+                                <div className="text-[10px] text-status-error mt-0.5 font-medium">
+                                  {disc.defectReason}
+                                </div>
+                              )}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="font-mono font-bold text-status-error block">
+                                {disc.diffBoxes > 0 ? `+${disc.diffBoxes}` : disc.diffBoxes} hộp ({formatVND(disc.diffValue)})
+                              </span>
+                              <span className="text-[10px] text-text-muted font-mono block">
+                                {disc.diffSqm > 0 ? `+${disc.diffSqm}` : disc.diffSqm} m²
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="p-3.5 rounded-xl border border-border-divider bg-bg-neutral/40 space-y-2">
                   <span className="font-bold text-text-main block">Phân Rã Nguyên Nhân Chênh Lệch</span>
