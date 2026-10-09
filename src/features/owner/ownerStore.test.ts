@@ -167,4 +167,13 @@ describe('ownerStore', () => {
       expect(updated?.rejectionReason).toBe('Chênh lệch quá lớn cần kiểm đếm lại pallet tầng 3');
     }
   });
+
+  it('resets stock adjustments and stocktakes to default mock datasets', () => {
+    const resetAdj = ownerStore.resetAdjustments();
+    expect(resetAdj.length).toBeGreaterThanOrEqual(6);
+
+    const resetSt = ownerStore.resetStocktakes();
+    expect(resetSt.length).toBeGreaterThanOrEqual(7);
+  });
 });
+

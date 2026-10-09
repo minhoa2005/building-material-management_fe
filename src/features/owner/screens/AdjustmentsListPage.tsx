@@ -8,6 +8,7 @@ import {
   ExclamationCircleOutlined,
   EyeOutlined,
   FileDoneOutlined,
+  ReloadOutlined,
   SwapOutlined,
   SyncOutlined,
   WarningOutlined,
@@ -20,6 +21,7 @@ import {
   Checkbox,
   Dialog,
   Drawer,
+  EmptyState,
   Input,
   SearchFilterInput,
   Select,
@@ -56,17 +58,19 @@ export const AdjustmentsListPage: React.FC = () => {
   const [draftSourceType, setDraftSourceType] = useState('all');
   const [draftLossOnly, setDraftLossOnly] = useState(false);
 
+  type AccountingAccount = NonNullable<StockAdjustment['accountingAccount']>;
+
   // Inline Review / Approval Drawer state (680px)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerAdjustment, setDrawerAdjustment] = useState<StockAdjustment | null>(null);
   const [drawerTab, setDrawerTab] = useState('items');
-  const [drawerAccount, setDrawerAccount] = useState<StockAdjustment['accountingAccount']>('Hao hụt định mức');
+  const [drawerAccount, setDrawerAccount] = useState<AccountingAccount>('Hao hụt định mức');
   const [drawerNotes, setDrawerNotes] = useState('');
 
   // Quick Approve Modal
   const [quickApproveModalOpen, setQuickApproveModalOpen] = useState(false);
   const [quickAdjustment, setQuickAdjustment] = useState<StockAdjustment | null>(null);
-  const [quickAccount, setQuickAccount] = useState<StockAdjustment['accountingAccount']>('Hao hụt định mức');
+  const [quickAccount, setQuickAccount] = useState<AccountingAccount>('Hao hụt định mức');
   const [quickNotes, setQuickNotes] = useState('');
 
   // Reject Modal
@@ -76,11 +80,18 @@ export const AdjustmentsListPage: React.FC = () => {
 
   // Batch Approve Modal
   const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const [batchAccount, setBatchAccount] = useState<StockAdjustment['accountingAccount']>('Hao hụt định mức');
+  const [batchAccount, setBatchAccount] = useState<AccountingAccount>('Hao hụt định mức');
   const [batchNotes, setBatchNotes] = useState('');
 
   const refreshList = () => {
     setAdjustments([...ownerStore.getAdjustments()]);
+  };
+
+  const handleResetMockData = () => {
+    const list = ownerStore.resetAdjustments();
+    setAdjustments(list);
+    setSelectedRowKeys([]);
+    message.success('Đã khôi phục dữ liệu mẫu 6 phiếu điều chỉnh tồn kho!');
   };
 
   const warehouseOptions = useMemo(() => {
@@ -95,7 +106,7 @@ export const AdjustmentsListPage: React.FC = () => {
     return count;
   }, [selectedWarehouse, selectedSourceType, lossOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'pending';
 
   const handleOpenAdvancedSearch = () => {
     setDraftWarehouse(selectedWarehouse);
@@ -119,6 +130,7 @@ export const AdjustmentsListPage: React.FC = () => {
     setDraftWarehouse('all');
     setDraftSourceType('all');
     setDraftLossOnly(false);
+    setActiveTab('pending');
   };
 
   const clearAdvancedFilters = () => {
@@ -130,128 +142,55 @@ export const AdjustmentsListPage: React.FC = () => {
     setDraftLossOnly(false);
   };
 
-  // Open Drawer for an adjustment
-  const handleOpenDrawer = (item: StockAdjustment, tab = 'items') => {
-    setDrawerAdjustment(item);
-    setDrawerTab(tab);
-    setDrawerAccount(item.accountingAccount || 'Hao hụt định mức');
-    setDrawerNotes(item.notes || '');
-    setDrawerOpen(true);
-  };
-
-  // Confirm Drawer Approval
-  const handleDrawerConfirmApprove = () => {
-    if (!drawerAdjustment) return;
-    ownerStore.approveAdjustment(drawerAdjustment.id, drawerAccount || 'Hao hụt định mức', drawerNotes);
-    message.success(`Đã duyệt và áp dụng thẻ kho phiếu điều chỉnh ${drawerAdjustment.code}!`);
-    refreshList();
-    const updated = ownerStore.getAdjustmentById(drawerAdjustment.id);
-    if (updated) setDrawerAdjustment(updated);
-  };
-
-  // Open Quick Approve Modal
-  const handleOpenQuickApprove = (item: StockAdjustment) => {
-    setQuickAdjustment(item);
-    setQuickAccount(item.accountingAccount || 'Hao hụt định mức');
-    setQuickNotes('');
-    setQuickApproveModalOpen(true);
-  };
-
-  const handleConfirmQuickApprove = () => {
-    if (!quickAdjustment) return;
-    ownerStore.approveAdjustment(quickAdjustment.id, quickAccount || 'Hao hụt định mức', quickNotes);
-    message.success(`Đã phê duyệt điều chỉnh ${quickAdjustment.code}!`);
-    setQuickApproveModalOpen(false);
-    refreshList();
-  };
-
-  // Open Reject Modal
-  const handleOpenReject = (item: StockAdjustment) => {
-    setRejectAdjustment(item);
-    setRejectionReason('');
-    setRejectModalOpen(true);
-  };
-
-  const handleConfirmReject = () => {
-    if (!rejectAdjustment) return;
-    if (!rejectionReason.trim()) {
-      message.error('Vui lòng nhập lý do từ chối phiếu điều chỉnh!');
-      return;
-    }
-    ownerStore.rejectAdjustment(rejectAdjustment.id, rejectionReason.trim());
-    message.warning(`Đã từ chối phiếu điều chỉnh ${rejectAdjustment.code}. Tồn kho giữ nguyên.`);
-    setRejectModalOpen(false);
-    refreshList();
-    if (drawerAdjustment && drawerAdjustment.id === rejectAdjustment.id) {
-      const updated = ownerStore.getAdjustmentById(rejectAdjustment.id);
-      if (updated) setDrawerAdjustment(updated);
-    }
-  };
-
-  // Batch Approval
-  const handleBatchApprove = () => {
-    if (selectedRowKeys.length === 0) return;
-    const ids = selectedRowKeys.map((k) => String(k));
-    ownerStore.batchApproveAdjustments(ids, batchAccount, batchNotes);
-    message.success(`Đã duyệt đồng loạt ${ids.length} phiếu điều chỉnh và cân đối thẻ kho!`);
-    setSelectedRowKeys([]);
-    setBatchModalOpen(false);
-    refreshList();
-  };
-
   // Filtered List
   const filtered = useMemo(() => {
-    return adjustments.filter((a) => {
+    return adjustments.filter((item) => {
       // Tab filter
-      if (activeTab === 'pending' && a.status !== 'pending') return false;
-      if (activeTab === 'applied' && a.status !== 'applied' && a.status !== 'approved') return false;
-      if (activeTab === 'rejected' && a.status !== 'rejected') return false;
-      if (activeTab === 'loss_only' && a.totalImpactValue >= 0) return false;
-      if (activeTab === 'stocktake_source' && a.sourceDocType !== 'stocktake') return false;
-      if (activeTab === 'transfer_source' && a.sourceDocType !== 'transfer_discrepancy') return false;
+      if (activeTab === 'pending' && item.status !== 'pending') return false;
+      if (activeTab === 'applied' && item.status !== 'applied') return false;
+      if (activeTab === 'rejected' && item.status !== 'rejected') return false;
+      if (activeTab === 'loss_only' && item.totalImpactValue >= 0) return false;
+      if (activeTab === 'stocktake_source' && item.sourceDocType !== 'stocktake') return false;
+      if (activeTab === 'transfer_source' && item.sourceDocType !== 'transfer_discrepancy') return false;
 
-      // Warehouse filter
-      if (selectedWarehouse !== 'all' && a.warehouseName !== selectedWarehouse) return false;
+      // Dropdown filters
+      if (selectedWarehouse !== 'all' && item.warehouseName !== selectedWarehouse) return false;
+      if (selectedSourceType !== 'all' && item.sourceDocType !== selectedSourceType) return false;
+      if (lossOnly && item.totalImpactValue >= 0) return false;
 
-      // Source type filter
-      if (selectedSourceType !== 'all' && a.sourceDocType !== selectedSourceType) return false;
-
-      // Loss only filter
-      if (lossOnly && a.totalImpactValue >= 0) return false;
-
-      // Text query
+      // Search
       if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const matchCode = a.code.toLowerCase().includes(q);
-        const matchSource = a.sourceDoc.toLowerCase().includes(q);
-        const matchWh = a.warehouseName.toLowerCase().includes(q);
-        const matchItems = a.items.some(
+        const q = searchQuery.toLowerCase();
+        const matchCode = item.code.toLowerCase().includes(q);
+        const matchSource = item.sourceDoc.toLowerCase().includes(q);
+        const matchWh = item.warehouseName.toLowerCase().includes(q);
+        const matchNotes = (item.notes || '').toLowerCase().includes(q);
+        const matchItems = item.items?.some(
           (i) =>
             i.productName.toLowerCase().includes(q) ||
             i.productSku.toLowerCase().includes(q) ||
             i.lotNumber.toLowerCase().includes(q),
         );
-        if (!matchCode && !matchSource && !matchWh && !matchItems) return false;
+        if (!matchCode && !matchSource && !matchWh && !matchNotes && !matchItems) return false;
       }
+
       return true;
     });
   }, [adjustments, activeTab, selectedWarehouse, selectedSourceType, lossOnly, searchQuery]);
 
-  // Aggregate KPI stats
+  // Aggregate Stats
   const stats = useMemo(() => {
-    const pendingItems = adjustments.filter((a) => a.status === 'pending');
-    const pendingCount = pendingItems.length;
-    const pendingLossValue = pendingItems.reduce(
-      (acc, a) => (a.totalImpactValue < 0 ? acc + a.totalImpactValue : acc),
-      0,
-    );
-    const pendingNetSqm = pendingItems.reduce(
-      (acc, a) => acc + (a.totalImpactSqm || 0),
-      0,
-    );
-    const appliedCount = adjustments.filter((a) => a.status === 'applied' || a.status === 'approved').length;
+    const pendingList = adjustments.filter((a) => a.status === 'pending');
+    const pendingCount = pendingList.length;
+    const pendingLossValue = pendingList
+      .filter((a) => a.totalImpactValue < 0)
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+    const pendingNetSqm = pendingList.reduce((sum, a) => sum + (a.totalImpactSqm || 0), 0);
+
+    const appliedCount = adjustments.filter((a) => a.status === 'applied').length;
     const rejectedCount = adjustments.filter((a) => a.status === 'rejected').length;
     const lossCount = adjustments.filter((a) => a.totalImpactValue < 0).length;
+
     const stocktakeSourceCount = adjustments.filter((a) => a.sourceDocType === 'stocktake').length;
     const transferSourceCount = adjustments.filter((a) => a.sourceDocType === 'transfer_discrepancy').length;
 
@@ -267,6 +206,72 @@ export const AdjustmentsListPage: React.FC = () => {
     };
   }, [adjustments]);
 
+  // Handlers for Drawer & Actions
+  const handleOpenDrawer = (item: StockAdjustment) => {
+    setDrawerAdjustment(item);
+    setDrawerTab('items');
+    setDrawerAccount((item.accountingAccount as AccountingAccount) || 'Hao hụt định mức');
+    setDrawerNotes(item.approvalNotes || '');
+    setDrawerOpen(true);
+  };
+
+  const handleOpenQuickApprove = (item: StockAdjustment) => {
+    setQuickAdjustment(item);
+    setQuickAccount((item.accountingAccount as AccountingAccount) || 'Hao hụt định mức');
+    setQuickNotes('');
+    setQuickApproveModalOpen(true);
+  };
+
+  const handleConfirmQuickApprove = () => {
+    if (!quickAdjustment) return;
+    ownerStore.approveAdjustment(quickAdjustment.id, quickAccount, quickNotes.trim() || undefined);
+    message.success(`Đã phê duyệt phiếu ${quickAdjustment.code} và định khoản vào TK [${quickAccount}]!`);
+    setQuickApproveModalOpen(false);
+    refreshList();
+  };
+
+  const handleOpenReject = (item: StockAdjustment) => {
+    setRejectAdjustment(item);
+    setRejectionReason('');
+    setRejectModalOpen(true);
+  };
+
+  const handleConfirmReject = () => {
+    if (!rejectAdjustment) return;
+    if (!rejectionReason.trim()) {
+      message.error('Vui lòng nhập lý do từ chối phiếu điều chỉnh!');
+      return;
+    }
+    ownerStore.rejectAdjustment(rejectAdjustment.id, rejectionReason.trim());
+    message.warning(`Đã từ chối phiếu điều chỉnh ${rejectAdjustment.code}!`);
+    setRejectModalOpen(false);
+    if (drawerAdjustment?.id === rejectAdjustment.id) {
+      setDrawerOpen(false);
+    }
+    refreshList();
+  };
+
+  const handleBatchApprove = () => {
+    if (selectedRowKeys.length === 0) return;
+    ownerStore.batchApproveAdjustments(
+      selectedRowKeys as string[],
+      batchAccount,
+      batchNotes.trim() || undefined,
+    );
+    message.success(`Đã phê duyệt ${selectedRowKeys.length} phiếu điều chỉnh và định khoản vào TK [${batchAccount}]!`);
+    setSelectedRowKeys([]);
+    setBatchModalOpen(false);
+    refreshList();
+  };
+
+  const handleDrawerConfirmApprove = () => {
+    if (!drawerAdjustment) return;
+    ownerStore.approveAdjustment(drawerAdjustment.id, drawerAccount, drawerNotes.trim() || undefined);
+    message.success(`Đã phê duyệt phiếu ${drawerAdjustment.code} và đồng bộ thẻ kho thành công!`);
+    setDrawerOpen(false);
+    refreshList();
+  };
+
   const formatVND = (num: number) => {
     return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
   };
@@ -276,26 +281,26 @@ export const AdjustmentsListPage: React.FC = () => {
     switch (type) {
       case 'stocktake':
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand">
+          <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
             <AuditOutlined className="text-[10px]" /> Kiểm kê định kỳ
           </span>
         );
       case 'transfer_discrepancy':
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
             <SwapOutlined className="text-[10px]" /> Lệch chuyển kho
           </span>
         );
       case 'defect_note':
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-red-50 text-status-error border border-red-200">
+          <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
             <WarningOutlined className="text-[10px]" /> Biên bản hàng hỏng
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-gray-100 text-text-muted">
-            <FileDoneOutlined className="text-[10px]" /> Thủ công
+          <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-muted border border-border-divider">
+            <FileDoneOutlined className="text-[10px]" /> Khác
           </span>
         );
     }
@@ -306,19 +311,41 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Mã Phiếu & Nguồn',
       key: 'code',
-      width: 190,
+      width: 195,
       render: (_, r) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-1.5">
-            <span
+          <div>
+            <Button
+              variant="link"
+              size="sm"
               onClick={() => handleOpenDrawer(r)}
-              className="font-mono font-bold text-brand hover:underline cursor-pointer text-sm"
+              className="!p-0 !h-auto font-mono font-bold text-brand hover:underline text-sm"
             >
               {r.code}
-            </span>
+            </Button>
           </div>
-          <div className="flex items-center gap-1">
-            <span className="font-mono text-xs text-text-main font-medium">{r.sourceDoc}</span>
+          <div>
+            {r.sourceDocType === 'stocktake' ? (
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => navigate('/stocktakes')}
+                className="!p-0 !h-auto font-mono text-xs text-brand font-semibold hover:underline"
+              >
+                {r.sourceDoc}
+              </Button>
+            ) : r.sourceDocType === 'transfer_discrepancy' ? (
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => navigate('/transfers')}
+                className="!p-0 !h-auto font-mono text-xs text-brand font-semibold hover:underline"
+              >
+                {r.sourceDoc}
+              </Button>
+            ) : (
+              <span className="font-mono text-xs text-text-main font-semibold">{r.sourceDoc}</span>
+            )}
           </div>
           <div>{renderSourceDocBadge(r.sourceDocType)}</div>
         </div>
@@ -327,7 +354,7 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Kho & Khu Vực Kệ',
       key: 'warehouse',
-      width: 170,
+      width: 175,
       render: (_, r) => (
         <div>
           <span className="font-semibold text-text-main text-xs block">{r.warehouseName}</span>
@@ -344,7 +371,7 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Chi Tiết Gạch & Lô',
       key: 'itemsSummary',
-      width: 240,
+      width: 250,
       render: (_, r) => {
         if (!r.items || r.items.length === 0) {
           return <span className="text-xs text-text-muted italic">Chưa có dòng gạch</span>;
@@ -356,7 +383,7 @@ export const AdjustmentsListPage: React.FC = () => {
             <div className="font-medium text-xs text-text-main line-clamp-1" title={firstItem.productName}>
               {firstItem.productName}
             </div>
-            <div className="text-[11px] text-text-muted flex flex-wrap gap-1">
+            <div className="text-[11px] text-text-muted flex flex-wrap items-center gap-1">
               <span className="font-mono text-brand font-semibold">{firstItem.productSku}</span>
               {firstItem.lotNumber && (
                 <span className="font-mono bg-bg-neutral px-1 rounded text-text-secondary">
@@ -370,7 +397,7 @@ export const AdjustmentsListPage: React.FC = () => {
               )}
             </div>
             {remainingCount > 0 && (
-              <span className="text-[11px] text-brand font-medium">
+              <span className="text-[11px] text-brand font-medium block">
                 +{remainingCount} mã gạch khác
               </span>
             )}
@@ -381,17 +408,17 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Biến Động Tồn (Hộp & m²)',
       key: 'diffVariance',
-      width: 160,
+      width: 170,
       render: (_, r) => {
         const netBoxes = r.totalIncreaseQty - r.totalDecreaseQty;
         const isNegative = netBoxes < 0;
         const sqm = r.totalImpactSqm ?? Math.round(netBoxes * 1.44 * 100) / 100;
         return (
           <div>
-            <div className={`font-mono font-bold text-sm ${isNegative ? 'text-status-error' : 'text-status-success'}`}>
+            <div className={`font-mono font-bold text-sm ${isNegative ? 'text-status-error' : 'text-brand'}`}>
               {netBoxes > 0 ? `+${netBoxes}` : netBoxes} hộp
             </div>
-            <div className="text-[11px] text-text-secondary">
+            <div className="text-[11px] text-text-secondary font-mono">
               {sqm > 0 ? `+${sqm}` : sqm} m²
             </div>
             {r.totalIncreaseQty > 0 && r.totalDecreaseQty > 0 && (
@@ -407,7 +434,7 @@ export const AdjustmentsListPage: React.FC = () => {
       title: 'Tác Động Tài Chính',
       dataIndex: 'totalImpactValue',
       key: 'totalImpactValue',
-      width: 170,
+      width: 175,
       sorter: (a, b) => a.totalImpactValue - b.totalImpactValue,
       render: (val: number, r) => {
         const isNeg = val < 0;
@@ -417,7 +444,7 @@ export const AdjustmentsListPage: React.FC = () => {
               {formatVND(val)}
             </div>
             {r.accountingAccount ? (
-              <span className="inline-block text-[10px] font-semibold bg-bg-brand-soft text-brand px-1.5 py-0.5 rounded border border-border-brand/30">
+              <span className="inline-block text-[10px] font-semibold bg-bg-neutral text-text-main px-1.5 py-0.5 rounded border border-border-divider">
                 {r.accountingAccount}
               </span>
             ) : (
@@ -432,22 +459,22 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Ngày Tạo & Trạng Thái',
       key: 'status',
-      width: 150,
+      width: 155,
       render: (_, r) => (
         <div className="space-y-1">
           <span className="text-[11px] text-text-muted block">{r.createdAt}</span>
           {r.status === 'pending' && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-brand-light text-brand">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-brand-light text-brand border border-brand/20">
               <ClockCircleOutlined className="text-[10px]" /> Chờ duyệt
             </span>
           )}
           {(r.status === 'approved' || r.status === 'applied') && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-status-success/10 text-status-success">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-bg-neutral text-brand border border-border-brand/40">
               <CheckCircleOutlined className="text-[10px]" /> Đã áp dụng
             </span>
           )}
           {r.status === 'rejected' && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-status-error/10 text-status-error">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-status-error/10 text-status-error border border-status-error/20">
               <CloseCircleOutlined className="text-[10px]" /> Từ chối
             </span>
           )}
@@ -457,14 +484,15 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 170,
+      width: 175,
+      fixed: 'right',
       render: (_, r) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => handleOpenDrawer(r)}
-            className="text-xs !px-2 font-medium"
+            className="text-xs"
             leftIcon={<EyeOutlined />}
           >
             {r.status === 'pending' ? 'Duyệt' : 'Xem'}
@@ -474,7 +502,7 @@ export const AdjustmentsListPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => handleOpenQuickApprove(r)}
-              className="text-xs !px-1.5 border-brand text-brand hover:bg-brand-light"
+              className="text-xs border-brand text-brand hover:bg-brand-light"
             >
               Duyệt nhanh
             </Button>
@@ -483,7 +511,7 @@ export const AdjustmentsListPage: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/adjustments/${r.id}`)}
-            className="text-xs !px-1.5 text-text-muted hover:text-brand"
+            className="text-xs text-text-muted hover:text-brand"
             title="Mở toàn trang chi tiết"
           >
             Chi tiết
@@ -498,13 +526,13 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Sản Phẩm & Lô Gạch',
       key: 'product',
-      width: 200,
+      width: 210,
       render: (_, item) => (
         <div className="space-y-0.5">
           <div className="font-semibold text-text-main text-xs">{item.productName}</div>
           <div className="text-[11px] text-text-muted flex items-center gap-1.5">
             SKU: <span className="font-mono text-brand font-bold">{item.productSku}</span>
-            &bull; Lô: <span className="font-mono text-text-main font-semibold">{item.lotNumber}</span>
+            • Lô: <span className="font-mono text-text-main font-semibold">{item.lotNumber}</span>
           </div>
           <div className="flex items-center gap-1 text-[10px]">
             {item.colorTone && (
@@ -522,7 +550,7 @@ export const AdjustmentsListPage: React.FC = () => {
             )}
           </div>
           {item.reason && (
-            <div className="mt-1 text-[11px] text-status-error bg-red-50 p-1 rounded border border-red-100">
+            <div className="mt-1 text-[11px] text-status-error bg-status-error/5 p-1 rounded border border-status-error/20">
               Lý do: {item.reason}
             </div>
           )}
@@ -533,10 +561,10 @@ export const AdjustmentsListPage: React.FC = () => {
       title: 'Tồn Sổ Sách',
       dataIndex: 'bookQty',
       key: 'bookQty',
-      width: 100,
+      width: 105,
       render: (v, item) => (
         <div className="text-xs">
-          <div className="font-mono">{v} hộp</div>
+          <div className="font-mono font-semibold text-text-main">{v} hộp</div>
           <div className="text-[10px] text-text-muted">
             {Math.round(v * (item.sqmPerBox || 1.44) * 100) / 100} m²
           </div>
@@ -547,80 +575,84 @@ export const AdjustmentsListPage: React.FC = () => {
       title: 'Thực Tế',
       dataIndex: 'actualQty',
       key: 'actualQty',
-      width: 100,
+      width: 105,
       render: (v, item) => (
         <div className="text-xs">
-          <div className="font-mono font-bold text-text-main">{v} hộp</div>
-          <div className="text-[10px] text-text-secondary">
+          <div className="font-mono font-bold text-brand">{v} hộp</div>
+          <div className="text-[10px] text-text-muted">
             {Math.round(v * (item.sqmPerBox || 1.44) * 100) / 100} m²
           </div>
         </div>
       ),
     },
     {
-      title: 'Lệch Điều Chỉnh',
+      title: 'Chênh Lệch',
       dataIndex: 'diffQty',
       key: 'diffQty',
       width: 110,
-      render: (diff: number, item) => {
-        const isNeg = diff < 0;
-        const sqm = item.diffSqm ?? Math.round(diff * (item.sqmPerBox || 1.44) * 100) / 100;
+      render: (v, item) => {
+        const diffSqm = item.diffSqm ?? Math.round(v * (item.sqmPerBox || 1.44) * 100) / 100;
         return (
           <div className="text-xs">
-            <div className={`font-mono font-bold ${isNeg ? 'text-status-error' : 'text-status-success'}`}>
-              {diff > 0 ? `+${diff}` : diff} hộp
+            <div className={`font-mono font-bold ${v < 0 ? 'text-status-error' : 'text-brand'}`}>
+              {v > 0 ? `+${v}` : v} hộp
             </div>
-            <div className="text-[10px] text-text-muted">
-              {sqm > 0 ? `+${sqm}` : sqm} m²
+            <div className="text-[10px] font-mono text-text-secondary">
+              {diffSqm > 0 ? `+${diffSqm}` : diffSqm} m²
             </div>
           </div>
         );
       },
     },
     {
-      title: 'Giá Vốn & Thành Tiền',
-      key: 'impact',
-      width: 130,
-      render: (_, item) => (
-        <div className="text-xs space-y-0.5">
-          <div className="text-[10px] text-text-muted font-mono">{formatVND(item.costPrice)}/hộp</div>
-          <div className={`font-mono font-bold ${item.impactValue < 0 ? 'text-status-error' : 'text-brand'}`}>
-            {formatVND(item.impactValue)}
-          </div>
-          {item.diffHistory90d && (
-            <div className="text-[10px] text-amber-700 bg-amber-50 px-1 rounded inline-block">
-              {item.diffHistory90d}
-            </div>
-          )}
+      title: 'Trị Giá',
+      dataIndex: 'impactValue',
+      key: 'impactValue',
+      width: 125,
+      render: (v) => (
+        <div className={`font-mono font-bold text-xs ${v < 0 ? 'text-status-error' : 'text-brand'}`}>
+          {formatVND(v)}
         </div>
       ),
     },
   ];
 
   return (
-    <div className="w-full max-w-full space-y-4 px-4 sm:px-6 py-4">
-      {/* Header Section */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      {/* 1. Header Section */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between pb-1">
+        <div className="space-y-1.5 max-w-2xl xl:max-w-3xl">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              <AuditOutlined /> Quản lý tồn kho gạch &bull; Cân đối thẻ kho
+              <AuditOutlined /> Quản lý tồn kho gạch • Cân đối thẻ kho
             </span>
-            <span className="text-xs text-text-muted">Phê duyệt chênh lệch &amp; hạch toán chi phí</span>
+            <span className="text-xs font-semibold text-text-muted">
+              Phê duyệt chênh lệch & hạch toán chi phí
+            </span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Yêu Cầu Điều Chỉnh Tồn Kho (Stock Adjustments)
           </h1>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-text-secondary leading-relaxed">
             Cân đối số dư sổ sách và thực tế do hao hụt định mức, nứt vỡ khi bốc dỡ/vận chuyển, hoặc sai số kiểm kê định kỳ. Phê duyệt sẽ ghi thẻ kho và định khoản kế toán ngay lập tức.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 pt-1 flex-wrap">
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<ReloadOutlined />}
+            onClick={handleResetMockData}
+            className="text-xs font-semibold"
+          >
+            Dữ liệu mẫu
+          </Button>
+
           {selectedRowKeys.length > 0 && (
             <Button
               variant="primary"
-              size="sm"
+              size="md"
               onClick={() => setBatchModalOpen(true)}
               className="font-bold text-xs shadow-xs"
               leftIcon={<CheckCircleOutlined />}
@@ -628,9 +660,10 @@ export const AdjustmentsListPage: React.FC = () => {
               Duyệt {selectedRowKeys.length} phiếu đã chọn
             </Button>
           )}
+
           <Button
-            variant="ghost"
-            size="sm"
+            variant="outline"
+            size="md"
             onClick={refreshList}
             leftIcon={<SyncOutlined />}
             className="text-xs text-text-secondary"
@@ -640,90 +673,147 @@ export const AdjustmentsListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 5 KPI Metric Cards Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* 2. Interactive KPI Metric Cards Strip (5 Cards) - 60-30-10 & 3-Tier Layout */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* Card 1: Pending Count */}
-        <div className="rounded-xl border border-border-divider bg-white p-3 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-text-muted">
-            <span>Chờ Duyệt Cân Đối</span>
-            <ClockCircleOutlined className="text-brand text-xs" />
+        <div
+          onClick={() => setActiveTab('pending')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+            activeTab === 'pending'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-brand uppercase tracking-wider">
+              Chờ Duyệt Cân Đối
+            </span>
+            <span className="rounded-full bg-brand-light p-2 text-brand">
+              <ClockCircleOutlined className="text-sm" />
+            </span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
+          <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
             <span className="text-xs text-text-muted">phiếu phát sinh</span>
           </div>
-          <span className="mt-1 block text-[11px] text-text-muted truncate">
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
             Cần Store Owner chọn TK chi phí
-          </span>
+          </div>
         </div>
 
-        {/* Card 2: Pending Loss Value */}
-        <div className="rounded-xl border border-border-divider bg-white p-3 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-status-error">
-            <span>Tổng Giảm Tồn Chờ Duyệt</span>
-            <WarningOutlined className="text-status-error text-xs" />
+        {/* Card 2: Pending Loss Value (Single status accent) */}
+        <div
+          onClick={() => setActiveTab('loss_only')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-status-error ${
+            activeTab === 'loss_only'
+              ? 'border-status-error bg-status-error/5 ring-1 ring-status-error'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-status-error uppercase tracking-wider">
+              Giảm Tồn Chờ Duyệt
+            </span>
+            <span className="rounded-full bg-status-error/10 p-2 text-status-error">
+              <WarningOutlined className="text-sm" />
+            </span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-lg font-black text-status-error">{formatVND(stats.pendingLossValue)}</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-lg sm:text-xl font-black text-status-error font-mono">
+              {formatVND(stats.pendingLossValue)}
+            </span>
           </div>
-          <span className="mt-1 block text-[11px] text-text-muted truncate">
-            Ảnh hưởng trực tiếp đến kết quả kinh doanh
-          </span>
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-status-error truncate font-medium">
+            Ảnh hưởng trực tiếp kết quả KD
+          </div>
         </div>
 
         {/* Card 3: Net Area Impact */}
-        <div className="rounded-xl border border-border-divider bg-white p-3 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-text-muted">
-            <span>Tác Động m² Ròng</span>
-            <SwapOutlined className="text-brand text-xs" />
+        <div
+          onClick={() => setActiveTab('all')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+            activeTab === 'all'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Tác Động m² Ròng
+            </span>
+            <span className="rounded-full bg-brand-light p-2 text-brand">
+              <SwapOutlined className="text-sm" />
+            </span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
+          <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-black text-text-main font-mono">
               {stats.pendingNetSqm > 0 ? `+${stats.pendingNetSqm.toFixed(2)}` : stats.pendingNetSqm.toFixed(2)}
             </span>
             <span className="text-xs text-text-muted">m² quy đổi</span>
           </div>
-          <span className="mt-1 block text-[11px] text-text-muted truncate">
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
             Quy chuẩn theo diện tích lát nền
-          </span>
+          </div>
         </div>
 
         {/* Card 4: Applied Count */}
-        <div className="rounded-xl border border-border-divider bg-white p-3 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-status-success">
-            <span>Đã Vào Thẻ Kho</span>
-            <CheckCircleOutlined className="text-status-success text-xs" />
+        <div
+          onClick={() => setActiveTab('applied')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+            activeTab === 'applied'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Đã Vào Thẻ Kho
+            </span>
+            <span className="rounded-full bg-brand-light p-2 text-brand">
+              <CheckCircleOutlined className="text-sm" />
+            </span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">{stats.appliedCount}</span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-black text-brand">{stats.appliedCount}</span>
             <span className="text-xs text-text-muted">phiếu hoàn tất</span>
           </div>
-          <span className="mt-1 block text-[11px] text-text-muted truncate">
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
             Đã đồng bộ sang sổ cái kế toán
-          </span>
+          </div>
         </div>
 
         {/* Card 5: Sources Breakdown */}
-        <div className="rounded-xl border border-border-divider bg-white p-3 shadow-xs col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-text-muted">
-            <span>Nguồn Phát Sinh</span>
-            <AuditOutlined className="text-text-muted text-xs" />
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-lg font-black text-text-main">
-              {stats.stocktakeSourceCount} <span className="text-xs font-normal text-text-muted">KK</span> &bull; {stats.transferSourceCount} <span className="text-xs font-normal text-text-muted">CK</span>
+        <div
+          onClick={() => setActiveTab('stocktake_source')}
+          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+            activeTab === 'stocktake_source' || activeTab === 'transfer_source'
+              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
+              : 'border-border-divider bg-white'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+              Nguồn Phát Sinh
+            </span>
+            <span className="rounded-full bg-brand-light p-2 text-brand">
+              <AuditOutlined className="text-sm" />
             </span>
           </div>
-          <span className="mt-1 block text-[11px] text-text-muted truncate">
-            Từ đợt kiểm kê &amp; chuyển kho
-          </span>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-lg sm:text-xl font-black text-text-main">
+              {stats.stocktakeSourceCount} <span className="text-xs font-normal text-text-muted">KK</span> • {stats.transferSourceCount} <span className="text-xs font-normal text-text-muted">CK</span>
+            </span>
+          </div>
+          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
+            Từ đợt kiểm kê & chuyển kho
+          </div>
         </div>
       </div>
 
-      {/* Main Table Card */}
-      <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+      {/* 3. Main Table Card with Search, Filter Drawer, and Tabs */}
+      <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">
         {/* Search & Filter Header */}
-        <div className="p-3 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white">
+        <div className="px-5 py-4 border-b border-border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white">
           <div className="flex items-center gap-3">
             <span className="text-xs text-text-muted whitespace-nowrap">
               Tìm thấy <strong className="text-brand font-bold">{filtered.length}</strong> / {adjustments.length} phiếu điều chỉnh
@@ -741,7 +831,7 @@ export const AdjustmentsListPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end">
-            <div className="w-full sm:w-[380px]">
+            <div className="w-full sm:w-[400px] lg:w-[440px]">
               <SearchFilterInput
                 placeholder="Tìm mã phiếu, chứng từ, SKU, lô..."
                 value={searchQuery}
@@ -756,13 +846,13 @@ export const AdjustmentsListPage: React.FC = () => {
 
         {/* Active Filter Tags */}
         {activeAdvancedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-border-divider/50 bg-bg-neutral/20">
+          <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 border-b border-border-divider/50 bg-bg-neutral/40">
             <span className="text-[11px] font-semibold text-text-muted mr-1">Đang lọc theo:</span>
             {selectedWarehouse !== 'all' && (
               <Tag
                 closable
                 onClose={() => setSelectedWarehouse('all')}
-                className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                className="rounded-full bg-brand-light border-border-brand text-brand text-[11px] px-2.5 py-0.5"
               >
                 Kho: {selectedWarehouse}
               </Tag>
@@ -789,14 +879,36 @@ export const AdjustmentsListPage: React.FC = () => {
         )}
 
         {/* Segment Tabs */}
-        <div className="px-4 pt-2 border-b border-border-divider bg-bg-neutral/10">
+        <div className="px-5 pt-2 border-b border-border-divider">
           <Tabs
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
             items={[
-              { key: 'pending', label: `Chờ duyệt (${stats.pendingCount})` },
+              {
+                key: 'pending',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    Chờ duyệt
+                    <span className="rounded-full bg-brand-light px-2 py-0.5 text-[11px] font-bold text-brand">
+                      {stats.pendingCount}
+                    </span>
+                  </span>
+                ),
+              },
               { key: 'applied', label: `Đã áp dụng (${stats.appliedCount})` },
-              { key: 'loss_only', label: `Hao hụt & Vỡ nứt (${stats.lossCount})` },
+              {
+                key: 'loss_only',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    Hao hụt & Vỡ nứt
+                    {stats.lossCount > 0 && (
+                      <span className="rounded-full bg-status-error/10 px-2 py-0.5 text-[11px] font-bold text-status-error">
+                        {stats.lossCount}
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
               { key: 'stocktake_source', label: `Từ kiểm kê (${stats.stocktakeSourceCount})` },
               { key: 'transfer_source', label: `Từ chuyển kho (${stats.transferSourceCount})` },
               { key: 'rejected', label: `Từ chối (${stats.rejectedCount})` },
@@ -811,6 +923,7 @@ export const AdjustmentsListPage: React.FC = () => {
           dataSource={filtered}
           rowKey="id"
           pagination={false}
+          className="overflow-x-auto"
           rowSelection={{
             selectedRowKeys,
             onChange: (keys) => setSelectedRowKeys(keys),
@@ -818,10 +931,32 @@ export const AdjustmentsListPage: React.FC = () => {
               disabled: record.status !== 'pending',
             }),
           }}
+          locale={{
+            emptyText: (
+              <EmptyState
+                variant="simple"
+                description={
+                  <div className="space-y-1 py-4">
+                    <p className="text-sm font-semibold text-text-main">Không tìm thấy phiếu điều chỉnh phù hợp</p>
+                    <p className="text-xs text-text-muted">
+                      Vui lòng thử tìm kiếm với từ khóa khác hoặc điều chỉnh bộ lọc kho / trạng thái
+                    </p>
+                  </div>
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                      Xoá tất cả bộ lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ),
+          }}
         />
       </Card>
 
-      {/* Advanced Search Drawer */}
+      {/* 4. Advanced Search Drawer */}
       <AdvancedSearchDrawer
         open={advancedSearchOpen}
         onClose={() => setAdvancedSearchOpen(false)}
@@ -830,9 +965,9 @@ export const AdjustmentsListPage: React.FC = () => {
         title="Tìm kiếm nâng cao Điều chỉnh kho"
         width={400}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-xs">
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+            <label className="block mb-1.5 font-semibold text-text-muted">
               Kho phát sinh điều chỉnh
             </label>
             <Select
@@ -847,7 +982,7 @@ export const AdjustmentsListPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
+            <label className="block mb-1.5 font-semibold text-text-muted">
               Chứng từ nguồn phát sinh
             </label>
             <Select
@@ -864,7 +999,7 @@ export const AdjustmentsListPage: React.FC = () => {
           </div>
 
           <div className="pt-2 border-t border-border-divider">
-            <label className="block mb-2 text-xs font-semibold text-text-muted">
+            <label className="block mb-2 font-semibold text-text-muted">
               Loại biến động tồn kho
             </label>
             <div className="rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
@@ -872,7 +1007,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 checked={draftLossOnly}
                 onChange={(e) => setDraftLossOnly(e.target.checked)}
               >
-                <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
+                <span className="font-semibold text-status-error flex items-center gap-1.5 text-xs">
                   <ExclamationCircleOutlined /> Chỉ hiện phiếu giảm tồn (Hao hụt / Bể vỡ)
                 </span>
               </Checkbox>
@@ -881,7 +1016,7 @@ export const AdjustmentsListPage: React.FC = () => {
         </div>
       </AdvancedSearchDrawer>
 
-      {/* 680px Inline Review / Approval Drawer */}
+      {/* 5. 680px Inline Review / Approval Drawer */}
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
@@ -896,7 +1031,7 @@ export const AdjustmentsListPage: React.FC = () => {
                   drawerAdjustment.status === 'pending'
                     ? 'bg-brand-light text-brand'
                     : drawerAdjustment.status === 'applied' || drawerAdjustment.status === 'approved'
-                    ? 'bg-status-success/10 text-status-success'
+                    ? 'bg-bg-neutral text-brand border border-border-divider'
                     : 'bg-status-error/10 text-status-error'
                 }`}
               >
@@ -934,7 +1069,7 @@ export const AdjustmentsListPage: React.FC = () => {
                   leftIcon={<CheckCircleOutlined />}
                   className="font-bold"
                 >
-                  Duyệt &amp; Cập nhật thẻ kho
+                  Duyệt & Cập nhật thẻ kho
                 </Button>
               </div>
             </div>
@@ -960,7 +1095,7 @@ export const AdjustmentsListPage: React.FC = () => {
                     Phân khu: <strong className="text-text-main">{drawerAdjustment.warehouseZone || 'Toàn kho'}</strong>
                   </div>
                   <div className="text-xs text-text-muted mt-0.5">
-                    Chứng từ nguồn: <strong className="font-mono text-brand">{drawerAdjustment.sourceDoc}</strong> &bull; Ngày tạo: {drawerAdjustment.createdAt}
+                    Chứng từ nguồn: <strong className="font-mono text-brand">{drawerAdjustment.sourceDoc}</strong> • Ngày tạo: {drawerAdjustment.createdAt}
                   </div>
                 </div>
                 <div className="text-right">
@@ -1007,7 +1142,7 @@ export const AdjustmentsListPage: React.FC = () => {
 
             {/* Tab 2: Accounting Entries */}
             {drawerTab === 'accounting' && (
-              <div className="space-y-4">
+              <div className="space-y-4 text-xs">
                 <Alert
                   type="info"
                   message="Quy tắc kế toán phân bổ chi phí tồn kho gạch"
@@ -1039,18 +1174,18 @@ export const AdjustmentsListPage: React.FC = () => {
                 </div>
 
                 {drawerAdjustment.status === 'pending' ? (
-                  <div className="space-y-3 p-3.5 rounded-xl border border-brand/30 bg-bg-brand-soft/30">
+                  <div className="space-y-3 p-3.5 rounded-xl border border-border-brand/30 bg-brand-light/20">
                     <div>
                       <label className="block text-xs font-bold text-text-main mb-1">
                         Lựa chọn tài khoản chi phí hạch toán <span className="text-status-error">*</span>:
                       </label>
                       <Select
                         value={drawerAccount}
-                        onChange={(v) => setDrawerAccount(v as StockAdjustment['accountingAccount'])}
+                        onChange={(v) => setDrawerAccount(v as AccountingAccount)}
                         options={[
                           {
                             value: 'Hao hụt định mức',
-                            label: 'Hao hụt định mức (Vỡ vụn tự nhiên <= 1.5% - Ghi nhận TK 632 Giá vốn)',
+                            label: 'Hao hụt định mức (Vỡ vụn tự nhiên ≤ 1.5% - Ghi nhận TK 632 Giá vốn)',
                           },
                           {
                             value: 'Mất mát',
@@ -1106,7 +1241,7 @@ export const AdjustmentsListPage: React.FC = () => {
 
             {/* Tab 3: Source Document */}
             {drawerTab === 'source' && (
-              <div className="space-y-3">
+              <div className="space-y-3 text-xs">
                 <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-text-muted">Loại chứng từ nguồn:</span>
@@ -1154,18 +1289,18 @@ export const AdjustmentsListPage: React.FC = () => {
                 {drawerAdjustment.approvalDate && (
                   <div className="p-3 bg-white rounded-xl border border-border-divider space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-status-success" />
-                      <strong>Đã phê duyệt &amp; hạch toán thẻ kho:</strong>
+                      <span className="h-2 w-2 rounded-full bg-brand" />
+                      <strong>Đã phê duyệt & hạch toán thẻ kho:</strong>
                       <span className="text-text-muted">{drawerAdjustment.approvalDate}</span>
                     </div>
                     <p className="text-text-secondary pl-4">
-                      Phê duyệt bởi: <strong>{drawerAdjustment.approvedBy}</strong> &bull; Tài khoản: {drawerAdjustment.accountingAccount}
+                      Phê duyệt bởi: <strong>{drawerAdjustment.approvedBy}</strong> • Tài khoản: {drawerAdjustment.accountingAccount}
                     </p>
                   </div>
                 )}
 
                 {drawerAdjustment.rejectionReason && (
-                  <div className="p-3 bg-red-50 rounded-xl border border-red-200 space-y-2 text-status-error">
+                  <div className="p-3 bg-status-error/5 rounded-xl border border-status-error/20 space-y-2 text-status-error">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-status-error" />
                       <strong>Đã từ chối phiếu điều chỉnh:</strong>
@@ -1181,7 +1316,7 @@ export const AdjustmentsListPage: React.FC = () => {
         )}
       </Drawer>
 
-      {/* Quick Approve Modal */}
+      {/* 6. Quick Approve Modal */}
       <Dialog
         open={quickApproveModalOpen}
         onClose={() => setQuickApproveModalOpen(false)}
@@ -1211,9 +1346,9 @@ export const AdjustmentsListPage: React.FC = () => {
               </label>
               <Select
                 value={quickAccount}
-                onChange={(v) => setQuickAccount(v as StockAdjustment['accountingAccount'])}
+                onChange={(v) => setQuickAccount(v as AccountingAccount)}
                 options={[
-                  { value: 'Hao hụt định mức', label: 'Hao hụt định mức kho (vỡ vụn tự nhiên <= 1.5%)' },
+                  { value: 'Hao hụt định mức', label: 'Hao hụt định mức kho (vỡ vụn tự nhiên ≤ 1.5%)' },
                   { value: 'Mất mát', label: 'Mất mát tài sản (tạm treo TK 1388)' },
                   { value: 'Hư hỏng', label: 'Hư hỏng nứt vỡ do bốc dỡ kho' },
                   { value: 'Sai lệch nhập liệu', label: 'Sai lệch nhập liệu kiểm đếm' },
@@ -1235,7 +1370,7 @@ export const AdjustmentsListPage: React.FC = () => {
         )}
       </Dialog>
 
-      {/* Reject Modal */}
+      {/* 7. Reject Modal */}
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
@@ -1273,7 +1408,7 @@ export const AdjustmentsListPage: React.FC = () => {
         )}
       </Dialog>
 
-      {/* Batch Approve Modal */}
+      {/* 8. Batch Approve Modal */}
       <Dialog
         open={batchModalOpen}
         onClose={() => setBatchModalOpen(false)}
@@ -1303,9 +1438,9 @@ export const AdjustmentsListPage: React.FC = () => {
             </label>
             <Select
               value={batchAccount}
-              onChange={(v) => setBatchAccount(v as StockAdjustment['accountingAccount'])}
+              onChange={(v) => setBatchAccount(v as AccountingAccount)}
               options={[
-                { value: 'Hao hụt định mức', label: 'Hao hụt định mức (Tỷ lệ cho phép <= 1.5%)' },
+                { value: 'Hao hụt định mức', label: 'Hao hụt định mức (Tỷ lệ cho phép ≤ 1.5%)' },
                 { value: 'Hư hỏng', label: 'Hư hỏng nứt vỡ trong lưu kho và bốc dỡ' },
                 { value: 'Mất mát', label: 'Mất mát hàng hoá kho' },
                 { value: 'Sai lệch nhập liệu', label: 'Sai lệch nhập liệu ban đầu' },

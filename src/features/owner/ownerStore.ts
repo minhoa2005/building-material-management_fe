@@ -2757,6 +2757,10 @@ export const ownerStore = {
       saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
     }
   },
+  resetAdjustments(): StockAdjustment[] {
+    saveToStorage(STORAGE_KEYS.ADJUSTMENTS, DEFAULT_ADJUSTMENTS);
+    return DEFAULT_ADJUSTMENTS;
+  },
 
   // Sales Policy
   getSalesPolicy(): SalesPolicy {
