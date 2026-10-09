@@ -22,7 +22,6 @@ import {
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -1758,11 +1757,14 @@ export const AdjustmentsListPage: React.FC = () => {
             {/* Tab 3: Accounting Entries */}
             {drawerTab === 'accounting' && (
               <div className="space-y-4 text-xs">
-                <Alert
-                  type="info"
-                  message="Quy tắc kế toán phân bổ chi phí tồn kho gạch"
-                  description="Khi Store Owner duyệt phiếu, hệ thống tự động ghi sổ tài khoản chi phí tương ứng và giảm trực tiếp số dư giá trị hàng hoá gạch ốp lát trên Bảng cân đối thử."
-                />
+                <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1">
+                  <div className="font-bold text-xs text-brand flex items-center gap-1.5">
+                    <AuditOutlined /> Quy tắc kế toán phân bổ chi phí tồn kho gạch
+                  </div>
+                  <p className="text-[11px] text-text-secondary leading-relaxed">
+                    Khi Store Owner duyệt phiếu, hệ thống tự động ghi sổ tài khoản chi phí tương ứng và giảm trực tiếp số dư giá trị hàng hoá gạch ốp lát trên Bảng cân đối thử.
+                  </p>
+                </div>
 
                 <div className="p-3.5 rounded-xl border border-border-divider bg-bg-neutral/40 space-y-2">
                   <div className="font-bold text-text-main text-xs uppercase">
@@ -2047,11 +2049,14 @@ export const AdjustmentsListPage: React.FC = () => {
         }
       >
         <div className="space-y-3 py-2 text-xs">
-          <Alert
-            type="info"
-            message={`Xác nhận phê duyệt ${selectedRowKeys.length} phiếu điều chỉnh`}
-            description="Toàn bộ các phiếu được chọn sẽ chuyển sang trạng thái Đã áp dụng, trừ tồn kho và hạch toán vào tài khoản chi phí đã chọn."
-          />
+          <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3 space-y-1">
+            <div className="font-bold text-xs text-brand flex items-center gap-1.5">
+              <AuditOutlined /> Xác nhận phê duyệt {selectedRowKeys.length} phiếu điều chỉnh
+            </div>
+            <p className="text-[11px] text-text-secondary leading-relaxed">
+              Toàn bộ các phiếu được chọn sẽ chuyển sang trạng thái Đã áp dụng, trừ tồn kho và hạch toán vào tài khoản chi phí đã chọn.
+            </p>
+          </div>
 
           <div>
             <label className="block font-semibold text-text-main mb-1">
@@ -2100,11 +2105,14 @@ export const AdjustmentsListPage: React.FC = () => {
         }
       >
         <div className="space-y-4 py-2 text-xs max-h-[75vh] overflow-y-auto pr-1">
-          <Alert
-            type="info"
-            message="Quy trình lập phiếu điều chỉnh tồn kho"
-            description="Phiếu sau khi lập sẽ ở trạng thái Chờ duyệt. Store Owner cần xem xét và chỉ định tài khoản hạch toán chi phí (TK 632 / TK 811) trước khi ghi thẻ kho."
-          />
+          <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3 space-y-1">
+            <div className="font-bold text-xs text-brand flex items-center gap-1.5">
+              <AuditOutlined /> Quy trình lập phiếu điều chỉnh tồn kho
+            </div>
+            <p className="text-[11px] text-text-secondary leading-relaxed">
+              Phiếu sau khi lập sẽ ở trạng thái Chờ duyệt. Store Owner cần xem xét và chỉ định tài khoản hạch toán chi phí (TK 632 / TK 811) trước khi ghi thẻ kho.
+            </p>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
