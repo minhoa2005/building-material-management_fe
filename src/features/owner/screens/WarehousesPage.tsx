@@ -3,6 +3,7 @@ import {
   AppstoreOutlined,
   FolderOpenOutlined,
   PlusOutlined,
+  ReloadOutlined,
   TableOutlined,
 } from '@ant-design/icons';
 import {
@@ -10,6 +11,7 @@ import {
   Button,
   Card,
   Dialog,
+  EmptyState,
   Input,
   SearchFilterInput,
   Select,
@@ -22,8 +24,10 @@ import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { Warehouse, WarehouseLocation } from '../ownerTypes';
 
+type LocationTypeFilter = 'all' | 'pallet_rack' | 'floor' | 'yard' | 'quarantine' | 'defect';
+
 export const WarehousesPage: React.FC = () => {
-  const [warehouses] = useState<Warehouse[]>(() => ownerStore.getWarehouses());
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(() => ownerStore.getWarehouses());
   const [locations, setLocations] = useState<WarehouseLocation[]>(() => ownerStore.getLocations());
 
   // View mode: 'table' or 'grid' (Sơ đồ kệ kho trực quan)
@@ -39,7 +43,7 @@ export const WarehousesPage: React.FC = () => {
 
   // Form states
   const [locWarehouseId, setLocWarehouseId] = useState('wh-01');
-  const [locZone, setLocZone] = useState('Khu K1');
+  const [locZone, setLocZone] = useState('Khu K1 (Gạch lát nền)');
   const [locCode, setLocCode] = useState('');
   const [locType, setLocType] = useState<WarehouseLocation['type']>('pallet_rack');
   const [locCapacityPallets, setLocCapacityPallets] = useState<number | ''>(8);
@@ -50,13 +54,13 @@ export const WarehousesPage: React.FC = () => {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'pallet_rack' | 'floor_bulk' | 'shelf'>('all');
+  const [typeFilter, setTypeFilter] = useState<LocationTypeFilter>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [fillFilter, setFillFilter] = useState<'all' | 'full' | 'available' | 'empty'>('all');
 
   // Advanced Search Drawer state
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
-  const [draftTypeFilter, setDraftTypeFilter] = useState<'all' | 'pallet_rack' | 'floor_bulk' | 'shelf'>('all');
+  const [draftTypeFilter, setDraftTypeFilter] = useState<LocationTypeFilter>('all');
   const [draftStatusFilter, setDraftStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [draftFillFilter, setDraftFillFilter] = useState<'all' | 'full' | 'available' | 'empty'>('all');
 
@@ -96,15 +100,26 @@ export const WarehousesPage: React.FC = () => {
     handleClearAdvancedFilters();
   };
 
+  const handleResetMockData = () => {
+    const defaultWhs = ownerStore.resetWarehouses();
+    const defaultLocs = ownerStore.resetLocations();
+    setWarehouses(defaultWhs);
+    setLocations(defaultLocs);
+    setSelectedWarehouseId('all');
+    setSelectedZone('all');
+    handleResetAllFilters();
+    message.success('Đã khôi phục dữ liệu mẫu 4 kho bãi và 12 vị trí kệ lưu trữ!');
+  };
+
   const filteredLocations = useMemo(() => {
     return locations.filter((loc) => {
       if (selectedWarehouseId !== 'all' && loc.warehouseId !== selectedWarehouseId) return false;
       if (selectedZone !== 'all' && loc.zone !== selectedZone) return false;
       if (typeFilter !== 'all' && loc.type !== typeFilter) return false;
       if (statusFilter !== 'all' && loc.status !== statusFilter) return false;
-      if (fillFilter === 'full' && loc.fillPercent < 85) return false;
-      if (fillFilter === 'empty' && loc.currentBoxes > 0) return false;
-      if (fillFilter === 'available' && (loc.fillPercent >= 85 || loc.currentBoxes === 0)) return false;
+      if (fillFilter === 'full' && loc.fillPercent < 80) return false;
+      if (fillFilter === 'empty' && loc.fillPercent > 0) return false;
+      if (fillFilter === 'available' && (loc.fillPercent >= 80 || loc.fillPercent === 0)) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
@@ -122,18 +137,20 @@ export const WarehousesPage: React.FC = () => {
     const totalLocations = locations.length;
     const activeLocations = locations.filter((l) => l.status === 'active').length;
     const totalBoxes = locations.reduce((acc, l) => acc + l.currentBoxes, 0);
-    const totalSqm = locations.reduce((acc, l) => acc + l.currentSqm, 0);
-    const avgFill = locations.length > 0
-      ? Math.round(locations.reduce((acc, l) => acc + l.fillPercent, 0) / locations.length)
-      : 0;
+    const totalSqm = Math.round(locations.reduce((acc, l) => acc + l.currentSqm, 0) * 10) / 10;
+    const avgFill =
+      locations.length > 0
+        ? Math.round(locations.reduce((acc, l) => acc + l.fillPercent, 0) / locations.length)
+        : 0;
     const totalWeightTon = Math.round((totalBoxes * 28) / 1000);
-    return { totalLocations, activeLocations, totalBoxes, totalSqm, avgFill, totalWeightTon };
+    const emptyCount = locations.filter((l) => l.fillPercent === 0).length;
+    return { totalLocations, activeLocations, totalBoxes, totalSqm, avgFill, totalWeightTon, emptyCount };
   }, [locations]);
 
   const handleOpenCreate = () => {
     setEditingLocation(null);
     setLocWarehouseId(warehouses[0]?.id || 'wh-01');
-    setLocZone('Khu K1');
+    setLocZone(warehouses[0]?.zones[0] || 'Khu K1 (Gạch lát nền)');
     setLocCode('K1-A-01-05');
     setLocType('pallet_rack');
     setLocCapacityPallets(8);
@@ -209,6 +226,23 @@ export const WarehousesPage: React.FC = () => {
     );
   };
 
+  const renderLocationTypeName = (type: WarehouseLocation['type']) => {
+    switch (type) {
+      case 'pallet_rack':
+        return 'Kệ Selective (Pallet)';
+      case 'floor':
+        return 'Sàn Bulk (Xếp bệt)';
+      case 'yard':
+        return 'Bãi Ngoài Trời';
+      case 'quarantine':
+        return <span className="text-status-error font-semibold">Khu Cách Ly Kiểm Định</span>;
+      case 'defect':
+        return <span className="text-status-error font-semibold">Khu Hàng Lỗi Nứt Vỡ</span>;
+      default:
+        return 'Kệ Kho';
+    }
+  };
+
   const columns: ColumnsType<WarehouseLocation> = [
     {
       title: 'Mã Vị Trí Kệ',
@@ -231,14 +265,8 @@ export const WarehousesPage: React.FC = () => {
       title: 'Loại Vị Trí',
       dataIndex: 'type',
       key: 'type',
-      width: 140,
-      render: (type: string) => {
-        if (type === 'pallet_rack') return 'Kệ Pallet tầng';
-        if (type === 'defect') return <span className="text-status-error font-semibold">Khu Hàng Lỗi</span>;
-        if (type === 'quarantine') return <span className="text-status-error font-semibold">Chờ Xử Lý</span>;
-        if (type === 'yard') return 'Bãi Lưu Ngoài Trời';
-        return 'Sàn Kho';
-      },
+      width: 160,
+      render: (type: WarehouseLocation['type']) => renderLocationTypeName(type),
     },
     {
       title: 'Sức Chứa & Tải Trọng',
@@ -246,7 +274,7 @@ export const WarehousesPage: React.FC = () => {
       width: 170,
       render: (_, r) => (
         <span className="text-xs">
-          {r.capacityPallets} Pallet &bull; <strong>{(r.maxWeightKg / 1000).toFixed(1)} tấn</strong>
+          {r.capacityPallets} Pallet <span>•</span> <strong>{(r.maxWeightKg / 1000).toFixed(1)} tấn</strong>
         </span>
       ),
     },
@@ -257,28 +285,30 @@ export const WarehousesPage: React.FC = () => {
       render: (_, r) => (
         <div>
           <div className="flex justify-between text-xs font-semibold">
-            <span>{r.currentBoxes} hộp ({r.currentSqm} m²)</span>
-            <span className={r.fillPercent > 80 ? 'text-status-error' : 'text-brand'}>
+            <span>
+              {r.currentBoxes} hộp ({r.currentSqm} m²)
+            </span>
+            <span className={r.fillPercent >= 80 ? 'text-status-error font-bold' : 'text-brand'}>
               {r.fillPercent}%
             </span>
           </div>
           <div className="w-full bg-border-divider h-1.5 rounded-full overflow-hidden mt-1">
             <div
-              style={{ width: `${r.fillPercent}%` }}
-              className={`h-full ${r.fillPercent > 80 ? 'bg-status-error' : 'bg-brand'}`}
+              style={{ width: `${Math.min(r.fillPercent, 100)}%` }}
+              className={`h-full ${r.fillPercent >= 80 ? 'bg-status-error' : 'bg-brand'}`}
             />
           </div>
         </div>
       ),
     },
     {
-      title: 'Trộn Lô (Tone)',
+      title: 'Quy Tắc Trộn Lô',
       dataIndex: 'allowMixLots',
       key: 'allowMixLots',
-      width: 130,
+      width: 140,
       render: (allow: boolean) => (
-        <span className={allow ? 'text-status-error font-semibold' : 'text-text-muted text-xs'}>
-          {allow ? 'Cho phép' : 'Chặn (Chuẩn)'}
+        <span className={allow ? 'text-status-error font-semibold text-xs' : 'text-text-muted text-xs'}>
+          {allow ? 'Cho phép (Lưu ý)' : 'Chặn nghiêm ngặt'}
         </span>
       ),
     },
@@ -295,7 +325,7 @@ export const WarehousesPage: React.FC = () => {
             size="small"
           />
           <span className={st === 'active' ? 'text-xs text-text-main' : 'text-xs text-status-error'}>
-            {st === 'active' ? 'Sử dụng' : 'Khóa'}
+            {st === 'active' ? 'Hoạt động' : 'Tạm khóa'}
           </span>
         </div>
       ),
@@ -313,25 +343,34 @@ export const WarehousesPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
       {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border-divider pb-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              Kho &amp; Vị trí lưu trữ
+              Kho & Vị trí lưu trữ
             </span>
             <span className="text-xs text-text-muted">Cấu trúc mặt bằng kho</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Kho &amp; Vị Trí Lưu Trữ
+            Kho & Vị Trí Lưu Trữ
           </h1>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-text-secondary mt-0.5">
             Quản lý sơ đồ vị trí kệ, giới hạn tải trọng kg chống sập kệ gạch, và quy tắc chặn trộn lô khác tone màu.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleResetMockData}
+            leftIcon={<ReloadOutlined />}
+          >
+            Dữ liệu mẫu
+          </Button>
+
           <div className="flex rounded-lg border border-border-divider p-0.5 bg-bg-neutral-pill gap-1">
             <Button
               variant={viewMode === 'table' ? 'primary' : 'ghost'}
@@ -361,62 +400,60 @@ export const WarehousesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI METRIC STRIP (5 Standard Cards) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+      {/* KPI METRIC STRIP (5 Standard Cards - 60-30-10) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng vị trí kệ lưu</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.totalLocations}</span>
+            <span className="text-2xl font-black text-brand font-mono">{stats.totalLocations}</span>
             <span className="text-xs text-text-muted">vị trí ({stats.activeLocations} dùng)</span>
           </div>
-          <span className="text-[11px] text-text-muted block mt-0.5">Sơ đồ mặt bằng kho tổng</span>
+          <span className="text-[11px] text-text-muted block mt-1">Sơ đồ mặt bằng kho tổng</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tỷ lệ lấp đầy bình quân</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.avgFill}%</span>
+            <span className="text-2xl font-black text-brand font-mono">{stats.avgFill}%</span>
             <span className="text-xs text-text-muted">dung tích kho</span>
           </div>
-          <span className="text-[11px] text-text-muted block mt-0.5">Hiệu suất sử dụng sàn</span>
+          <span className="text-[11px] text-text-muted block mt-1">Hiệu suất sử dụng sàn</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Tải trọng lưu thực tế</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.totalWeightTon}</span>
+            <span className="text-2xl font-black text-brand font-mono">{stats.totalWeightTon}</span>
             <span className="text-xs text-text-muted">tấn gạch</span>
           </div>
-          <span className="text-[11px] text-text-muted block mt-0.5">Kiểm soát an toàn sàn</span>
+          <span className="text-[11px] text-text-muted block mt-1">Kiểm soát an toàn sàn</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Vị trí trống sẵn sàng</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">
-              {locations.filter((l) => l.fillPercent === 0).length}
-            </span>
+            <span className="text-2xl font-black text-text-main font-mono">{stats.emptyCount}</span>
             <span className="text-xs text-text-muted">ô kệ</span>
           </div>
-          <span className="text-[11px] text-text-muted block mt-0.5">Sẵn sàng nhận hàng nhập</span>
+          <span className="text-[11px] text-text-muted block mt-1">Sẵn sàng nhận hàng nhập</span>
         </div>
 
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs col-span-2 sm:col-span-1">
+        <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs col-span-2 sm:col-span-1">
           <span className="text-[11px] font-semibold text-text-muted uppercase">Chặn trộn Tone / Lô</span>
-          <div className="mt-1 text-xs font-bold text-status-success">100% Tuân Thủ</div>
-          <span className="text-[11px] text-text-muted block mt-0.5">Không ghép khác Tone trên cùng kệ</span>
+          <div className="mt-1 text-sm font-bold text-brand">100% Tuân Thủ</div>
+          <span className="text-[11px] text-text-muted block mt-1">Không ghép khác Tone trên cùng kệ</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Cột trái: Cây Kho -> Khu Vực */}
         <div className="lg:col-span-3 space-y-3">
-          <Card className="border-border-divider">
+          <Card className="border-border-divider shadow-xs p-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-1.5">
               <FolderOpenOutlined /> Cây Thư Mục Kho Bãi
             </h2>
 
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1.5 text-xs">
               <Button
                 variant={selectedWarehouseId === 'all' ? 'primary' : 'ghost'}
                 size="sm"
@@ -436,33 +473,40 @@ export const WarehousesPage: React.FC = () => {
                       setSelectedWarehouseId(wh.id);
                       setSelectedZone('all');
                     }}
-                    className={`cursor-pointer px-3 py-1.5 rounded-md font-bold flex items-center justify-between ${
+                    className={`cursor-pointer px-3 py-1.5 rounded-md font-bold flex items-center justify-between transition-colors ${
                       selectedWarehouseId === wh.id && selectedZone === 'all'
                         ? 'bg-brand-light text-brand'
                         : 'text-text-main hover:bg-bg-neutral-pill'
                     }`}
                   >
                     <span>{wh.name}</span>
+                    <span className="text-[10px] font-mono text-text-muted">
+                      {locations.filter((l) => l.warehouseId === wh.id).length} ô
+                    </span>
                   </div>
 
                   {/* Zones */}
-                  <div className="pl-4 mt-1 space-y-1 border-l-2 border-border-divider/60 ml-3">
-                    {wh.zones.map((zone) => (
-                      <div
-                        key={zone}
-                        onClick={() => {
-                          setSelectedWarehouseId(wh.id);
-                          setSelectedZone(zone);
-                        }}
-                        className={`cursor-pointer px-2 py-1 rounded text-[11px] ${
-                          selectedWarehouseId === wh.id && selectedZone === zone
-                            ? 'bg-brand text-white font-bold'
-                            : 'text-text-secondary hover:text-brand'
-                        }`}
-                      >
-                        {zone}
-                      </div>
-                    ))}
+                  <div className="pl-4 mt-1 space-y-1 border-l-2 border-border-divider ml-3">
+                    {wh.zones.map((zone) => {
+                      const count = locations.filter((l) => l.warehouseId === wh.id && l.zone === zone).length;
+                      return (
+                        <div
+                          key={zone}
+                          onClick={() => {
+                            setSelectedWarehouseId(wh.id);
+                            setSelectedZone(zone);
+                          }}
+                          className={`cursor-pointer px-2.5 py-1 rounded text-[11px] flex justify-between items-center transition-colors ${
+                            selectedWarehouseId === wh.id && selectedZone === zone
+                              ? 'bg-brand text-white font-bold'
+                              : 'text-text-secondary hover:text-brand hover:bg-bg-neutral/40'
+                          }`}
+                        >
+                          <span className="truncate">{zone}</span>
+                          <span className="text-[10px] opacity-80 font-mono ml-1">{count}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -471,19 +515,23 @@ export const WarehousesPage: React.FC = () => {
         </div>
 
         {/* Cột phải: Bảng hoặc Sơ đồ Grid */}
-        <div className="lg:col-span-9 space-y-3">
+        <div className="lg:col-span-9 space-y-4">
           {/* SEARCH & FILTER TOOLBAR */}
-          <Card className="border-border-divider p-3.5">
+          <Card className="border-border-divider p-4 shadow-xs">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-text-muted">
-                  Hiển thị <strong className="text-brand">{filteredLocations.length}</strong> / {locations.length} vị trí
+                  Hiển thị <strong className="text-brand font-mono">{filteredLocations.length}</strong> / {locations.length} vị trí
                 </span>
-                {(searchQuery || activeAdvancedCount > 0) && (
+                {(searchQuery || activeAdvancedCount > 0 || selectedWarehouseId !== 'all' || selectedZone !== 'all') && (
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={handleResetAllFilters}
+                    onClick={() => {
+                      setSelectedWarehouseId('all');
+                      setSelectedZone('all');
+                      handleResetAllFilters();
+                    }}
                     className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
                   >
                     Xoá tất cả bộ lọc
@@ -491,7 +539,7 @@ export const WarehousesPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="w-full sm:w-[360px]">
+              <div className="w-full sm:w-[380px]">
                 <SearchFilterInput
                   placeholder="Tìm theo mã vị trí (K1-...), khu, kho..."
                   value={searchQuery}
@@ -504,16 +552,29 @@ export const WarehousesPage: React.FC = () => {
             </div>
 
             {/* Active Filter Tags */}
-            {activeAdvancedCount > 0 && (
-              <div className="mt-2.5 pt-2.5 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
+            {(activeAdvancedCount > 0 || selectedWarehouseId !== 'all') && (
+              <div className="mt-3 pt-3 border-t border-border-divider flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+                {selectedWarehouseId !== 'all' && (
+                  <Tag
+                    closable
+                    onClose={() => {
+                      setSelectedWarehouseId('all');
+                      setSelectedZone('all');
+                    }}
+                    className="rounded-full bg-brand-light border-border-brand/40 text-brand text-[11px] px-2.5 py-0.5"
+                  >
+                    Kho: {warehouses.find((w) => w.id === selectedWarehouseId)?.name}
+                    {selectedZone !== 'all' ? ` (${selectedZone})` : ''}
+                  </Tag>
+                )}
                 {typeFilter !== 'all' && (
                   <Tag
                     closable
                     onClose={() => setTypeFilter('all')}
-                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                    className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
                   >
-                    Loại: {typeFilter === 'pallet_rack' ? 'Kệ Selective (Pallet)' : typeFilter === 'floor_bulk' ? 'Sàn Bulk (Xếp sàn)' : 'Kệ tay vươn / Nhẹ'}
+                    Loại: {renderLocationTypeName(typeFilter)}
                   </Tag>
                 )}
                 {statusFilter !== 'all' && (
@@ -522,11 +583,11 @@ export const WarehousesPage: React.FC = () => {
                     onClose={() => setStatusFilter('all')}
                     className={`rounded-full text-[11px] px-2.5 py-0.5 font-semibold ${
                       statusFilter === 'active'
-                        ? 'bg-status-success/10 border-status-success/30 text-status-success'
+                        ? 'bg-brand-light border-border-brand/40 text-brand'
                         : 'bg-status-error/10 border-status-error/30 text-status-error'
                     }`}
                   >
-                    Trạng thái: {statusFilter === 'active' ? 'Sử dụng' : 'Khóa'}
+                    Trạng thái: {statusFilter === 'active' ? 'Đang sử dụng' : 'Khóa'}
                   </Tag>
                 )}
                 {fillFilter !== 'all' && (
@@ -535,7 +596,7 @@ export const WarehousesPage: React.FC = () => {
                     onClose={() => setFillFilter('all')}
                     className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
                   >
-                    Lấp đầy: {fillFilter === 'full' ? 'Gần đầy (≥85%)' : fillFilter === 'empty' ? 'Còn trống hoàn toàn' : 'Đang chứa một phần'}
+                    Lấp đầy: {fillFilter === 'full' ? 'Gần đầy (≥80%)' : fillFilter === 'empty' ? 'Còn trống hoàn toàn' : 'Đang chứa một phần'}
                   </Tag>
                 )}
                 <Button
@@ -549,59 +610,69 @@ export const WarehousesPage: React.FC = () => {
               </div>
             )}
           </Card>
+
           {viewMode === 'table' ? (
-            <Card className="border-border-divider p-0 overflow-hidden">
+            <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
               <Table<WarehouseLocation>
                 columns={columns}
                 dataSource={filteredLocations}
                 rowKey="id"
                 pagination={false}
+                locale={{
+                  emptyText: (
+                    <EmptyState
+                      description="Không tìm thấy vị trí kệ kho nào phù hợp với bộ lọc hiện tại"
+                    />
+                  ),
+                }}
               />
             </Card>
           ) : (
             /* SƠ ĐỒ Ô KỆ TRỰC QUAN (VISUAL RACK GRID) */
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
               {filteredLocations.map((loc) => {
-                const isOverload = loc.fillPercent > 80;
+                const isOverload = loc.fillPercent >= 80;
                 return (
                   <div
                     key={loc.id}
                     onClick={() => handleOpenEdit(loc)}
-                    className="cursor-pointer p-3.5 rounded-xl border border-border-divider bg-white hover:border-brand shadow-xs transition-all space-y-2"
+                    className="cursor-pointer p-4 rounded-xl border border-border-divider bg-white hover:border-brand shadow-xs transition-all space-y-2 hover:shadow-sm"
                   >
                     <div className="flex justify-between items-center">
-                      <span className="font-mono font-bold text-brand">{loc.code}</span>
+                      <span className="font-mono font-bold text-brand text-sm">{loc.code}</span>
                       <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                        className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                           loc.status === 'active'
                             ? 'bg-brand-light text-brand'
                             : 'bg-status-error/10 text-status-error'
                         }`}
                       >
-                        {loc.status === 'active' ? 'Hoạt động' : 'Khóa'}
+                        {loc.status === 'active' ? 'Hoạt động' : 'Tạm khóa'}
                       </span>
                     </div>
 
-                    <div className="text-[11px] text-text-muted">{loc.zone} &bull; {loc.warehouseName}</div>
+                    <div className="text-[11px] text-text-muted truncate">
+                      {loc.zone} <span>•</span> {loc.warehouseName}
+                    </div>
 
                     <div className="space-y-1 pt-1">
                       <div className="flex justify-between text-xs">
-                        <span className="font-semibold">{loc.currentBoxes} hộp</span>
-                        <span className={isOverload ? 'text-status-error font-bold' : 'text-brand font-bold'}>
+                        <span className="font-semibold text-text-main">{loc.currentBoxes} hộp</span>
+                        <span className={isOverload ? 'text-status-error font-bold font-mono' : 'text-brand font-bold font-mono'}>
                           {loc.fillPercent}%
                         </span>
                       </div>
                       <div className="w-full bg-border-divider h-2 rounded-full overflow-hidden">
                         <div
-                          style={{ width: `${loc.fillPercent}%` }}
+                          style={{ width: `${Math.min(loc.fillPercent, 100)}%` }}
                           className={`h-full ${isOverload ? 'bg-status-error' : 'bg-brand'}`}
                         />
                       </div>
                     </div>
 
-                    <div className="text-[10px] text-text-muted pt-1 border-t border-border-divider/50 flex justify-between">
+                    <div className="text-[10px] text-text-muted pt-1.5 border-t border-border-divider/50 flex justify-between">
                       <span>Tải tối đa:</span>
-                      <strong>{(loc.maxWeightKg / 1000).toFixed(1)} tấn</strong>
+                      <strong className="text-text-main">{(loc.maxWeightKg / 1000).toFixed(1)} tấn</strong>
                     </div>
                   </div>
                 );
@@ -615,8 +686,8 @@ export const WarehousesPage: React.FC = () => {
       <Dialog
         open={locationModalOpen}
         onClose={() => setLocationModalOpen(false)}
-        title={editingLocation ? 'Sửa vị trí lưu trữ' : 'Tạo mới vị trí lưu trữ'}
-        width={520}
+        title={editingLocation ? `Sửa vị trí lưu trữ [${editingLocation.code}]` : 'Tạo mới vị trí lưu trữ kệ kho'}
+        width={540}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
             <Button variant="outline" onClick={() => setLocationModalOpen(false)}>
@@ -628,13 +699,19 @@ export const WarehousesPage: React.FC = () => {
           </div>
         }
       >
-        <div className="space-y-3 py-2 text-xs">
+        <div className="space-y-3.5 py-2 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-text-main mb-1">Thuộc Kho:</label>
               <Select
                 value={locWarehouseId}
-                onChange={(v) => setLocWarehouseId(v as string)}
+                onChange={(v) => {
+                  setLocWarehouseId(v as string);
+                  const wh = warehouses.find((w) => w.id === v);
+                  if (wh?.zones[0]) {
+                    setLocZone(wh.zones[0]);
+                  }
+                }}
                 options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
                 className="w-full"
               />
@@ -653,6 +730,22 @@ export const WarehousesPage: React.FC = () => {
               value={locCode}
               onChange={(e) => setLocCode(e.target.value)}
               placeholder="VD: K1-A-01-05"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-text-main mb-1">Loại Vị Trí:</label>
+            <Select
+              value={locType}
+              onChange={(v) => setLocType(v as WarehouseLocation['type'])}
+              options={[
+                { value: 'pallet_rack', label: 'Kệ Selective tải nặng (Pallet tầng)' },
+                { value: 'floor', label: 'Sàn Bulk (Xếp bệt chống lún)' },
+                { value: 'yard', label: 'Bãi lưu kho ngoài trời' },
+                { value: 'quarantine', label: 'Khu vực cách ly kiểm định KCS' },
+                { value: 'defect', label: 'Khu vực gom hàng nứt vỡ / lỗi' },
+              ]}
+              className="w-full"
             />
           </div>
 
@@ -675,10 +768,10 @@ export const WarehousesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-3 bg-bg-neutral-pill rounded-lg border border-border-divider space-y-2">
-            <span className="font-semibold text-text-main block">Quy tắc quản lý chuyên biệt kho gạch:</span>
+          <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-2.5">
+            <span className="font-bold text-text-main block">Quy tắc quản lý chuyên biệt kho gạch:</span>
             <div className="flex items-center justify-between">
-              <span>Chặn trộn lẫn nhiều Tone màu trên cùng 1 kệ:</span>
+              <span className="text-text-secondary">Chặn trộn lẫn nhiều Tone màu trên cùng 1 kệ:</span>
               <Switch
                 checked={!allowMixLots}
                 onChange={(checked) => setAllowMixLots(!checked)}
@@ -686,7 +779,7 @@ export const WarehousesPage: React.FC = () => {
               />
             </div>
             <div className="flex items-center justify-between">
-              <span>Cho phép chứa nhiều SKU khác nhau nếu cùng kích thước:</span>
+              <span className="text-text-secondary">Cho phép chứa nhiều SKU khác nhau nếu cùng kích thước:</span>
               <Switch
                 checked={allowMixProducts}
                 onChange={(checked) => setAllowMixProducts(checked)}
@@ -709,19 +802,21 @@ export const WarehousesPage: React.FC = () => {
           setDraftFillFilter('all');
         }}
       >
-        <div className="space-y-4">
+        <div className="space-y-4 text-xs">
           <div>
             <label className="block text-xs font-semibold text-text-main mb-1.5">
               Loại Vị Trí Lưu Trữ:
             </label>
             <Select
               value={draftTypeFilter}
-              onChange={(val) => setDraftTypeFilter(val as 'all' | 'pallet_rack' | 'floor_bulk' | 'shelf')}
+              onChange={(val) => setDraftTypeFilter(val as LocationTypeFilter)}
               options={[
-                { value: 'all', label: 'Tất cả loại kệ / sàn' },
-                { value: 'pallet_rack', label: 'Kệ Selective tải nặng (Pallet)' },
-                { value: 'floor_bulk', label: 'Sàn Bulk (Xếp chồng bệt)' },
-                { value: 'shelf', label: 'Kệ tay vươn / Kệ nhẹ' },
+                { value: 'all', label: 'Tất cả loại vị trí' },
+                { value: 'pallet_rack', label: 'Kệ Selective tải nặng (Pallet tầng)' },
+                { value: 'floor', label: 'Sàn Bulk (Xếp bệt nền)' },
+                { value: 'yard', label: 'Bãi lưu ngoài trời' },
+                { value: 'quarantine', label: 'Khu cách ly kiểm định KCS' },
+                { value: 'defect', label: 'Khu hàng nứt vỡ / lỗi' },
               ]}
               className="w-full"
             />
@@ -736,8 +831,8 @@ export const WarehousesPage: React.FC = () => {
               onChange={(val) => setDraftStatusFilter(val as 'all' | 'active' | 'inactive')}
               options={[
                 { value: 'all', label: 'Tất cả trạng thái' },
-                { value: 'active', label: 'Đang khả dụng (Sử dụng)' },
-                { value: 'inactive', label: 'Đang bảo trì / Khóa' },
+                { value: 'active', label: 'Đang khả dụng (Hoạt động)' },
+                { value: 'inactive', label: 'Đang bảo trì / Tạm khóa' },
               ]}
               className="w-full"
             />
@@ -753,8 +848,8 @@ export const WarehousesPage: React.FC = () => {
               options={[
                 { value: 'all', label: 'Tất cả mức lấp đầy' },
                 { value: 'empty', label: 'Vị trí còn trống hoàn toàn (0%)' },
-                { value: 'available', label: 'Đang chứa một phần (1% - 84%)' },
-                { value: 'full', label: 'Vị trí gần đầy hoặc đầy (≥85%)' },
+                { value: 'available', label: 'Đang chứa một phần (1% - 79%)' },
+                { value: 'full', label: 'Vị trí gần đầy hoặc quá tải (≥80%)' },
               ]}
               className="w-full"
             />

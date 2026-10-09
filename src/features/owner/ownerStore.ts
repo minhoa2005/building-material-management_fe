@@ -1532,6 +1532,20 @@ const DEFAULT_WAREHOUSES: Warehouse[] = [
     address: 'KCN Thăng Long, Đông Anh, Hà Nội',
     zones: ['Khu A (Gạch ốp tường)', 'Khu B (Gạch ngoại thất)', 'Khu hàng lỗi'],
   },
+  {
+    id: 'wh-03',
+    code: 'KHO-LB',
+    name: 'Kho Long Biên',
+    address: 'Số 45 Cổ Linh, Long Biên, Hà Nội',
+    zones: ['Khu A (Gạch khổ lớn)', 'Khu B (Gạch vi tinh)', 'Bãi B2 (Lát sân)'],
+  },
+  {
+    id: 'wh-04',
+    code: 'KHO-HD',
+    name: 'Kho Hà Đông',
+    address: 'Cụm CN Yên Nghĩa, Hà Đông, Hà Nội',
+    zones: ['Khu K1 (Gạch lát sân vườn)', 'Khu K2 (Gạch granite)'],
+  },
 ];
 
 const DEFAULT_LOCATIONS: WarehouseLocation[] = [
@@ -1539,8 +1553,8 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     id: 'loc-01',
     code: 'K1-A-01-02',
     warehouseId: 'wh-01',
-    warehouseName: 'Kho Hà Nội',
-    zone: 'Khu K1',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu K1 (Gạch lát nền)',
     type: 'pallet_rack',
     capacityPallets: 8,
     maxWeightKg: 16000,
@@ -1554,14 +1568,31 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
   },
   {
     id: 'loc-02',
+    code: 'K1-B-02-01',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu K1 (Gạch lát nền)',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 2,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 480,
+    currentSqm: 921.6,
+    fillPercent: 60,
+    status: 'active',
+  },
+  {
+    id: 'loc-03',
     code: 'K2-B-02-01',
     warehouseId: 'wh-01',
-    warehouseName: 'Kho Hà Nội',
-    zone: 'Khu K2',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu K2 (Gạch bóng kiếng)',
     type: 'pallet_rack',
     capacityPallets: 10,
     maxWeightKg: 20000,
-    pickOrder: 2,
+    pickOrder: 3,
     allowMixProducts: true,
     allowMixLots: false,
     currentBoxes: 833,
@@ -1570,15 +1601,66 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     status: 'active',
   },
   {
-    id: 'loc-03',
+    id: 'loc-04',
+    code: 'K2-A-01-04',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu K2 (Gạch bóng kiếng)',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 4,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 560,
+    currentSqm: 806.4,
+    fillPercent: 70,
+    status: 'active',
+  },
+  {
+    id: 'loc-05',
+    code: 'BAI-NT-01',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Bãi lưu ngoài trời',
+    type: 'floor',
+    capacityPallets: 12,
+    maxWeightKg: 24000,
+    pickOrder: 5,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 450,
+    currentSqm: 648,
+    fillPercent: 45,
+    status: 'active',
+  },
+  {
+    id: 'loc-06',
+    code: 'CL-01-01',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu cách ly',
+    type: 'quarantine',
+    capacityPallets: 4,
+    maxWeightKg: 8000,
+    pickOrder: 6,
+    allowMixProducts: true,
+    allowMixLots: true,
+    currentBoxes: 0,
+    currentSqm: 0,
+    fillPercent: 0,
+    status: 'active',
+  },
+  {
+    id: 'loc-07',
     code: 'K1-C-01-01',
     warehouseId: 'wh-02',
     warehouseName: 'Kho Đông Anh',
-    zone: 'Khu A',
+    zone: 'Khu A (Gạch ốp tường)',
     type: 'pallet_rack',
     capacityPallets: 4,
     maxWeightKg: 8000,
-    pickOrder: 3,
+    pickOrder: 7,
     allowMixProducts: true,
     allowMixLots: false,
     currentBoxes: 55,
@@ -1587,7 +1669,24 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     status: 'active',
   },
   {
-    id: 'loc-04',
+    id: 'loc-08',
+    code: 'KHO-DA-B1',
+    warehouseId: 'wh-02',
+    warehouseName: 'Kho Đông Anh',
+    zone: 'Khu B (Gạch ngoại thất)',
+    type: 'floor',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 8,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 320,
+    currentSqm: 460.8,
+    fillPercent: 40,
+    status: 'active',
+  },
+  {
+    id: 'loc-09',
     code: 'KL-01-01',
     warehouseId: 'wh-02',
     warehouseName: 'Kho Đông Anh',
@@ -1601,6 +1700,57 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     currentBoxes: 20,
     currentSqm: 28.8,
     fillPercent: 50,
+    status: 'active',
+  },
+  {
+    id: 'loc-10',
+    code: 'KHO-LB-A-02',
+    warehouseId: 'wh-03',
+    warehouseName: 'Kho Long Biên',
+    zone: 'Khu A (Gạch khổ lớn)',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 9,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 400,
+    currentSqm: 576,
+    fillPercent: 50,
+    status: 'active',
+  },
+  {
+    id: 'loc-11',
+    code: 'BAI-B2-01',
+    warehouseId: 'wh-03',
+    warehouseName: 'Kho Long Biên',
+    zone: 'Bãi B2 (Lát sân)',
+    type: 'yard',
+    capacityPallets: 10,
+    maxWeightKg: 20000,
+    pickOrder: 10,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 0,
+    currentSqm: 0,
+    fillPercent: 0,
+    status: 'active',
+  },
+  {
+    id: 'loc-12',
+    code: 'KHO-HD-K1-01',
+    warehouseId: 'wh-04',
+    warehouseName: 'Kho Hà Đông',
+    zone: 'Khu K1 (Gạch lát sân vườn)',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 11,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 520,
+    currentSqm: 748.8,
+    fillPercent: 65,
     status: 'active',
   },
 ];
@@ -2587,10 +2737,28 @@ export const ownerStore = {
 
   // Warehouses & Locations
   getWarehouses(): Warehouse[] {
-    return loadFromStorage(STORAGE_KEYS.WAREHOUSES, DEFAULT_WAREHOUSES);
+    const stored = loadFromStorage<Warehouse[] | null>(STORAGE_KEYS.WAREHOUSES, null);
+    if (!stored || stored.length < DEFAULT_WAREHOUSES.length) {
+      saveToStorage(STORAGE_KEYS.WAREHOUSES, DEFAULT_WAREHOUSES);
+      return DEFAULT_WAREHOUSES;
+    }
+    return stored;
+  },
+  resetWarehouses(): Warehouse[] {
+    saveToStorage(STORAGE_KEYS.WAREHOUSES, DEFAULT_WAREHOUSES);
+    return DEFAULT_WAREHOUSES;
   },
   getLocations(): WarehouseLocation[] {
-    return loadFromStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
+    const stored = loadFromStorage<WarehouseLocation[] | null>(STORAGE_KEYS.LOCATIONS, null);
+    if (!stored || stored.length < DEFAULT_LOCATIONS.length) {
+      saveToStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
+      return DEFAULT_LOCATIONS;
+    }
+    return stored;
+  },
+  resetLocations(): WarehouseLocation[] {
+    saveToStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
+    return DEFAULT_LOCATIONS;
   },
   saveLocation(location: WarehouseLocation): void {
     const list = this.getLocations();

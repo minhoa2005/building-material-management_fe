@@ -168,12 +168,18 @@ describe('ownerStore', () => {
     }
   });
 
-  it('resets stock adjustments and stocktakes to default mock datasets', () => {
+  it('resets stock adjustments, stocktakes, warehouses, and locations to default mock datasets', () => {
     const resetAdj = ownerStore.resetAdjustments();
     expect(resetAdj.length).toBeGreaterThanOrEqual(6);
 
     const resetSt = ownerStore.resetStocktakes();
     expect(resetSt.length).toBeGreaterThanOrEqual(7);
+
+    const resetWh = ownerStore.resetWarehouses();
+    expect(resetWh.length).toBeGreaterThanOrEqual(4);
+
+    const resetLoc = ownerStore.resetLocations();
+    expect(resetLoc.length).toBeGreaterThanOrEqual(12);
   });
 });
 
