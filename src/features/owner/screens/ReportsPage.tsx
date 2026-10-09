@@ -409,7 +409,7 @@ export const ReportsPage: React.FC = () => {
               className={`rounded-full text-[10px] px-2 py-0.2 font-semibold ${
                 r.daysInStock >= 180
                   ? 'bg-status-error/10 border-status-error/30 text-status-error'
-                  : 'bg-amber-50 border-amber-300 text-amber-800'
+                  : 'bg-brand-light border-border-brand/30 text-brand'
               }`}
             >
               {r.daysInStock} ngày tồn

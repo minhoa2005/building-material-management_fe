@@ -1,6 +1,12 @@
 import React from 'react';
-import { AlertOutlined, InboxOutlined } from '@ant-design/icons';
-import { Button , Table, type ColumnsType } from '@shared/ui';
+import {
+  AlertOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  FileTextOutlined,
+  InboxOutlined,
+} from '@ant-design/icons';
+import { Button, Table, type ColumnsType } from '@shared/ui';
 import { formatCurrency } from '@shared/lib/format';
 import type { SalesOrderDelivery } from '../types';
 
@@ -36,7 +42,7 @@ export const SalesOrdersTable: React.FC<SalesOrdersTableProps> = ({
                     Phân bổ: <span className="font-semibold text-brand-dark">{ord.batchAllocated}</span>
                   </div>
                   {ord.isDifferentBatchWarning && (
-                    <span className="mt-1 inline-flex items-center gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
+                    <span className="mt-1 inline-flex items-center gap-1 rounded bg-status-error/10 px-1.5 py-0.5 text-[10px] font-bold text-status-error border border-status-error/20">
                       <AlertOutlined /> Xuất 2 lô khác màu
                     </span>
                   )}</div>),
@@ -92,19 +98,23 @@ export const SalesOrdersTable: React.FC<SalesOrdersTableProps> = ({
       key: 'column-6',
       title: <>Hóa Đơn MISA</>,
       align: 'center',
-      render: (_, ord) => (<div className="text-center">{ord.misaInvoiceStatus === 'exported' ? (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Đã Xuất HĐĐT
-                    </span>
-                  ) : ord.misaInvoiceStatus === 'draft' ? (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand-dark border border-brand/20">
-                      Bản Nháp
-                    </span>
-                  ) : (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-medium bg-bg-app text-text-muted border border-border-divider">
-                      Chưa Xuất
-                    </span>
-                  )}</div>),
+      render: (_, ord) => (
+        <div className="text-center">
+          {ord.misaInvoiceStatus === 'exported' ? (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+              <CheckCircleOutlined className="text-[10px]" /> Đã Xuất HĐĐT
+            </span>
+          ) : ord.misaInvoiceStatus === 'draft' ? (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand-dark border border-brand/20">
+              <FileTextOutlined className="text-[10px]" /> Bản Nháp
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium bg-bg-app text-text-muted border border-border-divider">
+              <CloseCircleOutlined className="text-[10px]" /> Chưa Xuất
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'column-7',

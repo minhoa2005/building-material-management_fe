@@ -7,6 +7,7 @@ import {
   ArrowUpOutlined,
   BankOutlined,
   CheckCircleOutlined,
+  CloseOutlined,
   CrownOutlined,
   DollarOutlined,
   ExclamationCircleOutlined,
@@ -17,9 +18,9 @@ import {
   SearchOutlined,
   TeamOutlined,
   TruckOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
-  Alert,
   Button,
   Card,
   Dialog,
@@ -793,25 +794,33 @@ export const OwnerDashboard: React.FC = () => {
       <Dialog
         open={isBatchModalOpen}
         onClose={() => setIsBatchModalOpen(false)}
-        title="Kiểm Soát Quy Tắc Xuất Khác Lô & Lệch Tone Màu"
+        title={
+          <span className="flex items-center gap-2">
+            <WarningOutlined className="text-status-error" />
+            Kiểm Soát Quy Tắc Xuất Khác Lô & Lệch Tone Màu
+          </span>
+        }
         width={600}
         footer={[
-          <Button key="cancel" variant="outline" onClick={() => setIsBatchModalOpen(false)}>
+          <Button key="cancel" variant="outline" onClick={() => setIsBatchModalOpen(false)} leftIcon={<CloseOutlined />}>
             Hủy Bỏ
           </Button>,
-          <Button key="approve" variant="primary" onClick={handleApproveBatch}>
+          <Button key="approve" variant="primary" onClick={handleApproveBatch} leftIcon={<CheckCircleOutlined />}>
             Chủ Cửa Hàng Phê Duyệt Xuất
           </Button>,
         ]}
       >
         {selectedBatchOrder && (
           <div className="space-y-4 text-xs text-text-secondary py-2">
-            <Alert
-              title="Cảnh báo kỹ thuật gạch ốp lát"
-              description="Xuất gạch từ nhiều lô khác nhau có thể dẫn đến chênh lệch 1-2 sắc độ (shade) hoặc kích thước vi sai (calibre). Cần xác nhận của khách hàng trước khi bốc xe."
-              type="warning"
-              showIcon
-            />
+            <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+              <div className="font-bold text-status-error flex items-center gap-1.5">
+                <WarningOutlined />
+                Cảnh báo kỹ thuật gạch ốp lát
+              </div>
+              <p className="text-text-secondary leading-relaxed text-[11px]">
+                Xuất gạch từ nhiều lô khác nhau có thể dẫn đến chênh lệch 1-2 sắc độ (shade) hoặc kích thước vi sai (calibre). Cần xác nhận của khách hàng trước khi bốc xe.
+              </p>
+            </div>
 
             <div className="rounded-lg border border-border-divider bg-bg-app p-3 space-y-2">
               <div className="flex justify-between">
@@ -911,7 +920,7 @@ export const OwnerDashboard: React.FC = () => {
               {selectedProduct.qualityGrade && (
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted">Phẩm Cấp Kiểm Đếm:</span>
-                  <span className="rounded px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="rounded px-2 py-0.5 text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
                     {selectedProduct.qualityGrade}
                   </span>
                 </div>

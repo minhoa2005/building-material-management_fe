@@ -17,7 +17,6 @@ import {
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -953,12 +952,15 @@ export const StocktakesPage: React.FC = () => {
           <div className="space-y-4">
             {/* Banner status */}
             {drawerAudit.discrepancyLinesCount !== undefined && drawerAudit.discrepancyLinesCount > 0 && (
-              <Alert
-                type="warning"
-                message={`Phát hiện ${drawerAudit.discrepancyLinesCount} dòng gạch có chênh lệch giữa sổ sách và thực tế đếm`}
-                description={`Tổng giá trị chênh lệch: ${formatVND(drawerAudit.totalDiffValue || 0)}. Store Owner có thể xem đối soát chi tiết từng dòng bên dưới để phê duyệt phương án hạch toán hao hụt.`}
-                showIcon
-              />
+              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-status-error flex items-center gap-1.5">
+                  <WarningOutlined />
+                  Phát hiện {drawerAudit.discrepancyLinesCount} dòng gạch có chênh lệch giữa sổ sách và thực tế đếm
+                </div>
+                <p className="text-text-secondary leading-relaxed text-[11px]">
+                  Tổng giá trị chênh lệch: <strong className="font-mono text-status-error">{formatVND(drawerAudit.totalDiffValue || 0)}</strong>. Store Owner có thể xem đối soát chi tiết từng dòng bên dưới để phê duyệt phương án hạch toán hao hụt.
+                </p>
+              </div>
             )}
 
             {/* Subtabs */}
@@ -966,10 +968,38 @@ export const StocktakesPage: React.FC = () => {
               activeKey={drawerTab}
               onChange={setDrawerTab}
               items={[
-                { key: 'items_reconciliation', label: '1. Bảng Đối Chiếu Gạch' },
-                { key: 'settings_scope', label: '2. Thiết Lập & Nhân Sự' },
-                { key: 'discrepancy_analysis', label: '3. Phân Tích Chênh Lệch' },
-                { key: 'progress_log', label: '4. Tiến Độ Kiểm Đếm' },
+                {
+                  key: 'items_reconciliation',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AuditOutlined /> 1. Bảng Đối Chiếu Gạch
+                    </span>
+                  ),
+                },
+                {
+                  key: 'settings_scope',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <SafetyCertificateOutlined /> 2. Thiết Lập & Nhân Sự
+                    </span>
+                  ),
+                },
+                {
+                  key: 'discrepancy_analysis',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <WarningOutlined /> 3. Phân Tích Chênh Lệch
+                    </span>
+                  ),
+                },
+                {
+                  key: 'progress_log',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <ClockCircleOutlined /> 4. Tiến Độ Kiểm Đếm
+                    </span>
+                  ),
+                },
               ]}
             />
 

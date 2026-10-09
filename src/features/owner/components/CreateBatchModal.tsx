@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import {
   AppstoreAddOutlined,
+  AuditOutlined,
   CheckCircleOutlined,
+  CloseOutlined,
   DropboxOutlined,
   NumberOutlined,
   ShopOutlined,
 } from '@ant-design/icons';
 import {
-  Alert,
   Button,
   Dialog,
   Input,
@@ -258,7 +259,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
       icon={<DropboxOutlined />}
       width={780}
       footer={[
-        <Button key="cancel" variant="outline" onClick={onClose}>
+        <Button key="cancel" variant="outline" onClick={onClose} leftIcon={<CloseOutlined />}>
           Hủy Bỏ
         </Button>,
         <Button
@@ -273,13 +274,15 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
     >
       <div className="space-y-4 py-2 text-xs">
         {/* Info Notification */}
-        <Alert
-          type="info"
-          showIcon
-          message="Quy tắc kiểm soát Số Lô & Mã Màu (Tone Shade) của ngành gạch ốp lát"
-          description="Mỗi mẻ nung gạch tại nhà máy luôn có sự sai lệch nhẹ về sắc độ (A1, A2, W1...) và kích thước vi sai (Calibre). Việc nhập kho chuẩn theo số lô giúp ngăn chặn tuyệt đối tình trạng xuất giao lẫn lộn lô gây lệch màu sàn nhà khách."
-          className="border-brand/30 bg-brand-light/30"
-        />
+        <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
+          <div className="font-bold text-brand flex items-center gap-1.5">
+            <AuditOutlined />
+            Quy tắc kiểm soát Số Lô & Mã Màu (Tone Shade) của ngành gạch ốp lát
+          </div>
+          <p className="text-text-secondary leading-relaxed text-[11px]">
+            Mỗi mẻ nung gạch tại nhà máy luôn có sự sai lệch nhẹ về sắc độ (A1, A2, W1...) và kích thước vi sai (Calibre). Việc nhập kho chuẩn theo số lô giúp ngăn chặn tuyệt đối tình trạng xuất giao lẫn lộn lô gây lệch màu sàn nhà khách.
+          </p>
+        </div>
 
         {/* Mode Selector */}
         <div className="rounded-lg border border-border-divider bg-bg-app p-3">
@@ -336,7 +339,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               </span>
               Thông Tin Mẫu Gạch &amp; Quy Cách Đóng Gói
             </span>
-            <Tag color="blue">{brand}</Tag>
+            <Tag className="bg-brand-light text-brand border-border-brand/30 font-medium">{brand}</Tag>
           </div>
 
           {mode === 'existing_product' ? (
@@ -551,7 +554,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 <label className="font-semibold text-text-main">
                   Nhập Theo Số Thùng (Hộp)
                 </label>
-                <Tag color="cyan">{currentPreset.pcsPerBox} viên/thùng</Tag>
+                <Tag className="bg-brand-light text-brand border-border-brand/30 font-mono text-[11px]">{currentPreset.pcsPerBox} viên/thùng</Tag>
               </div>
               <Input
                 type="number"
@@ -570,7 +573,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 <label className="font-semibold text-text-main">
                   Hoặc Nhập Theo Diện Tích (m²)
                 </label>
-                <Tag color="green">Đơn vị quản lý bán</Tag>
+                <Tag className="bg-brand-light text-brand border-border-brand/30 font-medium text-[11px]">Đơn vị quản lý bán</Tag>
               </div>
               <Input
                 type="number"
@@ -696,7 +699,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
 
           <div>
             <span className="text-text-muted">Biên lợi nhuận dự kiến:</span>
-            <div className="font-extrabold text-green-700 text-sm">
+            <div className="font-extrabold text-brand font-mono text-sm">
               +{estimatedGrossProfitMargin}%
             </div>
           </div>

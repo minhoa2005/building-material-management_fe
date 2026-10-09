@@ -1,23 +1,39 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AccountBookOutlined,
+  AppstoreOutlined,
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
   AuditOutlined,
   BarChartOutlined,
   CameraOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  CloseOutlined,
   DownOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
   FileDoneOutlined,
   FilePdfOutlined,
+  FileTextOutlined,
+  FilterOutlined,
+  InfoCircleOutlined,
+  MinusCircleOutlined,
+  PieChartOutlined,
+  PlusCircleOutlined,
   PlusOutlined,
   PrinterOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
+  ShopOutlined,
   SwapOutlined,
   SyncOutlined,
+  ThunderboltOutlined,
+  TruckOutlined,
   UpOutlined,
+  UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -122,7 +138,7 @@ export const AdjustmentsListPage: React.FC = () => {
   const [createWarehouse, setCreateWarehouse] = useState(warehouses[0]?.name || 'Kho Hà Nội (Kho Tổng)');
   const [createZone, setCreateZone] = useState('Khu K1 (Gạch lát nền)');
   const [createSourceType, setCreateSourceType] = useState<StockAdjustment['sourceDocType']>('defect_note');
-  const [createSourceDoc, setCreateSourceDoc] = useState(`BBHL-2026-${Date.now().toString().slice(-4)}`);
+  const [createSourceDoc, setCreateSourceDoc] = useState('BBHL-2026-8801');
   const [createCreatedBy, setCreateCreatedBy] = useState('Nguyễn Văn Hùng (Thủ kho Hà Nội)');
   const [createDepartment, setCreateDepartment] = useState('Ban Quản trị Kho Tổng');
   const [createReasonCat, setCreateReasonCat] = useState<NonNullable<StockAdjustment['reasonCategory']>>('forklift_breakage');
@@ -481,74 +497,74 @@ export const AdjustmentsListPage: React.FC = () => {
     }
   };
 
-  // Helper reason category badge
+  // Helper reason category badge with Ant Design icons
   const renderReasonBadge = (category?: StockAdjustment['reasonCategory']) => {
     switch (category) {
       case 'forklift_breakage':
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
-            Vỡ do xe nâng
+            <WarningOutlined className="text-[10px]" /> Vỡ do xe nâng
           </span>
         );
       case 'moisture_damage':
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
-            Ẩm ướt rạn men
+            <WarningOutlined className="text-[10px]" /> Ẩm ướt rạn men
           </span>
         );
       case 'transit_loss':
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
-            Sự cố xe tải
+            <TruckOutlined className="text-[10px]" /> Sự cố xe tải
           </span>
         );
       case 'count_error':
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
-            Sai sót kiểm đếm
+            <AuditOutlined className="text-[10px]" /> Sai số kiểm đếm
           </span>
         );
       case 'normal_tolerance':
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-secondary border border-border-divider">
-            Định mức ≤ 1.5%
+            <CheckCircleOutlined className="text-[10px]" /> Định mức ≤ 1.5%
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-text-muted bg-bg-neutral">
-            Chưa phân loại
+            <InfoCircleOutlined className="text-[10px]" /> Chưa phân loại
           </span>
         );
     }
   };
 
-  // Helper severity badge
+  // Helper severity badge with Ant Design icons
   const renderSeverityBadge = (val: number, sev?: StockAdjustment['severity']) => {
     if (val > 0) {
       return (
-        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
-          Thừa tồn (+)
+        <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+          <PlusCircleOutlined className="text-[10px]" /> Thừa tồn (+)
         </span>
       );
     }
     if (sev === 'critical' || Math.abs(val) >= 2000000) {
       return (
-        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold bg-status-error/10 text-status-error border border-status-error/20">
-          Thất thoát cao
+        <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-status-error/10 text-status-error border border-status-error/20">
+          <ExclamationCircleOutlined className="text-[10px]" /> Thất thoát cao
         </span>
       );
     }
     if (sev === 'medium' || Math.abs(val) >= 500000) {
       return (
-        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
-          Trung bình
+        <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
+          <InfoCircleOutlined className="text-[10px]" /> Mức trung bình
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] text-text-muted bg-bg-neutral">
-        Mức nhẹ
+      <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-text-muted bg-bg-neutral">
+        <CheckCircleOutlined className="text-[10px]" /> Mức nhẹ
       </span>
     );
   };
@@ -596,8 +612,9 @@ export const AdjustmentsListPage: React.FC = () => {
           </div>
           <div>{renderSourceDocBadge(r.sourceDocType)}</div>
           {r.createdBy && (
-            <div className="text-[10px] text-text-muted truncate max-w-[190px]" title={r.createdBy}>
-              Lập bởi: <strong className="text-text-secondary">{r.createdBy}</strong>
+            <div className="text-[10px] text-text-muted truncate max-w-[190px] flex items-center gap-1" title={r.createdBy}>
+              <UserOutlined className="text-[10px] text-text-muted shrink-0" />
+              <span>Lập bởi: <strong className="text-text-secondary">{r.createdBy}</strong></span>
             </div>
           )}
         </div>
@@ -609,7 +626,10 @@ export const AdjustmentsListPage: React.FC = () => {
       width: 175,
       render: (_, r) => (
         <div className="space-y-1">
-          <span className="font-semibold text-text-main text-xs block">{r.warehouseName}</span>
+          <span className="font-semibold text-text-main text-xs flex items-center gap-1">
+            <ShopOutlined className="text-brand text-xs shrink-0" />
+            {r.warehouseName}
+          </span>
           {r.warehouseZone ? (
             <span className="inline-block text-[11px] text-text-secondary bg-bg-neutral/70 px-1.5 py-0.5 rounded border border-border-divider/50">
               {r.warehouseZone}
@@ -685,8 +705,8 @@ export const AdjustmentsListPage: React.FC = () => {
                 {r.items.length} mã gạch điều chỉnh
               </span>
               {remainingCount > 0 && (
-                <span className="text-[10px] text-text-muted bg-bg-neutral px-1 py-0.5 rounded">
-                  Bấm [+] xem tất cả
+                <span className="text-[10px] text-brand font-medium flex items-center gap-1 bg-brand-light/40 px-1.5 py-0.5 rounded">
+                  <PlusCircleOutlined className="text-[10px]" /> Bấm xem tất cả
                 </span>
               )}
             </div>
@@ -773,7 +793,7 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 195,
+      width: 205,
       fixed: 'right',
       render: (_, r) => (
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -792,6 +812,7 @@ export const AdjustmentsListPage: React.FC = () => {
               size="sm"
               onClick={() => handleOpenQuickApprove(r)}
               className="text-xs border-brand text-brand hover:bg-brand-light"
+              leftIcon={<ThunderboltOutlined />}
             >
               Duyệt nhanh
             </Button>
@@ -811,6 +832,7 @@ export const AdjustmentsListPage: React.FC = () => {
             onClick={() => navigate(`/adjustments/${r.id}`)}
             className="text-xs text-text-muted hover:text-brand !px-1.5"
             title="Mở toàn trang chi tiết"
+            rightIcon={<ArrowRightOutlined className="text-[10px]" />}
           >
             Chi tiết
           </Button>
@@ -1143,7 +1165,8 @@ export const AdjustmentsListPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-bg-neutral/40 p-4 rounded-xl border border-border-divider">
             {/* Analytics 1: Nguyên nhân */}
             <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
-              <span className="text-xs font-bold text-text-main uppercase block">
+              <span className="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+                <PieChartOutlined className="text-brand text-xs" />
                 Cơ Cấu Nguyên Nhân Hao Hụt
               </span>
               <div className="space-y-1.5 text-[11px]">
@@ -1168,7 +1191,8 @@ export const AdjustmentsListPage: React.FC = () => {
 
             {/* Analytics 2: Phân bổ theo kho */}
             <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
-              <span className="text-xs font-bold text-text-main uppercase block">
+              <span className="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+                <ShopOutlined className="text-brand text-xs" />
                 Phân Bổ Hao Hụt Theo Kho
               </span>
               <div className="space-y-1.5 text-[11px]">
@@ -1189,7 +1213,8 @@ export const AdjustmentsListPage: React.FC = () => {
 
             {/* Analytics 3: Top SKU rủi ro */}
             <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
-              <span className="text-xs font-bold text-text-main uppercase block">
+              <span className="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+                <AppstoreOutlined className="text-brand text-xs" />
                 Mặt Hàng Lệch Nhiều Nhất
               </span>
               <div className="space-y-1.5 text-[11px]">
@@ -1212,7 +1237,8 @@ export const AdjustmentsListPage: React.FC = () => {
 
             {/* Analytics 4: Thẩm định định mức */}
             <div className="p-3 bg-white rounded-lg border border-border-divider space-y-1.5 text-xs">
-              <span className="text-xs font-bold text-text-main uppercase block">
+              <span className="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+                <SafetyCertificateOutlined className="text-brand text-xs" />
                 Đánh Giá An Toàn Tồn Kho
               </span>
               <p className="text-[11px] text-text-secondary leading-relaxed">
@@ -1240,6 +1266,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 size="sm"
                 onClick={clearAllFilters}
                 className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+                leftIcon={<CloseCircleOutlined />}
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -1322,6 +1349,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 key: 'pending',
                 label: (
                   <span className="flex items-center gap-1.5 font-semibold">
+                    <ClockCircleOutlined />
                     Chờ duyệt
                     <span className="rounded-full bg-brand-light px-2 py-0.5 text-[11px] font-bold text-brand">
                       {stats.pendingCount}
@@ -1329,11 +1357,20 @@ export const AdjustmentsListPage: React.FC = () => {
                   </span>
                 ),
               },
-              { key: 'applied', label: `Đã áp dụng (${stats.appliedCount})` },
+              {
+                key: 'applied',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <CheckCircleOutlined />
+                    Đã áp dụng ({stats.appliedCount})
+                  </span>
+                ),
+              },
               {
                 key: 'loss_only',
                 label: (
                   <span className="flex items-center gap-1.5 font-semibold">
+                    <WarningOutlined />
                     Hao hụt & Vỡ nứt
                     {stats.lossCount > 0 && (
                       <span className="rounded-full bg-status-error/10 px-2 py-0.5 text-[11px] font-bold text-status-error">
@@ -1343,10 +1380,42 @@ export const AdjustmentsListPage: React.FC = () => {
                   </span>
                 ),
               },
-              { key: 'stocktake_source', label: `Từ kiểm kê (${stats.stocktakeSourceCount})` },
-              { key: 'transfer_source', label: `Từ chuyển kho (${stats.transferSourceCount})` },
-              { key: 'rejected', label: `Từ chối (${stats.rejectedCount})` },
-              { key: 'all', label: `Tất cả (${adjustments.length})` },
+              {
+                key: 'stocktake_source',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <AuditOutlined />
+                    Từ kiểm kê ({stats.stocktakeSourceCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'transfer_source',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <SwapOutlined />
+                    Từ chuyển kho ({stats.transferSourceCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'rejected',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <CloseCircleOutlined />
+                    Từ chối ({stats.rejectedCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'all',
+                label: (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <AppstoreOutlined />
+                    Tất cả ({adjustments.length})
+                  </span>
+                ),
+              },
             ]}
           />
         </div>
@@ -1366,20 +1435,34 @@ export const AdjustmentsListPage: React.FC = () => {
             }),
           }}
           expandable={{
+            expandIcon: ({ expanded, onExpand, record }) =>
+              expanded ? (
+                <MinusCircleOutlined
+                  className="text-brand text-sm cursor-pointer hover:opacity-75 transition-all p-0.5"
+                  onClick={(e) => onExpand(record, e)}
+                  title="Thu gọn dòng chi tiết"
+                />
+              ) : (
+                <PlusCircleOutlined
+                  className="text-text-muted hover:text-brand text-sm cursor-pointer hover:opacity-75 transition-all p-0.5"
+                  onClick={(e) => onExpand(record, e)}
+                  title="Xem chi tiết các dòng gạch"
+                />
+              ),
             expandedRowRender: (record: StockAdjustment) => (
               <div className="bg-bg-neutral/30 p-4 rounded-xl border border-border-divider space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border-divider/60">
                   <div className="flex items-center gap-3 flex-wrap text-xs">
-                    <span className="font-bold text-brand font-mono">
-                      Phiếu: {record.code}
+                    <span className="font-bold text-brand font-mono flex items-center gap-1">
+                      <FileTextOutlined className="text-xs" /> Phiếu: {record.code}
                     </span>
                     <span className="text-text-muted">•</span>
-                    <span>
-                      Kho: <strong>{record.warehouseName}</strong> ({record.warehouseZone || 'Toàn kho'})
+                    <span className="flex items-center gap-1">
+                      <ShopOutlined className="text-text-muted text-xs" /> Kho: <strong>{record.warehouseName}</strong> ({record.warehouseZone || 'Toàn kho'})
                     </span>
                     <span className="text-text-muted">•</span>
-                    <span>
-                      Người lập: <strong>{record.createdBy || 'Thủ kho'}</strong> {record.department && `(${record.department})`}
+                    <span className="flex items-center gap-1">
+                      <UserOutlined className="text-text-muted text-xs" /> Người lập: <strong>{record.createdBy || 'Thủ kho'}</strong> {record.department && `(${record.department})`}
                     </span>
                   </div>
 
@@ -1408,15 +1491,18 @@ export const AdjustmentsListPage: React.FC = () => {
                 </div>
 
                 {record.notes && (
-                  <div className="text-xs bg-white p-2.5 rounded-lg border border-border-divider text-text-secondary">
-                    <strong>Ghi chú sự cố / kiểm kê:</strong> {record.notes}
+                  <div className="text-xs bg-white p-2.5 rounded-lg border border-border-divider text-text-secondary flex items-start gap-1.5">
+                    <InfoCircleOutlined className="text-brand text-xs mt-0.5 shrink-0" />
+                    <div>
+                      <strong>Ghi chú sự cố / kiểm kê:</strong> {record.notes}
+                    </div>
                   </div>
                 )}
 
                 {/* Nested items table */}
                 <div className="space-y-1">
-                  <div className="text-[11px] font-bold text-text-main uppercase tracking-wider">
-                    Chi tiết các dòng gạch điều chỉnh ({record.items?.length || 0} mã hàng):
+                  <div className="text-[11px] font-bold text-text-main uppercase tracking-wider flex items-center gap-1.5">
+                    <AppstoreOutlined className="text-brand text-xs" /> Chi tiết các dòng gạch điều chỉnh ({record.items?.length || 0} mã hàng):
                   </div>
                   <Table<AdjustmentItem>
                     columns={drawerItemColumns}
@@ -1429,18 +1515,20 @@ export const AdjustmentsListPage: React.FC = () => {
 
                 {/* Accounting Preview Strip */}
                 <div className="p-3 bg-white rounded-lg border border-border-divider/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div>
+                  <div className="flex items-center gap-1.5">
+                    <AccountBookOutlined className="text-brand text-xs" />
                     <span className="text-text-muted">Định khoản kế toán:</span>{' '}
                     <strong className="text-brand">
                       {record.accountingAccount || 'Dự kiến TK 632 - Giá vốn hàng hao hụt'}
                     </strong>
                   </div>
-                  <div className="font-mono text-xs">
-                    Tác động ròng:{' '}
+                  <div className="font-mono text-xs flex items-center gap-1">
+                    <SwapOutlined className="text-text-muted text-xs" />
+                    <span>Tác động ròng:</span>{' '}
                     <strong className={record.totalImpactValue < 0 ? 'text-status-error' : 'text-brand'}>
                       {formatVND(record.totalImpactValue)}
                     </strong>{' '}
-                    ({record.totalImpactSqm} m²)
+                    <span>({record.totalImpactSqm} m²)</span>
                   </div>
                 </div>
               </div>
@@ -1461,7 +1549,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 }
                 action={
                   hasActiveFilters ? (
-                    <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                    <Button variant="outline" size="sm" onClick={clearAllFilters} leftIcon={<ReloadOutlined />}>
                       Xoá tất cả bộ lọc
                     </Button>
                   ) : undefined
@@ -1478,7 +1566,12 @@ export const AdjustmentsListPage: React.FC = () => {
         onClose={() => setAdvancedSearchOpen(false)}
         onApply={handleApplyAdvancedSearch}
         onReset={clearAdvancedFilters}
-        title="Tìm kiếm nâng cao Điều chỉnh kho"
+        title={
+          <span className="flex items-center gap-2">
+            <FilterOutlined className="text-brand" />
+            Tìm kiếm nâng cao Điều chỉnh kho
+          </span>
+        }
         width={420}
       >
         <div className="flex flex-col gap-4 text-xs">
@@ -1576,6 +1669,7 @@ export const AdjustmentsListPage: React.FC = () => {
         title={
           drawerAdjustment ? (
             <div className="flex items-center gap-2">
+              <FileTextOutlined className="text-brand text-base" />
               <span className="font-mono text-base font-black text-brand">
                 {drawerAdjustment.code}
               </span>
@@ -1620,7 +1714,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 >
                   In biên bản
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
+                <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)} leftIcon={<CloseOutlined />}>
                   Đóng
                 </Button>
                 <Button
@@ -1646,7 +1740,7 @@ export const AdjustmentsListPage: React.FC = () => {
                   In biên bản
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
+              <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)} leftIcon={<CloseOutlined />}>
                 Đóng
               </Button>
             </div>
@@ -1697,11 +1791,46 @@ export const AdjustmentsListPage: React.FC = () => {
               activeKey={drawerTab}
               onChange={(k) => setDrawerTab(k)}
               items={[
-                { key: 'items', label: `Dòng gạch (${drawerAdjustment.items?.length || 0})` },
-                { key: 'evidence', label: `Ảnh hiện trường (${drawerAdjustment.evidencePhotos?.length || 0})` },
-                { key: 'accounting', label: 'Định khoản kế toán' },
-                { key: 'source', label: 'Chứng từ nguồn' },
-                { key: 'audit', label: 'Nhật ký phê duyệt' },
+                {
+                  key: 'items',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AppstoreOutlined /> Dòng gạch ({drawerAdjustment.items?.length || 0})
+                    </span>
+                  ),
+                },
+                {
+                  key: 'evidence',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <CameraOutlined /> Ảnh hiện trường ({drawerAdjustment.evidencePhotos?.length || 0})
+                    </span>
+                  ),
+                },
+                {
+                  key: 'accounting',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AccountBookOutlined /> Định khoản kế toán
+                    </span>
+                  ),
+                },
+                {
+                  key: 'source',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <FileTextOutlined /> Chứng từ nguồn
+                    </span>
+                  ),
+                },
+                {
+                  key: 'audit',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AuditOutlined /> Nhật ký phê duyệt
+                    </span>
+                  ),
+                },
               ]}
             />
 
@@ -1943,14 +2072,19 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={quickApproveModalOpen}
         onClose={() => setQuickApproveModalOpen(false)}
-        title="Duyệt nhanh phiếu điều chỉnh tồn kho"
+        title={
+          <span className="flex items-center gap-2">
+            <ThunderboltOutlined className="text-brand" />
+            Duyệt nhanh phiếu điều chỉnh tồn kho
+          </span>
+        }
         width={480}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" size="sm" onClick={() => setQuickApproveModalOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setQuickApproveModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="primary" size="sm" onClick={handleConfirmQuickApprove}>
+            <Button variant="primary" size="sm" onClick={handleConfirmQuickApprove} leftIcon={<CheckCircleOutlined />}>
               Xác nhận duyệt
             </Button>
           </div>
@@ -1997,14 +2131,19 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ chối yêu cầu điều chỉnh tồn kho"
+        title={
+          <span className="flex items-center gap-2">
+            <CloseCircleOutlined className="text-status-error" />
+            Từ chối yêu cầu điều chỉnh tồn kho
+          </span>
+        }
         width={480}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" size="sm" onClick={() => setRejectModalOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setRejectModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="danger" size="sm" onClick={handleConfirmReject}>
+            <Button variant="danger" size="sm" onClick={handleConfirmReject} leftIcon={<CloseCircleOutlined />}>
               Xác nhận từ chối
             </Button>
           </div>
@@ -2035,14 +2174,19 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={batchModalOpen}
         onClose={() => setBatchModalOpen(false)}
-        title={`Duyệt đồng loạt ${selectedRowKeys.length} phiếu điều chỉnh`}
+        title={
+          <span className="flex items-center gap-2">
+            <AuditOutlined className="text-brand" />
+            Duyệt đồng loạt {selectedRowKeys.length} phiếu điều chỉnh
+          </span>
+        }
         width={500}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" size="sm" onClick={() => setBatchModalOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setBatchModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="primary" size="sm" onClick={handleBatchApprove}>
+            <Button variant="primary" size="sm" onClick={handleBatchApprove} leftIcon={<CheckCircleOutlined />}>
               Xác nhận duyệt đồng loạt
             </Button>
           </div>
@@ -2091,14 +2235,19 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Lập phiếu điều chỉnh tồn kho mới (Manual Adjustment)"
+        title={
+          <span className="flex items-center gap-2">
+            <PlusCircleOutlined className="text-brand" />
+            Lập phiếu điều chỉnh tồn kho mới (Manual Adjustment)
+          </span>
+        }
         width={680}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="primary" size="sm" onClick={handleCreateAdjustmentSubmit}>
+            <Button variant="primary" size="sm" onClick={handleCreateAdjustmentSubmit} leftIcon={<PlusCircleOutlined />}>
               Lập phiếu & Gửi phê duyệt
             </Button>
           </div>
@@ -2293,7 +2442,12 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={printModalOpen}
         onClose={() => setPrintModalOpen(false)}
-        title="Mẫu in Biên Bản Điều Chỉnh Tồn Kho & Xử Lý Hao Hụt"
+        title={
+          <span className="flex items-center gap-2">
+            <PrinterOutlined className="text-brand" />
+            Mẫu in Biên Bản Điều Chỉnh Tồn Kho & Xử Lý Hao Hụt
+          </span>
+        }
         width={780}
         footer={
           <div className="flex justify-between items-center pt-2 border-t border-border-divider">
@@ -2301,7 +2455,7 @@ export const AdjustmentsListPage: React.FC = () => {
               Định dạng chuẩn A4 - In trực tiếp hoặc xuất PDF
             </span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPrintModalOpen(false)}>
+              <Button variant="outline" size="sm" onClick={() => setPrintModalOpen(false)} leftIcon={<CloseOutlined />}>
                 Đóng
               </Button>
               <Button
@@ -2510,7 +2664,12 @@ export const AdjustmentsListPage: React.FC = () => {
       <Dialog
         open={photoModalOpen}
         onClose={() => setPhotoModalOpen(false)}
-        title={`Ảnh chụp hiện trường biên bản - Phiếu ${photoSlipCode}`}
+        title={
+          <span className="flex items-center gap-2">
+            <CameraOutlined className="text-brand" />
+            Ảnh chụp hiện trường biên bản - Phiếu {photoSlipCode}
+          </span>
+        }
         width={560}
         footer={
           <div className="flex justify-between items-center pt-2 border-t border-border-divider">
@@ -2525,6 +2684,7 @@ export const AdjustmentsListPage: React.FC = () => {
                     size="sm"
                     disabled={photoIndex === 0}
                     onClick={() => setPhotoIndex(photoIndex - 1)}
+                    leftIcon={<ArrowLeftOutlined />}
                   >
                     Ảnh trước
                   </Button>
@@ -2533,12 +2693,13 @@ export const AdjustmentsListPage: React.FC = () => {
                     size="sm"
                     disabled={photoIndex === photoList.length - 1}
                     onClick={() => setPhotoIndex(photoIndex + 1)}
+                    rightIcon={<ArrowRightOutlined />}
                   >
                     Ảnh kế tiếp
                   </Button>
                 </>
               )}
-              <Button variant="outline" size="sm" onClick={() => setPhotoModalOpen(false)}>
+              <Button variant="outline" size="sm" onClick={() => setPhotoModalOpen(false)} leftIcon={<CloseOutlined />}>
                 Đóng
               </Button>
             </div>

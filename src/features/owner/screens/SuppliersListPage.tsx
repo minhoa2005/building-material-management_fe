@@ -2,13 +2,14 @@ import React, { useState, useMemo } from 'react';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
+  CloseOutlined,
   ExclamationCircleOutlined,
   HistoryOutlined,
   MailOutlined,
   PhoneOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
-  ThunderboltOutlined,
+  StopOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -364,20 +365,20 @@ export const SuppliersListPage: React.FC = () => {
           onClick={() => setActiveTab('high_defect')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'high_defect'
-              ? 'border-amber-600 bg-amber-50/50 ring-2 ring-amber-600/20'
-              : 'border-border-divider bg-white hover:border-amber-500/40'
+              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
+              : 'border-border-divider bg-white hover:border-status-error/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-amber-800 uppercase flex items-center gap-1">
-              <ThunderboltOutlined /> Cảnh báo lỗi &gt; 2%
+            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
+              <WarningOutlined /> Cảnh báo lỗi &gt; 2%
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-800">{stats.highDefectCount}</span>
+            <span className="text-2xl font-black text-status-error">{stats.highDefectCount}</span>
             <span className="text-xs text-text-muted">nhà máy</span>
           </div>
-          <span className="text-[11px] text-amber-700 font-medium block mt-0.5 truncate">Áp dụng phạt 5% giá trị</span>
+          <span className="text-[11px] text-status-error font-medium block mt-0.5 truncate">Áp dụng phạt 5% giá trị</span>
         </div>
       </div>
 
@@ -446,10 +447,38 @@ export const SuppliersListPage: React.FC = () => {
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k)}
             items={[
-              { key: 'all', label: `Tất cả (${stats.totalCount})` },
-              { key: 'active', label: `Đang hợp tác (${stats.activeCount})` },
-              { key: 'suspended', label: `Tạm dừng (${stats.suspendedCount})` },
-              { key: 'high_defect', label: `Cảnh báo lỗi >2% (${stats.highDefectCount})` },
+              {
+                key: 'all',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <ShopOutlined /> Tất cả ({stats.totalCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'active',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircleOutlined /> Đang hợp tác ({stats.activeCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'suspended',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <CloseCircleOutlined /> Tạm dừng ({stats.suspendedCount})
+                  </span>
+                ),
+              },
+              {
+                key: 'high_defect',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <WarningOutlined className="text-status-error" /> Cảnh báo lỗi &gt;2% ({stats.highDefectCount})
+                  </span>
+                ),
+              },
             ]}
           />
         </div>
@@ -653,11 +682,12 @@ export const SuppliersListPage: React.FC = () => {
         width={460}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setToggleModalOpen(false)}>
+            <Button variant="outline" icon={<CloseOutlined />} onClick={() => setToggleModalOpen(false)}>
               Huỷ
             </Button>
             <Button
               variant={selectedSupplier?.status === 'active' ? 'danger' : 'primary'}
+              icon={selectedSupplier?.status === 'active' ? <StopOutlined /> : <CheckCircleOutlined />}
               onClick={handleConfirmToggle}
             >
               Xác nhận

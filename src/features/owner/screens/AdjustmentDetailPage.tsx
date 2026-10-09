@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
+  AccountBookOutlined,
+  AppstoreOutlined,
   ArrowLeftOutlined,
+  AuditOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
   CloseCircleOutlined,
+  CloseOutlined,
   ExclamationCircleOutlined,
+  PlusCircleOutlined,
+  ShopOutlined,
+  SwapOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -212,7 +221,7 @@ export const AdjustmentDetailPage: React.FC = () => {
               {adjustment.code}
             </span>
             <Tag
-              className={`font-semibold text-xs px-2.5 py-0.5 rounded-md ${
+              className={`font-semibold text-xs px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5 ${
                 adjustment.status === 'pending'
                   ? 'bg-brand-light text-brand border-border-brand/40'
                   : adjustment.status === 'applied'
@@ -220,6 +229,9 @@ export const AdjustmentDetailPage: React.FC = () => {
                   : 'bg-status-error/10 text-status-error border-status-error/20'
               }`}
             >
+              {adjustment.status === 'pending' && <ClockCircleOutlined className="text-[11px]" />}
+              {adjustment.status === 'applied' && <CheckCircleOutlined className="text-[11px]" />}
+              {adjustment.status === 'rejected' && <CloseCircleOutlined className="text-[11px]" />}
               {adjustment.status === 'pending'
                 ? 'Chờ Duyệt Thẩm Quyền'
                 : adjustment.status === 'applied'
@@ -235,15 +247,18 @@ export const AdjustmentDetailPage: React.FC = () => {
         ]}
         subtitle={
           <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted mt-1">
-            <span>
+            <span className="inline-flex items-center gap-1">
+              <ShopOutlined className="text-text-muted text-xs" />
               Kho: <strong className="text-text-main">{adjustment.warehouseName}</strong>
             </span>
             <span>•</span>
-            <span>
+            <span className="inline-flex items-center gap-1">
+              <AppstoreOutlined className="text-text-muted text-xs" />
               Khu vực: <strong className="text-text-main">{adjustment.warehouseZone || 'Toàn kho'}</strong>
             </span>
             <span>•</span>
-            <span>
+            <span className="inline-flex items-center gap-1">
+              <AuditOutlined className="text-text-muted text-xs" />
               Chứng từ nguồn:{' '}
               {adjustment.sourceDocType === 'stocktake' ? (
                 <Button
@@ -268,7 +283,8 @@ export const AdjustmentDetailPage: React.FC = () => {
               )}
             </span>
             <span>•</span>
-            <span>
+            <span className="inline-flex items-center gap-1">
+              <ClockCircleOutlined className="text-text-muted text-xs" />
               Ngày lập: <strong className="text-text-main">{adjustment.createdAt}</strong>
             </span>
           </div>
@@ -309,7 +325,12 @@ export const AdjustmentDetailPage: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Tổng SL Tăng */}
         <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-text-muted uppercase">Tổng SL Tăng</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng SL Tăng</span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <PlusCircleOutlined className="text-xs" />
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-brand font-mono">
               +{adjustment.totalIncreaseQty}
@@ -321,7 +342,12 @@ export const AdjustmentDetailPage: React.FC = () => {
 
         {/* Card 2: Tổng SL Giảm */}
         <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-text-muted uppercase">Tổng SL Giảm</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-status-error uppercase">Tổng SL Giảm</span>
+            <span className="rounded-full bg-status-error/10 p-1.5 text-status-error">
+              <WarningOutlined className="text-xs" />
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-status-error font-mono">
               -{adjustment.totalDecreaseQty}
@@ -333,7 +359,12 @@ export const AdjustmentDetailPage: React.FC = () => {
 
         {/* Card 3: Tác Động m² Ròng */}
         <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-text-muted uppercase">Tác Động m² Ròng</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Tác Động m² Ròng</span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <SwapOutlined className="text-xs" />
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-text-main font-mono">
               {netImpactSqm > 0 ? `+${netImpactSqm}` : netImpactSqm}
@@ -345,7 +376,12 @@ export const AdjustmentDetailPage: React.FC = () => {
 
         {/* Card 4: Trị Giá Ảnh Hưởng Ròng */}
         <div className="rounded-xl border border-border-divider bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-text-muted uppercase">Trị Giá Ảnh Hưởng Ròng</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Trị Giá Ảnh Hưởng Ròng</span>
+            <span className="rounded-full bg-brand-light p-1.5 text-brand">
+              <AccountBookOutlined className="text-xs" />
+            </span>
+          </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className={`text-2xl font-black font-mono ${adjustment.totalImpactValue < 0 ? 'text-status-error' : 'text-brand'}`}>
               {formatVND(adjustment.totalImpactValue)}
@@ -370,7 +406,10 @@ export const AdjustmentDetailPage: React.FC = () => {
         <Card className="border-border-divider bg-bg-neutral/40 p-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
             <div>
-              <span className="text-text-muted">Tài khoản hạch toán chi phí:</span>{' '}
+              <span className="text-text-muted inline-flex items-center gap-1">
+                <AccountBookOutlined className="text-brand text-xs" />
+                Tài khoản hạch toán chi phí:
+              </span>{' '}
               <strong className="text-brand font-semibold">{adjustment.accountingAccount}</strong>
             </div>
             {adjustment.approvedBy && (
@@ -398,7 +437,8 @@ export const AdjustmentDetailPage: React.FC = () => {
       <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-border-divider flex justify-between items-center bg-bg-neutral/30">
           <div>
-            <h2 className="text-sm font-bold uppercase text-text-main">
+            <h2 className="text-sm font-bold uppercase text-text-main flex items-center gap-1.5">
+              <AppstoreOutlined className="text-brand text-sm" />
               Chi Tiết Từng Lô Gạch Điều Chỉnh
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
@@ -425,14 +465,19 @@ export const AdjustmentDetailPage: React.FC = () => {
       <Dialog
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
-        title="Phê duyệt điều chỉnh tồn kho"
+        title={
+          <span className="flex items-center gap-2">
+            <CheckCircleOutlined className="text-brand" />
+            Phê duyệt điều chỉnh tồn kho
+          </span>
+        }
         width={540}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setApproveModalOpen(false)}>
+            <Button variant="outline" onClick={() => setApproveModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="primary" onClick={handleConfirmApprove}>
+            <Button variant="primary" onClick={handleConfirmApprove} leftIcon={<CheckCircleOutlined />}>
               Xác nhận duyệt & áp dụng
             </Button>
           </div>
@@ -445,7 +490,10 @@ export const AdjustmentDetailPage: React.FC = () => {
 
           {/* Sơ đồ định khoản kế toán tự động */}
           <div className="p-3.5 rounded-xl border border-border-brand/30 bg-brand-light/20 space-y-2 text-xs">
-            <div className="font-bold text-text-main">Bút toán định khoản kế toán tự động:</div>
+            <div className="font-bold text-text-main flex items-center gap-1.5">
+              <AccountBookOutlined className="text-brand" />
+              Bút toán định khoản kế toán tự động:
+            </div>
             <div className="flex justify-between text-text-secondary font-mono">
               <span>Nợ TK 632 (Giá vốn hàng bán - Hao hụt kho):</span>
               <span className="font-bold text-status-error">{formatVND(Math.abs(adjustment.totalImpactValue))}</span>
@@ -489,14 +537,19 @@ export const AdjustmentDetailPage: React.FC = () => {
       <Dialog
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ chối yêu cầu điều chỉnh tồn kho"
+        title={
+          <span className="flex items-center gap-2">
+            <CloseCircleOutlined className="text-status-error" />
+            Từ chối yêu cầu điều chỉnh tồn kho
+          </span>
+        }
         width={480}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setRejectModalOpen(false)}>
+            <Button variant="outline" onClick={() => setRejectModalOpen(false)} leftIcon={<CloseOutlined />}>
               Huỷ
             </Button>
-            <Button variant="danger" onClick={handleConfirmReject}>
+            <Button variant="danger" onClick={handleConfirmReject} leftIcon={<CloseCircleOutlined />}>
               Xác nhận từ chối
             </Button>
           </div>

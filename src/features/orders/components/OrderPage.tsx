@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AppstoreOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  CloseCircleOutlined,
   DollarOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -236,11 +238,11 @@ export const OrderPage: React.FC = () => {
             <span className="text-[11.5px] font-bold text-text-muted uppercase tracking-wider">
               Chờ Tiếp Nhận (Mới)
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 border border-amber-200">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <ClockCircleOutlined className="text-base" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-amber-600 tracking-tight">
+          <div className="mt-2 text-2xl font-bold font-mono text-brand tracking-tight">
             {kpis.pendingCount} <span className="text-xs font-normal text-text-secondary">đơn chờ duyệt</span>
           </div>
           <div className="mt-1 text-[11px] text-text-muted">
@@ -254,11 +256,11 @@ export const OrderPage: React.FC = () => {
             <span className="text-[11.5px] font-bold text-text-muted uppercase tracking-wider">
               Giao Thành Công
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <CheckCircleOutlined className="text-base" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-emerald-600 tracking-tight">
+          <div className="mt-2 text-2xl font-bold font-mono text-text-main tracking-tight">
             {kpis.completedCount} <span className="text-xs font-normal text-text-secondary">đơn hoàn tất</span>
           </div>
           <div className="mt-1 text-[11px] text-text-muted">
@@ -274,6 +276,7 @@ export const OrderPage: React.FC = () => {
           <Button
             variant={statusFilter === 'all' ? 'primary' : 'outline'}
             size="sm"
+            icon={<AppstoreOutlined />}
             onClick={() => {
               setStatusFilter('all');
               setCurrentPage(1);
@@ -285,6 +288,7 @@ export const OrderPage: React.FC = () => {
           <Button
             variant={statusFilter === 'processing' ? 'primary' : 'outline'}
             size="sm"
+            icon={<TruckOutlined />}
             onClick={() => {
               setStatusFilter('processing');
               setCurrentPage(1);
@@ -296,6 +300,7 @@ export const OrderPage: React.FC = () => {
           <Button
             variant={statusFilter === 'pending' ? 'primary' : 'outline'}
             size="sm"
+            icon={<ClockCircleOutlined />}
             onClick={() => {
               setStatusFilter('pending');
               setCurrentPage(1);
@@ -307,6 +312,7 @@ export const OrderPage: React.FC = () => {
           <Button
             variant={statusFilter === 'completed' ? 'primary' : 'outline'}
             size="sm"
+            icon={<CheckCircleOutlined />}
             onClick={() => {
               setStatusFilter('completed');
               setCurrentPage(1);
@@ -318,6 +324,7 @@ export const OrderPage: React.FC = () => {
           <Button
             variant={statusFilter === 'cancelled' ? 'primary' : 'outline'}
             size="sm"
+            icon={<CloseCircleOutlined />}
             onClick={() => {
               setStatusFilter('cancelled');
               setCurrentPage(1);
@@ -367,7 +374,7 @@ export const OrderPage: React.FC = () => {
             <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
             {statusFilter !== 'all' && (
               <Tag
-                color="blue"
+                className="bg-brand-light text-brand border border-border-brand/30 font-medium"
                 closable
                 onClose={() => {
                   setStatusFilter('all');
@@ -386,7 +393,7 @@ export const OrderPage: React.FC = () => {
             )}
             {(dateFrom || dateTo) && (
               <Tag
-                color="purple"
+                className="bg-brand-light text-brand border border-border-brand/30 font-medium"
                 closable
                 onClose={() => {
                   setDateFrom('');

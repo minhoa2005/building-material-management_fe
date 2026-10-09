@@ -16,7 +16,6 @@ import {
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -359,7 +358,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                   <ThunderboltOutlined className="text-[9px]" /> Cấp bách (Đứt hàng)
                 </span>
               ) : isHigh ? (
-                <span className="font-bold text-[10px] px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                <span className="font-semibold text-[10px] px-1.5 py-0.2 rounded bg-brand-light text-brand border border-border-brand/30">
                   Ưu tiên cao
                 </span>
               ) : (
@@ -458,7 +457,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               </div>
             ) : minDays <= 14 ? (
               <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
                   <FieldTimeOutlined /> Dự kiến cạn: {minDays} ngày
                 </span>
                 <span className="block text-[10px] text-text-muted">Dưới mức tồn an toàn</span>
@@ -686,20 +685,20 @@ export const ReplenishmentsListPage: React.FC = () => {
           onClick={() => setActiveTab('overdue')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'overdue'
-              ? 'border-amber-600 bg-amber-50/50 ring-2 ring-amber-600/20'
-              : 'border-border-divider bg-white hover:border-amber-500/40'
+              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
+              : 'border-border-divider bg-white hover:border-status-error/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-amber-800 uppercase flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
               <WarningOutlined /> Quá hạn SLA 48h
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-800">{stats.overdueCount}</span>
+            <span className="text-2xl font-black text-status-error">{stats.overdueCount}</span>
             <span className="text-xs text-text-muted">phiếu tồn đọng</span>
           </div>
-          <div className="mt-1 text-[11px] text-amber-700 font-medium">
+          <div className="mt-1 text-[11px] text-status-error font-medium">
             Cần phản hồi khẩn cấp
           </div>
         </div>
@@ -815,7 +814,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               <Tag
                 closable
                 onClose={() => setOverdueOnly(false)}
-                className="rounded-full bg-amber-50 border-amber-300 text-amber-800 text-[11px] px-2.5 py-0.5 font-semibold"
+                className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
               >
                 Quá hạn 48h
               </Tag>
@@ -835,7 +834,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               <Tag
                 closable
                 onClose={() => setHighValueOnly(false)}
-                className="rounded-full bg-blue-50 border-blue-300 text-blue-800 text-[11px] px-2.5 py-0.5 font-semibold"
+                className="rounded-full bg-brand-light border-border-brand/30 text-brand text-[11px] px-2.5 py-0.5 font-semibold"
               >
                 Giá trị lớn (&gt;100 triệu)
               </Tag>
@@ -965,7 +964,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                   checked={draftOverdueOnly}
                   onChange={(e) => setDraftOverdueOnly(e.target.checked)}
                 >
-                  <span className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
                     <WarningOutlined /> Quá hạn cảnh báo 48h ({stats.overdueCount} phiếu)
                   </span>
                 </Checkbox>
@@ -1068,43 +1067,48 @@ export const ReplenishmentsListPage: React.FC = () => {
       >
         {selectedOrder && (
           <div className="space-y-4 text-xs">
-            {/* Top Alert */}
+            {/* Top Status Box */}
             {selectedOrder.status === 'pending' && selectedOrder.daysPending > 2 && (
-              <Alert
-                type="warning"
-                showIcon
-                message={`Yêu cầu đã chờ phê duyệt ${selectedOrder.daysPending} ngày (Quá hạn SLA 48h)`}
-                description="Kho hàng đang có nguy cơ cạn kiệt lượng gạch khả dụng. Đề nghị Store Owner phê duyệt sớm để kịp tiến độ đặt nhà máy."
-              />
+              <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-brand flex items-center gap-1.5">
+                  <ClockCircleOutlined />
+                  Yêu cầu đã chờ phê duyệt {selectedOrder.daysPending} ngày (Quá hạn SLA 48h)
+                </div>
+                <p className="text-text-secondary leading-relaxed text-[11px]">
+                  Kho hàng đang có nguy cơ cạn kiệt lượng gạch khả dụng. Đề nghị Store Owner phê duyệt sớm để kịp tiến độ đặt nhà máy.
+                </p>
+              </div>
             )}
 
             {selectedOrder.status === 'approved' && (
-              <Alert
-                type="success"
-                showIcon
-                message="Yêu cầu bổ sung ĐÃ ĐƯỢC PHÊ DUYỆT"
-                description={
-                  <div>
-                    <p className="mt-0.5">
-                      Mã PO kế toán: <strong>{selectedOrder.accountingPOCode || 'PO-2026-CHỜ-LẬP'}</strong>
+              <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-brand flex items-center gap-1.5">
+                  <CheckCircleOutlined />
+                  Yêu cầu bổ sung ĐÃ ĐƯỢC PHÊ DUYỆT
+                </div>
+                <div className="text-[11px] text-text-secondary">
+                  <p className="mt-0.5">
+                    Mã PO kế toán: <strong className="text-brand font-mono">{selectedOrder.accountingPOCode || 'PO-2026-CHỜ-LẬP'}</strong>
+                  </p>
+                  {selectedOrder.approvalNotes && (
+                    <p className="mt-0.5 text-text-muted">
+                      Ý kiến chỉ đạo: {selectedOrder.approvalNotes}
                     </p>
-                    {selectedOrder.approvalNotes && (
-                      <p className="mt-0.5 text-text-secondary">
-                        Ý kiến chỉ đạo: {selectedOrder.approvalNotes}
-                      </p>
-                    )}
-                  </div>
-                }
-              />
+                  )}
+                </div>
+              </div>
             )}
 
             {selectedOrder.status === 'rejected' && (
-              <Alert
-                type="error"
-                showIcon
-                message="Yêu cầu bổ sung ĐÃ BỊ TỪ CHỐI"
-                description={`Lý do: ${selectedOrder.rejectionReason || 'Không chấp thuận'}`}
-              />
+              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-status-error flex items-center gap-1.5">
+                  <CloseCircleOutlined />
+                  Yêu cầu bổ sung ĐÃ BỊ TỪ CHỐI
+                </div>
+                <p className="text-[11px] text-status-error">
+                  Lý do: <strong>{selectedOrder.rejectionReason || 'Không chấp thuận'}</strong>
+                </p>
+              </div>
             )}
 
             {/* Warehouse & Order Overview Strip */}
@@ -1131,7 +1135,7 @@ export const ReplenishmentsListPage: React.FC = () => {
 
             {/* Note from Warehouse */}
             {selectedOrder.notes && (
-              <div className="bg-amber-50/60 p-3 rounded-lg border border-amber-200 text-amber-900 text-xs">
+              <div className="bg-brand-light/40 p-3 rounded-lg border border-border-brand/30 text-brand text-xs">
                 <strong>Ghi chú từ kho:</strong> {selectedOrder.notes}
               </div>
             )}

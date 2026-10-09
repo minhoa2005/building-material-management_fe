@@ -1,4 +1,5 @@
 import React from 'react';
+import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { Table, type ColumnsType } from '@shared/ui';
 
 export interface LoginAuditItem {
@@ -28,7 +29,7 @@ const DEFAULT_LOGS: LoginAuditItem[] = [
     ip: '118.70.190.22',
     client: 'Chrome / macOS Sonoma',
     status: 'Thành công (Hợp lệ)',
-    statusColor: 'text-emerald-700',
+    statusColor: 'text-brand',
   },
   {
     time: '14:15:10 - Hôm nay',
@@ -39,7 +40,7 @@ const DEFAULT_LOGS: LoginAuditItem[] = [
     ip: '118.70.190.22',
     client: 'Edge / Windows 11',
     status: 'Thành công (Hợp lệ)',
-    statusColor: 'text-emerald-700',
+    statusColor: 'text-brand',
   },
   {
     time: '11:42:05 - Hôm nay',
@@ -50,7 +51,7 @@ const DEFAULT_LOGS: LoginAuditItem[] = [
     ip: '14.162.140.85',
     client: 'Mobile Safari / iOS 17',
     status: 'Bị từ chối: Tạm khóa',
-    statusColor: 'text-rose-700',
+    statusColor: 'text-status-error',
   },
   {
     time: '09:05:22 - Hôm nay',
@@ -61,7 +62,7 @@ const DEFAULT_LOGS: LoginAuditItem[] = [
     ip: '118.70.190.22',
     client: 'Chrome / Windows 10',
     status: 'Thành công (Hợp lệ)',
-    statusColor: 'text-emerald-700',
+    statusColor: 'text-brand',
   },
   {
     time: '08:30:11 - Hôm nay',
@@ -72,7 +73,7 @@ const DEFAULT_LOGS: LoginAuditItem[] = [
     ip: '118.70.190.22',
     client: 'Firefox / macOS Sonoma',
     status: 'Thành công (Hợp lệ)',
-    statusColor: 'text-emerald-700',
+    statusColor: 'text-brand',
   },
 ];
 
@@ -119,7 +120,15 @@ export const LoginAuditTable: React.FC<LoginAuditTableProps> = ({
       key: 'column-5',
       title: <>Trạng Thái</>,
       align: 'right',
-      render: (_, log) => (<div className={`text-right font-semibold ${log.statusColor}`}>{log.status}</div>),
+      render: (_, log) => {
+        const isSuccess = log.status.includes('Thành công');
+        return (
+          <div className={`text-right font-semibold inline-flex items-center gap-1 justify-end ${log.statusColor}`}>
+            {isSuccess ? <CheckCircleOutlined className="text-xs" /> : <CloseCircleOutlined className="text-xs" />}
+            {log.status}
+          </div>
+        );
+      },
     },
   ];
 

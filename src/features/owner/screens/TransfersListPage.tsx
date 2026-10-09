@@ -21,7 +21,6 @@ import {
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -395,37 +394,37 @@ export const TransfersListPage: React.FC = () => {
     switch (resType) {
       case 'transit_damage':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-red-100 text-status-error border border-red-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
             <TruckOutlined className="text-[10px]" /> Vỡ do vận chuyển
           </span>
         );
       case 'source_loss':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
             <WarningOutlined className="text-[10px]" /> Thất thoát kho xuất
           </span>
         );
       case 'dest_excess':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
             <CheckCircleOutlined className="text-[10px]" /> Nhận thừa kho đích
           </span>
         );
       case 'tone_calibre_mismatch':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
             <RollbackOutlined className="text-[10px]" /> Sai Tone/Calibre (Chuyển trả)
           </span>
         );
       case 'recount':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-secondary border border-border-divider">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-neutral text-text-secondary border border-border-divider">
             <ClockCircleOutlined className="text-[10px]" /> Yêu cầu đếm lại
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-text-muted">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-neutral text-text-muted border border-border-divider">
             Chưa xác định
           </span>
         );
@@ -453,7 +452,7 @@ export const TransfersListPage: React.FC = () => {
             {r.transferDate}
           </div>
           {r.createdAdjustmentCode && (
-            <div className="text-[10px] text-emerald-700 font-mono font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 inline-block">
+            <div className="text-[10px] text-brand font-mono font-semibold bg-brand-light px-1.5 py-0.2 rounded border border-border-brand/30 inline-block">
               {r.createdAdjustmentCode}
             </div>
           )}
@@ -494,7 +493,7 @@ export const TransfersListPage: React.FC = () => {
         if (!r.discrepancy) {
           return (
             <div className="space-y-1 text-xs">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
                 <CheckCircleOutlined className="text-[10px]" /> Khớp 100% số lượng
               </span>
               <div className="text-[11px] text-text-muted">
@@ -525,7 +524,7 @@ export const TransfersListPage: React.FC = () => {
               <span className="text-text-secondary flex items-center">
                 Xuất: <strong>{d.exportQty}</strong> • Nhận: <strong>{d.importQty}</strong> <ArrowRightOutlined className="text-[10px] mx-1 text-text-muted" />
               </span>
-              <span className={`font-mono font-bold ${isLoss ? 'text-status-error' : 'text-emerald-600'}`}>
+              <span className={`font-mono font-bold ${isLoss ? 'text-status-error' : 'text-brand'}`}>
                 {isLoss ? `Thiếu ${Math.abs(d.diffQty)} hộp` : `Thừa ${d.diffQty} hộp`}
               </span>
               <span className="font-mono font-bold text-status-error">
@@ -580,7 +579,7 @@ export const TransfersListPage: React.FC = () => {
         if (r.status === 'discrepancy_pending') {
           return (
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 border border-amber-500/30">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
                 <ClockCircleOutlined className="text-[10px]" /> Chênh lệch chờ duyệt
               </span>
               <div className="text-[10px] text-text-muted">Đề xuất: {r.discrepancy?.proposal ? 'Vỡ do xe' : 'Đếm lại'}</div>
@@ -591,7 +590,7 @@ export const TransfersListPage: React.FC = () => {
         if (r.status === 'completed') {
           return (
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
                 <CheckCircleOutlined className="text-[10px]" /> Đã hoàn tất
               </span>
               {r.discrepancy && (
@@ -1112,12 +1111,12 @@ export const TransfersListPage: React.FC = () => {
                 </span>
                 {drawerTransfer && (
                   <span
-                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                    className={`px-2 py-0.5 rounded text-xs font-semibold ${
                       drawerTransfer.status === 'discrepancy_pending'
-                        ? 'bg-amber-100 text-amber-800'
+                        ? 'bg-brand-light text-brand border border-border-brand/30'
                         : drawerTransfer.status === 'completed'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-red-100 text-red-800'
+                        ? 'bg-brand-light text-brand border border-border-brand/30'
+                        : 'bg-status-error/10 text-status-error border border-status-error/30'
                     }`}
                   >
                     {drawerTransfer.status === 'discrepancy_pending'
@@ -1181,12 +1180,15 @@ export const TransfersListPage: React.FC = () => {
           <div className="space-y-4">
             {/* Discrepancy Banner */}
             {drawerTransfer.discrepancy && (
-              <Alert
-                type="warning"
-                message={`Phát hiện chênh lệch ${Math.abs(drawerTransfer.discrepancy.diffQty)} hộp gạch trên chuyến vận chuyển`}
-                description={`Nguyên nhân báo cáo: ${drawerTransfer.discrepancy.reason}. Store Owner cần chỉ đạo hướng ghi nhận tổn thất tài chính và điều chỉnh sổ kho.`}
-                showIcon
-              />
+              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-status-error flex items-center gap-1.5">
+                  <WarningOutlined />
+                  Phát hiện chênh lệch {Math.abs(drawerTransfer.discrepancy.diffQty)} hộp gạch trên chuyến vận chuyển
+                </div>
+                <p className="text-text-secondary leading-relaxed text-[11px]">
+                  Nguyên nhân báo cáo: {drawerTransfer.discrepancy.reason}. Store Owner cần chỉ đạo hướng ghi nhận tổn thất tài chính và điều chỉnh sổ kho.
+                </p>
+              </div>
             )}
 
             {/* Drawer Subtabs */}
@@ -1194,10 +1196,38 @@ export const TransfersListPage: React.FC = () => {
               activeKey={drawerTab}
               onChange={setDrawerTab}
               items={[
-                { key: 'overview', label: '1. Chuyến Hàng & Gạch Lô' },
-                { key: 'evidence', label: '2. Hiện Trường Vỡ Gạch' },
-                { key: 'resolution', label: '3. Phân Trách Nhiệm & Sổ Kho' },
-                { key: 'audit_log', label: '4. Nhật Ký Điều Vận' },
+                {
+                  key: 'overview',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <TruckOutlined /> 1. Chuyến Hàng & Gạch Lô
+                    </span>
+                  ),
+                },
+                {
+                  key: 'evidence',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <CameraOutlined /> 2. Hiện Trường Vỡ Gạch
+                    </span>
+                  ),
+                },
+                {
+                  key: 'resolution',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <SwapOutlined /> 3. Phân Trách Nhiệm & Sổ Kho
+                    </span>
+                  ),
+                },
+                {
+                  key: 'audit_log',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <FileDoneOutlined /> 4. Nhật Ký Điều Vận
+                    </span>
+                  ),
+                },
               ]}
             />
 
@@ -1293,7 +1323,7 @@ export const TransfersListPage: React.FC = () => {
                           <div className="flex items-center gap-3">
                             <span>Xuất: <strong>{item.exportBoxes} hộp</strong></span>
                             <span>Nhận: <strong>{item.importBoxes} hộp</strong></span>
-                            <span className={`font-mono font-bold ${item.diffBoxes < 0 ? 'text-status-error' : 'text-emerald-600'}`}>
+                            <span className={`font-mono font-bold ${item.diffBoxes < 0 ? 'text-status-error' : 'text-brand'}`}>
                               ({item.diffBoxes < 0 ? `Thiếu ${Math.abs(item.diffBoxes)}` : `Thừa ${item.diffBoxes}`} hộp)
                             </span>
                           </div>
@@ -1481,7 +1511,7 @@ export const TransfersListPage: React.FC = () => {
               <div className="space-y-3 text-xs">
                 <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-4">
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       1
                     </span>
                     <div>
@@ -1491,7 +1521,7 @@ export const TransfersListPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       2
                     </span>
                     <div>
@@ -1501,7 +1531,7 @@ export const TransfersListPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       3
                     </span>
                     <div>
@@ -1514,10 +1544,10 @@ export const TransfersListPage: React.FC = () => {
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                         drawerTransfer.status === 'completed'
-                          ? 'bg-emerald-500 text-white'
+                          ? 'bg-brand text-white'
                           : drawerTransfer.status === 'rejected'
                           ? 'bg-status-error text-white'
-                          : 'bg-amber-100 text-amber-800'
+                          : 'bg-brand-light text-brand border border-border-brand/30'
                       }`}
                     >
                       4

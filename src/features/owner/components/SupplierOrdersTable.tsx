@@ -1,6 +1,13 @@
 import React from 'react';
-import { FilePdfOutlined, InboxOutlined } from '@ant-design/icons';
-import { Button , Table, type ColumnsType } from '@shared/ui';
+import {
+  AuditOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  FilePdfOutlined,
+  InboxOutlined,
+  SyncOutlined,
+} from '@ant-design/icons';
+import { Button, Table, type ColumnsType } from '@shared/ui';
 import { formatCurrency } from '@shared/lib/format';
 import type { SupplierOrder } from '../types';
 
@@ -70,31 +77,40 @@ export const SupplierOrdersTable: React.FC<SupplierOrdersTableProps> = ({
       key: 'column-6',
       title: <>Trạng Thái</>,
       align: 'center',
-      render: (_, sup) => (<div className="text-center">{sup.status === 'imported' ? (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Đã Nhập Kho
-                    </span>
-                  ) : sup.status === 'receiving' ? (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand-dark border border-brand/20">
-                      Đang Kiểm Đếm
-                    </span>
-                  ) : (
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-medium bg-bg-app text-text-main border border-border-divider">
-                      NCC Đã Xác Nhận
-                    </span>
-                  )}</div>),
+      render: (_, sup) => (
+        <div className="text-center">
+          {sup.status === 'imported' ? (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+              <CheckCircleOutlined className="text-[10px]" /> Đã Nhập Kho
+            </span>
+          ) : sup.status === 'receiving' ? (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-brand-light text-brand-dark border border-brand/20">
+              <SyncOutlined spin className="text-[10px]" /> Đang Kiểm Đếm
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium bg-bg-app text-text-main border border-border-divider">
+              <ClockCircleOutlined className="text-[10px]" /> NCC Đã Xác Nhận
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'column-7',
       title: <>Thao Tác</>,
       align: 'center',
-      render: (_, sup) => (<div className="text-center"><Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onReconciliation(sup)}
-                  >
-                    Đối Soát Nợ
-                  </Button></div>),
+      render: (_, sup) => (
+        <div className="text-center">
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<AuditOutlined />}
+            onClick={() => onReconciliation(sup)}
+          >
+            Đối Soát Nợ
+          </Button>
+        </div>
+      ),
     },
   ];
 

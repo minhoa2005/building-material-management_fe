@@ -363,15 +363,19 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
       key: 'column-5',
       title: <>Trạng Thái</>,
       align: 'left',
-      render: (_, acc) => (<div className="">{acc.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircleOutlined className="text-[10px]" /> Hoạt động
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-status-error border border-red-200">
-                            <CloseCircleOutlined className="text-[10px]" /> Đã khoá
-                          </span>
-                        )}</div>),
+      render: (_, acc) => (
+        <div>
+          {acc.status === 'active' ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+              <CheckCircleOutlined className="text-[10px]" /> Hoạt động
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-status-error/10 text-status-error border border-status-error/30">
+              <CloseCircleOutlined className="text-[10px]" /> Đã khoá
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'column-6',
@@ -513,37 +517,41 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
             {roleFilter !== 'all' && (
               <Tag
-                color="blue"
                 closable
                 onClose={() => {
                   setRoleFilter('all');
                   setCurrentPage(1);
                 }}
+                className="rounded-full bg-brand-light border-border-brand/30 text-brand text-xs px-2.5 py-0.5"
               >
                 Vai trò: {ROLE_META[roleFilter as StaffRole]?.label || roleFilter}
               </Tag>
             )}
             {statusFilter !== 'all' && (
               <Tag
-                color={statusFilter === 'active' ? 'green' : 'red'}
                 closable
                 onClose={() => {
                   setStatusFilter('all');
                   setCurrentPage(1);
                 }}
+                className={`rounded-full text-xs px-2.5 py-0.5 ${
+                  statusFilter === 'active'
+                    ? 'bg-brand-light border-border-brand/30 text-brand'
+                    : 'bg-status-error/10 border-status-error/30 text-status-error'
+                }`}
               >
                 Trạng thái: {statusFilter === 'active' ? 'Đang hoạt động' : 'Đã khoá'}
               </Tag>
             )}
             {(dateFrom || dateTo) && (
               <Tag
-                color="purple"
                 closable
                 onClose={() => {
                   setDateFrom('');
                   setDateTo('');
                   setCurrentPage(1);
                 }}
+                className="rounded-full bg-bg-neutral border-border-divider text-text-secondary text-xs px-2.5 py-0.5"
               >
                 Ngày tạo: {dateFrom || '...'} ~ {dateTo || '...'}
               </Tag>

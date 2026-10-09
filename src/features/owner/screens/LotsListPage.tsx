@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AppstoreOutlined,
   BarcodeOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -16,10 +17,11 @@ import {
   PrinterOutlined,
   QrcodeOutlined,
   SafetyCertificateOutlined,
+  ShopOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -582,17 +584,7 @@ export const LotsListPage: React.FC = () => {
               <span className="font-semibold text-text-main text-xs">{tone}</span>
             </div>
             <div className="flex items-center gap-1">
-              <span
-                className={`text-[10px] font-medium px-1.5 py-0.2 rounded border ${
-                  record.shadeVariation === 'V1'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : record.shadeVariation === 'V2'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : record.shadeVariation === 'V3'
-                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : 'bg-purple-50 text-purple-700 border-purple-200'
-                }`}
-              >
+              <span className="text-[10px] font-medium px-1.5 py-0.2 rounded border bg-bg-neutral-pill text-text-secondary border-border-divider font-mono">
                 Độ biến màu: {record.shadeVariation || 'V2'}
               </span>
             </div>
@@ -637,14 +629,14 @@ export const LotsListPage: React.FC = () => {
               <span
                 className={`text-[10px] font-semibold px-1.5 py-0.2 rounded flex items-center gap-1 ${
                   isLongAging
-                    ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                    ? 'bg-brand-light text-brand border border-border-brand/30'
                     : 'bg-bg-neutral-pill text-text-muted border border-border-divider'
                 }`}
               >
                 <ClockCircleOutlined className="text-[9px]" /> {days} ngày
               </span>
               {isLongAging && (
-                <span className="text-[9px] font-bold text-amber-700">Ưu tiên FIFO</span>
+                <span className="text-[9px] font-bold text-brand">Ưu tiên FIFO</span>
               )}
             </div>
           </div>
@@ -677,9 +669,7 @@ export const LotsListPage: React.FC = () => {
                 className={`h-full rounded-full ${
                   record.qualityStatus === 'quarantine'
                     ? 'bg-status-error'
-                    : isOdd
-                      ? 'bg-amber-500'
-                      : 'bg-brand'
+                    : 'bg-brand'
                 }`}
                 style={{ width: `${Math.min(100, Math.max(8, percent))}%` }}
               />
@@ -688,13 +678,13 @@ export const LotsListPage: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-text-muted">
               <span>Khả dụng: <strong className="text-status-success font-mono">{availableBoxes} h</strong> ({availableSqm}m²)</span>
               {reserved > 0 && (
-                <span className="text-amber-700 font-mono text-[10px]">Giữ: {reserved}h</span>
+                <span className="text-text-secondary font-mono text-[10px]">Giữ: {reserved}h</span>
               )}
             </div>
 
             {isOdd && (
               <div className="pt-0.5">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-brand-light text-brand border border-border-brand/30">
                   <PercentageOutlined className="text-[9px]" /> Lô lẻ &lt;{salesPolicy.defaultOddLotThreshold}m² (-{record.salesDiscountSuggested || 15}%)
                 </span>
               </div>
@@ -908,19 +898,19 @@ export const LotsListPage: React.FC = () => {
           onClick={() => setQuickFilter('odd')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             quickFilter === 'odd'
-              ? 'border-amber-600 bg-amber-50/50 ring-2 ring-amber-600/20'
-              : 'border-border-divider bg-white hover:border-amber-500/40'
+              ? 'border-brand bg-brand-light/30 ring-2 ring-brand/20'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-amber-800 uppercase">Lô lẻ cần xả</span>
-            <PercentageOutlined className="text-amber-700 text-sm" />
+            <span className="text-[11px] font-semibold text-text-main uppercase">Lô lẻ cần xả</span>
+            <PercentageOutlined className="text-brand text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-800">{stats.oddLotsCount}</span>
+            <span className="text-2xl font-black text-brand">{stats.oddLotsCount}</span>
             <span className="text-xs text-text-muted">lô lẻ (&lt;{salesPolicy.defaultOddLotThreshold}m²)</span>
           </div>
-          <div className="mt-1 text-[11px] text-amber-700 font-medium">
+          <div className="mt-1 text-[11px] text-text-secondary font-medium">
             Gợi ý giảm giá -15% đến -25%
           </div>
         </div>
@@ -930,16 +920,16 @@ export const LotsListPage: React.FC = () => {
           onClick={() => setQuickFilter('aging')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             quickFilter === 'aging'
-              ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/20'
-              : 'border-border-divider bg-white hover:border-blue-500/40'
+              ? 'border-brand bg-brand-light/30 ring-2 ring-brand/20'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-blue-800 uppercase">Tồn lâu &gt; 90 ngày</span>
-            <FieldTimeOutlined className="text-blue-700 text-sm" />
+            <span className="text-[11px] font-semibold text-text-main uppercase">Tồn lâu &gt; 90 ngày</span>
+            <FieldTimeOutlined className="text-brand text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-blue-900">{stats.agingCount}</span>
+            <span className="text-2xl font-black text-text-main">{stats.agingCount}</span>
             <span className="text-xs text-text-muted">lô</span>
           </div>
           <div className="mt-1 text-[11px] text-text-secondary">
@@ -1126,7 +1116,7 @@ export const LotsListPage: React.FC = () => {
                 <Tag
                   closable
                   onClose={() => setOddOnly(false)}
-                  className="rounded-full bg-amber-50 border-amber-300 text-amber-800 text-[11px] px-2.5 py-0.5 font-semibold"
+                  className="rounded-full bg-brand-light border-border-brand/30 text-brand text-[11px] px-2.5 py-0.5 font-semibold"
                 >
                   Lô lẻ (&lt;{salesPolicy.defaultOddLotThreshold} m²)
                 </Tag>
@@ -1136,7 +1126,7 @@ export const LotsListPage: React.FC = () => {
                 <Tag
                   closable
                   onClose={() => setAgingOnly(false)}
-                  className="rounded-full bg-blue-50 border-blue-300 text-blue-800 text-[11px] px-2.5 py-0.5 font-semibold"
+                  className="rounded-full bg-brand-light border-border-brand/30 text-brand text-[11px] px-2.5 py-0.5 font-semibold"
                 >
                   Tồn kho &gt; 90 ngày
                 </Tag>
@@ -1260,7 +1250,7 @@ export const LotsListPage: React.FC = () => {
                   checked={draftOddOnly}
                   onChange={(e) => setDraftOddOnly(e.target.checked)}
                 >
-                  <span className="text-xs font-semibold text-amber-800">
+                  <span className="text-xs font-semibold text-text-main">
                     Chỉ hiện lô lẻ cần xả khuyến mãi (&lt; {salesPolicy.defaultOddLotThreshold} m²)
                   </span>
                 </Checkbox>
@@ -1271,7 +1261,7 @@ export const LotsListPage: React.FC = () => {
                   checked={draftAgingOnly}
                   onChange={(e) => setDraftAgingOnly(e.target.checked)}
                 >
-                  <span className="text-xs font-medium text-blue-900">
+                  <span className="text-xs font-medium text-text-main">
                     Lô tồn kho lâu (&gt; 90 ngày) - Ưu tiên FIFO
                   </span>
                 </Checkbox>
@@ -1393,32 +1383,34 @@ export const LotsListPage: React.FC = () => {
       >
         {detailLot && (
           <div className="space-y-4 text-xs">
-            {/* Top Alert if Quarantine or Odd Lot */}
+            {/* Top Status Box if Quarantine or Odd Lot */}
             {detailLot.qualityStatus === 'quarantine' && (
-              <Alert
-                type="error"
-                showIcon
-                message="Lô hàng đang bị PHONG TOẢ (Quarantine)"
-                description={
-                  <div>
-                    <p className="mt-0.5">
-                      Lý do: <strong>{detailLot.quarantineReason || 'Chưa cập nhật lý do cụ thể'}</strong>
-                    </p>
-                    <p className="mt-0.5 text-text-secondary">
-                      Toàn bộ tồn kho của lô này đã bị khóa trên hệ thống bán hàng và xuất kho để tránh rủi ro khiếu nại công trình.
-                    </p>
-                  </div>
-                }
-              />
+              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-status-error flex items-center gap-1.5">
+                  <WarningOutlined />
+                  Lô hàng đang bị PHONG TOẢ (Quarantine)
+                </div>
+                <div className="text-[11px] text-text-secondary leading-relaxed">
+                  <p className="mt-0.5">
+                    Lý do: <strong>{detailLot.quarantineReason || 'Chưa cập nhật lý do cụ thể'}</strong>
+                  </p>
+                  <p className="mt-0.5 text-text-muted">
+                    Toàn bộ tồn kho của lô này đã bị khóa trên hệ thống bán hàng và xuất kho để tránh rủi ro khiếu nại công trình.
+                  </p>
+                </div>
+              </div>
             )}
 
             {(detailLot.isOddLot || detailLot.remainingSqm < salesPolicy.defaultOddLotThreshold) && (
-              <Alert
-                type="warning"
-                showIcon
-                message={`Lô lẻ còn ${detailLot.remainingSqm} m² (dưới ngưỡng ${salesPolicy.defaultOddLotThreshold} m²)`}
-                description={`Đề xuất áp dụng chiết khấu thanh lý ${detailLot.salesDiscountSuggested || 15}% để bán trọn vẹn và giải phóng vị trí kệ lưu trữ.`}
-              />
+              <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-brand flex items-center gap-1.5">
+                  <ShopOutlined />
+                  Lô lẻ còn {detailLot.remainingSqm} m² (dưới ngưỡng {salesPolicy.defaultOddLotThreshold} m²)
+                </div>
+                <p className="text-[11px] text-text-secondary leading-relaxed">
+                  Đề xuất áp dụng chiết khấu thanh lý {detailLot.salesDiscountSuggested || 15}% để bán trọn vẹn và giải phóng vị trí kệ lưu trữ.
+                </p>
+              </div>
             )}
 
             {/* TABBED DETAILS */}
@@ -1427,7 +1419,11 @@ export const LotsListPage: React.FC = () => {
               items={[
                 {
                   key: 'specs',
-                  label: 'Thông Số Kỹ Thuật & Cỡ/Tone',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AppstoreOutlined /> Thông Số Kỹ Thuật & Cỡ/Tone
+                    </span>
+                  ),
                   children: (
                     <div className="space-y-4 pt-2">
                       {/* Tone & Shade Block */}
@@ -1537,7 +1533,11 @@ export const LotsListPage: React.FC = () => {
                 },
                 {
                   key: 'stock',
-                  label: 'Tồn Kho & Kệ Pallet',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <ShopOutlined /> Tồn Kho & Kệ Pallet
+                    </span>
+                  ),
                   children: (
                     <div className="space-y-4 pt-2">
                       <div className="grid grid-cols-2 gap-3">
@@ -1561,7 +1561,7 @@ export const LotsListPage: React.FC = () => {
                             <span className="text-xs text-text-muted">hộp</span>
                           </div>
                           <span className="text-[11px] text-text-secondary mt-1 block">
-                            Đang đặt trước / giữ hàng: <strong className="text-amber-800">{detailLot.reservedBoxes || 0} hộp</strong>
+                            Đang đặt trước / giữ hàng: <strong className="text-brand font-mono">{detailLot.reservedBoxes || 0} hộp</strong>
                           </span>
                         </div>
                       </div>
@@ -1595,18 +1595,18 @@ export const LotsListPage: React.FC = () => {
 
                       {/* Odd Lot Clearance Suggestion */}
                       {(detailLot.isOddLot || detailLot.remainingSqm < salesPolicy.defaultOddLotThreshold) && (
-                        <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 space-y-2">
-                          <span className="font-bold text-amber-900 text-sm flex items-center gap-1.5">
+                        <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-4 space-y-2">
+                          <span className="font-bold text-brand text-sm flex items-center gap-1.5">
                             <PercentageOutlined /> Chính sách xả kho lô lẻ
                           </span>
-                          <p className="text-xs text-amber-800">
+                          <p className="text-xs text-text-secondary">
                             Lô hàng này có diện tích còn lại dưới {salesPolicy.defaultOddLotThreshold} m². Hệ thống tự động kích hoạt mức chiết khấu <strong>{detailLot.salesDiscountSuggested || 15}%</strong> để nhân viên kinh doanh chào bán kèm đơn công trình lớn.
                           </p>
                           <div className="pt-1">
                             <Button
                               variant="outline"
                               size="sm"
-                              className="!border-amber-600 !text-amber-900 hover:!bg-amber-100"
+                              icon={<PercentageOutlined />}
                               onClick={() => message.success(`Đã phát thông báo chào xả lô lẻ ${detailLot.lotNumber} với chiết khấu -${detailLot.salesDiscountSuggested || 15}%!`)}
                             >
                               Phát thông báo chào bán lô lẻ
@@ -1619,7 +1619,11 @@ export const LotsListPage: React.FC = () => {
                 },
                 {
                   key: 'trace',
-                  label: 'Truy Vết & Lịch Sử Luân Chuyển',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <ClockCircleOutlined /> Truy Vết & Lịch Sử Luân Chuyển
+                    </span>
+                  ),
                   children: (
                     <div className="space-y-4 pt-2">
                       <div className="rounded-xl border border-border-divider p-4 bg-white shadow-xs">
@@ -1639,7 +1643,7 @@ export const LotsListPage: React.FC = () => {
                               actor: 'Nguyễn Văn Minh (Thủ kho)',
                             },
                           ]).map((log) => ({
-                            color: log.type === 'import' ? '#11025e' : log.type === 'quarantine' ? '#cf1322' : '#389e0d',
+                            color: log.type === 'quarantine' ? '#cf1322' : '#11025e',
                             children: (
                               <div className="space-y-0.5 text-xs">
                                 <div className="flex items-center justify-between">
@@ -1670,7 +1674,11 @@ export const LotsListPage: React.FC = () => {
                 },
                 {
                   key: 'kcs',
-                  label: 'Nghiệm Thu KCS & Phong Toả',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <SafetyCertificateOutlined /> Nghiệm Thu KCS & Phong Toả
+                    </span>
+                  ),
                   children: (
                     <div className="space-y-4 pt-2">
                       <div className="rounded-xl border border-border-divider p-4 bg-white shadow-xs space-y-3">
@@ -1862,8 +1870,8 @@ export const LotsListPage: React.FC = () => {
                   }}
                   className={`cursor-pointer rounded-lg border p-2.5 transition-all text-center ${
                     labelType === 'odd_lot'
-                      ? 'border-amber-600 bg-amber-50 ring-1 ring-amber-600 text-amber-900 font-bold'
-                      : 'border-border-divider bg-white text-text-main hover:border-amber-500/40'
+                      ? 'border-brand bg-brand-light ring-1 ring-brand text-brand-dark font-bold'
+                      : 'border-border-divider bg-white text-text-main hover:border-brand/40'
                   }`}
                 >
                   <span className="block text-xs">Tem Lô Lẻ (Thanh Lý)</span>
@@ -2103,7 +2111,7 @@ export const LotsListPage: React.FC = () => {
                         labelType === 'quarantine'
                           ? 'bg-status-error text-white'
                           : labelType === 'odd_lot'
-                            ? 'bg-amber-600 text-white'
+                            ? 'bg-brand text-white'
                             : 'bg-black text-white'
                       }`}
                     >
@@ -2123,7 +2131,7 @@ export const LotsListPage: React.FC = () => {
 
                 {/* 2. Banner đặc biệt nếu là lô lẻ hoặc phong toả */}
                 {labelType === 'odd_lot' && (
-                  <div className="bg-amber-50 border border-amber-300 rounded p-1.5 text-center text-amber-900 font-bold text-xs">
+                  <div className="bg-brand-light border border-border-brand/40 rounded p-1.5 text-center text-brand font-bold text-xs">
                     TEM LÔ LẺ THANH LÝ &bull; CHIẾT KHẤU ĐẶC BIỆT -20%
                   </div>
                 )}

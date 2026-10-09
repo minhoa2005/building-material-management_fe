@@ -20,7 +20,6 @@ import {
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Checkbox,
@@ -439,7 +438,7 @@ export const SupplierReturnsPage: React.FC = () => {
 
   // Helper Defect Label
   const renderDefectTag = (defectType?: DefectType, severity?: 'critical' | 'major' | 'minor') => {
-    let colorClass = 'bg-bg-brand-soft border-border-brand text-brand';
+    let colorClass = 'bg-brand-light border-border-brand/30 text-brand';
     let label = 'Khuyết tật men';
 
     switch (defectType) {
@@ -449,23 +448,23 @@ export const SupplierReturnsPage: React.FC = () => {
         break;
       case 'warpage':
         label = 'Cong vênh > 1.5mm';
-        colorClass = 'bg-amber-500/10 border-amber-500/30 text-amber-700';
+        colorClass = 'bg-bg-neutral-pill border-border-divider text-text-secondary';
         break;
       case 'glaze_crack':
         label = 'Rạn nứt men';
-        colorClass = 'bg-purple-500/10 border-purple-500/30 text-purple-700';
+        colorClass = 'bg-bg-neutral-pill border-border-divider text-text-secondary';
         break;
       case 'shade_mismatch':
         label = 'Lệch Tone màu';
-        colorClass = 'bg-blue-500/10 border-blue-500/30 text-blue-700';
+        colorClass = 'bg-bg-neutral-pill border-border-divider text-text-secondary';
         break;
       case 'calibre_mismatch':
         label = 'Sai cỡ Calibre';
-        colorClass = 'bg-orange-500/10 border-orange-500/30 text-orange-700';
+        colorClass = 'bg-bg-neutral-pill border-border-divider text-text-secondary';
         break;
       case 'surface_pinhole':
         label = 'Lỗ kim bọt men';
-        colorClass = 'bg-neutral-500/10 border-neutral-500/30 text-text-secondary';
+        colorClass = 'bg-bg-neutral-pill border-border-divider text-text-secondary';
         break;
     }
 
@@ -522,7 +521,7 @@ export const SupplierReturnsPage: React.FC = () => {
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono font-semibold text-[11px] ${
                   isHighDefect
                     ? 'bg-status-error/15 text-status-error border border-status-error/30'
-                    : 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20'
+                    : 'bg-brand-light text-brand border border-border-brand/30'
                 }`}
               >
                 {isHighDefect && <AlertOutlined className="text-[11px]" />}
@@ -531,7 +530,7 @@ export const SupplierReturnsPage: React.FC = () => {
 
               {isHighDefect && (
                 <Tooltip title="Tỉ lệ lỗi vượt trần 2.0% theo hợp đồng nguyên tắc đại lý, kích hoạt quyền phạt 5% giá trị lô gạch!">
-                  <span className="text-[10px] font-bold text-status-error bg-red-50 border border-red-200 px-1 rounded">
+                  <span className="text-[10px] font-bold text-status-error bg-status-error/10 border border-status-error/30 px-1 rounded">
                     Phạt 5%
                   </span>
                 </Tooltip>
@@ -628,7 +627,7 @@ export const SupplierReturnsPage: React.FC = () => {
             {formatVND(r.returnTotalValue)}
           </div>
           {r.penaltyApplied && r.penaltyAmount ? (
-            <div className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+            <div className="text-[10px] text-status-error font-semibold bg-status-error/10 px-1.5 py-0.5 rounded border border-status-error/30">
               Phạt 5%: +{formatVND(r.penaltyAmount)}
             </div>
           ) : null}
@@ -650,7 +649,7 @@ export const SupplierReturnsPage: React.FC = () => {
         if (type === 'debt_deduction') {
           return (
             <div className="space-y-0.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-brand border border-purple-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
                 <DollarOutlined className="text-[10px]" /> Cấn trừ công nợ
               </span>
               <div className="text-[10px] text-text-muted">Giảm trừ kỳ đối soát</div>
@@ -660,7 +659,7 @@ export const SupplierReturnsPage: React.FC = () => {
         if (type === 'exchange') {
           return (
             <div className="space-y-0.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
                 <SyncOutlined className="text-[10px]" /> Đổi lô mới
               </span>
               <div className="text-[10px] text-text-muted">Đúng Tone &amp; Calibre</div>
@@ -669,7 +668,7 @@ export const SupplierReturnsPage: React.FC = () => {
         }
         return (
           <div className="space-y-0.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
               <RollbackOutlined className="text-[10px]" /> Hoàn tiền mặt
             </span>
             <div className="text-[10px] text-text-muted">Chuyển khoản NCC</div>
@@ -685,20 +684,20 @@ export const SupplierReturnsPage: React.FC = () => {
       render: (st: string) => {
         if (st === 'pending') {
           return (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 border border-amber-500/30">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
               <ClockCircleOutlined className="text-[10px]" /> Chờ duyệt
             </span>
           );
         }
         if (st === 'approved') {
           return (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
               <CheckCircleOutlined className="text-[10px]" /> Đã duyệt
             </span>
           );
         }
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-status-error/10 text-status-error border border-status-error/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
             <CloseCircleOutlined className="text-[10px]" /> Từ chối
           </span>
         );
@@ -1244,12 +1243,12 @@ export const SupplierReturnsPage: React.FC = () => {
                 </span>
                 {drawerReturn && (
                   <span
-                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                    className={`px-2 py-0.5 rounded text-xs font-semibold ${
                       drawerReturn.status === 'pending'
-                        ? 'bg-amber-100 text-amber-800'
+                        ? 'bg-brand-light text-brand border border-border-brand/30'
                         : drawerReturn.status === 'approved'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-red-100 text-red-800'
+                        ? 'bg-brand-light text-brand border border-border-brand/30'
+                        : 'bg-status-error/10 text-status-error border border-status-error/30'
                     }`}
                   >
                     {drawerReturn.status === 'pending'
@@ -1308,14 +1307,17 @@ export const SupplierReturnsPage: React.FC = () => {
       >
         {drawerReturn && (
           <div className="space-y-4">
-            {/* Defect Warning Alert if supplier error > 2% */}
+            {/* Defect Warning Box if supplier error > 2% */}
             {drawerReturn.supplierDefectRate90d > 2.0 && (
-              <Alert
-                type="warning"
-                message="Cảnh báo tỷ lệ lỗi nhà cung cấp vượt ngưỡng hợp đồng"
-                description={`Tỷ lệ lỗi 90 ngày của ${drawerReturn.supplierName} hiện tại là ${drawerReturn.supplierDefectRate90d}%, vượt mức cho phép 2.0%. Theo phụ lục HĐ đại lý số PL-CL-2026, Store Owner có quyền áp dụng mức phạt 5% trên tổng giá trị lô hàng xuất trả.`}
-                showIcon
-              />
+              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-status-error flex items-center gap-1.5">
+                  <WarningOutlined />
+                  Cảnh báo tỷ lệ lỗi nhà cung cấp vượt ngưỡng hợp đồng
+                </div>
+                <p className="text-text-secondary leading-relaxed text-[11px]">
+                  Tỷ lệ lỗi 90 ngày của {drawerReturn.supplierName} hiện tại là {drawerReturn.supplierDefectRate90d}%, vượt mức cho phép 2.0%. Theo phụ lục HĐ đại lý số PL-CL-2026, Store Owner có quyền áp dụng mức phạt 5% trên tổng giá trị lô hàng xuất trả.
+                </p>
+              </div>
             )}
 
             {/* Drawer Subtabs */}
@@ -1323,10 +1325,38 @@ export const SupplierReturnsPage: React.FC = () => {
               activeKey={drawerTab}
               onChange={setDrawerTab}
               items={[
-                { key: 'overview', label: '1. Lô Hàng & Kho Lưu' },
-                { key: 'kcs_evidence', label: '2. Giám Định KCS & Ảnh Lỗi' },
-                { key: 'financial', label: '3. Đối Soát & Công Nợ' },
-                { key: 'audit_log', label: '4. Nhật Ký Xử Lý' },
+                {
+                  key: 'overview',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <ShopOutlined /> 1. Lô Hàng & Kho Lưu
+                    </span>
+                  ),
+                },
+                {
+                  key: 'kcs_evidence',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <SafetyCertificateOutlined /> 2. Giám Định KCS & Ảnh Lỗi
+                    </span>
+                  ),
+                },
+                {
+                  key: 'financial',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <DollarOutlined /> 3. Đối Soát & Công Nợ
+                    </span>
+                  ),
+                },
+                {
+                  key: 'audit_log',
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      <AuditOutlined /> 4. Nhật Ký Xử Lý
+                    </span>
+                  ),
+                },
               ]}
             />
 
@@ -1568,7 +1598,7 @@ export const SupplierReturnsPage: React.FC = () => {
                     </div>
 
                     {applyPenalty && (
-                      <div className="flex justify-between text-amber-700 font-semibold bg-amber-50 p-2 rounded border border-amber-200">
+                      <div className="flex justify-between text-status-error font-semibold bg-status-error/10 p-2 rounded border border-status-error/30">
                         <span>Chế tài phạt 5% do tỷ lệ lỗi &gt; 2.0% (+):</span>
                         <span className="font-mono font-bold">
                           +{formatVND(Math.round(drawerReturn.returnTotalValue * 0.05))}
@@ -1652,7 +1682,7 @@ export const SupplierReturnsPage: React.FC = () => {
               <div className="space-y-3 text-xs">
                 <div className="p-3.5 rounded-xl border border-border-divider bg-white space-y-4">
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       1
                     </span>
                     <div>
@@ -1662,7 +1692,7 @@ export const SupplierReturnsPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       2
                     </span>
                     <div>
@@ -1672,7 +1702,7 @@ export const SupplierReturnsPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold text-xs shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-bold text-xs shrink-0">
                       3
                     </span>
                     <div>
@@ -1685,10 +1715,10 @@ export const SupplierReturnsPage: React.FC = () => {
                     <span
                       className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                         drawerReturn.status === 'approved'
-                          ? 'bg-emerald-500 text-white'
+                          ? 'bg-brand text-white'
                           : drawerReturn.status === 'rejected'
                           ? 'bg-status-error text-white'
-                          : 'bg-amber-100 text-amber-800'
+                          : 'bg-brand-light text-brand border border-border-brand/30'
                       }`}
                     >
                       4

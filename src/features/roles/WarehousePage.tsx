@@ -2,15 +2,17 @@ import React, { useState, useMemo } from 'react';
 import {
   AlertOutlined,
   AppstoreOutlined,
+  AuditOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
   DropboxOutlined,
   EyeOutlined,
   PlusOutlined,
   ReloadOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import {
   AdvancedSearchDrawer,
-  Alert,
   Button,
   Card,
   Dialog,
@@ -120,15 +122,15 @@ export const WarehousePage: React.FC = () => {
   const getShadeTag = (shade?: string) => {
     switch (shade) {
       case 'V1':
-        return <Tag color="blue">V1 • Đồng nhất</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V1 • Đồng nhất</Tag>;
       case 'V2':
-        return <Tag color="cyan">V2 • Biến đổi nhẹ</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V2 • Biến đổi nhẹ</Tag>;
       case 'V3':
-        return <Tag color="orange">V3 • Vân đá tự nhiên</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V3 • Vân đá tự nhiên</Tag>;
       case 'V4':
-        return <Tag color="purple">V4 • Biến đổi tự do</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V4 • Biến đổi tự do</Tag>;
       default:
-        return <Tag color="default">V1 • Chuẩn</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V1 • Chuẩn</Tag>;
     }
   };
 
@@ -145,7 +147,7 @@ export const WarehousePage: React.FC = () => {
       key: 'column-1',
       title: <>Nhãn Hàng</>,
       align: 'left',
-      render: (_, prod) => (<div className=""><Tag color="cyan">{prod.brand}</Tag></div>),
+      render: (_, prod) => (<div className=""><Tag className="bg-brand-light text-brand border-border-brand/30 font-medium">{prod.brand}</Tag></div>),
     },
     {
       key: 'column-2',
@@ -214,13 +216,23 @@ export const WarehousePage: React.FC = () => {
       key: 'column-8',
       title: <>Trạng Thái</>,
       align: 'center',
-      render: (_, prod) => (<div className="text-center">{prod.status === 'available' ? (
-                      <Tag color="success">Còn Hàng</Tag>
-                    ) : prod.status === 'low_stock' ? (
-                      <Tag color="warning">Sắp Hết</Tag>
-                    ) : (
-                      <Tag color="error">Hết Hàng</Tag>
-                    )}</div>),
+      render: (_, prod) => (
+        <div className="text-center">
+          {prod.status === 'available' ? (
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
+              <CheckCircleOutlined className="text-[10px]" /> Còn Hàng
+            </span>
+          ) : prod.status === 'low_stock' ? (
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
+              <WarningOutlined className="text-[10px]" /> Sắp Hết
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
+              <CloseCircleOutlined className="text-[10px]" /> Hết Hàng
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'column-9',
@@ -313,12 +325,12 @@ export const WarehousePage: React.FC = () => {
             <span className="text-xs font-semibold uppercase text-text-muted">
               Tồn Khả Dụng Để Xuất Bán
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-50 text-green-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <CheckCircleOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-green-700">
+            <div className="text-2xl font-black text-brand">
               {totalAvailableM2.toLocaleString('vi-VN')} m²
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -332,12 +344,12 @@ export const WarehousePage: React.FC = () => {
             <span className="text-xs font-semibold uppercase text-text-muted">
               Đang Giữ Chỗ Chờ Giao
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <AppstoreOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-blue-700">
+            <div className="text-2xl font-black text-text-main">
               {totalReservedM2.toLocaleString('vi-VN')} m²
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -351,7 +363,7 @@ export const WarehousePage: React.FC = () => {
             <span className="text-xs font-semibold uppercase text-text-muted">
               Số Mẻ Lô Đang Quản Lý
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
               <AlertOutlined />
             </span>
           </div>
@@ -361,7 +373,7 @@ export const WarehousePage: React.FC = () => {
             </div>
             <div className="mt-1 text-xs text-text-secondary">
               {lowStockCount > 0 ? (
-                <span className="text-amber-600 font-bold">{lowStockCount} lô sắp hết hàng</span>
+                <span className="text-status-error font-bold">{lowStockCount} lô sắp hết hàng</span>
               ) : (
                 'Tất cả các lô đều đủ cơ số an toàn'
               )}
@@ -370,14 +382,16 @@ export const WarehousePage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Warning Rule Alert */}
-      <Alert
-        type="warning"
-        showIcon
-        message="Nguyên tắc xuất kho gạch ốp lát (Quy tắc xuất chuẩn Lô):"
-        description="Ưu tiên tuyệt đối xuất nguyên vẹn cùng một Số Lô (Lot) và Mã Màu (Tone) cho mỗi công trình để tránh sai lệch sắc độ. Nếu bắt buộc phải xuất 2 lô khác nhau, thủ kho phải thông báo với Giám sát công trình và ghi chú rõ vào biên bản giao nhận."
-        className="border-amber-200 bg-amber-50/70"
-      />
+      {/* Warning Rule Notice Box */}
+      <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
+        <div className="font-bold text-brand flex items-center gap-1.5">
+          <AuditOutlined />
+          Nguyên tắc xuất kho gạch ốp lát (Quy tắc xuất chuẩn Lô):
+        </div>
+        <p className="text-text-secondary leading-relaxed text-[11px]">
+          Ưu tiên tuyệt đối xuất nguyên vẹn cùng một Số Lô (Lot) và Mã Màu (Tone) cho mỗi công trình để tránh sai lệch sắc độ. Nếu bắt buộc phải xuất 2 lô khác nhau, thủ kho phải thông báo với Giám sát công trình và ghi chú rõ vào biên bản giao nhận.
+        </p>
+      </div>
 
       {/* Main Table Card */}
       <div className="rounded-xl border border-border-divider bg-bg-card shadow-2xs">
@@ -417,18 +431,22 @@ export const WarehousePage: React.FC = () => {
               <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
               {brandFilter !== 'all' && (
                 <Tag
-                  color="blue"
                   closable
                   onClose={() => setBrandFilter('all')}
+                  className="rounded-full bg-brand-light border-border-brand/30 text-brand text-xs px-2.5 py-0.5"
                 >
                   Nhãn hàng: {brandFilter}
                 </Tag>
               )}
               {statusFilter !== 'all' && (
                 <Tag
-                  color={statusFilter === 'available' ? 'green' : statusFilter === 'low_stock' ? 'orange' : 'red'}
                   closable
                   onClose={() => setStatusFilter('all')}
+                  className={`rounded-full text-xs px-2.5 py-0.5 ${
+                    statusFilter === 'out_of_stock' || statusFilter === 'low_stock'
+                      ? 'bg-status-error/10 border-status-error/30 text-status-error font-semibold'
+                      : 'bg-brand-light border-border-brand/30 text-brand font-semibold'
+                  }`}
                 >
                   Trạng thái:{' '}
                   {statusFilter === 'available'
