@@ -2572,11 +2572,29 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     warehouseZone: 'Khu K1 (Gạch lát nền)',
     createdAt: '03/10/2026 11:00',
     status: 'pending',
+    createdBy: 'Trần Tuấn Anh (Tổ trưởng kiểm kê)',
+    department: 'Tổ Kiểm kê & Giám sát chất lượng',
+    reasonCategory: 'forklift_breakage',
+    severity: 'critical',
     totalIncreaseQty: 2,
     totalDecreaseQty: 8,
     totalImpactValue: -2822400,
     totalImpactSqm: -7.68,
     notes: 'Chênh lệch phát hiện sau kiểm kê Quý III do vỡ vụn khi xếp dỡ xe nâng và sót góc pallet',
+    evidencePhotos: [
+      {
+        id: 'ev-adj-01',
+        title: 'Mẻ cạnh góc hộp gạch Prime 80x80 tại K1-A-01-02',
+        description: 'Càng xe nâng va chạm vào mép dưới pallet khiến 2 hộp gạch bị mẻ cạnh nghiêm trọng.',
+        tag: 'Vỡ do xe nâng',
+      },
+      {
+        id: 'ev-adj-02',
+        title: 'Rạn men gạch Viglacera do ngấm nước bãi K1',
+        description: 'Hộp gạch tầng đáy tiếp xúc sàn ngấm nước bão dẫn đến ố vàng men bóng và nứt chân chim.',
+        tag: 'Hư hỏng ẩm ướt',
+      },
+    ],
     items: [
       {
         id: 'adj-i-1',
@@ -2661,11 +2679,23 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     warehouseZone: 'Khu Hàng Hư Hỏng',
     createdAt: '07/10/2026 10:15',
     status: 'pending',
+    createdBy: 'Lê Văn Đạt (Tài xế xe tải 29H-882.14)',
+    department: 'Đội Vận tải & Trung chuyển',
+    reasonCategory: 'transit_loss',
+    severity: 'medium',
     totalIncreaseQty: 0,
     totalDecreaseQty: 4,
     totalImpactValue: -1881600,
     totalImpactSqm: -7.68,
     notes: 'Vỡ vụn 4 hộp gạch Prime 80x80 trên xe tải chuyển kho CK-2026-0105 do phanh gấp trên cầu Thăng Long',
+    evidencePhotos: [
+      {
+        id: 'ev-adj-03',
+        title: 'Hiện trường đổ vỡ thùng xe tải cầu Thăng Long',
+        description: 'Dây chằng pallet bị đứt khi xe phanh gấp tránh xe máy, 4 hộp gạch rơi sàn thùng xe vỡ nát.',
+        tag: 'Sự cố xe tải',
+      },
+    ],
     items: [
       {
         id: 'adj-i-5',
@@ -2674,6 +2704,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         lotNumber: 'LOT-PRI-202608-B08',
         colorTone: 'B08',
         calibre: 'C2',
+        locationCode: 'DA-HH-01',
         sqmPerBox: 1.92,
         bookQty: 100,
         actualQty: 96,
@@ -2695,11 +2726,23 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     warehouseZone: 'Khu K2 (Gạch bóng kiếng)',
     createdAt: '08/10/2026 09:45',
     status: 'pending',
+    createdBy: 'Nguyễn Văn Hùng (Thủ kho Hà Nội)',
+    department: 'Ban Quản trị Kho Tổng Hà Nội',
+    reasonCategory: 'moisture_damage',
+    severity: 'medium',
     totalIncreaseQty: 0,
     totalDecreaseQty: 5,
     totalImpactValue: -1920000,
     totalImpactSqm: -7.2,
     notes: 'Thủ kho phát hiện nứt men 5 hộp gạch Catalan Porcelain 60x120 do ẩm sàn bãi trong đợt mưa bão',
+    evidencePhotos: [
+      {
+        id: 'ev-adj-04',
+        title: 'Ẩm chân tường rạn men bề mặt gạch khổ lớn',
+        description: 'Nước mưa ngấm qua khe tường kho K2 làm ẩm thùng carton khiến 5 hộp gạch Catalan nứt rạn.',
+        tag: 'Ẩm ướt lưu kho',
+      },
+    ],
     items: [
       {
         id: 'adj-i-6',
@@ -2708,6 +2751,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         lotNumber: 'LOT-CAT-202606-C02',
         colorTone: 'C02',
         calibre: 'C2',
+        locationCode: 'K2-B-01-02',
         sqmPerBox: 1.44,
         bookQty: 30,
         actualQty: 25,
@@ -2729,6 +2773,10 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     warehouseZone: 'Khu Gạch Lát Nền',
     createdAt: '26/09/2026 16:30',
     status: 'applied',
+    createdBy: 'Phạm Đình Quý (Thủ kho Long Biên)',
+    department: 'Ban Quản trị Kho Long Biên',
+    reasonCategory: 'normal_tolerance',
+    severity: 'low',
     totalIncreaseQty: 0,
     totalDecreaseQty: 2,
     totalImpactValue: -768000,
@@ -2745,6 +2793,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         lotNumber: 'LOT-VGC-202607-P01',
         colorTone: 'V04',
         calibre: 'C3',
+        locationCode: 'LB-LN-03',
         sqmPerBox: 1.44,
         bookQty: 40,
         actualQty: 38,
@@ -2753,6 +2802,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         costPrice: 384000,
         impactValue: -768000,
         diffHistory90d: 'Lệch 1 lần (-2 hộp)',
+        reason: 'Hao hụt mẻ góc tự nhiên trong quá trình soạn hàng lẻ cho khách',
       },
     ],
   },
@@ -2765,6 +2815,10 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     warehouseZone: 'Khu Hàng Hư Hỏng',
     createdAt: '25/09/2026 14:00',
     status: 'applied',
+    createdBy: 'Nguyễn Hoàng Long (Tài xế trung chuyển)',
+    department: 'Đội Vận tải & Trung chuyển',
+    reasonCategory: 'transit_loss',
+    severity: 'low',
     totalIncreaseQty: 0,
     totalDecreaseQty: 3,
     totalImpactValue: -588000,
@@ -2781,6 +2835,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         lotNumber: 'LOT-PRI-202606-W04',
         colorTone: 'W01',
         calibre: 'C1',
+        locationCode: 'LB-HH-02',
         sqmPerBox: 1.44,
         bookQty: 60,
         actualQty: 57,
@@ -2789,6 +2844,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         costPrice: 196000,
         impactValue: -588000,
         diffHistory90d: 'Lệch 1 lần (-3 hộp)',
+        reason: 'Rơi đổ va đập khi xe tải dừng đèn đỏ đột ngột',
       },
     ],
   },
@@ -2798,14 +2854,38 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     sourceDoc: 'KK-2026-AUG-DA',
     sourceDocType: 'stocktake',
     warehouseName: 'Kho Đông Anh',
+    warehouseZone: 'Khu Gạch Ngoại Thất',
     createdAt: '28/08/2026 10:00',
     status: 'rejected',
+    createdBy: 'Vũ Đức Thịnh (Thủ kho Đông Anh)',
+    department: 'Ban Quản trị Kho Đông Anh',
+    reasonCategory: 'count_error',
+    severity: 'critical',
     totalIncreaseQty: 0,
     totalDecreaseQty: 15,
     totalImpactValue: -5400000,
     totalImpactSqm: -21.6,
     rejectionReason: 'Số lượng lệch 15 hộp vượt quá dung sai cho phép mà không có ảnh hiện trường. Yêu cầu kiểm tra lại sổ sách và camera bốc hàng.',
-    items: [],
+    items: [
+      {
+        id: 'adj-i-9',
+        productSku: 'GK-DT-6060-A1',
+        productName: 'Gạch Ngoại Thất Đồng Tâm Chống Trơn Cotto 60x60',
+        lotNumber: 'LOT-DT-202605-D02',
+        colorTone: 'T02',
+        calibre: 'C2',
+        locationCode: 'DA-NT-01',
+        sqmPerBox: 1.44,
+        bookQty: 120,
+        actualQty: 105,
+        diffQty: -15,
+        diffSqm: -21.6,
+        costPrice: 360000,
+        impactValue: -5400000,
+        diffHistory90d: 'Chưa từng ghi nhận',
+        reason: 'Nghi vấn đếm sót dãy kệ ngoài hoặc xuất nhầm cho công trình Vinpearl',
+      },
+    ],
   },
 ];
 
@@ -3159,7 +3239,7 @@ export const ownerStore = {
   // Adjustments
   getAdjustments(): StockAdjustment[] {
     const stored = loadFromStorage<StockAdjustment[] | null>(STORAGE_KEYS.ADJUSTMENTS, null);
-    if (!stored || stored.length < DEFAULT_ADJUSTMENTS.length || !stored[0]?.totalImpactSqm) {
+    if (!stored || stored.length < DEFAULT_ADJUSTMENTS.length || !stored[0]?.totalImpactSqm || !stored[0]?.createdBy) {
       saveToStorage(STORAGE_KEYS.ADJUSTMENTS, DEFAULT_ADJUSTMENTS);
       return DEFAULT_ADJUSTMENTS;
     }
@@ -3167,6 +3247,32 @@ export const ownerStore = {
   },
   getAdjustmentById(id: string): StockAdjustment | undefined {
     return this.getAdjustments().find((a) => a.id === id);
+  },
+  createAdjustment(
+    data: Omit<StockAdjustment, 'id' | 'code' | 'createdAt' | 'status'>,
+  ): StockAdjustment {
+    const list = this.getAdjustments();
+    const newId = `adj-${Date.now().toString().slice(-4)}`;
+    const nextNum = (list.length + 1).toString().padStart(4, '0');
+    const newCode = `YCĐC-2026-${nextNum}`;
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const year = now.getFullYear();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const createdAt = `${day}/${month}/${year} ${hours}:${minutes}`;
+
+    const newAdjustment: StockAdjustment = {
+      ...data,
+      id: newId,
+      code: newCode,
+      createdAt,
+      status: 'pending',
+    };
+    list.unshift(newAdjustment);
+    saveToStorage(STORAGE_KEYS.ADJUSTMENTS, list);
+    return newAdjustment;
   },
   approveAdjustment(
     id: string,

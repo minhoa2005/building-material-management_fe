@@ -399,6 +399,17 @@ export interface StockAdjustment {
   notes?: string;
   approvalNotes?: string;
   rejectionReason?: string;
+  createdBy?: string;
+  department?: string;
+  reasonCategory?: 'forklift_breakage' | 'moisture_damage' | 'count_error' | 'transit_loss' | 'normal_tolerance' | 'other';
+  severity?: 'critical' | 'medium' | 'low';
+  evidencePhotos?: {
+    id: string;
+    title: string;
+    description: string;
+    tag: string;
+    imageUrl?: string;
+  }[];
   items: AdjustmentItem[];
 }
 

@@ -2,15 +2,22 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AuditOutlined,
+  BarChartOutlined,
+  CameraOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  DownOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
   FileDoneOutlined,
+  FilePdfOutlined,
+  PlusOutlined,
+  PrinterOutlined,
   ReloadOutlined,
   SwapOutlined,
   SyncOutlined,
+  UpOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -34,6 +41,16 @@ import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '../ownerStore';
 import type { AdjustmentItem, StockAdjustment } from '../ownerTypes';
 
+type AccountingAccount = NonNullable<StockAdjustment['accountingAccount']>;
+
+interface EvidencePhoto {
+  id: string;
+  title: string;
+  description: string;
+  tag: string;
+  imageUrl?: string;
+}
+
 export const AdjustmentsListPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -47,6 +64,8 @@ export const AdjustmentsListPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWarehouse, setSelectedWarehouse] = useState('all');
   const [selectedSourceType, setSelectedSourceType] = useState('all');
+  const [selectedReasonCategory, setSelectedReasonCategory] = useState('all');
+  const [selectedSeverity, setSelectedSeverity] = useState('all');
   const [lossOnly, setLossOnly] = useState(false);
 
   // Row selection for batch actions
@@ -56,9 +75,12 @@ export const AdjustmentsListPage: React.FC = () => {
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
   const [draftWarehouse, setDraftWarehouse] = useState('all');
   const [draftSourceType, setDraftSourceType] = useState('all');
+  const [draftReasonCategory, setDraftReasonCategory] = useState('all');
+  const [draftSeverity, setDraftSeverity] = useState('all');
   const [draftLossOnly, setDraftLossOnly] = useState(false);
 
-  type AccountingAccount = NonNullable<StockAdjustment['accountingAccount']>;
+  // Analytics panel toggle
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   // Inline Review / Approval Drawer state (680px)
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -83,6 +105,40 @@ export const AdjustmentsListPage: React.FC = () => {
   const [batchAccount, setBatchAccount] = useState<AccountingAccount>('Hao hụt định mức');
   const [batchNotes, setBatchNotes] = useState('');
 
+  // Print Preview Modal (Biên bản điều chỉnh chuẩn)
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [printAdjustment, setPrintAdjustment] = useState<StockAdjustment | null>(null);
+
+  // Evidence Photos Modal
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoList, setPhotoList] = useState<EvidencePhoto[]>([]);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoSlipCode, setPhotoSlipCode] = useState('');
+
+  // Create Manual Adjustment Modal
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const warehouses = ownerStore.getWarehouses();
+  const products = ownerStore.getProducts();
+
+  const [createWarehouse, setCreateWarehouse] = useState(warehouses[0]?.name || 'Kho Hà Nội (Kho Tổng)');
+  const [createZone, setCreateZone] = useState('Khu K1 (Gạch lát nền)');
+  const [createSourceType, setCreateSourceType] = useState<StockAdjustment['sourceDocType']>('defect_note');
+  const [createSourceDoc, setCreateSourceDoc] = useState(`BBHL-2026-${Date.now().toString().slice(-4)}`);
+  const [createCreatedBy, setCreateCreatedBy] = useState('Nguyễn Văn Hùng (Thủ kho Hà Nội)');
+  const [createDepartment, setCreateDepartment] = useState('Ban Quản trị Kho Tổng');
+  const [createReasonCat, setCreateReasonCat] = useState<NonNullable<StockAdjustment['reasonCategory']>>('forklift_breakage');
+  const [createNotes, setCreateNotes] = useState('');
+
+  // Line items state for create modal
+  const [newItemSku, setNewItemSku] = useState(products[0]?.sku || 'GK-PRI-8080-A1');
+  const [newItemLot, setNewItemLot] = useState('LOT-202610-A01');
+  const [newItemTone, setNewItemTone] = useState('B08');
+  const [newItemCalibre, setNewItemCalibre] = useState('C2');
+  const [newItemLocation, setNewItemLocation] = useState('K1-A-01-05');
+  const [newItemBookQty, setNewItemBookQty] = useState('50');
+  const [newItemActualQty, setNewItemActualQty] = useState('46');
+  const [newItemReason, setNewItemReason] = useState('Vỡ góc 4 hộp do va chạm xe nâng khi xếp dỡ');
+
   const refreshList = () => {
     setAdjustments([...ownerStore.getAdjustments()]);
   };
@@ -91,7 +147,7 @@ export const AdjustmentsListPage: React.FC = () => {
     const list = ownerStore.resetAdjustments();
     setAdjustments(list);
     setSelectedRowKeys([]);
-    message.success('Đã khôi phục dữ liệu mẫu 6 phiếu điều chỉnh tồn kho!');
+    message.success('Đã khôi phục dữ liệu mẫu 6 phiếu điều chỉnh tồn kho chi tiết!');
   };
 
   const warehouseOptions = useMemo(() => {
@@ -102,15 +158,19 @@ export const AdjustmentsListPage: React.FC = () => {
     let count = 0;
     if (selectedWarehouse !== 'all') count++;
     if (selectedSourceType !== 'all') count++;
+    if (selectedReasonCategory !== 'all') count++;
+    if (selectedSeverity !== 'all') count++;
     if (lossOnly) count++;
     return count;
-  }, [selectedWarehouse, selectedSourceType, lossOnly]);
+  }, [selectedWarehouse, selectedSourceType, selectedReasonCategory, selectedSeverity, lossOnly]);
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'pending';
 
   const handleOpenAdvancedSearch = () => {
     setDraftWarehouse(selectedWarehouse);
     setDraftSourceType(selectedSourceType);
+    setDraftReasonCategory(selectedReasonCategory);
+    setDraftSeverity(selectedSeverity);
     setDraftLossOnly(lossOnly);
     setAdvancedSearchOpen(true);
   };
@@ -118,6 +178,8 @@ export const AdjustmentsListPage: React.FC = () => {
   const handleApplyAdvancedSearch = () => {
     setSelectedWarehouse(draftWarehouse);
     setSelectedSourceType(draftSourceType);
+    setSelectedReasonCategory(draftReasonCategory);
+    setSelectedSeverity(draftSeverity);
     setLossOnly(draftLossOnly);
     setAdvancedSearchOpen(false);
   };
@@ -126,9 +188,13 @@ export const AdjustmentsListPage: React.FC = () => {
     setSearchQuery('');
     setSelectedWarehouse('all');
     setSelectedSourceType('all');
+    setSelectedReasonCategory('all');
+    setSelectedSeverity('all');
     setLossOnly(false);
     setDraftWarehouse('all');
     setDraftSourceType('all');
+    setDraftReasonCategory('all');
+    setDraftSeverity('all');
     setDraftLossOnly(false);
     setActiveTab('pending');
   };
@@ -136,9 +202,13 @@ export const AdjustmentsListPage: React.FC = () => {
   const clearAdvancedFilters = () => {
     setSelectedWarehouse('all');
     setSelectedSourceType('all');
+    setSelectedReasonCategory('all');
+    setSelectedSeverity('all');
     setLossOnly(false);
     setDraftWarehouse('all');
     setDraftSourceType('all');
+    setDraftReasonCategory('all');
+    setDraftSeverity('all');
     setDraftLossOnly(false);
   };
 
@@ -156,6 +226,8 @@ export const AdjustmentsListPage: React.FC = () => {
       // Dropdown filters
       if (selectedWarehouse !== 'all' && item.warehouseName !== selectedWarehouse) return false;
       if (selectedSourceType !== 'all' && item.sourceDocType !== selectedSourceType) return false;
+      if (selectedReasonCategory !== 'all' && item.reasonCategory !== selectedReasonCategory) return false;
+      if (selectedSeverity !== 'all' && item.severity !== selectedSeverity) return false;
       if (lossOnly && item.totalImpactValue >= 0) return false;
 
       // Search
@@ -165,18 +237,22 @@ export const AdjustmentsListPage: React.FC = () => {
         const matchSource = item.sourceDoc.toLowerCase().includes(q);
         const matchWh = item.warehouseName.toLowerCase().includes(q);
         const matchNotes = (item.notes || '').toLowerCase().includes(q);
+        const matchStaff = (item.createdBy || '').toLowerCase().includes(q);
+        const matchDept = (item.department || '').toLowerCase().includes(q);
         const matchItems = item.items?.some(
           (i) =>
             i.productName.toLowerCase().includes(q) ||
             i.productSku.toLowerCase().includes(q) ||
-            i.lotNumber.toLowerCase().includes(q),
+            i.lotNumber.toLowerCase().includes(q) ||
+            (i.reason || '').toLowerCase().includes(q) ||
+            (i.locationCode || '').toLowerCase().includes(q),
         );
-        if (!matchCode && !matchSource && !matchWh && !matchNotes && !matchItems) return false;
+        if (!matchCode && !matchSource && !matchWh && !matchNotes && !matchStaff && !matchDept && !matchItems) return false;
       }
 
       return true;
     });
-  }, [adjustments, activeTab, selectedWarehouse, selectedSourceType, lossOnly, searchQuery]);
+  }, [adjustments, activeTab, selectedWarehouse, selectedSourceType, selectedReasonCategory, selectedSeverity, lossOnly, searchQuery]);
 
   // Aggregate Stats
   const stats = useMemo(() => {
@@ -194,6 +270,25 @@ export const AdjustmentsListPage: React.FC = () => {
     const stocktakeSourceCount = adjustments.filter((a) => a.sourceDocType === 'stocktake').length;
     const transferSourceCount = adjustments.filter((a) => a.sourceDocType === 'transfer_discrepancy').length;
 
+    // Reason category breakdown
+    const forkliftLoss = adjustments
+      .filter((a) => a.reasonCategory === 'forklift_breakage')
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+    const moistureLoss = adjustments
+      .filter((a) => a.reasonCategory === 'moisture_damage')
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+    const transitLoss = adjustments
+      .filter((a) => a.reasonCategory === 'transit_loss')
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+    const countLoss = adjustments
+      .filter((a) => a.reasonCategory === 'count_error')
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+    const toleranceLoss = adjustments
+      .filter((a) => a.reasonCategory === 'normal_tolerance')
+      .reduce((sum, a) => sum + Math.abs(a.totalImpactValue), 0);
+
+    const totalDamageValue = forkliftLoss + moistureLoss + transitLoss + countLoss + toleranceLoss || 1;
+
     return {
       pendingCount,
       pendingLossValue,
@@ -203,6 +298,12 @@ export const AdjustmentsListPage: React.FC = () => {
       lossCount,
       stocktakeSourceCount,
       transferSourceCount,
+      forkliftLoss,
+      moistureLoss,
+      transitLoss,
+      countLoss,
+      toleranceLoss,
+      totalDamageValue,
     };
   }, [adjustments]);
 
@@ -272,6 +373,81 @@ export const AdjustmentsListPage: React.FC = () => {
     refreshList();
   };
 
+  const handleOpenPrintModal = (item: StockAdjustment) => {
+    setPrintAdjustment(item);
+    setPrintModalOpen(true);
+  };
+
+  const handleOpenPhotoModal = (photos: EvidencePhoto[], slipCode: string) => {
+    if (!photos || photos.length === 0) {
+      message.info('Phiếu này chưa đính kèm ảnh hiện trường.');
+      return;
+    }
+    setPhotoList(photos);
+    setPhotoIndex(0);
+    setPhotoSlipCode(slipCode);
+    setPhotoModalOpen(true);
+  };
+
+  const handleCreateAdjustmentSubmit = () => {
+    const selProd = products.find((p) => p.sku === newItemSku) || products[0];
+    const bQty = parseInt(newItemBookQty, 10) || 0;
+    const aQty = parseInt(newItemActualQty, 10) || 0;
+    const dQty = aQty - bQty;
+    const sqmPerBox = selProd?.packaging?.[0]?.sqm || 1.44;
+    const diffSqm = Math.round(dQty * sqmPerBox * 100) / 100;
+    const costPrice = Math.round((selProd?.refPrice || 250000) * sqmPerBox);
+    const impactVal = dQty * costPrice;
+
+    const newItem: AdjustmentItem = {
+      id: `adj-i-new-${Date.now().toString().slice(-4)}`,
+      productSku: selProd.sku,
+      productName: selProd.name,
+      lotNumber: newItemLot.trim() || 'LOT-202610-A01',
+      colorTone: newItemTone.trim() || 'B08',
+      calibre: newItemCalibre.trim() || 'C2',
+      locationCode: newItemLocation.trim() || 'K1-A-01-05',
+      sqmPerBox,
+      bookQty: bQty,
+      actualQty: aQty,
+      diffQty: dQty,
+      diffSqm,
+      costPrice,
+      impactValue: impactVal,
+      diffHistory90d: 'Phát sinh mới',
+      reason: newItemReason.trim() || 'Hao hụt ghi nhận tại chỗ',
+    };
+
+    const newAdjustment = ownerStore.createAdjustment({
+      sourceDoc: createSourceDoc.trim() || 'BB-2026-OCT-01',
+      sourceDocType: createSourceType,
+      warehouseName: createWarehouse,
+      warehouseZone: createZone.trim() || 'Toàn kho',
+      totalIncreaseQty: dQty > 0 ? dQty : 0,
+      totalDecreaseQty: dQty < 0 ? Math.abs(dQty) : 0,
+      totalImpactValue: impactVal,
+      totalImpactSqm: diffSqm,
+      notes: createNotes.trim() || `Lập biên bản bởi ${createCreatedBy}`,
+      createdBy: createCreatedBy.trim(),
+      department: createDepartment.trim(),
+      reasonCategory: createReasonCat,
+      severity: Math.abs(impactVal) >= 2000000 ? 'critical' : Math.abs(impactVal) >= 500000 ? 'medium' : 'low',
+      evidencePhotos: [
+        {
+          id: `ev-new-${Date.now().toString().slice(-4)}`,
+          title: `Biên bản hiện trường ${selProd.sku}`,
+          description: newItemReason.trim() || 'Ảnh chụp kiện gạch nứt vỡ bốc xếp',
+          tag: 'Ảnh hiện trường',
+        },
+      ],
+      items: [newItem],
+    });
+
+    message.success(`Đã lập thành công phiếu điều chỉnh ${newAdjustment.code}! Đang chờ duyệt.`);
+    setCreateModalOpen(false);
+    refreshList();
+  };
+
   const formatVND = (num: number) => {
     return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
   };
@@ -300,18 +476,90 @@ export const AdjustmentsListPage: React.FC = () => {
       default:
         return (
           <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-muted border border-border-divider">
-            <FileDoneOutlined className="text-[10px]" /> Khác
+            <FileDoneOutlined className="text-[10px]" /> Điều chỉnh thủ công
           </span>
         );
     }
   };
 
-  // Columns for main table
+  // Helper reason category badge
+  const renderReasonBadge = (category?: StockAdjustment['reasonCategory']) => {
+    switch (category) {
+      case 'forklift_breakage':
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
+            Vỡ do xe nâng
+          </span>
+        );
+      case 'moisture_damage':
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-status-error/10 text-status-error border border-status-error/20">
+            Ẩm ướt rạn men
+          </span>
+        );
+      case 'transit_loss':
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
+            Sự cố xe tải
+          </span>
+        );
+      case 'count_error':
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+            Sai sót kiểm đếm
+          </span>
+        );
+      case 'normal_tolerance':
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-secondary border border-border-divider">
+            Định mức ≤ 1.5%
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-text-muted bg-bg-neutral">
+            Chưa phân loại
+          </span>
+        );
+    }
+  };
+
+  // Helper severity badge
+  const renderSeverityBadge = (val: number, sev?: StockAdjustment['severity']) => {
+    if (val > 0) {
+      return (
+        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
+          Thừa tồn (+)
+        </span>
+      );
+    }
+    if (sev === 'critical' || Math.abs(val) >= 2000000) {
+      return (
+        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold bg-status-error/10 text-status-error border border-status-error/20">
+          Thất thoát cao
+        </span>
+      );
+    }
+    if (sev === 'medium' || Math.abs(val) >= 500000) {
+      return (
+        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-bg-neutral text-text-main border border-border-divider">
+          Trung bình
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] text-text-muted bg-bg-neutral">
+        Mức nhẹ
+      </span>
+    );
+  };
+
+  // Main table columns
   const columns: ColumnsType<StockAdjustment> = [
     {
       title: 'Mã Phiếu & Nguồn',
       key: 'code',
-      width: 195,
+      width: 200,
       render: (_, r) => (
         <div className="space-y-1">
           <div>
@@ -348,6 +596,11 @@ export const AdjustmentsListPage: React.FC = () => {
             )}
           </div>
           <div>{renderSourceDocBadge(r.sourceDocType)}</div>
+          {r.createdBy && (
+            <div className="text-[10px] text-text-muted truncate max-w-[190px]" title={r.createdBy}>
+              Lập bởi: <strong className="text-text-secondary">{r.createdBy}</strong>
+            </div>
+          )}
         </div>
       ),
     },
@@ -356,14 +609,41 @@ export const AdjustmentsListPage: React.FC = () => {
       key: 'warehouse',
       width: 175,
       render: (_, r) => (
-        <div>
+        <div className="space-y-1">
           <span className="font-semibold text-text-main text-xs block">{r.warehouseName}</span>
           {r.warehouseZone ? (
-            <span className="inline-block mt-1 text-[11px] text-text-secondary bg-bg-neutral/70 px-1.5 py-0.5 rounded border border-border-divider/50">
+            <span className="inline-block text-[11px] text-text-secondary bg-bg-neutral/70 px-1.5 py-0.5 rounded border border-border-divider/50">
               {r.warehouseZone}
             </span>
           ) : (
             <span className="text-[11px] text-text-muted italic">Toàn bộ kho</span>
+          )}
+          {r.department && (
+            <div className="text-[10px] text-text-muted truncate">
+              {r.department}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: 'Nguyên Nhân & Mức Độ',
+      key: 'reasonSeverity',
+      width: 155,
+      render: (_, r) => (
+        <div className="space-y-1">
+          <div>{renderReasonBadge(r.reasonCategory)}</div>
+          <div>{renderSeverityBadge(r.totalImpactValue, r.severity)}</div>
+          {r.evidencePhotos && r.evidencePhotos.length > 0 && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => handleOpenPhotoModal(r.evidencePhotos || [], r.code)}
+              className="!p-0 !h-auto text-[11px] text-brand flex items-center gap-1 font-semibold hover:underline"
+            >
+              <CameraOutlined className="text-xs" />
+              {r.evidencePhotos.length} ảnh hiện trường
+            </Button>
           )}
         </div>
       ),
@@ -395,12 +675,22 @@ export const AdjustmentsListPage: React.FC = () => {
                   Tone {firstItem.colorTone}
                 </span>
               )}
+              {firstItem.calibre && (
+                <span className="bg-bg-neutral text-text-secondary px-1 rounded font-mono text-[10px]">
+                  Cal {firstItem.calibre}
+                </span>
+              )}
             </div>
-            {remainingCount > 0 && (
-              <span className="text-[11px] text-brand font-medium block">
-                +{remainingCount} mã gạch khác
+            <div className="flex items-center justify-between text-[11px] text-text-muted pt-0.5">
+              <span className="text-brand font-semibold">
+                {r.items.length} mã gạch điều chỉnh
               </span>
-            )}
+              {remainingCount > 0 && (
+                <span className="text-[10px] text-text-muted bg-bg-neutral px-1 py-0.5 rounded">
+                  Bấm [+] xem tất cả
+                </span>
+              )}
+            </div>
           </div>
         );
       },
@@ -408,7 +698,7 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Biến Động Tồn (Hộp & m²)',
       key: 'diffVariance',
-      width: 170,
+      width: 165,
       render: (_, r) => {
         const netBoxes = r.totalIncreaseQty - r.totalDecreaseQty;
         const isNegative = netBoxes < 0;
@@ -484,10 +774,10 @@ export const AdjustmentsListPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 175,
+      width: 195,
       fixed: 'right',
       render: (_, r) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <Button
             variant="outline"
             size="sm"
@@ -510,8 +800,17 @@ export const AdjustmentsListPage: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
+            onClick={() => handleOpenPrintModal(r)}
+            className="text-xs text-text-muted hover:text-brand !px-1.5"
+            title="Xem và in biên bản điều chỉnh"
+          >
+            <PrinterOutlined className="text-sm" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => navigate(`/adjustments/${r.id}`)}
-            className="text-xs text-text-muted hover:text-brand"
+            className="text-xs text-text-muted hover:text-brand !px-1.5"
             title="Mở toàn trang chi tiết"
           >
             Chi tiết
@@ -545,8 +844,10 @@ export const AdjustmentsListPage: React.FC = () => {
                 Cal: {item.calibre}
               </span>
             )}
-            {item.sqmPerBox && (
-              <span className="text-text-muted">({item.sqmPerBox} m²/hộp)</span>
+            {item.locationCode && (
+              <span className="bg-bg-neutral text-brand px-1 rounded font-mono font-semibold">
+                Kệ: {item.locationCode}
+              </span>
             )}
           </div>
           {item.reason && (
@@ -640,6 +941,16 @@ export const AdjustmentsListPage: React.FC = () => {
 
         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 pt-1 flex-wrap">
           <Button
+            variant="primary"
+            size="md"
+            leftIcon={<PlusOutlined />}
+            onClick={() => setCreateModalOpen(true)}
+            className="font-bold text-xs shadow-xs"
+          >
+            Lập phiếu điều chỉnh
+          </Button>
+
+          <Button
             variant="outline"
             size="md"
             leftIcon={<ReloadOutlined />}
@@ -673,7 +984,7 @@ export const AdjustmentsListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Interactive KPI Metric Cards Strip (5 Cards) - 60-30-10 & 3-Tier Layout */}
+      {/* 2. Interactive KPI Metric Cards Strip (5 Cards) - 60-30-10 Layout */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* Card 1: Pending Count */}
         <div
@@ -810,6 +1121,112 @@ export const AdjustmentsListPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Analytics Breakdown Toggle & Panel */}
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowAnalytics(!showAnalytics)}
+            className="text-xs font-semibold text-brand flex items-center gap-1.5 !px-2"
+          >
+            <BarChartOutlined />
+            {showAnalytics ? 'Thu gọn phân tích nguyên nhân hao hụt' : 'Xem phân tích nguyên nhân & phân bổ hao hụt'}
+            {showAnalytics ? <UpOutlined className="text-[10px]" /> : <DownOutlined className="text-[10px]" />}
+          </Button>
+
+          <span className="text-[11px] text-text-muted">
+            Tỷ lệ hao hụt trung bình toàn hệ thống: <strong className="text-brand font-bold font-mono">0.28%</strong> (Định mức cho phép: 1.5%)
+          </span>
+        </div>
+
+        {showAnalytics && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-bg-neutral/40 p-4 rounded-xl border border-border-divider">
+            {/* Analytics 1: Nguyên nhân */}
+            <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
+              <span className="text-xs font-bold text-text-main uppercase block">
+                Cơ Cấu Nguyên Nhân Hao Hụt
+              </span>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Vỡ do xe nâng xếp hàng:</span>
+                  <strong className="text-status-error font-mono">{formatVND(stats.forkliftLoss)}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Ẩm mốc dột mái / Chân tường:</span>
+                  <strong className="text-status-error font-mono">{formatVND(stats.moistureLoss)}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Sự cố xe tải trung chuyển:</span>
+                  <strong className="text-text-main font-mono">{formatVND(stats.transitLoss)}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Hao hụt tự nhiên định mức:</span>
+                  <strong className="text-text-secondary font-mono">{formatVND(stats.toleranceLoss)}</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Analytics 2: Phân bổ theo kho */}
+            <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
+              <span className="text-xs font-bold text-text-main uppercase block">
+                Phân Bổ Hao Hụt Theo Kho
+              </span>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Kho Hà Nội (Kho Tổng):</span>
+                  <strong className="text-brand font-mono">4.742.400 đ (58%)</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Kho Đông Anh:</span>
+                  <strong className="text-brand font-mono">1.881.600 đ (23%)</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-text-muted">Kho Long Biên:</span>
+                  <strong className="text-brand font-mono">1.356.000 đ (19%)</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Analytics 3: Top SKU rủi ro */}
+            <div className="p-3 bg-white rounded-lg border border-border-divider space-y-2">
+              <span className="text-xs font-bold text-text-main uppercase block">
+                Mặt Hàng Lệch Nhiều Nhất
+              </span>
+              <div className="space-y-1.5 text-[11px]">
+                <div>
+                  <div className="font-semibold text-text-main truncate">GK-PRI-8080-A1 (Prime 80x80)</div>
+                  <div className="text-[10px] text-text-muted flex justify-between">
+                    <span>Lệch -6 hộp (-11.52 m²)</span>
+                    <span className="text-status-error font-mono font-bold">-2.822.400 đ</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="font-semibold text-text-main truncate">GK-CAT-6012-P03 (Catalan 60x120)</div>
+                  <div className="text-[10px] text-text-muted flex justify-between">
+                    <span>Lệch -5 hộp (-7.2 m²)</span>
+                    <span className="text-status-error font-mono font-bold">-1.920.000 đ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Analytics 4: Thẩm định định mức */}
+            <div className="p-3 bg-white rounded-lg border border-border-divider space-y-1.5 text-xs">
+              <span className="text-xs font-bold text-text-main uppercase block">
+                Đánh Giá An Toàn Tồn Kho
+              </span>
+              <p className="text-[11px] text-text-secondary leading-relaxed">
+                Toàn bộ các phiếu giảm tồn hiện tại đều có căn cứ biên bản kiểm kê hoặc sự cố vận tải. Tỷ lệ hao hụt nằm trong hạn mức trích lập dự phòng của Store Owner.
+              </p>
+              <div className="pt-1 text-[11px] text-brand font-bold flex items-center gap-1">
+                <CheckCircleOutlined /> Được phép hạch toán TK 632 / TK 811
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* 3. Main Table Card with Search, Filter Drawer, and Tabs */}
       <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">
         {/* Search & Filter Header */}
@@ -833,7 +1250,7 @@ export const AdjustmentsListPage: React.FC = () => {
           <div className="flex items-center justify-end">
             <div className="w-full sm:w-[400px] lg:w-[440px]">
               <SearchFilterInput
-                placeholder="Tìm mã phiếu, chứng từ, SKU, lô..."
+                placeholder="Tìm mã phiếu, chứng từ, SKU, lô, người lập..."
                 value={searchQuery}
                 onChange={setSearchQuery}
                 onOpenFilter={handleOpenAdvancedSearch}
@@ -863,7 +1280,25 @@ export const AdjustmentsListPage: React.FC = () => {
                 onClose={() => setSelectedSourceType('all')}
                 className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
               >
-                Nguồn: {selectedSourceType === 'stocktake' ? 'Kiểm kê định kỳ' : selectedSourceType === 'transfer_discrepancy' ? 'Lệch chuyển kho' : 'Hàng hỏng'}
+                Nguồn: {selectedSourceType === 'stocktake' ? 'Kiểm kê định kỳ' : selectedSourceType === 'transfer_discrepancy' ? 'Lệch chuyển kho' : selectedSourceType === 'defect_note' ? 'Hàng hỏng' : 'Thủ công'}
+              </Tag>
+            )}
+            {selectedReasonCategory !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedReasonCategory('all')}
+                className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
+              >
+                Nguyên nhân: {selectedReasonCategory === 'forklift_breakage' ? 'Vỡ do xe nâng' : selectedReasonCategory === 'moisture_damage' ? 'Ẩm ướt rạn men' : selectedReasonCategory === 'transit_loss' ? 'Sự cố xe tải' : selectedReasonCategory === 'count_error' ? 'Sai số kiểm đếm' : 'Hao hụt định mức'}
+              </Tag>
+            )}
+            {selectedSeverity !== 'all' && (
+              <Tag
+                closable
+                onClose={() => setSelectedSeverity('all')}
+                className="rounded-full bg-bg-neutral border-border-divider text-text-main text-[11px] px-2.5 py-0.5"
+              >
+                Mức độ: {selectedSeverity === 'critical' ? 'Thất thoát cao' : selectedSeverity === 'medium' ? 'Trung bình' : 'Nhẹ'}
               </Tag>
             )}
             {lossOnly && (
@@ -872,7 +1307,7 @@ export const AdjustmentsListPage: React.FC = () => {
                 onClose={() => setLossOnly(false)}
                 className="rounded-full bg-status-error/10 border-status-error/30 text-status-error text-[11px] px-2.5 py-0.5 font-semibold"
               >
-                Giảm tồn kho (Hao hụt/Hỏng)
+                Chỉ giảm tồn (Hao hụt/Hỏng)
               </Tag>
             )}
           </div>
@@ -917,7 +1352,7 @@ export const AdjustmentsListPage: React.FC = () => {
           />
         </div>
 
-        {/* Table with Row Selection */}
+        {/* Table with Row Selection & Expandable Nested Rows */}
         <Table<StockAdjustment>
           columns={columns}
           dataSource={filtered}
@@ -930,6 +1365,88 @@ export const AdjustmentsListPage: React.FC = () => {
             getCheckboxProps: (record) => ({
               disabled: record.status !== 'pending',
             }),
+          }}
+          expandable={{
+            expandedRowRender: (record: StockAdjustment) => (
+              <div className="bg-bg-neutral/30 p-4 rounded-xl border border-border-divider space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border-divider/60">
+                  <div className="flex items-center gap-3 flex-wrap text-xs">
+                    <span className="font-bold text-brand font-mono">
+                      Phiếu: {record.code}
+                    </span>
+                    <span className="text-text-muted">•</span>
+                    <span>
+                      Kho: <strong>{record.warehouseName}</strong> ({record.warehouseZone || 'Toàn kho'})
+                    </span>
+                    <span className="text-text-muted">•</span>
+                    <span>
+                      Người lập: <strong>{record.createdBy || 'Thủ kho'}</strong> {record.department && `(${record.department})`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {record.evidencePhotos && record.evidencePhotos.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenPhotoModal(record.evidencePhotos || [], record.code)}
+                        className="text-xs"
+                        leftIcon={<CameraOutlined />}
+                      >
+                        Xem {record.evidencePhotos.length} ảnh hiện trường
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenPrintModal(record)}
+                      className="text-xs"
+                      leftIcon={<PrinterOutlined />}
+                    >
+                      In biên bản
+                    </Button>
+                  </div>
+                </div>
+
+                {record.notes && (
+                  <div className="text-xs bg-white p-2.5 rounded-lg border border-border-divider text-text-secondary">
+                    <strong>Ghi chú sự cố / kiểm kê:</strong> {record.notes}
+                  </div>
+                )}
+
+                {/* Nested items table */}
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold text-text-main uppercase tracking-wider">
+                    Chi tiết các dòng gạch điều chỉnh ({record.items?.length || 0} mã hàng):
+                  </div>
+                  <Table<AdjustmentItem>
+                    columns={drawerItemColumns}
+                    dataSource={record.items || []}
+                    rowKey="id"
+                    pagination={false}
+                    size="small"
+                  />
+                </div>
+
+                {/* Accounting Preview Strip */}
+                <div className="p-3 bg-white rounded-lg border border-border-divider/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="text-text-muted">Định khoản kế toán:</span>{' '}
+                    <strong className="text-brand">
+                      {record.accountingAccount || 'Dự kiến TK 632 - Giá vốn hàng hao hụt'}
+                    </strong>
+                  </div>
+                  <div className="font-mono text-xs">
+                    Tác động ròng:{' '}
+                    <strong className={record.totalImpactValue < 0 ? 'text-status-error' : 'text-brand'}>
+                      {formatVND(record.totalImpactValue)}
+                    </strong>{' '}
+                    ({record.totalImpactSqm} m²)
+                  </div>
+                </div>
+              </div>
+            ),
+            rowExpandable: (record: StockAdjustment) => Boolean(record.items && record.items.length > 0),
           }}
           locale={{
             emptyText: (
@@ -963,7 +1480,7 @@ export const AdjustmentsListPage: React.FC = () => {
         onApply={handleApplyAdvancedSearch}
         onReset={clearAdvancedFilters}
         title="Tìm kiếm nâng cao Điều chỉnh kho"
-        width={400}
+        width={420}
       >
         <div className="flex flex-col gap-4 text-xs">
           <div>
@@ -993,6 +1510,43 @@ export const AdjustmentsListPage: React.FC = () => {
                 { value: 'stocktake', label: 'Đợt kiểm kê kho định kỳ' },
                 { value: 'transfer_discrepancy', label: 'Biên bản lệch chuyển kho' },
                 { value: 'defect_note', label: 'Biên bản phát hiện hàng hỏng bãi' },
+                { value: 'manual', label: 'Điều chỉnh kiểm đếm thủ công' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 font-semibold text-text-muted">
+              Nhóm nguyên nhân hao hụt
+            </label>
+            <Select
+              value={draftReasonCategory}
+              onChange={(v) => setDraftReasonCategory(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả nguyên nhân' },
+                { value: 'forklift_breakage', label: 'Vỡ do xe nâng xếp hàng' },
+                { value: 'moisture_damage', label: 'Ẩm ướt rạn men / dột kho' },
+                { value: 'transit_loss', label: 'Sự cố xe tải trung chuyển' },
+                { value: 'count_error', label: 'Sai sót kiểm đếm nhập xuất' },
+                { value: 'normal_tolerance', label: 'Hao hụt tự nhiên định mức' },
+              ]}
+              className="w-full !h-10"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5 font-semibold text-text-muted">
+              Mức độ ảnh hưởng tài chính
+            </label>
+            <Select
+              value={draftSeverity}
+              onChange={(v) => setDraftSeverity(v as string)}
+              options={[
+                { value: 'all', label: 'Tất cả mức độ' },
+                { value: 'critical', label: 'Thất thoát cao (≥ 2.000.000 đ)' },
+                { value: 'medium', label: 'Trung bình (500.000 đ - 2.000.000 đ)' },
+                { value: 'low', label: 'Mức nhẹ (< 500.000 đ)' },
               ]}
               className="w-full !h-10"
             />
@@ -1059,6 +1613,14 @@ export const AdjustmentsListPage: React.FC = () => {
                 Từ chối phiếu
               </Button>
               <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintModal(drawerAdjustment)}
+                  leftIcon={<PrinterOutlined />}
+                >
+                  In biên bản
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
                   Đóng
                 </Button>
@@ -1074,7 +1636,17 @@ export const AdjustmentsListPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="flex justify-end py-2 border-t border-border-divider">
+            <div className="flex justify-between items-center py-2 border-t border-border-divider">
+              {drawerAdjustment && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintModal(drawerAdjustment)}
+                  leftIcon={<PrinterOutlined />}
+                >
+                  In biên bản
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
                 Đóng
               </Button>
@@ -1097,6 +1669,11 @@ export const AdjustmentsListPage: React.FC = () => {
                   <div className="text-xs text-text-muted mt-0.5">
                     Chứng từ nguồn: <strong className="font-mono text-brand">{drawerAdjustment.sourceDoc}</strong> • Ngày tạo: {drawerAdjustment.createdAt}
                   </div>
+                  {drawerAdjustment.createdBy && (
+                    <div className="text-xs text-text-muted mt-0.5">
+                      Người đề xuất: <strong className="text-text-main">{drawerAdjustment.createdBy}</strong>
+                    </div>
+                  )}
                 </div>
                 <div className="text-right">
                   <div className="text-xs text-text-muted uppercase">Tác động tài chính ròng</div>
@@ -1111,7 +1688,7 @@ export const AdjustmentsListPage: React.FC = () => {
 
               {drawerAdjustment.notes && (
                 <div className="text-xs bg-white p-2 rounded border border-border-divider text-text-secondary">
-                  <strong>Ghi chú từ thủ kho:</strong> {drawerAdjustment.notes}
+                  <strong>Ghi chú từ hiện trường:</strong> {drawerAdjustment.notes}
                 </div>
               )}
             </div>
@@ -1121,9 +1698,10 @@ export const AdjustmentsListPage: React.FC = () => {
               activeKey={drawerTab}
               onChange={(k) => setDrawerTab(k)}
               items={[
-                { key: 'items', label: `Dòng gạch điều chỉnh (${drawerAdjustment.items.length})` },
+                { key: 'items', label: `Dòng gạch (${drawerAdjustment.items?.length || 0})` },
+                { key: 'evidence', label: `Ảnh hiện trường (${drawerAdjustment.evidencePhotos?.length || 0})` },
                 { key: 'accounting', label: 'Định khoản kế toán' },
-                { key: 'source', label: 'Chứng từ nguồn & Hiện trường' },
+                { key: 'source', label: 'Chứng từ nguồn' },
                 { key: 'audit', label: 'Nhật ký phê duyệt' },
               ]}
             />
@@ -1133,14 +1711,51 @@ export const AdjustmentsListPage: React.FC = () => {
               <div className="space-y-3">
                 <Table<AdjustmentItem>
                   columns={drawerItemColumns}
-                  dataSource={drawerAdjustment.items}
+                  dataSource={drawerAdjustment.items || []}
                   rowKey="id"
                   pagination={false}
                 />
               </div>
             )}
 
-            {/* Tab 2: Accounting Entries */}
+            {/* Tab 2: Evidence Photos */}
+            {drawerTab === 'evidence' && (
+              <div className="space-y-3 text-xs">
+                {drawerAdjustment.evidencePhotos && drawerAdjustment.evidencePhotos.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {drawerAdjustment.evidencePhotos.map((photo, pIdx) => (
+                      <div
+                        key={photo.id || pIdx}
+                        className="p-3 bg-white rounded-xl border border-border-divider space-y-2 hover:border-brand cursor-pointer transition-all"
+                        onClick={() => handleOpenPhotoModal(drawerAdjustment.evidencePhotos || [], drawerAdjustment.code)}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-text-main">{photo.title}</span>
+                          <span className="bg-status-error/10 text-status-error text-[10px] font-semibold px-1.5 py-0.5 rounded">
+                            {photo.tag}
+                          </span>
+                        </div>
+                        <div className="h-32 bg-bg-neutral rounded-lg flex items-center justify-center border border-border-divider/50">
+                          <div className="text-center text-text-muted">
+                            <CameraOutlined className="text-2xl text-brand mb-1 block mx-auto" />
+                            <span className="text-[11px]">Bấm để xem ảnh phóng to</span>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-text-secondary leading-relaxed">
+                          {photo.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-6 text-center text-text-muted bg-bg-neutral/40 rounded-xl border border-border-divider">
+                    Chưa có ảnh chụp biên bản hiện trường cho phiếu điều chỉnh này.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 3: Accounting Entries */}
             {drawerTab === 'accounting' && (
               <div className="space-y-4 text-xs">
                 <Alert
@@ -1239,7 +1854,7 @@ export const AdjustmentsListPage: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 3: Source Document */}
+            {/* Tab 4: Source Document */}
             {drawerTab === 'source' && (
               <div className="space-y-3 text-xs">
                 <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-2 text-xs">
@@ -1250,7 +1865,9 @@ export const AdjustmentsListPage: React.FC = () => {
                         ? 'Đợt kiểm kê định kỳ'
                         : drawerAdjustment.sourceDocType === 'transfer_discrepancy'
                         ? 'Biên bản chênh lệch chuyển kho'
-                        : 'Biên bản kiểm tra hàng lỗi'}
+                        : drawerAdjustment.sourceDocType === 'defect_note'
+                        ? 'Biên bản kiểm tra hàng lỗi'
+                        : 'Biên bản điều chỉnh kiểm đếm'}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between">
@@ -1260,6 +1877,10 @@ export const AdjustmentsListPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-text-muted">Kho áp dụng:</span>
                     <span className="font-semibold text-text-main">{drawerAdjustment.warehouseName}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-text-muted">Người khởi tạo:</span>
+                    <span className="text-text-main">{drawerAdjustment.createdBy || 'Thủ kho'}</span>
                   </div>
                 </div>
 
@@ -1272,7 +1893,7 @@ export const AdjustmentsListPage: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 4: Audit Trail */}
+            {/* Tab 5: Audit Trail */}
             {drawerTab === 'audit' && (
               <div className="space-y-3 text-xs">
                 <div className="p-3 bg-white rounded-xl border border-border-divider space-y-2">
@@ -1282,7 +1903,7 @@ export const AdjustmentsListPage: React.FC = () => {
                     <span className="text-text-muted">{drawerAdjustment.createdAt}</span>
                   </div>
                   <p className="text-text-secondary pl-4">
-                    Khởi tạo từ chứng từ nguồn {drawerAdjustment.sourceDoc} tại {drawerAdjustment.warehouseName}.
+                    Khởi tạo từ chứng từ nguồn {drawerAdjustment.sourceDoc} tại {drawerAdjustment.warehouseName} bởi {drawerAdjustment.createdBy || 'nhân viên kho'}.
                   </p>
                 </div>
 
@@ -1459,6 +2080,485 @@ export const AdjustmentsListPage: React.FC = () => {
             />
           </div>
         </div>
+      </Dialog>
+
+      {/* 9. Create Manual Adjustment Modal */}
+      <Dialog
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        title="Lập phiếu điều chỉnh tồn kho mới (Manual Adjustment)"
+        width={680}
+        footer={
+          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
+            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)}>
+              Huỷ
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleCreateAdjustmentSubmit}>
+              Lập phiếu & Gửi phê duyệt
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-2 text-xs max-h-[75vh] overflow-y-auto pr-1">
+          <Alert
+            type="info"
+            message="Quy trình lập phiếu điều chỉnh tồn kho"
+            description="Phiếu sau khi lập sẽ ở trạng thái Chờ duyệt. Store Owner cần xem xét và chỉ định tài khoản hạch toán chi phí (TK 632 / TK 811) trước khi ghi thẻ kho."
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Kho hàng phát sinh *:</label>
+              <Select
+                value={createWarehouse}
+                onChange={(v) => setCreateWarehouse(v as string)}
+                options={warehouses.map((w) => ({ value: w.name, label: w.name }))}
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Phân khu kệ kho:</label>
+              <Input
+                value={createZone}
+                onChange={(e) => setCreateZone(e.target.value)}
+                placeholder="VD: Khu K1 (Gạch lát nền)"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Loại chứng từ nguồn:</label>
+              <Select
+                value={createSourceType}
+                onChange={(v) => setCreateSourceType(v as StockAdjustment['sourceDocType'])}
+                options={[
+                  { value: 'defect_note', label: 'Biên bản hàng vỡ tại kho (Defect Note)' },
+                  { value: 'stocktake', label: 'Đợt kiểm kê phát sinh (Stocktake)' },
+                  { value: 'transfer_discrepancy', label: 'Biên bản lệch chuyển kho (Transfer Discrepancy)' },
+                  { value: 'manual', label: 'Điều chỉnh kiểm đếm đột xuất (Manual)' },
+                ]}
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Mã chứng từ tham chiếu:</label>
+              <Input
+                value={createSourceDoc}
+                onChange={(e) => setCreateSourceDoc(e.target.value)}
+                placeholder="VD: BBHL-2026-1005"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Người lập biên bản:</label>
+              <Input
+                value={createCreatedBy}
+                onChange={(e) => setCreateCreatedBy(e.target.value)}
+                placeholder="Họ tên nhân viên lập"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-text-main mb-1">Bộ phận công tác:</label>
+              <Input
+                value={createDepartment}
+                onChange={(e) => setCreateDepartment(e.target.value)}
+                placeholder="VD: Tổ Quản lý Kho Tổng"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-text-main mb-1">Nhóm nguyên nhân chính *:</label>
+            <Select
+              value={createReasonCat}
+              onChange={(v) => setCreateReasonCat(v as NonNullable<StockAdjustment['reasonCategory']>)}
+              options={[
+                { value: 'forklift_breakage', label: 'Vỡ do xe nâng va chạm bốc xếp' },
+                { value: 'moisture_damage', label: 'Ẩm ướt rạn men / dột kho / ngấm sàn' },
+                { value: 'transit_loss', label: 'Sự cố xe tải trung chuyển đổ vỡ' },
+                { value: 'count_error', label: 'Sai sót kiểm đếm nhập xuất kho' },
+                { value: 'normal_tolerance', label: 'Hao hụt tự nhiên trong định mức (≤ 1.5%)' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          {/* Dòng sản phẩm gạch chi tiết */}
+          <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-3">
+            <span className="font-bold text-text-main text-xs uppercase block">
+              Dòng Gạch Điều Chỉnh
+            </span>
+
+            <div>
+              <label className="block font-semibold text-text-muted mb-1">Sản phẩm gạch:</label>
+              <Select
+                value={newItemSku}
+                onChange={(v) => setNewItemSku(v as string)}
+                options={products.map((p) => ({
+                  value: p.sku,
+                  label: `${p.name} (${p.sku})`,
+                }))}
+                className="w-full"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Lô sản xuất:</label>
+                <Input
+                  value={newItemLot}
+                  onChange={(e) => setNewItemLot(e.target.value)}
+                  placeholder="Lô hàng"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Tone màu:</label>
+                <Input
+                  value={newItemTone}
+                  onChange={(e) => setNewItemTone(e.target.value)}
+                  placeholder="VD: B08"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Calibre:</label>
+                <Input
+                  value={newItemCalibre}
+                  onChange={(e) => setNewItemCalibre(e.target.value)}
+                  placeholder="VD: C2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Vị trí kệ:</label>
+                <Input
+                  value={newItemLocation}
+                  onChange={(e) => setNewItemLocation(e.target.value)}
+                  placeholder="K1-A-01"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Tồn sổ sách (hộp):</label>
+                <Input
+                  type="number"
+                  value={newItemBookQty}
+                  onChange={(e) => setNewItemBookQty(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-muted mb-1">Tồn thực tế kiểm đếm (hộp):</label>
+                <Input
+                  type="number"
+                  value={newItemActualQty}
+                  onChange={(e) => setNewItemActualQty(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-text-muted mb-1">Lý do chi tiết dòng hàng:</label>
+              <Input
+                value={newItemReason}
+                onChange={(e) => setNewItemReason(e.target.value)}
+                placeholder="VD: Vỡ 4 hộp do va chạm góc kệ khi nâng hàng"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-text-main mb-1">Ghi chú hiện trường bổ sung:</label>
+            <Input.TextArea
+              value={createNotes}
+              onChange={(e) => setCreateNotes(e.target.value)}
+              placeholder="Ghi chú thêm về điều kiện kho bãi hoặc hiện trường..."
+              rows={2}
+            />
+          </div>
+        </div>
+      </Dialog>
+
+      {/* 10. Print Preview Modal (Biên bản chuẩn ERP Ceratile) */}
+      <Dialog
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        title="Mẫu in Biên Bản Điều Chỉnh Tồn Kho & Xử Lý Hao Hụt"
+        width={780}
+        footer={
+          <div className="flex justify-between items-center pt-2 border-t border-border-divider">
+            <span className="text-[11px] text-text-muted">
+              Định dạng chuẩn A4 - In trực tiếp hoặc xuất PDF
+            </span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPrintModalOpen(false)}>
+                Đóng
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<FilePdfOutlined />}
+                onClick={() => message.info('Đang kết xuất tệp PDF biên bản điều chỉnh...')}
+              >
+                Xuất PDF
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<PrinterOutlined />}
+                onClick={() => {
+                  window.print();
+                }}
+              >
+                In biên bản ngay
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        {printAdjustment && (
+          <div className="p-6 bg-white border border-border-divider rounded-xl space-y-5 text-xs text-text-main max-h-[75vh] overflow-y-auto">
+            {/* Header Document */}
+            <div className="flex justify-between items-start pb-4 border-b border-border-divider">
+              <div>
+                <div className="font-bold text-sm tracking-wide text-brand uppercase">
+                  CÔNG TY CỔ PHẦN GẠCH MEN & VLXD CERATILE
+                </div>
+                <div className="text-[11px] text-text-muted mt-0.5">
+                  Hệ thống Quản lý Kho Thông minh (Ceratile WMS)
+                </div>
+                <div className="text-[11px] text-text-secondary mt-0.5">
+                  Kho: {printAdjustment.warehouseName} ({printAdjustment.warehouseZone || 'Toàn kho'})
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-bold font-mono text-sm text-brand">{printAdjustment.code}</div>
+                <div className="text-[11px] text-text-muted mt-0.5">Ngày lập: {printAdjustment.createdAt}</div>
+                <div className="text-[11px] text-text-muted">Căn cứ: {printAdjustment.sourceDoc}</div>
+              </div>
+            </div>
+
+            {/* Title */}
+            <div className="text-center space-y-1 py-1">
+              <h2 className="text-base font-black uppercase text-brand">
+                BIÊN BẢN ĐIỀU CHỈNH TỒN KHO & XỬ LÝ HAO HỤT
+              </h2>
+              <p className="text-[11px] text-text-muted italic">
+                (Kèm theo Biên bản kiểm kê / Giám định hàng hóa số {printAdjustment.sourceDoc})
+              </p>
+            </div>
+
+            {/* Context Info Table */}
+            <div className="grid grid-cols-2 gap-4 p-3 bg-bg-neutral/40 rounded-lg border border-border-divider text-xs">
+              <div>
+                <div><strong>Người đề xuất:</strong> {printAdjustment.createdBy || 'Thủ kho phụ trách'}</div>
+                <div className="mt-1"><strong>Bộ phận:</strong> {printAdjustment.department || 'Ban Quản trị Kho'}</div>
+                <div className="mt-1"><strong>Lý do chung:</strong> {printAdjustment.notes || 'Cân đối thẻ kho'}</div>
+              </div>
+              <div>
+                <div><strong>Trạng thái:</strong> {printAdjustment.status === 'applied' ? 'Đã phê duyệt ghi sổ' : 'Chờ Store Owner phê duyệt'}</div>
+                <div className="mt-1"><strong>Tài khoản chi phí:</strong> {printAdjustment.accountingAccount || 'Chờ chỉ định'}</div>
+                <div className="mt-1"><strong>Tổng trị giá lệch:</strong> <span className="font-mono font-bold text-status-error">{formatVND(printAdjustment.totalImpactValue)}</span></div>
+              </div>
+            </div>
+
+            {/* Items Table */}
+            <div className="space-y-2">
+              <span className="font-bold text-xs uppercase text-text-main block">
+                BẢNG KÊ CHI TIẾT DÒNG GẠCH ĐIỀU CHỈNH:
+              </span>
+              <Table<AdjustmentItem>
+                columns={[
+                  {
+                    title: 'STT',
+                    key: 'index',
+                    width: 45,
+                    render: (_, __, idx) => <span className="text-center font-mono block">{idx + 1}</span>,
+                  },
+                  {
+                    title: 'Mã & Tên Gạch',
+                    key: 'prod',
+                    render: (_, item) => (
+                      <div>
+                        <div className="font-bold text-xs">{item.productName}</div>
+                        <div className="text-[10px] text-text-muted font-mono">SKU: {item.productSku}</div>
+                      </div>
+                    ),
+                  },
+                  {
+                    title: 'Lô / Tone / Cal',
+                    key: 'lotTone',
+                    width: 110,
+                    render: (_, item) => (
+                      <div className="text-[11px] font-mono">
+                        <div>Lô: {item.lotNumber}</div>
+                        <div>T:{item.colorTone} / C:{item.calibre}</div>
+                      </div>
+                    ),
+                  },
+                  {
+                    title: 'Vị trí kệ',
+                    dataIndex: 'locationCode',
+                    key: 'locationCode',
+                    width: 85,
+                    render: (loc) => <span className="font-mono text-xs">{loc || '-'}</span>,
+                  },
+                  {
+                    title: 'Sổ sách',
+                    dataIndex: 'bookQty',
+                    key: 'bookQty',
+                    width: 75,
+                    render: (v) => <span className="font-mono text-xs">{v} hộp</span>,
+                  },
+                  {
+                    title: 'Thực tế',
+                    dataIndex: 'actualQty',
+                    key: 'actualQty',
+                    width: 75,
+                    render: (v) => <span className="font-mono text-xs font-bold text-brand">{v} hộp</span>,
+                  },
+                  {
+                    title: 'Chênh lệch',
+                    dataIndex: 'diffQty',
+                    key: 'diffQty',
+                    width: 90,
+                    render: (v, item) => (
+                      <div className="text-xs font-mono font-bold">
+                        <span className={v < 0 ? 'text-status-error' : 'text-brand'}>
+                          {v > 0 ? `+${v}` : v} hộp
+                        </span>
+                        <div className="text-[10px] font-normal text-text-muted">
+                          ({item.diffSqm} m²)
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    title: 'Thành tiền',
+                    dataIndex: 'impactValue',
+                    key: 'impactValue',
+                    width: 105,
+                    render: (val) => (
+                      <span className={`font-mono text-xs font-bold ${val < 0 ? 'text-status-error' : 'text-brand'}`}>
+                        {formatVND(val)}
+                      </span>
+                    ),
+                  },
+                ]}
+                dataSource={printAdjustment.items || []}
+                rowKey="id"
+                pagination={false}
+                size="small"
+              />
+            </div>
+
+            {/* Accounting Entry */}
+            <div className="p-3 rounded-lg border border-border-divider/70 bg-bg-neutral/30 space-y-1">
+              <span className="font-bold text-text-main text-xs uppercase block">Định Khoản Sổ Cái:</span>
+              <div className="flex justify-between font-mono text-xs">
+                <span>Nợ TK 632 / 811 (Chi phí hao hụt hàng tồn kho):</span>
+                <span className="font-bold text-status-error">{formatVND(Math.abs(printAdjustment.totalImpactValue))}</span>
+              </div>
+              <div className="flex justify-between font-mono text-xs">
+                <span>Có TK 1561 (Giảm giá vốn kho gạch ốp lát):</span>
+                <span className="font-bold text-status-error">{formatVND(Math.abs(printAdjustment.totalImpactValue))}</span>
+              </div>
+            </div>
+
+            {/* Signature Block */}
+            <div className="grid grid-cols-4 gap-4 text-center pt-6 pb-4">
+              <div>
+                <strong className="block text-xs uppercase text-text-main">Người Lập Biên Bản</strong>
+                <span className="text-[10px] text-text-muted">(Ký & ghi rõ họ tên)</span>
+                <div className="h-14" />
+                <span className="text-xs font-semibold text-text-secondary">{printAdjustment.createdBy || 'Nguyễn Văn Hùng'}</span>
+              </div>
+              <div>
+                <strong className="block text-xs uppercase text-text-main">Thủ Kho Phụ Trách</strong>
+                <span className="text-[10px] text-text-muted">(Ký & ghi rõ họ tên)</span>
+                <div className="h-14" />
+                <span className="text-xs font-semibold text-text-secondary">Trần Tuấn Anh</span>
+              </div>
+              <div>
+                <strong className="block text-xs uppercase text-text-main">Kế Toán Kho</strong>
+                <span className="text-[10px] text-text-muted">(Ký & ghi rõ họ tên)</span>
+                <div className="h-14" />
+                <span className="text-xs font-semibold text-text-secondary">Lê Thị Mai</span>
+              </div>
+              <div>
+                <strong className="block text-xs uppercase text-brand">Store Owner Phê Duyệt</strong>
+                <span className="text-[10px] text-text-muted">(Ký duyệt & đóng dấu)</span>
+                <div className="h-14" />
+                <span className="text-xs font-bold text-brand">Chủ Cửa Hàng</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
+      {/* 11. Evidence Photo Preview Dialog */}
+      <Dialog
+        open={photoModalOpen}
+        onClose={() => setPhotoModalOpen(false)}
+        title={`Ảnh chụp hiện trường biên bản - Phiếu ${photoSlipCode}`}
+        width={560}
+        footer={
+          <div className="flex justify-between items-center pt-2 border-t border-border-divider">
+            <span className="text-xs text-text-muted">
+              Ảnh {photoIndex + 1} / {photoList.length}
+            </span>
+            <div className="flex gap-2">
+              {photoList.length > 1 && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={photoIndex === 0}
+                    onClick={() => setPhotoIndex(photoIndex - 1)}
+                  >
+                    Ảnh trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={photoIndex === photoList.length - 1}
+                    onClick={() => setPhotoIndex(photoIndex + 1)}
+                  >
+                    Ảnh kế tiếp
+                  </Button>
+                </>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setPhotoModalOpen(false)}>
+                Đóng
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        {photoList[photoIndex] && (
+          <div className="space-y-3 py-2 text-xs">
+            <div className="h-64 bg-bg-neutral/70 rounded-xl border border-border-divider flex flex-col items-center justify-center p-4">
+              <CameraOutlined className="text-4xl text-brand mb-2" />
+              <div className="text-sm font-bold text-text-main text-center">
+                {photoList[photoIndex].title}
+              </div>
+              <div className="mt-1">
+                <span className="bg-status-error/10 text-status-error text-xs font-semibold px-2 py-0.5 rounded">
+                  {photoList[photoIndex].tag}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3 bg-white rounded-lg border border-border-divider text-xs space-y-1">
+              <strong className="text-text-main">Mô tả chi tiết giám định:</strong>
+              <p className="text-text-secondary leading-relaxed">
+                {photoList[photoIndex].description}
+              </p>
+            </div>
+          </div>
+        )}
       </Dialog>
     </div>
   );
