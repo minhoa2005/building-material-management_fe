@@ -10,6 +10,41 @@ import type { StockMovement } from './movementTypes';
 const STORAGE_KEY = 'tile_erp_inventory_balances';
 
 export const DEFAULT_INVENTORY_BALANCES: InventoryBalance[] = [
+  // 0. Prime Khắc Kim 80x80 - Vị trí K1-A-01-02 (loc-01)
+  {
+    id: 'bal-loc-01',
+    productId: 'prod-01',
+    productSku: 'GK-PRI-8080-A1',
+    productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+    brand: 'Prime Evolution',
+    category: 'Gạch lát nền 80x80',
+    dimensions: { length: 800, width: 800, thickness: 10 },
+    nominalSize: '800x800',
+    grade: 'A1',
+    sqmPerBox: 1.44,
+    piecesPerBox: 4,
+    lotId: 'lot-01',
+    lotNumber: 'LOT-PR-202604-A01',
+    colorTone: 'B08',
+    calibre: 'C2',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    locationId: 'loc-01',
+    locationCode: 'K1-A-01-02',
+    locationName: 'Khu K1 - Dãy A - Tầng 1 - Ô 2',
+    status: 'available',
+    boxes: 650,
+    sqm: 936,
+    oddPieces: 0,
+    unitCost: 240000,
+    totalValue: 156000000,
+    firstImportDate: '10/08/2026',
+    agingDays: 62,
+    isOddLot: false,
+    minStockBoxes: 30,
+    isBelowMinStock: false,
+    lastUpdatedAt: '10/10/2026 14:30',
+  },
   // 1. Prime Khắc Kim 80x80 - Kho Hà Nội
   {
     id: 'bal-01',

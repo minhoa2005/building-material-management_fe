@@ -1622,6 +1622,23 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     status: 'active',
   },
   {
+    id: 'loc-k1-a-01',
+    code: 'K1-A-01-05',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu K1 (Gạch lát nền)',
+    type: 'pallet_rack',
+    capacityPallets: 8,
+    maxWeightKg: 16000,
+    pickOrder: 1,
+    allowMixProducts: true,
+    allowMixLots: false,
+    currentBoxes: 190,
+    currentSqm: 273.6,
+    fillPercent: 70,
+    status: 'active',
+  },
+  {
     id: 'loc-02',
     code: 'K1-B-02-01',
     warehouseId: 'wh-01',
@@ -3336,6 +3353,11 @@ export const ownerStore = {
       return DEFAULT_LOCATIONS;
     }
     return stored;
+  },
+  getLocationById(id: string): WarehouseLocation | undefined {
+    return this.getLocations().find(
+      (l) => l.id === id || l.code.toLowerCase() === id.toLowerCase(),
+    );
   },
   resetLocations(): WarehouseLocation[] {
     saveToStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
