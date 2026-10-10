@@ -120,12 +120,12 @@ export function ReplenishmentDraftEditor({ order, onSaved, onCancel }: Props) {
   return (
     <Form form={form} layout="vertical" initialValues={{ createdAt: order?.createdAt || new Date().toISOString().slice(0, 10), warehouseName: order?.warehouseName, priority: order?.priority || 'normal', notes: order?.notes, items: order?.items || [{}] }} className="space-y-6">
       {error && <Alert type="error" message={error} showIcon />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Form.Item name="createdAt" label="Ngày yêu cầu" rules={[{ required: true, message: 'Chọn ngày yêu cầu.' }]}><Input type="date" /></Form.Item>
         <Form.Item name="warehouseName" label="Kho áp dụng" rules={[{ required: true, message: 'Chọn kho áp dụng.' }]}><Select placeholder="Chọn kho" options={warehouses.map((warehouse) => ({ label: warehouse.name, value: warehouse.name }))} /></Form.Item>
         <Form.Item name="priority" label="Mức ưu tiên" rules={[{ required: true }]}><Select options={[{ label: 'Thường', value: 'normal' }, { label: 'Gấp', value: 'urgent' }, { label: 'Cao', value: 'high' }]} /></Form.Item>
       </div>
-      <Form.Item name="notes" label="Lý do" rules={[{ required: true, whitespace: true, message: 'Nhập lý do bổ sung.' }, { max: 500, message: 'Lý do tối đa 500 ký tự.' }]}><Input.TextArea rows={3} maxLength={500} showCount /></Form.Item>
+      <Form.Item name="notes" label="Lý do bổ sung" rules={[{ required: true, whitespace: true, message: 'Nhập lý do bổ sung.' }, { max: 500, message: 'Lý do tối đa 500 ký tự.' }]}><Input.TextArea rows={3} maxLength={500} showCount placeholder="Mô tả lý do đề xuất bổ sung hàng (tối đa 500 ký tự)" /></Form.Item>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4"><h3 className="font-semibold text-brand">Dòng hàng</h3><Button variant="outline" onClick={handleSuggest}>Gợi ý từ tồn dưới mức tối thiểu</Button></div>
         <Form.List name="items">
@@ -140,10 +140,17 @@ export function ReplenishmentDraftEditor({ order, onSaved, onCancel }: Props) {
                   <Form.Item name={[field.name, 'productId']} label="Sản phẩm" rules={[{ required: true, message: 'Chọn sản phẩm.' }]}><Select showSearch optionFilterProp="label" placeholder="Chọn sản phẩm" options={products.map((candidate) => ({ value: candidate.id, label: `${candidate.sku} · ${candidate.name} · ${candidate.grade}` }))} /></Form.Item>
                   <Form.Item name={[field.name, 'requestedQty']} label={`SL đề xuất (${packaging?.name || 'Hộp'})`} rules={[{ required: true, message: 'Nhập số lượng.' }, { validator: (_, value) => Number.isInteger(Number(value)) && Number(value) > 0 ? Promise.resolve() : Promise.reject(new Error('Số lượng phải là số nguyên lớn hơn 0.')) }]}><Input type="number" min={1} step={1} /></Form.Item>
                   <Form.Item name={[field.name, 'supplierId']} label="NCC đề xuất"><Select allowClear placeholder="Chọn nhà cung cấp" options={suppliers.map((supplier) => ({ label: supplier.name, value: supplier.id }))} /></Form.Item>
-                  <Form.Item name={[field.name, 'colorTone']} label="Tone yêu cầu"><Input maxLength={100} /></Form.Item>
+                  <Form.Item name={[field.name, 'colorTone']} label="Tone yêu cầu"><Input maxLength={100} placeholder="Ví dụ: Tone 01, Tone B" /></Form.Item>
                 </div>
-                {product && <p className="mb-4 text-text-secondary">Tồn hiện tại: {product.currentStockSqm} m² · Tối thiểu: {product.minStockSqm} m² · Quy đổi: {Number(line?.requestedQty || 0) * (packaging?.sqm || 1)} m²</p>}
-                <Form.Item name={[field.name, 'notes']} label="Ghi chú dòng" rules={[{ max: 200, message: 'Ghi chú tối đa 200 ký tự.' }]}><Input maxLength={200} /></Form.Item>
+                {product && (
+                  <div className="mb-4 rounded bg-white p-3 border border-border-divider flex flex-wrap gap-4 text-xs text-text-secondary">
+                    <span>ĐVT: <strong className="text-text-main">{packaging?.name || 'Hộp'}</strong></span>
+                    <span>Tồn hiện tại: <strong className="text-text-main">{product.currentStockSqm.toLocaleString('vi-VN')} m²</strong></span>
+                    <span>Tồn tối thiểu: <strong className="text-text-main">{product.minStockSqm.toLocaleString('vi-VN')} m²</strong></span>
+                    <span>Quy đổi m²: <strong className="text-brand">{(Number(line?.requestedQty || 0) * (packaging?.sqm || 1)).toLocaleString('vi-VN')} m²</strong></span>
+                  </div>
+                )}
+                <Form.Item name={[field.name, 'notes']} label="Ghi chú dòng" rules={[{ max: 200, message: 'Ghi chú tối đa 200 ký tự.' }]}><Input maxLength={200} placeholder="Ghi chú đặc thù cho dòng hàng (tối đa 200 ký tự)" /></Form.Item>
               </div>;
             })}
             <Button variant="outline" leftIcon={<PlusOutlined />} onClick={() => add({})}>Thêm dòng hàng</Button>
