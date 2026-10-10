@@ -580,6 +580,37 @@ export const defectiveGoodStore = {
     return item;
   },
 
+  appendDefectiveGood(
+    item: Omit<DefectiveGood, 'id' | 'code' | 'detectedAt' | 'history'> & {
+      id?: string;
+      code?: string;
+      detectedAt?: string;
+    },
+  ): DefectiveGood {
+    const goods = loadFromStorage();
+    const id = item.id || `dg-${Date.now().toString().slice(-6)}`;
+    const now = new Date().toLocaleString('vi-VN');
+    const newRecord: DefectiveGood = {
+      ...item,
+      id,
+      code: item.code || `HL-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      detectedAt: item.detectedAt || now,
+      history: [
+        {
+          id: `hist-${Date.now()}`,
+          timestamp: now,
+          actor: item.inspectorName || 'Thủ kho phụ trách',
+          role: 'warehouse',
+          action: 'Ghi nhận hàng lỗi',
+          description: `Ghi nhận chuyển trạng thái từ tồn kho sang hàng lỗi: ${item.description}`,
+        },
+      ],
+    };
+    goods.unshift(newRecord);
+    saveToStorage(goods);
+    return newRecord;
+  },
+
   resetDefectiveGoods(): DefectiveGood[] {
     saveToStorage(DEFAULT_DEFECTIVE_GOODS);
     return DEFAULT_DEFECTIVE_GOODS;

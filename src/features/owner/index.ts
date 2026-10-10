@@ -57,10 +57,12 @@ export { issueRequestStore } from './issueRequestStore';
 export { customerReturnStore } from './customerReturnStore';
 export { defectiveGoodStore } from './defectiveGoodStore';
 export { movementStore } from './movementStore';
+export { inventoryStore } from './inventoryStore';
 export * from './ownerTypes';
 export * from './issueRequestTypes';
 export * from './customerReturnTypes';
 export * from './movementTypes';
+export * from './inventoryTypes';
 export type {
   DefectSeverity,
   DefectSourceType,
