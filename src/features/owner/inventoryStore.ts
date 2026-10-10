@@ -1240,6 +1240,31 @@ export const inventoryStore = {
     return { sourceBalance: source, targetBalance: target, movement };
   },
 
+  updateLotQualityStatus(
+    lotId: string,
+    qualityStatus: 'normal' | 'monitoring' | 'quarantine',
+  ): InventoryBalance[] {
+    const list = this.getBalances();
+    const updated = list.map((b) => {
+      if (b.lotId !== lotId) return b;
+      if (qualityStatus === 'quarantine') {
+        return {
+          ...b,
+          isQuarantined: true,
+          status: b.status === 'available' ? ('pending' as const) : b.status,
+        };
+      } else {
+        return {
+          ...b,
+          isQuarantined: false,
+          status: b.status === 'pending' ? ('available' as const) : b.status,
+        };
+      }
+    });
+    saveToStorage(updated);
+    return updated;
+  },
+
   resetBalances(): InventoryBalance[] {
     saveToStorage(DEFAULT_INVENTORY_BALANCES);
     return DEFAULT_INVENTORY_BALANCES;
