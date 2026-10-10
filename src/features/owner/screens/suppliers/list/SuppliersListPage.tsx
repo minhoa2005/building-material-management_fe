@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -161,7 +162,14 @@ export const SuppliersListPage: React.FC = () => {
       dataIndex: 'code',
       key: 'code',
       width: 120,
-      render: (v) => <span className="font-mono font-bold text-brand">{v}</span>,
+      render: (v, record) => (
+        <Link
+          to={`/suppliers/${record.id}`}
+          className="font-mono font-bold text-brand hover:underline"
+        >
+          {v}
+        </Link>
+      ),
     },
     {
       title: 'Nhà Cung Cấp & Nhóm Hàng',
@@ -592,16 +600,27 @@ export const SuppliersListPage: React.FC = () => {
             <Button variant="outline" onClick={() => setDetailDrawerOpen(false)}>
               Đóng
             </Button>
-            {!isAccountant && detailSupplier && (
-              <Button
-                variant={detailSupplier.status === 'active' ? 'danger-outline' : 'primary'}
-                onClick={() => {
-                  handleOpenToggle(detailSupplier);
-                }}
-              >
-                {detailSupplier.status === 'active' ? 'Ngừng hợp tác' : 'Kích hoạt lại hợp tác'}
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {detailSupplier && (
+                <Button
+                  variant="outline"
+                  to={`/suppliers/${detailSupplier.id}`}
+                  className="text-brand border-brand/30"
+                >
+                  Mở trang chi tiết
+                </Button>
+              )}
+              {!isAccountant && detailSupplier && (
+                <Button
+                  variant={detailSupplier.status === 'active' ? 'danger-outline' : 'primary'}
+                  onClick={() => {
+                    handleOpenToggle(detailSupplier);
+                  }}
+                >
+                  {detailSupplier.status === 'active' ? 'Ngừng hợp tác' : 'Kích hoạt lại hợp tác'}
+                </Button>
+              )}
+            </div>
           </div>
         }
       >
