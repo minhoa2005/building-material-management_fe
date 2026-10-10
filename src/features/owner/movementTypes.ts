@@ -83,4 +83,65 @@ export interface MovementFilterOptions {
   dateFrom?: string;
   dateTo?: string;
   actor?: string;
+  search?: string;
+}
+
+export interface AppendMovementParams {
+  docType: MovementDocType;
+  docId: string;
+  docCode?: string;
+  docLink?: string;
+  productId: string;
+  productSku?: string;
+  productName?: string;
+  brand?: string;
+  category?: string;
+  dimensions?: { length: number; width: number; thickness?: number };
+  grade?: 'A1' | 'A2' | 'A3';
+  sqmPerBox?: number;
+  piecesPerBox?: number;
+
+  lotId?: string;
+  lotNumber?: string;
+  colorTone?: string;
+  calibre?: string;
+
+  warehouseId?: string;
+  warehouseName?: string;
+
+  fromLocation?: string;
+  fromLocationId?: string;
+  fromLocationCode?: string;
+  fromLocationName?: string;
+
+  toLocation?: string;
+  toLocationId?: string;
+  toLocationCode?: string;
+  toLocationName?: string;
+
+  qtyIn?: number;
+  qtyInBoxes?: number;
+  qtyInSqm?: number;
+
+  qtyOut?: number;
+  qtyOutBoxes?: number;
+  qtyOutSqm?: number;
+
+  balanceAfter?: number;
+  balanceAfterBoxes?: number;
+  balanceAfterSqm?: number;
+
+  statusBefore?: MovementStockStatus;
+  statusAfter?: MovementStockStatus;
+
+  unitCost?: number;
+  totalValueImpact?: number;
+
+  actor?: string;
+  actorRole?: string;
+  department?: string;
+  notes?: string;
+  at?: string;
+  timestamp?: string;
+  code?: string;
 }

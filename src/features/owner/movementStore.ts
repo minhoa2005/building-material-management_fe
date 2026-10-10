@@ -1,4 +1,5 @@
 import type {
+  AppendMovementParams,
   MovementFilterOptions,
   StockMovement,
 } from './movementTypes';
@@ -372,6 +373,24 @@ function loadFromStorage(): StockMovement[] {
   }
 }
 
+function parseMovementTime(str?: string): number {
+  if (!str) return 0;
+  const trimmed = str.trim();
+  if (trimmed.includes('/')) {
+    const [datePart, timePart] = trimmed.split(' ');
+    const [d, m, y] = datePart.split('/').map(Number);
+    const [hh, mm] = (timePart || '00:00').split(':').map(Number);
+    return new Date(y, m - 1, d, hh || 0, mm || 0).getTime();
+  }
+  if (trimmed.includes('-')) {
+    const [datePart, timePart] = trimmed.split(' ');
+    const [y, m, d] = datePart.split('-').map(Number);
+    const [hh, mm] = (timePart || '00:00').split(':').map(Number);
+    return new Date(y, m - 1, d, hh || 0, mm || 0).getTime();
+  }
+  return new Date(trimmed).getTime();
+}
+
 function saveToStorage(data: StockMovement[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -383,11 +402,44 @@ function saveToStorage(data: StockMovement[]): void {
 export const movementStore = {
   getMovements(filter?: MovementFilterOptions): StockMovement[] {
     const all = loadFromStorage();
-    if (!filter) return all;
 
-    return all.filter((m) => {
+    // Default sort: newest first (chronological descending)
+    const sorted = [...all].sort((a, b) => {
+      const timeA = parseMovementTime(a.timestamp);
+      const timeB = parseMovementTime(b.timestamp);
+      return timeB - timeA;
+    });
+
+    if (!filter) return sorted;
+
+    return sorted.filter((m) => {
       if (filter.warehouseName && filter.warehouseName !== 'all') {
         if (m.warehouseName !== filter.warehouseName) return false;
+      }
+      if (filter.search && filter.search.trim()) {
+        const q = filter.search.toLowerCase().trim();
+        const matchCode = m.code.toLowerCase().includes(q);
+        const matchDocCode = m.docCode.toLowerCase().includes(q);
+        const matchSku = m.productSku.toLowerCase().includes(q);
+        const matchName = m.productName.toLowerCase().includes(q);
+        const matchLot = m.lotNumber.toLowerCase().includes(q);
+        const matchActor = m.actor.toLowerCase().includes(q);
+        const matchWh = m.warehouseName.toLowerCase().includes(q);
+        const matchLoc =
+          (m.fromLocationCode?.toLowerCase().includes(q) ?? false) ||
+          (m.toLocationCode?.toLowerCase().includes(q) ?? false);
+        if (
+          !matchCode &&
+          !matchDocCode &&
+          !matchSku &&
+          !matchName &&
+          !matchLot &&
+          !matchActor &&
+          !matchWh &&
+          !matchLoc
+        ) {
+          return false;
+        }
       }
       if (filter.productSku && filter.productSku.trim()) {
         const q = filter.productSku.toLowerCase().trim();
@@ -417,8 +469,18 @@ export const movementStore = {
           return false;
         }
       }
-      if (filter.dateFrom && m.timestamp < filter.dateFrom) return false;
-      if (filter.dateTo && m.timestamp > filter.dateTo + ' 23:59') return false;
+      if (filter.dateFrom && filter.dateFrom.trim()) {
+        const fromTime = parseMovementTime(filter.dateFrom);
+        const mTime = parseMovementTime(m.timestamp);
+        if (mTime < fromTime) return false;
+      }
+      if (filter.dateTo && filter.dateTo.trim()) {
+        const toTime = filter.dateTo.includes(' ')
+          ? parseMovementTime(filter.dateTo)
+          : parseMovementTime(`${filter.dateTo} 23:59:59`);
+        const mTime = parseMovementTime(m.timestamp);
+        if (mTime > toTime) return false;
+      }
 
       return true;
     });
@@ -429,21 +491,86 @@ export const movementStore = {
     return all.find((m) => m.id === id || m.code === id);
   },
 
-  appendMovement(
-    entry: Omit<StockMovement, 'id' | 'code' | 'timestamp'> & {
-      timestamp?: string;
-      code?: string;
-    },
-  ): StockMovement {
+  appendMovement(entry: AppendMovementParams): StockMovement {
     const all = loadFromStorage();
     const id = `mov-${Date.now().toString().slice(-6)}`;
     const now = new Date().toLocaleString('vi-VN');
+
+    const sqmPerBox = entry.sqmPerBox || 1.44;
+    const piecesPerBox = entry.piecesPerBox || 4;
+
+    const qtyInBoxes = entry.qtyInBoxes ?? entry.qtyIn ?? 0;
+    const qtyInSqm = entry.qtyInSqm ?? Number((qtyInBoxes * sqmPerBox).toFixed(2));
+
+    const qtyOutBoxes = entry.qtyOutBoxes ?? entry.qtyOut ?? 0;
+    const qtyOutSqm = entry.qtyOutSqm ?? Number((qtyOutBoxes * sqmPerBox).toFixed(2));
+
+    const balanceAfterBoxes = entry.balanceAfterBoxes ?? entry.balanceAfter ?? 100;
+    const balanceAfterSqm =
+      entry.balanceAfterSqm ?? Number((balanceAfterBoxes * sqmPerBox).toFixed(2));
+
+    const unitCost = entry.unitCost ?? 220000;
+    const netBoxes = qtyInBoxes - qtyOutBoxes;
+    const totalValueImpact =
+      entry.totalValueImpact ?? Number((netBoxes * sqmPerBox * unitCost).toFixed(0));
+
+    const fromLocCode = entry.fromLocationCode ?? entry.fromLocation;
+    const toLocCode = entry.toLocationCode ?? entry.toLocation;
+
     const newMovement: StockMovement = {
-      ...entry,
       id,
       code: entry.code || `MV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      timestamp: entry.timestamp || now,
+      timestamp: entry.timestamp || entry.at || now,
+      docType: entry.docType,
+      docId: entry.docId,
+      docCode: entry.docCode || `CT-${id.toUpperCase()}`,
+      docLink: entry.docLink,
+
+      productId: entry.productId,
+      productSku: entry.productSku || 'GK-SAMPLE-SKU',
+      productName: entry.productName || 'Gạch Ốp Lát Tiêu Chuẩn',
+      brand: entry.brand || 'Prime Evolution',
+      category: entry.category || 'Gạch lát nền',
+      dimensions: entry.dimensions || { length: 800, width: 800, thickness: 10 },
+      grade: entry.grade || 'A1',
+      sqmPerBox,
+      piecesPerBox,
+
+      lotId: entry.lotId || 'lot-default',
+      lotNumber: entry.lotNumber || 'LOT-2026-DEFAULT',
+      colorTone: entry.colorTone || 'B01',
+      calibre: entry.calibre || 'C1',
+
+      warehouseId: entry.warehouseId || 'wh-01',
+      warehouseName: entry.warehouseName || 'Kho Hà Nội (Kho Tổng)',
+
+      fromLocationId: entry.fromLocationId,
+      fromLocationCode: fromLocCode,
+      fromLocationName: entry.fromLocationName || (fromLocCode ? `Vị trí ${fromLocCode}` : undefined),
+
+      toLocationId: entry.toLocationId,
+      toLocationCode: toLocCode,
+      toLocationName: entry.toLocationName || (toLocCode ? `Vị trí ${toLocCode}` : undefined),
+
+      qtyInBoxes,
+      qtyInSqm,
+      qtyOutBoxes,
+      qtyOutSqm,
+      balanceAfterBoxes,
+      balanceAfterSqm,
+
+      statusBefore: entry.statusBefore || 'available',
+      statusAfter: entry.statusAfter || 'available',
+
+      unitCost,
+      totalValueImpact,
+
+      actor: entry.actor || 'Thủ Kho Vận Hành',
+      actorRole: entry.actorRole || 'Thủ kho phụ trách',
+      department: entry.department || 'Bộ Phận Kho Vận',
+      notes: entry.notes || 'Biến động phát sinh từ hệ thống quản lý kho.',
     };
+
     all.unshift(newMovement);
     saveToStorage(all);
     return newMovement;
