@@ -1,10 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BarcodeOutlined,
   DownloadOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
+  ExportOutlined,
   EyeOutlined,
   InboxOutlined,
   PlusOutlined,
@@ -40,6 +41,7 @@ export const ProductListPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const currentRole = useCurrentRole();
   const isAccountant = currentRole === 'accountant';
+  const isSales = currentRole === 'sales';
   const canManage = currentRole === 'owner';
   const latestPurchases = useMemo(() => {
     const latest: Record<string, { unitPrice: number; supplierName: string }> = {};
@@ -56,17 +58,33 @@ export const ProductListPage: React.FC = () => {
   const [products, setProducts] = useState<TileProductDetail[]>(() => ownerStore.getProducts());
   const lots = useMemo(() => ownerStore.getLots(), []);
 
-  // Search & Filter state
+  // Search & Filter state (300ms debounce on text/barcode search)
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchQuery(searchInput);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedDimension, setSelectedDimension] = useState<string>('all');
+  const [selectedSurface, setSelectedSurface] = useState<string>('all');
+  const [selectedMaterial, setSelectedMaterial] = useState<string>('all');
   const [selectedGrade, setSelectedGrade] = useState<string>('all');
   const [selectedSupplier, setSelectedSupplier] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [belowMinOnly, setBelowMinOnly] = useState<boolean>(() => {
     return searchParams.get('belowMin') === 'true';
   });
+  const [inStockOnly, setInStockOnly] = useState<boolean>(() => isSales);
+  const [activeOnly, setActiveOnly] = useState<boolean>(() => isSales);
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
+
+  // Multi-selection state for Sales
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   // Quick View Drawer / Modal state
   const [quickViewProduct, setQuickViewProduct] = useState<TileProductDetail | null>(null);
@@ -90,10 +108,14 @@ export const ProductListPage: React.FC = () => {
   // Draft filter state for AdvancedSearchDrawer
   const [draftCategory, setDraftCategory] = useState<string>('all');
   const [draftDimension, setDraftDimension] = useState<string>('all');
+  const [draftSurface, setDraftSurface] = useState<string>('all');
+  const [draftMaterial, setDraftMaterial] = useState<string>('all');
   const [draftGrade, setDraftGrade] = useState<string>('all');
   const [draftSupplier, setDraftSupplier] = useState<string>('all');
   const [draftStatus, setDraftStatus] = useState<string>('all');
   const [draftBelowMin, setDraftBelowMin] = useState<boolean>(false);
+  const [draftInStockOnly, setDraftInStockOnly] = useState<boolean>(() => isSales);
+  const [draftActiveOnly, setDraftActiveOnly] = useState<boolean>(() => isSales);
 
   // Distinct dimensions from products
   const dimensionOptions = useMemo(() => {
@@ -131,6 +153,10 @@ export const ProductListPage: React.FC = () => {
         if (dimStr !== selectedDimension) return false;
       }
 
+      if (selectedSurface !== 'all' && p.surface !== selectedSurface) return false;
+
+      if (selectedMaterial !== 'all' && p.material !== selectedMaterial) return false;
+
       if (selectedGrade !== 'all' && p.grade !== selectedGrade) return false;
 
       if (selectedSupplier !== 'all' && p.defaultSupplier !== selectedSupplier) return false;
@@ -139,6 +165,10 @@ export const ProductListPage: React.FC = () => {
 
       if (belowMinOnly && p.currentStockSqm >= p.minStockSqm) return false;
 
+      if (inStockOnly && p.currentStockSqm <= 0) return false;
+
+      if (activeOnly && p.status !== 'active') return false;
+
       return true;
     });
   }, [
@@ -146,10 +176,14 @@ export const ProductListPage: React.FC = () => {
     searchQuery,
     selectedCategory,
     selectedDimension,
+    selectedSurface,
+    selectedMaterial,
     selectedGrade,
     selectedSupplier,
     selectedStatus,
     belowMinOnly,
+    inStockOnly,
+    activeOnly,
   ]);
 
   // Aggregate KPI metrics
@@ -197,72 +231,128 @@ export const ProductListPage: React.FC = () => {
   }, [filteredProducts, latestPurchases]);
 
   const clearAllFilters = useCallback(() => {
+    setSearchInput('');
     setSearchQuery('');
     setSelectedCategory('all');
     setSelectedDimension('all');
+    setSelectedSurface('all');
+    setSelectedMaterial('all');
     setSelectedGrade('all');
     setSelectedSupplier('all');
     setSelectedStatus('all');
     setBelowMinOnly(false);
+    setInStockOnly(isSales);
+    setActiveOnly(isSales);
     setDraftCategory('all');
     setDraftDimension('all');
+    setDraftSurface('all');
+    setDraftMaterial('all');
     setDraftGrade('all');
     setDraftSupplier('all');
     setDraftStatus('all');
     setDraftBelowMin(false);
-  }, []);
+    setDraftInStockOnly(isSales);
+    setDraftActiveOnly(isSales);
+  }, [isSales]);
 
   const handleOpenAdvancedSearch = useCallback(() => {
     setDraftCategory(selectedCategory);
     setDraftDimension(selectedDimension);
+    setDraftSurface(selectedSurface);
+    setDraftMaterial(selectedMaterial);
     setDraftGrade(selectedGrade);
     setDraftSupplier(selectedSupplier);
     setDraftStatus(selectedStatus);
     setDraftBelowMin(belowMinOnly);
+    setDraftInStockOnly(inStockOnly);
+    setDraftActiveOnly(activeOnly);
     setAdvancedSearchOpen(true);
-  }, [selectedCategory, selectedDimension, selectedGrade, selectedSupplier, selectedStatus, belowMinOnly]);
+  }, [
+    selectedCategory,
+    selectedDimension,
+    selectedSurface,
+    selectedMaterial,
+    selectedGrade,
+    selectedSupplier,
+    selectedStatus,
+    belowMinOnly,
+    inStockOnly,
+    activeOnly,
+  ]);
 
   const handleApplyAdvancedSearch = useCallback(() => {
     setSelectedCategory(draftCategory);
     setSelectedDimension(draftDimension);
+    setSelectedSurface(draftSurface);
+    setSelectedMaterial(draftMaterial);
     setSelectedGrade(draftGrade);
     setSelectedSupplier(draftSupplier);
     setSelectedStatus(draftStatus);
     setBelowMinOnly(draftBelowMin);
+    setInStockOnly(draftInStockOnly);
+    setActiveOnly(draftActiveOnly);
     setAdvancedSearchOpen(false);
-  }, [draftCategory, draftDimension, draftGrade, draftSupplier, draftStatus, draftBelowMin]);
+  }, [
+    draftCategory,
+    draftDimension,
+    draftSurface,
+    draftMaterial,
+    draftGrade,
+    draftSupplier,
+    draftStatus,
+    draftBelowMin,
+    draftInStockOnly,
+    draftActiveOnly,
+  ]);
 
   const handleResetAdvancedSearch = useCallback(() => {
     setSelectedCategory('all');
     setSelectedDimension('all');
+    setSelectedSurface('all');
+    setSelectedMaterial('all');
     setSelectedGrade('all');
     setSelectedSupplier('all');
     setSelectedStatus('all');
     setBelowMinOnly(false);
+    setInStockOnly(isSales);
+    setActiveOnly(isSales);
     setDraftCategory('all');
     setDraftDimension('all');
+    setDraftSurface('all');
+    setDraftMaterial('all');
     setDraftGrade('all');
     setDraftSupplier('all');
     setDraftStatus('all');
     setDraftBelowMin(false);
-  }, []);
+    setDraftInStockOnly(isSales);
+    setDraftActiveOnly(isSales);
+  }, [isSales]);
 
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
     if (selectedCategory !== 'all') count++;
     if (selectedDimension !== 'all') count++;
+    if (selectedSurface !== 'all') count++;
+    if (selectedMaterial !== 'all') count++;
     if (selectedGrade !== 'all') count++;
     if (selectedSupplier !== 'all') count++;
     if (selectedStatus !== 'all') count++;
     if (belowMinOnly) count++;
+    if (isSales ? !inStockOnly : inStockOnly) count++;
+    if (isSales ? !activeOnly : activeOnly) count++;
     return count;
   }, [
     selectedCategory,
     selectedDimension,
+    selectedSurface,
+    selectedMaterial,
     selectedGrade,
     selectedSupplier,
     selectedStatus,
     belowMinOnly,
+    inStockOnly,
+    activeOnly,
+    isSales,
   ]);
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0;
@@ -323,6 +413,204 @@ export const ProductListPage: React.FC = () => {
           {
             title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
             render: (status: string) => <Tag color={status === 'active' ? undefined : 'default'}>{status === 'active' ? 'Đang kinh doanh' : 'Ngừng'}</Tag>,
+          },
+        ];
+      }
+
+      if (isSales) {
+        return [
+          {
+            title: 'Mã SP',
+            dataIndex: 'sku',
+            key: 'sku',
+            width: 140,
+            sorter: (a, b) => a.sku.localeCompare(b.sku),
+            render: (sku: string, record) => (
+              <div className="flex items-center gap-1.5">
+                <span
+                  onClick={() => navigate(`/products/${record.id}`)}
+                  className="font-mono font-bold text-brand hover:underline cursor-pointer"
+                >
+                  {sku}
+                </span>
+                {record.barcode && (
+                  <Tooltip title={`Mã vạch EAN-13: ${record.barcode}`}>
+                    <BarcodeOutlined className="text-text-muted hover:text-brand cursor-help text-xs" />
+                  </Tooltip>
+                )}
+              </div>
+            ),
+          },
+          {
+            title: 'Tên Sản Phẩm',
+            dataIndex: 'name',
+            key: 'name',
+            width: 250,
+            render: (name: string, record) => (
+              <div>
+                <span
+                  onClick={() => navigate(`/products/${record.id}`)}
+                  className="font-semibold text-text-main hover:text-brand cursor-pointer hover:underline text-xs block"
+                >
+                  {name}
+                </span>
+                <span className="text-[11px] text-text-muted">{record.brand}</span>
+              </div>
+            ),
+          },
+          {
+            title: 'Kích thước',
+            key: 'dimensions',
+            width: 120,
+            render: (_, record) => (
+              <span className="font-mono text-xs font-medium text-text-main whitespace-nowrap">
+                {record.dimensions.length} × {record.dimensions.width} mm
+              </span>
+            ),
+          },
+          {
+            title: 'Bề mặt / Chất liệu',
+            key: 'surfaceMaterial',
+            width: 160,
+            render: (_, record) => (
+              <span className="text-xs text-text-main">
+                Men {record.surface} · {record.material}
+              </span>
+            ),
+          },
+          {
+            title: 'Phân loại',
+            dataIndex: 'grade',
+            key: 'grade',
+            width: 110,
+            render: (grade: string) => (
+              <span
+                className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${
+                  grade === 'A1'
+                    ? 'bg-brand/10 text-brand border-brand/20'
+                    : 'bg-bg-neutral-pill text-text-secondary border-border-divider'
+                }`}
+              >
+                Loại {grade === 'A1' ? '1 (A1)' : grade === 'A2' ? '2 (A2)' : '3 (A3)'}
+              </span>
+            ),
+          },
+          {
+            title: 'Quy cách',
+            key: 'packaging',
+            width: 160,
+            render: (_, record) => {
+              const boxPkg = record.packaging.find((p) => p.name === 'Hộp');
+              if (!boxPkg) return <span className="text-text-muted text-xs">Chưa có quy cách</span>;
+              return (
+                <div className="text-xs text-text-main">
+                  Hộp <strong>{boxPkg.factor} viên</strong> ({boxPkg.sqm} m²)
+                </div>
+              );
+            },
+          },
+          {
+            title: 'Tồn khả dụng (m²)',
+            key: 'currentStockSqm',
+            width: 160,
+            sorter: (a, b) => a.currentStockSqm - b.currentStockSqm,
+            render: (_, record) => {
+              const hnSqm = Math.round(record.currentStockSqm * 0.7);
+              const daSqm = Math.max(0, record.currentStockSqm - hnSqm);
+              const boxPkg = record.packaging.find((p) => p.name === 'Hộp');
+              const boxFactor = boxPkg?.factor || 4;
+              const hnBoxes = Math.round(record.currentBoxes * 0.7);
+              const daBoxes = Math.max(0, record.currentBoxes - hnBoxes);
+
+              return (
+                <Tooltip
+                  title={
+                    <div className="space-y-1 text-xs py-1">
+                      <div className="font-bold text-white border-b border-white/20 pb-1">
+                        Chi tiết tồn theo kho:
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span>Kho Tổng Hà Nội:</span>
+                        <span className="font-mono font-semibold">{hnSqm.toLocaleString()} m² ({hnBoxes} hộp)</span>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span>Kho Đông Anh:</span>
+                        <span className="font-mono font-semibold">{daSqm.toLocaleString()} m² ({daBoxes} hộp)</span>
+                      </div>
+                      <div className="text-[10px] text-gray-300 pt-1 border-t border-white/10">
+                        Quy đổi 1 hộp = {boxFactor} viên
+                      </div>
+                    </div>
+                  }
+                >
+                  <div className="cursor-help">
+                    <span className="font-bold text-text-main text-sm">
+                      {record.currentStockSqm.toLocaleString()} m²
+                    </span>
+                    <span className="block text-[11px] font-normal text-text-muted">
+                      ({record.currentBoxes.toLocaleString()} hộp) · 2 kho
+                    </span>
+                  </div>
+                </Tooltip>
+              );
+            },
+          },
+          {
+            title: 'Lô lớn nhất',
+            key: 'largestLot',
+            width: 170,
+            render: (_, record) => {
+              const productLots = lots.filter(
+                (l) => l.productId === record.id && l.qualityStatus !== 'quarantine',
+              );
+              const largestLot = [...productLots].sort((a, b) => b.remainingSqm - a.remainingSqm)[0];
+              if (!largestLot) return <span className="text-text-muted text-xs">—</span>;
+              return (
+                <div className="text-xs">
+                  <span className="font-mono font-bold text-text-main">{largestLot.lotNumber}</span>
+                  <span className="text-text-muted text-[11px] ml-1">({largestLot.colorTone})</span>
+                  <div className="text-brand font-semibold">{largestLot.remainingSqm.toLocaleString()} m²</div>
+                </div>
+              );
+            },
+          },
+          {
+            title: 'Giá đ/m²',
+            dataIndex: 'refPrice',
+            key: 'refPrice',
+            width: 130,
+            align: 'right',
+            sorter: (a, b) => a.refPrice - b.refPrice,
+            render: (price: number) => (
+              <span className="font-semibold text-text-main text-xs">{formatVND(price)}</span>
+            ),
+          },
+          {
+            title: 'Trạng thái',
+            dataIndex: 'status',
+            key: 'status',
+            width: 130,
+            render: (status: 'active' | 'inactive') => (
+              <Tag color={status === 'active' ? 'success' : 'default'}>
+                {status === 'active' ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
+              </Tag>
+            ),
+          },
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 130,
+            render: (_, record) => (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate(`/issue-requests/create?productId=${record.id}`)}
+                className="text-brand text-xs !px-2"
+                leftIcon={<ExportOutlined />}
+              >
+                Tạo YCXK
+              </Button>
+            ),
           },
         ];
       }
@@ -574,7 +862,7 @@ export const ProductListPage: React.FC = () => {
       },
       ];
     },
-    [isAccountant, canManage, latestPurchases, navigate, formatVND, handleToggleBusiness],
+    [isAccountant, isSales, lots, canManage, latestPurchases, navigate, formatVND, handleToggleBusiness],
   );
 
   return (
@@ -597,6 +885,17 @@ export const ProductListPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {isSales && selectedRowKeys.length > 0 && (
+              <Button
+                variant="primary"
+                leftIcon={<ExportOutlined />}
+                onClick={() =>
+                  navigate(`/issue-requests/create?productIds=${selectedRowKeys.join(',')}`)
+                }
+              >
+                Thêm vào yêu cầu xuất ({selectedRowKeys.length})
+              </Button>
+            )}
             {!isAccountant && (
               <Button
                 variant="outline"
@@ -667,8 +966,8 @@ export const ProductListPage: React.FC = () => {
                 <div className="w-full sm:w-[380px]">
                   <SearchFilterInput
                     placeholder="Tìm theo mã SKU, tên mẫu gạch, barcode..."
-                    value={searchQuery}
-                    onChange={setSearchQuery}
+                    value={searchInput}
+                    onChange={setSearchInput}
                     onOpenFilter={handleOpenAdvancedSearch}
                     hasActiveFilter={activeAdvancedCount > 0}
                     width="100%"
@@ -699,6 +998,26 @@ export const ProductListPage: React.FC = () => {
                     className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
                   >
                     Kích thước: {selectedDimension} mm
+                  </Tag>
+                )}
+
+                {selectedSurface !== 'all' && (
+                  <Tag
+                    closable
+                    onClose={() => setSelectedSurface('all')}
+                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                  >
+                    Bề mặt: Men {selectedSurface}
+                  </Tag>
+                )}
+
+                {selectedMaterial !== 'all' && (
+                  <Tag
+                    closable
+                    onClose={() => setSelectedMaterial('all')}
+                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                  >
+                    Chất liệu: {selectedMaterial}
                   </Tag>
                 )}
 
@@ -741,6 +1060,26 @@ export const ProductListPage: React.FC = () => {
                     Dưới tồn tối thiểu ({kpiMetrics.lowStockCount} SKU)
                   </Tag>
                 )}
+
+                {inStockOnly && (
+                  <Tag
+                    closable
+                    onClose={() => setInStockOnly(false)}
+                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                  >
+                    Chỉ còn hàng khả dụng
+                  </Tag>
+                )}
+
+                {activeOnly && (
+                  <Tag
+                    closable
+                    onClose={() => setActiveOnly(false)}
+                    className="rounded-full bg-bg-brand-soft border-border-brand text-brand text-[11px] px-2.5 py-0.5"
+                  >
+                    Đang kinh doanh
+                  </Tag>
+                )}
               </div>
             )}
           </div>
@@ -756,6 +1095,10 @@ export const ProductListPage: React.FC = () => {
           setDraftCategory={setDraftCategory}
           draftDimension={draftDimension}
           setDraftDimension={setDraftDimension}
+          draftSurface={draftSurface}
+          setDraftSurface={setDraftSurface}
+          draftMaterial={draftMaterial}
+          setDraftMaterial={setDraftMaterial}
           draftGrade={draftGrade}
           setDraftGrade={setDraftGrade}
           draftSupplier={draftSupplier}
@@ -764,9 +1107,14 @@ export const ProductListPage: React.FC = () => {
           setDraftStatus={setDraftStatus}
           draftBelowMin={draftBelowMin}
           setDraftBelowMin={setDraftBelowMin}
+          draftInStockOnly={draftInStockOnly}
+          setDraftInStockOnly={setDraftInStockOnly}
+          draftActiveOnly={draftActiveOnly}
+          setDraftActiveOnly={setDraftActiveOnly}
           dimensionOptions={dimensionOptions}
           supplierOptions={supplierOptions}
           lowStockCount={kpiMetrics.lowStockCount}
+          isSales={isSales}
         />
 
         {/* Products Table */}
@@ -775,6 +1123,14 @@ export const ProductListPage: React.FC = () => {
             columns={columns}
             dataSource={filteredProducts}
             rowKey="id"
+            rowSelection={
+              isSales
+                ? {
+                    selectedRowKeys,
+                    onChange: (keys) => setSelectedRowKeys(keys),
+                  }
+                : undefined
+            }
             pagination={{ pageSize: 10, showTotal: (total) => `Tổng cộng ${total} sản phẩm` }}
             scroll={{ x: 'max-content' }}
             locale={{
@@ -790,7 +1146,7 @@ export const ProductListPage: React.FC = () => {
                       <Button variant="outline" size="sm" onClick={clearAllFilters}>
                         Xoá bộ lọc
                       </Button>
-                    ) : !isAccountant ? (
+                    ) : !isAccountant && !isSales ? (
                       <Button
                         variant="primary"
                         size="sm"

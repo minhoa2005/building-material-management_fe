@@ -109,7 +109,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Lô Hàng',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'sales'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Lô Hàng Tone/Cỡ',
         key: '/lots',

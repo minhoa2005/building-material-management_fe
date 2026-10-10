@@ -6,3 +6,5 @@ export * from './ProductPurchaseHistoryTab';
 export * from './ProductMovementsTab';
 export * from './ProductDetailSidebar';
 export * from './ProductToggleConfirmModal';
+export * from './ProductSalesInfoTab';
+export * from './ProductSalesHistoryTab';

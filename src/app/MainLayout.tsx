@@ -41,6 +41,22 @@ export interface MainLayoutProps {
   title?: string;
 }
 
+export const roleLandingFirstOrder: Record<string, string> = {
+  admin: '/accounts',
+  owner: '/owner',
+  warehouse: '/warehouse',
+  sales: '/issue-requests',
+  accountant: '/purchase-orders',
+};
+
+export const rolePrimarySection: Record<string, string> = {
+  admin: 'QUẢN TRỊ HỆ THỐNG',
+  owner: 'CHỦ CỬA HÀNG & ĐIỀU HÀNH',
+  warehouse: 'PHÂN HỆ KHO VẬN',
+  sales: 'PHÂN HỆ BÁN HÀNG',
+  accountant: 'PHÂN HỆ KẾ TOÁN',
+};
+
 export const MainLayout: FC<MainLayoutProps> = ({
   groups: propGroups,
   userName: defaultUserName = 'Chủ cửa hàng (Admin)',
@@ -142,22 +158,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
         default:
           return <DashboardOutlined />;
       }
-    };
-
-    const roleLandingFirstOrder: Record<string, string> = {
-      admin: '/accounts',
-      owner: '/owner',
-      warehouse: '/warehouse',
-      sales: '/sales',
-      accountant: '/purchase-orders',
-    };
-
-    const rolePrimarySection: Record<string, string> = {
-      admin: 'QUẢN TRỊ HỆ THỐNG',
-      owner: 'CHỦ CỬA HÀNG & ĐIỀU HÀNH',
-      warehouse: 'PHÂN HỆ KHO VẬN',
-      sales: 'PHÂN HỆ BÁN HÀNG',
-      accountant: 'PHÂN HỆ KẾ TOÁN',
     };
 
     const landingPath = roleLandingFirstOrder[currentUserRole];

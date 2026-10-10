@@ -197,7 +197,7 @@ export const LoginPage: React.FC = () => {
       const ROLE_ROUTE_MAP: Record<string, string> = {
         admin: '/accounts',
         owner: '/owner',
-        sales: '/sales',
+        sales: '/issue-requests',
         warehouse: '/warehouse',
         accountant: '/purchase-orders',
       };

@@ -3,6 +3,7 @@ import {
   ArrowLeftOutlined,
   CloseOutlined,
   EditOutlined,
+  ExportOutlined,
   PlusOutlined,
   SaveOutlined,
   SettingOutlined,
@@ -14,6 +15,7 @@ export interface ProductDetailHeaderProps {
   product: TileProductDetail;
   isEditing: boolean;
   canEdit: boolean;
+  isSales?: boolean;
   editName?: string;
   hasPackaging: boolean;
   onBack: () => void;
@@ -23,12 +25,14 @@ export interface ProductDetailHeaderProps {
   onConfigurePackaging: () => void;
   onToggleStatus: () => void;
   onCreateNewGrade: () => void;
+  onCreateIssueRequest?: () => void;
 }
 
 export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.memo(({
   product,
   isEditing,
   canEdit,
+  isSales = false,
   editName,
   hasPackaging,
   onBack,
@@ -38,6 +42,7 @@ export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.mem
   onConfigurePackaging,
   onToggleStatus,
   onCreateNewGrade,
+  onCreateIssueRequest,
 }) => {
   return (
     <>
@@ -61,6 +66,16 @@ export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.mem
 
         {/* Global Action Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
+          {isSales && onCreateIssueRequest && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<ExportOutlined />}
+              onClick={onCreateIssueRequest}
+            >
+              Tạo yêu cầu xuất cho sản phẩm này
+            </Button>
+          )}
           {canEdit && (
             <>
               {isEditing ? (

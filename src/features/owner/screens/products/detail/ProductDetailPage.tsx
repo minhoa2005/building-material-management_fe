@@ -14,6 +14,8 @@ import {
   ProductMovementsTab,
   ProductPackagingTab,
   ProductPurchaseHistoryTab,
+  ProductSalesHistoryTab,
+  ProductSalesInfoTab,
   ProductToggleConfirmModal,
 } from './components';
 
@@ -25,8 +27,9 @@ export const ProductDetailPage: React.FC = () => {
   // Role detection
   const userRole = useCurrentRole();
   const isAccountant = userRole === 'accountant';
-  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant;
-  const canViewCost = userRole === 'owner' || userRole === 'admin' || isAccountant;
+  const isSales = userRole === 'sales';
+  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant && !isSales;
+  const canViewCost = (userRole === 'owner' || userRole === 'admin' || isAccountant) && !isSales;
 
   // Load product
   const [product, setProduct] = useState<TileProductDetail | undefined>(() => {
@@ -52,7 +55,7 @@ export const ProductDetailPage: React.FC = () => {
       barcode: product.barcode || '',
     };
   });
-  const [activeTab, setActiveTab] = useState('info');
+  const [activeTab, setActiveTab] = useState(isSales ? 'sales-info' : 'info');
 
   // Filter state for inventory tab
   const [inventoryWarehouseFilter, setInventoryWarehouseFilter] = useState<string>('all');
@@ -243,6 +246,43 @@ export const ProductDetailPage: React.FC = () => {
     () => {
       if (!product) return [];
 
+      if (isSales) {
+        return [
+          {
+            key: 'sales-info',
+            label: 'Thông Tin Bán Hàng',
+            children: (
+              <ProductSalesInfoTab
+                product={product}
+                formatVND={formatVND}
+              />
+            ),
+          },
+          {
+            key: 'sales-lots',
+            label: 'Tồn Theo Lô',
+            children: (
+              <ProductLotsTab
+                lots={allLots}
+                warehouseFilter={inventoryWarehouseFilter}
+                onWarehouseFilterChange={setInventoryWarehouseFilter}
+                isSales={true}
+                oddLotThreshold={product.oddLotThreshold}
+              />
+            ),
+          },
+          {
+            key: 'sales-issue-history',
+            label: 'Lịch Sử Xuất',
+            children: (
+              <ProductSalesHistoryTab
+                product={product}
+              />
+            ),
+          },
+        ];
+      }
+
       if (isAccountant) {
         return [
           {
@@ -361,6 +401,7 @@ export const ProductDetailPage: React.FC = () => {
     [
       product,
       isAccountant,
+      isSales,
       isEditing,
       canEdit,
       canViewCost,
@@ -400,6 +441,8 @@ export const ProductDetailPage: React.FC = () => {
           product={product}
           isEditing={isEditing}
           canEdit={canEdit}
+          isSales={isSales}
+          onCreateIssueRequest={() => navigate(`/issue-requests/create?productId=${product.id}`)}
           editName={editForm.name}
           hasPackaging={Boolean(hasPackaging)}
           onBack={() => navigate('/products')}
