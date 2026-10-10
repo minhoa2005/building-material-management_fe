@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AuditOutlined,
@@ -74,16 +74,16 @@ export const AdjustmentsListPage: React.FC = () => {
   // Create Manual Adjustment Modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  const refreshList = () => {
+  const refreshList = useCallback(() => {
     setAdjustments([...ownerStore.getAdjustments()]);
-  };
+  }, []);
 
-  const handleResetMockData = () => {
+  const handleResetMockData = useCallback(() => {
     const list = ownerStore.resetAdjustments();
     setAdjustments(list);
     setSelectedRowKeys([]);
     message.success('Đã khôi phục dữ liệu mẫu 6 phiếu điều chỉnh tồn kho chi tiết!');
-  };
+  }, []);
 
   const warehouseOptions = useMemo(() => {
     return Array.from(new Set(adjustments.map((a) => a.warehouseName)));
@@ -101,7 +101,7 @@ export const AdjustmentsListPage: React.FC = () => {
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'pending';
 
-  const clearAllFilters = () => {
+  const clearAllFilters = useCallback(() => {
     setSearchQuery('');
     setSelectedWarehouse('all');
     setSelectedSourceType('all');
@@ -109,15 +109,15 @@ export const AdjustmentsListPage: React.FC = () => {
     setSelectedSeverity('all');
     setLossOnly(false);
     setActiveTab('pending');
-  };
+  }, []);
 
-  const clearAdvancedFilters = () => {
+  const clearAdvancedFilters = useCallback(() => {
     setSelectedWarehouse('all');
     setSelectedSourceType('all');
     setSelectedReasonCategory('all');
     setSelectedSeverity('all');
     setLossOnly(false);
-  };
+  }, []);
 
   // Filtered List
   const filtered = useMemo(() => {
@@ -215,17 +215,17 @@ export const AdjustmentsListPage: React.FC = () => {
   }, [adjustments]);
 
   // Handlers for Drawer & Actions
-  const handleOpenDrawer = (item: StockAdjustment) => {
+  const handleOpenDrawer = useCallback((item: StockAdjustment) => {
     setDrawerAdjustment(item);
     setDrawerOpen(true);
-  };
+  }, []);
 
-  const handleOpenQuickApprove = (item: StockAdjustment) => {
+  const handleOpenQuickApprove = useCallback((item: StockAdjustment) => {
     setQuickAdjustment(item);
     setQuickApproveModalOpen(true);
-  };
+  }, []);
 
-  const handleConfirmQuickApprove = (
+  const handleConfirmQuickApprove = useCallback((
     adjustment: StockAdjustment,
     account: AccountingAccount,
     notes: string,
@@ -234,24 +234,22 @@ export const AdjustmentsListPage: React.FC = () => {
     message.success(`Đã phê duyệt phiếu ${adjustment.code} và định khoản vào TK [${account}]!`);
     setQuickApproveModalOpen(false);
     refreshList();
-  };
+  }, [refreshList]);
 
-  const handleOpenReject = (item: StockAdjustment) => {
+  const handleOpenReject = useCallback((item: StockAdjustment) => {
     setRejectAdjustment(item);
     setRejectModalOpen(true);
-  };
+  }, []);
 
-  const handleConfirmReject = (adjustment: StockAdjustment, reason: string) => {
+  const handleConfirmReject = useCallback((adjustment: StockAdjustment, reason: string) => {
     ownerStore.rejectAdjustment(adjustment.id, reason);
     message.warning(`Đã từ chối phiếu điều chỉnh ${adjustment.code}!`);
     setRejectModalOpen(false);
-    if (drawerAdjustment?.id === adjustment.id) {
-      setDrawerOpen(false);
-    }
+    setDrawerOpen(false);
     refreshList();
-  };
+  }, [refreshList]);
 
-  const handleBatchApprove = (account: AccountingAccount, notes: string) => {
+  const handleBatchApprove = useCallback((account: AccountingAccount, notes: string) => {
     if (selectedRowKeys.length === 0) return;
     ownerStore.batchApproveAdjustments(
       selectedRowKeys as string[],
@@ -262,9 +260,9 @@ export const AdjustmentsListPage: React.FC = () => {
     setSelectedRowKeys([]);
     setBatchModalOpen(false);
     refreshList();
-  };
+  }, [selectedRowKeys, refreshList]);
 
-  const handleDrawerConfirmApprove = (
+  const handleDrawerConfirmApprove = useCallback((
     adjustment: StockAdjustment,
     account: AccountingAccount,
     notes: string,
@@ -273,14 +271,14 @@ export const AdjustmentsListPage: React.FC = () => {
     message.success(`Đã phê duyệt phiếu ${adjustment.code} và đồng bộ thẻ kho thành công!`);
     setDrawerOpen(false);
     refreshList();
-  };
+  }, [refreshList]);
 
-  const handleOpenPrintModal = (item: StockAdjustment) => {
+  const handleOpenPrintModal = useCallback((item: StockAdjustment) => {
     setPrintAdjustment(item);
     setPrintModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenPhotoModal = (photos: EvidencePhoto[], slipCode: string) => {
+  const handleOpenPhotoModal = useCallback((photos: EvidencePhoto[], slipCode: string) => {
     if (!photos || photos.length === 0) {
       message.info('Phiếu này chưa đính kèm ảnh hiện trường.');
       return;
@@ -288,7 +286,7 @@ export const AdjustmentsListPage: React.FC = () => {
     setPhotoList(photos);
     setPhotoSlipCode(slipCode);
     setPhotoModalOpen(true);
-  };
+  }, []);
 
   return (
     <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">

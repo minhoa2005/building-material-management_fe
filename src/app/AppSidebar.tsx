@@ -109,7 +109,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       {
         key: 'profile',
         icon: <UserOutlined />,
-        label: 'Thông tin tài khoản (Admin)',
+        label: 'Thông tin tài khoản',
       },
       {
         key: 'settings',

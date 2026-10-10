@@ -120,22 +120,52 @@ export const MainLayout: FC<MainLayoutProps> = ({
       }
     };
 
-    return routesConfig
+    const roleLandingFirstOrder: Record<string, string> = {
+      admin: '/accounts',
+      owner: '/owner',
+      warehouse: '/warehouse',
+      sales: '/sales',
+      accountant: '/accountant',
+    };
+
+    const rolePrimarySection: Record<string, string> = {
+      admin: 'QUẢN TRỊ HỆ THỐNG',
+      owner: 'CHỦ CỬA HÀNG & ĐIỀU HÀNH',
+      warehouse: 'PHÂN HỆ KHO VẬN',
+      sales: 'PHÂN HỆ BÁN HÀNG',
+      accountant: 'PHÂN HỆ KẾ TOÁN',
+    };
+
+    const landingPath = roleLandingFirstOrder[currentUserRole];
+
+    const filtered = routesConfig
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
           (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)),
       )
-      .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0))
-      .map((route) => ({
+      .sort((a, b) => {
+        if (a.path === landingPath) return -1;
+        if (b.path === landingPath) return 1;
+        return (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0);
+      });
+
+    return filtered.map((route, idx) => {
+      let sectionTitle = route.meta?.sidebar?.sectionTitle;
+      if (idx === 0) {
+        sectionTitle = rolePrimarySection[currentUserRole] || sectionTitle;
+      }
+
+      return {
         key: route.meta?.sidebar?.key || route.path,
         label: route.meta?.sidebar?.label || route.meta?.title || route.path,
-        sectionTitle: route.meta?.sidebar?.sectionTitle,
+        sectionTitle,
         badge: route.meta?.sidebar?.badge,
         badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
         path: route.path,
-      }));
+      };
+    });
   }, [currentUserRole]);
 
   const groups = propGroups ?? defaultGroups;

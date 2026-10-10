@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   AccountBookOutlined,
   AppstoreOutlined,
   ArrowLeftOutlined,
   AuditOutlined,
+  CameraOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
@@ -13,6 +14,7 @@ import {
   PlusCircleOutlined,
   ShopOutlined,
   SwapOutlined,
+  UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -33,6 +35,10 @@ import type { AdjustmentItem, StockAdjustment } from '@features/owner/ownerTypes
 
 type AccountingAccount = NonNullable<StockAdjustment['accountingAccount']>;
 
+const formatVND = (num: number): string => {
+  return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
+};
+
 export const AdjustmentDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -47,26 +53,11 @@ export const AdjustmentDetailPage: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
 
-  if (!adjustment) {
-    return (
-      <div className="p-8 text-center">
-        <EmptyState
-          description="Không tìm thấy yêu cầu điều chỉnh tồn kho này hoặc dữ liệu đã bị xóa!"
-          action={
-            <Button variant="primary" onClick={() => navigate('/adjustments')}>
-              Về danh sách điều chỉnh
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
+  const isPending = adjustment?.status === 'pending';
+  const isHighValue = adjustment ? Math.abs(adjustment.totalImpactValue) >= 5000000 : false;
 
-  const isPending = adjustment.status === 'pending';
-  const isHighValue = Math.abs(adjustment.totalImpactValue) >= 5000000;
-
-  const handleConfirmApprove = () => {
-    if (!id || !account) return;
+  const handleConfirmApprove = useCallback(() => {
+    if (!id || !account || !adjustment) return;
     ownerStore.approveAdjustment(id, account, notes.trim() || undefined);
     const updated = ownerStore.getAdjustmentById(id);
     setAdjustment(updated ? { ...updated } : undefined);
@@ -74,10 +65,10 @@ export const AdjustmentDetailPage: React.FC = () => {
     message.success(
       `Đã phê duyệt và áp dụng điều chỉnh tồn kho ${adjustment.code}! Đã cập nhật thẻ kho và định khoản vào TK [${account}].`,
     );
-  };
+  }, [id, account, notes, adjustment]);
 
-  const handleConfirmReject = () => {
-    if (!id) return;
+  const handleConfirmReject = useCallback(() => {
+    if (!id || !adjustment) return;
     if (!rejectionReason.trim()) {
       message.error('Bắt buộc phải nhập lý do từ chối yêu cầu điều chỉnh!');
       return;
@@ -87,52 +78,52 @@ export const AdjustmentDetailPage: React.FC = () => {
     setAdjustment(updated ? { ...updated } : undefined);
     setRejectModalOpen(false);
     message.warning(`Đã từ chối phiếu điều chỉnh ${adjustment.code}. Tồn kho giữ nguyên số liệu ban đầu.`);
-  };
+  }, [id, rejectionReason, adjustment]);
 
-  const formatVND = (num: number) => {
-    return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
-  };
+  const netImpactSqm = useMemo(() => {
+    if (!adjustment) return 0;
+    if (adjustment.totalImpactSqm !== undefined) {
+      return adjustment.totalImpactSqm;
+    }
+    return Math.round((adjustment.totalIncreaseQty - adjustment.totalDecreaseQty) * 1.44 * 100) / 100;
+  }, [adjustment]);
 
-  const netImpactSqm =
-    adjustment.totalImpactSqm !== undefined
-      ? adjustment.totalImpactSqm
-      : Math.round((adjustment.totalIncreaseQty - adjustment.totalDecreaseQty) * 1.44 * 100) / 100;
-
-  const columns: ColumnsType<AdjustmentItem> = [
-    {
-      title: 'Mã SP & Lô Gạch',
-      key: 'product',
-      render: (_, r) => (
-        <div className="space-y-1">
-          <span className="font-semibold text-text-main text-xs">{r.productName}</span>
-          <div className="text-[11px] text-text-muted flex flex-wrap items-center gap-1.5">
-            SKU: <strong className="font-mono text-brand">{r.productSku}</strong>
-            <span>•</span>
-            Lô: <strong className="font-mono text-text-main">{r.lotNumber}</strong>
-            {r.colorTone && (
-              <span className="bg-brand-light text-brand px-1.5 py-0.5 rounded font-semibold text-[10px]">
-                Tone: {r.colorTone}
-              </span>
+  const columns: ColumnsType<AdjustmentItem> = useMemo(
+    () => [
+      {
+        title: 'Mã SP & Lô Gạch',
+        key: 'product',
+        render: (_, r) => (
+          <div className="space-y-1">
+            <span className="font-semibold text-text-main text-xs">{r.productName}</span>
+            <div className="text-[11px] text-text-muted flex flex-wrap items-center gap-1.5">
+              SKU: <strong className="font-mono text-brand">{r.productSku}</strong>
+              <span>•</span>
+              Lô: <strong className="font-mono text-text-main">{r.lotNumber}</strong>
+              {r.colorTone && (
+                <span className="bg-brand-light text-brand px-1.5 py-0.5 rounded font-semibold text-[10px]">
+                  Tone: {r.colorTone}
+                </span>
+              )}
+              {r.calibre && (
+                <span className="bg-bg-neutral text-text-secondary px-1.5 py-0.5 rounded font-mono text-[10px]">
+                  Calibre: {r.calibre}
+                </span>
+              )}
+            </div>
+            {r.locationCode && (
+              <div className="text-[11px] text-text-secondary">
+                Vị trí kệ: <span className="font-mono font-medium text-text-main">{r.locationCode}</span>
+              </div>
             )}
-            {r.calibre && (
-              <span className="bg-bg-neutral text-text-secondary px-1.5 py-0.5 rounded font-mono text-[10px]">
-                Calibre: {r.calibre}
-              </span>
+            {r.reason && (
+              <div className="text-[11px] text-status-error bg-status-error/10 p-1.5 rounded border border-status-error/20">
+                Lý do chênh lệch: {r.reason}
+              </div>
             )}
           </div>
-          {r.locationCode && (
-            <div className="text-[11px] text-text-secondary">
-              Vị trí kệ: <span className="font-mono font-medium text-text-main">{r.locationCode}</span>
-            </div>
-          )}
-          {r.reason && (
-            <div className="text-[11px] text-status-error bg-status-error/10 p-1.5 rounded border border-status-error/20">
-              Lý do chênh lệch: {r.reason}
-            </div>
-          )}
-        </div>
-      ),
-    },
+        ),
+      },
     {
       title: 'Tồn Sổ Sách',
       dataIndex: 'bookQty',
@@ -208,87 +199,116 @@ export const AdjustmentDetailPage: React.FC = () => {
       width: 140,
       render: (hist) => <span className="text-xs text-text-muted">{hist}</span>,
     },
-  ];
+  ], []);
+
+  if (!adjustment) {
+    return (
+      <div className="p-8 text-center">
+        <EmptyState
+          description="Không tìm thấy yêu cầu điều chỉnh tồn kho này hoặc dữ liệu đã bị xóa!"
+          action={
+            <Button variant="primary" onClick={() => navigate('/adjustments')}>
+              Về danh sách điều chỉnh
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-      {/* Page Header */}
-      <PageHeader
-        title={
-          <div className="flex items-center gap-2.5">
-            <span>Phiếu Điều Chỉnh Tồn Kho</span>
-            <span className="font-mono text-base font-extrabold text-brand bg-brand-light px-2.5 py-0.5 rounded-lg border border-border-brand/30">
-              {adjustment.code}
-            </span>
-            <Tag
-              className={`font-semibold text-xs px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5 ${
-                adjustment.status === 'pending'
-                  ? 'bg-brand-light text-brand border-border-brand/40'
+        {/* Page Header */}
+        <PageHeader
+          title={
+            <div className="flex items-center gap-2.5">
+              <span>Phiếu Điều Chỉnh Tồn Kho</span>
+              <span className="font-mono text-base font-extrabold text-brand bg-brand-light px-2.5 py-0.5 rounded-lg border border-border-brand/30">
+                {adjustment.code}
+              </span>
+              <Tag
+                className={`font-semibold text-xs px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5 ${
+                  adjustment.status === 'pending'
+                    ? 'bg-brand-light text-brand border-border-brand/40'
+                    : adjustment.status === 'applied'
+                    ? 'bg-bg-neutral text-text-secondary border-border-divider'
+                    : 'bg-status-error/10 text-status-error border-status-error/20'
+                }`}
+              >
+                {adjustment.status === 'pending' && <ClockCircleOutlined className="text-[11px]" />}
+                {adjustment.status === 'applied' && <CheckCircleOutlined className="text-[11px]" />}
+                {adjustment.status === 'rejected' && <CloseCircleOutlined className="text-[11px]" />}
+                {adjustment.status === 'pending'
+                  ? 'Chờ Duyệt Thẩm Quyền'
                   : adjustment.status === 'applied'
-                  ? 'bg-bg-neutral text-text-secondary border-border-divider'
-                  : 'bg-status-error/10 text-status-error border-status-error/20'
-              }`}
-            >
-              {adjustment.status === 'pending' && <ClockCircleOutlined className="text-[11px]" />}
-              {adjustment.status === 'applied' && <CheckCircleOutlined className="text-[11px]" />}
-              {adjustment.status === 'rejected' && <CloseCircleOutlined className="text-[11px]" />}
-              {adjustment.status === 'pending'
-                ? 'Chờ Duyệt Thẩm Quyền'
-                : adjustment.status === 'applied'
-                ? 'Đã Duyệt / Đã Cập Nhật Thẻ Kho'
-                : 'Đã Từ Chối'}
-            </Tag>
-          </div>
-        }
-        breadcrumbItems={[
-          { title: 'Quản lý kho', path: '/stocktakes' },
-          { title: 'Duyệt điều chỉnh', path: '/adjustments' },
-          { title: adjustment.code },
-        ]}
-        subtitle={
-          <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted mt-1">
-            <span className="inline-flex items-center gap-1">
-              <ShopOutlined className="text-text-muted text-xs" />
-              Kho: <strong className="text-text-main">{adjustment.warehouseName}</strong>
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <AppstoreOutlined className="text-text-muted text-xs" />
-              Khu vực: <strong className="text-text-main">{adjustment.warehouseZone || 'Toàn kho'}</strong>
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <AuditOutlined className="text-text-muted text-xs" />
-              Chứng từ nguồn:{' '}
-              {adjustment.sourceDocType === 'stocktake' ? (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="!p-0 !h-auto font-mono text-brand font-bold inline"
-                  onClick={() => navigate('/stocktakes')}
-                >
-                  {adjustment.sourceDoc}
-                </Button>
-              ) : adjustment.sourceDocType === 'transfer_discrepancy' ? (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="!p-0 !h-auto font-mono text-brand font-bold inline"
-                  onClick={() => navigate('/transfers')}
-                >
-                  {adjustment.sourceDoc}
-                </Button>
-              ) : (
-                <strong className="font-mono text-brand">{adjustment.sourceDoc}</strong>
+                  ? 'Đã Duyệt / Đã Cập Nhật Thẻ Kho'
+                  : 'Đã Từ Chối'}
+              </Tag>
+              {adjustment.severity === 'critical' && (
+                <Tag className="bg-status-error/10 text-status-error border-status-error/20 text-xs font-semibold">
+                  Mức độ: Nghiêm trọng
+                </Tag>
               )}
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <ClockCircleOutlined className="text-text-muted text-xs" />
-              Ngày lập: <strong className="text-text-main">{adjustment.createdAt}</strong>
-            </span>
-          </div>
-        }
+            </div>
+          }
+          breadcrumbItems={[
+            { title: 'Quản lý kho', path: '/stocktakes' },
+            { title: 'Duyệt điều chỉnh', path: '/adjustments' },
+            { title: adjustment.code },
+          ]}
+          subtitle={
+            <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted mt-1">
+              <span className="inline-flex items-center gap-1">
+                <ShopOutlined className="text-text-muted text-xs" />
+                Kho: <strong className="text-text-main">{adjustment.warehouseName}</strong>
+              </span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1">
+                <AppstoreOutlined className="text-text-muted text-xs" />
+                Khu vực: <strong className="text-text-main">{adjustment.warehouseZone || 'Toàn kho'}</strong>
+              </span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1">
+                <AuditOutlined className="text-text-muted text-xs" />
+                Chứng từ nguồn:{' '}
+                {adjustment.sourceDocType === 'stocktake' ? (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="!p-0 !h-auto font-mono text-brand font-bold inline"
+                    onClick={() => navigate('/stocktakes')}
+                  >
+                    {adjustment.sourceDoc}
+                  </Button>
+                ) : adjustment.sourceDocType === 'transfer_discrepancy' ? (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="!p-0 !h-auto font-mono text-brand font-bold inline"
+                    onClick={() => navigate('/transfers')}
+                  >
+                    {adjustment.sourceDoc}
+                  </Button>
+                ) : (
+                  <strong className="font-mono text-brand">{adjustment.sourceDoc}</strong>
+                )}
+              </span>
+              {adjustment.createdBy && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1">
+                    <UserOutlined className="text-text-muted text-xs" />
+                    Đề xuất bởi: <strong className="text-text-main">{adjustment.createdBy}</strong>
+                  </span>
+                </>
+              )}
+              <span>•</span>
+              <span className="inline-flex items-center gap-1">
+                <ClockCircleOutlined className="text-text-muted text-xs" />
+                Ngày lập: <strong className="text-text-main">{adjustment.createdAt}</strong>
+              </span>
+            </div>
+          }
         extra={
           <div className="flex items-center gap-2">
             <Button
@@ -461,117 +481,156 @@ export const AdjustmentDetailPage: React.FC = () => {
         />
       </Card>
 
-      {/* Modal Duyệt kèm xem trước định khoản kế toán */}
-      <Dialog
-        open={approveModalOpen}
-        onClose={() => setApproveModalOpen(false)}
-        title={
-          <span className="flex items-center gap-2">
-            <CheckCircleOutlined className="text-brand" />
-            Phê duyệt điều chỉnh tồn kho
-          </span>
-        }
-        width={540}
-        footer={
-          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setApproveModalOpen(false)} leftIcon={<CloseOutlined />}>
-              Huỷ
-            </Button>
-            <Button variant="primary" onClick={handleConfirmApprove} leftIcon={<CheckCircleOutlined />}>
-              Xác nhận duyệt & áp dụng
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 py-2 text-xs">
-          <p className="text-text-secondary leading-relaxed">
-            Xác nhận duyệt sẽ ngay lập tức <strong>cập nhật tồn kho thực tế</strong> của kho {adjustment.warehouseName}, đồng bộ thẻ kho điện tử và hạch toán tự động vào sổ cái kế toán.
-          </p>
-
-          {/* Sơ đồ định khoản kế toán tự động */}
-          <div className="p-3.5 rounded-xl border border-border-brand/30 bg-brand-light/20 space-y-2 text-xs">
-            <div className="font-bold text-text-main flex items-center gap-1.5">
-              <AccountBookOutlined className="text-brand" />
-              Bút toán định khoản kế toán tự động:
+        {/* Bằng Chứng Hiện Trường & Biên Bản Nứt Vỡ (Nếu Có) */}
+        {adjustment.evidencePhotos && adjustment.evidencePhotos.length > 0 && (
+          <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-border-divider flex justify-between items-center bg-bg-neutral/30">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-text-main flex items-center gap-1.5">
+                  <CameraOutlined className="text-brand text-sm" />
+                  Bằng Chứng Hiện Trường & Biên Bản Xác Minh Lệch Gạch
+                </h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Hình ảnh và ghi nhận thực tế từ thủ kho / tổ kiểm kê tại vị trí lưu kho
+                </p>
+              </div>
+              <Tag className="bg-brand-light text-brand border-border-brand/30 text-xs font-semibold">
+                {adjustment.evidencePhotos.length} ghi nhận hiện trường
+              </Tag>
             </div>
-            <div className="flex justify-between text-text-secondary font-mono">
-              <span>Nợ TK 632 (Giá vốn hàng bán - Hao hụt kho):</span>
-              <span className="font-bold text-status-error">{formatVND(Math.abs(adjustment.totalImpactValue))}</span>
+            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {adjustment.evidencePhotos.map((photo) => (
+                <div
+                  key={photo.id}
+                  className="rounded-lg border border-border-divider p-3.5 bg-bg-neutral/20 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-text-main text-xs flex items-center gap-1.5">
+                      <CameraOutlined className="text-brand text-xs" />
+                      {photo.title}
+                    </span>
+                    <Tag className="bg-bg-neutral text-text-secondary border-border-divider text-[10px]">
+                      {photo.tag}
+                    </Tag>
+                  </div>
+                  <p className="text-xs text-text-secondary leading-relaxed">{photo.description}</p>
+                </div>
+              ))}
             </div>
-            <div className="flex justify-between text-text-secondary font-mono">
-              <span>Có TK 1561 (Hàng hóa kho gạch ốp lát):</span>
-              <span className="font-bold text-status-error">{formatVND(Math.abs(adjustment.totalImpactValue))}</span>
+          </Card>
+        )}
+
+        {/* Modal Duyệt kèm xem trước định khoản kế toán */}
+        <Dialog
+          open={approveModalOpen}
+          onClose={() => setApproveModalOpen(false)}
+          title={
+            <span className="flex items-center gap-2">
+              <CheckCircleOutlined className="text-brand" />
+              Phê duyệt điều chỉnh tồn kho
+            </span>
+          }
+          width={540}
+          footer={
+            <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
+              <Button variant="outline" onClick={() => setApproveModalOpen(false)} leftIcon={<CloseOutlined />}>
+                Huỷ
+              </Button>
+              <Button variant="primary" onClick={handleConfirmApprove} leftIcon={<CheckCircleOutlined />}>
+                Xác nhận duyệt & áp dụng
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4 py-2 text-xs">
+            <p className="text-text-secondary leading-relaxed">
+              Xác nhận duyệt sẽ ngay lập tức <strong>cập nhật tồn kho thực tế</strong> của kho {adjustment.warehouseName}, đồng bộ thẻ kho điện tử và hạch toán tự động vào sổ cái kế toán.
+            </p>
+
+            {/* Sơ đồ định khoản kế toán tự động */}
+            <div className="p-3.5 rounded-xl border border-border-brand/30 bg-brand-light/20 space-y-2 text-xs">
+              <div className="font-bold text-text-main flex items-center gap-1.5">
+                <AccountBookOutlined className="text-brand" />
+                Bút toán định khoản kế toán tự động:
+              </div>
+              <div className="flex justify-between text-text-secondary font-mono">
+                <span>Nợ TK 632 (Giá vốn hàng bán - Hao hụt kho):</span>
+                <span className="font-bold text-status-error">{formatVND(Math.abs(adjustment.totalImpactValue))}</span>
+              </div>
+              <div className="flex justify-between text-text-secondary font-mono">
+                <span>Có TK 1561 (Hàng hóa kho gạch ốp lát):</span>
+                <span className="font-bold text-status-error">{formatVND(Math.abs(adjustment.totalImpactValue))}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-text-main mb-1.5">
+                Bắt buộc chọn tài khoản hạch toán chi phí <span className="text-status-error">*</span>:
+              </label>
+              <Select
+                value={account}
+                onChange={(v) => setAccount(v as AccountingAccount)}
+                options={[
+                  { value: 'Hao hụt định mức', label: 'Hao hụt định mức kho gạch (vỡ vụn bình quân ≤ 1.5%)' },
+                  { value: 'Mất mát', label: 'Mất mát tài sản kho (chờ xử lý cá nhân - TK 1388)' },
+                  { value: 'Hư hỏng', label: 'Hư hỏng nứt vỡ trong quá trình bảo quản kho' },
+                  { value: 'Sai lệch nhập liệu', label: 'Sai lệch số liệu kiểm đếm lúc nhập kho ban đầu' },
+                ]}
+                className="w-full"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-text-main mb-1.5">Ghi chú phê duyệt:</label>
+              <Input.TextArea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="VD: Hao hụt nứt vỡ nằm trong tỉ lệ 0.3% cho phép của Quý III, duyệt xuất thẻ kho..."
+                rows={2}
+              />
             </div>
           </div>
+        </Dialog>
 
-          <div>
-            <label className="block font-semibold text-text-main mb-1.5">
-              Bắt buộc chọn tài khoản hạch toán chi phí <span className="text-status-error">*</span>:
-            </label>
-            <Select
-              value={account}
-              onChange={(v) => setAccount(v as AccountingAccount)}
-              options={[
-                { value: 'Hao hụt định mức', label: 'Hao hụt định mức kho gạch (vỡ vụn bình quân ≤ 1.5%)' },
-                { value: 'Mất mát', label: 'Mất mát tài sản kho (chờ xử lý cá nhân - TK 1388)' },
-                { value: 'Hư hỏng', label: 'Hư hỏng nứt vỡ trong quá trình bảo quản kho' },
-                { value: 'Sai lệch nhập liệu', label: 'Sai lệch số liệu kiểm đếm lúc nhập kho ban đầu' },
-              ]}
-              className="w-full"
-            />
+        {/* Modal Từ chối */}
+        <Dialog
+          open={rejectModalOpen}
+          onClose={() => setRejectModalOpen(false)}
+          title={
+            <span className="flex items-center gap-2">
+              <CloseCircleOutlined className="text-status-error" />
+              Từ chối yêu cầu điều chỉnh tồn kho
+            </span>
+          }
+          width={480}
+          footer={
+            <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
+              <Button variant="outline" onClick={() => setRejectModalOpen(false)} leftIcon={<CloseOutlined />}>
+                Huỷ
+              </Button>
+              <Button variant="danger" onClick={handleConfirmReject} leftIcon={<CloseCircleOutlined />}>
+                Xác nhận từ chối
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3 py-2 text-xs">
+            <p className="text-text-secondary leading-relaxed">
+              Bắt buộc phải nhập lý do từ chối để thủ kho giữ nguyên số liệu tồn sổ sách ban đầu hoặc tiến hành kiểm đếm lại kiện hàng.
+            </p>
+            <div>
+              <label className="block font-semibold text-text-main mb-1.5">
+                Lý do từ chối <span className="text-status-error">*</span>:
+              </label>
+              <Input.TextArea
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="VD: Số lượng hao hụt quá lớn so với định mức 1.5%, yêu cầu thủ kho đếm lại kiện hàng tại kệ..."
+                rows={3}
+              />
+            </div>
           </div>
-
-          <div>
-            <label className="block font-semibold text-text-main mb-1.5">Ghi chú phê duyệt:</label>
-            <Input.TextArea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="VD: Hao hụt nứt vỡ nằm trong tỉ lệ 0.3% cho phép của Quý III, duyệt xuất thẻ kho..."
-              rows={2}
-            />
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Modal Từ chối */}
-      <Dialog
-        open={rejectModalOpen}
-        onClose={() => setRejectModalOpen(false)}
-        title={
-          <span className="flex items-center gap-2">
-            <CloseCircleOutlined className="text-status-error" />
-            Từ chối yêu cầu điều chỉnh tồn kho
-          </span>
-        }
-        width={480}
-        footer={
-          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setRejectModalOpen(false)} leftIcon={<CloseOutlined />}>
-              Huỷ
-            </Button>
-            <Button variant="danger" onClick={handleConfirmReject} leftIcon={<CloseCircleOutlined />}>
-              Xác nhận từ chối
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-3 py-2 text-xs">
-          <p className="text-text-secondary leading-relaxed">
-            Bắt buộc phải nhập lý do từ chối để thủ kho giữ nguyên số liệu tồn sổ sách ban đầu hoặc tiến hành kiểm đếm lại kiện hàng.
-          </p>
-          <div>
-            <label className="block font-semibold text-text-main mb-1.5">
-              Lý do từ chối <span className="text-status-error">*</span>:
-            </label>
-            <Input.TextArea
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="VD: Số lượng hao hụt quá lớn so với định mức 1.5%, yêu cầu thủ kho đếm lại kiện hàng tại kệ..."
-              rows={3}
-            />
-          </div>
-        </div>
-      </Dialog>
-    </div>
+        </Dialog>
+      </div>
   );
 };

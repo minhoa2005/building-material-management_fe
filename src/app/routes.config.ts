@@ -43,7 +43,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Bảng Điều Hành - Chủ Cửa Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner'],
       sidebar: {
         label: 'Bảng Điều Hành',
         sectionTitle: 'CHỦ CỬA HÀNG',
@@ -60,7 +60,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Sản Phẩm',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse', 'sales', 'accountant'],
+      allowedRoles: ['owner', 'warehouse', 'sales'],
       sidebar: {
         label: 'Sản Phẩm & SKU',
         key: '/products',
@@ -76,7 +76,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Sản Phẩm Mới',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner'],
     },
   },
   {
@@ -87,7 +87,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Sản Phẩm',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse', 'sales', 'accountant'],
+      allowedRoles: ['owner', 'warehouse', 'sales'],
     },
   },
   {
@@ -98,7 +98,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Quy Cách Đóng Gói',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner', 'warehouse'],
     },
   },
   {
@@ -109,7 +109,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Lô Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse', 'sales'],
+      allowedRoles: ['owner', 'warehouse', 'sales'],
       sidebar: {
         label: 'Lô Hàng Tone/Cỡ',
         key: '/lots',
@@ -125,7 +125,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'accountant', 'warehouse'],
+      allowedRoles: ['owner', 'accountant', 'warehouse'],
       sidebar: {
         label: 'Duyệt Bổ Sung',
         badge: 'Chờ duyệt',
@@ -142,7 +142,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner', 'accountant', 'warehouse'],
     },
   },
   {
@@ -153,7 +153,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'accountant'],
+      allowedRoles: ['owner', 'accountant'],
       sidebar: {
         label: 'Duyệt Trả NCC',
         key: '/supplier-returns',
@@ -169,7 +169,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chuyển Kho & Chênh Lệch',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Chuyển Kho',
         key: '/transfers',
@@ -185,7 +185,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Đợt Kiểm Kê Kho',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Kiểm Kê Kho',
         key: '/stocktakes',
@@ -201,7 +201,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Điều Chỉnh Tồn Kho',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Duyệt Điều Chỉnh',
         key: '/adjustments',
@@ -217,7 +217,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Điều Chỉnh',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner', 'warehouse'],
     },
   },
   {
@@ -228,7 +228,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Kho & Vị Trí Lưu Trữ',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'warehouse'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Kho & Vị Trí Kệ',
         key: '/warehouses',
@@ -244,7 +244,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Nhà Cung Cấp',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner', 'accountant'],
+      allowedRoles: ['owner', 'accountant'],
       sidebar: {
         label: 'Nhà Cung Cấp',
         key: '/suppliers',
@@ -260,7 +260,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Báo Cáo Nhập Xuất Tồn',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner'],
       sidebar: {
         label: 'Báo Cáo Phân Tích',
         key: '/reports/stock-balance',
@@ -276,7 +276,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Báo Cáo Chuyển Kho',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner'],
     },
   },
   {
@@ -287,7 +287,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chính Sách Bán Hàng & Ngưỡng Kho',
       requiresAuth: true,
-      allowedRoles: ['admin', 'owner'],
+      allowedRoles: ['owner'],
       sidebar: {
         label: 'Chính Sách Bán Hàng',
         key: '/settings/sales-policy',
@@ -363,7 +363,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Đơn Hàng & Giao Nhận',
       requiresAuth: true,
-      allowedRoles: ['admin', 'sales', 'owner'],
+      allowedRoles: ['owner', 'sales'],
       sidebar: {
         label: 'Đơn Hàng & Giao Nhận',
         sectionTitle: 'GIÁM SÁT NGHIỆP VỤ',

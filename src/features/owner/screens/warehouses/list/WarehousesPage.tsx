@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   AppstoreOutlined,
   FolderOpenOutlined,
@@ -25,6 +25,23 @@ import { ownerStore } from '@features/owner/ownerStore';
 import type { Warehouse, WarehouseLocation } from '@features/owner/ownerTypes';
 
 type LocationTypeFilter = 'all' | 'pallet_rack' | 'floor' | 'yard' | 'quarantine' | 'defect';
+
+const renderLocationTypeName = (type: WarehouseLocation['type']) => {
+  switch (type) {
+    case 'pallet_rack':
+      return 'Kệ Selective (Pallet)';
+    case 'floor':
+      return 'Sàn Bulk (Xếp bệt)';
+    case 'yard':
+      return 'Bãi Ngoài Trời';
+    case 'quarantine':
+      return <span className="text-status-error font-semibold">Khu Cách Ly Kiểm Định</span>;
+    case 'defect':
+      return <span className="text-status-error font-semibold">Khu Hàng Lỗi Nứt Vỡ</span>;
+    default:
+      return 'Kệ Kho';
+  }
+};
 
 export const WarehousesPage: React.FC = () => {
   const [warehouses, setWarehouses] = useState<Warehouse[]>(() => ownerStore.getWarehouses());
@@ -72,35 +89,35 @@ export const WarehousesPage: React.FC = () => {
     return count;
   }, [typeFilter, statusFilter, fillFilter]);
 
-  const handleOpenAdvancedSearch = () => {
+  const handleOpenAdvancedSearch = useCallback(() => {
     setDraftTypeFilter(typeFilter);
     setDraftStatusFilter(statusFilter);
     setDraftFillFilter(fillFilter);
     setAdvancedSearchOpen(true);
-  };
+  }, [typeFilter, statusFilter, fillFilter]);
 
-  const handleApplyAdvancedSearch = () => {
+  const handleApplyAdvancedSearch = useCallback(() => {
     setTypeFilter(draftTypeFilter);
     setStatusFilter(draftStatusFilter);
     setFillFilter(draftFillFilter);
     setAdvancedSearchOpen(false);
-  };
+  }, [draftTypeFilter, draftStatusFilter, draftFillFilter]);
 
-  const handleClearAdvancedFilters = () => {
+  const handleClearAdvancedFilters = useCallback(() => {
     setTypeFilter('all');
     setStatusFilter('all');
     setFillFilter('all');
     setDraftTypeFilter('all');
     setDraftStatusFilter('all');
     setDraftFillFilter('all');
-  };
+  }, []);
 
-  const handleResetAllFilters = () => {
+  const handleResetAllFilters = useCallback(() => {
     setSearchQuery('');
     handleClearAdvancedFilters();
-  };
+  }, [handleClearAdvancedFilters]);
 
-  const handleResetMockData = () => {
+  const handleResetMockData = useCallback(() => {
     const defaultWhs = ownerStore.resetWarehouses();
     const defaultLocs = ownerStore.resetLocations();
     setWarehouses(defaultWhs);
@@ -109,7 +126,7 @@ export const WarehousesPage: React.FC = () => {
     setSelectedZone('all');
     handleResetAllFilters();
     message.success('Đã khôi phục dữ liệu mẫu 4 kho bãi và 12 vị trí kệ lưu trữ!');
-  };
+  }, [handleResetAllFilters]);
 
   const filteredLocations = useMemo(() => {
     return locations.filter((loc) => {
@@ -147,7 +164,7 @@ export const WarehousesPage: React.FC = () => {
     return { totalLocations, activeLocations, totalBoxes, totalSqm, avgFill, totalWeightTon, emptyCount };
   }, [locations]);
 
-  const handleOpenCreate = () => {
+  const handleOpenCreate = useCallback(() => {
     setEditingLocation(null);
     setLocWarehouseId(warehouses[0]?.id || 'wh-01');
     setLocZone(warehouses[0]?.zones[0] || 'Khu K1 (Gạch lát nền)');
@@ -159,9 +176,9 @@ export const WarehousesPage: React.FC = () => {
     setAllowMixProducts(true);
     setAllowMixLots(false);
     setLocationModalOpen(true);
-  };
+  }, [warehouses]);
 
-  const handleOpenEdit = (loc: WarehouseLocation) => {
+  const handleOpenEdit = useCallback((loc: WarehouseLocation) => {
     setEditingLocation(loc);
     setLocWarehouseId(loc.warehouseId);
     setLocZone(loc.zone);
@@ -173,10 +190,10 @@ export const WarehousesPage: React.FC = () => {
     setAllowMixProducts(loc.allowMixProducts);
     setAllowMixLots(loc.allowMixLots);
     setLocationModalOpen(true);
-  };
+  }, []);
 
   // Rule UC-45: Không cho ngừng dùng vị trí đang còn tồn > 0
-  const handleToggleLocationStatus = (loc: WarehouseLocation) => {
+  const handleToggleLocationStatus = useCallback((loc: WarehouseLocation) => {
     if (loc.status === 'active' && loc.currentBoxes > 0) {
       message.error(
         `Không thể ngừng dùng vị trí ${loc.code} vì vẫn còn tồn ${loc.currentBoxes} hộp (${loc.currentSqm} m²)! Vui lòng chuyển vị trí hàng trước.`,
@@ -191,9 +208,9 @@ export const WarehousesPage: React.FC = () => {
     ownerStore.saveLocation(updated);
     setLocations(ownerStore.getLocations());
     message.success(`Đã cập nhật trạng thái vị trí ${loc.code}`);
-  };
+  }, []);
 
-  const handleSaveLocation = () => {
+  const handleSaveLocation = useCallback(() => {
     if (!locCode.trim()) {
       message.error('Mã vị trí không được để trống!');
       return;
@@ -224,27 +241,23 @@ export const WarehousesPage: React.FC = () => {
     message.success(
       editingLocation ? `Đã cập nhật vị trí ${newLoc.code}` : `Đã tạo vị trí mới ${newLoc.code}`,
     );
-  };
+  }, [
+    locCode,
+    warehouses,
+    locWarehouseId,
+    locZone,
+    locType,
+    locCapacityPallets,
+    locMaxWeightKg,
+    locPickOrder,
+    allowMixProducts,
+    allowMixLots,
+    editingLocation,
+  ]);
 
-  const renderLocationTypeName = (type: WarehouseLocation['type']) => {
-    switch (type) {
-      case 'pallet_rack':
-        return 'Kệ Selective (Pallet)';
-      case 'floor':
-        return 'Sàn Bulk (Xếp bệt)';
-      case 'yard':
-        return 'Bãi Ngoài Trời';
-      case 'quarantine':
-        return <span className="text-status-error font-semibold">Khu Cách Ly Kiểm Định</span>;
-      case 'defect':
-        return <span className="text-status-error font-semibold">Khu Hàng Lỗi Nứt Vỡ</span>;
-      default:
-        return 'Kệ Kho';
-    }
-  };
-
-  const columns: ColumnsType<WarehouseLocation> = [
-    {
+  const columns: ColumnsType<WarehouseLocation> = useMemo(
+    () => [
+      {
       title: 'Mã Vị Trí Kệ',
       dataIndex: 'code',
       key: 'code',
@@ -340,7 +353,7 @@ export const WarehousesPage: React.FC = () => {
         </Button>
       ),
     },
-  ];
+  ], [handleToggleLocationStatus, handleOpenEdit]);
 
   return (
     <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
