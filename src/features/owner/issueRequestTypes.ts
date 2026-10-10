@@ -14,7 +14,14 @@ export interface AllocatedLotItem {
   lotId: string;
   lotNumber: string;
   tone: string;
-  boxes: number;
+  calibre?: string;
+  nominalSize?: string;
+  locationCode?: string;
+  availableBoxes?: number;
+  boxes: number; // SL gán (hộp)
+  actualPickedBoxes?: number; // SL thực xuất (hộp, ≤ boxes)
+  discrepancyReason?: 'Vỡ khi bốc xếp' | 'Thiếu hàng tại vị trí' | 'Khác';
+  discrepancyNote?: string;
 }
 
 export interface IssueRequestLineItem {
@@ -39,6 +46,8 @@ export interface IssueRequestLineItem {
   totalAmount: number; // = actualSqm * unitPrice
   weightKg: number; // = issueQtyBoxes * weightKgPerBox
   notes?: string;
+  discrepancyReason?: 'Vỡ khi bốc xếp' | 'Thiếu hàng tại vị trí' | 'Khác';
+  discrepancyNote?: string;
 }
 
 export interface IssueRequestHistoryItem {

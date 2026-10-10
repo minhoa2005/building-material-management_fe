@@ -1,5 +1,11 @@
 import { getCurrentUser } from '@shared/hooks';
-import type { CustomerPreset, IssueRequest } from './issueRequestTypes';
+import { inventoryStore } from './inventoryStore';
+import type {
+  CustomerPreset,
+  IssueRequest,
+  IssueRequestLineItem,
+  IssueRequestStatus,
+} from './issueRequestTypes';
 
 const ISSUE_REQUESTS_STORAGE_KEY = 'tile_erp_issue_requests_data';
 
@@ -552,6 +558,196 @@ class IssueRequestStore {
       status: 'picking',
       pickerName: actualPicker,
       pickingStartedAt: now,
+      history: newHistory,
+    });
+  }
+
+  savePickingAllocation(
+    id: string,
+    items: IssueRequestLineItem[],
+    pickerName?: string,
+  ): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const actualPicker = pickerName || current.pickerName || (user?.name ? `${user.name} (Thủ kho)` : 'Thủ kho');
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+
+    // Reserve stock for each allocated lot
+    for (const item of items) {
+      if (item.allocatedLots && item.allocatedLots.length > 0) {
+        for (const lot of item.allocatedLots) {
+          inventoryStore.reserveStockForPicking(
+            current.warehouseName,
+            lot.lotNumber,
+            lot.boxes,
+            current.code,
+            actualPicker,
+          );
+        }
+      }
+    }
+
+    const nextStatus = current.status === 'pending' ? 'picking' : current.status;
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor: actualPicker,
+        action: 'Lưu gán lô soạn hàng',
+        fromStatus: current.status,
+        toStatus: nextStatus,
+        note: `Thủ kho ${actualPicker} cập nhật phân bổ lô soạn hàng (chuyển sang giữ chỗ)`,
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      items,
+      status: nextStatus,
+      pickerName: actualPicker,
+      pickingStartedAt: current.pickingStartedAt || now,
+      history: newHistory,
+    });
+  }
+
+  returnToSales(id: string, reason: string): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const actor = user?.name ? `${user.name} (Thủ kho)` : 'Thủ kho';
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+
+    // Release all reserved stock
+    for (const item of current.items) {
+      if (item.allocatedLots && item.allocatedLots.length > 0) {
+        for (const lot of item.allocatedLots) {
+          inventoryStore.releaseStockFromReservation(
+            current.warehouseName,
+            lot.lotNumber,
+            lot.boxes,
+            current.code,
+            actor,
+          );
+        }
+      }
+    }
+
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor,
+        action: 'Kho trả yêu cầu về Sales',
+        fromStatus: current.status,
+        toStatus: 'draft' as const,
+        note: `Lý do trả về Sales: ${reason}`,
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      status: 'draft',
+      returnToSalesReason: reason,
+      history: newHistory,
+    });
+  }
+
+  confirmDispatch(
+    id: string,
+    items: IssueRequestLineItem[],
+    pickerName?: string,
+    _deliveryPhotoUrl?: string,
+  ): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const actualPicker = pickerName || current.pickerName || (user?.name ? `${user.name} (Thủ kho)` : 'Thủ kho');
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+
+    // Dispatch each allocated lot
+    for (const item of items) {
+      if (item.allocatedLots && item.allocatedLots.length > 0) {
+        for (const lot of item.allocatedLots) {
+          const pickedBoxes = lot.actualPickedBoxes ?? lot.boxes;
+          inventoryStore.dispatchStock(
+            current.warehouseName,
+            lot.lotNumber,
+            pickedBoxes,
+            lot.boxes,
+            current.code,
+            actualPicker,
+          );
+
+          // If breakage occurred, record breakage
+          const brokenBoxes = lot.boxes - pickedBoxes;
+          if (brokenBoxes > 0 && lot.discrepancyReason === 'Vỡ khi bốc xếp') {
+            inventoryStore.recordBreakageStock(
+              current.warehouseName,
+              lot.lotNumber,
+              brokenBoxes,
+              current.code,
+              actualPicker,
+              lot.discrepancyNote || 'Vỡ mẻ trong quá trình bốc hàng lên xe',
+            );
+          }
+        }
+      }
+    }
+
+    const nextStatus: IssueRequestStatus =
+      current.deliveryMethod === 'pickup' ? 'delivered' : 'dispatched';
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor: actualPicker,
+        action:
+          nextStatus === 'delivered'
+            ? 'Xác nhận khách đã nhận hàng tại kho'
+            : 'Xác nhận xuất kho bàn giao vận chuyển',
+        fromStatus: current.status,
+        toStatus: nextStatus,
+        note: `Hoàn tất xuất kho ${current.code}. Trừ tồn giữ chỗ, ghi nhận biến động xuất kho.`,
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      items,
+      status: nextStatus,
+      pickerName: actualPicker,
+      pickingCompletedAt: now,
+      history: newHistory,
+    });
+  }
+
+  confirmDelivered(id: string, deliveryPhotoUrl?: string): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const actor = user?.name ? `${user.name}` : 'Thủ kho';
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor,
+        action: 'Xác nhận giao hàng thành công',
+        fromStatus: current.status,
+        toStatus: 'delivered' as const,
+        note: deliveryPhotoUrl ? 'Đã đính kèm ảnh biên bản giao nhận hàng' : 'Xác nhận giao hàng thành công',
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      status: 'delivered',
       history: newHistory,
     });
   }

@@ -738,6 +738,335 @@ export const inventoryStore = {
     return { updatedBalance: source, movement };
   },
 
+  getAvailableLotsForProduct(
+    productSku: string,
+    warehouseName?: string,
+  ): InventoryBalance[] {
+    const all = loadFromStorage();
+    return all.filter((b) => {
+      if (b.productSku !== productSku) return false;
+      if (b.status !== 'available') return false;
+      if (b.boxes <= 0) return false;
+      if (b.isQuarantined) return false;
+      if (warehouseName && warehouseName !== 'all' && b.warehouseName !== warehouseName) {
+        return false;
+      }
+      return true;
+    });
+  },
+
+  reserveStockForPicking(
+    warehouseName: string,
+    lotNumber: string,
+    boxesToReserve: number,
+    requestDocCode: string,
+    actor: string,
+  ): void {
+    if (boxesToReserve <= 0) return;
+    const all = loadFromStorage();
+    const source = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'available',
+    );
+    if (!source || source.boxes < boxesToReserve) return;
+
+    const now = new Date().toLocaleString('vi-VN');
+    source.boxes -= boxesToReserve;
+    source.sqm = Number((source.boxes * source.sqmPerBox).toFixed(2));
+    source.totalValue = Number((source.sqm * source.unitCost).toFixed(0));
+    source.lastUpdatedAt = now;
+
+    let target = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'reserved',
+    );
+
+    if (target) {
+      target.boxes += boxesToReserve;
+      target.sqm = Number((target.boxes * target.sqmPerBox).toFixed(2));
+      target.totalValue = Number((target.sqm * target.unitCost).toFixed(0));
+      target.lastUpdatedAt = now;
+    } else {
+      target = {
+        ...source,
+        id: `bal-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        status: 'reserved',
+        boxes: boxesToReserve,
+        sqm: Number((boxesToReserve * source.sqmPerBox).toFixed(2)),
+        totalValue: Number((boxesToReserve * source.sqmPerBox * source.unitCost).toFixed(0)),
+        lastUpdatedAt: now,
+      };
+      all.push(target);
+    }
+
+    saveToStorage(all);
+
+    movementStore.appendMovement({
+      docType: 'status_change',
+      docId: requestDocCode,
+      docCode: requestDocCode,
+      productId: source.productId,
+      productSku: source.productSku,
+      productName: source.productName,
+      brand: source.brand,
+      lotId: source.lotId,
+      lotNumber: source.lotNumber,
+      warehouseId: source.warehouseId,
+      warehouseName: source.warehouseName,
+      fromLocationCode: source.locationCode,
+      toLocationCode: target.locationCode,
+      qtyInBoxes: boxesToReserve,
+      qtyOutBoxes: boxesToReserve,
+      balanceAfterBoxes: target.boxes,
+      statusBefore: 'available',
+      statusAfter: 'reserved',
+      actor,
+      actorRole: 'Thủ kho phụ trách',
+      notes: `Gán lô soạn hàng cho phiếu ${requestDocCode}: Chuyển ${boxesToReserve} hộp sang giữ chỗ.`,
+    });
+  },
+
+  releaseStockFromReservation(
+    warehouseName: string,
+    lotNumber: string,
+    boxesToRelease: number,
+    requestDocCode: string,
+    actor: string,
+  ): void {
+    if (boxesToRelease <= 0) return;
+    const all = loadFromStorage();
+    const reservedBal = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'reserved',
+    );
+    if (!reservedBal) return;
+
+    const actualRelease = Math.min(reservedBal.boxes, boxesToRelease);
+    const now = new Date().toLocaleString('vi-VN');
+    reservedBal.boxes -= actualRelease;
+    reservedBal.sqm = Number((reservedBal.boxes * reservedBal.sqmPerBox).toFixed(2));
+    reservedBal.totalValue = Number((reservedBal.sqm * reservedBal.unitCost).toFixed(0));
+    reservedBal.lastUpdatedAt = now;
+
+    let availBal = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'available',
+    );
+
+    if (availBal) {
+      availBal.boxes += actualRelease;
+      availBal.sqm = Number((availBal.boxes * availBal.sqmPerBox).toFixed(2));
+      availBal.totalValue = Number((availBal.sqm * availBal.unitCost).toFixed(0));
+      availBal.lastUpdatedAt = now;
+    } else {
+      availBal = {
+        ...reservedBal,
+        id: `bal-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        status: 'available',
+        boxes: actualRelease,
+        sqm: Number((actualRelease * reservedBal.sqmPerBox).toFixed(2)),
+        totalValue: Number((actualRelease * reservedBal.sqmPerBox * reservedBal.unitCost).toFixed(0)),
+        lastUpdatedAt: now,
+      };
+      all.push(availBal);
+    }
+
+    saveToStorage(all);
+
+    movementStore.appendMovement({
+      docType: 'status_change',
+      docId: requestDocCode,
+      docCode: requestDocCode,
+      productId: reservedBal.productId,
+      productSku: reservedBal.productSku,
+      productName: reservedBal.productName,
+      brand: reservedBal.brand,
+      lotId: reservedBal.lotId,
+      lotNumber: reservedBal.lotNumber,
+      warehouseId: reservedBal.warehouseId,
+      warehouseName: reservedBal.warehouseName,
+      fromLocationCode: reservedBal.locationCode,
+      toLocationCode: availBal.locationCode,
+      qtyInBoxes: actualRelease,
+      qtyOutBoxes: actualRelease,
+      balanceAfterBoxes: availBal.boxes,
+      statusBefore: 'reserved',
+      statusAfter: 'available',
+      actor,
+      actorRole: 'Thủ kho phụ trách',
+      notes: `Huỷ/Trả về Sales phiếu ${requestDocCode}: Giải phóng ${actualRelease} hộp giữ chỗ về khả dụng.`,
+    });
+  },
+
+  dispatchStock(
+    warehouseName: string,
+    lotNumber: string,
+    pickedBoxes: number,
+    reservedBoxes: number,
+    requestDocCode: string,
+    actor: string,
+  ): void {
+    const all = loadFromStorage();
+    const reservedBal = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'reserved',
+    );
+
+    const now = new Date().toLocaleString('vi-VN');
+
+    if (reservedBal) {
+      // Deduct reserved by the whole reservedBoxes amount
+      reservedBal.boxes = Math.max(0, reservedBal.boxes - reservedBoxes);
+      reservedBal.sqm = Number((reservedBal.boxes * reservedBal.sqmPerBox).toFixed(2));
+      reservedBal.totalValue = Number((reservedBal.sqm * reservedBal.unitCost).toFixed(0));
+      reservedBal.lastUpdatedAt = now;
+
+      // If reservedBoxes > pickedBoxes, return excess to available
+      const excessBoxes = reservedBoxes - pickedBoxes;
+      if (excessBoxes > 0) {
+        const availBal = all.find(
+          (b) =>
+            b.warehouseName === warehouseName &&
+            b.lotNumber === lotNumber &&
+            b.status === 'available',
+        );
+        if (availBal) {
+          availBal.boxes += excessBoxes;
+          availBal.sqm = Number((availBal.boxes * availBal.sqmPerBox).toFixed(2));
+          availBal.totalValue = Number((availBal.sqm * availBal.unitCost).toFixed(0));
+          availBal.lastUpdatedAt = now;
+        }
+      }
+
+      saveToStorage(all);
+
+      // Append issue movement for pickedBoxes
+      movementStore.appendMovement({
+        docType: 'issue',
+        docId: requestDocCode,
+        docCode: requestDocCode,
+        productId: reservedBal.productId,
+        productSku: reservedBal.productSku,
+        productName: reservedBal.productName,
+        brand: reservedBal.brand,
+        lotId: reservedBal.lotId,
+        lotNumber: reservedBal.lotNumber,
+        warehouseId: reservedBal.warehouseId,
+        warehouseName: reservedBal.warehouseName,
+        fromLocationCode: reservedBal.locationCode,
+        toLocationCode: undefined,
+        qtyInBoxes: 0,
+        qtyOutBoxes: pickedBoxes,
+        balanceAfterBoxes: reservedBal.boxes,
+        statusBefore: 'reserved',
+        statusAfter: 'available',
+        actor,
+        actorRole: 'Thủ kho xuất hàng',
+        notes: `Xuất kho thành công ${pickedBoxes} hộp theo phiếu ${requestDocCode}.`,
+      });
+    }
+  },
+
+  recordBreakageStock(
+    warehouseName: string,
+    lotNumber: string,
+    brokenBoxes: number,
+    requestDocCode: string,
+    actor: string,
+    reasonNote?: string,
+  ): void {
+    if (brokenBoxes <= 0) return;
+    const all = loadFromStorage();
+    const source = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber,
+    );
+    if (!source) return;
+
+    const now = new Date().toLocaleString('vi-VN');
+
+    // Add to damaged stock
+    let damagedBal = all.find(
+      (b) =>
+        b.warehouseName === warehouseName &&
+        b.lotNumber === lotNumber &&
+        b.status === 'damaged',
+    );
+
+    if (damagedBal) {
+      damagedBal.boxes += brokenBoxes;
+      damagedBal.sqm = Number((damagedBal.boxes * damagedBal.sqmPerBox).toFixed(2));
+      damagedBal.totalValue = Number((damagedBal.sqm * damagedBal.unitCost).toFixed(0));
+      damagedBal.lastUpdatedAt = now;
+    } else {
+      damagedBal = {
+        ...source,
+        id: `bal-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        status: 'damaged',
+        boxes: brokenBoxes,
+        sqm: Number((brokenBoxes * source.sqmPerBox).toFixed(2)),
+        totalValue: Number((brokenBoxes * source.sqmPerBox * source.unitCost).toFixed(0)),
+        lastUpdatedAt: now,
+      };
+      all.push(damagedBal);
+    }
+
+    saveToStorage(all);
+
+    // Create defective good record
+    defectiveGoodStore.appendDefectiveGood({
+      productId: source.productId,
+      productSku: source.productSku,
+      productName: source.productName,
+      brand: source.brand,
+      category: source.category,
+      dimensions: source.dimensions,
+      grade: source.grade,
+      sqmPerBox: source.sqmPerBox,
+      piecesPerBox: source.piecesPerBox,
+      unitPrice: source.unitCost,
+      lotId: source.lotId,
+      lotNumber: source.lotNumber,
+      colorTone: source.colorTone,
+      calibre: source.calibre,
+      warehouseId: source.warehouseId,
+      warehouseName: source.warehouseName,
+      locationId: source.locationId,
+      locationCode: source.locationCode,
+      locationName: source.locationName,
+      boxes: brokenBoxes,
+      sqm: Number((brokenBoxes * source.sqmPerBox).toFixed(2)),
+      loosePieces: 0,
+      estimatedLossValue: Number((brokenBoxes * source.sqmPerBox * source.unitCost).toFixed(0)),
+      defectType: 'broken_cracked',
+      defectSeverity: 'critical',
+      description: `Bể vỡ trong quá trình bốc xếp xuất kho phiếu ${requestDocCode}: ${reasonNote || 'Vỡ mẻ khi lấy hàng lên xe'}`,
+      sourceType: 'manual',
+      sourceDocId: requestDocCode,
+      sourceDocCode: requestDocCode,
+      sourceDocDate: now,
+      supplierId: 'sup-01',
+      supplierCode: 'NCC-DT',
+      supplierName: 'Công ty Cổ phần Đồng Tâm',
+      inspectorName: actor,
+      notes: reasonNote || 'Ghi nhận bể vỡ khi soạn hàng',
+      resolution: 'quarantine_storage',
+      status: 'pending',
+      photos: [],
+    });
+  },
+
   resetBalances(): InventoryBalance[] {
     saveToStorage(DEFAULT_INVENTORY_BALANCES);
     return DEFAULT_INVENTORY_BALANCES;
