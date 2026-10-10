@@ -4,6 +4,7 @@ import type {
   TileLot,
   ReplenishmentOrder,
   SupplierReturnOrder,
+  SupplierReturnItem,
   Warehouse,
   WarehouseLocation,
   StockTransfer,
@@ -3185,7 +3186,51 @@ export const ownerStore = {
       item.rejectionReason = reason;
       saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
     }
-  },  resetSupplierReturns(): SupplierReturnOrder[] {
+  },
+  createSupplierReturn(data: Partial<SupplierReturnOrder> & {
+    supplierName: string;
+    items: SupplierReturnItem[];
+    status?: 'draft' | 'pending';
+  }): SupplierReturnOrder {
+    const list = this.getSupplierReturns();
+    const nextNum = list.length + 1;
+    const code = data.code || `YCTH-2026-${String(nextNum).padStart(4, '0')}`;
+    const id = data.id || `ret-${Date.now()}`;
+    const now = new Date();
+    const formattedDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const totalVal = data.returnTotalValue ?? data.items.reduce((sum, it) => {
+      const sqm = (it.requestedQty || 0) * (it.sqmPerBox || 1.44);
+      return sum + Math.round(sqm * (it.unitPrice || 0));
+    }, 0);
+
+    const newReturn: SupplierReturnOrder = {
+      id,
+      code,
+      supplierName: data.supplierName,
+      supplierCode: data.supplierCode,
+      supplierId: data.supplierId,
+      createdAt: formattedDate,
+      requestDate: data.requestDate || now.toISOString().slice(0, 10),
+      warehouseName: data.warehouseName || 'Kho Hà Nội',
+      warehouseZone: data.warehouseZone || 'Khu Hàng Lỗi K2',
+      status: data.status || 'pending',
+      returnReason: data.returnReason,
+      sourceReceiptCode: data.sourceReceiptCode,
+      sourceReceiptId: data.sourceReceiptId,
+      compensationType: data.compensationType || 'debt_deduction',
+      returnTotalValue: totalVal,
+      supplierDefectRate90d: data.supplierDefectRate90d ?? 1.5,
+      previousReturnsCount: data.previousReturnsCount ?? 1,
+      notes: data.notes || '',
+      items: data.items,
+    };
+
+    const updatedList = [newReturn, ...list];
+    saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, updatedList);
+    return newReturn;
+  },
+  resetSupplierReturns(): SupplierReturnOrder[] {
     saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
     return DEFAULT_SUPPLIER_RETURNS;
   },

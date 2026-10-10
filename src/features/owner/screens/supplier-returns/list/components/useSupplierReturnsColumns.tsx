@@ -7,6 +7,7 @@ import {
   CloseCircleOutlined,
   DollarOutlined,
   EyeOutlined,
+  FileTextOutlined,
   RollbackOutlined,
   ShopOutlined,
   SyncOutlined,
@@ -240,6 +241,13 @@ export const useSupplierReturnsColumns = ({
         key: 'status',
         width: 130,
         render: (st: string) => {
+          if (st === 'draft') {
+            return (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-bg-neutral text-text-secondary border border-border-divider">
+                <FileTextOutlined className="text-[10px]" /> Nháp
+              </span>
+            );
+          }
           if (st === 'pending') {
             return (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">

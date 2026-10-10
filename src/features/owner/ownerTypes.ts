@@ -190,6 +190,8 @@ export interface SupplierReturnItem {
   unit: string;
   unitPrice: number;
   totalItemValue?: number;
+  locationId?: string;
+  locationName?: string;
   defectType?: DefectType;
   defectTypeLabel?: string;
   defectSeverity?: 'critical' | 'major' | 'minor';
@@ -202,10 +204,15 @@ export interface SupplierReturnOrder {
   code: string;
   supplierName: string;
   supplierCode?: string;
+  supplierId?: string;
   createdAt: string;
+  requestDate?: string;
   warehouseName?: string;
   warehouseZone?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'completed';
+  returnReason?: string;
+  sourceReceiptCode?: string;
+  sourceReceiptId?: string;
   compensationType?: 'refund' | 'exchange' | 'debt_deduction';
   returnTotalValue: number;
   supplierDefectRate90d: number;
