@@ -38,6 +38,153 @@ export const CUSTOMER_PRESETS: CustomerPreset[] = [
 
 const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
   {
+    id: 'req-122',
+    code: 'YCXK-2026-0122',
+    customerId: 'cust-02',
+    customerName: 'Anh Trần Hữu Tuấn (Biệt thự Ciputra)',
+    customerPhone: '0988123456',
+    deliveryAddress: 'Lô Q2 KĐT Nam Thăng Long Ciputra, Phường Phú Thượng, Quận Tây Hồ, Hà Nội',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    deliveryDate: '2026-10-07',
+    priority: 'normal',
+    deliveryMethod: 'delivery',
+    notes: 'Giao trực tiếp cho ban quản lý biệt thự',
+    status: 'delivered',
+    createdAt: '2026-10-06 09:00',
+    createdBy: 'Trần Thị Thu Trang (Sales)',
+    pickerName: 'Vũ Quốc Dũng (Thủ kho)',
+    pickingStartedAt: '2026-10-06 14:00',
+    pickingCompletedAt: '2026-10-06 16:30',
+    items: [
+      {
+        id: 'line-122-1',
+        productId: 'prod-03',
+        productSku: 'GK-VIG-6060-A1',
+        productName: 'Gạch Lát Nền Viglacera Calacatta Marble',
+        brand: 'Viglacera',
+        unit: 'box',
+        requiredQty: 40,
+        lossRate: 0,
+        issueQtyBoxes: 40,
+        actualSqm: 57.6,
+        assignedLotId: 'lot-03',
+        assignedLotNumber: 'LOT-VIG-202607-V12',
+        assignedLotTone: 'Tone W1 (Trắng Mây Nhạt)',
+        allocatedLots: [
+          {
+            lotId: 'lot-03',
+            lotNumber: 'LOT-VIG-202607-V12',
+            tone: 'Tone W1 (Trắng Mây Nhạt)',
+            boxes: 40,
+          },
+        ],
+        actualPickedBoxes: 40,
+        differenceBoxes: 0,
+        unitPrice: 198000,
+        totalAmount: 11404800,
+        weightKg: 1280,
+        notes: 'Ốp sàn phòng ngủ chính',
+      },
+    ],
+    totalBoxes: 40,
+    totalSqm: 57.6,
+    totalWeightKg: 1280,
+    totalAmount: 11404800,
+    history: [
+      {
+        id: 'hist-122-1',
+        timestamp: '2026-10-06 09:00',
+        actor: 'Trần Thị Thu Trang (Sales)',
+        action: 'Tạo và gửi yêu cầu xuất kho',
+        toStatus: 'pending',
+      },
+      {
+        id: 'hist-122-2',
+        timestamp: '2026-10-06 14:00',
+        actor: 'Vũ Quốc Dũng (Thủ kho)',
+        action: 'Tiếp nhận soạn hàng',
+        fromStatus: 'pending',
+        toStatus: 'picking',
+      },
+      {
+        id: 'hist-122-3',
+        timestamp: '2026-10-06 16:30',
+        actor: 'Vũ Quốc Dũng (Thủ kho)',
+        action: 'Xác nhận xuất kho bàn giao vận chuyển',
+        fromStatus: 'picking',
+        toStatus: 'dispatched',
+      },
+      {
+        id: 'hist-122-4',
+        timestamp: '2026-10-07 10:15',
+        actor: 'Trần Thị Thu Trang (Sales)',
+        action: 'Xác nhận khách hàng đã nhận hàng thành công',
+        fromStatus: 'dispatched',
+        toStatus: 'delivered',
+      },
+    ],
+  },
+  {
+    id: 'req-121',
+    code: 'YCXK-2026-0121',
+    customerId: 'cust-05',
+    customerName: 'Anh Nguyễn Minh Đức (Nhà phố Tây Hồ)',
+    customerPhone: '0936888999',
+    deliveryAddress: 'Số 45 ngõ 124 Âu Cơ, Phường Tứ Liên, Quận Tây Hồ, Hà Nội',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    deliveryDate: '2026-10-15',
+    priority: 'normal',
+    deliveryMethod: 'delivery',
+    notes: 'Đường hẻm nhỏ, yêu cầu dùng xe ba gác hoặc tải 1.25 tấn',
+    status: 'draft',
+    createdAt: '2026-10-10 11:00',
+    createdBy: 'Trần Thị Thu Trang (Sales)',
+    returnToSalesReason: 'Kho Tổng kiểm đếm phát hiện lô yêu cầu đang tạm giữ để bàn giao đơn dự án. Sales đề xuất chuyển sang Kho Đông Anh.',
+    items: [
+      {
+        id: 'line-121-1',
+        productId: 'prod-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        brand: 'Prime',
+        unit: 'sqm',
+        requiredQty: 45,
+        lossRate: 5,
+        issueQtyBoxes: 25,
+        actualSqm: 48,
+        unitPrice: 285000,
+        totalAmount: 13680000,
+        weightKg: 1162,
+        notes: 'Chờ khách chốt lại số lượng lát sân thượng',
+      },
+    ],
+    totalBoxes: 25,
+    totalSqm: 48,
+    totalWeightKg: 1162,
+    totalAmount: 13680000,
+    history: [
+      {
+        id: 'hist-121-1',
+        timestamp: '2026-10-10 11:00',
+        actor: 'Trần Thị Thu Trang (Sales)',
+        action: 'Lưu nháp yêu cầu xuất kho',
+        toStatus: 'draft',
+        note: 'Bản thảo ban đầu',
+      },
+      {
+        id: 'hist-121-2',
+        timestamp: '2026-10-10 11:30',
+        actor: 'Vũ Quốc Dũng (Thủ kho)',
+        action: 'Kho trả yêu cầu về Sales',
+        fromStatus: 'pending',
+        toStatus: 'draft',
+        note: 'Kho Tổng kiểm đếm phát hiện lô yêu cầu đang tạm giữ để bàn giao đơn dự án. Sales đề xuất chuyển sang Kho Đông Anh.',
+      },
+    ],
+  },
+  {
     id: 'req-120',
     code: 'YCXK-2026-0120',
     customerId: 'cust-01',
@@ -45,7 +192,7 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
     customerPhone: '0912345678',
     deliveryAddress: 'Khu đô thị Ecopark, Xã Xuân Quan, Huyện Văn Giang, Tỉnh Hưng Yên',
     warehouseId: 'wh-01',
-    warehouseName: 'Kho Tổng Hà Nội',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
     deliveryDate: '2026-10-12',
     priority: 'urgent',
     deliveryMethod: 'delivery',
@@ -66,8 +213,8 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
         issueQtyBoxes: 55,
         actualSqm: 105.6,
         assignedLotId: 'lot-01',
-        assignedLotNumber: 'LOT-PRI-20260901',
-        assignedLotTone: 'Tone A1 (Trắng Khói)',
+        assignedLotNumber: 'LOT-PRI-202608-B08',
+        assignedLotTone: 'Tone A2 (Vàng Kem)',
         acceptMultiLot: false,
         unitPrice: 285000,
         totalAmount: 30096000,
@@ -85,7 +232,8 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
         timestamp: '2026-10-10 14:30',
         actor: 'Trần Thị Thu Trang (Sales)',
         action: 'Tạo và gửi yêu cầu xuất kho',
-        note: 'Gửi yêu cầu xuất kho sang bộ phận kho vận',
+        toStatus: 'pending',
+        note: 'Gửi yêu cầu xuất kho sang bộ phận kho vận tiếp nhận soạn hàng',
       },
     ],
   },
@@ -105,31 +253,60 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
     status: 'picking',
     createdAt: '2026-10-09 10:15',
     createdBy: 'Nguyễn Văn Nam (Sales)',
+    pickerName: 'Vũ Quốc Dũng (Thủ kho)',
+    pickingStartedAt: '2026-10-09 10:30',
     items: [
       {
         id: 'line-119-1',
-        productId: 'prod-02',
-        productSku: 'GK-VIG-6060-M1',
-        productName: 'Gạch Lát Nền Viglacera Platinum Men Matt',
-        brand: 'Viglacera Platinum',
+        productId: 'prod-04',
+        productSku: 'GK-TAI-3060-A1',
+        productName: 'Gạch Ốp Tường Taicera Men Matt Xám Xi Măng',
+        brand: 'Taicera',
         unit: 'box',
         requiredQty: 40,
         lossRate: 0,
         issueQtyBoxes: 40,
         actualSqm: 57.6,
-        assignedLotId: 'lot-03',
-        assignedLotNumber: 'LOT-VIG-20260905',
-        assignedLotTone: 'Tone M2 (Xám Xi Măng)',
+        assignedLotId: 'lot-04',
+        assignedLotNumber: 'LOT-TAI-202606-T04',
+        assignedLotTone: 'Tone G3 (Xám Xi Măng Sẫm)',
+        allocatedLots: [
+          {
+            lotId: 'lot-04',
+            lotNumber: 'LOT-TAI-202606-T04',
+            tone: 'Tone G3 (Xám Xi Măng Sẫm)',
+            boxes: 40,
+          },
+        ],
+        actualPickedBoxes: 38,
+        differenceBoxes: -2,
         acceptMultiLot: false,
         unitPrice: 245000,
         totalAmount: 14112000,
-        weightKg: 1080,
+        weightKg: 980,
       },
     ],
     totalBoxes: 40,
     totalSqm: 57.6,
-    totalWeightKg: 1080,
+    totalWeightKg: 980,
     totalAmount: 14112000,
+    history: [
+      {
+        id: 'hist-119-1',
+        timestamp: '2026-10-09 10:15',
+        actor: 'Nguyễn Văn Nam (Sales)',
+        action: 'Tạo và gửi yêu cầu xuất kho',
+        toStatus: 'pending',
+      },
+      {
+        id: 'hist-119-2',
+        timestamp: '2026-10-09 10:30',
+        actor: 'Vũ Quốc Dũng (Thủ kho)',
+        action: 'Kho tiếp nhận và đang soạn hàng',
+        fromStatus: 'pending',
+        toStatus: 'picking',
+      },
+    ],
   },
   {
     id: 'req-118',
@@ -139,7 +316,7 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
     customerPhone: '0904555888',
     deliveryAddress: 'Biệt thự Sao Biển SB-18, Vinhomes Ocean Park, Huyện Gia Lâm, Hà Nội',
     warehouseId: 'wh-01',
-    warehouseName: 'Kho Tổng Hà Nội',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
     deliveryDate: '2026-10-10',
     priority: 'normal',
     deliveryMethod: 'pickup',
@@ -147,6 +324,9 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
     status: 'dispatched',
     createdAt: '2026-10-08 16:00',
     createdBy: 'Trần Thị Thu Trang (Sales)',
+    pickerName: 'Đỗ Hùng Cường (Thủ kho)',
+    pickingStartedAt: '2026-10-08 16:30',
+    pickingCompletedAt: '2026-10-08 17:15',
     items: [
       {
         id: 'line-118-1',
@@ -159,6 +339,25 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
         lossRate: 5,
         issueQtyBoxes: 44,
         actualSqm: 84.48,
+        assignedLotId: 'lot-01',
+        assignedLotNumber: 'LOT-PRI-202608-B08',
+        assignedLotTone: 'Tone A2 (Vàng Kem)',
+        allocatedLots: [
+          {
+            lotId: 'lot-01',
+            lotNumber: 'LOT-PRI-202608-B08',
+            tone: 'Tone A2 (Vàng Kem)',
+            boxes: 30,
+          },
+          {
+            lotId: 'lot-02',
+            lotNumber: 'LOT-PRI-202608-B09',
+            tone: 'Tone A1 (Vàng Sáng)',
+            boxes: 14,
+          },
+        ],
+        actualPickedBoxes: 44,
+        differenceBoxes: 0,
         unitPrice: 285000,
         totalAmount: 24076800,
         weightKg: 1100,
@@ -168,6 +367,31 @@ const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
     totalSqm: 84.48,
     totalWeightKg: 1100,
     totalAmount: 24076800,
+    history: [
+      {
+        id: 'hist-118-1',
+        timestamp: '2026-10-08 16:00',
+        actor: 'Trần Thị Thu Trang (Sales)',
+        action: 'Tạo và gửi yêu cầu xuất kho',
+        toStatus: 'pending',
+      },
+      {
+        id: 'hist-118-2',
+        timestamp: '2026-10-08 16:30',
+        actor: 'Đỗ Hùng Cường (Thủ kho)',
+        action: 'Tiếp nhận soạn hàng',
+        fromStatus: 'pending',
+        toStatus: 'picking',
+      },
+      {
+        id: 'hist-118-3',
+        timestamp: '2026-10-08 17:15',
+        actor: 'Đỗ Hùng Cường (Thủ kho)',
+        action: 'Xác nhận xuất kho cho xe khách nhận',
+        fromStatus: 'picking',
+        toStatus: 'dispatched',
+      },
+    ],
   },
 ];
 
@@ -242,6 +466,58 @@ class IssueRequestStore {
     list[index] = updatedItem;
     this.saveStoredRequests(list);
     return updatedItem;
+  }
+
+  sendIssueRequest(id: string): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor: user?.name ? `${user.name} (Sales)` : 'Nhân viên Bán hàng',
+        action: 'Gửi yêu cầu xuất kho',
+        fromStatus: current.status,
+        toStatus: 'pending' as const,
+        note: 'Chuyển trạng thái sang Chờ xuất kho',
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      status: 'pending',
+      history: newHistory,
+      returnToSalesReason: undefined,
+    });
+  }
+
+  cancelIssueRequest(id: string, reason: string): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor: user?.name ? `${user.name} (Sales)` : 'Nhân viên Bán hàng',
+        action: 'Huỷ yêu cầu xuất kho',
+        fromStatus: current.status,
+        toStatus: 'cancelled' as const,
+        note: `Lý do huỷ: ${reason}`,
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      status: 'cancelled',
+      cancelReason: reason,
+      history: newHistory,
+    });
   }
 }
 

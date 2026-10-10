@@ -10,6 +10,13 @@ export type IssueRequestPriority = 'normal' | 'urgent';
 
 export type IssueRequestDeliveryMethod = 'delivery' | 'pickup';
 
+export interface AllocatedLotItem {
+  lotId: string;
+  lotNumber: string;
+  tone: string;
+  boxes: number;
+}
+
 export interface IssueRequestLineItem {
   id: string;
   productId: string;
@@ -21,14 +28,27 @@ export interface IssueRequestLineItem {
   lossRate: number; // 0-15%, chỉ áp khi unit = 'sqm'
   issueQtyBoxes: number; // = ceil(requiredQty * (1 + lossRate/100) / sqmPerBox) nếu m², hoặc requiredQty nếu Hộp
   actualSqm: number; // = issueQtyBoxes * sqmPerBox
-  assignedLotId?: string; // Lô chỉ định tại kho xuất
+  assignedLotId?: string; // Lô chỉ định tại kho xuất do Sales chọn
   assignedLotNumber?: string;
   assignedLotTone?: string;
+  allocatedLots?: AllocatedLotItem[]; // Kho gán khi soạn hàng (nếu >1 lô => hiện tag "Khác tone")
+  actualPickedBoxes?: number; // SL thực xuất (hộp) do kho điền
+  differenceBoxes?: number; // Chênh lệch = actualPickedBoxes - issueQtyBoxes
   acceptMultiLot?: boolean; // Khách đồng ý nhận khác lô (khi không có lô nào đủ một mình)
   unitPrice: number; // đ/m²
   totalAmount: number; // = actualSqm * unitPrice
   weightKg: number; // = issueQtyBoxes * weightKgPerBox
   notes?: string;
+}
+
+export interface IssueRequestHistoryItem {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  fromStatus?: IssueRequestStatus;
+  toStatus?: IssueRequestStatus;
+  note?: string;
 }
 
 export interface IssueRequest {
@@ -37,6 +57,7 @@ export interface IssueRequest {
   customerId?: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
   deliveryAddress: string;
   warehouseId: string;
   warehouseName: string;
@@ -47,18 +68,18 @@ export interface IssueRequest {
   status: IssueRequestStatus;
   createdAt: string;
   createdBy: string;
+  // Processing block (Khối trạng thái xử lý kho)
+  pickerName?: string;
+  pickingStartedAt?: string;
+  pickingCompletedAt?: string;
+  returnToSalesReason?: string;
+  cancelReason?: string;
   items: IssueRequestLineItem[];
   totalBoxes: number;
   totalSqm: number;
   totalWeightKg: number;
   totalAmount: number;
-  history?: {
-    id: string;
-    timestamp: string;
-    actor: string;
-    action: string;
-    note?: string;
-  }[];
+  history?: IssueRequestHistoryItem[];
 }
 
 export interface CustomerPreset {
