@@ -18,6 +18,40 @@ export { AdjustmentDetailPage } from './screens/adjustments/detail/AdjustmentDet
 export { ReportsPage } from './screens/reports/list/ReportsPage';
 export { SalesPolicyPage } from './screens/dashboard/list/SalesPolicyPage';
 
+// Skeleton screens (see .agents/workflows/screen-*.md)
+export { InventoryPage } from './screens/inventory/list/InventoryPage';
+export { InventoryMovementsPage } from './screens/inventory/list/InventoryMovementsPage';
+export { InventoryMovementDetailPage } from './screens/inventory/detail/InventoryMovementDetailPage';
+export { ReceiptsListPage } from './screens/receipts/list/ReceiptsListPage';
+export { ReceiptDetailPage } from './screens/receipts/detail/ReceiptDetailPage';
+export { LotCreatePage } from './screens/lots/step/LotCreatePage';
+export { LotDetailPage } from './screens/lots/detail/LotDetailPage';
+export { LotTracePage } from './screens/lots/detail/LotTracePage';
+export { DefectiveGoodsListPage } from './screens/defective-goods/list/DefectiveGoodsListPage';
+export { DefectiveGoodDetailPage } from './screens/defective-goods/detail/DefectiveGoodDetailPage';
+export { LocationDetailPage } from './screens/warehouses/detail/LocationDetailPage';
+export { LocationMovesListPage } from './screens/location-moves/list/LocationMovesListPage';
+export { LocationMoveDetailPage } from './screens/location-moves/detail/LocationMoveDetailPage';
+export { TransferDetailPage } from './screens/transfers/detail/TransferDetailPage';
+export { StocktakeDetailPage } from './screens/stocktakes/detail/StocktakeDetailPage';
+export { InventoryByLotLocationReportPage } from './screens/reports/list/InventoryByLotLocationReportPage';
+export { StocktakeAdjustmentReportPage } from './screens/reports/list/StocktakeAdjustmentReportPage';
+export { IssueRequestPickingPage } from './screens/issue-requests/step/IssueRequestPickingPage';
+export { PurchaseOrdersListPage } from './screens/purchase-orders/list/PurchaseOrdersListPage';
+export { PurchaseOrderDetailPage } from './screens/purchase-orders/detail/PurchaseOrderDetailPage';
+export { SupplierCreatePage } from './screens/suppliers/step/SupplierCreatePage';
+export { SupplierDetailPage } from './screens/suppliers/detail/SupplierDetailPage';
+export { ReplenishmentCreatePage } from './screens/replenishments/step/ReplenishmentCreatePage';
+export { SupplierReturnCreatePage } from './screens/supplier-returns/step/SupplierReturnCreatePage';
+export { SupplierReturnDetailPage } from './screens/supplier-returns/detail/SupplierReturnDetailPage';
+export { PurchaseReceiptReportPage } from './screens/reports/list/PurchaseReceiptReportPage';
+export { IssueRequestsListPage } from './screens/issue-requests/list/IssueRequestsListPage';
+export { IssueRequestCreatePage } from './screens/issue-requests/step/IssueRequestCreatePage';
+export { IssueRequestDetailPage } from './screens/issue-requests/detail/IssueRequestDetailPage';
+export { CustomerReturnsListPage } from './screens/customer-returns/list/CustomerReturnsListPage';
+export { CustomerReturnCreatePage } from './screens/customer-returns/step/CustomerReturnCreatePage';
+export { CustomerReturnDetailPage } from './screens/customer-returns/detail/CustomerReturnDetailPage';
+
 export { ownerStore } from './ownerStore';
 export * from './ownerTypes';
 

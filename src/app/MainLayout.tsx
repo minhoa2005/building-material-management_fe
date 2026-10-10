@@ -8,16 +8,24 @@ import {
   BarcodeOutlined,
   CheckSquareOutlined,
   DashboardOutlined,
+  DatabaseOutlined,
+  DragOutlined,
+  ExportOutlined,
+  HistoryOutlined,
+  ImportOutlined,
   InboxOutlined,
   RollbackOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
+  ShoppingOutlined,
   SlidersOutlined,
   SwapOutlined,
   TeamOutlined,
+  UndoOutlined,
   UserAddOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import { Loader } from '@shared/ui';
 import { clearAccessToken } from '@shared/lib/authToken';
@@ -98,7 +106,26 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <ShopOutlined />;
         case '/reports/stock-balance':
         case '/reports/transfer':
+        case '/reports/inventory-by-lot-location':
+        case '/reports/stocktake-adjustment':
+        case '/reports/purchase-receipt':
           return <BarChartOutlined />;
+        case '/inventory':
+          return <DatabaseOutlined />;
+        case '/inventory/movements':
+          return <HistoryOutlined />;
+        case '/purchase-orders':
+          return <ShoppingOutlined />;
+        case '/receipts':
+          return <ImportOutlined />;
+        case '/defective-goods':
+          return <WarningOutlined />;
+        case '/location-moves':
+          return <DragOutlined />;
+        case '/issue-requests':
+          return <ExportOutlined />;
+        case '/returns':
+          return <UndoOutlined />;
         case '/settings/sales-policy':
           return <SettingOutlined />;
         case '/accounts':

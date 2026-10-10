@@ -297,6 +297,417 @@ export const routesConfig: AppRouteItem[] = [
   },
 
   // ==========================================
+  // MÀN CÒN THIẾU THEO docs/actors (SKELETON — xem .agents/workflows/screen-*.md)
+  // ==========================================
+  {
+    path: '/inventory',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.InventoryPage })),
+    ),
+    meta: {
+      title: 'Tồn Kho Theo Lô / Vị Trí',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
+      sidebar: {
+        label: 'Tồn Kho',
+        key: '/inventory',
+        order: 13,
+      },
+    },
+  },
+  {
+    path: '/inventory/movements',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.InventoryMovementsPage })),
+    ),
+    meta: {
+      title: 'Lịch Sử Biến Động Tồn',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'Biến Động Tồn',
+        key: '/inventory/movements',
+        order: 14,
+      },
+    },
+  },
+  {
+    path: '/inventory/movements/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.InventoryMovementDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Biến Động',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/receipts',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.ReceiptsListPage })),
+    ),
+    meta: {
+      title: 'Phiếu Nhập Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      sidebar: {
+        label: 'Phiếu Nhập',
+        key: '/receipts',
+        order: 16,
+      },
+    },
+  },
+  {
+    path: '/receipts/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.ReceiptDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Phiếu Nhập',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
+    path: '/lots/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LotCreatePage })),
+    ),
+    meta: {
+      title: 'Tạo Lô Hàng',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/lots/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LotDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Lô Hàng',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/lots/:id/trace',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LotTracePage })),
+    ),
+    meta: {
+      title: 'Truy Xuất Nguồn Gốc Lô',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/defective-goods',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.DefectiveGoodsListPage })),
+    ),
+    meta: {
+      title: 'Hàng Lỗi',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'Hàng Lỗi',
+        key: '/defective-goods',
+        order: 17,
+      },
+    },
+  },
+  {
+    path: '/defective-goods/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.DefectiveGoodDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Hàng Lỗi',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/warehouses/locations/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LocationDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Vị Trí',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/location-moves',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LocationMovesListPage })),
+    ),
+    meta: {
+      title: 'Chuyển Vị Trí Trong Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'Chuyển Vị Trí',
+        key: '/location-moves',
+        order: 18,
+      },
+    },
+  },
+  {
+    path: '/location-moves/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.LocationMoveDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Phiếu Chuyển Vị Trí',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/transfers/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.TransferDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Chuyển Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/stocktakes/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.StocktakeDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Đợt Kiểm Kê',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/reports/inventory-by-lot-location',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.InventoryByLotLocationReportPage })),
+    ),
+    meta: {
+      title: 'Báo Cáo Tồn Theo Lô & Vị Trí',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'BC Tồn Lô & Vị Trí',
+        key: '/reports/inventory-by-lot-location',
+        order: 24,
+      },
+    },
+  },
+  {
+    path: '/reports/stocktake-adjustment',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.StocktakeAdjustmentReportPage })),
+    ),
+    meta: {
+      title: 'Báo Cáo Kiểm Kê & Điều Chỉnh',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'BC Kiểm Kê & Điều Chỉnh',
+        key: '/reports/stocktake-adjustment',
+        order: 25,
+      },
+    },
+  },
+  {
+    path: '/issue-requests/:id/picking',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.IssueRequestPickingPage })),
+    ),
+    meta: {
+      title: 'Soạn Hàng & Xuất Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
+    path: '/purchase-orders',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.PurchaseOrdersListPage })),
+    ),
+    meta: {
+      title: 'Đơn Mua Hàng',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      sidebar: {
+        label: 'Đơn Mua Hàng',
+        key: '/purchase-orders',
+        order: 15,
+      },
+    },
+  },
+  {
+    path: '/purchase-orders/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.PurchaseOrderDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Đơn Mua Hàng',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
+    path: '/suppliers/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.SupplierCreatePage })),
+    ),
+    meta: {
+      title: 'Tạo Nhà Cung Cấp',
+      requiresAuth: true,
+      allowedRoles: ['accountant'],
+    },
+  },
+  {
+    path: '/suppliers/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.SupplierDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Nhà Cung Cấp',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'accountant'],
+    },
+  },
+  {
+    path: '/replenishments/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.ReplenishmentCreatePage })),
+    ),
+    meta: {
+      title: 'Tạo Yêu Cầu Bổ Sung Hàng',
+      requiresAuth: true,
+      allowedRoles: ['accountant'],
+    },
+  },
+  {
+    path: '/supplier-returns/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.SupplierReturnCreatePage })),
+    ),
+    meta: {
+      title: 'Tạo Yêu Cầu Trả Hàng NCC',
+      requiresAuth: true,
+      allowedRoles: ['accountant'],
+    },
+  },
+  {
+    path: '/supplier-returns/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.SupplierReturnDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Trả Hàng NCC',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
+    path: '/reports/purchase-receipt',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.PurchaseReceiptReportPage })),
+    ),
+    meta: {
+      title: 'Báo Cáo Mua Hàng & Nhập Hàng',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'accountant'],
+      sidebar: {
+        label: 'BC Mua & Nhập Hàng',
+        key: '/reports/purchase-receipt',
+        order: 26,
+      },
+    },
+  },
+  {
+    path: '/issue-requests',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.IssueRequestsListPage })),
+    ),
+    meta: {
+      title: 'Yêu Cầu Xuất Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'sales'],
+      sidebar: {
+        label: 'Yêu Cầu Xuất Kho',
+        key: '/issue-requests',
+        order: 19,
+      },
+    },
+  },
+  {
+    path: '/issue-requests/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.IssueRequestCreatePage })),
+    ),
+    meta: {
+      title: 'Tạo Yêu Cầu Xuất Kho',
+      requiresAuth: true,
+      allowedRoles: ['sales'],
+    },
+  },
+  {
+    path: '/issue-requests/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.IssueRequestDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Yêu Cầu Xuất Kho',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'sales'],
+    },
+  },
+  {
+    path: '/returns',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.CustomerReturnsListPage })),
+    ),
+    meta: {
+      title: 'Hàng Khách Trả',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
+      sidebar: {
+        label: 'Hàng Khách Trả',
+        key: '/returns',
+        order: 22,
+      },
+    },
+  },
+  {
+    path: '/returns/create',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.CustomerReturnCreatePage })),
+    ),
+    meta: {
+      title: 'Ghi Nhận Hàng Khách Trả',
+      requiresAuth: true,
+      allowedRoles: ['sales'],
+    },
+  },
+  {
+    path: '/returns/:id',
+    lazyComponent: lazy(() =>
+      import('@features/owner').then((m) => ({ default: m.CustomerReturnDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Hàng Khách Trả',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
+    },
+  },
+
+  // ==========================================
   // QUẢN TRỊ TÀI KHOẢN & NGHIỆP VỤ KHÁC
   // ==========================================
   {
