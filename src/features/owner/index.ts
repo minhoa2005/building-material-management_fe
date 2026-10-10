@@ -55,9 +55,19 @@ export { CustomerReturnDetailPage } from './screens/customer-returns/detail/Cust
 export { ownerStore } from './ownerStore';
 export { issueRequestStore } from './issueRequestStore';
 export { customerReturnStore } from './customerReturnStore';
+export { defectiveGoodStore } from './defectiveGoodStore';
 export * from './ownerTypes';
 export * from './issueRequestTypes';
 export * from './customerReturnTypes';
+export type {
+  DefectSeverity,
+  DefectSourceType,
+  DefectResolution,
+  DefectiveGoodStatus,
+  DefectiveEvidencePhoto,
+  DefectiveGoodHistoryEntry,
+  DefectiveGood,
+} from './defectiveGoodTypes';
 
 // Backward compatibility with legacy components and mockData
 export {

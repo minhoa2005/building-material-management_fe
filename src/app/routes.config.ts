@@ -600,7 +600,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Yêu Cầu Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['accountant'],
+      allowedRoles: ['accountant', 'warehouse', 'owner'],
     },
   },
   {

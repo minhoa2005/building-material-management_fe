@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AuditOutlined,
   CloseOutlined,
@@ -12,12 +12,27 @@ export interface CreateAdjustmentModalProps {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  prefill?: {
+    warehouseName?: string;
+    zone?: string;
+    sourceDocType?: StockAdjustment['sourceDocType'];
+    sourceDoc?: string;
+    productSku?: string;
+    lotNumber?: string;
+    colorTone?: string;
+    calibre?: string;
+    locationCode?: string;
+    boxes?: number;
+    reason?: string;
+    reasonCategory?: NonNullable<StockAdjustment['reasonCategory']>;
+  };
 }
 
 export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
   open,
   onClose,
   onCreated,
+  prefill,
 }) => {
   const warehouses = ownerStore.getWarehouses();
   const products = ownerStore.getProducts();
@@ -40,6 +55,28 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
   const [newItemBookQty, setNewItemBookQty] = useState('50');
   const [newItemActualQty, setNewItemActualQty] = useState('46');
   const [newItemReason, setNewItemReason] = useState('Vỡ góc 4 hộp do va chạm xe nâng khi xếp dỡ');
+
+  useEffect(() => {
+    if (!open || !prefill) return;
+    const timer = setTimeout(() => {
+      if (prefill.warehouseName) setCreateWarehouse(prefill.warehouseName);
+      if (prefill.zone) setCreateZone(prefill.zone);
+      if (prefill.sourceDocType) setCreateSourceType(prefill.sourceDocType);
+      if (prefill.sourceDoc) setCreateSourceDoc(prefill.sourceDoc);
+      if (prefill.productSku) setNewItemSku(prefill.productSku);
+      if (prefill.lotNumber) setNewItemLot(prefill.lotNumber);
+      if (prefill.colorTone) setNewItemTone(prefill.colorTone);
+      if (prefill.calibre) setNewItemCalibre(prefill.calibre);
+      if (prefill.locationCode) setNewItemLocation(prefill.locationCode);
+      if (prefill.boxes !== undefined) {
+        setNewItemBookQty(prefill.boxes.toString());
+        setNewItemActualQty('0');
+      }
+      if (prefill.reason) setNewItemReason(prefill.reason);
+      if (prefill.reasonCategory) setCreateReasonCat(prefill.reasonCategory);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [open, prefill]);
 
   const handleSubmit = () => {
     const selProd = products.find((p) => p.sku === newItemSku) || products[0];
