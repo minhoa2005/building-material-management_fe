@@ -1808,6 +1808,23 @@ const DEFAULT_LOCATIONS: WarehouseLocation[] = [
     fillPercent: 65,
     status: 'active',
   },
+  {
+    id: 'loc-13',
+    code: 'KL-HN-01',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Hà Nội (Kho Tổng)',
+    zone: 'Khu hàng lỗi',
+    type: 'defect',
+    capacityPallets: 4,
+    maxWeightKg: 8000,
+    pickOrder: 99,
+    allowMixProducts: true,
+    allowMixLots: true,
+    currentBoxes: 15,
+    currentSqm: 21.6,
+    fillPercent: 25,
+    status: 'active',
+  },
 ];
 
 const DEFAULT_STOCKTAKES: StocktakeAudit[] = [

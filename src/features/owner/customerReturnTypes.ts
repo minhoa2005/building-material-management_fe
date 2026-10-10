@@ -4,6 +4,16 @@ export type CustomerReturnStatus =
   | 'received'
   | 'rejected';
 
+export const CUSTOMER_RETURN_STATUS_META: Record<
+  CustomerReturnStatus,
+  { label: string; color: string; badgeStatus: 'default' | 'processing' | 'success' | 'error' | 'warning' }
+> = {
+  draft: { label: 'Nháp', color: 'default', badgeStatus: 'default' },
+  pending_confirmation: { label: 'Chờ kho xác nhận', color: 'warning', badgeStatus: 'warning' },
+  received: { label: 'Đã nhận lại', color: 'success', badgeStatus: 'success' },
+  rejected: { label: 'Từ chối nhận', color: 'error', badgeStatus: 'error' },
+};
+
 export type CustomerReturnReason =
   | 'broken'
   | 'manufacturing_defect'
@@ -69,6 +79,18 @@ export interface CustomerReturnLineItem {
   unitPrice: number;
   totalAmount: number;
   lineNotes?: string;
+  // Warehouse confirmation fields (M-N36)
+  receivedBoxes?: number; // Hộp nguyên thực nhận
+  receivedLoosePieces?: number; // Viên lẻ thực nhận
+  totalReceivedBoxes?: number; // Tổng hộp quy đổi thực nhận
+  totalReceivedSqm?: number; // Tổng m² thực nhận
+  actualCondition?: CustomerReturnCondition; // Tình trạng thực tế kho kiểm đếm
+  finalHandling?: ProposedHandling; // Hướng xử lý cuối cùng
+  locationId?: string; // Vị trí cất trong kho
+  locationName?: string;
+  warehouseNotes?: string;
+  differenceBoxes?: number; // Chênh lệch (SL thực nhận - SL Sales ghi)
+  actualTotalAmount?: number; // Thành tiền thực nhận = m² thực nhận * đơn giá
 }
 
 export interface CustomerReturnHistoryItem {
@@ -109,5 +131,11 @@ export interface CustomerReturn {
   confirmedBy?: string;
   confirmedAt?: string;
   rejectReason?: string;
+  totalReceivedBoxes?: number;
+  totalReceivedSqm?: number;
+  totalReceivedAmount?: number;
+  accountingPosted?: boolean;
+  accountingPostedAt?: string;
+  accountingPostedBy?: string;
   history?: CustomerReturnHistoryItem[];
 }

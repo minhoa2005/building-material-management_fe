@@ -3,5 +3,14 @@ import type { FC } from 'react';
 
 export type ImageProps = AntImageProps;
 
+type CompoundedImage = FC<ImageProps> & {
+  PreviewGroup: typeof AntImage.PreviewGroup;
+};
+
 /** Ảnh có preview (AntD). Lớp mỏng để feature không import `antd` trực tiếp. */
-export const Image: FC<ImageProps> = (props) => <AntImage {...props} />;
+export const Image: CompoundedImage = Object.assign(
+  (props: ImageProps) => <AntImage {...props} />,
+  {
+    PreviewGroup: AntImage.PreviewGroup,
+  },
+);
