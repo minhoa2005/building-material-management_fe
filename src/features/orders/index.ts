@@ -1,4 +1,5 @@
-export { OrderPage } from './components/OrderPage';
+export { OrderPage } from './components/list/OrderPage';
+export * from './components';
 export {
   ordersApi,
   useGetOrdersQuery,
