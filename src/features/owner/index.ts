@@ -25,6 +25,13 @@ export { InventoryMovementDetailPage } from './screens/inventory/detail/Inventor
 export { ReceiptsListPage } from './screens/receipts/list/ReceiptsListPage';
 export { ReceiptDetailPage } from './screens/receipts/detail/ReceiptDetailPage';
 export { LotCreatePage } from './screens/lots/step/LotCreatePage';
+export {
+  LotForm,
+  CreateLotModal,
+  type LotFormProps,
+  type LotFormInitialValues,
+  type CreateLotModalProps,
+} from './screens/lots/step/components';
 export { LotDetailPage } from './screens/lots/detail/LotDetailPage';
 export { LotTracePage } from './screens/lots/detail/LotTracePage';
 export { DefectiveGoodsListPage } from './screens/defective-goods/list/DefectiveGoodsListPage';

@@ -563,7 +563,7 @@ export const LotsListPage: React.FC = () => {
             >
               Tạo tem mã vạch
             </Button>
-            {isWarehouse && (
+            {(isWarehouse || currentRole === 'owner') && (
               <Button
                 variant="primary"
                 leftIcon={<PlusOutlined />}
