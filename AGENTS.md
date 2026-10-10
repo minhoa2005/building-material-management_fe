@@ -64,3 +64,9 @@ History uses short subjects with occasional prefixes such as `chore:`; no consis
 ## Configuration & Security
 
 Copy `.env.example` to `.env` for local configuration. Keep `.env` untracked. Treat `VITE_*` values as public browser configuration; never store secrets in them.
+
+## Codex: workflows & visual test (Codex only — Antigravity follows its own workflows)
+- Antigravity workflows live in `.agents/workflows/*.md`; each runnable one has a thin Codex skill wrapper in `.agents/skills/<name>/`. When I type `/<name>`, `$<name>` or "chạy workflow <name>", use the `run-workflow` skill (`.agents/skills/run-workflow/SKILL.md`). After adding/removing workflow files, run `bash scripts/sync-codex-skills.sh`.
+- After finishing any task that changes `src/**/*.tsx` (with or without a workflow), automatically run the `ui-visual-test` skill (`.agents/skills/ui-visual-test/SKILL.md`) before reporting done — unless I said `--no-visual` / "không cần test". Static checks first: `pnpm lint`, `pnpm typecheck`, `pnpm ui:check`.
+- Run workflows end-to-end without waiting for `ok` / `visual` / `next` / `done`: implement → static checks → visual test → finish (incl. self-delete). Stop and ask only for an open ⚠️ Gate / ❓ decision, when something is still ❌ after 2 fix rounds, or when I say `stop`/`dừng`.
+- Always end a visual test with `pnpm ui:cleanup --keep-server`; end the whole task with `pnpm ui:cleanup`.
