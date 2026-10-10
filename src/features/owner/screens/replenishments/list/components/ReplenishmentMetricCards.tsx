@@ -30,7 +30,7 @@ interface ReplenishmentMetricCardsProps {
 export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> = React.memo(
   ({ stats, activeTab, onSelectTab, formatVND }) => {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {/* Card 1: Chờ duyệt */}
         <div
           onClick={() => onSelectTab('pending')}
@@ -104,17 +104,17 @@ export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> =
           onClick={() => onSelectTab('approved')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'approved'
-              ? 'border-status-success bg-status-success/5 ring-2 ring-status-success/20'
-              : 'border-border-divider bg-white hover:border-status-success/40'
+              ? 'border-brand bg-brand/5 ring-2 ring-brand/20'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-success uppercase flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-brand uppercase flex items-center gap-1">
               <CheckCircleOutlined /> Đã phê duyệt
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">{stats.approvedCount}</span>
+            <span className="text-2xl font-black text-brand">{stats.approvedCount}</span>
             <span className="text-xs text-text-muted">phiếu PO</span>
           </div>
           <div className="mt-1 text-[11px] text-text-secondary">

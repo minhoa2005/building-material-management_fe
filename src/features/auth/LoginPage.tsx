@@ -187,6 +187,7 @@ export const LoginPage: React.FC = () => {
             role: activeRole.id,
             email: trimmedUser,
             roleTitle: activeRole.roleTitle,
+            warehouseId: activeRole.id === 'warehouse' ? 'wh-01' : undefined,
           }),
         );
       } catch {
@@ -198,7 +199,7 @@ export const LoginPage: React.FC = () => {
         owner: '/owner',
         sales: '/sales',
         warehouse: '/warehouse',
-        accountant: '/accountant',
+        accountant: '/purchase-orders',
       };
 
       const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || '/accounts';

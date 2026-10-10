@@ -1,9 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ownerStore } from './ownerStore';
 
 describe('ownerStore', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('calculates metrics and pending approvals for Store Owner dashboard (M-O01)', () => {
@@ -28,7 +32,74 @@ describe('ownerStore', () => {
       const updated = ownerStore.getReplenishmentById(pendingItem.id);
       expect(updated?.status).toBe('approved');
       expect(updated?.items[0].approvedQty).toBe(100);
+      expect(updated?.accountingPOCode).toBeUndefined();
+      expect(updated?.approvedBy).toBe('Store Owner');
+      expect(updated?.approvedAt).toBeTruthy();
     }
+  });
+
+  it('preserves a saved replenishment dataset regardless of its size or first priority', () => {
+    const draft = ownerStore.getReplenishments().find((request) => request.status === 'draft')!;
+    delete draft.priority;
+    ownerStore.saveReplenishments([draft]);
+    expect(ownerStore.getReplenishments()).toEqual([draft]);
+    ownerStore.saveReplenishments([]);
+    expect(ownerStore.getReplenishments()).toEqual([]);
+  });
+
+  it('keeps seed replenishments unchanged when a read result is edited', () => {
+    const first = ownerStore.getReplenishments()[0];
+    const originalQty = first.items[0].requestedQty;
+    first.items[0].requestedQty = 999;
+    first.status = 'rejected';
+    const again = ownerStore.getReplenishments()[0];
+    expect(again.status).toBe('pending');
+    expect(again.items[0].requestedQty).toBe(originalQty);
+  });
+
+  it.each(['null', '{}', 'invalid JSON'])('reads fresh fixture data for unusable replenishment storage %s without writing', (raw) => {
+    localStorage.setItem('tile_erp_owner_replenishments', raw);
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    expect(ownerStore.getReplenishments().length).toBeGreaterThan(0);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('saves and submits an accountant draft while preserving its fields', () => {
+    const draft = ownerStore.getReplenishments().find((request) => request.status === 'draft')!;
+    draft.notes = 'Bổ sung gạch cho công trình mới';
+    draft.items[0].requestedQty = 75;
+    ownerStore.saveReplenishmentDraft(draft);
+    const submitted = ownerStore.submitReplenishment(draft.id);
+    expect(submitted.status).toBe('pending');
+    expect(submitted.notes).toBe(draft.notes);
+    expect(submitted.items[0].requestedQty).toBe(75);
+    expect(ownerStore.getReplenishmentById(draft.id)).toEqual(submitted);
+    expect(() => ownerStore.saveReplenishmentDraft(draft)).toThrow(/Nháp/);
+    expect(() => ownerStore.submitReplenishment(draft.id)).toThrow(/Nháp/);
+  });
+
+  it.each(['empty reason', 'zero quantity', 'fractional quantity', 'duplicate product'])('blocks sending a draft with %s without writing', (invalid) => {
+    const draft = ownerStore.getReplenishments().find((request) => request.status === 'draft')!;
+    if (invalid === 'empty reason') draft.notes = ' ';
+    if (invalid === 'zero quantity') draft.items[0].requestedQty = 0;
+    if (invalid === 'fractional quantity') draft.items[0].requestedQty = 1.5;
+    if (invalid === 'duplicate product') draft.items[1].productId = draft.items[0].productId;
+    ownerStore.saveReplenishmentDraft(draft);
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    expect(() => ownerStore.submitReplenishment(draft.id)).toThrow();
+    expect(write).not.toHaveBeenCalled();
+    expect(ownerStore.getReplenishmentById(draft.id)?.status).toBe('draft');
+  });
+
+  it('reports draft storage failure without changing the saved request', () => {
+    const draft = ownerStore.getReplenishments().find((request) => request.status === 'draft')!;
+    ownerStore.saveReplenishmentDraft(draft);
+    const before = localStorage.getItem('tile_erp_owner_replenishments');
+    draft.notes = 'Changed';
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage full'); });
+    expect(() => ownerStore.saveReplenishmentDraft(draft)).toThrow('Storage full');
+    expect(() => ownerStore.submitReplenishment(draft.id)).toThrow('Storage full');
+    expect(localStorage.getItem('tile_erp_owner_replenishments')).toBe(before);
   });
 
   it('toggles product business status (UC-12)', () => {

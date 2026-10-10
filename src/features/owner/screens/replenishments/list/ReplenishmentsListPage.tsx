@@ -1,19 +1,21 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
   DownloadOutlined,
+  PlusOutlined,
   EyeOutlined,
-  FieldTimeOutlined,
-  RightOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
+  Alert,
   Button,
+  EmptyState,
+  Loader,
   Card,
   SearchFilterInput,
   Table,
@@ -21,6 +23,9 @@ import {
   Tag,
   message,
 } from '@shared/ui';
+import { useCurrentRole } from '@shared/hooks';
+import { downloadCsv } from '@shared/lib/download';
+import { replenishmentStatusLabels } from '../components/replenishmentUtils';
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { ReplenishmentOrder } from '@features/owner/ownerTypes';
@@ -32,16 +37,33 @@ import { ReplenishmentBatchModal } from './components/ReplenishmentBatchModal';
 
 export const ReplenishmentsListPage: React.FC = () => {
   const navigate = useNavigate();
+  const role = useCurrentRole();
+  const isOwner = role === 'owner';
+  const isAccountant = role === 'accountant';
+  const defaultTab = isAccountant ? 'approved' : 'pending';
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchParams] = useSearchParams();
 
-  // Load replenishment orders
-  const [replenishments, setReplenishments] = useState<ReplenishmentOrder[]>(() =>
-    ownerStore.getReplenishments(),
-  );
+  const [replenishments, setReplenishments] = useState<ReplenishmentOrder[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      try {
+        const data = ownerStore.getReplenishments();
+        if (!cancelled) setReplenishments(data);
+      } catch (error) {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : 'Không thể tải yêu cầu bổ sung.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Quick segment tab filter
   const [activeTab, setActiveTab] = useState<string>(() => {
-    return searchParams.get('status') || 'pending';
+    return searchParams.get('status') || defaultTab;
   });
 
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -92,7 +114,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     return count;
   }, [warehouseFilter, priorityFilter, supplierFilter, overdueOnly, urgentOnly, highValueOnly]);
 
-  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'pending';
+  const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== defaultTab;
 
   const handleOpenAdvancedSearch = useCallback(() => {
     setDraftWarehouse(warehouseFilter);
@@ -115,7 +137,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   }, [draftWarehouse, draftPriority, draftSupplier, draftOverdueOnly, draftUrgentOnly, draftHighValueOnly]);
 
   const clearAllFilters = useCallback(() => {
-    setActiveTab('pending');
+    setActiveTab(defaultTab);
     setSearchQuery('');
     setWarehouseFilter('all');
     setPriorityFilter('all');
@@ -129,7 +151,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDraftOverdueOnly(false);
     setDraftUrgentOnly(false);
     setDraftHighValueOnly(false);
-  }, []);
+  }, [defaultTab]);
 
   const clearAdvancedFilters = useCallback(() => {
     setWarehouseFilter('all');
@@ -159,7 +181,9 @@ export const ReplenishmentsListPage: React.FC = () => {
       if (activeTab === 'overdue') {
         if (r.status !== 'pending' || r.daysPending <= 2) return false;
       }
-      if (activeTab === 'approved' && r.status !== 'approved') return false;
+      if (activeTab === 'approved' && (r.status !== 'approved' || r.items.every((item) => Boolean(item.purchaseOrderId)))) return false;
+      if (activeTab === 'draft' && r.status !== 'draft') return false;
+      if (activeTab === 'po_created' && r.status !== 'po_created') return false;
       if (activeTab === 'rejected' && r.status !== 'rejected') return false;
 
       // 2. Warehouse
@@ -249,6 +273,10 @@ export const ReplenishmentsListPage: React.FC = () => {
 
   // Open Review Drawer
   const handleOpenReview = useCallback((order: ReplenishmentOrder) => {
+    if (!isOwner) {
+      navigate(`/replenishments/${order.id}`);
+      return;
+    }
     setSelectedOrder(order);
     const initialQtys: Record<string, number> = {};
     order.items.forEach((item) => {
@@ -257,7 +285,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDrawerApprovedQtys(initialQtys);
     setDrawerNotes(order.approvalNotes || order.notes || '');
     setReviewDrawerOpen(true);
-  }, []);
+  }, [isOwner, navigate]);
 
   const handleQtyChange = useCallback((itemId: string, qty: number) => {
     setDrawerApprovedQtys((prev) => ({ ...prev, [itemId]: qty }));
@@ -265,61 +293,78 @@ export const ReplenishmentsListPage: React.FC = () => {
 
   // Auto-fill suggested quantities in drawer
   const handleFillAllSuggested = useCallback(() => {
-    if (!selectedOrder) return;
+    if (!isOwner || !selectedOrder || selectedOrder.status !== 'pending') return;
     const filled: Record<string, number> = {};
     selectedOrder.items.forEach((item) => {
       filled[item.id] = item.requestedQty;
     });
     setDrawerApprovedQtys(filled);
     message.success('Đã áp dụng số lượng đề xuất ban đầu cho toàn bộ mặt hàng!');
-  }, [selectedOrder]);
+  }, [isOwner, selectedOrder]);
 
   // Confirm approve from drawer
   const handleConfirmApproveFromDrawer = useCallback(() => {
-    if (!selectedOrder) return;
-    ownerStore.approveReplenishment(selectedOrder.id, drawerNotes.trim(), drawerApprovedQtys);
+    if (!isOwner || !selectedOrder || selectedOrder.status !== 'pending') return;
+    try {
+      ownerStore.approveReplenishment(selectedOrder.id, drawerNotes.trim(), drawerApprovedQtys);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể duyệt yêu cầu.');
+      return;
+    }
     setReplenishments(ownerStore.getReplenishments());
     setReviewDrawerOpen(false);
     message.success(
       `Đã phê duyệt thành công yêu cầu ${selectedOrder.code}! Đã chuyển lệnh sang Kế toán lập PO nhà máy.`,
     );
-  }, [selectedOrder, drawerNotes, drawerApprovedQtys]);
+  }, [isOwner, selectedOrder, drawerNotes, drawerApprovedQtys]);
 
   // Open reject modal
   const handleOpenReject = useCallback((order: ReplenishmentOrder) => {
+    if (!isOwner || order.status !== 'pending') return;
     setRejectOrder(order);
     setRejectionReason('');
     setRejectModalOpen(true);
-  }, []);
+  }, [isOwner]);
 
   // Confirm reject
   const handleConfirmReject = useCallback(() => {
-    if (!rejectOrder) return;
+    if (!isOwner || !rejectOrder || rejectOrder.status !== 'pending') return;
     if (!rejectionReason.trim()) {
       message.error('Bắt buộc phải nhập lý do từ chối yêu cầu bổ sung hàng!');
       return;
     }
-    ownerStore.rejectReplenishment(rejectOrder.id, rejectionReason.trim());
+    try {
+      ownerStore.rejectReplenishment(rejectOrder.id, rejectionReason.trim());
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể từ chối yêu cầu.');
+      return;
+    }
     setReplenishments(ownerStore.getReplenishments());
     setRejectModalOpen(false);
     if (reviewDrawerOpen && selectedOrder?.id === rejectOrder.id) {
       setReviewDrawerOpen(false);
     }
     message.warning(`Đã từ chối yêu cầu bổ sung ${rejectOrder.code}`);
-  }, [rejectOrder, rejectionReason, reviewDrawerOpen, selectedOrder]);
+  }, [isOwner, rejectOrder, rejectionReason, reviewDrawerOpen, selectedOrder]);
 
   // Batch approve selected rows
   const handleBatchApprove = useCallback(() => {
-    if (selectedRowKeys.length === 0) return;
-    selectedRowKeys.forEach((key) => {
-      ownerStore.approveReplenishment(String(key), 'Duyệt hàng loạt bởi Store Owner');
-    });
+    if (!isOwner || selectedRowKeys.length === 0) return;
+    try {
+      selectedRowKeys.forEach((key) => {
+        ownerStore.approveReplenishment(String(key), 'Duyệt hàng loạt bởi Store Owner');
+      });
+    } catch (error) {
+      setReplenishments(ownerStore.getReplenishments());
+      message.error(error instanceof Error ? error.message : 'Không thể duyệt hàng loạt.');
+      return;
+    }
     setReplenishments(ownerStore.getReplenishments());
     const count = selectedRowKeys.length;
     setSelectedRowKeys([]);
     setBatchModalOpen(false);
     message.success(`Đã phê duyệt hàng loạt thành công ${count} yêu cầu bổ sung hàng!`);
-  }, [selectedRowKeys]);
+  }, [isOwner, selectedRowKeys]);
 
   // Calculate drawer total budget
   const drawerEstimatedCost = useMemo(() => {
@@ -345,13 +390,14 @@ export const ReplenishmentsListPage: React.FC = () => {
         return (
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
-              <span
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => handleOpenReview(record)}
-                className="font-mono font-bold text-brand hover:underline cursor-pointer text-sm"
-                title="Nhấn để xem nhanh và duyệt đơn"
+                className="!px-0 font-mono font-bold text-brand"
               >
                 {code}
-              </span>
+              </Button>
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {isUrgent ? (
@@ -439,53 +485,16 @@ export const ReplenishmentsListPage: React.FC = () => {
       },
     },
     {
-      title: 'Cảnh Báo Điểm Tồn & Dự Báo',
-      key: 'stockStatus',
-      width: 190,
-      render: (_, r) => {
-        const criticalItem = r.items.find((i) => (i.daysUntilStockout || 99) <= 7);
-        const minDays = Math.min(...r.items.map((i) => i.daysUntilStockout || 99));
-        return (
-          <div className="space-y-1">
-            {minDays <= 5 ? (
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-status-error/10 text-status-error border border-status-error/30">
-                  <WarningOutlined /> Cạn tồn trong {minDays} ngày
-                </span>
-                <span className="block text-[10px] text-text-muted truncate">
-                  {criticalItem ? `SKU: ${criticalItem.productSku}` : 'Chạm đáy an toàn ROP'}
-                </span>
-              </div>
-            ) : minDays <= 14 ? (
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-brand-light text-brand border border-border-brand/30">
-                  <FieldTimeOutlined /> Dự kiến cạn: {minDays} ngày
-                </span>
-                <span className="block text-[10px] text-text-muted">Dưới mức tồn an toàn</span>
-              </div>
-            ) : (
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-status-success/10 text-status-success border border-status-success/30">
-                  <CheckCircleOutlined /> Tồn duy trì &gt; 15 ngày
-                </span>
-                <span className="block text-[10px] text-text-muted">Bổ sung định kỳ tuần</span>
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
       title: 'Dự Toán Ngân Sách Mua',
       key: 'budget',
       width: 180,
       render: (_, r) => (
         <div className="space-y-0.5">
           <span className="font-mono font-bold text-brand text-xs block">
-            {formatVND(r.estimatedTotalBudget || 80000000)}
+            {formatVND(r.estimatedTotalBudget || 0)}
           </span>
           <span className="text-[11px] text-text-muted block truncate" title={r.supplierName}>
-            NCC: <strong>{r.supplierName || 'Nhà máy Prime'}</strong>
+            NCC: <strong>{r.supplierName || 'Chưa chọn'}</strong>
           </span>
           {r.expectedDeliveryDate && (
             <span className="text-[10px] text-text-secondary block font-mono">
@@ -516,7 +525,7 @@ export const ReplenishmentsListPage: React.FC = () => {
         if (st === 'approved') {
           return (
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-status-success/10 text-status-success border border-status-success/30">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-brand-light text-brand border border-border-brand/30">
                 <CheckCircleOutlined /> Đã duyệt
               </span>
               {r.accountingPOCode ? (
@@ -531,12 +540,11 @@ export const ReplenishmentsListPage: React.FC = () => {
         }
         return (
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-status-error/10 text-status-error border border-status-error/30">
-              <CloseCircleOutlined /> Đã từ chối
-            </span>
-            <span className="block text-[10px] text-status-error line-clamp-1" title={r.rejectionReason}>
-              {r.rejectionReason || 'Không chấp thuận'}
-            </span>
+            <Tag className={st === 'rejected' ? 'text-status-error' : 'text-brand'}>
+              {replenishmentStatusLabels[st as ReplenishmentOrder['status']] || st}
+            </Tag>
+            {st === 'po_created' && <span className="block text-xs text-text-muted">{r.purchaseOrders?.length || 0} đơn mua hàng</span>}
+            {st === 'rejected' && <span className="block text-xs text-status-error" title={r.rejectionReason}>{r.rejectionReason}</span>}
           </div>
         );
       },
@@ -548,7 +556,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       fixed: 'right',
       render: (_, record) => (
         <div className="flex items-center gap-1 flex-wrap">
-          {record.status === 'pending' ? (
+          {isOwner && record.status === 'pending' ? (
             <>
               <Button
                 variant="primary"
@@ -581,22 +589,13 @@ export const ReplenishmentsListPage: React.FC = () => {
             </Button>
           )}
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(`/replenishments/${record.id}`)}
-            className="!px-1.5 text-text-muted hover:text-text-main text-xs"
-            title="Mở toàn màn hình chi tiết"
-          >
-            <RightOutlined className="text-[10px]" />
-          </Button>
         </div>
       ),
     },
-  ], [formatVND, handleOpenReview, handleOpenReject, navigate]);
+  ], [formatVND, handleOpenReview, handleOpenReject, isOwner]);
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -604,25 +603,29 @@ export const ReplenishmentsListPage: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
               <SafetyCertificateOutlined /> Quản Lý Mua Hàng &amp; Phân Bổ Tồn Kho
             </span>
-            <span className="text-xs text-text-muted">Phê duyệt độc quyền của Store Owner &bull; SLA phản hồi: 48h</span>
+            <span className="text-xs text-text-muted">{isOwner ? 'Chủ cửa hàng phê duyệt yêu cầu' : 'Theo dõi yêu cầu và lập đơn mua hàng'}</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-            Yêu Cầu Bổ Sung Hàng Tồn Kho (Replenishment Approval)
+            Yêu cầu bổ sung hàng
           </h1>
           <p className="text-xs text-text-secondary">
-            Cân đối hạn mức ngân sách mua hàng, kiểm soát điểm đặt hàng lại (ROP), cảnh báo nguy cơ đứt hàng dự án và phê duyệt chuyển tiếp Kế toán lập PO nhà máy.
+            Theo dõi đề xuất bổ sung và các dòng hàng đã được duyệt để đặt hàng nhà cung cấp.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isAccountant && <Button variant="primary" leftIcon={<PlusOutlined />} onClick={() => navigate('/replenishments/create')}>Tạo yêu cầu</Button>}
           <Button
             variant="outline"
             leftIcon={<DownloadOutlined />}
-            onClick={() => message.success('Đã xuất báo cáo danh sách yêu cầu bổ sung ra Excel!')}
+            onClick={() => downloadCsv([
+              ['Mã yêu cầu', 'Ngày tạo', 'Người tạo', 'Kho', 'Số dòng', 'Trạng thái'],
+              ...filtered.map((order) => [order.code, order.createdAt, order.createdBy, order.warehouseName, order.items.length, replenishmentStatusLabels[order.status]]),
+            ], 'yeu-cau-bo-sung.csv')}
           >
             Xuất Excel
           </Button>
-          {activeTab === 'pending' && selectedRowKeys.length > 0 && (
+          {isOwner && activeTab === 'pending' && selectedRowKeys.length > 0 && (
             <Button
               variant="primary"
               leftIcon={<CheckCircleOutlined />}
@@ -634,6 +637,7 @@ export const ReplenishmentsListPage: React.FC = () => {
         </div>
       </div>
 
+      {loadError && <Alert type="error" message={loadError} showIcon />}
       {/* KPI METRIC STRIP (5 Interactive Cards) */}
       <ReplenishmentMetricCards
         stats={stats}
@@ -752,7 +756,9 @@ export const ReplenishmentsListPage: React.FC = () => {
               { key: 'pending', label: `Chờ duyệt (${stats.pendingCount})` },
               { key: 'urgent', label: `Cấp bách / Đứt hàng (${stats.urgentCount})` },
               { key: 'overdue', label: `Quá hạn 48h (${stats.overdueCount})` },
-              { key: 'approved', label: `Đã phê duyệt (${stats.approvedCount})` },
+              { key: 'approved', label: `${isAccountant ? 'Đã duyệt, chưa tạo PO' : 'Đã duyệt'} (${stats.approvedCount})` },
+              { key: 'draft', label: 'Nháp' },
+              { key: 'po_created', label: 'Đã tạo PO' },
               { key: 'rejected', label: `Đã từ chối (${stats.rejectedCount})` },
               { key: 'all', label: `Tất cả (${stats.totalCount})` },
             ]}
@@ -765,13 +771,15 @@ export const ReplenishmentsListPage: React.FC = () => {
           dataSource={filtered}
           rowKey="id"
           rowSelection={
-            activeTab === 'pending'
+            isOwner && activeTab === 'pending'
               ? {
                   selectedRowKeys,
                   onChange: (keys) => setSelectedRowKeys(keys),
                 }
               : undefined
           }
+          loading={loading}
+          locale={{ emptyText: <EmptyState description="Không có yêu cầu bổ sung. Thử điều chỉnh bộ lọc hoặc tạo yêu cầu mới." /> }}
           pagination={{
             pageSize: 10,
             showTotal: (t) => `Tổng cộng ${t} phiếu bổ sung`,
@@ -801,9 +809,11 @@ export const ReplenishmentsListPage: React.FC = () => {
         overdueCount={stats.overdueCount}
       />
 
+      {loading && <Loader />}
       {/* REPLENISHMENT QUICK REVIEW & APPROVAL DRAWER (660px) */}
+      {isOwner && <>
       <ReplenishmentReviewDrawer
-        open={reviewDrawerOpen}
+        open={isOwner && reviewDrawerOpen}
         onClose={() => setReviewDrawerOpen(false)}
         selectedOrder={selectedOrder}
         drawerApprovedQtys={drawerApprovedQtys}
@@ -819,7 +829,7 @@ export const ReplenishmentsListPage: React.FC = () => {
 
       {/* REJECT MODAL */}
       <ReplenishmentRejectModal
-        open={rejectModalOpen}
+        open={isOwner && rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
         order={rejectOrder}
         rejectionReason={rejectionReason}
@@ -829,11 +839,12 @@ export const ReplenishmentsListPage: React.FC = () => {
 
       {/* BATCH APPROVAL CONFIRMATION MODAL */}
       <ReplenishmentBatchModal
-        open={batchModalOpen}
+        open={isOwner && batchModalOpen}
         onClose={() => setBatchModalOpen(false)}
         selectedCount={selectedRowKeys.length}
         onConfirm={handleBatchApprove}
       />
+      </>}
     </div>
   );
 };

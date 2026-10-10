@@ -16,6 +16,7 @@ import type { ColumnsType } from '@shared/ui/Table';
 import type { SupplierReturnOrder, DefectType } from '@features/owner/ownerTypes';
 
 interface UseSupplierReturnsColumnsOptions {
+  canApprove: boolean;
   onOpenDrawer: (order: SupplierReturnOrder) => void;
   onOpenQuickApprove: (order: SupplierReturnOrder) => void;
   onViewEvidence: (order: SupplierReturnOrder, defaultIdx?: number) => void;
@@ -24,6 +25,7 @@ interface UseSupplierReturnsColumnsOptions {
 }
 
 export const useSupplierReturnsColumns = ({
+  canApprove,
   onOpenDrawer,
   onOpenQuickApprove,
   onViewEvidence,
@@ -275,9 +277,9 @@ export const useSupplierReturnsColumns = ({
                 leftIcon={<EyeOutlined />}
                 className="text-xs"
               >
-                {isPending ? 'Thẩm định' : 'Chi tiết'}
+                {canApprove && isPending ? 'Thẩm định' : 'Chi tiết'}
               </Button>
-              {isPending && (
+              {canApprove && isPending && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -292,6 +294,6 @@ export const useSupplierReturnsColumns = ({
         },
       },
     ],
-    [formatVND, onOpenDrawer, onOpenQuickApprove, onViewEvidence, renderDefectTag],
+    [canApprove, formatVND, onOpenDrawer, onOpenQuickApprove, onViewEvidence, renderDefectTag],
   );
 };

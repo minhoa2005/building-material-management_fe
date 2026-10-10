@@ -45,7 +45,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
         width={660}
         title={
           selectedOrder ? (
-            <div className="flex items-center justify-between gap-3 w-full pr-6">
+            <div className="flex items-center justify-between gap-4 w-full pr-6">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-base font-black text-brand">
@@ -165,7 +165,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
             )}
 
             {/* Warehouse & Order Overview Strip */}
-            <div className="rounded-xl border border-border-divider p-3.5 bg-bg-neutral/40 grid grid-cols-3 gap-3">
+            <div className="rounded-xl border border-border-divider p-3.5 bg-bg-neutral/40 grid grid-cols-3 gap-4">
               <div>
                 <span className="text-[10px] uppercase font-semibold text-text-muted block">Nhà máy cung ứng:</span>
                 <span className="font-bold text-brand text-xs block mt-0.5">
@@ -180,7 +180,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-semibold text-text-muted block">Dự toán kinh phí:</span>
-                <span className="font-bold text-status-success text-xs font-mono block mt-0.5">
+                <span className="font-bold text-brand text-xs font-mono block mt-0.5">
                   {formatVND(drawerEstimatedCost)}
                 </span>
               </div>
@@ -290,7 +290,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
                               />
                             </div>
                           ) : (
-                            <span className="font-mono font-bold text-status-success text-sm">
+                            <span className="font-mono font-bold text-brand text-sm">
                               {approvedQty} hộp
                             </span>
                           )}

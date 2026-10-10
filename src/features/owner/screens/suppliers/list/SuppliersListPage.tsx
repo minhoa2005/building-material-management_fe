@@ -7,6 +7,7 @@ import {
   HistoryOutlined,
   MailOutlined,
   PhoneOutlined,
+  PlusOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
   StopOutlined,
@@ -28,11 +29,15 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
+import { purchaseOrderStore } from '@features/owner/purchaseOrderStore';
 import type { SupplierPartner } from '@features/owner/ownerTypes';
 
 export const SuppliersListPage: React.FC = () => {
+  const isAccountant = useCurrentRole() === 'accountant';
   const [suppliers, setSuppliers] = useState<SupplierPartner[]>(() => ownerStore.getSuppliers());
+  const purchaseOrders = useMemo(() => purchaseOrderStore.getOrders(), []);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -159,7 +164,7 @@ export const SuppliersListPage: React.FC = () => {
       render: (v) => <span className="font-mono font-bold text-brand">{v}</span>,
     },
     {
-      title: 'Tên Nhà Máy & Danh Mục',
+      title: 'Nhà Cung Cấp & Nhóm Hàng',
       dataIndex: 'name',
       key: 'name',
       render: (name, record) => (
@@ -190,6 +195,25 @@ export const SuppliersListPage: React.FC = () => {
             <MailOutlined className="text-text-muted text-[11px]" /> {r.email}
           </p>
         </div>
+      ),
+    },
+    {
+      title: 'Số PO Đang Mở',
+      key: 'openPurchaseOrders',
+      width: 135,
+      render: (_, supplier) => (
+        <Button
+          variant="link"
+          size="sm"
+          to={`/purchase-orders?supplier=${encodeURIComponent(supplier.id)}`}
+          aria-label={`Đơn mua hàng đang mở của ${supplier.name}`}
+        >
+          <Tag className="rounded-full border-border-brand bg-brand-light text-brand">
+            {purchaseOrders.filter((order) =>
+              order.supplierId === supplier.id && order.status !== 'completed' && order.status !== 'cancelled',
+            ).length}
+          </Tag>
+        </Button>
       ),
     },
     {
@@ -230,14 +254,14 @@ export const SuppliersListPage: React.FC = () => {
           );
         }
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-status-success/10 border border-status-success/30 text-status-success">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand/10 border border-brand/30 text-brand">
             <CheckCircleOutlined className="text-[10px]" /> Đang hợp tác
           </span>
         );
       },
     },
     {
-      title: 'Thao Tác (Store Owner)',
+      title: 'Thao Tác',
       key: 'actions',
       width: 200,
       render: (_, record) => (
@@ -262,7 +286,7 @@ export const SuppliersListPage: React.FC = () => {
         </div>
       ),
     },
-  ], [handleOpenToggle]);
+  ], [handleOpenToggle, purchaseOrders]);
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
@@ -273,15 +297,20 @@ export const SuppliersListPage: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
               <SafetyCertificateOutlined /> Đối Tác Sản Xuất Gạch Ốp Lát
             </span>
-            <span className="text-xs text-text-muted">Thẩm quyền phê duyệt &amp; ký kết hợp đồng đại lý</span>
+            <span className="text-xs text-text-muted">Thông tin đối tác &amp; đơn mua hàng</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Danh Sách Nhà Cung Cấp &amp; Đối Tác Sản Xuất
           </h1>
           <p className="text-xs text-text-secondary">
-            Store Owner quản lý danh mục nhà máy cung ứng, kiểm soát chất lượng KCS 90 ngày và quyết định tạm dừng/kích hoạt hợp tác tạo PO.
+            Quản lý thông tin nhà cung cấp, theo dõi đơn mua hàng đang mở và tình trạng hợp tác.
           </p>
         </div>
+        {isAccountant && (
+          <Button variant="primary" leftIcon={<PlusOutlined />} to="/suppliers/create">
+            Tạo nhà cung cấp
+          </Button>
+        )}
       </div>
 
       {/* KPI METRIC STRIP (5 Standard Interactive Cards) */}
@@ -311,17 +340,17 @@ export const SuppliersListPage: React.FC = () => {
           onClick={() => setActiveTab('active')}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
             activeTab === 'active'
-              ? 'border-status-success bg-status-success/5 ring-2 ring-status-success/20'
-              : 'border-border-divider bg-white hover:border-status-success/40'
+              ? 'border-brand bg-brand/5 ring-2 ring-brand/20'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-success uppercase flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-brand uppercase flex items-center gap-1">
               <CheckCircleOutlined /> Đang hợp tác
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">{stats.activeCount}</span>
+            <span className="text-2xl font-black text-brand">{stats.activeCount}</span>
             <span className="text-xs text-text-muted">đối tác PO</span>
           </div>
           <span className="text-[11px] text-text-secondary block mt-0.5 truncate">Được phép phát hành đơn mua</span>
@@ -493,7 +522,7 @@ export const SuppliersListPage: React.FC = () => {
             pageSize: 10,
             showTotal: (t) => `Tổng cộng ${t} nhà cung cấp`,
           }}
-          scroll={{ x: 1050 }}
+          scroll={{ x: 1180 }}
         />
       </Card>
 
@@ -580,7 +609,7 @@ export const SuppliersListPage: React.FC = () => {
             <div
               className={`p-3 rounded-xl border flex items-center justify-between ${
                 detailSupplier.status === 'active'
-                  ? 'bg-status-success/5 border-status-success/30 text-status-success'
+                  ? 'bg-brand/5 border-brand/30 text-brand'
                   : 'bg-status-error/5 border-status-error/30 text-status-error'
               }`}
             >

@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   CheckCircleOutlined,
   DownloadOutlined,
+  PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
   WarningOutlined,
@@ -16,6 +18,7 @@ import {
   Tag,
   message,
 } from '@shared/ui';
+import { useCurrentRole } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type {
   SupplierReturnOrder,
@@ -34,6 +37,10 @@ import {
 } from './components';
 
 export const SupplierReturnsPage: React.FC = () => {
+  const role = useCurrentRole();
+  const canApprove = role === 'owner';
+  const isAccountant = role === 'accountant';
+  const navigate = useNavigate();
   // Load supplier returns from store
   const [returns, setReturns] = useState<SupplierReturnOrder[]>(() =>
     ownerStore.getSupplierReturns(),
@@ -283,9 +290,13 @@ export const SupplierReturnsPage: React.FC = () => {
 
   // Handle open Review Drawer
   const handleOpenDrawer = useCallback((order: SupplierReturnOrder) => {
+    if (!canApprove) {
+      navigate(`/supplier-returns/${order.id}`);
+      return;
+    }
     setDrawerReturn(order);
     setDrawerOpen(true);
-  }, []);
+  }, [canApprove, navigate]);
 
   // Confirm Approval from Drawer
   const handleConfirmDrawerApproval = useCallback(
@@ -296,6 +307,7 @@ export const SupplierReturnsPage: React.FC = () => {
       applyPenalty: boolean,
       drawerApprovedQtys: Record<string, number>,
     ) => {
+      if (!canApprove) return;
       const order = returns.find((r) => r.id === orderId);
       ownerStore.approveSupplierReturn(
         orderId,
@@ -315,19 +327,20 @@ export const SupplierReturnsPage: React.FC = () => {
         );
       }
     },
-    [returns, formatVND],
+    [canApprove, returns, formatVND],
   );
 
   // Quick Approve
   const handleOpenQuickApprove = useCallback((item: SupplierReturnOrder) => {
+    if (!canApprove) return;
     setQuickApproveItem(item);
     setQuickCompensation('debt_deduction');
     setQuickNotes('');
     setQuickApproveModalOpen(true);
-  }, []);
+  }, [canApprove]);
 
   const handleConfirmQuickApprove = useCallback(() => {
-    if (!quickApproveItem) return;
+    if (!canApprove || !quickApproveItem) return;
     ownerStore.approveSupplierReturn(
       quickApproveItem.id,
       quickCompensation,
@@ -338,17 +351,18 @@ export const SupplierReturnsPage: React.FC = () => {
     setReturns(updated);
     setQuickApproveModalOpen(false);
     message.success(`Đã duyệt thành công phiếu ${quickApproveItem.code}!`);
-  }, [quickApproveItem, quickCompensation, quickNotes]);
+  }, [canApprove, quickApproveItem, quickCompensation, quickNotes]);
 
   // Reject
   const handleOpenReject = useCallback((item: SupplierReturnOrder) => {
+    if (!canApprove) return;
     setRejectItem(item);
     setRejectReason('');
     setRejectModalOpen(true);
-  }, []);
+  }, [canApprove]);
 
   const handleConfirmReject = useCallback(() => {
-    if (!rejectItem) return;
+    if (!canApprove || !rejectItem) return;
     if (!rejectReason.trim()) {
       message.error('Bắt buộc phải nhập lý do từ chối yêu cầu trả hàng NCC!');
       return;
@@ -361,10 +375,11 @@ export const SupplierReturnsPage: React.FC = () => {
       setDrawerOpen(false);
     }
     message.warning(`Đã từ chối phiếu trả hàng ${rejectItem.code}`);
-  }, [rejectItem, rejectReason, drawerOpen, drawerReturn]);
+  }, [canApprove, rejectItem, rejectReason, drawerOpen, drawerReturn]);
 
   // Batch Approve
   const handleOpenBatchApprove = useCallback(() => {
+    if (!canApprove) return;
     if (selectedPendingItems.length === 0) {
       message.warning('Vui lòng chọn ít nhất 1 phiếu chờ duyệt!');
       return;
@@ -372,9 +387,10 @@ export const SupplierReturnsPage: React.FC = () => {
     setBatchCompensation('debt_deduction');
     setBatchNotes('');
     setBatchModalOpen(true);
-  }, [selectedPendingItems]);
+  }, [canApprove, selectedPendingItems]);
 
   const handleConfirmBatchApprove = useCallback(() => {
+    if (!canApprove || selectedPendingItems.length === 0) return;
     const ids = selectedPendingItems.map((r) => r.id);
     ownerStore.batchApproveSupplierReturns(
       ids,
@@ -386,16 +402,17 @@ export const SupplierReturnsPage: React.FC = () => {
     setSelectedRowKeys([]);
     setBatchModalOpen(false);
     message.success(`Đã phê duyệt thành công ${ids.length} phiếu trả hàng NCC!`);
-  }, [selectedPendingItems, batchCompensation, batchNotes]);
+  }, [canApprove, selectedPendingItems, batchCompensation, batchNotes]);
 
   // Reset Mock Data
   const handleResetMockData = useCallback(() => {
+    if (!canApprove) return;
     const fresh = ownerStore.resetSupplierReturns();
     setReturns(fresh);
     setActiveTab('pending');
     setSelectedRowKeys([]);
     message.success('Đã khôi phục dữ liệu mẫu phiếu trả hàng NCC (bao gồm 3 phiếu chờ duyệt)!');
-  }, []);
+  }, [canApprove]);
 
   // Open Evidence Preview Modal
   const handleViewEvidence = useCallback(
@@ -473,6 +490,7 @@ export const SupplierReturnsPage: React.FC = () => {
 
   // Table Columns Hook
   const columns = useSupplierReturnsColumns({
+    canApprove,
     onOpenDrawer: handleOpenDrawer,
     onOpenQuickApprove: handleOpenQuickApprove,
     onViewEvidence: handleViewEvidence,
@@ -490,19 +508,26 @@ export const SupplierReturnsPage: React.FC = () => {
               <SafetyCertificateOutlined /> Nghiệp Vụ Quản Lý Kho & Mua Hàng
             </span>
             <span className="text-xs font-semibold text-text-muted">
-              Độc quyền phê duyệt: Store Owner / Giám Đốc
+              {canApprove ? 'Phê duyệt: Chủ cửa hàng' : 'Theo dõi yêu cầu trả hàng nhà cung cấp'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-text-main">
-            Yêu Cầu & Duyệt Trả Hàng Nhà Cung Cấp
+            Yêu Cầu Trả Hàng Nhà Cung Cấp
           </h1>
           <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            Thẩm định khuyết tật gạch theo tiêu chuẩn KCS, phê duyệt phương thức bù trừ (cấn trừ công nợ, đổi bù lô mới cùng Tone/Cỡ, hoàn tiền) và chế tài phạt NCC vi phạm chất lượng.
+            {canApprove
+              ? 'Thẩm định chất lượng hàng trả, phê duyệt phương thức bồi hoàn và theo dõi kết quả xử lý.'
+              : 'Tạo yêu cầu trả hàng, theo dõi kết quả phê duyệt và thông tin hàng trả về nhà cung cấp.'}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap sm:shrink-0 pt-1">
-          <Button
+          {isAccountant && (
+            <Button variant="primary" leftIcon={<PlusOutlined />} to="/supplier-returns/create">
+              Tạo yêu cầu trả hàng
+            </Button>
+          )}
+          {canApprove && <Button
             variant="outline"
             size="md"
             leftIcon={<ReloadOutlined />}
@@ -510,9 +535,9 @@ export const SupplierReturnsPage: React.FC = () => {
             className="text-xs font-semibold"
           >
             Dữ liệu mẫu
-          </Button>
+          </Button>}
 
-          {selectedPendingItems.length > 0 && (
+          {canApprove && selectedPendingItems.length > 0 && (
             <Button
               variant="primary"
               size="md"
@@ -546,7 +571,7 @@ export const SupplierReturnsPage: React.FC = () => {
       />
 
       {/* 3. Batch Selection Notification Bar */}
-      {selectedRowKeys.length > 0 && (
+      {canApprove && selectedRowKeys.length > 0 && (
         <div className="flex items-center justify-between bg-brand-light border border-border-brand rounded-xl px-5 py-3 shadow-xs">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-xs sm:text-sm text-brand">
@@ -723,10 +748,10 @@ export const SupplierReturnsPage: React.FC = () => {
 
         {/* Table */}
         <Table<SupplierReturnOrder>
-          rowSelection={{
+          rowSelection={canApprove ? {
             selectedRowKeys,
             onChange: (keys) => setSelectedRowKeys(keys),
-          }}
+          } : undefined}
           columns={columns}
           dataSource={filteredReturns}
           rowKey="id"
@@ -745,11 +770,11 @@ export const SupplierReturnsPage: React.FC = () => {
                     <Button variant="primary" size="sm" onClick={() => setActiveTab('all')}>
                       Xem tất cả phiếu ({returns.length})
                     </Button>
-                  ) : (
+                  ) : canApprove ? (
                     <Button variant="outline" size="sm" leftIcon={<ReloadOutlined />} onClick={handleResetMockData}>
                       Khôi phục dữ liệu mẫu
                     </Button>
-                  )
+                  ) : undefined
                 }
               />
             ),
@@ -779,6 +804,7 @@ export const SupplierReturnsPage: React.FC = () => {
 
       {/* 6. Review & Approval Drawer (680px Width) */}
       <SupplierReturnReviewDrawer
+        canApprove={canApprove}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         drawerReturn={drawerReturn}
@@ -790,7 +816,7 @@ export const SupplierReturnsPage: React.FC = () => {
       />
 
       {/* 7. Quick Approve Modal */}
-      <QuickApproveModal
+      {canApprove && <QuickApproveModal
         open={quickApproveModalOpen}
         onClose={() => setQuickApproveModalOpen(false)}
         item={quickApproveItem}
@@ -800,10 +826,10 @@ export const SupplierReturnsPage: React.FC = () => {
         setNotes={setQuickNotes}
         onConfirm={handleConfirmQuickApprove}
         formatVND={formatVND}
-      />
+      />}
 
       {/* 8. Batch Approve Modal */}
-      <BatchApproveModal
+      {canApprove && <BatchApproveModal
         open={batchModalOpen}
         onClose={() => setBatchModalOpen(false)}
         items={selectedPendingItems}
@@ -814,16 +840,16 @@ export const SupplierReturnsPage: React.FC = () => {
         setNotes={setBatchNotes}
         onConfirm={handleConfirmBatchApprove}
         formatVND={formatVND}
-      />
+      />}
 
       {/* 9. Reject Modal */}
-      <RejectModal
+      {canApprove && <RejectModal
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
         reason={rejectReason}
         setReason={setRejectReason}
         onConfirm={handleConfirmReject}
-      />
+      />}
 
       {/* 10. Evidence Photo Viewer Dialog */}
       <EvidenceViewerModal

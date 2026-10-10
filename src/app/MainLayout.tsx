@@ -1,7 +1,6 @@
 import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
-  AccountBookOutlined,
   AppstoreOutlined,
   AuditOutlined,
   BarChartOutlined,
@@ -140,8 +139,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <ShopOutlined />;
         case '/warehouse':
           return <InboxOutlined />;
-        case '/accountant':
-          return <AccountBookOutlined />;
         default:
           return <DashboardOutlined />;
       }
@@ -152,7 +149,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       owner: '/owner',
       warehouse: '/warehouse',
       sales: '/sales',
-      accountant: '/accountant',
+      accountant: '/purchase-orders',
     };
 
     const rolePrimarySection: Record<string, string> = {
@@ -185,9 +182,11 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
       return {
         key: route.meta?.sidebar?.key || route.path,
-        label: route.meta?.sidebar?.label || route.meta?.title || route.path,
+        label: currentUserRole === 'accountant' && route.path === '/replenishments' ? 'Yêu cầu bổ sung'
+          : currentUserRole === 'accountant' && route.path === '/supplier-returns' ? 'Trả hàng NCC'
+          : route.meta?.sidebar?.label || route.meta?.title || route.path,
         sectionTitle,
-        badge: route.meta?.sidebar?.badge,
+        badge: currentUserRole === 'accountant' ? undefined : route.meta?.sidebar?.badge,
         badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
         path: route.path,

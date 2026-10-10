@@ -13,6 +13,7 @@ import { Button, Checkbox, Drawer, Input, Select, Tabs } from '@shared/ui';
 import type { SupplierReturnOrder, DefectType } from '@features/owner/ownerTypes';
 
 interface SupplierReturnReviewDrawerProps {
+  canApprove: boolean;
   open: boolean;
   onClose: () => void;
   drawerReturn: SupplierReturnOrder | null;
@@ -31,6 +32,7 @@ interface SupplierReturnReviewDrawerProps {
 
 export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProps> = React.memo(
   ({
+    canApprove,
     open,
     onClose,
     drawerReturn,
@@ -66,6 +68,7 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
     if (!drawerReturn) return null;
 
     const handleConfirmApproval = () => {
+      if (!canApprove) return;
       onApprove(drawerReturn.id, compensationChoice, drawerNotes, applyPenalty, drawerApprovedQtys);
     };
 
@@ -109,7 +112,7 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
         }
         width={680}
         footer={
-          drawerReturn.status === 'pending' ? (
+          canApprove && drawerReturn.status === 'pending' ? (
             <div className="flex items-center justify-between py-1">
               <Button
                 variant="danger-outline"
@@ -281,7 +284,7 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
                       </div>
 
                       {/* Editable approved quantity if pending */}
-                      {drawerReturn.status === 'pending' && (
+                      {canApprove && drawerReturn.status === 'pending' && (
                         <div className="flex items-center justify-between p-2 rounded bg-brand-light/40 border border-brand/20">
                           <span className="font-semibold text-brand">Số lượng hộp duyệt hoàn trả:</span>
                           <div className="w-28">
@@ -450,7 +453,7 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
               </div>
 
               {/* Compensation Mode Selector */}
-              {drawerReturn.status === 'pending' && (
+              {canApprove && drawerReturn.status === 'pending' && (
                 <div className="space-y-3 p-3.5 rounded-xl border border-brand/30 bg-brand-light/20">
                   <label className="block font-bold text-brand text-sm">
                     Lựa chọn hình thức xử lý bồi thường:

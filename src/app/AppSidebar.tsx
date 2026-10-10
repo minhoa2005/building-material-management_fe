@@ -11,6 +11,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { COLORS } from '@config/colors';
 import { Avatar, Button, Dropdown, type MenuProps } from '@shared/ui';
+import { useCurrentRole } from '@shared/hooks';
 
 export interface MenuItem {
   key: string;
@@ -84,6 +85,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   onLogout,
 }) => {
   const location = useLocation();
+  const role = useCurrentRole();
   const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
 
   const toggleGroup = (key: string): void => {
@@ -254,12 +256,11 @@ export const AppSidebar: FC<AppSidebarProps> = ({
           <span className="font-semibold text-text-main">Thời gian thực</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
-          <span>Phiên quản trị</span>
-          <span className="font-mono font-bold text-brand">#ADM-9842</span>
+          <span>Phiên đăng nhập</span>
         </div>
         <div className="mt-2 flex items-center justify-between border-t border-border-divider/70 pt-1.5 text-[10.5px] text-text-secondary">
           <span>Quyền hạn:</span>
-          <span className="font-bold text-brand">Toàn quyền (Admin)</span>
+          <span className="font-bold text-brand">{{ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' }[role]}</span>
         </div>
       </div>
 

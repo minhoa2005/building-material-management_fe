@@ -63,6 +63,8 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     email: 'contact@prime.vn',
     defectRate90d: 0.8,
     status: 'active',
+    openPoCount: 3,
+    paymentTerms: 'Net 30',
   },
   {
     id: 'sup-02',
@@ -73,6 +75,8 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     email: 'sales@viglacera.com.vn',
     defectRate90d: 1.2,
     status: 'active',
+    openPoCount: 2,
+    paymentTerms: 'Net 15',
   },
   {
     id: 'sup-03',
@@ -83,6 +87,8 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     email: 'order@taicera.com',
     defectRate90d: 0.5,
     status: 'active',
+    openPoCount: 1,
+    paymentTerms: 'Net 30',
   },
   {
     id: 'sup-04',
@@ -94,6 +100,8 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     defectRate90d: 3.4,
     status: 'suspended',
     statusReason: 'Tỉ lệ mẻ cạnh khi giao hàng cao, tạm dừng nhập tháng 9',
+    openPoCount: 0,
+    paymentTerms: 'Trả ngay',
   },
 ];
 
@@ -616,6 +624,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.44 m²)',
         sqmPerBox: 1.44,
         supplierName: 'Gạch Taicera',
+        supplierId: 'sup-03',
         estUnitPrice: 185000,
         currentStockSqm: 80,
         minStockSqm: 400,
@@ -637,6 +646,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.92 m²)',
         sqmPerBox: 1.92,
         supplierName: 'Tập đoàn Prime',
+        supplierId: 'sup-01',
         estUnitPrice: 120000,
         currentStockSqm: 420,
         minStockSqm: 500,
@@ -674,6 +684,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.92 m²)',
         sqmPerBox: 1.92,
         supplierName: 'Tập đoàn Prime',
+        supplierId: 'sup-01',
         estUnitPrice: 215000,
         currentStockSqm: 120,
         minStockSqm: 600,
@@ -695,6 +706,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.00 m²)',
         sqmPerBox: 1.00,
         supplierName: 'Tập đoàn Prime',
+        supplierId: 'sup-01',
         estUnitPrice: 165000,
         currentStockSqm: 180,
         minStockSqm: 350,
@@ -732,6 +744,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.44 m²)',
         sqmPerBox: 1.44,
         supplierName: 'Tổng công ty Viglacera',
+        supplierId: 'sup-02',
         estUnitPrice: 200000,
         currentStockSqm: 210,
         minStockSqm: 500,
@@ -769,6 +782,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (0.96 m²)',
         sqmPerBox: 0.96,
         supplierName: 'Gạch Đồng Tâm',
+        supplierId: 'sup-04',
         estUnitPrice: 300000,
         currentStockSqm: 290,
         minStockSqm: 450,
@@ -796,8 +810,9 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
     estimatedTotalBudget: 165120000,
     createdBy: 'Lê Minh Tuấn (NV Kho)',
     notes: 'Đã duyệt chuyển sang kế toán lập PO ngày 02/10',
-    accountingPOCode: 'PO-PRI-2026-0082',
     approvalNotes: 'Duyệt 400 hộp để gom đủ chuyến xe tải 15 tấn từ nhà máy Prime Vĩnh Phúc.',
+    approvedBy: 'Trần Văn Minh (Chủ CH)',
+    approvedAt: '2026-10-02T09:00:00+07:00',
     expectedDeliveryDate: '08/10/2026',
     items: [
       {
@@ -808,6 +823,7 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
         unit: 'Hộp (1.92 m²)',
         sqmPerBox: 1.92,
         supplierName: 'Tập đoàn Prime',
+        supplierId: 'sup-01',
         estUnitPrice: 215000,
         currentStockSqm: 1200,
         minStockSqm: 1000,
@@ -861,6 +877,24 @@ const DEFAULT_REPLENISHMENTS: ReplenishmentOrder[] = [
     ],
   },
 ];
+
+DEFAULT_REPLENISHMENTS.push({
+  ...structuredClone(DEFAULT_REPLENISHMENTS[0]),
+  id: 'rep-draft-01',
+  code: 'YCBS-2026-0048',
+  createdAt: '2026-10-10',
+  createdBy: 'Nguyễn Thị Mai (Kế toán)',
+  daysPending: 0,
+  status: 'draft',
+  priority: 'normal',
+  notes: 'Bổ sung hai mẫu gạch đang bán cho công trình tháng 10.',
+  items: DEFAULT_REPLENISHMENTS[0].items.map((item, index) => ({
+    ...item,
+    id: `rep-draft-line-${index + 1}`,
+    requestedQty: 50,
+    approvedQty: undefined,
+  })),
+});
 
 const DEFAULT_SUPPLIER_RETURNS: SupplierReturnOrder[] = [
   {
@@ -2912,7 +2946,7 @@ function loadFromStorage<T>(key: string, defaultVal: T): T {
   } catch {
     // fallback
   }
-  return defaultVal;
+  return structuredClone(defaultVal);
 }
 
 function saveToStorage<T>(key: string, val: T): void {
@@ -2987,44 +3021,79 @@ export const ownerStore = {
   // Replenishments
   getReplenishments(): ReplenishmentOrder[] {
     const stored = loadFromStorage<ReplenishmentOrder[] | null>(STORAGE_KEYS.REPLENISHMENTS, null);
-    if (!stored || stored.length < DEFAULT_REPLENISHMENTS.length || !stored[0]?.priority) {
-      saveToStorage(STORAGE_KEYS.REPLENISHMENTS, DEFAULT_REPLENISHMENTS);
-      return DEFAULT_REPLENISHMENTS;
-    }
-    return stored;
+    return Array.isArray(stored) ? stored : structuredClone(DEFAULT_REPLENISHMENTS);
+  },
+  saveReplenishments(list: ReplenishmentOrder[]): void {
+    localStorage.setItem(STORAGE_KEYS.REPLENISHMENTS, JSON.stringify(list));
   },
   getReplenishmentById(id: string): ReplenishmentOrder | undefined {
     return this.getReplenishments().find((r) => r.id === id);
   },
+  saveReplenishmentDraft(request: ReplenishmentOrder): ReplenishmentOrder {
+    const list = this.getReplenishments();
+    const index = list.findIndex((r) => r.id === request.id);
+    if (!request.id.trim() || !request.code.trim() || request.status !== 'draft'
+      || (index >= 0 && list[index].status !== 'draft')
+      || request.purchaseOrders?.length || request.items.some((item) => item.purchaseOrderId)) {
+      throw new Error('Chỉ có thể sửa yêu cầu đang ở trạng thái Nháp.');
+    }
+    const saved = structuredClone(request);
+    if (index >= 0) list[index] = saved;
+    else list.unshift(saved);
+    this.saveReplenishments(list);
+    return saved;
+  },
+  submitReplenishment(id: string): ReplenishmentOrder {
+    const list = this.getReplenishments();
+    const request = list.find((r) => r.id === id);
+    if (!request || request.status !== 'draft') {
+      throw new Error('Chỉ có thể gửi duyệt yêu cầu đang ở trạng thái Nháp.');
+    }
+    if (!request.warehouseName.trim() || !request.createdAt.trim()
+      || !request.notes?.trim() || request.notes.trim().length > 500) {
+      throw new Error('Nhập ngày yêu cầu, kho và lý do bổ sung (tối đa 500 ký tự).');
+    }
+    const products = this.getProducts();
+    if (request.items.length === 0 || new Set(request.items.map((item) => item.productId)).size !== request.items.length
+      || new Set(request.items.map((item) => item.id)).size !== request.items.length
+      || request.items.some((item) => !item.id.trim() || !products.some((product) => product.id === item.productId)
+        || !Number.isSafeInteger(item.requestedQty) || item.requestedQty <= 0 || (item.notes?.length ?? 0) > 200)) {
+      throw new Error('Chọn ít nhất một sản phẩm không trùng, số lượng nguyên lớn hơn 0 và ghi chú dòng tối đa 200 ký tự.');
+    }
+    request.status = 'pending';
+    request.daysPending = 0;
+    this.saveReplenishments(list);
+    return request;
+  },
   approveReplenishment(id: string, notes?: string, approvedQtys?: Record<string, number>): void {
     const list = this.getReplenishments();
     const item = list.find((r) => r.id === id);
-    if (item) {
-      item.status = 'approved';
-      if (notes) {
-        item.notes = notes;
-        item.approvalNotes = notes;
-      }
-      if (!item.accountingPOCode) {
-        item.accountingPOCode = `PO-${item.supplierName?.split(' ')[0]?.toUpperCase() || 'NCC'}-2026-${Math.floor(100 + Math.random() * 900)}`;
-      }
-      if (approvedQtys) {
-        item.items = item.items.map((i) => ({
-          ...i,
-          approvedQty: approvedQtys[i.id] !== undefined ? approvedQtys[i.id] : i.requestedQty,
-        }));
-      }
-      saveToStorage(STORAGE_KEYS.REPLENISHMENTS, list);
+    if (!item || item.status !== 'pending') {
+      throw new Error('Yêu cầu không còn ở trạng thái Chờ duyệt.');
     }
+    const quantities = item.items.map((line) => approvedQtys?.[line.id] ?? line.approvedQty ?? line.requestedQty);
+    if (quantities.some((qty) => !Number.isSafeInteger(qty) || qty < 0) || !quantities.some((qty) => qty > 0)) {
+      throw new Error('Số lượng duyệt phải là số nguyên không âm, có ít nhất một dòng lớn hơn 0.');
+    }
+    item.status = 'approved';
+    item.approvedBy = 'Store Owner';
+    item.approvedAt = new Date().toISOString();
+    if (notes) item.approvalNotes = notes;
+    item.items = item.items.map((i, index) => ({
+      ...i,
+      approvedQty: quantities[index],
+    }));
+    this.saveReplenishments(list);
   },
   rejectReplenishment(id: string, reason: string): void {
     const list = this.getReplenishments();
     const item = list.find((r) => r.id === id);
-    if (item) {
-      item.status = 'rejected';
-      item.rejectionReason = reason;
-      saveToStorage(STORAGE_KEYS.REPLENISHMENTS, list);
+    if (!item || item.status !== 'pending' || !reason.trim() || reason.trim().length > 500) {
+      throw new Error('Chọn yêu cầu Chờ duyệt và nhập lý do từ chối (tối đa 500 ký tự).');
     }
+    item.status = 'rejected';
+    item.rejectionReason = reason.trim();
+    this.saveReplenishments(list);
   },
 
   // Supplier Returns

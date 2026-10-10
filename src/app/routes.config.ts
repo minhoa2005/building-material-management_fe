@@ -60,7 +60,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Sản Phẩm',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'sales'],
+      allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
       sidebar: {
         label: 'Sản Phẩm & SKU',
         key: '/products',
@@ -87,7 +87,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Sản Phẩm',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'sales'],
+      allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
     },
   },
   {
@@ -816,23 +816,6 @@ export const routesConfig: AppRouteItem[] = [
         badge: '3 kho',
         key: '/warehouse',
         order: 32,
-      },
-    },
-  },
-  {
-    path: '/accountant',
-    lazyComponent: lazy(() =>
-      import('@features/roles').then((m) => ({ default: m.AccountantPage })),
-    ),
-    meta: {
-      title: 'Kế Toán & Công Nợ',
-      requiresAuth: true,
-      allowedRoles: ['accountant'],
-      sidebar: {
-        label: 'Kế Toán & Công Nợ',
-        sectionTitle: 'PHÂN HỆ KẾ TOÁN',
-        key: '/accountant',
-        order: 33,
       },
     },
   },

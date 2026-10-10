@@ -142,7 +142,7 @@ export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.mem
               <Tag
                 className={`rounded-full text-xs font-semibold px-2.5 py-0.5 ${
                   product.status === 'active'
-                    ? 'bg-status-success/10 border-status-success/30 text-status-success'
+                    ? 'bg-bg-neutral-pill border-border-divider text-text-secondary'
                     : 'bg-status-error/10 border-status-error/30 text-status-error'
                 }`}
               >

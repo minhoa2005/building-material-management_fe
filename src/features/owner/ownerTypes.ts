@@ -1,3 +1,5 @@
+import type { PurchaseOrder } from './purchaseOrderTypes';
+
 export type TileGrade = 'A1' | 'A2' | 'A3';
 export type TileSurface = 'Bóng' | 'Mờ' | 'Nhám' | 'Khác';
 export type TileMaterial = 'Ceramic' | 'Porcelain' | 'Granite' | 'Khác';
@@ -121,6 +123,9 @@ export interface ReplenishmentItem {
   approvedQty?: number; // SL duyệt (0 đến requested)
   sqmPerBox?: number;
   supplierName?: string;
+  supplierId?: string;
+  purchaseOrderId?: string;
+  notes?: string;
   estUnitPrice?: number; // đ/m² hoặc đ/hộp
   leadTimeDays?: number; // Thời gian giao hàng từ nhà máy
   urgency?: 'critical' | 'high' | 'normal';
@@ -135,7 +140,7 @@ export interface ReplenishmentOrder {
   warehouseName: string;
   createdAt: string;
   daysPending: number;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'po_created';
   createdBy: string;
   notes?: string;
   rejectionReason?: string;
@@ -145,6 +150,9 @@ export interface ReplenishmentOrder {
   estimatedTotalBudget?: number; // Tổng dự toán kinh phí đ
   accountingPOCode?: string; // Mã PO kế toán lập sau khi duyệt
   approvalNotes?: string; // Ghi chú chỉ đạo của Store Owner khi duyệt
+  approvedBy?: string;
+  approvedAt?: string;
+  purchaseOrders?: PurchaseOrder[];
   expectedDeliveryDate?: string; // Dự kiến ngày giao
 }
 
@@ -439,4 +447,6 @@ export interface SupplierPartner {
   defectRate90d: number;
   status: 'active' | 'suspended';
   statusReason?: string;
+  openPoCount?: number;
+  paymentTerms?: string;
 }

@@ -1,6 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Tabs, message } from '@shared/ui';
+import { useCurrentRole } from '@shared/hooks';
+import { purchaseOrderStore } from '@features/owner/purchaseOrderStore';
+import { PURCHASE_ORDER_STATUS_LABELS } from '@features/owner/purchaseOrderTypes';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { TileProductDetail } from '@features/owner/ownerTypes';
 import {
@@ -20,18 +23,10 @@ export const ProductDetailPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Role detection
-  const currentUser = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('tile_erp_user');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const userRole = currentUser?.role || 'owner';
-  const canEdit = userRole === 'owner' || userRole === 'admin';
-  const canViewCost = userRole === 'owner' || userRole === 'admin' || userRole === 'accountant';
+  const userRole = useCurrentRole();
+  const isAccountant = userRole === 'accountant';
+  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant;
+  const canViewCost = userRole === 'owner' || userRole === 'admin' || isAccountant;
 
   // Load product
   const [product, setProduct] = useState<TileProductDetail | undefined>(() => {
@@ -116,7 +111,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [product, setSearchParams]);
 
   const handleSaveEdit = useCallback(() => {
-    if (!product) return;
+    if (!canEdit || !product) return;
     if (!editForm.name?.trim()) {
       message.error('Tên sản phẩm không được để trống!');
       return;
@@ -172,10 +167,10 @@ export const ProductDetailPage: React.FC = () => {
     setIsEditing(false);
     setSearchParams({});
     message.success('Đã lưu thay đổi thông tin sản phẩm thành công!');
-  }, [editForm, product, setSearchParams]);
+  }, [canEdit, editForm, product, setSearchParams]);
 
   const handleToggleBusiness = useCallback(() => {
-    if (!product) return;
+    if (!canEdit || !product) return;
     const updated = ownerStore.toggleProductStatus(product.id);
     if (updated) {
       setProduct({ ...updated });
@@ -184,38 +179,25 @@ export const ProductDetailPage: React.FC = () => {
         `Đã chuyển trạng thái sang ${updated.status === 'active' ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}`,
       );
     }
-  }, [product]);
+  }, [canEdit, product]);
 
   const formatVND = useCallback((num: number) => {
     return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
   }, []);
 
-  // Mock purchase history
-  const purchaseHistory = useMemo(
-    () => [
-      {
-        key: 'po-1',
-        date: '15/08/2026',
-        poCode: 'PO-PRI-2026-0812',
-        supplier: product?.defaultSupplier || '',
-        qty: '1.000 hộp (1.440 m²)',
-        unitPrice: 175000,
-        receiptCode: 'PNK-2026-0815',
-        creator: 'Nguyễn Kế Toán',
-      },
-      {
-        key: 'po-2',
-        date: '10/06/2026',
-        poCode: 'PO-PRI-2026-0604',
-        supplier: product?.defaultSupplier || '',
-        qty: '800 hộp (1.152 m²)',
-        unitPrice: 172000,
-        receiptCode: 'PNK-2026-0610',
-        creator: 'Nguyễn Kế Toán',
-      },
-    ],
-    [product?.defaultSupplier],
-  );
+  const purchaseHistory = useMemo(() => purchaseOrderStore.getOrders().flatMap((order) =>
+    order.items.filter((item) => item.productId === product?.id).map((item) => ({
+      key: `${order.id}-${item.id}`,
+      poId: order.id,
+      date: order.orderedAt,
+      poCode: order.code,
+      supplier: order.supplierName,
+      qty: `${item.qtyBoxes} hộp (${(item.qtyBoxes * item.sqmPerBox).toLocaleString('vi-VN')} m²)`,
+      unitPrice: item.unitPrice,
+      receivedQty: `${item.receivedBoxes} hộp (${(item.receivedBoxes * item.sqmPerBox).toLocaleString('vi-VN')} m²)`,
+      status: PURCHASE_ORDER_STATUS_LABELS[order.status],
+    })),
+  ), [product?.id]);
 
   // Mock stock movements
   const stockMovements = useMemo(
@@ -260,6 +242,54 @@ export const ProductDetailPage: React.FC = () => {
   const tabItems = useMemo(
     () => {
       if (!product) return [];
+
+      if (isAccountant) {
+        return [
+          {
+            key: 'info',
+            label: 'Thông Tin Chung',
+            children: (
+              <div className="space-y-6">
+              <ProductInfoTab
+                product={product}
+                isEditing={false}
+                canEdit={false}
+                canViewCost={true}
+                editForm={editForm}
+                setEditForm={setEditForm}
+                onStartEdit={handleStartEdit}
+                onCancelEdit={handleCancelEdit}
+                onSaveEdit={handleSaveEdit}
+                formatVND={formatVND}
+              />
+              <ProductPackagingTab product={product} canConfigure={false} onConfigurePackaging={() => navigate(`/products/${product.id}/packaging`)} />
+              </div>
+            ),
+          },
+          {
+            key: 'purchase',
+            label: 'Lịch Sử Mua Hàng',
+            children: (
+              <ProductPurchaseHistoryTab
+                purchaseHistory={purchaseHistory}
+                formatVND={formatVND}
+              />
+            ),
+          },
+          {
+            key: 'inventory',
+            label: 'Tồn Kho (Chỉ Đọc)',
+            children: (
+              <ProductLotsTab
+                lots={allLots}
+                warehouseFilter={inventoryWarehouseFilter}
+                onWarehouseFilterChange={setInventoryWarehouseFilter}
+              />
+            ),
+          },
+        ];
+      }
+
       return [
         {
           key: 'info',
@@ -285,6 +315,7 @@ export const ProductDetailPage: React.FC = () => {
           children: (
             <ProductPackagingTab
               product={product}
+              canConfigure={canEdit}
               onConfigurePackaging={() => navigate(`/products/${product.id}/packaging`)}
             />
           ),
@@ -329,6 +360,7 @@ export const ProductDetailPage: React.FC = () => {
     },
     [
       product,
+      isAccountant,
       isEditing,
       canEdit,
       canViewCost,
@@ -362,7 +394,7 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full min-w-0 max-w-[1200px] mx-auto space-y-6 p-6">
         {/* Header & Hero */}
         <ProductDetailHeader
           product={product}
@@ -382,13 +414,14 @@ export const ProductDetailPage: React.FC = () => {
         {/* Main 12-Column Responsive Layout */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT COLUMN (8 SPANS) — TABS CONTENT */}
-          <div className="lg:col-span-8 space-y-5">
+          <div className="lg:col-span-8 min-w-0 space-y-6">
             <Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k)} items={tabItems} />
           </div>
 
           {/* RIGHT COLUMN (4 SPANS) — SIDEBAR */}
           <ProductDetailSidebar
             product={product}
+            canEdit={canEdit}
             isLowStock={isLowStock}
             boxPkg={boxPkg}
             piecesPerSqm={piecesPerSqm}
@@ -400,7 +433,7 @@ export const ProductDetailPage: React.FC = () => {
 
         {/* Confirmation Dialog for Business Status Toggle */}
         <ProductToggleConfirmModal
-          open={toggleModalOpen}
+          open={canEdit && toggleModalOpen}
           product={product}
           hasInventory={hasInventory}
           onClose={() => setToggleModalOpen(false)}

@@ -1,15 +1,15 @@
+import { useNavigate } from 'react-router-dom';
 import { CheckSquareOutlined } from '@ant-design/icons';
-import type { FC } from 'react';
+import { useCurrentRole } from '@shared/hooks';
+import { Card, PageHeader, Result, message } from '@shared/ui';
+import { ReplenishmentDraftEditor } from '../components/ReplenishmentDraftEditor';
 
-import { ScreenSkeleton } from '@features/owner/components/ScreenSkeleton';
-
-// Skeleton only — implement with .agents/workflows/screen-accountant-replenishment-create.md
-export const ReplenishmentCreatePage: FC = () => (
-  <ScreenSkeleton
-    screenId='M-K08'
-    title='Tạo Yêu Cầu Bổ Sung Hàng'
-    icon={<CheckSquareOutlined />}
-    breadcrumbItems={[{ title: 'Bổ Sung Hàng', path: '/replenishments' }, 'Tạo Yêu Cầu Bổ Sung Hàng']}
-    workflow='screen-accountant-replenishment-create'
-  />
-);
+export function ReplenishmentCreatePage() {
+  const role = useCurrentRole();
+  const navigate = useNavigate();
+  if (role !== 'accountant') return <Result status="403" title="Bạn không có quyền tạo yêu cầu bổ sung." />;
+  return <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-6">
+    <PageHeader title="Tạo yêu cầu bổ sung hàng" icon={<CheckSquareOutlined />} breadcrumbItems={[{ title: 'Bổ sung hàng', path: '/replenishments' }, 'Tạo yêu cầu']} />
+    <Card><ReplenishmentDraftEditor onCancel={() => navigate('/replenishments')} onSaved={(order) => { message.success(order.status === 'pending' ? 'Đã gửi yêu cầu cho chủ cửa hàng duyệt.' : 'Đã lưu nháp yêu cầu.'); navigate(`/replenishments/${order.id}`); }} /></Card>
+  </div>;
+}

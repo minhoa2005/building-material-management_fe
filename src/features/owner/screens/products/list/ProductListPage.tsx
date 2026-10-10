@@ -21,6 +21,9 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole } from '@shared/hooks';
+import { downloadCsv } from '@shared/lib/download';
+import { purchaseOrderStore } from '@features/owner/purchaseOrderStore';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { TileProductDetail } from '@features/owner/ownerTypes';
 import {
@@ -35,6 +38,19 @@ import {
 export const ProductListPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const currentRole = useCurrentRole();
+  const isAccountant = currentRole === 'accountant';
+  const canManage = currentRole === 'owner';
+  const latestPurchases = useMemo(() => {
+    const latest: Record<string, { unitPrice: number; supplierName: string }> = {};
+    const orders = purchaseOrderStore.getOrders()
+      .filter((order) => order.status !== 'draft' && order.status !== 'cancelled')
+      .sort((a, b) => b.orderedAt.localeCompare(a.orderedAt));
+    orders.forEach((order) => order.items.forEach((item) => {
+      latest[item.productId] ??= { unitPrice: item.unitPrice, supplierName: order.supplierName };
+    }));
+    return latest;
+  }, []);
 
   // Load products state
   const [products, setProducts] = useState<TileProductDetail[]>(() => ownerStore.getProducts());
@@ -148,6 +164,7 @@ export const ProductListPage: React.FC = () => {
   }, [products]);
 
   const executeToggle = useCallback((productId: string) => {
+    if (!canManage) return;
     const updated = ownerStore.toggleProductStatus(productId);
     if (updated) {
       setProducts(ownerStore.getProducts());
@@ -156,21 +173,28 @@ export const ProductListPage: React.FC = () => {
       );
     }
     setConfirmToggleModal({ open: false, product: null });
-  }, []);
+  }, [canManage]);
 
   const handleToggleBusiness = useCallback((product: TileProductDetail) => {
+    if (!canManage) return;
     if (product.status === 'active' && product.currentStockSqm > 0) {
       setConfirmToggleModal({ open: true, product });
     } else {
       executeToggle(product.id);
     }
-  }, [executeToggle]);
+  }, [canManage, executeToggle]);
 
   const handleExportExcel = useCallback(() => {
-    message.success(
-      `Đã xuất file Excel cho ${filteredProducts.length} sản phẩm theo bộ lọc hiện tại!`,
-    );
-  }, [filteredProducts.length]);
+    downloadCsv([
+      ['Mã SP', 'Tên mẫu', 'Nhóm hàng', 'Kích thước', 'Phân loại', 'Quy cách', 'Giá mua gần nhất (đ/m²)', 'NCC gần nhất', 'Trạng thái'],
+      ...filteredProducts.map((product) => {
+        const box = product.packaging.find((pkg) => pkg.name === 'Hộp');
+        return [product.sku, product.name, product.category, `${product.dimensions.length} × ${product.dimensions.width} mm`, product.grade,
+          box ? `Hộp ${box.factor} viên · ${box.sqm} m²` : 'Chưa có quy cách', latestPurchases[product.id]?.unitPrice ?? '',
+          latestPurchases[product.id]?.supplierName ?? '', product.status === 'active' ? 'Đang kinh doanh' : 'Ngừng'];
+      }),
+    ], 'san-pham.csv');
+  }, [filteredProducts, latestPurchases]);
 
   const clearAllFilters = useCallback(() => {
     setSearchQuery('');
@@ -261,9 +285,49 @@ export const ProductListPage: React.FC = () => {
     }
   }, [products]);
 
-  // Columns definition according to M-O02
+  // Columns definition according to M-O02 and M-K02
   const columns: ColumnsType<TileProductDetail> = useMemo(
-    () => [
+    () => {
+      if (isAccountant) {
+        return [
+          {
+            title: 'Mã · Tên sản phẩm', key: 'product', width: 270,
+            sorter: (a, b) => a.sku.localeCompare(b.sku),
+            render: (_, record) => (
+              <Button variant="link" onClick={() => navigate(`/products/${record.id}`)} className="!h-auto !p-0 text-left whitespace-normal">
+                <span><strong className="block font-mono">{record.sku}</strong>{record.name}</span>
+              </Button>
+            ),
+          },
+          { title: 'Nhóm hàng', dataIndex: 'category', key: 'category', width: 130 },
+          {
+            title: 'Kích thước · Phân loại', key: 'dimensions', width: 160,
+            render: (_, record) => <span>{record.dimensions.length} × {record.dimensions.width} mm<br />{record.grade}</span>,
+          },
+          {
+            title: 'Quy cách', key: 'packaging', width: 170,
+            render: (_, record) => {
+              const box = record.packaging.find((pkg) => pkg.name === 'Hộp');
+              return box ? `Hộp ${box.factor} viên · ${box.sqm} m²` : 'Chưa có quy cách';
+            },
+          },
+          {
+            title: 'Giá mua gần nhất (đ/m²)', key: 'purchasePrice', width: 170, align: 'right',
+            sorter: (a, b) => (latestPurchases[a.id]?.unitPrice ?? 0) - (latestPurchases[b.id]?.unitPrice ?? 0),
+            render: (_, record) => latestPurchases[record.id] ? formatVND(latestPurchases[record.id].unitPrice) : '—',
+          },
+          {
+            title: 'NCC gần nhất', key: 'supplier', width: 190,
+            render: (_, record) => latestPurchases[record.id]?.supplierName ?? '—',
+          },
+          {
+            title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
+            render: (status: string) => <Tag color={status === 'active' ? undefined : 'default'}>{status === 'active' ? 'Đang kinh doanh' : 'Ngừng'}</Tag>,
+          },
+        ];
+      }
+
+      return [
       {
         title: 'Mã SP',
         dataIndex: 'sku',
@@ -452,11 +516,11 @@ export const ProductListPage: React.FC = () => {
         width: 130,
         render: (status: 'active' | 'inactive', record) => (
           <div className="flex items-center gap-2">
-            <Switch
+            {canManage && <Switch
               checked={status === 'active'}
               onChange={() => handleToggleBusiness(record)}
               size="small"
-            />
+            />}
             <span
               className={
                 status === 'active'
@@ -485,7 +549,7 @@ export const ProductListPage: React.FC = () => {
             >
               Xem
             </Button>
-            <Button
+            {canManage && <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(`/products/${record.id}?mode=edit`)}
@@ -494,8 +558,8 @@ export const ProductListPage: React.FC = () => {
               className="!px-2 text-xs"
             >
               Sửa
-            </Button>
-            <Button
+            </Button>}
+            {canManage && <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(`/products/${record.id}/packaging`)}
@@ -504,16 +568,17 @@ export const ProductListPage: React.FC = () => {
               className="!px-2 text-xs"
             >
               Quy cách
-            </Button>
+            </Button>}
           </div>
         ),
       },
-    ],
-    [navigate, formatVND, handleToggleBusiness],
+      ];
+    },
+    [isAccountant, canManage, latestPurchases, navigate, formatVND, handleToggleBusiness],
   );
 
   return (
-    <div className="space-y-5 p-6">
+    <div className="space-y-6 p-6 max-w-[1200px] mx-auto w-full min-w-0">
         {/* Header */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
@@ -532,20 +597,24 @@ export const ProductListPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              leftIcon={<BarcodeOutlined />}
-              onClick={() => setBarcodeModalOpen(true)}
-            >
-              Quét Barcode
-            </Button>
-            <Button
-              variant="outline"
-              leftIcon={<UploadOutlined />}
-              onClick={() => setImportModalOpen(true)}
-            >
-              Nhập Excel
-            </Button>
+            {!isAccountant && (
+              <Button
+                variant="outline"
+                leftIcon={<BarcodeOutlined />}
+                onClick={() => setBarcodeModalOpen(true)}
+              >
+                Quét Barcode
+              </Button>
+            )}
+            {canManage && (
+              <Button
+                variant="outline"
+                leftIcon={<UploadOutlined />}
+                onClick={() => setImportModalOpen(true)}
+              >
+                Nhập Excel
+              </Button>
+            )}
             <Button
               variant="outline"
               leftIcon={<DownloadOutlined />}
@@ -553,13 +622,15 @@ export const ProductListPage: React.FC = () => {
             >
               Xuất Excel
             </Button>
-            <Button
-              variant="primary"
-              leftIcon={<PlusOutlined />}
-              onClick={() => navigate('/products/create')}
-            >
-              Tạo Sản Phẩm Mới
-            </Button>
+            {canManage && (
+              <Button
+                variant="primary"
+                leftIcon={<PlusOutlined />}
+                onClick={() => navigate('/products/create')}
+              >
+                Tạo Sản Phẩm Mới
+              </Button>
+            )}
           </div>
         </div>
 
@@ -719,7 +790,7 @@ export const ProductListPage: React.FC = () => {
                       <Button variant="outline" size="sm" onClick={clearAllFilters}>
                         Xoá bộ lọc
                       </Button>
-                    ) : (
+                    ) : !isAccountant ? (
                       <Button
                         variant="primary"
                         size="sm"
@@ -727,7 +798,7 @@ export const ProductListPage: React.FC = () => {
                       >
                         + Tạo sản phẩm đầu tiên
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               ),
@@ -759,7 +830,7 @@ export const ProductListPage: React.FC = () => {
 
         {/* Confirmation Modal when turning off business with remaining stock */}
         <ProductToggleStatusModal
-          open={confirmToggleModal.open}
+          open={canManage && confirmToggleModal.open}
           product={confirmToggleModal.product}
           onClose={() => setConfirmToggleModal({ open: false, product: null })}
           onConfirm={executeToggle}
@@ -767,7 +838,7 @@ export const ProductListPage: React.FC = () => {
 
         {/* Modal Import Excel with 2-Stage Verification */}
         <ProductImportModal
-          open={importModalOpen}
+          open={canManage && importModalOpen}
           onClose={() => {
             setImportModalOpen(false);
             setImportFileChosen(false);

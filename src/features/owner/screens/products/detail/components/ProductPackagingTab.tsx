@@ -6,11 +6,13 @@ import type { PackagingLevel, TileProductDetail } from '@features/owner/ownerTyp
 
 export interface ProductPackagingTabProps {
   product: TileProductDetail;
+  canConfigure: boolean;
   onConfigurePackaging: () => void;
 }
 
 export const ProductPackagingTab: React.FC<ProductPackagingTabProps> = React.memo(({
   product,
+  canConfigure,
   onConfigurePackaging,
 }) => {
   const columns: ColumnsType<PackagingLevel> = [
@@ -64,14 +66,14 @@ export const ProductPackagingTab: React.FC<ProductPackagingTabProps> = React.mem
               Kho xuất nguyên hộp, không cắt lẻ gạch trong kho
             </p>
           </div>
-          <Button
+          {canConfigure && <Button
             variant="primary"
             size="sm"
             onClick={onConfigurePackaging}
             rightIcon={<ArrowRightOutlined />}
           >
             Mở trang cấu hình chi tiết
-          </Button>
+          </Button>}
         </div>
 
         <Table
@@ -79,6 +81,7 @@ export const ProductPackagingTab: React.FC<ProductPackagingTabProps> = React.mem
           dataSource={product.packaging}
           rowKey="id"
           pagination={false}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
     </div>

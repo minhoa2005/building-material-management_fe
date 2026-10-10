@@ -5,6 +5,7 @@ import type { PackagingLevel, TileProductDetail } from '@features/owner/ownerTyp
 
 export interface ProductDetailSidebarProps {
   product: TileProductDetail;
+  canEdit: boolean;
   isLowStock: boolean;
   boxPkg?: PackagingLevel;
   piecesPerSqm: string;
@@ -15,6 +16,7 @@ export interface ProductDetailSidebarProps {
 
 export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.memo(({
   product,
+  canEdit,
   isLowStock,
   boxPkg,
   piecesPerSqm,
@@ -26,7 +28,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
   const width = product.dimensions.width;
 
   return (
-    <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6">
+    <div className="lg:col-span-4 min-w-0 space-y-6">
       {/* CARD 1: MÔ PHỎNG HÌNH HỌC & BỀ MẶT VIÊN GẠCH */}
       <Card className="border-border-divider shadow-xs">
         <span className="text-xs font-bold uppercase tracking-wider text-text-main flex items-center gap-1.5 mb-3">
@@ -100,7 +102,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
               className={`rounded-full text-[10px] font-bold px-2 py-0.2 ${
                 isLowStock
                   ? 'bg-status-error/10 border-status-error/30 text-status-error'
-                  : 'bg-status-success/10 border-status-success/30 text-status-success'
+                  : 'bg-bg-neutral-pill border-border-divider text-text-secondary'
               }`}
             >
               {isLowStock ? 'Dưới tồn tối thiểu' : 'Tồn kho an toàn'}
@@ -168,7 +170,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
                 <span className="font-mono">{boxPkg.weightKg} kg/hộp</span>
               </div>
             )}
-            <div className="pt-2 border-t border-border-divider/50">
+            {canEdit && <div className="pt-2 border-t border-border-divider/50">
               <Button
                 variant="outline"
                 size="sm"
@@ -178,14 +180,14 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
               >
                 Xem chi tiết quy cách đóng gói
               </Button>
-            </div>
+            </div>}
           </div>
         ) : (
           <div className="text-xs text-center py-2 space-y-2">
             <p className="text-status-error font-medium">
               Sản phẩm chưa được cấu hình quy cách đóng gói!
             </p>
-            <Button
+            {canEdit && <Button
               variant="primary"
               size="sm"
               onClick={onNavigatePackaging}
@@ -193,7 +195,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
               className="w-full text-xs"
             >
               Cấu hình quy cách ngay
-            </Button>
+            </Button>}
           </div>
         )}
       </Card>
@@ -221,7 +223,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
             <span
               className={
                 product.status === 'active'
-                  ? 'text-status-success font-semibold'
+                  ? 'text-text-secondary font-semibold'
                   : 'text-status-error font-semibold'
               }
             >
