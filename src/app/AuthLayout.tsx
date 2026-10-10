@@ -13,7 +13,7 @@ import { branding } from '@config/branding';
 export const AuthLayout: FC = () => (
   <main className="flex min-h-screen w-full overflow-hidden bg-bg-app">
     {/* Left: Ceramic Tile ERP Branding & Highlights */}
-    <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#4a1c0d] via-[#662812] to-[#2c1006] text-white lg:flex lg:w-1/2 xl:w-7/12">
+    <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-900 via-brand to-brand-800 text-white lg:flex lg:w-1/2 xl:w-7/12">
       {/* Decorative Ceramic Tile Grid Pattern */}
       <div
         className="pointer-events-none absolute inset-0 opacity-10"

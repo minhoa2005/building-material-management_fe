@@ -243,7 +243,7 @@ export function DataTable<T extends object>({
     <Card
       variant="borderless"
       className={clsx(
-        'flex w-full flex-col overflow-hidden rounded-lg border-none bg-card-bg shadow-[0_1px_3px_rgba(0,0,0,0.04)]',
+        'flex w-full flex-col overflow-hidden rounded-lg border-none bg-card-bg shadow-xs',
         className,
       )}
       styles={CARD_BODY_STYLES}
