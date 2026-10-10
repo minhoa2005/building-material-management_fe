@@ -187,6 +187,7 @@ export interface SupplierReturnItem {
   stockQty: number;
   requestedQty: number; // Hộp hoặc m²
   approvedQty?: number;
+  shippedQty?: number;
   unit: string;
   unitPrice: number;
   totalItemValue?: number;
@@ -227,7 +228,15 @@ export interface SupplierReturnOrder {
   exchangeRequirement?: string; // Yêu cầu đổi bù
   notes?: string;
   approvalNotes?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   rejectionReason?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
+  shippedBy?: string;
+  shippedAt?: string;
+  shipmentDocCode?: string;
+  shipmentNotes?: string;
   evidencePhotos?: SupplierReturnEvidence[];
   items: SupplierReturnItem[];
 }

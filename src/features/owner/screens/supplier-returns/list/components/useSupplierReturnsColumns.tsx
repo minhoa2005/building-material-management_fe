@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertOutlined,
   CameraOutlined,
@@ -42,12 +43,12 @@ export const useSupplierReturnsColumns = ({
         render: (_, r) => (
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
-              <span
-                className="font-mono font-bold text-brand hover:underline cursor-pointer"
-                onClick={() => onOpenDrawer(r)}
+              <Link
+                to={`/supplier-returns/${r.id}`}
+                className="font-mono font-bold text-brand hover:underline"
               >
                 {r.code}
-              </span>
+              </Link>
             </div>
             <div className="text-[11px] text-text-muted flex items-center gap-1">
               <ClockCircleOutlined className="text-[10px]" />

@@ -153,7 +153,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['owner', 'accountant'],
+      allowedRoles: ['owner', 'accountant', 'warehouse'],
       sidebar: {
         label: 'Duyệt Trả NCC',
         key: '/supplier-returns',

@@ -137,7 +137,15 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
               </div>
             </div>
           ) : (
-            <div className="flex justify-end py-1">
+            <div className="flex justify-between items-center py-1">
+              <Button
+                variant="outline"
+                size="md"
+                to={`/supplier-returns/${drawerReturn.id}`}
+                className="text-xs"
+              >
+                Mở trang chi tiết
+              </Button>
               <Button variant="outline" size="md" onClick={onClose}>
                 Đóng
               </Button>

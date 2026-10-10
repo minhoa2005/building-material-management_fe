@@ -3141,6 +3141,9 @@ export const ownerStore = {
     if (item) {
       item.status = 'approved';
       item.compensationType = compensationType;
+      const now = new Date();
+      item.approvedAt = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      item.approvedBy = 'Chủ cửa hàng Trần Văn Minh';
       if (notes) {
         item.notes = notes;
         item.approvalNotes = notes;
@@ -3166,10 +3169,14 @@ export const ownerStore = {
     notes?: string,
   ): void {
     const list = this.getSupplierReturns();
+    const now = new Date();
+    const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     list.forEach((item) => {
       if (ids.includes(item.id) && item.status === 'pending') {
         item.status = 'approved';
         item.compensationType = compensationType;
+        item.approvedAt = formatted;
+        item.approvedBy = 'Chủ cửa hàng Trần Văn Minh';
         if (notes) {
           item.notes = notes;
           item.approvalNotes = notes;
@@ -3184,6 +3191,9 @@ export const ownerStore = {
     if (item) {
       item.status = 'rejected';
       item.rejectionReason = reason;
+      const now = new Date();
+      item.rejectedAt = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      item.rejectedBy = 'Chủ cửa hàng Trần Văn Minh';
       saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
     }
   },
@@ -3229,6 +3239,62 @@ export const ownerStore = {
     const updatedList = [newReturn, ...list];
     saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, updatedList);
     return newReturn;
+  },
+  submitSupplierReturn(id: string): void {
+    const list = this.getSupplierReturns();
+    const item = list.find((r) => r.id === id);
+    if (item && item.status === 'draft') {
+      item.status = 'pending';
+      saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
+    }
+  },
+  shipSupplierReturn(
+    id: string,
+    data: {
+      shippedBy?: string;
+      shipmentDocCode?: string;
+      shipmentNotes?: string;
+      shippedQtys?: Record<string, number>;
+      shipLocations?: Record<string, string>;
+    },
+  ): void {
+    const list = this.getSupplierReturns();
+    const item = list.find((r) => r.id === id);
+    if (item) {
+      item.status = 'completed';
+      const now = new Date();
+      item.shippedAt = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      item.shippedBy = data.shippedBy || 'Thủ kho Vũ Quốc Dũng';
+      item.shipmentDocCode =
+        data.shipmentDocCode || `PX-TH-2026-${String(Math.floor(Math.random() * 900) + 100)}`;
+      item.shipmentNotes = data.shipmentNotes || '';
+
+      if (data.shippedQtys) {
+        item.items = item.items.map((i) => ({
+          ...i,
+          shippedQty: data.shippedQtys?.[i.id] ?? i.approvedQty ?? i.requestedQty,
+          locationName: data.shipLocations?.[i.id] ?? i.locationName,
+        }));
+      }
+
+      // Deduct lot stock if matching lot exists
+      const lots = this.getLots();
+      item.items.forEach((it) => {
+        const lot = lots.find((l) => l.lotNumber === it.lotNumber);
+        if (lot) {
+          const qtyToDeduct = it.shippedQty ?? it.approvedQty ?? it.requestedQty;
+          lot.remainingBoxes = Math.max(0, lot.remainingBoxes - qtyToDeduct);
+          lot.remainingSqm = Math.max(
+            0,
+            Number((lot.remainingBoxes * (lot.sqmPerBox || 1.44)).toFixed(2)),
+          );
+        }
+      });
+      saveToStorage(STORAGE_KEYS.LOTS, lots);
+
+      // TODO(movements): Append stock movement for Trả NCC when screen-warehouse-inventory-movements is ready
+      saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, list);
+    }
   },
   resetSupplierReturns(): SupplierReturnOrder[] {
     saveToStorage(STORAGE_KEYS.SUPPLIER_RETURNS, DEFAULT_SUPPLIER_RETURNS);
