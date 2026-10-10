@@ -58,11 +58,13 @@ export { customerReturnStore } from './customerReturnStore';
 export { defectiveGoodStore } from './defectiveGoodStore';
 export { movementStore } from './movementStore';
 export { inventoryStore } from './inventoryStore';
+export { locationMoveStore } from './locationMoveStore';
 export * from './ownerTypes';
 export * from './issueRequestTypes';
 export * from './customerReturnTypes';
 export * from './movementTypes';
 export * from './inventoryTypes';
+export * from './locationMoveTypes';
 export type {
   DefectSeverity,
   DefectSourceType,

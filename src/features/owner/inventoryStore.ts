@@ -1102,6 +1102,137 @@ export const inventoryStore = {
     });
   },
 
+  moveStockLocation(params: {
+    productId: string;
+    lotId: string;
+    warehouseId: string;
+    fromLocationId?: string;
+    fromLocationCode: string;
+    toLocationId?: string;
+    toLocationCode: string;
+    toLocationName?: string;
+    boxes: number;
+    docCode: string;
+    docId: string;
+    actor: string;
+    actorRole?: string;
+    notes?: string;
+  }): {
+    sourceBalance: InventoryBalance;
+    targetBalance: InventoryBalance;
+    movement: StockMovement;
+  } {
+    const all = loadFromStorage();
+    const source = all.find(
+      (b) =>
+        b.productId === params.productId &&
+        b.lotId === params.lotId &&
+        b.warehouseId === params.warehouseId &&
+        b.locationCode === params.fromLocationCode &&
+        b.status === 'available',
+    );
+
+    if (!source) {
+      throw new Error(
+        `Không tìm thấy số dư khả dụng cho SP/Lô tại vị trí nguồn ${params.fromLocationCode}`,
+      );
+    }
+
+    if (params.boxes <= 0) {
+      throw new Error('Số lượng chuyển vị trí phải lớn hơn 0.');
+    }
+
+    if (params.boxes > source.boxes) {
+      throw new Error(
+        `Số lượng chuyển (${params.boxes} hộp) vượt quá số dư khả dụng (${source.boxes} hộp) tại ${params.fromLocationCode}.`,
+      );
+    }
+
+    const now = new Date().toLocaleString('vi-VN');
+
+    // Deduct from source
+    source.boxes -= params.boxes;
+    source.sqm = Number((source.boxes * source.sqmPerBox).toFixed(2));
+    source.totalValue = Number((source.sqm * source.unitCost).toFixed(0));
+    source.lastUpdatedAt = now;
+
+    // Find or create target balance
+    let target = all.find(
+      (b) =>
+        b.productId === params.productId &&
+        b.lotId === params.lotId &&
+        b.warehouseId === params.warehouseId &&
+        b.locationCode === params.toLocationCode &&
+        b.status === 'available',
+    );
+
+    if (target) {
+      target.boxes += params.boxes;
+      target.sqm = Number((target.boxes * target.sqmPerBox).toFixed(2));
+      target.totalValue = Number((target.sqm * target.unitCost).toFixed(0));
+      target.lastUpdatedAt = now;
+    } else {
+      target = {
+        ...source,
+        id: `bal-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`,
+        locationId: params.toLocationId || `loc-${params.toLocationCode.toLowerCase()}`,
+        locationCode: params.toLocationCode,
+        locationName: params.toLocationName || `Vị trí ${params.toLocationCode}`,
+        boxes: params.boxes,
+        sqm: Number((params.boxes * source.sqmPerBox).toFixed(2)),
+        totalValue: Number((params.boxes * source.sqmPerBox * source.unitCost).toFixed(0)),
+        lastUpdatedAt: now,
+      };
+      all.push(target);
+    }
+
+    saveToStorage(all);
+
+    // Append movement record
+    const movement = movementStore.appendMovement({
+      docType: 'location_move',
+      docId: params.docId,
+      docCode: params.docCode,
+      docLink: `/location-moves/${params.docId}`,
+      productId: source.productId,
+      productSku: source.productSku,
+      productName: source.productName,
+      brand: source.brand,
+      category: source.category,
+      dimensions: source.dimensions,
+      grade: source.grade,
+      sqmPerBox: source.sqmPerBox,
+      piecesPerBox: source.piecesPerBox,
+      lotId: source.lotId,
+      lotNumber: source.lotNumber,
+      colorTone: source.colorTone,
+      calibre: source.calibre,
+      warehouseId: source.warehouseId,
+      warehouseName: source.warehouseName,
+      fromLocationId: params.fromLocationId || source.locationId,
+      fromLocationCode: params.fromLocationCode,
+      fromLocationName: source.locationName,
+      toLocationId: params.toLocationId || target.locationId,
+      toLocationCode: params.toLocationCode,
+      toLocationName: target.locationName,
+      qtyInBoxes: params.boxes,
+      qtyInSqm: Number((params.boxes * source.sqmPerBox).toFixed(2)),
+      qtyOutBoxes: params.boxes,
+      qtyOutSqm: Number((params.boxes * source.sqmPerBox).toFixed(2)),
+      balanceAfterBoxes: target.boxes,
+      balanceAfterSqm: target.sqm,
+      statusBefore: 'available',
+      statusAfter: 'available',
+      actor: params.actor,
+      actorRole: params.actorRole || 'Thủ kho phụ trách',
+      notes:
+        params.notes ||
+        `Chuyển vị trí trong kho từ ${params.fromLocationCode} sang ${params.toLocationCode}`,
+    });
+
+    return { sourceBalance: source, targetBalance: target, movement };
+  },
+
   resetBalances(): InventoryBalance[] {
     saveToStorage(DEFAULT_INVENTORY_BALANCES);
     return DEFAULT_INVENTORY_BALANCES;
