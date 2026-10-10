@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -60,33 +60,33 @@ export const SuppliersListPage: React.FC = () => {
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'all';
 
-  const handleOpenAdvancedSearch = () => {
+  const handleOpenAdvancedSearch = useCallback(() => {
     setDraftStatus(statusFilter);
     setDraftHighDefectOnly(highDefectOnly);
     setAdvancedSearchOpen(true);
-  };
+  }, [statusFilter, highDefectOnly]);
 
-  const handleApplyAdvancedSearch = () => {
+  const handleApplyAdvancedSearch = useCallback(() => {
     setStatusFilter(draftStatus);
     setHighDefectOnly(draftHighDefectOnly);
     setAdvancedSearchOpen(false);
-  };
+  }, [draftStatus, draftHighDefectOnly]);
 
-  const clearAllFilters = () => {
+  const clearAllFilters = useCallback(() => {
     setActiveTab('all');
     setSearchQuery('');
     setStatusFilter('all');
     setHighDefectOnly(false);
     setDraftStatus('all');
     setDraftHighDefectOnly(false);
-  };
+  }, []);
 
-  const clearAdvancedFilters = () => {
+  const clearAdvancedFilters = useCallback(() => {
     setStatusFilter('all');
     setHighDefectOnly(false);
     setDraftStatus('all');
     setDraftHighDefectOnly(false);
-  };
+  }, []);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -124,13 +124,13 @@ export const SuppliersListPage: React.FC = () => {
     });
   }, [suppliers, activeTab, statusFilter, highDefectOnly, searchQuery]);
 
-  const handleOpenToggle = (sup: SupplierPartner) => {
+  const handleOpenToggle = useCallback((sup: SupplierPartner) => {
     setSelectedSupplier(sup);
     setReason(sup.statusReason || '');
     setToggleModalOpen(true);
-  };
+  }, []);
 
-  const handleConfirmToggle = () => {
+  const handleConfirmToggle = useCallback(() => {
     if (!selectedSupplier) return;
     if (selectedSupplier.status === 'active' && !reason.trim()) {
       message.error('Vui lòng nhập lý do tạm dừng hợp tác với nhà cung cấp!');
@@ -147,10 +147,11 @@ export const SuppliersListPage: React.FC = () => {
     message.success(
       `Đã ${selectedSupplier.status === 'active' ? 'ngừng hợp tác với' : 'kích hoạt lại'} ${selectedSupplier.name}`,
     );
-  };
+  }, [selectedSupplier, reason, detailSupplier]);
 
-  const columns: ColumnsType<SupplierPartner> = [
-    {
+  const columns: ColumnsType<SupplierPartner> = useMemo(
+    () => [
+      {
       title: 'Mã NCC',
       dataIndex: 'code',
       key: 'code',
@@ -261,7 +262,7 @@ export const SuppliersListPage: React.FC = () => {
         </div>
       ),
     },
-  ];
+  ], [handleOpenToggle]);
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
@@ -682,12 +683,12 @@ export const SuppliersListPage: React.FC = () => {
         width={460}
         footer={
           <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" icon={<CloseOutlined />} onClick={() => setToggleModalOpen(false)}>
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setToggleModalOpen(false)}>
               Huỷ
             </Button>
             <Button
               variant={selectedSupplier?.status === 'active' ? 'danger' : 'primary'}
-              icon={selectedSupplier?.status === 'active' ? <StopOutlined /> : <CheckCircleOutlined />}
+              leftIcon={selectedSupplier?.status === 'active' ? <StopOutlined /> : <CheckCircleOutlined />}
               onClick={handleConfirmToggle}
             >
               Xác nhận

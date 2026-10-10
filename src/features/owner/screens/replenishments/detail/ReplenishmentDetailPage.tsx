@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -45,39 +45,29 @@ export const ReplenishmentDetailPage: React.FC = () => {
     }, 0);
   }, [order, approvedQtys]);
 
-  if (!order) {
-    return (
-      <div className="p-8 text-center">
-        <h2 className="text-lg font-bold text-text-main mb-2">Không tìm thấy yêu cầu bổ sung</h2>
-        <Button variant="primary" onClick={() => navigate('/replenishments')}>
-          Về danh sách yêu cầu
-        </Button>
-      </div>
-    );
-  }
+  const isPending = order?.status === 'pending';
 
-  const isPending = order.status === 'pending';
-
-  const handleFillAllSuggested = () => {
+  const handleFillAllSuggested = useCallback(() => {
+    if (!order) return;
     const filled: Record<string, number> = {};
     order.items.forEach((item) => {
       filled[item.id] = item.requestedQty;
     });
     setApprovedQtys(filled);
     message.success('Đã áp dụng số lượng đề xuất cho tất cả các dòng hàng!');
-  };
+  }, [order]);
 
-  const handleConfirmApprove = () => {
-    if (!id) return;
+  const handleConfirmApprove = useCallback(() => {
+    if (!id || !order) return;
     ownerStore.approveReplenishment(id, notes.trim(), approvedQtys);
     const updated = ownerStore.getReplenishmentById(id);
     setOrder(updated ? { ...updated } : undefined);
     setApproveModalOpen(false);
     message.success(`Đã phê duyệt thành công yêu cầu ${order.code}!`);
-  };
+  }, [id, order, notes, approvedQtys]);
 
-  const handleConfirmReject = () => {
-    if (!id) return;
+  const handleConfirmReject = useCallback(() => {
+    if (!id || !order) return;
     if (!rejectionReason.trim()) {
       message.error('Bắt buộc phải nhập lý do từ chối yêu cầu bổ sung hàng!');
       return;
@@ -87,13 +77,13 @@ export const ReplenishmentDetailPage: React.FC = () => {
     setOrder(updated ? { ...updated } : undefined);
     setRejectModalOpen(false);
     message.warning(`Đã từ chối yêu cầu ${order.code}`);
-  };
+  }, [id, order, rejectionReason]);
 
-  const formatVND = (num: number) => {
-    return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
-  };
+  const formatVND = useCallback((num: number) => {
+    return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
+  }, []);
 
-  const columns: ColumnsType<ReplenishmentItem> = [
+  const columns: ColumnsType<ReplenishmentItem> = useMemo(() => [
     {
       title: 'Mã SP (SKU)',
       dataIndex: 'productSku',
@@ -213,7 +203,18 @@ export const ReplenishmentDetailPage: React.FC = () => {
         );
       },
     },
-  ];
+  ], [approvedQtys, isPending]);
+
+  if (!order) {
+    return (
+      <div className="p-8 text-center">
+        <h2 className="text-lg font-bold text-text-main mb-2">Không tìm thấy yêu cầu bổ sung</h2>
+        <Button variant="primary" onClick={() => navigate('/replenishments')}>
+          Về danh sách yêu cầu
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">

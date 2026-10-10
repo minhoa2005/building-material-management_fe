@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "ui:check": "bash scripts/ui-check.sh"
+    "ui:check": "bash scripts/ui-check.sh",
+    "ui:cleanup": "bash scripts/ui-cleanup.sh"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

@@ -1,29 +1,21 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
-  DollarOutlined,
   DownloadOutlined,
   EyeOutlined,
   FieldTimeOutlined,
   RightOutlined,
   SafetyCertificateOutlined,
-  ShopOutlined,
   ThunderboltOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
-  AdvancedSearchDrawer,
   Button,
   Card,
-  Checkbox,
-  Dialog,
-  Drawer,
-  Input,
   SearchFilterInput,
-  Select,
   Table,
   Tabs,
   Tag,
@@ -32,6 +24,11 @@ import {
 import type { ColumnsType } from '@shared/ui/Table';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { ReplenishmentOrder } from '@features/owner/ownerTypes';
+import { ReplenishmentMetricCards } from './components/ReplenishmentMetricCards';
+import { ReplenishmentSearchDrawer } from './components/ReplenishmentSearchDrawer';
+import { ReplenishmentReviewDrawer } from './components/ReplenishmentReviewDrawer';
+import { ReplenishmentRejectModal } from './components/ReplenishmentRejectModal';
+import { ReplenishmentBatchModal } from './components/ReplenishmentBatchModal';
 
 export const ReplenishmentsListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -80,9 +77,9 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   // Format VND currency
-  const formatVND = (num: number) => {
+  const formatVND = useCallback((num: number) => {
     return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' đ';
-  };
+  }, []);
 
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
@@ -97,7 +94,7 @@ export const ReplenishmentsListPage: React.FC = () => {
 
   const hasActiveFilters = Boolean(searchQuery.trim()) || activeAdvancedCount > 0 || activeTab !== 'pending';
 
-  const handleOpenAdvancedSearch = () => {
+  const handleOpenAdvancedSearch = useCallback(() => {
     setDraftWarehouse(warehouseFilter);
     setDraftPriority(priorityFilter);
     setDraftSupplier(supplierFilter);
@@ -105,9 +102,9 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDraftUrgentOnly(urgentOnly);
     setDraftHighValueOnly(highValueOnly);
     setAdvancedSearchOpen(true);
-  };
+  }, [warehouseFilter, priorityFilter, supplierFilter, overdueOnly, urgentOnly, highValueOnly]);
 
-  const handleApplyAdvancedSearch = () => {
+  const handleApplyAdvancedSearch = useCallback(() => {
     setWarehouseFilter(draftWarehouse);
     setPriorityFilter(draftPriority);
     setSupplierFilter(draftSupplier);
@@ -115,9 +112,9 @@ export const ReplenishmentsListPage: React.FC = () => {
     setUrgentOnly(draftUrgentOnly);
     setHighValueOnly(draftHighValueOnly);
     setAdvancedSearchOpen(false);
-  };
+  }, [draftWarehouse, draftPriority, draftSupplier, draftOverdueOnly, draftUrgentOnly, draftHighValueOnly]);
 
-  const clearAllFilters = () => {
+  const clearAllFilters = useCallback(() => {
     setActiveTab('pending');
     setSearchQuery('');
     setWarehouseFilter('all');
@@ -132,9 +129,9 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDraftOverdueOnly(false);
     setDraftUrgentOnly(false);
     setDraftHighValueOnly(false);
-  };
+  }, []);
 
-  const clearAdvancedFilters = () => {
+  const clearAdvancedFilters = useCallback(() => {
     setWarehouseFilter('all');
     setPriorityFilter('all');
     setSupplierFilter('all');
@@ -147,7 +144,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDraftOverdueOnly(false);
     setDraftUrgentOnly(false);
     setDraftHighValueOnly(false);
-  };
+  }, []);
 
   // Filtered orders
   const filtered = useMemo(() => {
@@ -251,7 +248,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   }, [replenishments]);
 
   // Open Review Drawer
-  const handleOpenReview = (order: ReplenishmentOrder) => {
+  const handleOpenReview = useCallback((order: ReplenishmentOrder) => {
     setSelectedOrder(order);
     const initialQtys: Record<string, number> = {};
     order.items.forEach((item) => {
@@ -260,10 +257,14 @@ export const ReplenishmentsListPage: React.FC = () => {
     setDrawerApprovedQtys(initialQtys);
     setDrawerNotes(order.approvalNotes || order.notes || '');
     setReviewDrawerOpen(true);
-  };
+  }, []);
+
+  const handleQtyChange = useCallback((itemId: string, qty: number) => {
+    setDrawerApprovedQtys((prev) => ({ ...prev, [itemId]: qty }));
+  }, []);
 
   // Auto-fill suggested quantities in drawer
-  const handleFillAllSuggested = () => {
+  const handleFillAllSuggested = useCallback(() => {
     if (!selectedOrder) return;
     const filled: Record<string, number> = {};
     selectedOrder.items.forEach((item) => {
@@ -271,10 +272,10 @@ export const ReplenishmentsListPage: React.FC = () => {
     });
     setDrawerApprovedQtys(filled);
     message.success('Đã áp dụng số lượng đề xuất ban đầu cho toàn bộ mặt hàng!');
-  };
+  }, [selectedOrder]);
 
   // Confirm approve from drawer
-  const handleConfirmApproveFromDrawer = () => {
+  const handleConfirmApproveFromDrawer = useCallback(() => {
     if (!selectedOrder) return;
     ownerStore.approveReplenishment(selectedOrder.id, drawerNotes.trim(), drawerApprovedQtys);
     setReplenishments(ownerStore.getReplenishments());
@@ -282,17 +283,17 @@ export const ReplenishmentsListPage: React.FC = () => {
     message.success(
       `Đã phê duyệt thành công yêu cầu ${selectedOrder.code}! Đã chuyển lệnh sang Kế toán lập PO nhà máy.`,
     );
-  };
+  }, [selectedOrder, drawerNotes, drawerApprovedQtys]);
 
   // Open reject modal
-  const handleOpenReject = (order: ReplenishmentOrder) => {
+  const handleOpenReject = useCallback((order: ReplenishmentOrder) => {
     setRejectOrder(order);
     setRejectionReason('');
     setRejectModalOpen(true);
-  };
+  }, []);
 
   // Confirm reject
-  const handleConfirmReject = () => {
+  const handleConfirmReject = useCallback(() => {
     if (!rejectOrder) return;
     if (!rejectionReason.trim()) {
       message.error('Bắt buộc phải nhập lý do từ chối yêu cầu bổ sung hàng!');
@@ -305,10 +306,10 @@ export const ReplenishmentsListPage: React.FC = () => {
       setReviewDrawerOpen(false);
     }
     message.warning(`Đã từ chối yêu cầu bổ sung ${rejectOrder.code}`);
-  };
+  }, [rejectOrder, rejectionReason, reviewDrawerOpen, selectedOrder]);
 
   // Batch approve selected rows
-  const handleBatchApprove = () => {
+  const handleBatchApprove = useCallback(() => {
     if (selectedRowKeys.length === 0) return;
     selectedRowKeys.forEach((key) => {
       ownerStore.approveReplenishment(String(key), 'Duyệt hàng loạt bởi Store Owner');
@@ -318,7 +319,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     setSelectedRowKeys([]);
     setBatchModalOpen(false);
     message.success(`Đã phê duyệt hàng loạt thành công ${count} yêu cầu bổ sung hàng!`);
-  };
+  }, [selectedRowKeys]);
 
   // Calculate drawer total budget
   const drawerEstimatedCost = useMemo(() => {
@@ -331,7 +332,7 @@ export const ReplenishmentsListPage: React.FC = () => {
     }, 0);
   }, [selectedOrder, drawerApprovedQtys]);
 
-  const columns: ColumnsType<ReplenishmentOrder> = [
+  const columns: ColumnsType<ReplenishmentOrder> = useMemo(() => [
     {
       title: 'Mã Yêu Cầu & Ưu Tiên',
       dataIndex: 'code',
@@ -592,7 +593,7 @@ export const ReplenishmentsListPage: React.FC = () => {
         </div>
       ),
     },
-  ];
+  ], [formatVND, handleOpenReview, handleOpenReject, navigate]);
 
   return (
     <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
@@ -634,112 +635,12 @@ export const ReplenishmentsListPage: React.FC = () => {
       </div>
 
       {/* KPI METRIC STRIP (5 Interactive Cards) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {/* Card 1: Chờ duyệt */}
-        <div
-          onClick={() => setActiveTab('pending')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
-            activeTab === 'pending'
-              ? 'border-brand bg-white ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-muted uppercase">Yêu cầu chờ duyệt</span>
-            <ShopOutlined className="text-brand text-sm" />
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
-            <span className="text-xs text-text-muted">phiếu ({stats.pendingItemsCount} SKU)</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary truncate">
-            Dự toán: <strong className="text-brand font-mono">{formatVND(stats.pendingBudget)}</strong>
-          </div>
-        </div>
-
-        {/* Card 2: Nguy cơ đứt hàng */}
-        <div
-          onClick={() => setActiveTab('urgent')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
-            activeTab === 'urgent'
-              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
-              : 'border-border-divider bg-white hover:border-status-error/40'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
-              <ThunderboltOutlined /> Cấp bách / Đứt hàng
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-error">{stats.urgentCount}</span>
-            <span className="text-xs text-text-muted">phiếu ({stats.urgentItemsCount} SKU)</span>
-          </div>
-          <div className="mt-1 text-[11px] text-status-error font-medium truncate">
-            Cạn tồn trong 4 - 7 ngày tới
-          </div>
-        </div>
-
-        {/* Card 3: Cảnh báo quá hạn 48h */}
-        <div
-          onClick={() => setActiveTab('overdue')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
-            activeTab === 'overdue'
-              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
-              : 'border-border-divider bg-white hover:border-status-error/40'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
-              <WarningOutlined /> Quá hạn SLA 48h
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-error">{stats.overdueCount}</span>
-            <span className="text-xs text-text-muted">phiếu tồn đọng</span>
-          </div>
-          <div className="mt-1 text-[11px] text-status-error font-medium">
-            Cần phản hồi khẩn cấp
-          </div>
-        </div>
-
-        {/* Card 4: Đã duyệt */}
-        <div
-          onClick={() => setActiveTab('approved')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
-            activeTab === 'approved'
-              ? 'border-status-success bg-status-success/5 ring-2 ring-status-success/20'
-              : 'border-border-divider bg-white hover:border-status-success/40'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-success uppercase flex items-center gap-1">
-              <CheckCircleOutlined /> Đã phê duyệt
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">{stats.approvedCount}</span>
-            <span className="text-xs text-text-muted">phiếu PO</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary">
-            Đã chuyển sang Kế toán
-          </div>
-        </div>
-
-        {/* Card 5: Tổng ngân sách mua */}
-        <div className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng ngân sách tháng</span>
-            <DollarOutlined className="text-brand text-sm" />
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-xl font-black text-brand truncate">{formatVND(stats.totalBudget)}</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-muted">
-            Tổng {stats.totalCount} yêu cầu phát sinh
-          </div>
-        </div>
-      </div>
+      <ReplenishmentMetricCards
+        stats={stats}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        formatVND={formatVND}
+      />
 
       {/* Main Table Card */}
       <Card className="border-border-divider p-0 overflow-hidden shadow-xs">
@@ -880,478 +781,60 @@ export const ReplenishmentsListPage: React.FC = () => {
       </Card>
 
       {/* Advanced Search Drawer */}
-      <AdvancedSearchDrawer
+      <ReplenishmentSearchDrawer
         open={advancedSearchOpen}
         onClose={() => setAdvancedSearchOpen(false)}
         onApply={handleApplyAdvancedSearch}
         onReset={clearAdvancedFilters}
-        title="Tìm kiếm nâng cao Yêu cầu bổ sung"
-        width={420}
-      >
-        <div className="flex flex-col gap-4">
-          <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
-              Kho yêu cầu bổ sung
-            </label>
-            <Select
-              value={draftWarehouse}
-              onChange={(v) => setDraftWarehouse(v as string)}
-              options={[
-                { value: 'all', label: 'Tất cả các kho hàng' },
-                { value: 'Hà Nội', label: 'Kho Hà Nội (Kho Tổng)' },
-                { value: 'Đông Anh', label: 'Kho Đông Anh' },
-                { value: 'Cầu Giấy', label: 'Kho Phân Phối Cầu Giấy' },
-                { value: 'Miền Nam', label: 'Kho Miền Nam (Bình Dương)' },
-              ]}
-              className="w-full !h-10"
-            />
-          </div>
+        draftWarehouse={draftWarehouse}
+        setDraftWarehouse={setDraftWarehouse}
+        draftPriority={draftPriority}
+        setDraftPriority={setDraftPriority}
+        draftSupplier={draftSupplier}
+        setDraftSupplier={setDraftSupplier}
+        draftUrgentOnly={draftUrgentOnly}
+        setDraftUrgentOnly={setDraftUrgentOnly}
+        draftOverdueOnly={draftOverdueOnly}
+        setDraftOverdueOnly={setDraftOverdueOnly}
+        draftHighValueOnly={draftHighValueOnly}
+        setDraftHighValueOnly={setDraftHighValueOnly}
+        overdueCount={stats.overdueCount}
+      />
 
-          <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
-              Mức độ ưu tiên
-            </label>
-            <Select
-              value={draftPriority}
-              onChange={(v) => setDraftPriority(v as string)}
-              options={[
-                { value: 'all', label: 'Tất cả mức độ' },
-                { value: 'urgent', label: 'Cấp bách (Nguy cơ đứt hàng)' },
-                { value: 'high', label: 'Ưu tiên cao' },
-                { value: 'normal', label: 'Tiêu chuẩn (Định kỳ)' },
-              ]}
-              className="w-full !h-10"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1.5 text-xs font-semibold text-text-muted">
-              Nhà máy cung ứng mục tiêu
-            </label>
-            <Select
-              value={draftSupplier}
-              onChange={(v) => setDraftSupplier(v as string)}
-              options={[
-                { value: 'all', label: 'Tất cả nhà máy' },
-                { value: 'Prime', label: 'Tập đoàn Prime Group' },
-                { value: 'Taicera', label: 'Gạch Taicera' },
-                { value: 'Viglacera', label: 'Tổng công ty Viglacera' },
-                { value: 'Đồng Tâm', label: 'Gạch Đồng Tâm' },
-                { value: 'Catalan', label: 'Catalan Ceramics' },
-              ]}
-              className="w-full !h-10"
-            />
-          </div>
-
-          <div className="pt-2 border-t border-border-divider">
-            <label className="block mb-2 text-xs font-semibold text-text-muted">
-              Tiêu chí lọc khẩn cấp &amp; Ngân sách
-            </label>
-            <div className="space-y-2.5 rounded-lg border border-border-divider bg-bg-neutral/40 p-3">
-              <div>
-                <Checkbox
-                  checked={draftUrgentOnly}
-                  onChange={(e) => setDraftUrgentOnly(e.target.checked)}
-                >
-                  <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
-                    <ThunderboltOutlined /> Chỉ hiện yêu cầu cấp bách (cạn tồn &lt; 7 ngày)
-                  </span>
-                </Checkbox>
-              </div>
-
-              <div>
-                <Checkbox
-                  checked={draftOverdueOnly}
-                  onChange={(e) => setDraftOverdueOnly(e.target.checked)}
-                >
-                  <span className="text-xs font-semibold text-status-error flex items-center gap-1.5">
-                    <WarningOutlined /> Quá hạn cảnh báo 48h ({stats.overdueCount} phiếu)
-                  </span>
-                </Checkbox>
-              </div>
-
-              <div>
-                <Checkbox
-                  checked={draftHighValueOnly}
-                  onChange={(e) => setDraftHighValueOnly(e.target.checked)}
-                >
-                  <span className="text-xs font-medium text-text-main">
-                    Dự toán ngân sách lớn (&gt; 100 triệu VNĐ)
-                  </span>
-                </Checkbox>
-              </div>
-            </div>
-          </div>
-        </div>
-      </AdvancedSearchDrawer>
-
-      {/* REPLENISHMENT QUICK REVIEW & APPROVAL DRAWER (640px) */}
-      <Drawer
+      {/* REPLENISHMENT QUICK REVIEW & APPROVAL DRAWER (660px) */}
+      <ReplenishmentReviewDrawer
         open={reviewDrawerOpen}
         onClose={() => setReviewDrawerOpen(false)}
-        width={660}
-        title={
-          selectedOrder ? (
-            <div className="flex items-center justify-between gap-3 w-full pr-6">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-base font-black text-brand">
-                    {selectedOrder.code}
-                  </span>
-                  {selectedOrder.priority === 'urgent' ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-status-error/10 text-status-error border border-status-error/30">
-                      Cấp bách (Đứt hàng)
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-light text-brand">
-                      {selectedOrder.priority === 'high' ? 'Ưu tiên cao' : 'Tiêu chuẩn'}
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs font-semibold text-text-muted">
-                  {selectedOrder.warehouseName} &bull; Tạo bởi: {selectedOrder.createdBy} ({selectedOrder.createdAt})
-                </div>
-              </div>
-            </div>
-          ) : (
-            'Chi tiết yêu cầu bổ sung'
-          )
-        }
-        footer={
-          selectedOrder && (
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {selectedOrder.status === 'pending' && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    leftIcon={<ThunderboltOutlined />}
-                    onClick={handleFillAllSuggested}
-                    className="text-xs text-brand hover:bg-brand-light"
-                  >
-                    Áp dụng đề xuất
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {selectedOrder.status === 'pending' ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenReject(selectedOrder)}
-                      className="text-status-error hover:!text-status-error border-status-error/40 text-xs"
-                    >
-                      Từ chối
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      leftIcon={<CheckCircleOutlined />}
-                      onClick={handleConfirmApproveFromDrawer}
-                      className="text-xs"
-                    >
-                      Duyệt &amp; Chuyển PO ({formatVND(drawerEstimatedCost)})
-                    </Button>
-                  </>
-                ) : (
-                  <Button variant="outline" size="sm" onClick={() => setReviewDrawerOpen(false)}>
-                    Đóng
-                  </Button>
-                )}
-              </div>
-            </div>
-          )
-        }
-      >
-        {selectedOrder && (
-          <div className="space-y-4 text-xs">
-            {/* Top Status Box */}
-            {selectedOrder.status === 'pending' && selectedOrder.daysPending > 2 && (
-              <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
-                <div className="font-bold text-brand flex items-center gap-1.5">
-                  <ClockCircleOutlined />
-                  Yêu cầu đã chờ phê duyệt {selectedOrder.daysPending} ngày (Quá hạn SLA 48h)
-                </div>
-                <p className="text-text-secondary leading-relaxed text-[11px]">
-                  Kho hàng đang có nguy cơ cạn kiệt lượng gạch khả dụng. Đề nghị Store Owner phê duyệt sớm để kịp tiến độ đặt nhà máy.
-                </p>
-              </div>
-            )}
-
-            {selectedOrder.status === 'approved' && (
-              <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3.5 space-y-1 text-xs">
-                <div className="font-bold text-brand flex items-center gap-1.5">
-                  <CheckCircleOutlined />
-                  Yêu cầu bổ sung ĐÃ ĐƯỢC PHÊ DUYỆT
-                </div>
-                <div className="text-[11px] text-text-secondary">
-                  <p className="mt-0.5">
-                    Mã PO kế toán: <strong className="text-brand font-mono">{selectedOrder.accountingPOCode || 'PO-2026-CHỜ-LẬP'}</strong>
-                  </p>
-                  {selectedOrder.approvalNotes && (
-                    <p className="mt-0.5 text-text-muted">
-                      Ý kiến chỉ đạo: {selectedOrder.approvalNotes}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {selectedOrder.status === 'rejected' && (
-              <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-3.5 space-y-1 text-xs">
-                <div className="font-bold text-status-error flex items-center gap-1.5">
-                  <CloseCircleOutlined />
-                  Yêu cầu bổ sung ĐÃ BỊ TỪ CHỐI
-                </div>
-                <p className="text-[11px] text-status-error">
-                  Lý do: <strong>{selectedOrder.rejectionReason || 'Không chấp thuận'}</strong>
-                </p>
-              </div>
-            )}
-
-            {/* Warehouse & Order Overview Strip */}
-            <div className="rounded-xl border border-border-divider p-3.5 bg-bg-neutral/40 grid grid-cols-3 gap-3">
-              <div>
-                <span className="text-[10px] uppercase font-semibold text-text-muted block">Nhà máy cung ứng:</span>
-                <span className="font-bold text-brand text-xs block mt-0.5">
-                  {selectedOrder.supplierName || 'Prime Group'}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-semibold text-text-muted block">Dự kiến giao hàng:</span>
-                <span className="font-bold text-text-main text-xs block mt-0.5">
-                  {selectedOrder.expectedDeliveryDate || 'Sau 5-7 ngày'}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-semibold text-text-muted block">Dự toán kinh phí:</span>
-                <span className="font-bold text-status-success text-xs font-mono block mt-0.5">
-                  {formatVND(drawerEstimatedCost)}
-                </span>
-              </div>
-            </div>
-
-            {/* Note from Warehouse */}
-            {selectedOrder.notes && (
-              <div className="bg-brand-light/40 p-3 rounded-lg border border-border-brand/30 text-brand text-xs">
-                <strong>Ghi chú từ kho:</strong> {selectedOrder.notes}
-              </div>
-            )}
-
-            {/* Items Breakdown Table */}
-            <div className="space-y-2">
-              <span className="font-bold text-text-main text-sm block">
-                Danh Sách Mặt Hàng Gạch Đề Xuất Bổ Sung ({selectedOrder.items.length} SKU)
-              </span>
-
-              <div className="space-y-3">
-                {selectedOrder.items.map((item, idx) => {
-                  const approvedQty = drawerApprovedQtys[item.id] ?? item.requestedQty;
-                  const itemCost = approvedQty * (item.sqmPerBox || 1.44) * (item.estUnitPrice || 200000);
-                  const isCritical = (item.daysUntilStockout || 99) <= 7;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-border-divider bg-white p-3.5 shadow-xs space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2 border-b border-border-divider/60 pb-2">
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-text-main text-xs">
-                              {idx + 1}. {item.productName}
-                            </span>
-                            {isCritical && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-status-error text-white">
-                                Cạn tồn trong {item.daysUntilStockout} ngày
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-text-muted font-mono">
-                            <span>SKU: {item.productSku}</span>
-                            <span>&bull;</span>
-                            <span>Quy cách: {item.unit}</span>
-                            {item.colorTone && (
-                              <>
-                                <span>&bull;</span>
-                                <span className="text-brand font-sans">{item.colorTone}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="text-[11px] text-text-muted block">Đơn giá dự kiến:</span>
-                          <span className="font-mono font-bold text-text-main text-xs">
-                            {formatVND(item.estUnitPrice || 200000)}/m²
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Stats Strip for this SKU */}
-                      <div className="grid grid-cols-4 gap-2 text-center bg-bg-neutral/30 p-2 rounded-lg border border-border-divider/50 text-[11px]">
-                        <div>
-                          <span className="text-text-muted block text-[10px]">Tồn hiện tại:</span>
-                          <strong className="text-text-main font-mono">{item.currentStockSqm} m²</strong>
-                        </div>
-                        <div>
-                          <span className="text-text-muted block text-[10px]">Tồn an toàn (ROP):</span>
-                          <strong className="text-brand font-mono">{item.minStockSqm} m²</strong>
-                        </div>
-                        <div>
-                          <span className="text-text-muted block text-[10px]">Đang về (PO):</span>
-                          <strong className="text-text-secondary font-mono">{item.incomingPOQty} m²</strong>
-                        </div>
-                        <div>
-                          <span className="text-text-muted block text-[10px]">Bán 30 ngày:</span>
-                          <strong className="text-text-main font-mono">{item.avgSale30Days} m²</strong>
-                        </div>
-                      </div>
-
-                      {/* Approval input controls */}
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="text-xs">
-                          <span className="text-text-muted">Kho đề xuất: </span>
-                          <strong className="text-text-main font-mono">{item.requestedQty} hộp</strong>{' '}
-                          <span className="text-text-muted font-mono">
-                            ({Number((item.requestedQty * (item.sqmPerBox || 1.44)).toFixed(1))} m²)
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-brand">SL Store Owner duyệt:</span>
-                          {selectedOrder.status === 'pending' ? (
-                            <div className="w-24">
-                              <Input
-                                type="number"
-                                min={0}
-                                max={item.requestedQty * 2}
-                                value={approvedQty}
-                                onChange={(e) => {
-                                  const val = parseInt(e.target.value, 10) || 0;
-                                  setDrawerApprovedQtys((prev) => ({ ...prev, [item.id]: val }));
-                                }}
-                                className="!text-right !font-mono !font-bold"
-                              />
-                            </div>
-                          ) : (
-                            <span className="font-mono font-bold text-status-success text-sm">
-                              {approvedQty} hộp
-                            </span>
-                          )}
-                          <span className="text-xs text-text-muted">hộp</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border-divider/50 text-text-secondary">
-                        <span>
-                          Quy đổi diện tích:{' '}
-                          <strong className="text-text-main font-mono">
-                            {Number((approvedQty * (item.sqmPerBox || 1.44)).toFixed(1))} m²
-                          </strong>
-                        </span>
-                        <span>
-                          Thành tiền dự kiến:{' '}
-                          <strong className="text-brand font-mono font-bold">
-                            {formatVND(itemCost)}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Store Owner Direction / Notes */}
-            {selectedOrder.status === 'pending' && (
-              <div className="space-y-1.5 pt-2">
-                <label className="block text-xs font-bold text-text-main">
-                  Ý kiến chỉ đạo / Ghi chú cho Kế toán lập PO &amp; Thủ kho:
-                </label>
-                <Input.TextArea
-                  value={drawerNotes}
-                  onChange={(e) => setDrawerNotes(e.target.value)}
-                  placeholder="VD: Duyệt đúng số lượng để gom đủ tải xe; Lưu ý yêu cầu nhà máy giao trước ngày 12/10..."
-                  rows={3}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </Drawer>
+        selectedOrder={selectedOrder}
+        drawerApprovedQtys={drawerApprovedQtys}
+        onQtyChange={handleQtyChange}
+        drawerNotes={drawerNotes}
+        onNotesChange={setDrawerNotes}
+        drawerEstimatedCost={drawerEstimatedCost}
+        onFillAllSuggested={handleFillAllSuggested}
+        onOpenReject={handleOpenReject}
+        onConfirmApprove={handleConfirmApproveFromDrawer}
+        formatVND={formatVND}
+      />
 
       {/* REJECT MODAL */}
-      <Dialog
+      <ReplenishmentRejectModal
         open={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
-        title="Từ Chối Yêu Cầu Bổ Sung Hàng"
-        width={480}
-        footer={
-          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setRejectModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleConfirmReject}
-              className="!bg-status-error hover:!bg-status-error/90 !border-status-error text-white"
-            >
-              Xác Nhận Từ Chối
-            </Button>
-          </div>
-        }
-      >
-        {rejectOrder && (
-          <div className="space-y-3 py-2 text-xs">
-            <p className="text-text-secondary">
-              Bạn đang từ chối yêu cầu bổ sung{' '}
-              <strong className="text-brand font-mono">{rejectOrder.code}</strong> từ kho{' '}
-              <strong>{rejectOrder.warehouseName}</strong>.
-            </p>
-            <div>
-              <label className="block font-semibold text-text-main mb-1">
-                Lý do từ chối <span className="text-status-error">*</span>:
-              </label>
-              <Input.TextArea
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="VD: Tồn kho dự án sắp hoàn trả 150 hộp; Ưu tiên cân đối dòng tiền sang tuần sau; Tốc độ bán thực tế đang chững..."
-                rows={4}
-              />
-            </div>
-          </div>
-        )}
-      </Dialog>
+        order={rejectOrder}
+        rejectionReason={rejectionReason}
+        onReasonChange={setRejectionReason}
+        onConfirm={handleConfirmReject}
+      />
 
       {/* BATCH APPROVAL CONFIRMATION MODAL */}
-      <Dialog
+      <ReplenishmentBatchModal
         open={batchModalOpen}
         onClose={() => setBatchModalOpen(false)}
-        title="Xác Nhận Phê Duyệt Hàng Loạt"
-        width={460}
-        footer={
-          <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-            <Button variant="outline" onClick={() => setBatchModalOpen(false)}>
-              Huỷ
-            </Button>
-            <Button variant="primary" onClick={handleBatchApprove}>
-              Xác Nhận Duyệt ({selectedRowKeys.length} phiếu)
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-3 py-2 text-xs">
-          <p className="text-text-main">
-            Bạn đã chọn <strong className="text-brand">{selectedRowKeys.length}</strong> yêu cầu bổ sung hàng tồn kho.
-          </p>
-          <p className="text-text-secondary">
-            Hệ thống sẽ tự động duyệt toàn bộ số lượng đề xuất ban đầu và chuyển lệnh cho bộ phận Kế toán để liên hệ nhà cung cấp lập PO đặt hàng.
-          </p>
-        </div>
-      </Dialog>
+        selectedCount={selectedRowKeys.length}
+        onConfirm={handleBatchApprove}
+      />
     </div>
   );
 };
+
