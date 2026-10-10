@@ -484,8 +484,12 @@ function saveToStorage(data: InventoryBalance[]): void {
 }
 
 export const inventoryStore = {
-  getBalances(filter?: InventoryFilterOptions, role?: string): InventoryBalance[] {
+  getBalances(filter?: InventoryFilterOptions | string, role?: string): InventoryBalance[] {
     const all = loadFromStorage();
+    const filterObj: InventoryFilterOptions & { warehouseId?: string } =
+      typeof filter === 'string'
+        ? { warehouseId: filter }
+        : filter || {};
 
     return all.filter((b) => {
       // Role Sales scoping: only available & reserved, hide quarantined/pending/damaged
@@ -494,19 +498,22 @@ export const inventoryStore = {
         if (b.isQuarantined) return false;
       }
 
-      // Warehouse filter
-      if (filter?.warehouseName && filter.warehouseName !== 'all') {
-        if (b.warehouseName !== filter.warehouseName) return false;
+      // Warehouse filter (by warehouseId or warehouseName)
+      if (filterObj.warehouseId && filterObj.warehouseId !== 'all') {
+        if (b.warehouseId !== filterObj.warehouseId) return false;
+      }
+      if (filterObj.warehouseName && filterObj.warehouseName !== 'all') {
+        if (b.warehouseName !== filterObj.warehouseName) return false;
       }
 
       // Status filter
-      if (filter?.status && filter.status !== 'all') {
-        if (b.status !== filter.status) return false;
+      if (filterObj.status && filterObj.status !== 'all') {
+        if (b.status !== filterObj.status) return false;
       }
 
       // Product SKU / Name
-      if (filter?.productSku && filter.productSku.trim()) {
-        const q = filter.productSku.toLowerCase().trim();
+      if (filterObj.productSku && typeof filterObj.productSku === 'string' && filterObj.productSku.trim()) {
+        const q = filterObj.productSku.toLowerCase().trim();
         if (
           !b.productSku.toLowerCase().includes(q) &&
           !b.productName.toLowerCase().includes(q)
@@ -516,28 +523,28 @@ export const inventoryStore = {
       }
 
       // Nominal size
-      if (filter?.nominalSize && filter.nominalSize.trim()) {
-        const q = filter.nominalSize.toLowerCase().trim();
+      if (filterObj.nominalSize && typeof filterObj.nominalSize === 'string' && filterObj.nominalSize.trim()) {
+        const q = filterObj.nominalSize.toLowerCase().trim();
         if (!b.nominalSize.toLowerCase().includes(q)) return false;
       }
 
       // Lot number
-      if (filter?.lotNumber && filter.lotNumber.trim()) {
-        if (!b.lotNumber.toLowerCase().includes(filter.lotNumber.toLowerCase().trim())) {
+      if (filterObj.lotNumber && typeof filterObj.lotNumber === 'string' && filterObj.lotNumber.trim()) {
+        if (!b.lotNumber.toLowerCase().includes(filterObj.lotNumber.toLowerCase().trim())) {
           return false;
         }
       }
 
       // Color Tone
-      if (filter?.colorTone && filter.colorTone.trim()) {
-        if (!b.colorTone.toLowerCase().includes(filter.colorTone.toLowerCase().trim())) {
+      if (filterObj.colorTone && typeof filterObj.colorTone === 'string' && filterObj.colorTone.trim()) {
+        if (!b.colorTone.toLowerCase().includes(filterObj.colorTone.toLowerCase().trim())) {
           return false;
         }
       }
 
       // Location Code / Name
-      if (filter?.locationCode && filter.locationCode.trim()) {
-        const locQ = filter.locationCode.toLowerCase().trim();
+      if (filterObj.locationCode && typeof filterObj.locationCode === 'string' && filterObj.locationCode.trim()) {
+        const locQ = filterObj.locationCode.toLowerCase().trim();
         if (
           !b.locationCode.toLowerCase().includes(locQ) &&
           !b.locationName.toLowerCase().includes(locQ)
@@ -547,8 +554,8 @@ export const inventoryStore = {
       }
 
       // Text search
-      if (filter?.search && filter.search.trim()) {
-        const q = filter.search.toLowerCase().trim();
+      if (typeof filterObj.search === 'string' && filterObj.search.trim()) {
+        const q = filterObj.search.toLowerCase().trim();
         const matchSku = b.productSku.toLowerCase().includes(q);
         const matchName = b.productName.toLowerCase().includes(q);
         const matchLot = b.lotNumber.toLowerCase().includes(q);
@@ -564,28 +571,28 @@ export const inventoryStore = {
       }
 
       // Only positive quantity
-      if (filter?.onlyPositiveQty && b.boxes <= 0 && b.oddPieces <= 0) {
+      if (filterObj.onlyPositiveQty && b.boxes <= 0 && b.oddPieces <= 0) {
         return false;
       }
 
       // Only odd lot
-      if (filter?.onlyOddLot && !b.isOddLot) {
+      if (filterObj.onlyOddLot && !b.isOddLot) {
         return false;
       }
 
       // Only below minimum stock
-      if (filter?.onlyBelowMinStock && !b.isBelowMinStock) {
+      if (filterObj.onlyBelowMinStock && !b.isBelowMinStock) {
         return false;
       }
 
       // Accountant: Aging longer than threshold (e.g. 180 days)
-      if (filter?.onlyAgingLongerThanThreshold && b.agingDays < 180) {
+      if (filterObj.onlyAgingLongerThanThreshold && b.agingDays < 180) {
         return false;
       }
 
       // Sales: Lot with minimum total SQM
-      if (filter?.minLotArea && filter.minLotArea > 0) {
-        if (b.sqm < filter.minLotArea) return false;
+      if (filterObj.minLotArea && filterObj.minLotArea > 0) {
+        if (b.sqm < filterObj.minLotArea) return false;
       }
 
       return true;

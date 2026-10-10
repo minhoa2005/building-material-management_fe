@@ -80,3 +80,16 @@ export interface CreateLocationMoveInput {
   notes?: string;
   items: Omit<LocationMoveItem, 'id'>[];
 }
+
+export interface LocationMoveFilterOptions {
+  search?: string;
+  warehouseId?: string;
+  status?: LocationMoveStatus | 'all';
+  fromLocationCode?: string;
+  toLocationCode?: string;
+  productSku?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  actor?: string;
+}
+

@@ -1,6 +1,7 @@
 import type {
   LocationMove,
   CreateLocationMoveInput,
+  LocationMoveFilterOptions,
 } from './locationMoveTypes';
 import { inventoryStore } from './inventoryStore';
 
@@ -210,6 +211,75 @@ function saveToStorage(items: LocationMove[]): void {
 export const locationMoveStore = {
   getAll(): LocationMove[] {
     return loadFromStorage();
+  },
+
+  filterMoves(filter?: LocationMoveFilterOptions): LocationMove[] {
+    let list = loadFromStorage();
+    if (!filter) return list;
+
+    if (filter.status && filter.status !== 'all') {
+      list = list.filter((m) => m.status === filter.status);
+    }
+
+    if (filter.warehouseId && filter.warehouseId !== 'all') {
+      list = list.filter((m) => m.warehouseId === filter.warehouseId);
+    }
+
+    if (filter.fromLocationCode && filter.fromLocationCode.trim()) {
+      const q = filter.fromLocationCode.trim().toLowerCase();
+      list = list.filter((m) =>
+        m.items.some((i) => i.fromLocationCode.toLowerCase().includes(q)),
+      );
+    }
+
+    if (filter.toLocationCode && filter.toLocationCode.trim()) {
+      const q = filter.toLocationCode.trim().toLowerCase();
+      list = list.filter((m) =>
+        m.items.some((i) => i.toLocationCode.toLowerCase().includes(q)),
+      );
+    }
+
+    if (filter.productSku && filter.productSku.trim()) {
+      const q = filter.productSku.trim().toLowerCase();
+      list = list.filter((m) =>
+        m.items.some(
+          (i) =>
+            i.productSku.toLowerCase().includes(q) ||
+            i.productName.toLowerCase().includes(q),
+        ),
+      );
+    }
+
+    if (filter.actor && filter.actor.trim()) {
+      const q = filter.actor.trim().toLowerCase();
+      list = list.filter(
+        (m) =>
+          m.creator.toLowerCase().includes(q) ||
+          (m.assignedTo && m.assignedTo.toLowerCase().includes(q)),
+      );
+    }
+
+    if (filter.search && filter.search.trim()) {
+      const q = filter.search.trim().toLowerCase();
+      list = list.filter(
+        (m) =>
+          m.code.toLowerCase().includes(q) ||
+          m.warehouseName.toLowerCase().includes(q) ||
+          m.reason.toLowerCase().includes(q) ||
+          m.creator.toLowerCase().includes(q) ||
+          (m.assignedTo && m.assignedTo.toLowerCase().includes(q)) ||
+          m.items.some(
+            (i) =>
+              i.productSku.toLowerCase().includes(q) ||
+              i.productName.toLowerCase().includes(q) ||
+              i.fromLocationCode.toLowerCase().includes(q) ||
+              i.toLocationCode.toLowerCase().includes(q) ||
+              i.lotNumber.toLowerCase().includes(q),
+          ),
+      );
+    }
+
+    return list;
   },
 
   getById(id: string): LocationMove | undefined {
