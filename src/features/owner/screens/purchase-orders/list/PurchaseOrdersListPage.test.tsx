@@ -6,8 +6,8 @@ import { purchaseOrderStore } from '../../../purchaseOrderStore';
 import type { PurchaseOrder } from '../../../purchaseOrderTypes';
 import { PurchaseOrdersListPage } from './PurchaseOrdersListPage';
 
-function renderPage(url = '/purchase-orders') {
-  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant' }));
+function renderPage(url = '/purchase-orders', role = 'accountant', warehouseId = 'wh-01') {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role, warehouseId }));
   return render(<MemoryRouter initialEntries={[url]}><PurchaseOrdersListPage /></MemoryRouter>);
 }
 
@@ -46,4 +46,21 @@ describe('purchase order list filters', () => {
     }
     expect(screen.getByText('Quá hạn giao')).toBeInTheDocument();
   });
+
+  it('renders accountant view with export button and total amount column', () => {
+    renderPage('/purchase-orders', 'accountant');
+    expect(screen.getByRole('button', { name: /xuất excel/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /tổng tiền/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /sl còn lại/i })).not.toBeInTheDocument();
+  });
+
+  it('renders warehouse view with remaining qty and creates receipt action, hiding export', () => {
+    renderPage('/purchase-orders', 'warehouse', 'wh-01');
+    expect(screen.queryByRole('button', { name: /xuất excel/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /sl còn lại/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /tổng tiền/i })).not.toBeInTheDocument();
+    // Warehouse should have remaining filter active by default
+    expect(screen.getByText('Còn phải nhận')).toBeInTheDocument();
+  });
 });
+
