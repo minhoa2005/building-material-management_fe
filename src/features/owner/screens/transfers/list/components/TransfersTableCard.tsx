@@ -52,6 +52,7 @@ interface TransfersTableCardProps {
   pendingCount: number;
   completedCount: number;
   rejectedCount: number;
+  canApprove?: boolean;
 }
 
 export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(({
@@ -83,6 +84,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
   pendingCount,
   completedCount,
   rejectedCount,
+  canApprove = true,
 }) => {
   // Resolution Tag Helper
   const renderResolutionTag = (resType?: string) => {
@@ -321,9 +323,9 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
               leftIcon={<EyeOutlined />}
               className="text-xs"
             >
-              {isPending ? 'Thẩm định' : 'Chi tiết'}
+              {canApprove && isPending ? 'Thẩm định' : 'Chi tiết'}
             </Button>
-            {isPending && (
+            {canApprove && isPending && (
               <Button
                 variant="primary"
                 size="sm"
@@ -337,7 +339,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
         );
       },
     },
-  ], [handleOpenDrawer, handleOpenQuickApprove, handleViewEvidence, formatVND]);
+  ], [handleOpenDrawer, handleOpenQuickApprove, handleViewEvidence, formatVND, canApprove]);
 
   return (
     <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">

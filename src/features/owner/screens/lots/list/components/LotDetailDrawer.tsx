@@ -20,6 +20,7 @@ interface LotDetailDrawerProps {
   onOpenLabelModal: (lot: TileLot) => void;
   onOpenEditModal: (lot: TileLot) => void;
   onToggleQuarantine: (lot: TileLot) => void;
+  canEdit?: boolean;
 }
 
 export const LotDetailDrawer: React.FC<LotDetailDrawerProps> = React.memo(({
@@ -30,6 +31,7 @@ export const LotDetailDrawer: React.FC<LotDetailDrawerProps> = React.memo(({
   onOpenLabelModal,
   onOpenEditModal,
   onToggleQuarantine,
+  canEdit = true,
 }) => {
   return (
     <Drawer
@@ -80,30 +82,34 @@ export const LotDetailDrawer: React.FC<LotDetailDrawerProps> = React.memo(({
               >
                 Tạo & In tem
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                leftIcon={<EditOutlined />}
-                onClick={() => onOpenEditModal(detailLot)}
-              >
-                Chỉnh sửa
-              </Button>
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<EditOutlined />}
+                  onClick={() => onOpenEditModal(detailLot)}
+                >
+                  Chỉnh sửa
+                </Button>
+              )}
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant={detailLot.qualityStatus === 'quarantine' ? 'primary' : 'outline'}
-                size="sm"
-                onClick={() => onToggleQuarantine(detailLot)}
-                className={
-                  detailLot.qualityStatus === 'quarantine'
-                    ? '!bg-status-success hover:!bg-status-success/90 !border-status-success text-white'
-                    : 'text-status-error hover:!text-status-error border-status-error/40'
-                }
-              >
-                {detailLot.qualityStatus === 'quarantine'
-                  ? 'Giải toả KCS (Mở xuất bán)'
-                  : 'Phong toả lô (Quarantine)'}
-              </Button>
+              {canEdit && (
+                <Button
+                  variant={detailLot.qualityStatus === 'quarantine' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => onToggleQuarantine(detailLot)}
+                  className={
+                    detailLot.qualityStatus === 'quarantine'
+                      ? '!bg-status-success hover:!bg-status-success/90 !border-status-success text-white'
+                      : 'text-status-error hover:!text-status-error border-status-error/40'
+                  }
+                >
+                  {detailLot.qualityStatus === 'quarantine'
+                    ? 'Giải toả KCS (Mở xuất bán)'
+                    : 'Phong toả lô (Quarantine)'}
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={onClose}>
                 Đóng
               </Button>

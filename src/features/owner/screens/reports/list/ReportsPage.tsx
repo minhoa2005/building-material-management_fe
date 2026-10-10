@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   DownloadOutlined,
@@ -12,15 +12,25 @@ import {
 } from '@ant-design/icons';
 import { Button, Card, Checkbox, Select, Table, Tabs, Tag, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 
 export const ReportsPage: React.FC = () => {
   const location = useLocation();
   const isTransferReport = location.pathname.includes('transfer');
+  const role = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = role === 'warehouse';
 
   const [activeTab, setActiveTab] = useState(isTransferReport ? 'transfer' : 'balance');
   const [comparePrevPeriod, setComparePrevPeriod] = useState(false);
   const warehouses = ownerStore.getWarehouses();
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = warehouses.find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId, warehouses]);
 
   const formatVND = (num: number) => {
     return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
@@ -437,6 +447,11 @@ export const ReportsPage: React.FC = () => {
               <LineChartOutlined /> Báo Cáo Phân Tích &amp; Quản Trị P&amp;L
             </span>
             <span className="text-xs text-text-muted">Dữ liệu tài chính &amp; luân chuyển kho</span>
+            {isWarehouse && assignedWarehouseName && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-neutral px-3 py-1 text-xs font-semibold text-brand border border-border-divider">
+                Kho phụ trách: {assignedWarehouseName}
+              </span>
+            )}
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Báo Cáo Phân Tích Kho &amp; Giá Trị Tồn Hệ Thống
@@ -522,7 +537,7 @@ export const ReportsPage: React.FC = () => {
             <div className="p-3 border-b border-border-divider flex flex-wrap items-center justify-between gap-3 bg-white">
               <div className="flex items-center gap-3">
                 <Select
-                  defaultValue="all"
+                  defaultValue={isWarehouse ? assignedWarehouseName : 'all'}
                   options={[
                     { value: 'all', label: 'Tất cả kho' },
                     ...warehouses.map((w) => ({ value: w.name, label: w.name })),

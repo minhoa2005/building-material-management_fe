@@ -42,6 +42,7 @@ export const ProductListPage: React.FC = () => {
   const currentRole = useCurrentRole();
   const isAccountant = currentRole === 'accountant';
   const isSales = currentRole === 'sales';
+  const isWarehouse = currentRole === 'warehouse';
   const canManage = currentRole === 'owner';
   const latestPurchases = useMemo(() => {
     const latest: Record<string, { unitPrice: number; supplierName: string }> = {};
@@ -413,6 +414,124 @@ export const ProductListPage: React.FC = () => {
           {
             title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
             render: (status: string) => <Tag color={status === 'active' ? undefined : 'default'}>{status === 'active' ? 'Đang kinh doanh' : 'Ngừng'}</Tag>,
+          },
+        ];
+      }
+
+      if (isWarehouse) {
+        return [
+          {
+            title: 'Mã SP',
+            dataIndex: 'sku',
+            key: 'sku',
+            width: 140,
+            sorter: (a, b) => a.sku.localeCompare(b.sku),
+            render: (sku: string, record) => (
+              <div className="flex items-center gap-1.5">
+                <span
+                  onClick={() => navigate(`/products/${record.id}`)}
+                  className="font-mono font-bold text-brand hover:underline cursor-pointer"
+                >
+                  {sku}
+                </span>
+                {record.barcode && (
+                  <Tooltip title={`Mã vạch EAN-13: ${record.barcode}`}>
+                    <BarcodeOutlined className="text-text-muted hover:text-brand cursor-help text-xs" />
+                  </Tooltip>
+                )}
+              </div>
+            ),
+          },
+          {
+            title: 'Tên mẫu',
+            dataIndex: 'name',
+            key: 'name',
+            width: 250,
+            render: (name: string, record) => (
+              <div>
+                <span
+                  onClick={() => navigate(`/products/${record.id}`)}
+                  className="font-semibold text-text-main hover:text-brand cursor-pointer hover:underline text-xs block"
+                >
+                  {name}
+                </span>
+                <span className="text-[11px] text-text-muted">{record.brand}</span>
+              </div>
+            ),
+          },
+          {
+            title: 'Nhóm hàng',
+            dataIndex: 'category',
+            key: 'category',
+            width: 140,
+          },
+          {
+            title: 'Kích thước',
+            key: 'dimensions',
+            width: 130,
+            render: (_, record) => (
+              <span className="font-mono text-xs font-medium text-text-main whitespace-nowrap">
+                {record.dimensions.length} × {record.dimensions.width} mm
+              </span>
+            ),
+          },
+          {
+            title: 'Phân loại',
+            dataIndex: 'grade',
+            key: 'grade',
+            width: 110,
+            render: (grade: string) => (
+              <span
+                className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${
+                  grade === 'A1'
+                    ? 'bg-brand/10 text-brand border-brand/20'
+                    : 'bg-bg-neutral-pill text-text-secondary border-border-divider'
+                }`}
+              >
+                Loại {grade === 'A1' ? '1 (A1)' : grade === 'A2' ? '2 (A2)' : '3 (A3)'}
+              </span>
+            ),
+          },
+          {
+            title: 'Quy cách',
+            key: 'packaging',
+            width: 170,
+            render: (_, record) => {
+              const boxPkg = record.packaging.find((p) => p.name === 'Hộp');
+              if (!boxPkg) return <span className="text-text-muted text-xs">Chưa có quy cách</span>;
+              return (
+                <div className="text-xs text-text-main">
+                  Hộp <strong>{boxPkg.factor} viên</strong> · {boxPkg.sqm} m²
+                </div>
+              );
+            },
+          },
+          {
+            title: 'Tổng tồn khả dụng',
+            key: 'currentStockSqm',
+            width: 170,
+            sorter: (a, b) => a.currentStockSqm - b.currentStockSqm,
+            render: (_, record) => (
+              <div className="text-xs">
+                <span className="font-bold text-text-main text-sm">
+                  {record.currentStockSqm.toLocaleString()} m²
+                </span>
+                <span className="block text-[11px] font-normal text-text-muted">
+                  ({record.currentBoxes.toLocaleString()} hộp)
+                </span>
+              </div>
+            ),
+          },
+          {
+            title: 'Trạng thái',
+            dataIndex: 'status',
+            key: 'status',
+            width: 130,
+            render: (status: 'active' | 'inactive') => (
+              <Tag color={status === 'active' ? 'success' : 'default'}>
+                {status === 'active' ? 'Đang kinh doanh' : 'Ngừng'}
+              </Tag>
+            ),
           },
         ];
       }
@@ -862,7 +981,7 @@ export const ProductListPage: React.FC = () => {
       },
       ];
     },
-    [isAccountant, isSales, lots, canManage, latestPurchases, navigate, formatVND, handleToggleBusiness],
+    [isAccountant, isSales, isWarehouse, lots, canManage, latestPurchases, navigate, formatVND, handleToggleBusiness],
   );
 
   return (

@@ -98,7 +98,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Quy Cách Đóng Gói',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      allowedRoles: ['owner'],
     },
   },
   {
@@ -125,7 +125,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['owner', 'accountant', 'warehouse'],
+      allowedRoles: ['owner', 'accountant'],
       sidebar: {
         label: 'Duyệt Bổ Sung',
         badge: 'Chờ duyệt',
@@ -142,7 +142,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['owner', 'accountant', 'warehouse'],
+      allowedRoles: ['owner', 'accountant'],
     },
   },
   {
@@ -260,7 +260,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Báo Cáo Nhập Xuất Tồn',
       requiresAuth: true,
-      allowedRoles: ['owner'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Báo Cáo Phân Tích',
         key: '/reports/stock-balance',
@@ -276,7 +276,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Báo Cáo Chuyển Kho',
       requiresAuth: true,
-      allowedRoles: ['owner'],
+      allowedRoles: ['owner', 'warehouse'],
     },
   },
   {

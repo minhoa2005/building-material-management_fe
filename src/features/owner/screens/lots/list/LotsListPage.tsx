@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BarcodeOutlined,
   DownloadOutlined,
+  PlusOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import {
@@ -12,6 +13,7 @@ import {
   Tag,
   message,
 } from '@shared/ui';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { TileLot } from '@features/owner/ownerTypes';
 import {
@@ -28,8 +30,18 @@ import {
 } from './components';
 
 export const LotsListPage: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const salesPolicy = ownerStore.getSalesPolicy();
+  const currentRole = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = currentRole === 'warehouse';
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = ownerStore.getWarehouses().find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId]);
 
   // Load lots
   const [lots, setLots] = useState<TileLot[]>(() => ownerStore.getLots());
@@ -280,6 +292,16 @@ export const LotsListPage: React.FC = () => {
 
       if (damagedOnly && lot.qualityStatus !== 'quarantine') return false;
 
+      // 8. Filter by assigned warehouse for warehouse staff
+      if (
+        isWarehouse &&
+        assignedWarehouseName &&
+        !lot.warehouseName.toLowerCase().includes(assignedWarehouseName.toLowerCase()) &&
+        !assignedWarehouseName.toLowerCase().includes(lot.warehouseName.toLowerCase())
+      ) {
+        return false;
+      }
+
       return true;
     });
   }, [
@@ -295,6 +317,8 @@ export const LotsListPage: React.FC = () => {
     agingOnly,
     damagedOnly,
     salesPolicy,
+    isWarehouse,
+    assignedWarehouseName,
   ]);
 
   // Handlers for Drawer & Modals
@@ -533,12 +557,21 @@ export const LotsListPage: React.FC = () => {
               Xuất Excel
             </Button>
             <Button
-              variant="primary"
+              variant="outline"
               leftIcon={<BarcodeOutlined />}
               onClick={handleOpenCreateLabel}
             >
               Tạo tem mã vạch
             </Button>
+            {isWarehouse && (
+              <Button
+                variant="primary"
+                leftIcon={<PlusOutlined />}
+                onClick={() => navigate('/lots/create')}
+              >
+                + Tạo lô
+              </Button>
+            )}
           </div>
         </div>
 
@@ -728,6 +761,7 @@ export const LotsListPage: React.FC = () => {
             setTraceModalOpen(true);
           }}
           oddLotThreshold={salesPolicy.defaultOddLotThreshold}
+          canEdit={!isWarehouse}
         />
 
         {/* LOT DETAIL DRAWER */}
@@ -739,6 +773,7 @@ export const LotsListPage: React.FC = () => {
           onOpenLabelModal={handleOpenCreateLabelForLot}
           onOpenEditModal={handleOpenEdit}
           onToggleQuarantine={handleToggleQuarantineInDrawer}
+          canEdit={!isWarehouse}
         />
 
         {/* TRÌNH TẠO & CẤU HÌNH IN TEM MÃ VẠCH (LABEL CREATOR MODAL) */}

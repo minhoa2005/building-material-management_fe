@@ -8,6 +8,7 @@ import {
   SyncOutlined,
 } from '@ant-design/icons';
 import { Button, message } from '@shared/ui';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { StockAdjustment } from '@features/owner/ownerTypes';
 import {
@@ -27,6 +28,16 @@ import {
 
 export const AdjustmentsListPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const currentRole = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = currentRole === 'warehouse';
+  const canApprove = currentRole === 'owner';
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = ownerStore.getWarehouses().find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId]);
 
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>(() => ownerStore.getAdjustments());
   const [activeTab, setActiveTab] = useState<string>(() => {
@@ -86,8 +97,9 @@ export const AdjustmentsListPage: React.FC = () => {
   }, []);
 
   const warehouseOptions = useMemo(() => {
+    if (isWarehouse && assignedWarehouseName) return [assignedWarehouseName];
     return Array.from(new Set(adjustments.map((a) => a.warehouseName)));
-  }, [adjustments]);
+  }, [adjustments, isWarehouse, assignedWarehouseName]);
 
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
@@ -122,6 +134,11 @@ export const AdjustmentsListPage: React.FC = () => {
   // Filtered List
   const filtered = useMemo(() => {
     return adjustments.filter((item) => {
+      // Role-based warehouse filter
+      if (isWarehouse && assignedWarehouseName && item.warehouseName !== assignedWarehouseName) {
+        return false;
+      }
+
       // Tab filter
       if (activeTab === 'pending' && item.status !== 'pending') return false;
       if (activeTab === 'applied' && item.status !== 'applied') return false;
@@ -159,7 +176,7 @@ export const AdjustmentsListPage: React.FC = () => {
 
       return true;
     });
-  }, [adjustments, activeTab, selectedWarehouse, selectedSourceType, selectedReasonCategory, selectedSeverity, lossOnly, searchQuery]);
+  }, [adjustments, activeTab, selectedWarehouse, selectedSourceType, selectedReasonCategory, selectedSeverity, lossOnly, searchQuery, isWarehouse, assignedWarehouseName]);
 
   // Aggregate Stats
   const stats: AdjustmentsStats = useMemo(() => {
@@ -300,6 +317,11 @@ export const AdjustmentsListPage: React.FC = () => {
             <span className="text-xs font-semibold text-text-muted">
               Phê duyệt chênh lệch & hạch toán chi phí
             </span>
+            {isWarehouse && assignedWarehouseName && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-neutral px-3 py-1 text-xs font-semibold text-brand border border-border-divider">
+                Kho phụ trách: {assignedWarehouseName}
+              </span>
+            )}
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Yêu Cầu Điều Chỉnh Tồn Kho (Stock Adjustments)
@@ -320,17 +342,19 @@ export const AdjustmentsListPage: React.FC = () => {
             Lập phiếu điều chỉnh
           </Button>
 
-          <Button
-            variant="outline"
-            size="md"
-            leftIcon={<ReloadOutlined />}
-            onClick={handleResetMockData}
-            className="text-xs font-semibold"
-          >
-            Dữ liệu mẫu
-          </Button>
+          {canApprove && (
+            <Button
+              variant="outline"
+              size="md"
+              leftIcon={<ReloadOutlined />}
+              onClick={handleResetMockData}
+              className="text-xs font-semibold"
+            >
+              Dữ liệu mẫu
+            </Button>
+          )}
 
-          {selectedRowKeys.length > 0 && (
+          {canApprove && selectedRowKeys.length > 0 && (
             <Button
               variant="primary"
               size="md"
@@ -392,6 +416,7 @@ export const AdjustmentsListPage: React.FC = () => {
         onQuickApprove={handleOpenQuickApprove}
         onOpenPrint={handleOpenPrintModal}
         onOpenPhotos={handleOpenPhotoModal}
+        canApprove={canApprove}
       />
 
       {/* 4. Details View (680px Drawer) */}
@@ -403,6 +428,7 @@ export const AdjustmentsListPage: React.FC = () => {
         onReject={handleOpenReject}
         onPrint={handleOpenPrintModal}
         onOpenPhotos={handleOpenPhotoModal}
+        canApprove={canApprove}
       />
 
       {/* 5. Create Popup Modal */}

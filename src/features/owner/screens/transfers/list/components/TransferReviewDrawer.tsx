@@ -28,6 +28,7 @@ interface TransferReviewDrawerProps {
   onOpenReject: (transfer: StockTransfer) => void;
   onViewEvidencePhoto: (index: number) => void;
   formatVND: (num: number) => string;
+  canApprove?: boolean;
 }
 
 export const TransferReviewDrawer: React.FC<TransferReviewDrawerProps> = React.memo(({
@@ -44,6 +45,7 @@ export const TransferReviewDrawer: React.FC<TransferReviewDrawerProps> = React.m
   onOpenReject,
   onViewEvidencePhoto,
   formatVND,
+  canApprove = true,
 }) => {
   return (
     <Drawer
@@ -90,7 +92,7 @@ export const TransferReviewDrawer: React.FC<TransferReviewDrawerProps> = React.m
       }
       width={680}
       footer={
-        transfer?.status === 'discrepancy_pending' ? (
+        canApprove && transfer?.status === 'discrepancy_pending' ? (
           <div className="flex items-center justify-between py-1">
             <Button
               variant="danger-outline"

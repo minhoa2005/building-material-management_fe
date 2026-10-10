@@ -30,6 +30,7 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { AdjustmentItem, StockAdjustment } from '@features/owner/ownerTypes';
 
@@ -42,6 +43,8 @@ const formatVND = (num: number): string => {
 export const AdjustmentDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const userRole = useCurrentRole();
+  const canApprove = userRole === 'owner';
 
   const [adjustment, setAdjustment] = useState<StockAdjustment | undefined>(() => {
     return id ? ownerStore.getAdjustmentById(id) : undefined;
@@ -319,7 +322,7 @@ export const AdjustmentDetailPage: React.FC = () => {
             >
               Danh sách điều chỉnh
             </Button>
-            {isPending && (
+            {isPending && canApprove && (
               <>
                 <Button
                   variant="danger-outline"

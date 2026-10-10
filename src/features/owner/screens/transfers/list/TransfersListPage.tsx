@@ -7,6 +7,7 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Button, message } from '@shared/ui';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { StockTransfer, TransferEvidence } from '@features/owner/ownerTypes';
 import {
@@ -19,6 +20,17 @@ import {
 
 export const TransfersListPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const currentRole = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = currentRole === 'warehouse';
+  const canApprove = currentRole === 'owner';
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = ownerStore.getWarehouses().find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId]);
+
   const [transfers, setTransfers] = useState<StockTransfer[]>(() => ownerStore.getTransfers());
 
   // Active Tab (defaults to 'discrepancy_pending' if pending exists, else 'all')
@@ -217,6 +229,17 @@ export const TransfersListPage: React.FC = () => {
         }
       }
 
+      // Filter by assigned warehouse for warehouse staff
+      if (isWarehouse && assignedWarehouseName) {
+        const matchFromWh =
+          t.fromWarehouse.toLowerCase().includes(assignedWarehouseName.toLowerCase()) ||
+          assignedWarehouseName.toLowerCase().includes(t.fromWarehouse.toLowerCase());
+        const matchToWh =
+          t.toWarehouse.toLowerCase().includes(assignedWarehouseName.toLowerCase()) ||
+          assignedWarehouseName.toLowerCase().includes(t.toWarehouse.toLowerCase());
+        if (!matchFromWh && !matchToWh) return false;
+      }
+
       return true;
     });
   }, [
@@ -227,6 +250,8 @@ export const TransfersListPage: React.FC = () => {
     selectedResolution,
     discrepancyOnly,
     searchQuery,
+    isWarehouse,
+    assignedWarehouseName,
   ]);
 
   // Selected Pending Items for Batch Processing
@@ -427,7 +452,7 @@ export const TransfersListPage: React.FC = () => {
         />
 
         {/* 3. Batch Selection Toolbar (if any rows selected) */}
-        {selectedRowKeys.length > 0 && (
+        {canApprove && selectedRowKeys.length > 0 && (
           <div className="flex items-center justify-between bg-brand-light border border-border-brand rounded-xl px-5 py-3 shadow-xs">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-xs sm:text-sm text-brand">
@@ -490,6 +515,7 @@ export const TransfersListPage: React.FC = () => {
           pendingCount={stats.pendingCount}
           completedCount={stats.completedCount}
           rejectedCount={stats.rejectedCount}
+          canApprove={canApprove}
         />
 
         {/* 5. Right Slide-over Advanced Search Drawer */}
@@ -535,6 +561,7 @@ export const TransfersListPage: React.FC = () => {
             }
           }}
           formatVND={formatVND}
+          canApprove={canApprove}
         />
 
         {/* 7-10. Approval & Evidence Modals */}

@@ -77,6 +77,7 @@ export interface AdjustmentListViewProps {
   onQuickApprove: (item: StockAdjustment) => void;
   onOpenPrint: (item: StockAdjustment) => void;
   onOpenPhotos: (photos: EvidencePhoto[], slipCode: string) => void;
+  canApprove?: boolean;
 }
 
 export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
@@ -107,6 +108,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
   onQuickApprove,
   onOpenPrint,
   onOpenPhotos,
+  canApprove = true,
 }) => {
   const navigate = useNavigate();
 
@@ -378,9 +380,9 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
             className="text-xs"
             leftIcon={<EyeOutlined />}
           >
-            {r.status === 'pending' ? 'Duyệt' : 'Xem'}
+            {canApprove && r.status === 'pending' ? 'Duyệt' : 'Xem'}
           </Button>
-          {r.status === 'pending' && (
+          {canApprove && r.status === 'pending' && (
             <Button
               variant="outline"
               size="sm"
@@ -688,13 +690,17 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
         rowKey="id"
         pagination={false}
         className="overflow-x-auto"
-        rowSelection={{
-          selectedRowKeys,
-          onChange: (keys) => onSelectRowKeys(keys),
-          getCheckboxProps: (record) => ({
-            disabled: record.status !== 'pending',
-          }),
-        }}
+        rowSelection={
+          canApprove
+            ? {
+                selectedRowKeys,
+                onChange: (keys) => onSelectRowKeys(keys),
+                getCheckboxProps: (record) => ({
+                  disabled: record.status !== 'pending',
+                }),
+              }
+            : undefined
+        }
         expandable={{
           expandIcon: ({ expanded, onExpand, record }) =>
             expanded ? (

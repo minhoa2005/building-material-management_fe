@@ -21,6 +21,7 @@ interface LotsTableCardProps {
   onOpenCreateLabelForLot: (lot: TileLot) => void;
   onOpenTraceModal: (lot: TileLot) => void;
   oddLotThreshold: number;
+  canEdit?: boolean;
 }
 
 export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
@@ -31,6 +32,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
   onOpenCreateLabelForLot,
   onOpenTraceModal,
   oddLotThreshold,
+  canEdit = true,
 }) => {
   const columns: ColumnsType<TileLot> = useMemo(() => [
     {
@@ -298,15 +300,17 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
           >
             Chi tiết
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<EditOutlined />}
-            onClick={() => onOpenEdit(record)}
-            className="!px-2"
-          >
-            Sửa
-          </Button>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<EditOutlined />}
+              onClick={() => onOpenEdit(record)}
+              className="!px-2"
+            >
+              Sửa
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -330,7 +334,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
         </div>
       ),
     },
-  ], [onOpenDetail, onOpenEdit, onOpenCreateLabelForLot, onOpenTraceModal, oddLotThreshold]);
+  ], [onOpenDetail, onOpenEdit, onOpenCreateLabelForLot, onOpenTraceModal, oddLotThreshold, canEdit]);
 
   return (
     <Card className="border-border-divider p-0 overflow-hidden">

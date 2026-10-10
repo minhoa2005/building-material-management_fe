@@ -28,8 +28,9 @@ export const ProductDetailPage: React.FC = () => {
   const userRole = useCurrentRole();
   const isAccountant = userRole === 'accountant';
   const isSales = userRole === 'sales';
-  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant && !isSales;
-  const canViewCost = (userRole === 'owner' || userRole === 'admin' || isAccountant) && !isSales;
+  const isWarehouse = userRole === 'warehouse';
+  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant && !isSales && !isWarehouse;
+  const canViewCost = (userRole === 'owner' || userRole === 'admin' || isAccountant) && !isSales && !isWarehouse;
 
   // Load product
   const [product, setProduct] = useState<TileProductDetail | undefined>(() => {
@@ -283,6 +284,88 @@ export const ProductDetailPage: React.FC = () => {
         ];
       }
 
+      if (isWarehouse) {
+        return [
+          {
+            key: 'info',
+            label: 'Thông Tin',
+            children: (
+              <div className="space-y-6">
+                <ProductInfoTab
+                  product={product}
+                  isEditing={false}
+                  canEdit={false}
+                  canViewCost={false}
+                  editForm={editForm}
+                  setEditForm={setEditForm}
+                  onStartEdit={handleStartEdit}
+                  onCancelEdit={handleCancelEdit}
+                  onSaveEdit={handleSaveEdit}
+                  formatVND={formatVND}
+                />
+                <ProductPackagingTab
+                  product={product}
+                  canConfigure={false}
+                  onConfigurePackaging={() => {}}
+                />
+              </div>
+            ),
+          },
+          {
+            key: 'inventory',
+            label: 'Tồn Theo Lô & Vị Trí',
+            children: (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between bg-bg-neutral/40 p-3 rounded-lg border border-border-divider">
+                  <span className="text-xs text-text-secondary">
+                    Xem tồn chi tiết toàn kho và phân bổ vị trí kệ lưu trữ tại màn hình Tồn kho.
+                  </span>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => navigate('/inventory')}
+                    className="!p-0 text-brand font-semibold text-xs"
+                  >
+                    Mở màn hình Tồn kho &rarr;
+                  </Button>
+                </div>
+                <ProductLotsTab
+                  lots={allLots}
+                  warehouseFilter={inventoryWarehouseFilter}
+                  onWarehouseFilterChange={setInventoryWarehouseFilter}
+                />
+              </div>
+            ),
+          },
+          {
+            key: 'movements',
+            label: 'Biến Động Gần Đây',
+            children: (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between bg-bg-neutral/40 p-3 rounded-lg border border-border-divider">
+                  <span className="text-xs text-text-secondary">
+                    Hiển thị 20 biến động mới nhất của sản phẩm. Xem đầy đủ lịch sử tại Biến động tồn kho.
+                  </span>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => navigate('/inventory/movements')}
+                    className="!p-0 text-brand font-semibold text-xs"
+                  >
+                    Xem lịch sử biến động &rarr;
+                  </Button>
+                </div>
+                <ProductMovementsTab
+                  stockMovements={stockMovements.slice(0, 20)}
+                  docTypeFilter={movementDocTypeFilter}
+                  onDocTypeFilterChange={setMovementDocTypeFilter}
+                />
+              </div>
+            ),
+          },
+        ];
+      }
+
       if (isAccountant) {
         return [
           {
@@ -402,6 +485,7 @@ export const ProductDetailPage: React.FC = () => {
       product,
       isAccountant,
       isSales,
+      isWarehouse,
       isEditing,
       canEdit,
       canViewCost,

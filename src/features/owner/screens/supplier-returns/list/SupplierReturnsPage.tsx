@@ -18,7 +18,7 @@ import {
   Tag,
   message,
 } from '@shared/ui';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type {
   SupplierReturnOrder,
@@ -40,7 +40,16 @@ export const SupplierReturnsPage: React.FC = () => {
   const role = useCurrentRole();
   const canApprove = role === 'owner';
   const isAccountant = role === 'accountant';
+  const isWarehouse = role === 'warehouse';
+  const currentUser = getCurrentUser();
   const navigate = useNavigate();
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = ownerStore.getWarehouses().find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId]);
+
   // Load supplier returns from store
   const [returns, setReturns] = useState<SupplierReturnOrder[]>(() =>
     ownerStore.getSupplierReturns(),
@@ -110,8 +119,9 @@ export const SupplierReturnsPage: React.FC = () => {
   }, [returns]);
 
   const warehouseOptions = useMemo(() => {
+    if (isWarehouse && assignedWarehouseName) return [assignedWarehouseName];
     return Array.from(new Set(returns.map((r) => r.warehouseName).filter(Boolean) as string[]));
-  }, [returns]);
+  }, [returns, isWarehouse, assignedWarehouseName]);
 
   // Aggregate KPI metrics
   const stats = useMemo(() => {
@@ -216,6 +226,15 @@ export const SupplierReturnsPage: React.FC = () => {
   // Filtered List
   const filteredReturns = useMemo(() => {
     return returns.filter((r) => {
+      // Role-based warehouse filter
+      if (isWarehouse && assignedWarehouseName && r.warehouseName) {
+        const normR = r.warehouseName.toLowerCase();
+        const normAssigned = assignedWarehouseName.toLowerCase();
+        if (!normR.includes(normAssigned) && !normAssigned.includes(normR)) {
+          return false;
+        }
+      }
+
       // Tab filter
       if (activeTab === 'pending' && r.status !== 'pending') return false;
       if (activeTab === 'approved' && r.status !== 'approved') return false;
@@ -277,6 +296,8 @@ export const SupplierReturnsPage: React.FC = () => {
     selectedWarehouse,
     highDefectOnly,
     searchQuery,
+    isWarehouse,
+    assignedWarehouseName,
   ]);
 
   // Selected Pending Items for Batch Actions
@@ -510,6 +531,11 @@ export const SupplierReturnsPage: React.FC = () => {
             <span className="text-xs font-semibold text-text-muted">
               {canApprove ? 'Phê duyệt: Chủ cửa hàng' : 'Theo dõi yêu cầu trả hàng nhà cung cấp'}
             </span>
+            {isWarehouse && assignedWarehouseName && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-neutral px-3 py-1 text-xs font-semibold text-brand border border-border-divider">
+                Kho phụ trách: {assignedWarehouseName}
+              </span>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-text-main">
             Yêu Cầu Trả Hàng Nhà Cung Cấp

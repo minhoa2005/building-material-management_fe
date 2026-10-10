@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
   FolderOpenOutlined,
@@ -21,6 +22,7 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { Warehouse, WarehouseLocation } from '@features/owner/ownerTypes';
 
@@ -44,6 +46,13 @@ const renderLocationTypeName = (type: WarehouseLocation['type']) => {
 };
 
 export const WarehousesPage: React.FC = () => {
+  const navigate = useNavigate();
+  const currentRole = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = currentRole === 'warehouse';
+  const canManage = currentRole === 'owner' || currentRole === 'admin';
+  const assignedWarehouseId = isWarehouse ? currentUser?.warehouseId || 'wh-01' : 'all';
+
   const [warehouses, setWarehouses] = useState<Warehouse[]>(() => ownerStore.getWarehouses());
   const [locations, setLocations] = useState<WarehouseLocation[]>(() => ownerStore.getLocations());
 
@@ -51,7 +60,9 @@ export const WarehousesPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   // Tree selection state
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('all');
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(
+    isWarehouse ? (currentUser?.warehouseId || 'wh-01') : 'all',
+  );
   const [selectedZone, setSelectedZone] = useState<string>('all');
 
   // Modal Create/Edit Location (UC-43, UC-44)
@@ -138,6 +149,9 @@ export const WarehousesPage: React.FC = () => {
       if (fillFilter === 'empty' && loc.fillPercent > 0) return false;
       if (fillFilter === 'available' && (loc.fillPercent >= 80 || loc.fillPercent === 0)) return false;
 
+      // Filter by assigned warehouse for warehouse staff
+      if (isWarehouse && loc.warehouseId !== assignedWarehouseId) return false;
+
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchCode = loc.code.toLowerCase().includes(q);
@@ -147,7 +161,7 @@ export const WarehousesPage: React.FC = () => {
       }
       return true;
     });
-  }, [locations, selectedWarehouseId, selectedZone, typeFilter, statusFilter, fillFilter, searchQuery]);
+  }, [locations, selectedWarehouseId, selectedZone, typeFilter, statusFilter, fillFilter, searchQuery, isWarehouse, assignedWarehouseId]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -262,7 +276,17 @@ export const WarehousesPage: React.FC = () => {
       dataIndex: 'code',
       key: 'code',
       width: 150,
-      render: (code: string) => <span className="font-mono font-bold text-brand">{code}</span>,
+      render: (code: string, record) => (
+        <span
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/warehouses/locations/${record.id}`);
+          }}
+          className="font-mono font-bold text-brand hover:underline cursor-pointer"
+        >
+          {code}
+        </span>
+      ),
     },
     {
       title: 'Kho & Khu Vực',
@@ -332,14 +356,22 @@ export const WarehousesPage: React.FC = () => {
       width: 130,
       render: (st: string, record) => (
         <div className="flex items-center gap-2">
-          <Switch
-            checked={st === 'active'}
-            onChange={() => handleToggleLocationStatus(record)}
-            size="small"
-          />
-          <span className={st === 'active' ? 'text-xs text-text-main' : 'text-xs text-status-error'}>
-            {st === 'active' ? 'Hoạt động' : 'Tạm khóa'}
-          </span>
+          {canManage ? (
+            <Switch
+              checked={st === 'active'}
+              onChange={() => handleToggleLocationStatus(record)}
+              size="small"
+            />
+          ) : (
+            <Tag color={st === 'active' ? 'success' : 'default'}>
+              {st === 'active' ? 'Hoạt động' : 'Tạm khóa'}
+            </Tag>
+          )}
+          {canManage && (
+            <span className={st === 'active' ? 'text-xs text-text-main' : 'text-xs text-status-error'}>
+              {st === 'active' ? 'Hoạt động' : 'Tạm khóa'}
+            </span>
+          )}
         </div>
       ),
     },
@@ -348,12 +380,25 @@ export const WarehousesPage: React.FC = () => {
       key: 'actions',
       width: 90,
       render: (_, record) => (
-        <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(record)}>
-          Sửa
-        </Button>
+        canManage ? (
+          <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(record)}>
+            Sửa
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/warehouses/locations/${record.id}`);
+            }}
+          >
+            Chi tiết
+          </Button>
+        )
       ),
     },
-  ], [handleToggleLocationStatus, handleOpenEdit]);
+  ], [handleToggleLocationStatus, handleOpenEdit, canManage, navigate]);
 
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
@@ -375,14 +420,16 @@ export const WarehousesPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleResetMockData}
-            leftIcon={<ReloadOutlined />}
-          >
-            Dữ liệu mẫu
-          </Button>
+          {canManage && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleResetMockData}
+              leftIcon={<ReloadOutlined />}
+            >
+              Dữ liệu mẫu
+            </Button>
+          )}
 
           <div className="flex rounded-lg border border-border-divider p-0.5 bg-bg-neutral-pill gap-1">
             <Button
@@ -403,13 +450,15 @@ export const WarehousesPage: React.FC = () => {
             </Button>
           </div>
 
-          <Button
-            variant="primary"
-            leftIcon={<PlusOutlined />}
-            onClick={handleOpenCreate}
-          >
-            Tạo Vị Trí Mới
-          </Button>
+          {canManage && (
+            <Button
+              variant="primary"
+              leftIcon={<PlusOutlined />}
+              onClick={handleOpenCreate}
+            >
+              Tạo Vị Trí Mới
+            </Button>
+          )}
         </div>
       </div>
 
@@ -631,6 +680,14 @@ export const WarehousesPage: React.FC = () => {
                 dataSource={filteredLocations}
                 rowKey="id"
                 pagination={false}
+                onRow={(record) => ({
+                  onClick: () => {
+                    if (isWarehouse) {
+                      navigate(`/warehouses/locations/${record.id}`);
+                    }
+                  },
+                  className: isWarehouse ? 'cursor-pointer hover:bg-bg-neutral/40' : undefined,
+                })}
                 locale={{
                   emptyText: (
                     <EmptyState
@@ -648,7 +705,13 @@ export const WarehousesPage: React.FC = () => {
                 return (
                   <div
                     key={loc.id}
-                    onClick={() => handleOpenEdit(loc)}
+                    onClick={() => {
+                      if (isWarehouse) {
+                        navigate(`/warehouses/locations/${loc.id}`);
+                      } else {
+                        handleOpenEdit(loc);
+                      }
+                    }}
                     className="cursor-pointer p-4 rounded-xl border border-border-divider bg-white hover:border-brand shadow-xs transition-all space-y-2 hover:shadow-sm"
                   >
                     <div className="flex justify-between items-center">

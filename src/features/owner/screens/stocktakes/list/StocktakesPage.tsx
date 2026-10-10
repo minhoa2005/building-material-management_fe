@@ -6,6 +6,7 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Button, message } from '@shared/ui';
+import { useCurrentRole, getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@features/owner/ownerStore';
 import type { StocktakeAudit } from '@features/owner/ownerTypes';
 import {
@@ -17,8 +18,19 @@ import {
 } from './components';
 
 export const StocktakesPage: React.FC = () => {
+  const currentRole = useCurrentRole();
+  const currentUser = getCurrentUser();
+  const isWarehouse = currentRole === 'warehouse';
+  const canManage = currentRole === 'owner';
+
   const [audits, setAudits] = useState<StocktakeAudit[]>(() => ownerStore.getStocktakes());
   const warehouses = ownerStore.getWarehouses();
+
+  const assignedWarehouseName = useMemo(() => {
+    if (!isWarehouse) return '';
+    const wh = warehouses.find((w) => w.id === currentUser?.warehouseId);
+    return wh?.name || 'Kho Hà Nội (Kho Tổng)';
+  }, [isWarehouse, currentUser?.warehouseId, warehouses]);
 
   // Active Tab: default to 'all' for full overview
   const [activeTab, setActiveTab] = useState<string>('all');
@@ -182,9 +194,17 @@ export const StocktakesPage: React.FC = () => {
         if (!matchTitle && !matchCode && !matchWh && !matchManager) return false;
       }
 
+      // Filter by assigned warehouse for warehouse staff
+      if (isWarehouse && assignedWarehouseName) {
+        const matchWh =
+          a.warehouseName.toLowerCase().includes(assignedWarehouseName.toLowerCase()) ||
+          assignedWarehouseName.toLowerCase().includes(a.warehouseName.toLowerCase());
+        if (!matchWh) return false;
+      }
+
       return true;
     });
-  }, [audits, activeTab, selectedWarehouse, selectedType, blindOnly, searchQuery]);
+  }, [audits, activeTab, selectedWarehouse, selectedType, blindOnly, searchQuery, isWarehouse, assignedWarehouseName]);
 
   // Open Drawer
   const handleOpenDrawer = useCallback((audit: StocktakeAudit) => {
@@ -307,15 +327,17 @@ export const StocktakesPage: React.FC = () => {
             >
               Mô phỏng đếm mù
             </Button>
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<PlusOutlined />}
-              onClick={handleOpenCreate}
-              className="font-bold shadow-sm"
-            >
-              + Tạo đợt kiểm kê
-            </Button>
+            {canManage && (
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<PlusOutlined />}
+                onClick={handleOpenCreate}
+                className="font-bold shadow-sm"
+              >
+                + Tạo đợt kiểm kê
+              </Button>
+            )}
           </div>
         </div>
 

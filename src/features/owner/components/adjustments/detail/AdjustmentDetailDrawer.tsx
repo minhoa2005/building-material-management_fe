@@ -23,6 +23,7 @@ export interface AdjustmentDetailDrawerProps {
   onReject: (adjustment: StockAdjustment) => void;
   onPrint: (adjustment: StockAdjustment) => void;
   onOpenPhotos: (photos: EvidencePhoto[], slipCode: string) => void;
+  canApprove?: boolean;
 }
 
 export const AdjustmentDetailDrawer: React.FC<AdjustmentDetailDrawerProps> = ({
@@ -33,6 +34,7 @@ export const AdjustmentDetailDrawer: React.FC<AdjustmentDetailDrawerProps> = ({
   onReject,
   onPrint,
   onOpenPhotos,
+  canApprove = true,
 }) => {
   const [tabMap, setTabMap] = useState<Record<string, string>>({});
   const [accountMap, setAccountMap] = useState<Record<string, AccountingAccount>>({});
@@ -175,7 +177,7 @@ export const AdjustmentDetailDrawer: React.FC<AdjustmentDetailDrawerProps> = ({
       }
       width={680}
       footer={
-        adjustment.status === 'pending' ? (
+        canApprove && adjustment.status === 'pending' ? (
           <div className="flex items-center justify-between py-2 border-t border-border-divider">
             <Button
               variant="danger-outline"
