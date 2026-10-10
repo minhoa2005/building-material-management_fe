@@ -53,7 +53,9 @@ export { CustomerReturnCreatePage } from './screens/customer-returns/step/Custom
 export { CustomerReturnDetailPage } from './screens/customer-returns/detail/CustomerReturnDetailPage';
 
 export { ownerStore } from './ownerStore';
+export { issueRequestStore } from './issueRequestStore';
 export * from './ownerTypes';
+export * from './issueRequestTypes';
 
 // Backward compatibility with legacy components and mockData
 export {

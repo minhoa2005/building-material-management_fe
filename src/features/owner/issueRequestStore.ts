@@ -1,0 +1,248 @@
+import { getCurrentUser } from '@shared/hooks';
+import type { CustomerPreset, IssueRequest } from './issueRequestTypes';
+
+const ISSUE_REQUESTS_STORAGE_KEY = 'tile_erp_issue_requests_data';
+
+export const CUSTOMER_PRESETS: CustomerPreset[] = [
+  {
+    id: 'cust-01',
+    name: 'Công ty CP Xây Dựng Hòa Bình (Dự án Ecopark)',
+    phone: '0912345678',
+    address: 'Khu đô thị Ecopark, Xã Xuân Quan, Huyện Văn Giang, Tỉnh Hưng Yên',
+  },
+  {
+    id: 'cust-02',
+    name: 'Anh Trần Hữu Tuấn (Biệt thự Ciputra)',
+    phone: '0988123456',
+    address: 'Lô Q2 KĐT Nam Thăng Long Ciputra, Phường Phú Thượng, Quận Tây Hồ, Hà Nội',
+  },
+  {
+    id: 'cust-03',
+    name: 'Chị Lê Thị Bích Ngọc (Vinhomes Ocean Park)',
+    phone: '0904555888',
+    address: 'Biệt thự Sao Biển SB-18, Vinhomes Ocean Park, Huyện Gia Lâm, Hà Nội',
+  },
+  {
+    id: 'cust-04',
+    name: 'Xây dựng Phục Hưng Holdings (Dự án Mỹ Đình)',
+    phone: '0977222333',
+    address: 'Tòa nhà Phục Hưng, KĐT Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
+  },
+  {
+    id: 'cust-05',
+    name: 'Anh Nguyễn Minh Đức (Nhà phố Tây Hồ)',
+    phone: '0936888999',
+    address: 'Số 45 ngõ 124 Âu Cơ, Phường Tứ Liên, Quận Tây Hồ, Hà Nội',
+  },
+];
+
+const DEFAULT_ISSUE_REQUESTS: IssueRequest[] = [
+  {
+    id: 'req-120',
+    code: 'YCXK-2026-0120',
+    customerId: 'cust-01',
+    customerName: 'Công ty CP Xây Dựng Hòa Bình (Dự án Ecopark)',
+    customerPhone: '0912345678',
+    deliveryAddress: 'Khu đô thị Ecopark, Xã Xuân Quan, Huyện Văn Giang, Tỉnh Hưng Yên',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Tổng Hà Nội',
+    deliveryDate: '2026-10-12',
+    priority: 'urgent',
+    deliveryMethod: 'delivery',
+    notes: 'Giao buổi sáng, xe tải 5 tấn vào được công trường cổng số 2.',
+    status: 'pending',
+    createdAt: '2026-10-10 14:30',
+    createdBy: 'Trần Thị Thu Trang (Sales)',
+    items: [
+      {
+        id: 'line-120-1',
+        productId: 'prod-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        brand: 'Prime Evolution',
+        unit: 'sqm',
+        requiredQty: 100,
+        lossRate: 5,
+        issueQtyBoxes: 55,
+        actualSqm: 105.6,
+        assignedLotId: 'lot-01',
+        assignedLotNumber: 'LOT-PRI-20260901',
+        assignedLotTone: 'Tone A1 (Trắng Khói)',
+        acceptMultiLot: false,
+        unitPrice: 285000,
+        totalAmount: 30096000,
+        weightKg: 1375,
+        notes: 'Ốp phòng khách chính, yêu cầu kiểm tra kỹ góc cạnh',
+      },
+    ],
+    totalBoxes: 55,
+    totalSqm: 105.6,
+    totalWeightKg: 1375,
+    totalAmount: 30096000,
+    history: [
+      {
+        id: 'hist-120-1',
+        timestamp: '2026-10-10 14:30',
+        actor: 'Trần Thị Thu Trang (Sales)',
+        action: 'Tạo và gửi yêu cầu xuất kho',
+        note: 'Gửi yêu cầu xuất kho sang bộ phận kho vận',
+      },
+    ],
+  },
+  {
+    id: 'req-119',
+    code: 'YCXK-2026-0119',
+    customerId: 'cust-02',
+    customerName: 'Anh Trần Hữu Tuấn (Biệt thự Ciputra)',
+    customerPhone: '0988123456',
+    deliveryAddress: 'Lô Q2 KĐT Nam Thăng Long Ciputra, Phường Phú Thượng, Quận Tây Hồ, Hà Nội',
+    warehouseId: 'wh-02',
+    warehouseName: 'Kho Đông Anh',
+    deliveryDate: '2026-10-11',
+    priority: 'normal',
+    deliveryMethod: 'delivery',
+    notes: 'Khu đô thị cấm xe tải trên 3.5 tấn sau 18h',
+    status: 'picking',
+    createdAt: '2026-10-09 10:15',
+    createdBy: 'Nguyễn Văn Nam (Sales)',
+    items: [
+      {
+        id: 'line-119-1',
+        productId: 'prod-02',
+        productSku: 'GK-VIG-6060-M1',
+        productName: 'Gạch Lát Nền Viglacera Platinum Men Matt',
+        brand: 'Viglacera Platinum',
+        unit: 'box',
+        requiredQty: 40,
+        lossRate: 0,
+        issueQtyBoxes: 40,
+        actualSqm: 57.6,
+        assignedLotId: 'lot-03',
+        assignedLotNumber: 'LOT-VIG-20260905',
+        assignedLotTone: 'Tone M2 (Xám Xi Măng)',
+        acceptMultiLot: false,
+        unitPrice: 245000,
+        totalAmount: 14112000,
+        weightKg: 1080,
+      },
+    ],
+    totalBoxes: 40,
+    totalSqm: 57.6,
+    totalWeightKg: 1080,
+    totalAmount: 14112000,
+  },
+  {
+    id: 'req-118',
+    code: 'YCXK-2026-0118',
+    customerId: 'cust-03',
+    customerName: 'Chị Lê Thị Bích Ngọc (Vinhomes Ocean Park)',
+    customerPhone: '0904555888',
+    deliveryAddress: 'Biệt thự Sao Biển SB-18, Vinhomes Ocean Park, Huyện Gia Lâm, Hà Nội',
+    warehouseId: 'wh-01',
+    warehouseName: 'Kho Tổng Hà Nội',
+    deliveryDate: '2026-10-10',
+    priority: 'normal',
+    deliveryMethod: 'pickup',
+    notes: 'Khách hàng tự điều xe tải riêng tới nhận tại kho',
+    status: 'dispatched',
+    createdAt: '2026-10-08 16:00',
+    createdBy: 'Trần Thị Thu Trang (Sales)',
+    items: [
+      {
+        id: 'line-118-1',
+        productId: 'prod-01',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng',
+        brand: 'Prime Evolution',
+        unit: 'sqm',
+        requiredQty: 80,
+        lossRate: 5,
+        issueQtyBoxes: 44,
+        actualSqm: 84.48,
+        unitPrice: 285000,
+        totalAmount: 24076800,
+        weightKg: 1100,
+      },
+    ],
+    totalBoxes: 44,
+    totalSqm: 84.48,
+    totalWeightKg: 1100,
+    totalAmount: 24076800,
+  },
+];
+
+class IssueRequestStore {
+  private getStoredRequests(): IssueRequest[] {
+    try {
+      const raw = localStorage.getItem(ISSUE_REQUESTS_STORAGE_KEY);
+      if (raw) {
+        return JSON.parse(raw) as IssueRequest[];
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_ISSUE_REQUESTS;
+  }
+
+  private saveStoredRequests(list: IssueRequest[]): void {
+    try {
+      localStorage.setItem(ISSUE_REQUESTS_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+      // ignore
+    }
+  }
+
+  getIssueRequests(): IssueRequest[] {
+    return this.getStoredRequests();
+  }
+
+  getIssueRequestById(id: string): IssueRequest | undefined {
+    return this.getStoredRequests().find((r) => r.id === id);
+  }
+
+  getCustomerPresets(): CustomerPreset[] {
+    return CUSTOMER_PRESETS;
+  }
+
+  createIssueRequest(data: Omit<IssueRequest, 'id' | 'code' | 'createdAt' | 'createdBy'>): IssueRequest {
+    const list = this.getStoredRequests();
+    const currentYear = new Date().getFullYear();
+    const nextSeq = list.length + 121;
+    const code = `YCXK-${currentYear}-${String(nextSeq).padStart(4, '0')}`;
+    const user = getCurrentUser();
+
+    const newRequest: IssueRequest = {
+      ...data,
+      id: `req-${nextSeq}`,
+      code,
+      createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      createdBy: user?.name ? `${user.name} (Sales)` : 'Nhân viên Bán hàng',
+      history: [
+        {
+          id: `hist-${Date.now()}`,
+          timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+          actor: user?.name || 'Nhân viên Bán hàng',
+          action: data.status === 'draft' ? 'Lưu nháp yêu cầu xuất kho' : 'Gửi yêu cầu xuất kho',
+          note: data.status === 'draft' ? 'Lưu thông tin nháp' : 'Chờ bộ phận kho vận tiếp nhận soạn hàng',
+        },
+      ],
+    };
+
+    const updated = [newRequest, ...list];
+    this.saveStoredRequests(updated);
+    return newRequest;
+  }
+
+  updateIssueRequest(id: string, patch: Partial<IssueRequest>): IssueRequest | undefined {
+    const list = this.getStoredRequests();
+    const index = list.findIndex((r) => r.id === id);
+    if (index === -1) return undefined;
+
+    const updatedItem = { ...list[index], ...patch };
+    list[index] = updatedItem;
+    this.saveStoredRequests(list);
+    return updatedItem;
+  }
+}
+
+export const issueRequestStore = new IssueRequestStore();
