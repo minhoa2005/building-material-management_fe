@@ -65,6 +65,11 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     status: 'active',
     openPoCount: 3,
     paymentTerms: 'Net 30',
+    taxCode: '0101567890',
+    address: 'KCN Bình Xuyên, Huyện Bình Xuyên, Tỉnh Vĩnh Phúc',
+    contactPerson: 'Nguyễn Văn Hùng',
+    leadTimeDays: 7,
+    notes: 'Đối tác chiến lược cung ứng gạch lát Prime',
   },
   {
     id: 'sup-02',
@@ -77,6 +82,11 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     status: 'active',
     openPoCount: 2,
     paymentTerms: 'Net 15',
+    taxCode: '0100106204',
+    address: 'Tòa nhà Viglacera, Số 1 Đại lộ Thăng Long, Mễ Trì, Nam Từ Liêm, Hà Nội',
+    contactPerson: 'Trần Thị Thu Trang',
+    leadTimeDays: 5,
+    notes: 'Nhà cung cấp gạch ốp tường và ceramic Viglacera',
   },
   {
     id: 'sup-03',
@@ -89,6 +99,11 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     status: 'active',
     openPoCount: 1,
     paymentTerms: 'Net 30',
+    taxCode: '3600245678',
+    address: 'KCN Gò Dầu, Xã Phước Thái, Huyện Long Thành, Tỉnh Đồng Nai',
+    contactPerson: 'Lê Hoàng Nam',
+    leadTimeDays: 10,
+    notes: 'Đối tác gạch Taicera men matt xuất khẩu',
   },
   {
     id: 'sup-04',
@@ -102,6 +117,11 @@ const DEFAULT_SUPPLIERS: SupplierPartner[] = [
     statusReason: 'Tỉ lệ mẻ cạnh khi giao hàng cao, tạm dừng nhập tháng 9',
     openPoCount: 0,
     paymentTerms: 'Trả ngay',
+    taxCode: '0300456789',
+    address: 'Số 7/3 Đại lộ Bình Dương, Thuận An, Bình Dương',
+    contactPerson: 'Võ Minh Trí',
+    leadTimeDays: 6,
+    notes: 'Thương hiệu gạch Đồng Tâm cao cấp',
   },
 ];
 
@@ -3406,12 +3426,90 @@ export const ownerStore = {
   getSuppliers(): SupplierPartner[] {
     return loadFromStorage(STORAGE_KEYS.SUPPLIERS, DEFAULT_SUPPLIERS);
   },
+  getSupplierById(id: string): SupplierPartner | undefined {
+    return this.getSuppliers().find((s) => s.id === id);
+  },
+  createSupplier(data: Omit<SupplierPartner, 'id' | 'status' | 'defectRate90d' | 'openPoCount'> & Partial<SupplierPartner>): SupplierPartner {
+    const list = this.getSuppliers();
+    const cleanCode = (data.code || '').trim().toUpperCase();
+    const cleanTaxCode = (data.taxCode || '').trim();
+
+    if (list.some((s) => s.code.toUpperCase() === cleanCode)) {
+      throw new Error(`Mã nhà cung cấp "${cleanCode}" đã tồn tại trên hệ thống.`);
+    }
+
+    if (cleanTaxCode && list.some((s) => s.taxCode && s.taxCode.trim() === cleanTaxCode)) {
+      throw new Error(`Mã số thuế "${cleanTaxCode}" đã được sử dụng bởi nhà cung cấp khác.`);
+    }
+
+    const newId = `sup-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
+    const newSupplier: SupplierPartner = {
+      ...data,
+      id: newId,
+      code: cleanCode,
+      name: (data.name || '').trim(),
+      categories: data.categories || '',
+      phone: (data.phone || '').trim(),
+      email: (data.email || '').trim(),
+      taxCode: cleanTaxCode || undefined,
+      address: (data.address || '').trim(),
+      contactPerson: (data.contactPerson || '').trim(),
+      paymentTerms: data.paymentTerms || 'Net 30',
+      leadTimeDays: typeof data.leadTimeDays === 'number' ? data.leadTimeDays : 7,
+      notes: (data.notes || '').trim() || undefined,
+      defectRate90d: data.defectRate90d ?? 0,
+      status: data.status || 'active',
+      openPoCount: data.openPoCount ?? 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedList = [newSupplier, ...list];
+    saveToStorage(STORAGE_KEYS.SUPPLIERS, updatedList);
+    return newSupplier;
+  },
+  updateSupplier(id: string, updates: Partial<SupplierPartner>): SupplierPartner {
+    const list = this.getSuppliers();
+    const index = list.findIndex((s) => s.id === id);
+    if (index === -1) {
+      throw new Error(`Không tìm thấy nhà cung cấp với ID: ${id}`);
+    }
+
+    const current = list[index];
+
+    if (updates.code && updates.code.trim().toUpperCase() !== current.code.toUpperCase()) {
+      const cleanCode = updates.code.trim().toUpperCase();
+      if (list.some((s) => s.id !== id && s.code.toUpperCase() === cleanCode)) {
+        throw new Error(`Mã nhà cung cấp "${cleanCode}" đã tồn tại trên hệ thống.`);
+      }
+      updates.code = cleanCode;
+    }
+
+    if (updates.taxCode && updates.taxCode.trim() !== (current.taxCode || '')) {
+      const cleanTax = updates.taxCode.trim();
+      if (list.some((s) => s.id !== id && s.taxCode && s.taxCode.trim() === cleanTax)) {
+        throw new Error(`Mã số thuế "${cleanTax}" đã được sử dụng bởi nhà cung cấp khác.`);
+      }
+      updates.taxCode = cleanTax;
+    }
+
+    const updatedSupplier: SupplierPartner = {
+      ...current,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    list[index] = updatedSupplier;
+    saveToStorage(STORAGE_KEYS.SUPPLIERS, list);
+    return updatedSupplier;
+  },
   toggleSupplierStatus(id: string, reason?: string): void {
     const list = this.getSuppliers();
     const item = list.find((s) => s.id === id);
     if (item) {
       item.status = item.status === 'active' ? 'suspended' : 'active';
       if (reason) item.statusReason = reason;
+      item.updatedAt = new Date().toISOString();
       saveToStorage(STORAGE_KEYS.SUPPLIERS, list);
     }
   },

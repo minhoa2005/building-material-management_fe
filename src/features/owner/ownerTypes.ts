@@ -449,4 +449,11 @@ export interface SupplierPartner {
   statusReason?: string;
   openPoCount?: number;
   paymentTerms?: string;
+  taxCode?: string;
+  address?: string;
+  contactPerson?: string;
+  leadTimeDays?: number;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
