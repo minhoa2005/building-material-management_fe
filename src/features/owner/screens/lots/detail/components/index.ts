@@ -3,3 +3,7 @@ export * from './LotInfoOverviewCard';
 export * from './LotAllocationTable';
 export * from './LotMovementTable';
 export * from './LotEditModal';
+export * from './LotTraceHeader';
+export * from './LotTraceSummaryCards';
+export * from './LotTraceTimeline';
+export * from './LotTraceCustomersTable';
