@@ -405,12 +405,20 @@ class IssueRequestStore {
     } catch {
       // ignore
     }
-    return DEFAULT_ISSUE_REQUESTS;
+    return JSON.parse(JSON.stringify(DEFAULT_ISSUE_REQUESTS));
   }
 
   private saveStoredRequests(list: IssueRequest[]): void {
     try {
       localStorage.setItem(ISSUE_REQUESTS_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+      // ignore
+    }
+  }
+
+  resetToDefaults(): void {
+    try {
+      localStorage.removeItem(ISSUE_REQUESTS_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -516,6 +524,34 @@ class IssueRequestStore {
     return this.updateIssueRequest(id, {
       status: 'cancelled',
       cancelReason: reason,
+      history: newHistory,
+    });
+  }
+
+  claimPicking(id: string, pickerName?: string): IssueRequest | undefined {
+    const current = this.getIssueRequestById(id);
+    if (!current) return undefined;
+
+    const user = getCurrentUser();
+    const actualPicker = pickerName || (user?.name ? `${user.name} (Thủ kho)` : 'Thủ kho');
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const newHistory = [
+      ...(current.history || []),
+      {
+        id: `hist-${Date.now()}`,
+        timestamp: now,
+        actor: actualPicker,
+        action: 'Tiếp nhận soạn hàng',
+        fromStatus: current.status,
+        toStatus: 'picking' as const,
+        note: `Thủ kho ${actualPicker} tiếp nhận soạn hàng`,
+      },
+    ];
+
+    return this.updateIssueRequest(id, {
+      status: 'picking',
+      pickerName: actualPicker,
+      pickingStartedAt: now,
       history: newHistory,
     });
   }
