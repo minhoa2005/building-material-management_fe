@@ -265,10 +265,10 @@ export const StocktakesPage: React.FC = () => {
   }, [title, warehouseName, type, scope, cutOffTime, countStartDate, managerName, blindCount, countTimes, lockTransactions]);
 
   return (
-    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* 1. Header with Title & Quick Buttons */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between pb-1">
-          <div className="space-y-1.5 max-w-2xl xl:max-w-3xl">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
                 <SafetyCertificateOutlined /> Quản Lý & Kiểm Soát Kho Bãi

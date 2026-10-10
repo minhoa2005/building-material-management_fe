@@ -394,7 +394,7 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full min-w-0 max-w-[1200px] mx-auto space-y-6 p-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* Header & Hero */}
         <ProductDetailHeader
           product={product}

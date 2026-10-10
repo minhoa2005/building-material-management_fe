@@ -595,7 +595,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   ], [formatVND, handleOpenReview, handleOpenReject, isOwner]);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>

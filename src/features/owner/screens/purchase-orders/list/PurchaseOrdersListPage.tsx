@@ -115,7 +115,7 @@ export const PurchaseOrdersListPage = () => {
   ], [isWarehouse, navigate, today]);
   const activeFilters = Object.entries(filters).filter(([, value]) => Boolean(value));
 
-  return <div className="mx-auto w-full min-w-0 max-w-[1200px] space-y-6 p-6">
+  return <div className="w-full min-w-0 space-y-6 p-6">
     <PageHeader title="Đơn mua hàng" icon={<ShoppingOutlined />} subtitle="Theo dõi đơn đặt mua, tiến độ giao hàng và số lượng còn phải nhận." extra={
       !isWarehouse && <Button variant="outline" leftIcon={<DownloadOutlined />} onClick={() => downloadCsv([
         ['Mã PO', 'Nhà cung cấp', 'Ngày đặt', 'Ngày giao', 'Số dòng', 'Tổng tiền', 'Đã nhận (hộp)', 'Đặt (hộp)', 'Trạng thái'],

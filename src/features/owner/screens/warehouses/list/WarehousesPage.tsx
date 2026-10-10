@@ -356,7 +356,7 @@ export const WarehousesPage: React.FC = () => {
   ], [handleToggleLocationStatus, handleOpenEdit]);
 
   return (
-    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border-divider pb-4">
         <div>

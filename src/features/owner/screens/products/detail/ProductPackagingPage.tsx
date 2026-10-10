@@ -243,7 +243,7 @@ export const ProductPackagingPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* Top Header */}
         <PackagingHeader
           product={product}

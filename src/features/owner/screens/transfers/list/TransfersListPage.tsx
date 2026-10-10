@@ -363,10 +363,10 @@ export const TransfersListPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* 1. Header with Title & Quick Batch Actions */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between pb-1">
-          <div className="space-y-1.5 max-w-3xl">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand">
                 <SafetyCertificateOutlined /> Điều Vận & Logistics Liên Kho

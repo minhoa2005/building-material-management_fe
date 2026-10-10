@@ -455,7 +455,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
   ];
 
   return (
-    <div className="p-6 space-y-6 w-full">
+    <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
         title="Danh Sách Tài Khoản"
         subtitle="Quản lý nhân sự, phân bổ quyền truy cập và kiểm soát trạng thái tài khoản hệ thống"

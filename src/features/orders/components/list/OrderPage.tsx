@@ -165,7 +165,7 @@ export const OrderPage: React.FC = () => {
   }, [rawOrders]);
 
   return (
-    <div className="p-6 space-y-6 w-full max-w-[1600px] mx-auto">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* 1. PAGE HEADER */}
       <PageHeader
         title="Đơn Hàng & Giao Nhận"

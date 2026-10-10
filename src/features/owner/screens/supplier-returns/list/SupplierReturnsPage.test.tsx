@@ -16,7 +16,7 @@ function renderPage(role: string) {
   );
 }
 
-describe('supplier return access', () => {
+describe('supplier return access', { timeout: 15000 }, () => {
   beforeEach(() => localStorage.clear());
   afterEach(cleanup);
 

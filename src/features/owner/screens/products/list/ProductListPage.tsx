@@ -578,7 +578,7 @@ export const ProductListPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 p-6 max-w-[1200px] mx-auto w-full min-w-0">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* Header */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>

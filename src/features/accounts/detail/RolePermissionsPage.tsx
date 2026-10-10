@@ -172,7 +172,7 @@ export const RolePermissionsPage: React.FC = () => {
   ];
 
   return (
-    <div className="p-6 space-y-6 w-full">
+    <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
         title="Vai Trò &amp; Phân Quyền"
         subtitle="Thiết lập ma trận quyền theo 14 module nghiệp vụ và kiểm soát truy cập hệ thống WMSD"

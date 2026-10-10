@@ -217,7 +217,7 @@ export const AdjustmentDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-full space-y-6 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+    <div className="w-full min-w-0 space-y-6 p-6">
         {/* Page Header */}
         <PageHeader
           title={

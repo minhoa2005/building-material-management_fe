@@ -40,7 +40,7 @@ export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({
   };
 
   return (
-    <div className="p-6 space-y-6 w-full">
+    <div className="w-full min-w-0 space-y-6 p-6">
       <Card className="border-border-divider p-6">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-bg-app border border-border-divider shadow-xs">

@@ -1,6 +1,5 @@
 import type { FC, ReactNode } from 'react';
-
-import { Card, EmptyState, PageContainer, PageHeader, Tag } from '@shared/ui';
+import { Card, EmptyState, PageHeader, Tag } from '@shared/ui';
 
 export interface ScreenSkeletonProps {
   /** Screen code(s) from docs/actors, e.g. 'M-N15 · M-K14 · M-S04'. */
@@ -23,15 +22,15 @@ export const ScreenSkeleton: FC<ScreenSkeletonProps> = ({
   breadcrumbItems,
   workflow,
 }) => (
-  <PageContainer>
+  <div className="w-full min-w-0 flex-1 space-y-6 p-6">
     <PageHeader
       title={title}
       icon={icon}
       breadcrumbItems={breadcrumbItems}
       extra={<Tag>{screenId}</Tag>}
     />
-    <Card>
+    <Card className="flex flex-1 min-h-[480px] items-center justify-center border-border-divider shadow-xs">
       <EmptyState description={`Màn hình đang được xây dựng — workflow: .agents/workflows/${workflow}.md`} />
     </Card>
-  </PageContainer>
+  </div>
 );

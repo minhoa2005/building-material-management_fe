@@ -8,7 +8,20 @@ export interface PurchaseOrderItem {
   sqmPerBox: number;
   unitPrice: number;
   receivedBoxes: number;
+  confirmedBoxes?: number;
   colorTone?: string;
+  calibre?: string;
+}
+
+export interface PurchaseOrderHistoryEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: string;
+  action: string;
+  fromStatus?: PurchaseOrder['status'];
+  toStatus?: PurchaseOrder['status'];
+  note?: string;
 }
 
 export interface PurchaseOrder {
@@ -23,6 +36,18 @@ export interface PurchaseOrder {
   paymentTerms: string;
   status: 'draft' | 'sent' | 'confirmed' | 'partially_received' | 'completed' | 'cancelled';
   items: PurchaseOrderItem[];
+  vatRate?: number;
+  discountAmount?: number;
+  notes?: string;
+  confirmedAt?: string;
+  confirmedDeliveryDate?: string;
+  confirmationNotes?: string;
+  discrepancyReason?: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  smtpStatus?: 'not_sent' | 'sending' | 'sent' | 'failed';
+  sentAt?: string;
+  history?: PurchaseOrderHistoryEntry[];
 }
 
 export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrder['status'], string> = {

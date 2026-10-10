@@ -114,7 +114,7 @@ export const SalesPolicyPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border-divider/60 pb-4">
         <div>

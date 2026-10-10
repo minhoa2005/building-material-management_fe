@@ -115,7 +115,7 @@ export function ReplenishmentDetailPage() {
     { title: 'Ghi chú / PO', key: 'notes', width: 180, render: (_, line) => <div className="space-y-2"><span>{line.notes || '—'}</span>{line.purchaseOrderId && <Button variant="link" size="sm" onClick={() => navigate(`/purchase-orders/${line.purchaseOrderId}`)}>Xem PO</Button>}</div> },
   ];
 
-  return <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-6">
+  return <div className="w-full min-w-0 space-y-6 p-6">
     <Button variant="ghost" leftIcon={<ArrowLeftOutlined />} onClick={() => navigate('/replenishments')}>Quay lại danh sách</Button>
     <PageHeader title={order.code} subtitle={`Yêu cầu bổ sung hàng · ${order.warehouseName}`} breadcrumbItems={[{ title: 'Bổ sung hàng', path: '/replenishments' }, order.code]} />
     {error && <Alert type="error" message={error} showIcon />}

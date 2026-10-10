@@ -12,6 +12,7 @@ export interface ProductToggleStatusModalProps {
 
 export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> = React.memo(
   ({ open, product, onClose, onConfirm }) => {
+    if (!open) return null;
     return (
       <Dialog
         open={open}

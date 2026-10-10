@@ -263,7 +263,7 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 200,
+      width: isAccountant ? 110 : 200,
       render: (_, record) => (
         <div className="flex items-center gap-2">
           <Button
@@ -276,20 +276,22 @@ export const SuppliersListPage: React.FC = () => {
           >
             Chi tiết
           </Button>
-          <Button
-            variant={record.status === 'active' ? 'danger-outline' : 'outline'}
-            size="sm"
-            onClick={() => handleOpenToggle(record)}
-          >
-            {record.status === 'active' ? 'Ngừng hợp tác' : 'Kích hoạt lại'}
-          </Button>
+          {!isAccountant && (
+            <Button
+              variant={record.status === 'active' ? 'danger-outline' : 'outline'}
+              size="sm"
+              onClick={() => handleOpenToggle(record)}
+            >
+              {record.status === 'active' ? 'Ngừng hợp tác' : 'Kích hoạt lại'}
+            </Button>
+          )}
         </div>
       ),
     },
-  ], [handleOpenToggle, purchaseOrders]);
+  ], [handleOpenToggle, isAccountant, purchaseOrders]);
 
   return (
-    <div className="w-full max-w-full space-y-5 px-4 sm:px-6 py-4">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -590,7 +592,7 @@ export const SuppliersListPage: React.FC = () => {
             <Button variant="outline" onClick={() => setDetailDrawerOpen(false)}>
               Đóng
             </Button>
-            {detailSupplier && (
+            {!isAccountant && detailSupplier && (
               <Button
                 variant={detailSupplier.status === 'active' ? 'danger-outline' : 'primary'}
                 onClick={() => {

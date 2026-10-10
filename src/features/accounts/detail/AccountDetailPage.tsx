@@ -551,7 +551,7 @@ export const AccountDetailPage: React.FC = () => {
   ];
 
   return (
-    <div className="p-6 space-y-6 w-full">
+    <div className="w-full min-w-0 space-y-6 p-6">
       {/* HEADER: Avatar, Mã NV, Họ Tên, Tag Trạng thái & Action buttons */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-divider pb-5">
         <div className="flex items-center gap-4">

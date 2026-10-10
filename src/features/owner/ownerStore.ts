@@ -3174,7 +3174,6 @@ export const ownerStore = {
   getWarehouses(): Warehouse[] {
     const stored = loadFromStorage<Warehouse[] | null>(STORAGE_KEYS.WAREHOUSES, null);
     if (!stored || stored.length < DEFAULT_WAREHOUSES.length) {
-      saveToStorage(STORAGE_KEYS.WAREHOUSES, DEFAULT_WAREHOUSES);
       return DEFAULT_WAREHOUSES;
     }
     return stored;
@@ -3186,7 +3185,6 @@ export const ownerStore = {
   getLocations(): WarehouseLocation[] {
     const stored = loadFromStorage<WarehouseLocation[] | null>(STORAGE_KEYS.LOCATIONS, null);
     if (!stored || stored.length < DEFAULT_LOCATIONS.length) {
-      saveToStorage(STORAGE_KEYS.LOCATIONS, DEFAULT_LOCATIONS);
       return DEFAULT_LOCATIONS;
     }
     return stored;
