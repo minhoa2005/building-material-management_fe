@@ -283,6 +283,9 @@ export interface TransferItem {
   diffValue: number;
   palletNo?: string;
   reason?: string;
+  sourceLocation?: string;
+  destLocation?: string;
+  note?: string;
 }
 
 export interface TransferEvidence {
@@ -310,12 +313,25 @@ export interface TransferDiscrepancy {
   faultParty?: 'transporter' | 'source_warehouse' | 'dest_warehouse';
 }
 
+export type TransferStatus =
+  | 'draft'
+  | 'shipped'
+  | 'in_transit'
+  | 'received'
+  | 'discrepancy_pending'
+  | 'completed'
+  | 'rejected';
+
 export interface StockTransfer {
   id: string;
   code: string;
   fromWarehouse: string;
   toWarehouse: string;
   transferDate: string;
+  senderName?: string;
+  receiverName?: string;
+  exportDate?: string;
+  receiveDate?: string;
   driverName?: string;
   driverPhone?: string;
   vehiclePlate?: string;
@@ -326,7 +342,7 @@ export interface StockTransfer {
   totalBoxes?: number;
   totalSqm?: number;
   totalValue?: number;
-  status: 'discrepancy_pending' | 'completed' | 'rejected';
+  status: TransferStatus;
   discrepancy?: TransferDiscrepancy;
   items?: TransferItem[];
   evidencePhotos?: TransferEvidence[];

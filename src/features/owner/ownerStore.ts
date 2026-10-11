@@ -8,11 +8,13 @@ import type {
   Warehouse,
   WarehouseLocation,
   StockTransfer,
+  TransferItem,
   StocktakeAudit,
   StockAdjustment,
   SalesPolicy,
   SupplierPartner,
 } from './ownerTypes';
+import { movementStore } from './movementStore';
 
 const STORAGE_KEYS = {
   PRODUCTS: 'tile_erp_owner_products',
@@ -1285,6 +1287,10 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
     toWarehouse: 'Kho Đông Anh',
     transferDate: '07/10/2026 08:30',
+    senderName: 'Trần Văn Mạnh (Thủ kho xuất)',
+    receiverName: 'Phạm Quốc Hưng (Thủ kho nhận)',
+    exportDate: '07/10/2026 08:30',
+    receiveDate: '07/10/2026 09:45',
     driverName: 'Nguyễn Văn Hùng',
     driverPhone: '0912.834.567',
     vehiclePlate: '29C-842.15',
@@ -1342,6 +1348,9 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
         unitPrice: 470400,
         diffValue: 1881600,
         palletNo: 'PL-PRI-08',
+        sourceLocation: 'K1-A-01-02',
+        destLocation: 'K2-B-01-01',
+        note: 'Vỡ 4 hộp do đứt đai pallet thùng xe',
         reason: 'Vỡ 4 hộp do đứt đai pallet thùng xe',
       },
       {
@@ -1359,6 +1368,9 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
         unitPrice: 196000,
         diffValue: 0,
         palletNo: 'PL-PRI-02',
+        sourceLocation: 'K1-A-02-03',
+        destLocation: 'K2-B-02-05',
+        note: 'Đủ số lượng nguyên vẹn',
       },
     ],
   },
@@ -1368,6 +1380,10 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
     toWarehouse: 'Kho Hà Đông',
     transferDate: '08/10/2026 14:00',
+    senderName: 'Trần Văn Mạnh (Thủ kho xuất)',
+    receiverName: 'Đặng Tuấn Anh (Thủ kho nhận)',
+    exportDate: '08/10/2026 14:00',
+    receiveDate: '08/10/2026 14:50',
     driverName: 'Trần Đình Trọng',
     driverPhone: '0988.234.901',
     vehiclePlate: '29H-631.82',
@@ -1569,6 +1585,110 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
       reason: 'Kho nhận đếm thiếu 10 hộp so với phiếu xuất',
       proposal: 'Yêu cầu đếm lại',
     },
+    items: [
+      {
+        id: 'tri-06',
+        productSku: 'GK-DT-6060-A1',
+        productName: 'Gạch Ngoại Thất Đồng Tâm Cotto 60x60',
+        lotNumber: 'LOT-DT-202605-D02',
+        colorTone: 'D02',
+        calibre: 'C1',
+        sqmPerBox: 1.44,
+        exportBoxes: 70,
+        importBoxes: 60,
+        diffBoxes: -10,
+        totalSqm: 100.8,
+        unitPrice: 252000,
+        diffValue: 2520000,
+        palletNo: 'PL-DT-01',
+        sourceLocation: 'K1-B-01-02',
+        destLocation: 'K2-A-01-01',
+        note: 'Yêu cầu đếm lại',
+        reason: 'Kho nhận đếm thiếu 10 hộp so với phiếu xuất',
+      },
+    ],
+  },
+  {
+    id: 'tr-07',
+    code: 'CK-2026-0112',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Đông Anh',
+    transferDate: '11/10/2026 09:00',
+    senderName: 'Trần Văn Mạnh (Thủ kho xuất)',
+    driverName: 'Nguyễn Văn Hùng',
+    driverPhone: '0912.834.567',
+    vehiclePlate: '29C-842.15',
+    vehicleType: 'Xe tải Isuzu 2.5T có bạt thùng lót đệm',
+    distanceKm: 24,
+    totalBoxes: 50,
+    totalSqm: 72.0,
+    totalValue: 24000000,
+    status: 'draft',
+    discrepancyHistoryCount90d: 0,
+    cumulativeDiscrepancyValue: 0,
+    items: [
+      {
+        id: 'tri-07',
+        productSku: 'GK-PRI-8080-A1',
+        productName: 'Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80',
+        lotNumber: 'LOT-PRI-202608-B08',
+        colorTone: 'B08',
+        calibre: 'C2',
+        sqmPerBox: 1.44,
+        exportBoxes: 50,
+        importBoxes: 0,
+        diffBoxes: 0,
+        totalSqm: 72.0,
+        unitPrice: 480000,
+        diffValue: 0,
+        palletNo: 'PL-PRI-12',
+        sourceLocation: 'K1-A-01-02',
+        destLocation: 'K2-B-01-01',
+        note: 'Chuyển hàng bổ sung kho chi nhánh',
+      },
+    ],
+  },
+  {
+    id: 'tr-08',
+    code: 'CK-2026-0114',
+    fromWarehouse: 'Kho Hà Nội (Kho Tổng)',
+    toWarehouse: 'Kho Đông Anh',
+    transferDate: '11/10/2026 10:30',
+    senderName: 'Trần Văn Mạnh (Thủ kho xuất)',
+    exportDate: '11/10/2026 10:35',
+    driverName: 'Trần Đình Trọng',
+    driverPhone: '0988.234.901',
+    vehiclePlate: '29H-631.82',
+    vehicleType: 'Xe tải Hyundai 3.5T',
+    distanceKm: 24,
+    departureTime: '11/10/2026 10:35',
+    totalBoxes: 60,
+    totalSqm: 86.4,
+    totalValue: 31200000,
+    status: 'in_transit',
+    discrepancyHistoryCount90d: 0,
+    cumulativeDiscrepancyValue: 0,
+    items: [
+      {
+        id: 'tri-08',
+        productSku: 'GK-VGC-8080-A1',
+        productName: 'Gạch Granite Viglacera Platinum Kháng Khuẩn 80x80',
+        lotNumber: 'LOT-VGC-202607-P01',
+        colorTone: 'V04',
+        calibre: 'C3',
+        sqmPerBox: 1.44,
+        exportBoxes: 60,
+        importBoxes: 0,
+        diffBoxes: 0,
+        totalSqm: 86.4,
+        unitPrice: 520000,
+        diffValue: 0,
+        palletNo: 'PL-VGC-05',
+        sourceLocation: 'K1-B-02-01',
+        destLocation: 'K2-A-02-04',
+        note: 'Đang vận chuyển trên đường',
+      },
+    ],
   },
 ];
 
@@ -3403,8 +3523,156 @@ export const ownerStore = {
       if (!item.createdAdjustmentCode) {
         item.createdAdjustmentCode = `ĐCK-2026-${Math.floor(100 + Math.random() * 900)}`;
       }
+      // Log adjustment movement
+      movementStore.appendMovement({
+        docType: 'adjustment',
+        docId: item.createdAdjustmentCode,
+        docCode: item.createdAdjustmentCode,
+        docLink: `/transfers/${item.id}`,
+        productId: item.discrepancy.productSku,
+        productSku: item.discrepancy.productSku,
+        productName: item.discrepancy.productName,
+        lotNumber: item.discrepancy.lotNumber,
+        colorTone: item.discrepancy.colorTone,
+        calibre: item.discrepancy.calibre,
+        warehouseName: resolution === 'dest_excess' ? item.toWarehouse : item.fromWarehouse,
+        fromLocationCode: resolution === 'transit_damage' ? 'TRANSIT' : 'K1-A-01-01',
+        toLocationCode: resolution === 'transit_damage' ? 'DAMAGED-AREA' : 'K1-A-01-01',
+        qtyInBoxes: resolution === 'dest_excess' ? Math.abs(item.discrepancy.diffQty) : 0,
+        qtyOutBoxes: resolution !== 'dest_excess' ? Math.abs(item.discrepancy.diffQty) : 0,
+        notes: `Điều chỉnh chênh lệch chuyển kho ${item.code} (${resolution})`,
+      });
       saveToStorage(STORAGE_KEYS.TRANSFERS, list);
     }
+  },
+  confirmTransferExport(id: string, senderName?: string): void {
+    const list = this.getTransfers();
+    const item = list.find((t) => t.id === id);
+    if (item) {
+      item.status = 'in_transit';
+      item.senderName = senderName || 'Trần Văn Mạnh (Thủ kho xuất)';
+      item.exportDate = new Date().toLocaleString('vi-VN');
+
+      // Log movements for each item
+      item.items?.forEach((it) => {
+        movementStore.appendMovement({
+          docType: 'transfer',
+          docId: item.id,
+          docCode: item.code,
+          docLink: `/transfers/${item.id}`,
+          productId: it.productSku,
+          productSku: it.productSku,
+          productName: it.productName,
+          lotNumber: it.lotNumber,
+          colorTone: it.colorTone,
+          calibre: it.calibre,
+          warehouseName: item.fromWarehouse,
+          fromLocationCode: it.sourceLocation || 'K1-A-01-01',
+          toLocationCode: 'TRANSIT',
+          qtyOutBoxes: it.exportBoxes,
+          sqmPerBox: it.sqmPerBox || 1.44,
+          notes: `Xuất chuyển kho ${item.code} sang ${item.toWarehouse}`,
+        });
+      });
+      saveToStorage(STORAGE_KEYS.TRANSFERS, list);
+    }
+  },
+  receiveTransfer(
+    id: string,
+    receivedLines: { itemId: string; importBoxes: number; destLocation?: string; note?: string }[],
+    discrepancyInfo?: { reason: string; proposal: string; faultParty?: 'transporter' | 'source_warehouse' | 'dest_warehouse' },
+    receiverName?: string,
+  ): void {
+    const list = this.getTransfers();
+    const item = list.find((t) => t.id === id);
+    if (!item) return;
+
+    item.receiverName = receiverName || 'Phạm Quốc Hưng (Thủ kho nhận)';
+    item.receiveDate = new Date().toLocaleString('vi-VN');
+
+    let totalDiffBoxes = 0;
+    let totalDiffValue = 0;
+    let firstDiscrepancyLine: TransferItem | undefined;
+
+    item.items = item.items?.map((it) => {
+      const rec = receivedLines.find((r) => r.itemId === it.id);
+      if (!rec) return it;
+      const importBoxes = rec.importBoxes;
+      const diffBoxes = importBoxes - it.exportBoxes;
+      const sqm = it.sqmPerBox || 1.44;
+      const diffValue = diffBoxes * sqm * it.unitPrice;
+      if (diffBoxes !== 0) {
+        totalDiffBoxes += diffBoxes;
+        totalDiffValue += Math.abs(diffValue);
+        if (!firstDiscrepancyLine) {
+          firstDiscrepancyLine = { ...it, importBoxes, diffBoxes, diffValue };
+        }
+      }
+      return {
+        ...it,
+        importBoxes,
+        diffBoxes,
+        diffValue: Math.abs(diffValue),
+        destLocation: rec.destLocation || it.destLocation,
+        note: rec.note || it.note,
+      };
+    });
+
+    if (totalDiffBoxes !== 0 && firstDiscrepancyLine) {
+      item.status = 'discrepancy_pending';
+      item.discrepancy = {
+        productSku: firstDiscrepancyLine.productSku,
+        productName: firstDiscrepancyLine.productName,
+        lotNumber: firstDiscrepancyLine.lotNumber,
+        colorTone: firstDiscrepancyLine.colorTone,
+        calibre: firstDiscrepancyLine.calibre,
+        exportQty: firstDiscrepancyLine.exportBoxes,
+        importQty: firstDiscrepancyLine.importBoxes,
+        diffQty: totalDiffBoxes,
+        diffValue: totalDiffValue,
+        reason: discrepancyInfo?.reason || 'Chênh lệch số lượng giao nhận thực tế tại kho đích',
+        proposal: discrepancyInfo?.proposal || 'Chờ Store Owner phê duyệt phương án xử lý',
+        faultParty: discrepancyInfo?.faultParty || 'transporter',
+      };
+    } else {
+      item.status = 'completed';
+    }
+
+    // Log movements for received items
+    item.items?.forEach((it) => {
+      if (it.importBoxes > 0) {
+        movementStore.appendMovement({
+          docType: 'transfer',
+          docId: item.id,
+          docCode: item.code,
+          docLink: `/transfers/${item.id}`,
+          productId: it.productSku,
+          productSku: it.productSku,
+          productName: it.productName,
+          lotNumber: it.lotNumber,
+          colorTone: it.colorTone,
+          calibre: it.calibre,
+          warehouseName: item.toWarehouse,
+          fromLocationCode: 'TRANSIT',
+          toLocationCode: it.destLocation || 'K2-A-01-01',
+          qtyInBoxes: it.importBoxes,
+          sqmPerBox: it.sqmPerBox || 1.44,
+          notes: `Nhập nhận chuyển kho ${item.code} từ ${item.fromWarehouse}`,
+        });
+      }
+    });
+
+    saveToStorage(STORAGE_KEYS.TRANSFERS, list);
+  },
+  saveTransfer(transfer: StockTransfer): void {
+    const list = this.getTransfers();
+    const idx = list.findIndex((t) => t.id === transfer.id);
+    if (idx >= 0) {
+      list[idx] = transfer;
+    } else {
+      list.unshift(transfer);
+    }
+    saveToStorage(STORAGE_KEYS.TRANSFERS, list);
   },
   batchApproveTransferDiscrepancies(
     ids: string[],

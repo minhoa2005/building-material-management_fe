@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightOutlined,
   CameraOutlined,
@@ -77,7 +78,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
   handleOpenAdvancedSearch,
   selectedRowKeys,
   setSelectedRowKeys,
-  handleOpenDrawer,
+  handleOpenDrawer: _handleOpenDrawer,
   handleOpenQuickApprove,
   handleViewEvidence,
   formatVND,
@@ -86,6 +87,8 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
   rejectedCount,
   canApprove = true,
 }) => {
+  const navigate = useNavigate();
+
   // Resolution Tag Helper
   const renderResolutionTag = (resType?: string) => {
     switch (resType) {
@@ -140,7 +143,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
             variant="link"
             size="sm"
             className="!h-auto !p-0 font-mono font-bold text-brand hover:underline"
-            onClick={() => handleOpenDrawer(r)}
+            onClick={() => navigate(`/transfers/${r.id}`)}
           >
             {r.code}
           </Button>
@@ -319,11 +322,11 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleOpenDrawer(record)}
+              onClick={() => navigate(`/transfers/${record.id}`)}
               leftIcon={<EyeOutlined />}
               className="text-xs"
             >
-              {canApprove && isPending ? 'Thẩm định' : 'Chi tiết'}
+              Chi tiết
             </Button>
             {canApprove && isPending && (
               <Button
@@ -339,7 +342,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
         );
       },
     },
-  ], [handleOpenDrawer, handleOpenQuickApprove, handleViewEvidence, formatVND, canApprove]);
+  ], [navigate, handleOpenQuickApprove, handleViewEvidence, formatVND, canApprove]);
 
   return (
     <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">
