@@ -3,6 +3,7 @@ import type {
   ChangeStockStatusInput,
   InventoryBalance,
   InventoryFilterOptions,
+  InventoryStockStatus,
 } from './inventoryTypes';
 import { movementStore } from './movementStore';
 import type { StockMovement } from './movementTypes';

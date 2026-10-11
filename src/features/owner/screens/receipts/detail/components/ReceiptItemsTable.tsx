@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import {
-  CheckCircleOutlined,
-  EditOutlined,
-  ExclamationCircleOutlined,
-  SearchOutlined,
-  WarningOutlined,
+  DeleteOutlined,
+  DownOutlined,
+  UpOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -13,78 +11,121 @@ import {
   Select,
   Table,
   Tag,
-  Typography,
 } from '@shared/ui';
 import type { ColumnsType } from 'antd/es/table';
 import type { GoodsReceiptItem } from '@features/owner/goodsReceiptTypes';
-
-const { Text } = Typography;
+import { INSPECTION_RESULT_LABELS } from '@features/owner/goodsReceiptTypes';
+import type { WarehouseLocation } from '@features/owner/ownerTypes';
+import { ReceiptItemRowExpansion } from './ReceiptItemRowExpansion';
 
 export interface ReceiptItemsTableProps {
   items: GoodsReceiptItem[];
   canEdit: boolean;
-  onInspectItem: (item: GoodsReceiptItem) => void;
+  isAccountant: boolean;
+  locations: WarehouseLocation[];
+  onUpdateItem: (itemId: string, updates: Partial<GoodsReceiptItem>) => void;
+  onSplitLine: (itemId: string) => void;
+  onDeleteSplitLine: (itemId: string) => void;
+  onRequestCreateLot: (item: GoodsReceiptItem) => void;
 }
 
 export const ReceiptItemsTable: React.FC<ReceiptItemsTableProps> = ({
   items,
   canEdit,
-  onInspectItem,
+  isAccountant,
+  locations,
+  onUpdateItem,
+  onSplitLine,
+  onDeleteSplitLine,
+  onRequestCreateLot,
 }) => {
   const [searchText, setSearchText] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
+  const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([]);
 
   const filteredItems = items.filter((item) => {
+    const q = searchText.toLowerCase();
     const matchesSearch =
-      item.productCode.toLowerCase().includes(searchText.toLowerCase()) ||
-      item.productName.toLowerCase().includes(searchText.toLowerCase()) ||
-      item.lotNumber.toLowerCase().includes(searchText.toLowerCase());
+      item.productSku.toLowerCase().includes(q) ||
+      item.productName.toLowerCase().includes(q) ||
+      (item.lotNumber && item.lotNumber.toLowerCase().includes(q));
 
     if (!matchesSearch) return false;
 
     if (filterType === 'discrepancy') {
-      return item.discrepancyType && item.discrepancyType !== 'none';
+      return item.discrepancyBoxes && item.discrepancyBoxes !== 0;
     }
-    if (filterType === 'defective') {
-      return item.defectiveBoxes > 0;
+    if (filterType === 'defect') {
+      return item.defectBoxes > 0;
     }
-    if (filterType === 'passed') {
-      return item.inspectionStatus === 'passed';
+    if (filterType === 'pending') {
+      return item.inspectionResult === 'pending';
     }
     return true;
   });
 
+  const toggleExpand = (key: React.Key) => {
+    setExpandedRowKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  };
+
   const columns: ColumnsType<GoodsReceiptItem> = [
     {
-      title: 'Sản phẩm',
+      title: 'Sản phẩm & Quy cách',
       key: 'product',
-      width: 220,
-      render: (_, record) => (
+      width: 240,
+      render: (_, r) => (
         <div>
           <div className='font-semibold text-slate-800 text-sm'>
-            {record.productCode}
+            {r.productName}
           </div>
-          <div className='text-xs text-slate-600 line-clamp-1'>
-            {record.productName}
+          <div className='text-xs text-slate-500 font-mono'>
+            SKU: {r.productSku} · Hạng {r.grade}
           </div>
-          <div className='text-[11px] text-slate-400 mt-0.5'>
-            Quy cách: {record.sqmPerBox} m²/hộp
+          <div className='text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5'>
+            <span>{r.sqmPerBox} m²/hộp ({r.piecesPerBox} viên)</span>
+            {r.isSplitLine && (
+              <Tag color='purple' className='text-[10px] px-1 py-0 mr-0'>
+                Dòng tách
+              </Tag>
+            )}
           </div>
         </div>
       ),
     },
     {
-      title: 'Đặt PO',
-      key: 'ordered',
-      width: 110,
-      align: 'right',
-      render: (_, record) => (
-        <div>
-          <div className='font-medium text-slate-800'>
-            {record.orderedBoxes.toLocaleString('vi-VN')} hộp
+      title: 'Lô · Tone · Cỡ',
+      key: 'lot',
+      width: 140,
+      render: (_, r) => (
+        <div className='text-xs'>
+          <div className='font-bold text-slate-800'>
+            {r.lotNumber || <span className='text-amber-600 italic'>Chưa gán lô</span>}
           </div>
-          <div className='text-[11px] text-slate-500'>
-            {record.orderedSqm.toLocaleString('vi-VN')} m²
+          <div className='text-slate-500 mt-0.5'>
+            Tone: {r.colorTone || '—'} · Cỡ: {r.calibre || '—'}
+          </div>
+          {r.expectedTone && r.colorTone && r.expectedTone !== r.colorTone && (
+            <div className='text-[10px] text-amber-700 font-medium'>
+              Khác PO ({r.expectedTone})
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: 'Đặt PO',
+      key: 'expected',
+      width: 100,
+      align: 'right',
+      render: (_, r) => (
+        <div className='text-xs'>
+          <div className='font-medium text-slate-700'>
+            {r.expectedBoxes.toLocaleString('vi-VN')} hộp
+          </div>
+          <div className='text-[11px] text-slate-400'>
+            {r.expectedSqm.toLocaleString('vi-VN')} m²
           </div>
         </div>
       ),
@@ -94,15 +135,15 @@ export const ReceiptItemsTable: React.FC<ReceiptItemsTableProps> = ({
       key: 'received',
       width: 110,
       align: 'right',
-      render: (_, record) => {
-        const diff = record.receivedBoxes - record.orderedBoxes;
+      render: (_, r) => {
+        const diff = r.receivedBoxes - r.expectedBoxes;
         return (
-          <div>
+          <div className='text-xs'>
             <div className='font-bold text-slate-800'>
-              {record.receivedBoxes.toLocaleString('vi-VN')} hộp
+              {r.receivedBoxes.toLocaleString('vi-VN')} hộp
             </div>
             <div className='text-[11px] text-slate-500'>
-              {record.receivedSqm.toLocaleString('vi-VN')} m²
+              {r.receivedSqm.toLocaleString('vi-VN')} m²
             </div>
             {diff !== 0 && (
               <div
@@ -118,129 +159,92 @@ export const ReceiptItemsTable: React.FC<ReceiptItemsTableProps> = ({
       },
     },
     {
-      title: 'Lô & Tone màu',
-      key: 'lotInfo',
-      width: 140,
-      render: (_, record) => (
-        <div className='space-y-0.5'>
-          <div className='font-medium text-slate-700 text-xs'>
-            Lô: <span className='font-semibold'>{record.lotNumber}</span>
-          </div>
-          <div className='text-[11px] text-slate-500'>
-            Tone: <span className='text-indigo-700 font-medium'>{record.tone}</span> | Cal:{' '}
-            <span className='font-medium'>{record.calibre}</span>
-          </div>
-          <Tag color='blue' className='text-[10px] px-1 py-0 mr-0'>
-            {record.subgrade}
-          </Tag>
-        </div>
-      ),
-    },
-    {
-      title: 'Đạt chuẩn & Vị trí',
-      key: 'accepted',
-      width: 160,
-      render: (_, record) => (
-        <div>
-          <div className='font-bold text-emerald-700 text-sm'>
-            {record.acceptedBoxes.toLocaleString('vi-VN')} hộp{' '}
-            <span className='text-xs font-normal text-slate-500'>
-              ({record.acceptedSqm} m²)
-            </span>
-          </div>
-          <div className='text-xs text-slate-600 mt-1 flex items-center gap-1'>
-            <span>Vị trí:</span>
-            <Tag color='purple' className='font-semibold m-0'>
-              {record.locationCode || 'Chưa xếp'}
-            </Tag>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Hàng lỗi / Cách ly',
-      key: 'defective',
-      width: 170,
-      render: (_, record) => {
-        if (record.defectiveBoxes === 0) {
-          return (
-            <span className='text-xs text-slate-400 italic'>Không có lỗi</span>
-          );
-        }
+      title: 'Kết quả KCS',
+      key: 'inspection',
+      width: 150,
+      render: (_, r) => {
+        const isPassed = r.inspectionResult === 'passed';
+        const isFailed = r.inspectionResult === 'failed';
+        const isPartial = r.inspectionResult === 'partial';
+
         return (
-          <div className='space-y-1'>
-            <div className='font-bold text-rose-600 text-sm'>
-              {record.defectiveBoxes.toLocaleString('vi-VN')} hộp{' '}
-              <span className='text-xs font-normal text-slate-500'>
-                ({record.defectiveSqm} m²)
-              </span>
+          <div className='space-y-1 text-xs'>
+            <Tag
+              color={
+                isPassed ? 'success' : isFailed ? 'error' : isPartial ? 'warning' : 'default'
+              }
+              className='text-[11px] font-medium'
+            >
+              {INSPECTION_RESULT_LABELS[r.inspectionResult]}
+            </Tag>
+            <div className='text-[11px] text-slate-600'>
+              Đạt: <strong className='text-emerald-700'>{r.passedBoxes}</strong> | Lỗi:{' '}
+              <strong className='text-rose-700'>{r.defectBoxes}</strong>
             </div>
-            {record.defectiveType && (
-              <Tag color='error' className='text-[10px] m-0 block w-fit'>
-                {record.defectiveType === 'chipped_edges'
-                  ? 'Sứt mẻ cạnh'
-                  : record.defectiveType === 'broken_corner'
-                  ? 'Vỡ góc'
-                  : record.defectiveType === 'cracked'
-                  ? 'Nứt nẻ'
-                  : record.defectiveType === 'color_variation'
-                  ? 'Lệch tone'
-                  : 'Lỗi bao bì'}
-              </Tag>
-            )}
-            {record.defectiveLocationCode && (
-              <div className='text-[11px] text-slate-500'>
-                Kho cách ly:{' '}
-                <span className='font-semibold text-rose-700'>
-                  {record.defectiveLocationCode}
-                </span>
-              </div>
-            )}
           </div>
         );
       },
     },
     {
-      title: 'KCS & Thao tác',
-      key: 'action',
-      width: 140,
-      align: 'center',
-      render: (_, record) => {
-        let statusTag = (
-          <Tag color='success' icon={<CheckCircleOutlined />}>
-            Đạt chuẩn
-          </Tag>
-        );
-        if (record.inspectionStatus === 'partial') {
-          statusTag = (
-            <Tag color='warning' icon={<WarningOutlined />}>
-              Đạt 1 phần
+      title: 'Vị trí cất',
+      key: 'location',
+      width: 120,
+      render: (_, r) => (
+        <div className='text-xs'>
+          {r.storageLocationCode ? (
+            <Tag color='cyan' className='font-medium text-xs'>
+              {r.storageLocationCode}
             </Tag>
-          );
-        } else if (record.inspectionStatus === 'failed') {
-          statusTag = (
-            <Tag color='error' icon={<ExclamationCircleOutlined />}>
-              Không đạt
+          ) : r.passedBoxes > 0 ? (
+            <Tag color='warning' className='text-[10px]'>
+              Chưa gán vị trí
             </Tag>
-          );
-        } else if (record.inspectionStatus === 'pending') {
-          statusTag = <Tag color='default'>Chưa kiểm</Tag>;
-        }
+          ) : (
+            <span className='text-slate-400'>—</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: isAccountant ? 'Giá & Thành tiền' : 'Thao tác',
+      key: 'actions',
+      width: 130,
+      align: 'right',
+      render: (_, r) => {
+        const isExpanded = expandedRowKeys.includes(r.id);
+        const lineTotal = (r.receivedBoxes || 0) * (r.sqmPerBox || 1) * (r.unitPrice || 0);
 
         return (
-          <div className='flex flex-col items-center gap-1.5'>
-            {statusTag}
-            {canEdit && (
+          <div className='flex items-center justify-end gap-1.5'>
+            {isAccountant ? (
+              <div className='text-right text-xs'>
+                <div className='font-semibold text-slate-800'>
+                  {lineTotal.toLocaleString('vi-VN')} đ
+                </div>
+                <div className='text-[10px] text-slate-400'>
+                  {r.unitPrice.toLocaleString('vi-VN')} đ/m²
+                </div>
+              </div>
+            ) : null}
+
+            {canEdit && r.isSplitLine ? (
               <Button
-                type='text'
                 size='small'
-                icon={<EditOutlined />}
-                onClick={() => onInspectItem(record)}
-                className='text-indigo-600 hover:text-indigo-900 text-xs'
-              >
-                Kiểm hàng
-              </Button>
-            )}
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => onDeleteSplitLine(r.id)}
+                title='Xoá dòng tách'
+              />
+            ) : null}
+
+            <Button
+              size='small'
+              icon={isExpanded ? <UpOutlined /> : <DownOutlined />}
+              onClick={() => toggleExpand(r.id)}
+              className={isExpanded ? 'border-brand text-brand' : ''}
+            >
+              {isExpanded ? 'Đóng' : 'Kiểm hàng'}
+            </Button>
           </div>
         );
       },
@@ -248,46 +252,58 @@ export const ReceiptItemsTable: React.FC<ReceiptItemsTableProps> = ({
   ];
 
   return (
-    <Card
-      title={
-        <div className='flex items-center justify-between flex-wrap gap-2 py-1'>
-          <div className='flex items-center gap-2'>
-            <span className='font-bold text-slate-800 text-base'>
-              Danh sách mặt hàng kiểm nhận & Nhập kho
-            </span>
-            <Tag color='default'>{filteredItems.length} sản phẩm</Tag>
-          </div>
-          <div className='flex items-center gap-2 flex-wrap'>
-            <Input
-              prefix={<SearchOutlined className='text-slate-400' />}
-              placeholder='Tìm SKU, tên gạch, số lô...'
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              style={{ width: 220 }}
-              allowClear
-            />
-            <Select
-              value={filterType}
-              onChange={(val) => setFilterType(val)}
-              style={{ width: 170 }}
-              options={[
-                { label: 'Tất cả mặt hàng', value: 'all' },
-                { label: 'Có chênh lệch PO', value: 'discrepancy' },
-                { label: 'Có hàng lỗi/cách ly', value: 'defective' },
-                { label: 'Đạt chuẩn 100%', value: 'passed' },
-              ]}
-            />
-          </div>
+    <Card className='w-full shadow-sm border border-slate-200'>
+      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4'>
+        <div className='flex items-center gap-2'>
+          <span className='font-bold text-slate-800 text-sm uppercase tracking-wide'>
+            Chi tiết mặt hàng & Kiểm định KCS
+          </span>
+          <Tag color='blue' className='text-xs'>
+            {filteredItems.length} dòng
+          </Tag>
         </div>
-      }
-      className='shadow-sm border border-slate-200'
-    >
-      <Table
-        dataSource={filteredItems}
-        columns={columns}
+
+        <div className='flex items-center gap-2 flex-wrap'>
+          <Input
+            placeholder='Tìm theo mã, tên SP, số lô...'
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            className='w-56 text-xs'
+            allowClear
+          />
+          <Select
+            value={filterType}
+            onChange={(val) => setFilterType(val)}
+            className='w-40 text-xs'
+            options={[
+              { value: 'all', label: 'Tất cả dòng hàng' },
+              { value: 'pending', label: 'Chưa kiểm xong' },
+              { value: 'defect', label: 'Có hàng lỗi' },
+              { value: 'discrepancy', label: 'Có lệch số lượng' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <Table<GoodsReceiptItem>
         rowKey='id'
+        columns={columns}
+        dataSource={filteredItems}
         pagination={false}
-        scroll={{ x: 1000 }}
+        expandable={{
+          expandedRowKeys,
+          onExpandedRowsChange: (keys) => setExpandedRowKeys([...keys]),
+          expandedRowRender: (record) => (
+            <ReceiptItemRowExpansion
+              item={record}
+              canEdit={canEdit}
+              locations={locations}
+              onUpdate={(updates) => onUpdateItem(record.id, updates)}
+              onSplitLine={() => onSplitLine(record.id)}
+              onRequestCreateLot={() => onRequestCreateLot(record)}
+            />
+          ),
+        }}
       />
     </Card>
   );

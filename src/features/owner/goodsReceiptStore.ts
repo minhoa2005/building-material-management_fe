@@ -3,11 +3,11 @@ import { purchaseOrderStore } from './purchaseOrderStore';
 import { inventoryStore } from './inventoryStore';
 import { movementStore } from './movementStore';
 import { defectiveGoodStore } from './defectiveGoodStore';
+import type { DefectType } from './defectiveGoodTypes';
 import type {
   GoodsReceipt,
   GoodsReceiptItem,
   GoodsReceiptStatus,
-  InspectionResult,
 } from './goodsReceiptTypes';
 
 const STORAGE_KEY = 'tile_erp_goods_receipts';
@@ -479,7 +479,7 @@ export const goodsReceiptStore = {
     receiptId: string,
     itemId: string,
     updates: Partial<GoodsReceiptItem>,
-    actor: string,
+    _actor: string,
   ): GoodsReceipt {
     const receipt = this.getReceiptById(receiptId);
     if (!receipt) throw new Error('Không tìm thấy phiếu nhập.');
@@ -888,7 +888,7 @@ export const goodsReceiptStore = {
           sqm: item.defectSqm,
           loosePieces: 0,
           estimatedLossValue: item.defectSqm * item.unitPrice,
-          defectType: item.defectType || 'other',
+          defectType: (item.defectType === 'missing_label' ? 'other' : (item.defectType || 'other')) as DefectType,
           defectSeverity: item.defectSeverity || 'major',
           description: item.defectDescription || 'Hàng lỗi phát hiện khi kiểm hàng nhập',
           sourceType: 'receipt',
@@ -897,6 +897,7 @@ export const goodsReceiptStore = {
           sourceDocDate: receipt.receivedAt,
           sourceDocLink: `/receipts/${receipt.id}`,
           supplierId: receipt.supplierId,
+          supplierCode: receipt.supplierCode || 'NCC-01',
           supplierName: receipt.supplierName,
           inspectorName: actor,
           resolution: 'quarantine_storage',
@@ -904,6 +905,7 @@ export const goodsReceiptStore = {
           photos: (item.defectPhotos || []).map((url, i) => ({
             id: `p-${Date.now()}-${i}`,
             title: `Ảnh lỗi ${i + 1}`,
+            description: item.defectDescription || 'Ảnh minh chứng lỗi hàng nhập',
             url,
             capturedAt: now,
             capturedBy: actor,
@@ -980,7 +982,7 @@ export const goodsReceiptStore = {
         items: updatedLines,
         status: nextPoStatus,
         history: [
-          ...po.history,
+          ...(po.history || []),
           {
             id: `po-hist-${Date.now()}`,
             timestamp: now,

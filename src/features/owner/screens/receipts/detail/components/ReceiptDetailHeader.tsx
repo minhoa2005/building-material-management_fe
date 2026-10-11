@@ -3,66 +3,58 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
-  CloseCircleOutlined,
+  ExclamationCircleOutlined,
+  FileDoneOutlined,
   InfoCircleOutlined,
-  PlayCircleOutlined,
-  PrinterOutlined,
+  ShopOutlined,
+  SyncOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
   Breadcrumb,
   Button,
   Card,
-  Space,
   Tag,
   Typography,
 } from '@shared/ui';
-import type { GoodsReceipt } from '@features/owner/goodsReceiptTypes';
+import type { GoodsReceipt, GoodsReceiptStatus } from '@features/owner/goodsReceiptTypes';
+import { GOODS_RECEIPT_STATUS_LABELS } from '@features/owner/goodsReceiptTypes';
 
 const { Title, Text } = Typography;
 
 export interface ReceiptDetailHeaderProps {
   receipt: GoodsReceipt;
   isAccountant: boolean;
-  onStartInspection: () => void;
-  onCompleteReceipt: () => void;
-  onCancelReceipt: () => void;
-  onPrintReceipt: () => void;
+  inspectionProgress: {
+    inspected: number;
+    total: number;
+    percent: number;
+    passed: number;
+    defect: number;
+  };
 }
 
-const STATUS_TAG_MAP: Record<
-  GoodsReceipt['status'],
-  { color: string; label: string }
+const STATUS_CONFIG: Record<
+  GoodsReceiptStatus,
+  { color: string; icon: React.ReactNode }
 > = {
-  draft: { color: 'default', label: 'Bản nháp' },
-  inspecting: { color: 'processing', label: 'Đang kiểm hàng' },
-  discrepancy_pending: { color: 'warning', label: 'Chờ duyệt chênh lệch' },
-  completed: { color: 'success', label: 'Đã hoàn tất' },
-  cancelled: { color: 'error', label: 'Đã huỷ' },
+  draft: { color: 'default', icon: <InfoCircleOutlined /> },
+  inspecting: { color: 'processing', icon: <SyncOutlined spin /> },
+  discrepancy_pending: { color: 'warning', icon: <ExclamationCircleOutlined /> },
+  completed: { color: 'success', icon: <CheckCircleOutlined /> },
+  cancelled: { color: 'error', icon: <ExclamationCircleOutlined /> },
 };
 
 export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
   receipt,
   isAccountant,
-  onStartInspection,
-  onCompleteReceipt,
-  onCancelReceipt,
-  onPrintReceipt,
+  inspectionProgress,
 }) => {
   const navigate = useNavigate();
-  const statusConfig = STATUS_TAG_MAP[receipt.status] || {
+  const statusCfg = STATUS_CONFIG[receipt.status] || {
     color: 'default',
-    label: receipt.status,
+    icon: <InfoCircleOutlined />,
   };
-
-  const isCompleted = receipt.status === 'completed';
-  const isCancelled = receipt.status === 'cancelled';
-  const isDraft = receipt.status === 'draft';
-  const canInspect = !isAccountant && isDraft;
-  const canComplete =
-    !isAccountant &&
-    (receipt.status === 'inspecting' || receipt.status === 'discrepancy_pending');
-  const canCancel = !isAccountant && !isCompleted && !isCancelled;
 
   return (
     <div className='w-full space-y-4'>
@@ -72,14 +64,14 @@ export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
             title: (
               <span
                 onClick={() => navigate('/receipts')}
-                className='cursor-pointer hover:text-indigo-600 transition-colors'
+                className='cursor-pointer text-slate-600 hover:text-brand transition-colors'
               >
-                Phiếu nhập kho
+                Danh sách phiếu nhập
               </span>
             ),
           },
           {
-            title: receipt.code,
+            title: <span className='font-semibold text-slate-900'>{receipt.code}</span>,
           },
         ]}
       />
@@ -89,54 +81,56 @@ export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
           type='info'
           showIcon
           icon={<InfoCircleOutlined />}
-          message='Chế độ xem Chỉ đọc (Kế toán)'
-          description='Bạn đang xem chứng từ phiếu nhập kho ở chế độ tham khảo phục vụ đối soát hóa đơn và công nợ nhà cung cấp. Các thao tác kiểm đếm và hoàn tất chỉ dành cho bộ phận Thủ kho.'
+          title='Chế độ xem đối soát Kế toán (M-K13)'
+          description='Kế toán xem chi tiết số lượng thực nhận, đơn giá, thành tiền và chứng từ đính kèm. Thao tác kiểm hàng và xếp kho thuộc quyền hạn của Thủ kho.'
         />
       )}
 
       <Card className='w-full shadow-sm border border-slate-200'>
-        <div className='flex flex-col md:flex-row md:items-center justify-between gap-4'>
-          <div className='space-y-1.5'>
+        <div className='flex flex-col lg:flex-row lg:items-center justify-between gap-4'>
+          <div className='space-y-2'>
             <div className='flex items-center gap-3 flex-wrap'>
               <Button
                 icon={<ArrowLeftOutlined />}
                 onClick={() => navigate('/receipts')}
-                aria-label='Quay lại'
               >
                 Quay lại
               </Button>
-              <Title level={4} className='!mb-0 text-slate-800 font-bold'>
-                Phiếu nhập {receipt.code}
-              </Title>
-              <Tag color={statusConfig.color} className='text-xs font-semibold px-2.5 py-0.5'>
-                {statusConfig.label}
+              <div className='flex items-center gap-2'>
+                <FileDoneOutlined className='text-brand text-xl' />
+                <Title level={4} className='!mb-0 text-slate-800 font-bold'>
+                  {receipt.code}
+                </Title>
+              </div>
+              <Tag
+                color={statusCfg.color}
+                icon={statusCfg.icon}
+                className='text-xs font-semibold px-2.5 py-0.5'
+              >
+                {GOODS_RECEIPT_STATUS_LABELS[receipt.status]}
               </Tag>
-              {receipt.supplierInvoiceNumber && (
-                <Tag color='cyan' className='text-xs'>
-                  HĐ: {receipt.supplierInvoiceNumber}
+              {receipt.supplierDocumentNumber && (
+                <Tag className='text-xs bg-slate-50 text-slate-700 border-slate-300'>
+                  Số CT NCC: {receipt.supplierDocumentNumber}
                 </Tag>
               )}
             </div>
-            <div className='flex items-center gap-4 text-xs text-slate-500 flex-wrap'>
-              <span>
-                Kho nhập:{' '}
-                <Text strong className='text-slate-700'>
-                  {receipt.warehouseName}
-                </Text>
+
+            <div className='flex items-center gap-3 text-xs text-slate-500 flex-wrap'>
+              <span className='flex items-center gap-1'>
+                <ShopOutlined className='text-slate-400' />
+                Kho: <Text strong className='text-slate-700'>{receipt.warehouseName}</Text>
               </span>
               <span>•</span>
               <span>
-                Nhà cung cấp:{' '}
-                <Text strong className='text-slate-700'>
-                  {receipt.supplierName}
-                </Text>
+                NCC: <Text strong className='text-slate-700'>{receipt.supplierName}</Text>
               </span>
               <span>•</span>
               <span>
-                Đơn mua PO:{' '}
+                PO nguồn:{' '}
                 <Button
                   type='link'
-                  className='!p-0 !h-auto font-semibold text-xs'
+                  className='!p-0 !h-auto font-semibold text-xs text-brand'
                   onClick={() => navigate(`/purchase-orders/${receipt.purchaseOrderId}`)}
                 >
                   {receipt.purchaseOrderCode}
@@ -144,57 +138,38 @@ export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
               </span>
               <span>•</span>
               <span>
-                Ngày tạo:{' '}
-                <Text className='text-slate-600'>{receipt.createdAt}</Text>
+                Ngày nhận:{' '}
+                <Text className='text-slate-700'>{receipt.receivedAt}</Text>
               </span>
               <span>•</span>
               <span>
                 Người tạo:{' '}
-                <Text className='text-slate-600'>{receipt.createdByName}</Text>
+                <Text className='text-slate-700'>{receipt.createdBy}</Text>
               </span>
             </div>
           </div>
 
-          <Space wrap className='justify-end'>
-            <Button
-              icon={<PrinterOutlined />}
-              onClick={onPrintReceipt}
-            >
-              In phiếu
-            </Button>
-
-            {canInspect && (
-              <Button
-                type='primary'
-                icon={<PlayCircleOutlined />}
-                onClick={onStartInspection}
-                style={{ backgroundColor: '#11025e', borderColor: '#11025e' }}
-              >
-                Bắt đầu kiểm hàng
-              </Button>
-            )}
-
-            {canComplete && (
-              <Button
-                type='primary'
-                icon={<CheckCircleOutlined />}
-                onClick={onCompleteReceipt}
-                style={{ backgroundColor: '#11025e', borderColor: '#11025e' }}
-              >
-                Hoàn tất phiếu nhập
-              </Button>
-            )}
-
-            {canCancel && (
-              <Button
-                danger
-                icon={<CloseCircleOutlined />}
-                onClick={onCancelReceipt}
-              >
-                Huỷ phiếu
-              </Button>
-            )}
-          </Space>
+          {/* Inspection progress */}
+          <div className='bg-slate-50 p-3 rounded-lg border border-slate-200 min-w-[240px]'>
+            <div className='flex items-center justify-between text-xs mb-1.5'>
+              <span className='text-slate-600 font-medium'>Tiến độ kiểm hàng:</span>
+              <span className='font-bold text-slate-800'>
+                {inspectionProgress.inspected} / {inspectionProgress.total} dòng ({inspectionProgress.percent}%)
+              </span>
+            </div>
+            <div className='w-full bg-slate-200 rounded-full h-2 overflow-hidden my-1'>
+              <div
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  inspectionProgress.percent === 100 ? 'bg-emerald-600' : 'bg-brand'
+                }`}
+                style={{ width: `${inspectionProgress.percent}%` }}
+              />
+            </div>
+            <div className='flex justify-between text-[11px] text-slate-500 mt-1'>
+              <span>Đạt: <strong className='text-emerald-700'>{inspectionProgress.passed}</strong></span>
+              <span>Lỗi/Chưa đạt: <strong className='text-rose-700'>{inspectionProgress.defect}</strong></span>
+            </div>
+          </div>
         </div>
       </Card>
     </div>
