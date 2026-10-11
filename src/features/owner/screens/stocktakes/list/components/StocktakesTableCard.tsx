@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AuditOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -69,7 +70,7 @@ export const StocktakesTableCard: React.FC<StocktakesTableCardProps> = React.mem
   completedCount,
   draftCount,
   onOpenDrawer,
-  onOpenSimulator,
+  onOpenSimulator: _onOpenSimulator,
   formatVND,
 }) => {
   const navigate = useNavigate();
@@ -85,7 +86,7 @@ export const StocktakesTableCard: React.FC<StocktakesTableCardProps> = React.mem
           <Button
             variant="link"
             size="sm"
-            onClick={() => onOpenDrawer(r)}
+            onClick={() => navigate(`/stocktakes/${r.id}`)}
             className="p-0 h-auto font-mono font-bold text-brand hover:underline"
           >
             {r.code}
@@ -228,24 +229,25 @@ export const StocktakesTableCard: React.FC<StocktakesTableCardProps> = React.mem
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onOpenDrawer(record)}
-            leftIcon={<EyeOutlined />}
+            onClick={() => navigate(`/stocktakes/${record.id}`)}
+            leftIcon={<AuditOutlined />}
             className="text-xs"
           >
-            {record.status === 'completed' ? 'Đối soát' : 'Chi tiết'}
+            {record.status === 'completed' ? 'Đối soát' : 'Vào đếm'}
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            onClick={onOpenSimulator}
-            className="text-[11px] text-text-secondary"
+            onClick={() => onOpenDrawer(record)}
+            leftIcon={<EyeOutlined />}
+            className="text-xs"
           >
-            Mô phỏng
+            Xem nhanh
           </Button>
         </div>
       ),
     },
-  ], [onOpenDrawer, onOpenSimulator, formatVND, navigate]);
+  ], [onOpenDrawer, formatVND, navigate]);
 
   return (
     <Card className="border-border-divider p-0 overflow-hidden shadow-xs rounded-xl">

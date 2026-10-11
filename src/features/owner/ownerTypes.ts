@@ -337,6 +337,14 @@ export interface StockTransfer {
   createdAdjustmentCode?: string;
 }
 
+export type StocktakeStatus =
+  | 'draft'
+  | 'locked_book'
+  | 'in_progress'
+  | 'counted'
+  | 'adjustment_created'
+  | 'completed';
+
 export interface StocktakeItem {
   id: string;
   productSku: string;
@@ -346,16 +354,22 @@ export interface StocktakeItem {
   calibre?: string;
   locationCode?: string; // K1-A-01-02
   sqmPerBox?: number;
+  piecesPerBox?: number;
   bookBoxes: number;
   count1Boxes?: number;
+  count1Pieces?: number;
   count2Boxes?: number;
+  count2Pieces?: number;
   finalActualBoxes: number;
+  finalActualPieces?: number;
   diffBoxes: number;
   diffSqm: number;
   costPrice: number;
   diffValue: number;
   status: 'matched' | 'over' | 'short';
   defectReason?: string;
+  countedBy?: string;
+  countedAt?: string;
 }
 
 export interface StocktakeAudit {
@@ -378,7 +392,9 @@ export interface StocktakeAudit {
   accuracyRatePercent?: number; // Ví dụ: 98.6%
   discrepancyLinesCount?: number;
   totalDiffValue?: number;
-  status: 'draft' | 'in_progress' | 'completed';
+  status: StocktakeStatus;
+  bookLockedAt?: string;
+  bookLockedBy?: string;
   adjustmentCreated?: boolean;
   adjustmentCode?: string;
   items?: StocktakeItem[];
