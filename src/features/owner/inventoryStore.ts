@@ -1265,6 +1265,86 @@ export const inventoryStore = {
     return updated;
   },
 
+  addReceivedStock(input: {
+    productId: string;
+    productSku: string;
+    productName: string;
+    brand: string;
+    category: string;
+    dimensions: { length: number; width: number; thickness?: number };
+    grade: 'A1' | 'A2' | 'A3';
+    sqmPerBox: number;
+    piecesPerBox: number;
+    unitCost: number;
+    lotId: string;
+    lotNumber: string;
+    colorTone: string;
+    calibre: string;
+    warehouseId: string;
+    warehouseName: string;
+    locationId: string;
+    locationCode: string;
+    locationName: string;
+    status: InventoryStockStatus;
+    boxes: number;
+  }): InventoryBalance {
+    const list = loadFromStorage();
+    const existing = list.find(
+      (b) =>
+        b.productId === input.productId &&
+        b.lotNumber === input.lotNumber &&
+        b.warehouseId === input.warehouseId &&
+        b.locationCode === input.locationCode &&
+        b.status === input.status,
+    );
+    const now = new Date().toLocaleString('vi-VN');
+    if (existing) {
+      existing.boxes += input.boxes;
+      existing.sqm = Number((existing.boxes * existing.sqmPerBox).toFixed(2));
+      existing.totalValue = Number((existing.sqm * existing.unitCost).toFixed(0));
+      existing.lastUpdatedAt = now;
+      saveToStorage(list);
+      return existing;
+    }
+    const newBal: InventoryBalance = {
+      id: `bal-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      productId: input.productId,
+      productSku: input.productSku,
+      productName: input.productName,
+      brand: input.brand,
+      category: input.category,
+      dimensions: input.dimensions,
+      nominalSize: `${input.dimensions.length}x${input.dimensions.width}`,
+      grade: input.grade,
+      sqmPerBox: input.sqmPerBox,
+      piecesPerBox: input.piecesPerBox,
+      lotId: input.lotId,
+      lotNumber: input.lotNumber,
+      colorTone: input.colorTone,
+      calibre: input.calibre,
+      warehouseId: input.warehouseId,
+      warehouseName: input.warehouseName,
+      locationId: input.locationId,
+      locationCode: input.locationCode,
+      locationName: input.locationName,
+      status: input.status,
+      boxes: input.boxes,
+      sqm: Number((input.boxes * input.sqmPerBox).toFixed(2)),
+      oddPieces: 0,
+      unitCost: input.unitCost,
+      totalValue: Number((input.boxes * input.sqmPerBox * input.unitCost).toFixed(0)),
+      firstImportDate: now,
+      agingDays: 0,
+      isOddLot: false,
+      minStockBoxes: 50,
+      isBelowMinStock: false,
+      lastUpdatedAt: now,
+    };
+    list.push(newBal);
+    saveToStorage(list);
+    return newBal;
+  },
+
   resetBalances(): InventoryBalance[] {
     saveToStorage(DEFAULT_INVENTORY_BALANCES);
     return DEFAULT_INVENTORY_BALANCES;
