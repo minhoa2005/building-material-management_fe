@@ -4,7 +4,7 @@ import {
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Button, Card, EmptyState, Tabs } from '@shared/ui';
-import { CreateBatchModal } from '@features/owner';
+import { CreateBatchModal } from '@features/owner/components';
 import { useReceiptDetail } from './hooks/useReceiptDetail';
 import { ReceiptDetailHeader } from './components/ReceiptDetailHeader';
 import { ReceiptOverviewCards } from './components/ReceiptOverviewCards';

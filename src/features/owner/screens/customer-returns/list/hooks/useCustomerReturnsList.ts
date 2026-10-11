@@ -9,7 +9,8 @@ import {
   CUSTOMER_RETURN_STATUS_META,
 } from '@features/owner/customerReturnTypes';
 import { customerReturnStore } from '@features/owner/customerReturnStore';
-import { ownerStore, type Warehouse } from '@features/owner';
+import { ownerStore } from '@features/owner/ownerStore';
+import type { Warehouse } from '@features/owner/ownerTypes';
 
 export interface CustomerReturnFilters {
   status: string; // 'all' | CustomerReturnStatus

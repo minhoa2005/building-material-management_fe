@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { message } from '@shared/ui';
 import { useCurrentRole } from '@shared/hooks';
-import {
-  customerReturnStore,
-  type CustomerReturn,
-  type CustomerReturnCondition,
-  type CustomerReturnLineItem,
-  type ProposedHandling,
-} from '@features/owner';
-import { ownerStore, type WarehouseLocation } from '@features/owner';
+import { customerReturnStore } from '@features/owner/customerReturnStore';
+import type {
+  CustomerReturn,
+  CustomerReturnCondition,
+  CustomerReturnLineItem,
+  ProposedHandling,
+} from '@features/owner/customerReturnTypes';
+import { ownerStore } from '@features/owner/ownerStore';
+import type { WarehouseLocation } from '@features/owner/ownerTypes';
 
 export interface UseCustomerReturnDetailReturn {
   returnData: CustomerReturn | null;

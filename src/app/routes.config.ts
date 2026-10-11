@@ -38,7 +38,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/owner',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.OwnerDashboardPage })),
+      import('@features/owner/screens/dashboard/list/OwnerDashboardPage').then((m) => ({ default: m.OwnerDashboardPage })),
     ),
     meta: {
       title: 'Bảng Điều Hành - Chủ Cửa Hàng',
@@ -55,7 +55,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/products',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ProductListPage })),
+      import('@features/owner/screens/products/list/ProductListPage').then((m) => ({ default: m.ProductListPage })),
     ),
     meta: {
       title: 'Danh Sách Sản Phẩm',
@@ -71,7 +71,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/products/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ProductCreatePage })),
+      import('@features/owner/screens/products/step/ProductCreatePage').then((m) => ({ default: m.ProductCreatePage })),
     ),
     meta: {
       title: 'Tạo Sản Phẩm Mới',
@@ -82,7 +82,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/products/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ProductDetailPage })),
+      import('@features/owner/screens/products/detail/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Sản Phẩm',
@@ -93,7 +93,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/products/:id/packaging',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ProductPackagingPage })),
+      import('@features/owner/screens/products/detail/ProductPackagingPage').then((m) => ({ default: m.ProductPackagingPage })),
     ),
     meta: {
       title: 'Quy Cách Đóng Gói',
@@ -104,7 +104,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/lots',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LotsListPage })),
+      import('@features/owner/screens/lots/list/LotsListPage').then((m) => ({ default: m.LotsListPage })),
     ),
     meta: {
       title: 'Danh Sách Lô Hàng',
@@ -120,7 +120,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/replenishments',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReplenishmentsListPage })),
+      import('@features/owner/screens/replenishments/list/ReplenishmentsListPage').then((m) => ({ default: m.ReplenishmentsListPage })),
     ),
     meta: {
       title: 'Yêu Cầu Bổ Sung Hàng',
@@ -137,7 +137,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/replenishments/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReplenishmentDetailPage })),
+      import('@features/owner/screens/replenishments/detail/ReplenishmentDetailPage').then((m) => ({ default: m.ReplenishmentDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Bổ Sung Hàng',
@@ -148,7 +148,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/supplier-returns',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SupplierReturnsPage })),
+      import('@features/owner/screens/supplier-returns/list/SupplierReturnsPage').then((m) => ({ default: m.SupplierReturnsPage })),
     ),
     meta: {
       title: 'Trả Hàng NCC',
@@ -164,7 +164,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/transfers',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.TransfersListPage })),
+      import('@features/owner/screens/transfers/list/TransfersListPage').then((m) => ({ default: m.TransfersListPage })),
     ),
     meta: {
       title: 'Chuyển Kho & Chênh Lệch',
@@ -180,7 +180,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/stocktakes',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.StocktakesPage })),
+      import('@features/owner/screens/stocktakes/list/StocktakesPage').then((m) => ({ default: m.StocktakesPage })),
     ),
     meta: {
       title: 'Đợt Kiểm Kê Kho',
@@ -196,7 +196,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/adjustments',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.AdjustmentsListPage })),
+      import('@features/owner/screens/adjustments/list/AdjustmentsListPage').then((m) => ({ default: m.AdjustmentsListPage })),
     ),
     meta: {
       title: 'Điều Chỉnh Tồn Kho',
@@ -212,7 +212,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/adjustments/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.AdjustmentDetailPage })),
+      import('@features/owner/screens/adjustments/detail/AdjustmentDetailPage').then((m) => ({ default: m.AdjustmentDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Điều Chỉnh',
@@ -223,7 +223,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/warehouses',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.WarehousesPage })),
+      import('@features/owner/screens/warehouses/list/WarehousesPage').then((m) => ({ default: m.WarehousesPage })),
     ),
     meta: {
       title: 'Kho & Vị Trí Lưu Trữ',
@@ -239,7 +239,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/suppliers',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SuppliersListPage })),
+      import('@features/owner/screens/suppliers/list/SuppliersListPage').then((m) => ({ default: m.SuppliersListPage })),
     ),
     meta: {
       title: 'Danh Sách Nhà Cung Cấp',
@@ -255,7 +255,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/stock-balance',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReportsPage })),
+      import('@features/owner/screens/reports/list/ReportsPage').then((m) => ({ default: m.ReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Nhập Xuất Tồn',
@@ -271,7 +271,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/transfer',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReportsPage })),
+      import('@features/owner/screens/reports/list/ReportsPage').then((m) => ({ default: m.ReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Chuyển Kho',
@@ -282,7 +282,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/settings/sales-policy',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SalesPolicyPage })),
+      import('@features/owner/screens/dashboard/list/SalesPolicyPage').then((m) => ({ default: m.SalesPolicyPage })),
     ),
     meta: {
       title: 'Chính Sách Bán Hàng & Ngưỡng Kho',
@@ -302,7 +302,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/inventory',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.InventoryPage })),
+      import('@features/owner/screens/inventory/list/InventoryPage').then((m) => ({ default: m.InventoryPage })),
     ),
     meta: {
       title: 'Tồn Kho Theo Lô / Vị Trí',
@@ -318,7 +318,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/inventory/movements',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.InventoryMovementsPage })),
+      import('@features/owner/screens/inventory/list/InventoryMovementsPage').then((m) => ({ default: m.InventoryMovementsPage })),
     ),
     meta: {
       title: 'Lịch Sử Biến Động Tồn',
@@ -334,7 +334,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/inventory/movements/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.InventoryMovementDetailPage })),
+      import('@features/owner/screens/inventory/detail/InventoryMovementDetailPage').then((m) => ({ default: m.InventoryMovementDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Biến Động',
@@ -345,7 +345,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/receipts',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReceiptsListPage })),
+      import('@features/owner/screens/receipts/list/ReceiptsListPage').then((m) => ({ default: m.ReceiptsListPage })),
     ),
     meta: {
       title: 'Phiếu Nhập Kho',
@@ -361,7 +361,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/receipts/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReceiptDetailPage })),
+      import('@features/owner/screens/receipts/detail/ReceiptDetailPage').then((m) => ({ default: m.ReceiptDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Phiếu Nhập',
@@ -372,7 +372,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/lots/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LotCreatePage })),
+      import('@features/owner/screens/lots/step/LotCreatePage').then((m) => ({ default: m.LotCreatePage })),
     ),
     meta: {
       title: 'Tạo Lô Hàng',
@@ -383,7 +383,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/lots/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LotDetailPage })),
+      import('@features/owner/screens/lots/detail/LotDetailPage').then((m) => ({ default: m.LotDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Lô Hàng',
@@ -394,7 +394,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/lots/:id/trace',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LotTracePage })),
+      import('@features/owner/screens/lots/detail/LotTracePage').then((m) => ({ default: m.LotTracePage })),
     ),
     meta: {
       title: 'Truy Xuất Nguồn Gốc Lô',
@@ -405,7 +405,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/defective-goods',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.DefectiveGoodsListPage })),
+      import('@features/owner/screens/defective-goods/list/DefectiveGoodsListPage').then((m) => ({ default: m.DefectiveGoodsListPage })),
     ),
     meta: {
       title: 'Hàng Lỗi',
@@ -421,7 +421,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/defective-goods/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.DefectiveGoodDetailPage })),
+      import('@features/owner/screens/defective-goods/detail/DefectiveGoodDetailPage').then((m) => ({ default: m.DefectiveGoodDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Hàng Lỗi',
@@ -432,7 +432,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/warehouses/locations/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LocationDetailPage })),
+      import('@features/owner/screens/warehouses/detail/LocationDetailPage').then((m) => ({ default: m.LocationDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Vị Trí',
@@ -443,7 +443,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/location-moves',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LocationMovesListPage })),
+      import('@features/owner/screens/location-moves/list/LocationMovesListPage').then((m) => ({ default: m.LocationMovesListPage })),
     ),
     meta: {
       title: 'Chuyển Vị Trí Trong Kho',
@@ -459,7 +459,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/location-moves/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.LocationMoveDetailPage })),
+      import('@features/owner/screens/location-moves/detail/LocationMoveDetailPage').then((m) => ({ default: m.LocationMoveDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Phiếu Chuyển Vị Trí',
@@ -470,7 +470,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/transfers/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.TransferDetailPage })),
+      import('@features/owner/screens/transfers/detail/TransferDetailPage').then((m) => ({ default: m.TransferDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Chuyển Kho',
@@ -481,7 +481,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/stocktakes/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.StocktakeDetailPage })),
+      import('@features/owner/screens/stocktakes/detail/StocktakeDetailPage').then((m) => ({ default: m.StocktakeDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Đợt Kiểm Kê',
@@ -492,7 +492,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/inventory-by-lot-location',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.InventoryByLotLocationReportPage })),
+      import('@features/owner/screens/reports/list/InventoryByLotLocationReportPage').then((m) => ({ default: m.InventoryByLotLocationReportPage })),
     ),
     meta: {
       title: 'Báo Cáo Tồn Theo Lô & Vị Trí',
@@ -508,7 +508,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/stocktake-adjustment',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.StocktakeAdjustmentReportPage })),
+      import('@features/owner/screens/reports/list/StocktakeAdjustmentReportPage').then((m) => ({ default: m.StocktakeAdjustmentReportPage })),
     ),
     meta: {
       title: 'Báo Cáo Kiểm Kê & Điều Chỉnh',
@@ -524,7 +524,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/issue-requests/:id/picking',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.IssueRequestPickingPage })),
+      import('@features/owner/screens/issue-requests/step/IssueRequestPickingPage').then((m) => ({ default: m.IssueRequestPickingPage })),
     ),
     meta: {
       title: 'Soạn Hàng & Xuất Kho',
@@ -535,7 +535,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/purchase-orders',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.PurchaseOrdersListPage })),
+      import('@features/owner/screens/purchase-orders/list/PurchaseOrdersListPage').then((m) => ({ default: m.PurchaseOrdersListPage })),
     ),
     meta: {
       title: 'Đơn Mua Hàng',
@@ -551,7 +551,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/purchase-orders/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.PurchaseOrderDetailPage })),
+      import('@features/owner/screens/purchase-orders/detail/PurchaseOrderDetailPage').then((m) => ({ default: m.PurchaseOrderDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Đơn Mua Hàng',
@@ -562,7 +562,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/suppliers/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SupplierCreatePage })),
+      import('@features/owner/screens/suppliers/step/SupplierCreatePage').then((m) => ({ default: m.SupplierCreatePage })),
     ),
     meta: {
       title: 'Tạo Nhà Cung Cấp',
@@ -573,7 +573,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/suppliers/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SupplierDetailPage })),
+      import('@features/owner/screens/suppliers/detail/SupplierDetailPage').then((m) => ({ default: m.SupplierDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Nhà Cung Cấp',
@@ -584,7 +584,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/replenishments/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.ReplenishmentCreatePage })),
+      import('@features/owner/screens/replenishments/step/ReplenishmentCreatePage').then((m) => ({ default: m.ReplenishmentCreatePage })),
     ),
     meta: {
       title: 'Tạo Yêu Cầu Bổ Sung Hàng',
@@ -595,7 +595,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/supplier-returns/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SupplierReturnCreatePage })),
+      import('@features/owner/screens/supplier-returns/step/SupplierReturnCreatePage').then((m) => ({ default: m.SupplierReturnCreatePage })),
     ),
     meta: {
       title: 'Tạo Yêu Cầu Trả Hàng NCC',
@@ -606,7 +606,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/supplier-returns/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.SupplierReturnDetailPage })),
+      import('@features/owner/screens/supplier-returns/detail/SupplierReturnDetailPage').then((m) => ({ default: m.SupplierReturnDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Trả Hàng NCC',
@@ -617,7 +617,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/purchase-receipt',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.PurchaseReceiptReportPage })),
+      import('@features/owner/screens/reports/list/PurchaseReceiptReportPage').then((m) => ({ default: m.PurchaseReceiptReportPage })),
     ),
     meta: {
       title: 'Báo Cáo Mua Hàng & Nhập Hàng',
@@ -633,7 +633,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/issue-requests',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.IssueRequestsListPage })),
+      import('@features/owner/screens/issue-requests/list/IssueRequestsListPage').then((m) => ({ default: m.IssueRequestsListPage })),
     ),
     meta: {
       title: 'Yêu Cầu Xuất Kho',
@@ -649,7 +649,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/issue-requests/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.IssueRequestCreatePage })),
+      import('@features/owner/screens/issue-requests/step/IssueRequestCreatePage').then((m) => ({ default: m.IssueRequestCreatePage })),
     ),
     meta: {
       title: 'Tạo Yêu Cầu Xuất Kho',
@@ -660,7 +660,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/issue-requests/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.IssueRequestDetailPage })),
+      import('@features/owner/screens/issue-requests/detail/IssueRequestDetailPage').then((m) => ({ default: m.IssueRequestDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Yêu Cầu Xuất Kho',
@@ -671,7 +671,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.CustomerReturnsListPage })),
+      import('@features/owner/screens/customer-returns/list/CustomerReturnsListPage').then((m) => ({ default: m.CustomerReturnsListPage })),
     ),
     meta: {
       title: 'Hàng Khách Trả',
@@ -687,7 +687,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns/create',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.CustomerReturnCreatePage })),
+      import('@features/owner/screens/customer-returns/step/CustomerReturnCreatePage').then((m) => ({ default: m.CustomerReturnCreatePage })),
     ),
     meta: {
       title: 'Ghi Nhận Hàng Khách Trả',
@@ -698,7 +698,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns/:id',
     lazyComponent: lazy(() =>
-      import('@features/owner').then((m) => ({ default: m.CustomerReturnDetailPage })),
+      import('@features/owner/screens/customer-returns/detail/CustomerReturnDetailPage').then((m) => ({ default: m.CustomerReturnDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Hàng Khách Trả',

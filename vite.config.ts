@@ -15,6 +15,22 @@ export default defineConfig({
       '@test': path.resolve(import.meta.dirname, 'src/test'),
     },
   },
+  build: {
+    // antd core alone is ~600 kB minified; app chunks stay well under 500 kB.
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'antd-icons', test: /node_modules[\\/]@ant-design[\\/]icons/ },
+            { name: 'rc-component', test: /node_modules[\\/]@rc-component[\\/]/ },
+            { name: 'antd', test: /node_modules[\\/](antd|@ant-design)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

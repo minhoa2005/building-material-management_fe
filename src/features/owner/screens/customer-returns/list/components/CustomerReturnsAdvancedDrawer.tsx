@@ -14,7 +14,7 @@ import {
   type CustomerReturnCondition,
 } from '@features/owner/customerReturnTypes';
 import type { CustomerReturnFilters } from '../hooks/useCustomerReturnsList';
-import type { Warehouse } from '@features/owner';
+import type { Warehouse } from '@features/owner/ownerTypes';
 
 export interface CustomerReturnsAdvancedDrawerProps {
   open: boolean;
