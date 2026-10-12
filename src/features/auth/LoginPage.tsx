@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AccountBookOutlined,
   AppstoreOutlined,
@@ -12,9 +12,9 @@ import {
   ShopOutlined,
   ShoppingOutlined,
   UserOutlined,
-} from '@ant-design/icons';
-import { Alert, Button, Checkbox, Dialog, Input, message } from '@shared/ui';
-import { setAccessToken } from '@shared/lib/authToken';
+} from "@ant-design/icons";
+import { Alert, Button, Checkbox, Dialog, Input, message } from "@shared/ui";
+import { setAccessToken } from "@shared/lib/authToken";
 
 export interface DemoRolePreset {
   id: string;
@@ -28,59 +28,59 @@ export interface DemoRolePreset {
 
 export const DEMO_ROLES: DemoRolePreset[] = [
   {
-    id: 'admin',
-    roleName: 'Quản trị viên',
-    roleTitle: 'Quản trị hệ thống',
-    email: 'admin@ceratile.vn',
-    password: 'Admin@123',
+    id: "admin",
+    roleName: "Quản trị viên",
+    roleTitle: "Quản trị hệ thống",
+    email: "admin@ceratile.vn",
+    password: "Admin@123",
     icon: <CrownOutlined className="text-brand" />,
-    desc: 'Quản lý tài khoản nhân viên, vai trò và quyền; không tham gia nghiệp vụ kho',
+    desc: "Quản lý tài khoản nhân viên, vai trò và quyền; không tham gia nghiệp vụ kho",
   },
   {
-    id: 'owner',
-    roleName: 'Chủ cửa hàng',
-    roleTitle: 'Ban điều hành',
-    email: 'owner@ceratile.vn',
-    password: 'Owner@123',
+    id: "owner",
+    roleName: "Chủ cửa hàng",
+    roleTitle: "Ban điều hành",
+    email: "owner@ceratile.vn",
+    password: "Owner@123",
     icon: <ShopOutlined className="text-brand" />,
-    desc: 'Cấu hình sản phẩm & lô, phê duyệt bổ sung / chuyển kho / điều chỉnh tồn / trả hàng NCC, xem báo cáo',
+    desc: "Cấu hình sản phẩm & lô, phê duyệt bổ sung / chuyển kho / điều chỉnh tồn / trả hàng NCC, xem báo cáo",
   },
   {
-    id: 'sales',
-    roleName: 'Nhân viên Bán hàng',
-    roleTitle: 'Kinh doanh',
-    email: 'sales@ceratile.vn',
-    password: 'Sales@123',
+    id: "sales",
+    roleName: "Nhân viên Bán hàng",
+    roleTitle: "Kinh doanh",
+    email: "sales@ceratile.vn",
+    password: "Sales@123",
     icon: <ShoppingOutlined className="text-brand" />,
-    desc: 'Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách',
+    desc: "Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách",
   },
   {
-    id: 'warehouse',
-    roleName: 'Thủ kho & Điều phối',
-    roleTitle: 'Kho vận',
-    email: 'warehouse@ceratile.vn',
-    password: 'Kho@123',
+    id: "warehouse",
+    roleName: "Thủ kho & Điều phối",
+    roleTitle: "Kho vận",
+    email: "warehouse@ceratile.vn",
+    password: "Kho@12345678",
     icon: <InboxOutlined className="text-brand" />,
-    desc: 'Nhập - kiểm - cất hàng, chuyển vị trí / chuyển kho, kiểm kê, soạn hàng xuất kho',
+    desc: "Nhập - kiểm - cất hàng, chuyển vị trí / chuyển kho, kiểm kê, soạn hàng xuất kho",
   },
   {
-    id: 'accountant',
-    roleName: 'Kế toán công nợ',
-    roleTitle: 'Kế toán',
-    email: 'accountant@ceratile.vn',
-    password: 'KeToan@123',
+    id: "accountant",
+    roleName: "Kế toán công nợ",
+    roleTitle: "Kế toán",
+    email: "accountant@ceratile.vn",
+    password: "KeToan@123",
     icon: <AccountBookOutlined className="text-brand" />,
-    desc: 'Nhà cung cấp, yêu cầu bổ sung, đơn mua hàng, công nợ nhập và trả hàng NCC',
+    desc: "Nhà cung cấp, yêu cầu bổ sung, đơn mua hàng, công nợ nhập và trả hàng NCC",
   },
 ];
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('admin@ceratile.vn');
-  const [password, setPassword] = useState('Admin@123');
+  const [username, setUsername] = useState("admin@ceratile.vn");
+  const [password, setPassword] = useState("Admin@123");
   const [rememberMe, setRememberMe] = useState(true);
-  const [selectedRole, setSelectedRole] = useState<string>('admin');
+  const [selectedRole, setSelectedRole] = useState<string>("admin");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
@@ -103,7 +103,9 @@ export const LoginPage: React.FC = () => {
     const now = Date.now();
     if (lockedUntil && now < lockedUntil) {
       const remainingMinutes = Math.ceil((lockedUntil - now) / 60000);
-      setErrorMessage(`Bạn đã nhập sai quá 5 lần liên tiếp. Tài khoản tạm khoá, vui lòng thử lại sau ${remainingMinutes} phút.`);
+      setErrorMessage(
+        `Bạn đã nhập sai quá 5 lần liên tiếp. Tài khoản tạm khoá, vui lòng thử lại sau ${remainingMinutes} phút.`,
+      );
       return;
     }
 
@@ -111,17 +113,17 @@ export const LoginPage: React.FC = () => {
     const trimmedPass = password.trim();
 
     if (!trimmedUser) {
-      setErrorMessage('Vui lòng nhập tên đăng nhập hoặc email.');
+      setErrorMessage("Vui lòng nhập tên đăng nhập hoặc email.");
       return;
     }
 
     if (!trimmedPass) {
-      setErrorMessage('Vui lòng nhập mật khẩu.');
+      setErrorMessage("Vui lòng nhập mật khẩu.");
       return;
     }
 
     if (trimmedPass.length < 8) {
-      setErrorMessage('Mật khẩu phải từ 8 ký tự trở lên.');
+      setErrorMessage("Mật khẩu phải từ 8 ký tự trở lên.");
       return;
     }
 
@@ -131,14 +133,14 @@ export const LoginPage: React.FC = () => {
       // Check if this account is locked in system
       let isAccountDisabled = false;
       try {
-        const stored = localStorage.getItem('wmsd_accounts_data_v2');
+        const stored = localStorage.getItem("wmsd_accounts_data_v2");
         if (stored) {
           const accs = JSON.parse(stored);
           const matched = accs.find(
             (a: { email?: string; username?: string }) =>
               a.email === trimmedUser || a.username === trimmedUser,
           );
-          if (matched && matched.status === 'inactive') {
+          if (matched && matched.status === "inactive") {
             isAccountDisabled = true;
           }
         }
@@ -148,24 +150,32 @@ export const LoginPage: React.FC = () => {
 
       if (isAccountDisabled) {
         setLoading(false);
-        setErrorMessage('Tài khoản đã bị khoá, liên hệ quản trị viên.');
+        setErrorMessage("Tài khoản đã bị khoá, liên hệ quản trị viên.");
         return;
       }
 
       const activeRole =
-        DEMO_ROLES.find((r) => r.email.toLowerCase() === trimmedUser.toLowerCase()) ||
+        DEMO_ROLES.find(
+          (r) => r.email.toLowerCase() === trimmedUser.toLowerCase(),
+        ) ||
         DEMO_ROLES.find((r) => r.id === selectedRole) ||
         DEMO_ROLES[0];
 
-      if (trimmedPass !== activeRole.password && trimmedPass !== 'Admin@123' && trimmedPass !== 'Ceratile@2025') {
+      if (
+        trimmedPass !== activeRole.password &&
+        trimmedPass !== "Admin@123" &&
+        trimmedPass !== "Ceratile@2025"
+      ) {
         setLoading(false);
         const nextCount = failedAttempts + 1;
         setFailedAttempts(nextCount);
         if (nextCount >= 5) {
           setLockedUntil(Date.now() + 5 * 60 * 1000);
-          setErrorMessage('Bạn đã nhập sai 5 lần liên tiếp. Tài khoản tạm khoá 5 phút.');
+          setErrorMessage(
+            "Bạn đã nhập sai 5 lần liên tiếp. Tài khoản tạm khoá 5 phút.",
+          );
         } else {
-          setErrorMessage('Tên đăng nhập hoặc mật khẩu không chính xác.');
+          setErrorMessage("Tên đăng nhập hoặc mật khẩu không chính xác.");
         }
         return;
       }
@@ -174,20 +184,19 @@ export const LoginPage: React.FC = () => {
       setFailedAttempts(0);
       setLockedUntil(null);
 
-
       // Store mock authentication token
       setAccessToken(`tile_auth_${activeRole.id}_${Date.now()}`);
 
       // Persist user context for app header/sidebar
       try {
         localStorage.setItem(
-          'tile_erp_user',
+          "tile_erp_user",
           JSON.stringify({
             name: activeRole.roleName,
             role: activeRole.id,
             email: trimmedUser,
             roleTitle: activeRole.roleTitle,
-            warehouseId: activeRole.id === 'warehouse' ? 'wh-01' : undefined,
+            warehouseId: activeRole.id === "warehouse" ? "wh-01" : undefined,
           }),
         );
       } catch {
@@ -195,21 +204,20 @@ export const LoginPage: React.FC = () => {
       }
 
       const ROLE_ROUTE_MAP: Record<string, string> = {
-        admin: '/accounts',
-        owner: '/owner',
-        sales: '/issue-requests',
-        warehouse: '/warehouse',
-        accountant: '/purchase-orders',
+        admin: "/accounts",
+        owner: "/owner",
+        sales: "/issue-requests",
+        warehouse: "/warehouse",
+        accountant: "/purchase-orders",
       };
 
-      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || '/accounts';
+      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || "/accounts";
 
       message.success(`Đăng nhập thành công! Chào mừng ${activeRole.roleName}`);
       setLoading(false);
       navigate(targetRoute);
     }, 450);
   };
-
 
   return (
     <div className="w-full">
@@ -236,7 +244,9 @@ export const LoginPage: React.FC = () => {
           <span className="text-xs font-semibold text-text-secondary">
             Chọn nhanh vai trò mẫu (Demo):
           </span>
-          <span className="text-[11px] text-text-muted">Nhấn để điền tự động</span>
+          <span className="text-[11px] text-text-muted">
+            Nhấn để điền tự động
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -249,8 +259,8 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleSelectRole(role)}
                 className={`!h-auto !flex !items-center !justify-start !gap-2 !rounded-lg border !p-2 text-left transition-all last:col-span-2 ${
                   isSelected
-                    ? '!border-brand !bg-brand-light/60 shadow-xs'
-                    : '!border-border-divider !bg-bg-card hover:!border-brand-hover/60 hover:!bg-bg-app'
+                    ? "!border-brand !bg-brand-light/60 shadow-xs"
+                    : "!border-border-divider !bg-bg-card hover:!border-brand-hover/60 hover:!bg-bg-app"
                 }`}
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-app text-sm">
@@ -364,14 +374,15 @@ export const LoginPage: React.FC = () => {
           rightIcon={<ArrowRightOutlined />}
           className="!mt-3 !h-11 !w-full rounded-lg text-sm font-semibold shadow-md shadow-brand/20 transition-all hover:shadow-lg hover:shadow-brand/25"
         >
-          {loading ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
+          {loading ? "Đang xác thực..." : "Đăng nhập hệ thống"}
         </Button>
       </form>
 
       {/* Footer Security Note */}
       <div className="mt-8 border-t border-border-divider pt-4 text-center">
         <p className="text-[11px] text-text-muted">
-          Hệ thống bảo mật kết nối nội bộ &bull; Kiểm soát truy cập phân quyền chặt chẽ
+          Hệ thống bảo mật kết nối nội bộ &bull; Kiểm soát truy cập phân quyền
+          chặt chẽ
         </p>
       </div>
 
@@ -392,15 +403,22 @@ export const LoginPage: React.FC = () => {
       >
         <div className="py-2 text-sm leading-relaxed text-text-secondary space-y-3">
           <p>
-            Do tài khoản CERATILE ERP thuộc hệ thống quản trị kho và chuỗi cung ứng nội bộ,
-            mật khẩu được quản lý tập trung bởi Quản trị viên hệ thống.
+            Do tài khoản CERATILE ERP thuộc hệ thống quản trị kho và chuỗi cung
+            ứng nội bộ, mật khẩu được quản lý tập trung bởi Quản trị viên hệ
+            thống.
           </p>
           <div className="rounded-lg bg-bg-app p-3 text-xs text-text-main border border-border-divider">
             <p className="font-semibold mb-1">Quy trình cấp lại mật khẩu:</p>
             <ul className="list-disc pl-4 space-y-1 text-text-secondary">
               <li>Liên hệ Bộ phận IT / Ban Quản trị tại quầy văn phòng.</li>
-              <li>Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>.</li>
-              <li>Bạn có thể sử dụng các tài khoản <strong>Demo</strong> bên trên để thử nghiệm tính năng ngay lập tức.</li>
+              <li>
+                Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>
+                .
+              </li>
+              <li>
+                Bạn có thể sử dụng các tài khoản <strong>Demo</strong> bên trên
+                để thử nghiệm tính năng ngay lập tức.
+              </li>
             </ul>
           </div>
         </div>
