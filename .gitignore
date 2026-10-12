@@ -29,5 +29,6 @@ docs/
 scripts/
 .vercel
 .env*
+deploy-erd/
 
 !.env.example
