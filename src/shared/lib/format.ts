@@ -1,20 +1,3 @@
-/** Strips HTML tags out of a legacy field before it is rendered as text. */
-export function stripHtml(html?: string | null): string {
-  if (!html) return '';
-  return html.replace(/<[^>]*>?/gm, '').trim();
-}
-
-/**
- * Oracle sends dates as `yyyymmdd` and uses `30000101` as its "no date" sentinel.
- * Moved here (from car-claims/contact) so contracts can reuse it without a
- * cross-feature import.
- */
-export function formatOracleDate(value: unknown): string {
-  const raw = stripHtml(value == null ? '' : String(value));
-  if (!raw || raw === '0' || raw === '30000101' || raw === '01/01/3000') return '';
-  return /^\d{8}$/.test(raw) ? `${raw.slice(6, 8)}/${raw.slice(4, 6)}/${raw.slice(0, 4)}` : raw;
-}
-
 /** Formats an amount as Vietnamese currency. */
 export function formatCurrency(amount?: number | string | null): string {
   if (amount === undefined || amount === null || amount === '') return '0 đ';
