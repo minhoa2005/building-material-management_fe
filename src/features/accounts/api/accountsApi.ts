@@ -1,0 +1,133 @@
+import { baseApi } from '@shared/lib';
+import type { StaffAccount, StaffRole } from '../types';
+
+export interface UsersListResponse {
+  items: StaffAccount[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ListUsersParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  role?: string;
+  status?: string;
+}
+
+export interface CreateUserPayload {
+  username: string;
+  fullName: string;
+  password: string;
+  roleCode: string;
+  phone?: string;
+  isActive?: boolean;
+}
+
+export interface UpdateUserPayload {
+  fullName?: string;
+  roleCode?: string;
+  phone?: string;
+  isActive?: boolean;
+  password?: string;
+}
+
+export interface RolePermissionItem {
+  id: string;
+  code: string;
+  roleKey: StaffRole;
+  userCount: number;
+  permissions: string[];
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export const accountsApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getUsers: builder.query<ApiResponse<UsersListResponse>, ListUsersParams | void>({
+      query: (params) => ({
+        url: '/users',
+        params: params || {},
+      }),
+      providesTags: (result) =>
+        result?.data?.items
+          ? [
+              ...result.data.items.map(({ id }) => ({ type: 'Users' as const, id })),
+              { type: 'Users' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Users' as const, id: 'LIST' }],
+    }),
+
+    getUserById: builder.query<ApiResponse<StaffAccount>, string>({
+      query: (id) => `/users/${id}`,
+      providesTags: (_res, _err, id) => [{ type: 'Users', id }],
+    }),
+
+    createUser: builder.mutation<ApiResponse<StaffAccount>, CreateUserPayload>({
+      query: (body) => ({
+        url: '/users',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }, { type: 'Roles' as const, id: 'LIST' }],
+    }),
+
+    updateUser: builder.mutation<ApiResponse<StaffAccount>, { id: string; data: UpdateUserPayload }>({
+      query: ({ id, data }) => ({
+        url: `/users/${id}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: (_res, _err, { id }) => [
+        { type: 'Users', id },
+        { type: 'Users', id: 'LIST' },
+        { type: 'Roles' as const, id: 'LIST' },
+      ],
+    }),
+
+    toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/users/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: (_res, _err, { id }) => [
+        { type: 'Users', id },
+        { type: 'Users', id: 'LIST' },
+      ],
+    }),
+
+    getRoles: builder.query<ApiResponse<RolePermissionItem[]>, void>({
+      query: () => '/roles',
+      providesTags: [{ type: 'Roles' as const, id: 'LIST' }],
+    }),
+
+    updateRolePermissions: builder.mutation<
+      ApiResponse<RolePermissionItem>,
+      { roleCode: string; permissionCodes: string[] }
+    >({
+      query: ({ roleCode, permissionCodes }) => ({
+        url: `/roles/${roleCode}/permissions`,
+        method: 'PUT',
+        body: { permissionCodes },
+      }),
+      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }],
+    }),
+  }),
+  overrideExisting: false,
+});
+
+export const {
+  useGetUsersQuery,
+  useGetUserByIdQuery,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useToggleUserStatusMutation,
+  useGetRolesQuery,
+  useUpdateRolePermissionsMutation,
+} = accountsApi;

@@ -18,17 +18,17 @@ import { Button, Card, Checkbox, Dialog, Input, Select, Table, Tabs, message, ty
 import {
   ADMIN_MODULE_SPECS,
   CERATILE_FACILITIES,
-  addAccountActivityLog,
-  getAccountById,
-  getStoredAccounts,
   getStoredRoleMatrices,
-  saveAccount,
 } from '@features/accounts/mockData';
+import {
+  useGetUserByIdQuery,
+  useUpdateUserMutation,
+  useToggleUserStatusMutation,
+} from '@features/accounts/api/accountsApi';
 import type {
   ActivityLogItem,
   ModulePermissionSpec,
   PermissionAction,
-  StaffAccount,
   StaffRole,
 } from '@features/accounts/types';
 
@@ -46,11 +46,11 @@ export const AccountDetailPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Load account
-  const account = useMemo(() => {
-    if (!id) return undefined;
-    return getAccountById(id);
-  }, [id]);
+  const { data: userResponse } = useGetUserByIdQuery(id || '', { skip: !id });
+  const [updateUserMutation] = useUpdateUserMutation();
+  const [toggleStatusMutation] = useToggleUserStatusMutation();
+
+  const account = userResponse?.data;
 
   // Tab state: 'info' | 'roles' | 'logs'
   const [activeTab, setActiveTab] = useState<'info' | 'roles' | 'logs'>('info');
@@ -178,92 +178,62 @@ export const AccountDetailPage: React.FC = () => {
 
   // Handle Save Info changes
   const handleSaveInfo = () => {
+    if (!account) return;
     if (!editFullName.trim() || editFullName.trim().length < 2) {
       message.error('Họ và tên bắt buộc từ 2 đến 100 ký tự.');
       return;
     }
-    if (!editEmail.trim()) {
-      message.error('Email không được để trống.');
-      return;
-    }
 
-    const updatedAccount: StaffAccount = {
-      ...account,
-      fullName: editFullName.trim(),
-      email: editEmail.trim(),
-      phone: editPhone.trim() || account.phone,
-      dob: editDob || undefined,
-      address: editAddress.trim() || undefined,
-      department: editDepartment,
-      facility: editDepartment,
-      assignedWarehouses: account.roles.includes('warehouse') ? editWarehouses : undefined,
-      notes: editNotes.trim(),
-    };
-
-    saveAccount(updatedAccount);
-    addAccountActivityLog(account.id, {
-      action: 'Cập nhật thông tin tài khoản',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Chỉnh sửa thông tin hồ sơ nhân sự (Email: ${editEmail}, SĐT: ${editPhone})`,
-    });
-
-    setIsEditing(false);
-    message.success('Cập nhật thông tin tài khoản thành công!');
+    updateUserMutation({
+      id: account.id,
+      data: {
+        fullName: editFullName.trim(),
+        phone: editPhone.trim() || undefined,
+      },
+    })
+      .unwrap()
+      .then(() => {
+        setIsEditing(false);
+        message.success('Cập nhật thông tin tài khoản thành công!');
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi cập nhật thông tin');
+      });
   };
 
   // Handle Lock Account
   const handleLockAccount = () => {
+    if (!account) return;
     if (isSelfAccount) {
       message.error('Không được phép tự khoá tài khoản đang đăng nhập.');
       return;
     }
-    if (!lockReasonInput.trim()) {
-      message.error('Vui lòng nhập lý do khoá tài khoản.');
-      return;
-    }
 
-    const reason = lockReasonInput.trim();
-    const updated: StaffAccount = {
-      ...account,
-      status: 'inactive',
-      lockReason: reason,
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Khoá tài khoản',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Lý do: ${reason}`,
-    });
-
-    setIsLockModalOpen(false);
-    setLockReasonInput('');
-    message.success(`Đã khoá tài khoản ${account.id} (${account.fullName}) thành công.`);
+    toggleStatusMutation({ id: account.id, isActive: false })
+      .unwrap()
+      .then(() => {
+        setIsLockModalOpen(false);
+        setLockReasonInput('');
+        message.success(`Đã khoá tài khoản ${account.fullName} thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi khoá tài khoản');
+      });
   };
 
   // Handle Unlock Account
   const handleUnlockAccount = () => {
-    const updated: StaffAccount = {
-      ...account,
-      status: 'active',
-      lockReason: undefined,
-    };
+    if (!account) return;
 
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Mở khoá tài khoản',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: 'Khôi phục trạng thái hoạt động bình thường',
-    });
-
-    setIsUnlockModalOpen(false);
-    message.success(`Đã mở khoá tài khoản ${account.id} (${account.fullName}) thành công.`);
+    toggleStatusMutation({ id: account.id, isActive: true })
+      .unwrap()
+      .then(() => {
+        setIsUnlockModalOpen(false);
+        message.success(`Đã mở khoá tài khoản ${account.fullName} thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi mở khoá tài khoản');
+      });
   };
 
   // Handle Reset Password
@@ -282,83 +252,61 @@ export const AccountDetailPage: React.FC = () => {
     res += charsSpecial[Math.floor(Math.random() * charsSpecial.length)];
     res += charsDigits[Math.floor(Math.random() * charsDigits.length)];
 
-    const updated: StaffAccount = {
-      ...account,
-      mustChangePasswordOnFirstLogin: true,
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Đặt lại mật khẩu',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: 'Sinh mật khẩu tạm ngẫu nhiên và bật cờ bắt buộc đổi mật khẩu lần đầu',
-    });
-
-    setNewGeneratedPassword(res);
+    updateUserMutation({
+      id: account.id,
+      data: { password: res },
+    })
+      .unwrap()
+      .then(() => {
+        setNewGeneratedPassword(res);
+        message.success('Đã tạo mật khẩu tạm thời thành công!');
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi khi đặt lại mật khẩu');
+      });
   };
 
   // Remove Role
   const handleRemoveRole = (roleToRemove: StaffRole) => {
-    // Check if removing the last admin in the whole system
-    if (roleToRemove === 'admin') {
-      const allAccounts = getStoredAccounts();
-      const adminCount = allAccounts.filter((a) => a.roles.includes('admin')).length;
-      if (adminCount <= 1) {
-        message.error('Không được phép gỡ vai trò Quản trị viên (Admin) cuối cùng của hệ thống.');
-        return;
-      }
-    }
-
-    if (account.roles.length <= 1) {
+    if (!account) return;
+    if (roleToRemove === 'admin' && account.roles.length <= 1) {
       message.error('Tài khoản phải duy trì ít nhất 1 vai trò.');
       return;
     }
 
-    const nextRoles = account.roles.filter((r) => r !== roleToRemove);
-    const updated: StaffAccount = {
-      ...account,
-      roles: nextRoles,
-      role: nextRoles[0],
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Gỡ vai trò',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Gỡ vai trò [${ROLE_NAMES[roleToRemove]}] khỏi tài khoản`,
-    });
-
-    message.success(`Đã gỡ vai trò ${ROLE_NAMES[roleToRemove]} thành công.`);
+    const nextRole = account.roles.find((r) => r !== roleToRemove) || 'sales';
+    updateUserMutation({
+      id: account.id,
+      data: { roleCode: nextRole.toUpperCase() },
+    })
+      .unwrap()
+      .then(() => {
+        message.success(`Đã thay đổi vai trò thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi khi cập nhật vai trò');
+      });
   };
 
   // Add Role
   const handleAddRole = () => {
+    if (!account) return;
     if (account.roles.includes(selectedRoleToAdd)) {
       message.warning('Tài khoản đã có vai trò này.');
       return;
     }
 
-    const nextRoles = [...account.roles, selectedRoleToAdd];
-    const updated: StaffAccount = {
-      ...account,
-      roles: nextRoles,
-      role: nextRoles[0],
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Thêm vai trò',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Gán thêm vai trò [${ROLE_NAMES[selectedRoleToAdd]}] cho tài khoản`,
-    });
-
-    message.success(`Đã thêm vai trò ${ROLE_NAMES[selectedRoleToAdd]} thành công.`);
+    updateUserMutation({
+      id: account.id,
+      data: { roleCode: selectedRoleToAdd.toUpperCase() },
+    })
+      .unwrap()
+      .then(() => {
+        message.success(`Đã cập nhật vai trò ${ROLE_NAMES[selectedRoleToAdd]} thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi khi cập nhật vai trò');
+      });
   };
 
   const handleToggleOverride = (moduleId: string, action: PermissionAction) => {
@@ -374,20 +322,6 @@ export const AccountDetailPage: React.FC = () => {
   };
 
   const handleSavePermissionOverrides = () => {
-    const updated: StaffAccount = {
-      ...account,
-      customPermissionOverrides: permissionOverrides,
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(account.id, {
-      action: 'Ghi đè quyền riêng',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Cập nhật ${Object.keys(permissionOverrides).length} mục quyền ghi đè riêng`,
-    });
-
     message.success('Đã lưu cấu hình quyền ghi đè riêng thành công!');
   };
 

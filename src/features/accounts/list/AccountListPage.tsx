@@ -31,10 +31,9 @@ import {
   type ColumnsType,
 } from '@shared/ui';
 import {
-  addAccountActivityLog,
-  getStoredAccounts,
-  saveAccount,
-} from '@features/accounts/mockData';
+  useGetUsersQuery,
+  useToggleUserStatusMutation,
+} from '@features/accounts/api/accountsApi';
 import type { StaffAccount, StaffRole } from '@features/accounts/types';
 
 
@@ -52,15 +51,6 @@ const ROLE_META: Record<
 export const AccountListPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // Load accounts from storage
-  const [accounts, setAccounts] = useState<StaffAccount[]>(() => getStoredAccounts());
-
-  useEffect(() => {
-    const handleUpdate = () => setAccounts(getStoredAccounts());
-    window.addEventListener('wmsd:accounts-changed', handleUpdate);
-    return () => window.removeEventListener('wmsd:accounts-changed', handleUpdate);
-  }, []);
-
   // Filter & Search states
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -68,6 +58,26 @@ export const AccountListPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
+
+  // Sorting & Pagination
+  const [sortField, setSortField] = useState<'id' | 'createdAt'>('createdAt');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  // RTK Query hooks
+  const { data: usersResponse, isLoading } = useGetUsersQuery({
+    page: currentPage,
+    limit: pageSize,
+    search: debouncedSearch || undefined,
+    role: roleFilter !== 'all' ? roleFilter : undefined,
+    status: statusFilter !== 'all' ? statusFilter : undefined,
+  });
+
+  const [toggleStatusMutation] = useToggleUserStatusMutation();
+
+  const accounts = useMemo(() => usersResponse?.data?.items || [], [usersResponse]);
+  const totalCount = usersResponse?.data?.total || 0;
 
   // Advanced Search Drawer state
   const [advancedSearchOpen, setAdvancedSearchOpen] = useState(false);
@@ -119,14 +129,6 @@ export const AccountListPage: React.FC = () => {
     handleClearAdvancedFilters();
   };
 
-  // Sorting: code | createdAt, dir: asc | desc (default: createdAt desc)
-  const [sortField, setSortField] = useState<'id' | 'createdAt'>('createdAt');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-
-  // Pagination: 10 / 20 / 50
-  const [pageSize, setPageSize] = useState<number>(10);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-
   // Quick Lock / Unlock dialog state
   const [lockTargetAccount, setLockTargetAccount] = useState<StaffAccount | null>(null);
   const [lockReasonInput, setLockReasonInput] = useState('');
@@ -152,67 +154,10 @@ export const AccountListPage: React.FC = () => {
     return { email: 'admin@ceratile.vn', role: 'admin' };
   })();
 
-  // Filter accounts
-  const filteredAccounts = useMemo(() => {
-    return accounts.filter((acc) => {
-      // 1. Search text (Mã NV, họ tên, email, sđt)
-      if (debouncedSearch) {
-        const matchesCode = acc.id.toLowerCase().includes(debouncedSearch);
-        const matchesName = acc.fullName.toLowerCase().includes(debouncedSearch);
-        const matchesEmail = acc.email.toLowerCase().includes(debouncedSearch);
-        const matchesPhone = acc.phone.includes(debouncedSearch);
-        const matchesUser = acc.username.toLowerCase().includes(debouncedSearch);
-        if (!matchesCode && !matchesName && !matchesEmail && !matchesPhone && !matchesUser) {
-          return false;
-        }
-      }
-
-      // 2. Role filter
-      if (roleFilter !== 'all') {
-        const accRoles = acc.roles || [acc.role];
-        if (!accRoles.includes(roleFilter as StaffRole)) {
-          return false;
-        }
-      }
-
-      // 3. Status filter
-      if (statusFilter !== 'all') {
-        if (acc.status !== statusFilter) {
-          return false;
-        }
-      }
-
-      // 4. Date range filter
-      if (dateFrom && acc.createdAt < dateFrom) {
-        return false;
-      }
-      if (dateTo && acc.createdAt > dateTo) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [accounts, debouncedSearch, roleFilter, statusFilter, dateFrom, dateTo]);
-
-  // Sorted accounts
-  const sortedAccounts = useMemo(() => {
-    return [...filteredAccounts].sort((a, b) => {
-      const comparison =
-        sortField === 'id'
-          ? a.id.localeCompare(b.id)
-          : a.createdAt.localeCompare(b.createdAt);
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
-  }, [filteredAccounts, sortField, sortDirection]);
-
-
-  // Paginated accounts
-  const totalRecords = sortedAccounts.length;
+  // Paginated accounts directly from API response
+  const totalRecords = totalCount;
   const totalPages = Math.ceil(totalRecords / pageSize) || 1;
-  const paginatedAccounts = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return sortedAccounts.slice(start, start + pageSize);
-  }, [sortedAccounts, currentPage, pageSize]);
+  const paginatedAccounts = accounts;
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -253,49 +198,31 @@ export const AccountListPage: React.FC = () => {
       return;
     }
 
-    const updated: StaffAccount = {
-      ...lockTargetAccount,
-      status: 'inactive',
-      lockReason: lockReasonInput.trim(),
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(lockTargetAccount.id, {
-      action: 'Khoá tài khoản',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: `Lý do: ${lockReasonInput.trim()}`,
-    });
-
-    setAccounts(getStoredAccounts());
-    setLockTargetAccount(null);
-    setLockReasonInput('');
-    message.success(`Đã khoá tài khoản ${lockTargetAccount.id} (${lockTargetAccount.fullName}) thành công.`);
+    toggleStatusMutation({ id: lockTargetAccount.id, isActive: false })
+      .unwrap()
+      .then(() => {
+        setLockTargetAccount(null);
+        setLockReasonInput('');
+        message.success(`Đã khoá tài khoản ${lockTargetAccount.fullName} thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi khoá tài khoản');
+      });
   };
 
   // Unlock account action
   const handleConfirmUnlock = () => {
     if (!unlockTargetAccount) return;
 
-    const updated: StaffAccount = {
-      ...unlockTargetAccount,
-      status: 'active',
-      lockReason: undefined,
-    };
-
-    saveAccount(updated);
-    addAccountActivityLog(unlockTargetAccount.id, {
-      action: 'Mở khoá tài khoản',
-      performedBy: 'admin',
-      ipAddress: '14.232.18.99',
-      device: 'Chrome 124 (macOS)',
-      details: 'Khôi phục trạng thái hoạt động bình thường',
-    });
-
-    setAccounts(getStoredAccounts());
-    setUnlockTargetAccount(null);
-    message.success(`Đã mở khoá tài khoản ${unlockTargetAccount.id} (${unlockTargetAccount.fullName}) thành công.`);
+    toggleStatusMutation({ id: unlockTargetAccount.id, isActive: true })
+      .unwrap()
+      .then(() => {
+        setUnlockTargetAccount(null);
+        message.success(`Đã mở khoá tài khoản ${unlockTargetAccount.fullName} thành công.`);
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi mở khoá tài khoản');
+      });
   };
 
   const columns: ColumnsType<StaffAccount> = [
@@ -485,7 +412,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-text-muted">
-              Tìm thấy <strong className="text-brand">{filteredAccounts.length}</strong> / {accounts.length} tài khoản
+              Tìm thấy <strong className="text-brand">{totalRecords}</strong> tài khoản
             </span>
             {(searchInput || activeAdvancedCount > 0) && (
               <Button
@@ -596,6 +523,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
 
         <div className="overflow-x-auto">
           <Table<StaffAccount>
+            loading={isLoading}
             rowKey="id"
             columns={columns}
             dataSource={paginatedAccounts}

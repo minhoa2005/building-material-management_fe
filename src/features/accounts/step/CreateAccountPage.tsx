@@ -12,12 +12,9 @@ import {
 
 
 import { Button, Card, Checkbox, Dialog, Input, message, PageHeader, Radio, Switch } from '@shared/ui';
-import {
-  CERATILE_FACILITIES,
-  getStoredAccounts,
-  saveAccount,
-} from '@features/accounts/mockData';
-import type { AccountStatus, StaffAccount, StaffRole } from '@features/accounts/types';
+import { CERATILE_FACILITIES, getStoredAccounts } from '@features/accounts/mockData';
+import { useCreateUserMutation } from '@features/accounts/api/accountsApi';
+import type { AccountStatus, StaffRole } from '@features/accounts/types';
 
 const ROLE_OPTIONS: Array<{ value: StaffRole; label: string; desc: string }> = [
   { value: 'admin', label: 'Quản trị viên (Admin)', desc: 'Toàn quyền tài khoản, phân quyền' },
@@ -29,6 +26,7 @@ const ROLE_OPTIONS: Array<{ value: StaffRole; label: string; desc: string }> = [
 
 export const CreateAccountPage: React.FC = () => {
   const navigate = useNavigate();
+  const [createUserMutation] = useCreateUserMutation();
   const [loading, setLoading] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
@@ -216,68 +214,44 @@ export const CreateAccountPage: React.FC = () => {
 
     setLoading(true);
 
-    const code = staffCode.trim().toUpperCase();
     const cleanUser = username.trim().toLowerCase();
     const cleanPhone = phone.replace(/\s+/g, '');
 
-    const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const timestampStr = `${dateStr} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-
-    const newAccount: StaffAccount = {
-      id: code,
+    createUserMutation({
       username: cleanUser,
       fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      phone: cleanPhone || 'Chưa cập nhật',
-      dob: dob || undefined,
-      address: address.trim() || undefined,
-      role: selectedRoles[0],
-      roles: selectedRoles,
-      facility: assignedWarehouses[0] || 'Văn Phòng Điều Hành',
-      assignedWarehouses: selectedRoles.includes('warehouse') ? assignedWarehouses : undefined,
-      department: assignedWarehouses[0] || 'Văn Phòng Điều Hành',
-      status: initialStatus,
-      mustChangePasswordOnFirstLogin: mustChangePassword,
-      createdAt: dateStr,
-      lastLogin: 'Chưa đăng nhập',
-      activityLogs: [
-        {
-          id: `LOG-${Date.now()}`,
-          timestamp: timestampStr,
-          action: 'Khởi tạo tài khoản',
-          performedBy: 'admin',
-          ipAddress: '14.232.18.99',
-          device: 'Chrome 124 (macOS)',
-          details: `Tạo tài khoản ${code} (${cleanUser}) với vai trò [${selectedRoles.join(', ')}]`,
-        },
-      ],
-    };
+      password: tempPassword || 'Admin@123',
+      roleCode: selectedRoles[0].toUpperCase(),
+      phone: cleanPhone || undefined,
+      isActive: initialStatus === 'active',
+    })
+      .unwrap()
+      .then((res) => {
+        setLoading(false);
+        message.success(`Tạo thành công tài khoản nhân viên ${res.data.fullName} (@${res.data.username})!`);
 
-    saveAccount(newAccount);
-
-    setTimeout(() => {
-      setLoading(false);
-      message.success(`Tạo thành công tài khoản nhân viên ${code} (@${cleanUser})!`);
-
-      if (continueCreate) {
-        // Reset form
-        setStaffCode('');
-        setFullName('');
-        setEmail('');
-        setPhone('');
-        setDob('');
-        setAddress('');
-        setUsername('');
-        setTempPassword('');
-        setMustChangePassword(true);
-        setSelectedRoles(['sales']);
-        setAssignedWarehouses(['Kho Tổng Long Biên']);
-        setInitialStatus('active');
-      } else {
-        navigate(`/accounts/${code}`);
-      }
-    }, 350);
+        if (continueCreate) {
+          // Reset form
+          setStaffCode('');
+          setFullName('');
+          setEmail('');
+          setPhone('');
+          setDob('');
+          setAddress('');
+          setUsername('');
+          setTempPassword('');
+          setMustChangePassword(true);
+          setSelectedRoles(['sales']);
+          setAssignedWarehouses(['Kho Tổng Long Biên']);
+          setInitialStatus('active');
+        } else {
+          navigate('/accounts');
+        }
+      })
+      .catch((err) => {
+        setLoading(false);
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi tạo tài khoản');
+      });
   };
 
   const handleCancel = () => {

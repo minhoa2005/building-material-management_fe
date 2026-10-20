@@ -10,12 +10,11 @@ import {
 
 import { Button, Card, Checkbox, PageHeader, Table, message, type ColumnsType } from '@shared/ui';
 
+import { ADMIN_MODULE_SPECS, getStoredRoleMatrices } from '@features/accounts/mockData';
 import {
-  ADMIN_MODULE_SPECS,
-  getStoredAccounts,
-  getStoredRoleMatrices,
-  saveStoredRoleMatrices,
-} from '@features/accounts/mockData';
+  useGetRolesQuery,
+  useUpdateRolePermissionsMutation,
+} from '@features/accounts/api/accountsApi';
 import type { ModulePermissionSpec, PermissionAction, RolePermissionMatrix, StaffRole } from '@features/accounts/types';
 
 const ROLE_KEYS: StaffRole[] = ['admin', 'owner', 'sales', 'warehouse', 'accountant'];
@@ -24,19 +23,19 @@ export const RolePermissionsPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeRoleKey, setActiveRoleKey] = useState<StaffRole>('admin');
 
-  // Load role matrices and accounts
+  const { data: rolesResponse } = useGetRolesQuery();
+  const [updatePermissionsMutation] = useUpdateRolePermissionsMutation();
+
+  // Load role matrices
   const [roleMatrices, setRoleMatrices] = useState<Record<StaffRole, RolePermissionMatrix>>(() =>
     getStoredRoleMatrices(),
   );
 
-  // Track initial state to check isDirty
   const [savedMatrices, setSavedMatrices] = useState<Record<StaffRole, RolePermissionMatrix>>(() =>
     getStoredRoleMatrices(),
   );
 
-  const accounts = useMemo(() => getStoredAccounts(), []);
-
-  // Compute number of accounts assigned to each role
+  // Compute number of accounts assigned to each role from backend roles response
   const roleAccountCounts = useMemo(() => {
     const counts: Record<StaffRole, number> = {
       admin: 0,
@@ -45,15 +44,13 @@ export const RolePermissionsPage: React.FC = () => {
       warehouse: 0,
       accountant: 0,
     };
-    accounts.forEach((acc) => {
-      (acc.roles || [acc.role]).forEach((r) => {
-        if (counts[r] !== undefined) {
-          counts[r] += 1;
-        }
-      });
+    (rolesResponse?.data || []).forEach((r) => {
+      if (counts[r.roleKey] !== undefined) {
+        counts[r.roleKey] = r.userCount;
+      }
     });
     return counts;
-  }, [accounts]);
+  }, [rolesResponse]);
 
   const currentRoleMatrix = roleMatrices[activeRoleKey];
 
@@ -118,11 +115,32 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Save changes
   const handleSave = () => {
-    saveStoredRoleMatrices(roleMatrices);
-    setSavedMatrices(roleMatrices);
-    message.success(
-      `Đã lưu cấu hình ma trận phân quyền cho vai trò ${currentRoleMatrix.roleName}! Thay đổi đã áp dụng cho ${roleAccountCounts[activeRoleKey]} tài khoản.`,
-    );
+    // Collect checked permission keys: e.g. "inventory.view", "orders.create"
+    const currentActions = currentRoleMatrix.actions || {};
+    const permissionCodes: string[] = [];
+
+    Object.entries(currentActions).forEach(([moduleId, actMap]) => {
+      Object.entries(actMap || {}).forEach(([actionName, enabled]) => {
+        if (enabled) {
+          permissionCodes.push(`${moduleId}.${actionName}`);
+        }
+      });
+    });
+
+    updatePermissionsMutation({
+      roleCode: activeRoleKey.toUpperCase(),
+      permissionCodes,
+    })
+      .unwrap()
+      .then(() => {
+        setSavedMatrices(roleMatrices);
+        message.success(
+          `Đã lưu cấu hình ma trận phân quyền cho vai trò ${currentRoleMatrix.roleName} vào cơ sở dữ liệu!`,
+        );
+      })
+      .catch((err) => {
+        message.error(err?.data?.message || 'Có lỗi xảy ra khi lưu phân quyền');
+      });
   };
 
   const roleColumns: ColumnsType<ModulePermissionSpec> = [
