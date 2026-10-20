@@ -146,10 +146,13 @@ export const LoginPage: React.FC = () => {
           localStorage.setItem(
             "tile_erp_user",
             JSON.stringify({
+              id: loggedUser.id,
               name: loggedUser.fullName,
               role: loggedUser.primaryRole,
+              roles: loggedUser.roles,
               email: loggedUser.username,
               roleTitle: loggedUser.primaryRole,
+              permissions: loggedUser.permissions || [],
               warehouseId: loggedUser.primaryRole === "warehouse" ? "wh-01" : undefined,
             }),
           );

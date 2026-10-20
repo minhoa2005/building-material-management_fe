@@ -14,7 +14,18 @@ export interface LoginResponseData {
     phone?: string;
     roles: string[];
     primaryRole: string;
+    permissions?: string[];
   };
+}
+
+export interface CurrentUserProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  phone?: string;
+  roles: string[];
+  primaryRole: string;
+  permissions: string[];
 }
 
 export interface ApiResponse<T> {
@@ -32,8 +43,11 @@ export const authApi = baseApi.injectEndpoints({
         body: credentials,
       }),
     }),
+    getMe: builder.query<ApiResponse<CurrentUserProfile>, void>({
+      query: () => '/auth/me',
+    }),
   }),
   overrideExisting: false,
 });
 
-export const { useLoginMutation } = authApi;
+export const { useLoginMutation, useGetMeQuery } = authApi;

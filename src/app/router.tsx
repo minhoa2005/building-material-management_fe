@@ -32,11 +32,12 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" replace />;
   }
 
-  let userRole = 'admin';
+  let userRoles: string[] = ['admin'];
   try {
     const saved = localStorage.getItem('tile_erp_user');
     if (saved) {
-      userRole = (JSON.parse(saved) as { role?: string }).role || userRole;
+      const parsed = JSON.parse(saved) as { role?: string; roles?: string[] };
+      userRoles = parsed.roles && parsed.roles.length > 0 ? parsed.roles : [parsed.role || 'admin'];
     }
   } catch {
     // Ignore
@@ -45,7 +46,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (
     allowedRoles &&
     allowedRoles.length > 0 &&
-    !allowedRoles.includes(userRole)
+    !allowedRoles.some((r) => userRoles.includes(r.toLowerCase()))
   ) {
     return <Navigate to="/forbidden" replace />;
   }
