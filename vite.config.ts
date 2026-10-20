@@ -5,6 +5,10 @@ import path from 'node:path';
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    port: 3334,
+    strictPort: true,
+  },
   plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
