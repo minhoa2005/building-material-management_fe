@@ -15,6 +15,7 @@ import {
 } from "@ant-design/icons";
 import { Alert, Button, Checkbox, Dialog, Input, message } from "@shared/ui";
 import { setAccessToken } from "@shared/lib/authToken";
+import { useLoginMutation } from "./authApi";
 
 export interface DemoRolePreset {
   id: string;
@@ -76,6 +77,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const [loginMutation] = useLoginMutation();
 
   const [username, setUsername] = useState("admin@ceratile.vn");
   const [password, setPassword] = useState("Admin@123");
@@ -129,43 +131,47 @@ export const LoginPage: React.FC = () => {
 
     setLoading(true);
 
-    setTimeout(() => {
-      // Check if this account is locked in system
-      let isAccountDisabled = false;
-      try {
-        const stored = localStorage.getItem("wmsd_accounts_data_v2");
-        if (stored) {
-          const accs = JSON.parse(stored);
-          const matched = accs.find(
-            (a: { email?: string; username?: string }) =>
-              a.email === trimmedUser || a.username === trimmedUser,
+    loginMutation({ username: trimmedUser, password: trimmedPass })
+      .unwrap()
+      .then((res) => {
+        setFailedAttempts(0);
+        setLockedUntil(null);
+
+        const token = res.data.accessToken;
+        const loggedUser = res.data.user;
+
+        setAccessToken(token);
+
+        try {
+          localStorage.setItem(
+            "tile_erp_user",
+            JSON.stringify({
+              name: loggedUser.fullName,
+              role: loggedUser.primaryRole,
+              email: loggedUser.username,
+              roleTitle: loggedUser.primaryRole,
+              warehouseId: loggedUser.primaryRole === "warehouse" ? "wh-01" : undefined,
+            }),
           );
-          if (matched && matched.status === "inactive") {
-            isAccountDisabled = true;
-          }
+        } catch {
+          // Ignore quota error
         }
-      } catch {
-        // ignore
-      }
 
-      if (isAccountDisabled) {
+        const ROLE_ROUTE_MAP: Record<string, string> = {
+          admin: "/accounts",
+          owner: "/owner",
+          sales: "/issue-requests",
+          warehouse: "/warehouse",
+          accountant: "/purchase-orders",
+        };
+
+        const targetRoute = ROLE_ROUTE_MAP[loggedUser.primaryRole] || "/accounts";
+
+        message.success(`Đăng nhập thành công! Chào mừng ${loggedUser.fullName}`);
         setLoading(false);
-        setErrorMessage("Tài khoản đã bị khoá, liên hệ quản trị viên.");
-        return;
-      }
-
-      const activeRole =
-        DEMO_ROLES.find(
-          (r) => r.email.toLowerCase() === trimmedUser.toLowerCase(),
-        ) ||
-        DEMO_ROLES.find((r) => r.id === selectedRole) ||
-        DEMO_ROLES[0];
-
-      if (
-        trimmedPass !== activeRole.password &&
-        trimmedPass !== "Admin@123" &&
-        trimmedPass !== "Ceratile@2025"
-      ) {
+        navigate(targetRoute);
+      })
+      .catch((err) => {
         setLoading(false);
         const nextCount = failedAttempts + 1;
         setFailedAttempts(nextCount);
@@ -175,48 +181,10 @@ export const LoginPage: React.FC = () => {
             "Bạn đã nhập sai 5 lần liên tiếp. Tài khoản tạm khoá 5 phút.",
           );
         } else {
-          setErrorMessage("Tên đăng nhập hoặc mật khẩu không chính xác.");
+          const apiMsg = err?.data?.message || err?.message || "Tên đăng nhập hoặc mật khẩu không chính xác.";
+          setErrorMessage(apiMsg);
         }
-        return;
-      }
-
-      // Reset failed attempts on success
-      setFailedAttempts(0);
-      setLockedUntil(null);
-
-      // Store mock authentication token
-      setAccessToken(`tile_auth_${activeRole.id}_${Date.now()}`);
-
-      // Persist user context for app header/sidebar
-      try {
-        localStorage.setItem(
-          "tile_erp_user",
-          JSON.stringify({
-            name: activeRole.roleName,
-            role: activeRole.id,
-            email: trimmedUser,
-            roleTitle: activeRole.roleTitle,
-            warehouseId: activeRole.id === "warehouse" ? "wh-01" : undefined,
-          }),
-        );
-      } catch {
-        // Ignore localStorage quota errors
-      }
-
-      const ROLE_ROUTE_MAP: Record<string, string> = {
-        admin: "/accounts",
-        owner: "/owner",
-        sales: "/issue-requests",
-        warehouse: "/warehouse",
-        accountant: "/purchase-orders",
-      };
-
-      const targetRoute = ROLE_ROUTE_MAP[activeRole.id] || "/accounts";
-
-      message.success(`Đăng nhập thành công! Chào mừng ${activeRole.roleName}`);
-      setLoading(false);
-      navigate(targetRoute);
-    }, 450);
+      });
   };
 
   return (
