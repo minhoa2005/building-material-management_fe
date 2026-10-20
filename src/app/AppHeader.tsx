@@ -28,7 +28,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
   notificationsSlot,
 }) => {
   return (
-    <Header className="sticky top-0 z-10 !flex !h-[56px] !items-center !justify-between !bg-bg-header !px-4 !leading-[56px] border-b border-border-divider shadow-2xs">
+    <Header className="sticky top-0 z-10 flex! h-[56px]! items-center! justify-between! bg-bg-header! px-4! leading-[56px]! border-b border-border-divider shadow-2xs">
       {/* Left: Logo, Navigation Toggle & Context Title */}
       <div className="flex items-center gap-3">
         <Link
@@ -45,7 +45,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
           variant="ghost"
           icon={isMenuOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
           onClick={onToggleMenu}
-          className="!flex !h-8 !w-8 !min-h-8 items-center justify-center p-0 text-text-secondary hover:!bg-bg-neutral-pill hover:!text-brand"
+          className="flex! h-8! w-8! min-h-8! items-center justify-center p-0 text-text-secondary hover:bg-bg-neutral-pill! hover:text-brand!"
           title="Đóng / Mở menu"
           aria-label="Đóng / Mở menu"
         />
@@ -71,7 +71,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             shape="circle"
             disabled
             icon={<BankOutlined className="text-base text-text-secondary" />}
-            className="!flex !h-8 !w-8 !min-h-8 items-center justify-center hover:!bg-bg-neutral-pill hover:!text-brand"
+            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
             aria-label="Chi nhánh / Đơn vị kho"
           />
         </Tooltip>
@@ -82,7 +82,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             shape="circle"
             disabled
             icon={<SettingOutlined className="text-base text-text-secondary" />}
-            className="!flex !h-8 !w-8 !min-h-8 items-center justify-center hover:!bg-bg-neutral-pill hover:!text-brand"
+            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
             aria-label="Cài đặt hệ thống"
           />
         </Tooltip>
@@ -93,7 +93,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             shape="circle"
             disabled
             icon={<CalendarOutlined className="text-base text-text-secondary" />}
-            className="!flex !h-8 !w-8 !min-h-8 items-center justify-center hover:!bg-bg-neutral-pill hover:!text-brand"
+            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
             aria-label="Lịch nghỉ & Ca làm việc"
           />
         </Tooltip>
@@ -106,7 +106,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             shape="circle"
             disabled
             icon={<QuestionCircleOutlined className="text-base text-text-secondary" />}
-            className="!flex !h-8 !w-8 !min-h-8 items-center justify-center hover:!bg-bg-neutral-pill hover:!text-brand"
+            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
             aria-label="Trợ giúp & Hướng dẫn sử dụng"
           />
         </Tooltip>

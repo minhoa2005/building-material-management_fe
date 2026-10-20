@@ -100,7 +100,7 @@ export const StocktakesTableCard: React.FC<StocktakesTableCardProps> = React.mem
               variant="link"
               size="sm"
               onClick={() => navigate('/adjustments')}
-              className="!p-0 !h-auto text-[10px] text-brand font-mono font-semibold bg-bg-neutral px-1.5 py-0.5 rounded border border-border-divider inline-block hover:underline"
+              className="p-0! h-auto! text-[10px] text-brand font-mono font-semibold bg-bg-neutral px-1.5 py-0.5 rounded border border-border-divider inline-block hover:underline"
             >
               {r.adjustmentCode}
             </Button>
@@ -262,7 +262,7 @@ export const StocktakesTableCard: React.FC<StocktakesTableCardProps> = React.mem
               variant="ghost"
               size="sm"
               onClick={clearAllFilters}
-              className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+              className="text-text-muted hover:text-status-error text-xs font-medium px-2!"
             >
               Xoá tất cả bộ lọc
             </Button>

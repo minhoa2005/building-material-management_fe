@@ -66,7 +66,7 @@ export const ReplenishmentSearchDrawer: React.FC<ReplenishmentSearchDrawerProps>
                 { value: 'Cầu Giấy', label: 'Kho Phân Phối Cầu Giấy' },
                 { value: 'Miền Nam', label: 'Kho Miền Nam (Bình Dương)' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -83,7 +83,7 @@ export const ReplenishmentSearchDrawer: React.FC<ReplenishmentSearchDrawerProps>
                 { value: 'high', label: 'Ưu tiên cao' },
                 { value: 'normal', label: 'Tiêu chuẩn (Định kỳ)' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -102,7 +102,7 @@ export const ReplenishmentSearchDrawer: React.FC<ReplenishmentSearchDrawerProps>
                 { value: 'Đồng Tâm', label: 'Gạch Đồng Tâm' },
                 { value: 'Catalan', label: 'Catalan Ceramics' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 

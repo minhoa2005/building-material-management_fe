@@ -132,7 +132,7 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
         <Button
           key='submit'
           type='primary'
-          className='!bg-[#11025e] !border-[#11025e]'
+          className='bg-[#11025e]! border-[#11025e]!'
           icon={<CheckCircleOutlined />}
           onClick={onConfirm}
         >

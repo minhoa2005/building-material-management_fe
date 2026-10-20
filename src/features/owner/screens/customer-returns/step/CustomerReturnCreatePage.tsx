@@ -146,7 +146,7 @@ export const CustomerReturnCreatePage: React.FC = () => {
               type="primary"
               variant="primary"
               onClick={() => navigate('/returns')}
-              className="!bg-status-danger !border-status-danger text-xs font-semibold text-white"
+              className="bg-status-danger! border-status-danger! text-xs font-semibold text-white"
             >
               Đồng ý huỷ
             </Button>

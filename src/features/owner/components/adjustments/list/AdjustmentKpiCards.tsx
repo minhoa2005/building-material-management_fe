@@ -177,7 +177,7 @@ export const AdjustmentKpiCards: React.FC<AdjustmentKpiCardsProps> = ({
             variant="ghost"
             size="sm"
             onClick={onToggleAnalytics}
-            className="text-xs font-semibold text-brand flex items-center gap-1.5 !px-2"
+            className="text-xs font-semibold text-brand flex items-center gap-1.5 px-2!"
           >
             <BarChartOutlined />
             {showAnalytics ? 'Thu gọn phân tích nguyên nhân hao hụt' : 'Xem phân tích nguyên nhân & phân bổ hao hụt'}

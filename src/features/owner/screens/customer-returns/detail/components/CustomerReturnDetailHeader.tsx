@@ -73,13 +73,13 @@ export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = (
           <Button
             icon={<LeftOutlined />}
             onClick={() => navigate('/returns')}
-            className='!flex !items-center !justify-center'
+            className='flex! items-center! justify-center!'
           >
             Quay lại
           </Button>
           <div>
             <div className='flex items-center gap-3'>
-              <Title level={4} className='!mb-0 !text-[#11025e]'>
+              <Title level={4} className='mb-0! text-[#11025e]!'>
                 Phiếu Trả Hàng {returnData.code}
               </Title>
               <Tag color={statusMeta.color} className='text-xs font-semibold px-2.5 py-0.5 rounded'>
@@ -123,7 +123,7 @@ export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = (
               </Button>
               <Button
                 type='primary'
-                className='!bg-[#11025e] !border-[#11025e]'
+                className='bg-[#11025e]! border-[#11025e]!'
                 icon={<CheckCircleOutlined />}
                 onClick={onOpenConfirmModal}
               >
@@ -135,7 +135,7 @@ export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = (
           {canAccountantPost && (
             <Button
               type='primary'
-              className='!bg-[#11025e] !border-[#11025e]'
+              className='bg-[#11025e]! border-[#11025e]!'
               icon={<AccountBookOutlined />}
               onClick={onOpenAccountingModal}
             >

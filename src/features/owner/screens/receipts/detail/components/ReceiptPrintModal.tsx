@@ -67,7 +67,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
 
         {/* Title */}
         <div className='text-center my-4'>
-          <Title level={4} className='!mb-0 uppercase tracking-wide font-bold'>
+          <Title level={4} className='mb-0! uppercase tracking-wide font-bold'>
             PHIẾU NHẬP KHO VẬT TƯ & KIỂM HÀNG
           </Title>
           <div className='text-xs text-slate-500 italic mt-1'>

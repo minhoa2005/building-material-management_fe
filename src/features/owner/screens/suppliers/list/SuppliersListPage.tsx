@@ -435,7 +435,7 @@ export const SuppliersListPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+                className="text-text-muted hover:text-status-error text-xs font-medium px-2!"
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -558,7 +558,7 @@ export const SuppliersListPage: React.FC = () => {
                 { value: 'active', label: 'Đang hợp tác tích cực' },
                 { value: 'suspended', label: 'Tạm dừng hợp tác' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 

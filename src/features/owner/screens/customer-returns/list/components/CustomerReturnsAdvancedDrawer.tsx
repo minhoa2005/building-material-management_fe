@@ -141,7 +141,7 @@ export const CustomerReturnsAdvancedDrawer: React.FC<CustomerReturnsAdvancedDraw
                 onChange={(e) =>
                   onFiltersChange((prev) => ({ ...prev, fromDate: e.target.value }))
                 }
-                className='text-xs !h-8'
+                className='text-xs h-8!'
               />
             </div>
             <div>
@@ -152,7 +152,7 @@ export const CustomerReturnsAdvancedDrawer: React.FC<CustomerReturnsAdvancedDraw
                 onChange={(e) =>
                   onFiltersChange((prev) => ({ ...prev, toDate: e.target.value }))
                 }
-                className='text-xs !h-8'
+                className='text-xs h-8!'
               />
             </div>
           </div>

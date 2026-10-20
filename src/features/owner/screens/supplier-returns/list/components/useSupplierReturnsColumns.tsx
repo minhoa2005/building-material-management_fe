@@ -168,7 +168,7 @@ export const useSupplierReturnsColumns = ({
                   size="sm"
                   leftIcon={<CameraOutlined />}
                   onClick={() => onViewEvidence(r)}
-                  className="!h-6 !px-1.5 text-[11px] text-brand hover:bg-brand-light !border-0 font-medium"
+                  className="h-6! px-1.5! text-[11px] text-brand hover:bg-brand-light border-0! font-medium"
                 >
                   Xem {r.evidencePhotos?.length || 3} ảnh chứng cứ KCS
                 </Button>

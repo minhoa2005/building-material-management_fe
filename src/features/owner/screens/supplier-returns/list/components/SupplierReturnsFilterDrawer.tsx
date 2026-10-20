@@ -60,7 +60,7 @@ export const SupplierReturnsFilterDrawer: React.FC<SupplierReturnsFilterDrawerPr
                 { value: 'all', label: 'Tất cả nhà cung cấp' },
                 ...supplierOptions.map((sup) => ({ value: sup, label: sup })),
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -75,7 +75,7 @@ export const SupplierReturnsFilterDrawer: React.FC<SupplierReturnsFilterDrawerPr
                 { value: 'all', label: 'Tất cả các kho' },
                 ...warehouseOptions.map((wh) => ({ value: wh, label: wh })),
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -92,7 +92,7 @@ export const SupplierReturnsFilterDrawer: React.FC<SupplierReturnsFilterDrawerPr
                 { value: 'exchange', label: 'Đổi lô gạch mới cùng Tone/Calibre' },
                 { value: 'refund', label: 'Nhà máy hoàn tiền mặt/chuyển khoản' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -112,7 +112,7 @@ export const SupplierReturnsFilterDrawer: React.FC<SupplierReturnsFilterDrawerPr
                 { value: 'calibre_mismatch', label: 'Sai kích thước cỡ Calibre' },
                 { value: 'surface_pinhole', label: 'Lỗ kim & bọt khí mặt men' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 

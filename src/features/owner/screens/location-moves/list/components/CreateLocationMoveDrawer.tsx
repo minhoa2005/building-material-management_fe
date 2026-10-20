@@ -488,7 +488,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           {/* Kho */}
           <Form.Item
             label={<span className='text-xs font-semibold text-gray-700'>Kho thực hiện *</span>}
-            className='!mb-2'
+            className='mb-2!'
           >
             <Select
               value={warehouseId}
@@ -508,7 +508,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           {/* Lý do chuyển */}
           <Form.Item
             label={<span className='text-xs font-semibold text-gray-700'>Lý do chuyển vị trí *</span>}
-            className='!mb-2'
+            className='mb-2!'
           >
             <Select
               value={reason}
@@ -521,7 +521,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           {/* Người nhận việc */}
           <Form.Item
             label={<span className='text-xs font-semibold text-gray-700'>Người nhận việc / xe nâng</span>}
-            className='!mb-2'
+            className='mb-2!'
           >
             <Input
               placeholder='Nhập tên nhân viên nhận lệnh di dời...'
@@ -533,7 +533,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           {/* Ghi chú chung */}
           <Form.Item
             label={<span className='text-xs font-semibold text-gray-700'>Ghi chú phiếu</span>}
-            className='!mb-2'
+            className='mb-2!'
           >
             <Input
               placeholder='Ghi chú chung về ca làm việc, pallet...'
@@ -547,14 +547,14 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
       {/* 2. Dynamic Movement Lines */}
       <div className='space-y-4'>
         <div className='flex items-center justify-between'>
-          <Title level={5} className='!mb-0 text-gray-800'>
+          <Title level={5} className='mb-0! text-gray-800'>
             2. Danh Sách Tuyến Chuyển Hàng ({lines.length} dòng)
           </Title>
           <Button
             type='dashed'
             icon={<PlusOutlined />}
             onClick={handleAddLine}
-            className='!border-indigo-300 !text-indigo-700 hover:!border-indigo-600'
+            className='border-indigo-300! text-indigo-700! hover:border-indigo-600!'
           >
             Thêm dòng hàng
           </Button>
@@ -581,7 +581,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                         danger
                         icon={<DeleteOutlined />}
                         onClick={() => handleRemoveLine(line.id)}
-                        className='!h-7 !px-2'
+                        className='h-7! px-2!'
                       >
                         Xoá dòng
                       </Button>
@@ -598,7 +598,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                           Sản phẩm / Lô / Vị trí nguồn *
                         </span>
                       }
-                      className='!mb-1'
+                      className='mb-1!'
                     >
                       <Select
                         showSearch
@@ -644,7 +644,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                             Số lượng chuyển (hộp) *
                           </span>
                         }
-                        className='!mb-1'
+                        className='mb-1!'
                       >
                         <Input
                           type='number'
@@ -678,7 +678,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                             Vị trí đích đến *
                           </span>
                         }
-                        className='!mb-1'
+                        className='mb-1!'
                       >
                         <Select
                           showSearch
@@ -792,7 +792,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
             type='primary'
             loading={submitting}
             onClick={handleSubmit}
-            className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Tạo phiếu chuyển vị trí
           </Button>

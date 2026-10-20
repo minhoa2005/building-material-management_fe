@@ -152,7 +152,7 @@ export const CustomerReturnsTable: React.FC<CustomerReturnsTableProps> = React.m
               <Button
                 type='primary'
                 size='small'
-                className='!bg-[#11025e] !border-[#11025e] text-xs'
+                className='bg-[#11025e]! border-[#11025e]! text-xs'
                 icon={<CheckCircleOutlined />}
                 onClick={() => navigate(`/returns/${record.id}`)}
               >

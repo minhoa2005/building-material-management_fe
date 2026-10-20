@@ -394,7 +394,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 variant="link"
                 size="sm"
                 onClick={() => handleOpenReview(record)}
-                className="!px-0 font-mono font-bold text-brand"
+                className="px-0! font-mono font-bold text-brand"
               >
                 {code}
               </Button>
@@ -563,7 +563,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 size="sm"
                 leftIcon={<CheckCircleOutlined />}
                 onClick={() => handleOpenReview(record)}
-                className="!px-2 text-xs"
+                className="px-2! text-xs"
               >
                 Duyệt
               </Button>
@@ -572,7 +572,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 size="sm"
                 leftIcon={<CloseCircleOutlined />}
                 onClick={() => handleOpenReject(record)}
-                className="!px-2 text-status-error hover:!text-status-error hover:bg-status-error/5 text-xs"
+                className="px-2! text-status-error hover:text-status-error! hover:bg-status-error/5 text-xs"
               >
                 Từ chối
               </Button>
@@ -583,7 +583,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               size="sm"
               leftIcon={<EyeOutlined />}
               onClick={() => handleOpenReview(record)}
-              className="!px-2 text-brand hover:bg-brand-light text-xs"
+              className="px-2! text-brand hover:bg-brand-light text-xs"
             >
               Xem xét
             </Button>
@@ -659,7 +659,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+                className="text-text-muted hover:text-status-error text-xs font-medium px-2!"
               >
                 Xoá tất cả bộ lọc
               </Button>

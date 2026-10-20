@@ -212,7 +212,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...inputProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               inputProps?.className,
             )}
           />
@@ -234,7 +234,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...numberProps}
             className={clsx(
-              '!h-full !bg-transparent !p-0 !border-none !shadow-none w-full',
+              'h-full! bg-transparent! p-0! border-none! shadow-none! w-full',
               numberProps?.className,
             )}
           />
@@ -255,7 +255,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...textAreaProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full resize-y',
+              'bg-transparent! p-0! border-none! shadow-none! w-full resize-y',
               textAreaProps?.className,
             )}
           />
@@ -278,7 +278,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...dateProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               dateProps?.className,
             )}
           />
@@ -300,7 +300,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...rangeProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               rangeProps?.className,
             )}
           />
@@ -320,7 +320,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...timeProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               timeProps?.className,
             )}
           />
@@ -343,7 +343,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...selectProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               selectProps?.className,
             )}
           />
@@ -364,7 +364,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...treeSelectProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               treeSelectProps?.className,
             )}
           />
@@ -388,7 +388,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             variant="borderless"
             {...inputProps}
             className={clsx(
-              '!bg-transparent !p-0 !border-none !shadow-none w-full',
+              'bg-transparent! p-0! border-none! shadow-none! w-full',
               inputProps?.className,
             )}
           />
@@ -402,9 +402,9 @@ export const FloatingInput: FC<FloatingInputProps> = ({
         className={clsx(
           'relative box-border flex w-full items-center rounded-md border transition-all duration-200',
           type === 'textarea'
-            ? '!h-auto !max-h-none !min-h-[50px] items-start px-2.5 pt-2'
+            ? 'h-auto! max-h-none! min-h-12.5! items-start px-2.5 pt-2'
             : mode === 'multiple' || mode === 'tags'
-              ? '!h-auto !max-h-none !min-h-[40px] items-center px-2.5 py-1'
+              ? 'h-auto! max-h-none! min-h-10! items-center px-2.5 py-1'
               : SIZE_CLASSES[size],
           disabled
             ? 'cursor-not-allowed border-border-standard bg-bg-surface text-text-muted'
@@ -412,7 +412,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
               ? 'border-status-danger bg-bg-card focus-within:border-status-danger focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-error)]'
               : isWarning
                 ? 'border-status-warning bg-bg-card focus-within:border-status-warning focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-warning)]'
-                : 'border-border-standard bg-bg-card hover:!border-brand focus-within:!border-brand focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-focus)]',
+                : 'border-border-standard bg-bg-card hover:border-brand! focus-within:border-brand! focus-within:shadow-[0_0_0_2px_var(--color-input-shadow-focus)]',
           containerClassName,
         )}
       >

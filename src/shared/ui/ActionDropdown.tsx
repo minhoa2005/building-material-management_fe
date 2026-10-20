@@ -81,7 +81,7 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
         variant="outline"
         disabled={disabled}
         className={clsx(
-          '!h-[40px] rounded-md border border-dropdown-border bg-dropdown-bg !px-4 text-[13.5px] font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
+          'h-10! rounded-md border border-dropdown-border bg-dropdown-bg px-4! text-[13.5px] font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
         )}
         rightIcon={<DownOutlined className="text-[11px] text-text-muted" />}
       >

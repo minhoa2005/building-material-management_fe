@@ -43,7 +43,7 @@ export const IssueRequestCancelModal: React.FC<IssueRequestCancelModalProps> = R
               variant="primary"
               size="sm"
               onClick={handleConfirm}
-              className="!bg-status-error hover:!bg-status-error/90 !border-status-error"
+              className="bg-status-error! hover:bg-status-error/90! border-status-error!"
             >
               Xác nhận huỷ yêu cầu
             </Button>

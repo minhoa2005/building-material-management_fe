@@ -51,7 +51,7 @@ export const DefectiveGoodsFilterBar: React.FC<DefectiveGoodsFilterBarProps> = (
                 variant={isActive ? 'primary' : 'ghost'}
                 size="sm"
                 onClick={() => onSelectTab(tab.key as 'all' | DefectiveGoodStatus)}
-                className={`!px-3 !py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                className={`px-3! py-1! rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
                   isActive
                     ? 'font-bold shadow-xs'
                     : 'text-text-secondary hover:text-text-main'
@@ -104,7 +104,7 @@ export const DefectiveGoodsFilterBar: React.FC<DefectiveGoodsFilterBarProps> = (
             variant="ghost"
             size="sm"
             onClick={onClearAllFilters}
-            className="text-xs text-text-secondary hover:text-status-error !px-1.5"
+            className="text-xs text-text-secondary hover:text-status-error px-1.5!"
           >
             Xoá tất cả
           </Button>

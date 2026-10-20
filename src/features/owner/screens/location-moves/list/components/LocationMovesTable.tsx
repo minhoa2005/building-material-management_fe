@@ -166,7 +166,7 @@ export const LocationMovesTable: React.FC<LocationMovesTableProps> = ({
           activeKey={activeStatus}
           onChange={handleTabChange}
           items={tabItems}
-          className='!mb-0'
+          className='mb-0!'
         />
 
         <div className='flex items-center gap-3 self-end sm:self-auto'>

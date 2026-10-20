@@ -135,7 +135,7 @@ export const LotTraceSummaryCards: React.FC<LotTraceSummaryCardsProps> = ({
         </div>
         <div className='mt-2 border-t border-gray-100 pt-1.5 text-[11px]'>
           {totalDefectBoxes > 0 ? (
-            <Tag color='red' className='!mr-0 font-medium'>
+            <Tag color='red' className='mr-0! font-medium'>
               {defectRecords.length} biên bản lỗi
             </Tag>
           ) : (

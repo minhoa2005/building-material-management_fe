@@ -334,7 +334,7 @@ export const ProductInfoTab: React.FC<ProductInfoTabProps> = React.memo(({
                   size="sm"
                   leftIcon={<EditOutlined />}
                   onClick={onStartEdit}
-                  className="text-xs !h-7 font-medium"
+                  className="text-xs h-7! font-medium"
                 >
                   Sửa mục này
                 </Button>
@@ -452,7 +452,7 @@ export const ProductInfoTab: React.FC<ProductInfoTabProps> = React.memo(({
                   size="sm"
                   leftIcon={<EditOutlined />}
                   onClick={onStartEdit}
-                  className="text-xs !h-7 font-medium"
+                  className="text-xs h-7! font-medium"
                 >
                   Sửa giá &amp; ngưỡng
                 </Button>

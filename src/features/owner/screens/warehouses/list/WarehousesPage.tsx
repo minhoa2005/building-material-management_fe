@@ -523,7 +523,7 @@ export const WarehousesPage: React.FC = () => {
                   setSelectedWarehouseId('all');
                   setSelectedZone('all');
                 }}
-                className="w-full !justify-start text-left"
+                className="w-full justify-start! text-left"
               >
                 Tất Cả Kho Hàng ({locations.length} vị trí)
               </Button>
@@ -594,7 +594,7 @@ export const WarehousesPage: React.FC = () => {
                       setSelectedZone('all');
                       handleResetAllFilters();
                     }}
-                    className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
+                    className="text-status-error hover:bg-status-error/10 h-7! px-2! text-xs"
                   >
                     Xoá tất cả bộ lọc
                   </Button>
@@ -665,7 +665,7 @@ export const WarehousesPage: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={handleClearAdvancedFilters}
-                  className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+                  className="text-xs text-text-muted hover:text-status-error h-6! px-1.5!"
                 >
                   Đặt lại
                 </Button>

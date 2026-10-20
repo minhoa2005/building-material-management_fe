@@ -36,7 +36,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
     >
       <div className='space-y-4'>
         {/* Kho lưu trữ */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Kho lưu trữ</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Kho lưu trữ</span>} className='mb-2!'>
           <Select
             value={draftFilters.warehouseId || 'all'}
             onChange={(val) => onChangeDraft({ ...draftFilters, warehouseId: val })}
@@ -51,7 +51,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
         </Form.Item>
 
         {/* Trạng thái phiếu */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Trạng thái</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Trạng thái</span>} className='mb-2!'>
           <Select
             value={draftFilters.status || 'all'}
             onChange={(val) => onChangeDraft({ ...draftFilters, status: val })}
@@ -67,7 +67,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
         </Form.Item>
 
         {/* Vị trí nguồn */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Vị trí nguồn</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Vị trí nguồn</span>} className='mb-2!'>
           <Input
             placeholder='Ví dụ: K1-A-01-05, DOCK-01...'
             value={draftFilters.fromLocationCode || ''}
@@ -77,7 +77,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
         </Form.Item>
 
         {/* Vị trí đích */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Vị trí đích</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Vị trí đích</span>} className='mb-2!'>
           <Input
             placeholder='Ví dụ: K1-A-01-02, HCM-A-01-01...'
             value={draftFilters.toLocationCode || ''}
@@ -87,7 +87,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
         </Form.Item>
 
         {/* Mã SKU hoặc Tên sản phẩm */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Mã sản phẩm / SKU</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Mã sản phẩm / SKU</span>} className='mb-2!'>
           <Input
             placeholder='Ví dụ: GK-PRI-8080-A1...'
             value={draftFilters.productSku || ''}
@@ -97,7 +97,7 @@ export const LocationMovesAdvancedDrawer: React.FC<LocationMovesAdvancedDrawerPr
         </Form.Item>
 
         {/* Người thực hiện / lập phiếu */}
-        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Người thực hiện / lập phiếu</span>} className='!mb-2'>
+        <Form.Item label={<span className='text-xs font-semibold text-gray-700'>Người thực hiện / lập phiếu</span>} className='mb-2!'>
           <Input
             placeholder='Ví dụ: Lê Văn Thắng, Nguyễn Văn An...'
             value={draftFilters.actor || ''}

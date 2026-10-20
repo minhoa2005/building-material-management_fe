@@ -86,7 +86,7 @@ export const Tabs: FC<TabsProps> = ({
                   onClick={() => {
                     if (!isActive) onChange(item.key);
                   }}
-                  className={clsx(tabClassName, '!h-auto !p-0 !min-w-0 !border-0 bg-transparent shadow-none')}
+                  className={clsx(tabClassName, 'h-auto! p-0! min-w-0! border-0! bg-transparent shadow-none')}
                 >
                   {item.icon}
                   <span>{item.label}</span>
@@ -104,7 +104,7 @@ export const Tabs: FC<TabsProps> = ({
                 aria-current={isActive ? 'true' : undefined}
                 disabled={isActive}
                 onClick={() => onChange(item.key)}
-                className={clsx(tabClassName, '!h-auto !p-0 !min-w-0 !border-0 bg-transparent shadow-none')}
+                className={clsx(tabClassName, 'h-auto! p-0! min-w-0! border-0! bg-transparent shadow-none')}
               >
                 {item.icon}
                 <span>{item.label}</span>

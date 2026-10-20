@@ -70,7 +70,7 @@ export const IssueRequestDetailHeader: React.FC<IssueRequestDetailHeaderProps> =
               size="sm"
               onClick={() => navigate('/issue-requests')}
               leftIcon={<ArrowLeftOutlined />}
-              className="!px-2 text-xs text-text-muted hover:text-brand"
+              className="px-2! text-xs text-text-muted hover:text-brand"
             >
               Danh sách yêu cầu
             </Button>

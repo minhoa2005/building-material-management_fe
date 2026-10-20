@@ -27,7 +27,7 @@ export const ReplenishmentRejectModal: React.FC<ReplenishmentRejectModalProps> =
             <Button
               variant="primary"
               onClick={onConfirm}
-              className="!bg-status-error hover:!bg-status-error/90 !border-status-error text-white"
+              className="bg-status-error! hover:bg-status-error/90! border-status-error! text-white"
             >
               Xác Nhận Từ Chối
             </Button>

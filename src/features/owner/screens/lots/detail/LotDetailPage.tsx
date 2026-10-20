@@ -106,7 +106,7 @@ export const LotDetailPage: React.FC = () => {
               type='primary'
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate('/lots')}
-              className='mt-4 !border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+              className='mt-4 border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
             >
               Quay lại danh sách lô
             </Button>

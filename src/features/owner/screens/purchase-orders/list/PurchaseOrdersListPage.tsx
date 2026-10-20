@@ -73,9 +73,9 @@ export const PurchaseOrdersListPage = () => {
     {
       title: 'Mã PO', key: 'code', width: 190,
       render: (_, order) => <div>
-        <Button variant="link" className="!p-0 font-mono" onClick={() => navigate(`/purchase-orders/${order.id}`)}>{order.code}</Button>
+        <Button variant="link" className="p-0! font-mono" onClick={() => navigate(`/purchase-orders/${order.id}`)}>{order.code}</Button>
         {isWarehouse && ['confirmed', 'partially_received'].includes(order.status) && isOutstanding(order) && (
-          <Button variant="link" size="sm" className="!p-0" onClick={() => navigate(`/purchase-orders/${order.id}?createReceipt=true`)}>Tạo phiếu nhập</Button>
+          <Button variant="link" size="sm" className="p-0!" onClick={() => navigate(`/purchase-orders/${order.id}?createReceipt=true`)}>Tạo phiếu nhập</Button>
         )}
       </div>,
     },

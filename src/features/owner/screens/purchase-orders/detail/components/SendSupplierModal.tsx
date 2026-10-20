@@ -84,7 +84,7 @@ export const SendSupplierModal: React.FC<SendSupplierModalProps> = ({
         </div>
 
         <Form layout="vertical">
-          <Form.Item label="Nội dung lời nhắn gửi kèm cho NCC" className="!mb-0">
+          <Form.Item label="Nội dung lời nhắn gửi kèm cho NCC" className="mb-0!">
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

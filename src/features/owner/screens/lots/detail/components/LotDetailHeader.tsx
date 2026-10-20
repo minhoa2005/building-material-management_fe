@@ -73,7 +73,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
       <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
         <div className='space-y-1.5'>
           <div className='flex flex-wrap items-center gap-2.5'>
-            <Title level={2} className='!mb-0 font-mono text-gray-900'>
+            <Title level={2} className='mb-0! font-mono text-gray-900'>
               {lot.lotNumber}
             </Title>
 
@@ -122,7 +122,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
             type='default'
             icon={<SearchOutlined />}
             onClick={() => navigate(`/lots/${lot.id}/trace`)}
-            className='!border-indigo-300 !text-indigo-800 hover:!border-indigo-600'
+            className='border-indigo-300! text-indigo-800! hover:border-indigo-600!'
           >
             Truy xuất nguồn gốc (UC-109)
           </Button>
@@ -132,7 +132,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
               type='primary'
               icon={<EditOutlined />}
               onClick={onOpenEditModal}
-              className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+              className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
             >
               Sửa thông tin lô (UC-17)
             </Button>

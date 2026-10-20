@@ -46,7 +46,7 @@ export const CustomerReturnInfoCard: FC<CustomerReturnInfoCardProps> = ({ return
           </div>
 
           <div className='flex items-start gap-2 text-gray-700'>
-            <EnvironmentOutlined className='text-gray-400 mt-1 flex-shrink-0' />
+            <EnvironmentOutlined className='text-gray-400 mt-1 shrink-0' />
             <span className='text-xs text-gray-600'>{returnData.customerAddress || 'Chưa có địa chỉ'}</span>
           </div>
 

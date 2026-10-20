@@ -532,7 +532,7 @@ export const LotTraceTimeline: React.FC<LotTraceTimelineProps> = ({
             <span className='text-base font-bold text-[#11025e]'>
               Dòng Thời Gian Truy Xuất Chứng Từ Nguồn (UC-109)
             </span>
-            <Tag color='blue' className='!mr-0 font-mono'>
+            <Tag color='blue' className='mr-0! font-mono'>
               {allMilestones.length} mốc chứng từ
             </Tag>
           </div>
@@ -580,7 +580,7 @@ export const LotTraceTimeline: React.FC<LotTraceTimelineProps> = ({
                     <div className='flex flex-wrap items-center gap-2'>
                       <Tag
                         color={m.category === 'status_change' ? 'red' : 'blue'}
-                        className='!mr-0 font-semibold'
+                        className='mr-0! font-semibold'
                       >
                         {m.categoryLabel}
                       </Tag>

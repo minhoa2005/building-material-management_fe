@@ -47,7 +47,7 @@ export const ConfirmCompleteDialog: React.FC<ConfirmCompleteDialogProps> = ({
             type='primary'
             loading={loading}
             onClick={handleConfirm}
-            className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Đồng ý hoàn tất
           </Button>

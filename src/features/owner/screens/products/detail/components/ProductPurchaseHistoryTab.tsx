@@ -36,7 +36,7 @@ export const ProductPurchaseHistoryTab = memo(({ purchaseHistory, formatVND }: P
     && (!query || item.poCode.toLowerCase().includes(query.toLowerCase())),
   ), [purchaseHistory, filters, query]);
   const columns: ColumnsType<PurchaseHistoryItem> = useMemo(() => [
-    { title: 'Mã PO', key: 'poCode', width: 170, render: (_, item) => <Button variant="link" className="!p-0" onClick={() => navigate(`/purchase-orders/${item.poId}`)}>{item.poCode}</Button> },
+    { title: 'Mã PO', key: 'poCode', width: 170, render: (_, item) => <Button variant="link" className="p-0!" onClick={() => navigate(`/purchase-orders/${item.poId}`)}>{item.poCode}</Button> },
     { title: 'Nhà cung cấp', dataIndex: 'supplier', key: 'supplier', width: 180 },
     { title: 'Ngày đặt', key: 'date', width: 120, render: (_, item) => item.date.split('-').reverse().join('/') },
     { title: 'SL đặt', dataIndex: 'qty', key: 'qty', width: 170 },

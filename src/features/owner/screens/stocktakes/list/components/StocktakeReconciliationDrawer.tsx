@@ -229,7 +229,7 @@ export const StocktakeReconciliationDrawer: React.FC<StocktakeReconciliationDraw
                     placeholder="Tìm SKU, tên gạch, mã lô, vị trí..."
                     value={drawerItemSearch}
                     onChange={(e) => setDrawerItemSearch(e.target.value)}
-                    className="!h-8 text-xs"
+                    className="h-8! text-xs"
                   />
                 </div>
                 <Checkbox
@@ -355,7 +355,7 @@ export const StocktakeReconciliationDrawer: React.FC<StocktakeReconciliationDraw
                               onClose();
                               navigate('/adjustments');
                             }}
-                            className="text-status-error hover:bg-status-error/10 text-xs font-semibold shrink-0 !h-6 !px-2"
+                            className="text-status-error hover:bg-status-error/10 text-xs font-semibold shrink-0 h-6! px-2!"
                           >
                             Xử lý điều chỉnh →
                           </Button>

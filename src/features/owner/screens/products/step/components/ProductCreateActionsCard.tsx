@@ -32,7 +32,7 @@ export const ProductCreateActionsCard: React.FC<ProductCreateActionsCardProps> =
             onClick={() => onSave('packaging')}
             leftIcon={<FileDoneOutlined />}
             rightIcon={<ArrowRightOutlined />}
-            className="w-full !justify-center py-2.5 font-bold shadow-xs"
+            className="w-full justify-center! py-2.5 font-bold shadow-xs"
           >
             Lưu &amp; Cấu hình quy cách đóng gói
           </Button>
@@ -42,7 +42,7 @@ export const ProductCreateActionsCard: React.FC<ProductCreateActionsCardProps> =
               variant="outline"
               onClick={() => onSave('detail')}
               leftIcon={<SaveOutlined />}
-              className="w-full !justify-center text-xs"
+              className="w-full justify-center! text-xs"
             >
               Lưu (Xem chi tiết)
             </Button>
@@ -50,7 +50,7 @@ export const ProductCreateActionsCard: React.FC<ProductCreateActionsCardProps> =
               variant="outline"
               onClick={() => onSave('create-next')}
               leftIcon={<PlusOutlined />}
-              className="w-full !justify-center text-xs"
+              className="w-full justify-center! text-xs"
             >
               Lưu &amp; Tạo tiếp
             </Button>
@@ -59,7 +59,7 @@ export const ProductCreateActionsCard: React.FC<ProductCreateActionsCardProps> =
           <Button
             variant="ghost"
             onClick={onCancelClick}
-            className="w-full !justify-center text-xs text-text-muted hover:text-status-error"
+            className="w-full justify-center! text-xs text-text-muted hover:text-status-error"
           >
             Huỷ bỏ &amp; Quay lại danh sách
           </Button>

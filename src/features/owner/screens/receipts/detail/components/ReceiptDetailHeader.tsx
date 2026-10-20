@@ -98,7 +98,7 @@ export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
               </Button>
               <div className='flex items-center gap-2'>
                 <FileDoneOutlined className='text-brand text-xl' />
-                <Title level={4} className='!mb-0 text-slate-800 font-bold'>
+                <Title level={4} className='mb-0! text-slate-800 font-bold'>
                   {receipt.code}
                 </Title>
               </div>
@@ -130,7 +130,7 @@ export const ReceiptDetailHeader: React.FC<ReceiptDetailHeaderProps> = ({
                 PO nguồn:{' '}
                 <Button
                   type='link'
-                  className='!p-0 !h-auto font-semibold text-xs text-brand'
+                  className='p-0! h-auto! font-semibold text-xs text-brand'
                   onClick={() => navigate(`/purchase-orders/${receipt.purchaseOrderId}`)}
                 >
                   {receipt.purchaseOrderCode}

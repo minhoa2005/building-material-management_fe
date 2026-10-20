@@ -160,7 +160,7 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
             </div>
           </div>
 
-          <Form.Item label="Ghi chú đơn hàng" className="mt-3 !mb-0">
+          <Form.Item label="Ghi chú đơn hàng" className="mt-3 mb-0!">
             <Input
               value={notes}
               placeholder="Ghi chú thêm cho đơn mua hàng..."

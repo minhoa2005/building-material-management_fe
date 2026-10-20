@@ -125,7 +125,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
                     const rate = Math.min(15, Math.max(0, parseFloat(e.target.value) || 0));
                     onUpdateLineItem(line.id, { lossRate: rate });
                   }}
-                  className="!w-14 text-center font-mono !py-0.5 !h-6 text-xs"
+                  className="w-14! text-center font-mono py-0.5! h-6! text-xs"
                 />
                 <span>%</span>
               </div>
@@ -280,7 +280,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
             variant="ghost"
             size="sm"
             onClick={() => onRemoveLineItem(line.id)}
-            className="!px-2 text-text-muted hover:text-status-danger"
+            className="px-2! text-text-muted hover:text-status-danger"
             title="Xoá dòng"
           >
             <DeleteOutlined />

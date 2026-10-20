@@ -71,7 +71,7 @@ export const CustomerReturnDetailPage: React.FC = () => {
             type='primary'
             icon={<LeftOutlined />}
             onClick={() => navigate('/returns')}
-            className='!bg-[#11025e] !border-[#11025e]'
+            className='bg-[#11025e]! border-[#11025e]!'
           >
             Quay lại danh sách phiếu trả hàng
           </Button>

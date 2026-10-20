@@ -53,7 +53,7 @@ export const InventoryMovementsFilterBar: FC<InventoryMovementsFilterBarProps> =
                 variant={isActive ? 'primary' : 'ghost'}
                 size="sm"
                 onClick={() => onSelectDocTypeTab(tab.key)}
-                className={`flex items-center gap-1.5 !px-2.5 !py-1 text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-2.5! py-1! text-xs font-medium transition-all ${
                   isActive
                     ? 'font-bold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'

@@ -341,10 +341,10 @@ export const TransferApprovalModals: React.FC<TransferApprovalModalsProps> = Rea
                       key={photo.id}
                       variant="ghost"
                       onClick={() => setSelectedEvidenceIndex(idx)}
-                      className={`!h-auto !p-2 !block rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
+                      className={`h-auto! p-2! block! rounded-lg border text-center transition-all flex-1 min-w-[120px] ${
                         selectedEvidenceIndex === idx
                           ? '!border-brand !bg-brand-light ring-1 ring-brand'
-                          : '!border-border-divider !bg-white hover:!border-text-muted'
+                          : 'border-border-divider! bg-white! hover:border-text-muted!'
                       }`}
                     >
                       <CameraOutlined className="text-sm text-brand mb-1 block mx-auto" />

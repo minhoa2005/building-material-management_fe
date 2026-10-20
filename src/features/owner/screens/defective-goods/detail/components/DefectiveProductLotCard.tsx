@@ -88,7 +88,7 @@ export const DefectiveProductLotCard: React.FC<DefectiveProductLotCardProps> = (
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate(`/lots/${item.lotId || item.lotNumber}/trace`)}
-                className="!px-1 text-xs text-brand"
+                className="px-1! text-xs text-brand"
                 title="Truy xuất nguồn gốc lô"
               >
                 <CompassOutlined className="text-xs" />

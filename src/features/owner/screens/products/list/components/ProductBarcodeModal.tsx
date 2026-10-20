@@ -87,7 +87,7 @@ export const ProductBarcodeModal: React.FC<ProductBarcodeModalProps> = React.mem
               <Button
                 variant="link"
                 size="sm"
-                className="!h-auto !min-h-0 !p-0 font-mono text-[11px] underline"
+                className="h-auto! min-h-0! p-0! font-mono text-[11px] underline"
                 onClick={() => onSearch('893500123456')}
               >
                 893500123456
@@ -96,7 +96,7 @@ export const ProductBarcodeModal: React.FC<ProductBarcodeModalProps> = React.mem
               <Button
                 variant="link"
                 size="sm"
-                className="!h-auto !min-h-0 !p-0 font-mono text-[11px] underline"
+                className="h-auto! min-h-0! p-0! font-mono text-[11px] underline"
                 onClick={() => onSearch('893500123458')}
               >
                 893500123458

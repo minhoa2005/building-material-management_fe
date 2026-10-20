@@ -191,7 +191,7 @@ export const LoginPage: React.FC = () => {
     <div className="w-full">
       {/* Brand Header with Ceramic Tile Motif */}
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
+        <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
           <AppstoreOutlined className="text-2xl" />
           <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark ring-2 ring-white">
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
@@ -225,10 +225,10 @@ export const LoginPage: React.FC = () => {
                 key={role.id}
                 variant="ghost"
                 onClick={() => handleSelectRole(role)}
-                className={`!h-auto !flex !items-center !justify-start !gap-2 !rounded-lg border !p-2 text-left transition-all last:col-span-2 ${
+                className={`h-auto! flex! items-center! justify-start! gap-2! rounded-lg! border p-2! text-left transition-all last:col-span-2 ${
                   isSelected
-                    ? "!border-brand !bg-brand-light/60 shadow-xs"
-                    : "!border-border-divider !bg-bg-card hover:!border-brand-hover/60 hover:!bg-bg-app"
+                    ? "border-brand! bg-brand-light/60! shadow-xs"
+                    : "border-border-divider! bg-bg-card! hover:border-brand-hover/60! hover:bg-bg-app!"
                 }`}
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-app text-sm">
@@ -290,7 +290,7 @@ export const LoginPage: React.FC = () => {
             prefix={<UserOutlined className="text-text-muted" />}
             autoComplete="username"
             allowClear
-            className="rounded-lg !h-11 border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+            className="rounded-lg h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
         </div>
 
@@ -306,7 +306,7 @@ export const LoginPage: React.FC = () => {
               variant="link"
               size="sm"
               onClick={() => setIsForgotModalOpen(true)}
-              className="!h-auto !min-h-0 !p-0 !text-xs font-medium text-brand hover:underline"
+              className="h-auto! min-h-0! p-0! text-xs! font-medium text-brand hover:underline"
             >
               Quên mật khẩu?
             </Button>
@@ -319,7 +319,7 @@ export const LoginPage: React.FC = () => {
             placeholder="••••••••"
             prefix={<LockOutlined className="text-text-muted" />}
             autoComplete="current-password"
-            className="rounded-lg !h-11 border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+            className="rounded-lg h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
         </div>
 
@@ -340,7 +340,7 @@ export const LoginPage: React.FC = () => {
           size="large"
           loading={loading}
           rightIcon={<ArrowRightOutlined />}
-          className="!mt-3 !h-11 !w-full rounded-lg text-sm font-semibold shadow-md shadow-brand/20 transition-all hover:shadow-lg hover:shadow-brand/25"
+          className="mt-3! h-11! w-full! rounded-lg text-sm font-semibold shadow-md shadow-brand/20 transition-all hover:shadow-lg hover:shadow-brand/25"
         >
           {loading ? "Đang xác thực..." : "Đăng nhập hệ thống"}
         </Button>

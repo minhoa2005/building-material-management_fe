@@ -43,7 +43,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
             variant="link"
             size="sm"
             onClick={() => onViewDetail(record)}
-            className="!h-auto !min-h-0 !p-0 font-bold text-brand hover:underline text-left block text-[13.5px]"
+            className="h-auto! min-h-0! p-0! font-bold text-brand hover:underline text-left block text-[13.5px]"
             title="Xem chi tiết đơn hàng"
           >
             {text}
@@ -189,7 +189,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
                 icon={<CheckCircleOutlined className="text-status-success" />}
                 loading={isUpdating}
                 onClick={() => onStatusChange(record.id, 'completed')}
-                className="w-[84px] text-xs font-semibold justify-center !text-status-success !border-status-success/50 hover:!bg-brand-light"
+                className="w-[84px] text-xs font-semibold justify-center text-status-success! border-status-success/50! hover:bg-brand-light!"
                 title="Xác nhận khách đã nhận đủ và ký biên lai"
               >
                 Giao xong

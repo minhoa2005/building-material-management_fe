@@ -71,7 +71,7 @@ export const PurchaseOrderReceiptsTab: React.FC<PurchaseOrderReceiptsTabProps> =
           variant="link"
           size="sm"
           to={`/receipts/${r.id}`}
-          className="!px-0 font-mono font-bold text-brand hover:underline"
+          className="px-0! font-mono font-bold text-brand hover:underline"
         >
           {r.code}
         </Button>

@@ -162,7 +162,7 @@ export const LotBarcodeLabelModal: React.FC<LotBarcodeLabelModalProps> = React.m
                 variant={labelSourceMode === 'existing' ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setLabelSourceMode('existing')}
-                className="rounded-lg !text-xs !py-1 flex-1"
+                className="rounded-lg text-xs! py-1! flex-1"
               >
                 Chọn từ Lô có sẵn
               </Button>
@@ -170,7 +170,7 @@ export const LotBarcodeLabelModal: React.FC<LotBarcodeLabelModalProps> = React.m
                 variant={labelSourceMode === 'new' ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setLabelSourceMode('new')}
-                className="rounded-lg !text-xs !py-1 flex-1"
+                className="rounded-lg text-xs! py-1! flex-1"
               >
                 <PlusOutlined /> Tạo tem Lô mới nhập
               </Button>
@@ -185,7 +185,7 @@ export const LotBarcodeLabelModal: React.FC<LotBarcodeLabelModalProps> = React.m
                     value: l.id,
                     label: `${l.lotNumber} - ${l.productName} (${l.colorTone})`,
                   }))}
-                  className="w-full !h-9 text-xs"
+                  className="w-full h-9! text-xs"
                 />
               </div>
             )}
@@ -373,7 +373,7 @@ export const LotBarcodeLabelModal: React.FC<LotBarcodeLabelModalProps> = React.m
                   max={500}
                   value={labelCopies}
                   onChange={(e) => setLabelCopies(parseInt(e.target.value, 10) || 1)}
-                  className="!text-right !font-mono !font-bold"
+                  className="text-right! font-mono! font-bold!"
                 />
                 <span className="text-text-muted">bản</span>
               </div>
@@ -425,7 +425,7 @@ export const LotBarcodeLabelModal: React.FC<LotBarcodeLabelModalProps> = React.m
                         min={1}
                         value={labelInitialBoxes}
                         onChange={(e) => setLabelInitialBoxes(parseInt(e.target.value, 10) || 1)}
-                        className="!text-right !font-mono"
+                        className="text-right! font-mono!"
                       />
                     </div>
                   </div>

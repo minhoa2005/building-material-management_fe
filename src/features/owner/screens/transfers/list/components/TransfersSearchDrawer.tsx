@@ -53,7 +53,7 @@ export const TransfersSearchDrawer: React.FC<TransfersSearchDrawerProps> = React
               { value: 'all', label: 'Tất cả kho xuất' },
               ...warehouseOptions.map((w) => ({ value: w, label: w })),
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 
@@ -68,7 +68,7 @@ export const TransfersSearchDrawer: React.FC<TransfersSearchDrawerProps> = React
               { value: 'all', label: 'Tất cả kho nhận' },
               ...warehouseOptions.map((w) => ({ value: w, label: w })),
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 
@@ -87,7 +87,7 @@ export const TransfersSearchDrawer: React.FC<TransfersSearchDrawerProps> = React
               { value: 'tone_calibre_mismatch', label: 'Sai Tone/Calibre (chuyển trả kho tổng)' },
               { value: 'recount', label: 'Yêu cầu kiểm đếm lại lần 2' },
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 

@@ -293,13 +293,13 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             <Button
               variant="ghost"
               onClick={() => setMode('existing_product')}
-              className={`!h-auto !flex !items-center !justify-start !gap-2.5 !rounded-lg border !p-2.5 text-left transition-all ${
+              className={`h-auto! flex! items-center! justify-start! gap-2.5! rounded-lg! border p-2.5! text-left transition-all ${
                 mode === 'existing_product'
                   ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
-                  : '!border-border-divider !bg-bg-card hover:!bg-bg-app text-text-secondary'
+                  : 'border-border-divider! bg-bg-card! hover:bg-bg-app! text-text-secondary'
               }`}
             >
-              <AppstoreAddOutlined className="text-base text-brand flex-shrink-0" />
+              <AppstoreAddOutlined className="text-base text-brand shrink-0" />
               <div className="text-left">
                 <div className="font-bold text-text-main">Nhập thêm Lô mới cho mẫu gạch đã có</div>
                 <div className="text-[11px] text-text-muted">Chọn mã gạch có sẵn và khai báo số lô/tone mới</div>
@@ -315,13 +315,13 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 setBatchNumber('Lô M01');
                 setColorTone('Tone Sáng (T1)');
               }}
-              className={`!h-auto !flex !items-center !justify-start !gap-2.5 !rounded-lg border !p-2.5 text-left transition-all ${
+              className={`h-auto! flex! items-center! justify-start! gap-2.5! rounded-lg! border p-2.5! text-left transition-all ${
                 mode === 'new_product'
                   ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
-                  : '!border-border-divider !bg-bg-card hover:!bg-bg-app text-text-secondary'
+                  : 'border-border-divider! bg-bg-card! hover:bg-bg-app! text-text-secondary'
               }`}
             >
-              <ShopOutlined className="text-base text-brand flex-shrink-0" />
+              <ShopOutlined className="text-base text-brand shrink-0" />
               <div className="text-left">
                 <div className="font-bold text-text-main">Khai báo mẫu gạch mới &amp; Tạo lô đầu</div>
                 <div className="text-[11px] text-text-muted">Nhập sản phẩm mới chưa từng có trong danh mục</div>
@@ -447,7 +447,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                   variant="link"
                   size="sm"
                   onClick={handleGenerateBatchCode}
-                  className="!h-auto !min-h-0 !p-0 text-[10px] text-brand hover:underline font-medium"
+                  className="h-auto! min-h-0! p-0! text-[10px] text-brand hover:underline font-medium"
                 >
                   Sinh mã
                 </Button>

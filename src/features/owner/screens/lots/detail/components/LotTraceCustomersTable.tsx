@@ -154,7 +154,7 @@ export const LotTraceCustomersTable: React.FC<LotTraceCustomersTableProps> = ({
       dataIndex: 'status',
       key: 'status',
       render: (status: string) => (
-        <Tag color='green' className='!mr-0 font-medium'>
+        <Tag color='green' className='mr-0! font-medium'>
           {status}
         </Tag>
       ),
@@ -170,7 +170,7 @@ export const LotTraceCustomersTable: React.FC<LotTraceCustomersTableProps> = ({
           <span className='text-base font-bold text-[#11025e]'>
             Danh Sách Khách Hàng Đã Nhận Tone {lot.colorTone} (M-N34 Đối Soát)
           </span>
-          <Tag color='purple' className='!mr-0 font-mono'>
+          <Tag color='purple' className='mr-0! font-mono'>
             {data.length} khách hàng
           </Tag>
         </div>

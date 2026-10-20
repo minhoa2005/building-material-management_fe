@@ -66,7 +66,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                 Sản phẩm gạch *
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Select
               showSearch
@@ -110,7 +110,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                 Mã lô hàng * (In trên bao bì vỏ hộp)
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <div className='flex gap-2'>
               <Input
@@ -123,7 +123,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                 type='default'
                 icon={<ThunderboltOutlined />}
                 onClick={onAutoGenerateLotNumber}
-                className='!border-[#d9d5f7] !text-[#11025e] hover:!border-[#11025e] hover:!text-[#24128f]'
+                className='border-[#d9d5f7]! text-[#11025e]! hover:border-[#11025e]! hover:text-[#24128f]!'
               >
                 Tự sinh
               </Button>
@@ -155,7 +155,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                   Tone màu * (1–20 ký tự)
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={tone}
@@ -179,7 +179,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                   Cỡ kích thước (Calibre) * (1–20 ký tự)
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={calibre}

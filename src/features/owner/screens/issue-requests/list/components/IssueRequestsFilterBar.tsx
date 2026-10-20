@@ -70,10 +70,10 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
                 variant={isActive ? 'primary' : 'ghost'}
                 size="sm"
                 onClick={() => setQuickStatusTab(tab.key)}
-                className={`!h-8 px-3 rounded-lg text-xs font-medium transition-all ${
+                className={`h-8! px-3 rounded-lg text-xs font-medium transition-all ${
                   isActive
                     ? '!bg-brand !text-white shadow-sm'
-                    : 'text-text-secondary hover:!bg-bg-brand-soft hover:!text-brand border border-border-divider'
+                    : 'text-text-secondary hover:bg-bg-brand-soft! hover:text-brand! border border-border-divider'
                 }`}
               >
                 {tab.label}
@@ -131,7 +131,7 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
             variant="ghost"
             size="sm"
             onClick={onResetFilters}
-            className="!h-6 !px-2 flex items-center gap-1 text-[11px] text-text-muted hover:text-status-danger cursor-pointer"
+            className="h-6! px-2! flex items-center gap-1 text-[11px] text-text-muted hover:text-status-danger cursor-pointer"
           >
             <RedoOutlined className="text-[10px]" />
             Xoá bộ lọc

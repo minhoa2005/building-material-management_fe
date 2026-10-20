@@ -298,7 +298,7 @@ export const CreateAccountPage: React.FC = () => {
                   variant="link"
                   size="sm"
                   onClick={generateStaffCode}
-                  className="!h-auto !min-h-0 !p-0 text-xs text-brand font-medium hover:underline flex items-center gap-1"
+                  className="h-auto! min-h-0! p-0! text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <ReloadOutlined className="text-[10px]" /> Tự sinh mã
                 </Button>
@@ -307,7 +307,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="Ví dụ: NV007 (3–20 ký tự chữ và số)"
                 value={staffCode}
                 onChange={(e) => setStaffCode(e.target.value.toUpperCase())}
-                className="!h-10 uppercase"
+                className="h-10! uppercase"
               />
             </div>
 
@@ -320,7 +320,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="Ví dụ: Nguyễn Văn Hùng (2–100 ký tự)"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
 
@@ -341,7 +341,7 @@ export const CreateAccountPage: React.FC = () => {
                     setUsername(val.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, ''));
                   }
                 }}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
 
@@ -354,7 +354,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="10 số, bắt đầu bằng 0 (Ví dụ: 0988123456)"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
 
@@ -368,7 +368,7 @@ export const CreateAccountPage: React.FC = () => {
                 max={maxDobDate}
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
 
@@ -381,7 +381,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="Tối đa 255 ký tự (Ví dụ: Số 24 Long Biên, Hà Nội)"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
           </div>
@@ -410,7 +410,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="Không dấu, không khoảng trắng (Ví dụ: hung.nguyen)"
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
 
@@ -424,7 +424,7 @@ export const CreateAccountPage: React.FC = () => {
                   variant="link"
                   size="sm"
                   onClick={generatePassword}
-                  className="!h-auto !min-h-0 !p-0 text-xs text-brand font-medium hover:underline flex items-center gap-1"
+                  className="h-auto! min-h-0! p-0! text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <KeyOutlined className="text-[10px]" /> Tạo ngẫu nhiên
                 </Button>
@@ -434,7 +434,7 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="≥ 8 ký tự, gồm chữ hoa và số"
                 value={tempPassword}
                 onChange={(e) => setTempPassword(e.target.value)}
-                className="!h-10"
+                className="h-10!"
               />
             </div>
           </div>
@@ -540,10 +540,10 @@ export const CreateAccountPage: React.FC = () => {
               onChange={(e) => setInitialStatus(e.target.value as AccountStatus)}
               className="flex items-center gap-6"
             >
-              <Radio value="active" className="!text-xs font-medium text-brand">
+              <Radio value="active" className="text-xs! font-medium text-brand">
                 Đang hoạt động (Mặc định)
               </Radio>
-              <Radio value="inactive" className="!text-xs font-medium text-status-error">
+              <Radio value="inactive" className="text-xs! font-medium text-status-error">
                 Đã khoá
               </Radio>
             </Radio.Group>

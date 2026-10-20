@@ -542,7 +542,7 @@ export const ReportsPage: React.FC = () => {
                     { value: 'all', label: 'Tất cả kho' },
                     ...warehouses.map((w) => ({ value: w.name, label: w.name })),
                   ]}
-                  className="w-44 !h-9"
+                  className="w-44 h-9!"
                 />
                 <Select
                   defaultValue="month"
@@ -551,7 +551,7 @@ export const ReportsPage: React.FC = () => {
                     { value: 'q3', label: 'Quý III/2026' },
                     { value: 'year', label: 'Năm 2026' },
                   ]}
-                  className="w-36 !h-9"
+                  className="w-36 h-9!"
                 />
               </div>
 
@@ -607,7 +607,7 @@ export const ReportsPage: React.FC = () => {
                   { value: 'hn_da', label: 'Kho Hà Nội → Kho Đông Anh' },
                   { value: 'da_hn', label: 'Kho Đông Anh → Kho Hà Nội' },
                 ]}
-                className="w-56 !h-9"
+                className="w-56 h-9!"
               />
             </div>
 

@@ -83,7 +83,7 @@ export const IssueRequestsCancelModal: React.FC<IssueRequestsCancelModalProps> =
             type="primary"
             variant="primary"
             onClick={handleSubmit}
-            className="!bg-status-danger !border-status-danger hover:!bg-red-700 text-xs font-semibold text-white"
+            className="bg-status-danger! border-status-danger! hover:bg-red-700! text-xs font-semibold text-white"
           >
             Xác nhận huỷ
           </Button>

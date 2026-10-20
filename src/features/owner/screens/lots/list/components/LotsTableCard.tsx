@@ -296,7 +296,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
             size="sm"
             leftIcon={<EyeOutlined />}
             onClick={() => onOpenDetail(record)}
-            className="!px-2 text-brand hover:bg-brand-light"
+            className="px-2! text-brand hover:bg-brand-light"
           >
             Chi tiết
           </Button>
@@ -306,7 +306,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
               size="sm"
               leftIcon={<EditOutlined />}
               onClick={() => onOpenEdit(record)}
-              className="!px-2"
+              className="px-2!"
             >
               Sửa
             </Button>
@@ -316,7 +316,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
             size="sm"
             leftIcon={<BarcodeOutlined />}
             onClick={() => onOpenCreateLabelForLot(record)}
-            className="!px-2 text-text-main hover:text-brand font-medium"
+            className="px-2! text-text-main hover:text-brand font-medium"
             title="Tạo và in tem mã vạch cho lô này"
           >
             In tem
@@ -326,7 +326,7 @@ export const LotsTableCard: React.FC<LotsTableCardProps> = React.memo(({
             size="sm"
             leftIcon={<HistoryOutlined />}
             onClick={() => onOpenTraceModal(record)}
-            className="!px-2 text-text-muted"
+            className="px-2! text-text-muted"
             title="Truy xuất nguồn gốc xuất nhập"
           >
             Nguồn gốc

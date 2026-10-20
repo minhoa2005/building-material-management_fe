@@ -146,7 +146,7 @@ export const PurchaseOrderHeader: React.FC<PurchaseOrderHeaderProps> = ({
                     variant="link"
                     size="sm"
                     to={`/replenishments/${order.sourceRequestId}`}
-                    className="!px-0 text-brand font-medium hover:underline text-xs"
+                    className="px-0! text-brand font-medium hover:underline text-xs"
                   >
                     {order.sourceRequestCode}
                   </Button>

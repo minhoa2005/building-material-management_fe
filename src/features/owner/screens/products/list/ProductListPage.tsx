@@ -385,7 +385,7 @@ export const ProductListPage: React.FC = () => {
             title: 'Mã · Tên sản phẩm', key: 'product', width: 270,
             sorter: (a, b) => a.sku.localeCompare(b.sku),
             render: (_, record) => (
-              <Button variant="link" onClick={() => navigate(`/products/${record.id}`)} className="!h-auto !p-0 text-left whitespace-normal">
+              <Button variant="link" onClick={() => navigate(`/products/${record.id}`)} className="h-auto! p-0! text-left whitespace-normal">
                 <span><strong className="block font-mono">{record.sku}</strong>{record.name}</span>
               </Button>
             ),
@@ -724,7 +724,7 @@ export const ProductListPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate(`/issue-requests/create?productId=${record.id}`)}
-                className="text-brand text-xs !px-2"
+                className="text-brand text-xs px-2!"
                 leftIcon={<ExportOutlined />}
               >
                 Tạo YCXK
@@ -952,7 +952,7 @@ export const ProductListPage: React.FC = () => {
               onClick={() => setQuickViewProduct(record)}
               title="Xem nhanh thông số"
               leftIcon={<EyeOutlined />}
-              className="!px-2 text-xs"
+              className="px-2! text-xs"
             >
               Xem
             </Button>
@@ -962,7 +962,7 @@ export const ProductListPage: React.FC = () => {
               onClick={() => navigate(`/products/${record.id}?mode=edit`)}
               title="Chi tiết & Lịch sử"
               leftIcon={<EditOutlined />}
-              className="!px-2 text-xs"
+              className="px-2! text-xs"
             >
               Sửa
             </Button>}
@@ -972,7 +972,7 @@ export const ProductListPage: React.FC = () => {
               onClick={() => navigate(`/products/${record.id}/packaging`)}
               title="Cấu hình quy cách đóng gói"
               leftIcon={<InboxOutlined />}
-              className="!px-2 text-xs"
+              className="px-2! text-xs"
             >
               Quy cách
             </Button>}
@@ -1074,7 +1074,7 @@ export const ProductListPage: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                    className="text-text-muted hover:text-status-danger text-xs font-medium px-2!"
                   >
                     Xoá tất cả bộ lọc
                   </Button>

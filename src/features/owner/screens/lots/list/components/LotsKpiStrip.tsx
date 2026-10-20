@@ -156,7 +156,7 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
           variant={quickFilter === 'all' ? 'primary' : 'ghost'}
           size="sm"
           onClick={() => onSelectFilter('all')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
+          className="rounded-lg text-xs! py-1! whitespace-nowrap"
         >
           Tất cả lô ({stats.totalLots})
         </Button>
@@ -164,7 +164,7 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
           variant={quickFilter === 'available' ? 'primary' : 'ghost'}
           size="sm"
           onClick={() => onSelectFilter('available')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
+          className="rounded-lg text-xs! py-1! whitespace-nowrap"
         >
           Khả dụng xuất ({stats.availableLots})
         </Button>
@@ -172,7 +172,7 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
           variant={quickFilter === 'odd' ? 'primary' : 'ghost'}
           size="sm"
           onClick={() => onSelectFilter('odd')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
+          className="rounded-lg text-xs! py-1! whitespace-nowrap"
         >
           Lô lẻ cần xả ({stats.oddLotsCount})
         </Button>
@@ -180,7 +180,7 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
           variant={quickFilter === 'aging' ? 'primary' : 'ghost'}
           size="sm"
           onClick={() => onSelectFilter('aging')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap"
+          className="rounded-lg text-xs! py-1! whitespace-nowrap"
         >
           Tồn kho &gt; 90 ngày ({stats.agingCount})
         </Button>
@@ -188,7 +188,7 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
           variant={quickFilter === 'quarantine' ? 'primary' : 'ghost'}
           size="sm"
           onClick={() => onSelectFilter('quarantine')}
-          className="rounded-lg !text-xs !py-1 whitespace-nowrap text-status-error hover:!text-status-error"
+          className="rounded-lg text-xs! py-1! whitespace-nowrap text-status-error hover:text-status-error!"
         >
           Phong toả / KCS ({stats.quarantineCount})
         </Button>

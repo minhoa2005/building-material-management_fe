@@ -185,7 +185,7 @@ export const LocationGoodsTable: React.FC<LocationGoodsTableProps> = ({
           size="small"
           type="link"
           icon={<SwapOutlined />}
-          className="!px-1.5 text-xs text-brand-primary hover:text-brand"
+          className="px-1.5! text-xs text-brand-primary hover:text-brand"
           onClick={() => handleMoveItem(record)}
         >
           Chuyển vị trí

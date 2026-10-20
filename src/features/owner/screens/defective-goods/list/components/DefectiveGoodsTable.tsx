@@ -70,10 +70,10 @@ export const DefectiveGoodsTable: React.FC<DefectiveGoodsTableProps> = ({
               {record.lotNumber}
             </span>
             <span className="text-text-muted">•</span>
-            <Tag className="!px-1 !py-0 text-[10px] bg-brand-light text-brand border-border-brand/20">
+            <Tag className="px-1! py-0! text-[10px] bg-brand-light text-brand border-border-brand/20">
               Tone {record.colorTone}
             </Tag>
-            <Tag className="!px-1 !py-0 text-[10px] bg-bg-neutral text-text-secondary border-border-divider">
+            <Tag className="px-1! py-0! text-[10px] bg-bg-neutral text-text-secondary border-border-divider">
               Cal {record.calibre}
             </Tag>
           </div>
@@ -196,7 +196,7 @@ export const DefectiveGoodsTable: React.FC<DefectiveGoodsTableProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/lots/${record.lotId || record.lotNumber}/trace`)}
-            className="!px-1.5 text-xs text-text-secondary hover:text-brand"
+            className="px-1.5! text-xs text-text-secondary hover:text-brand"
             title="Truy xuất nguồn gốc lô"
           >
             <CompassOutlined className="text-xs" />
@@ -205,7 +205,7 @@ export const DefectiveGoodsTable: React.FC<DefectiveGoodsTableProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/defective-goods/${record.id}`)}
-            className="!px-1.5 text-xs text-brand"
+            className="px-1.5! text-xs text-brand"
             title="Xem chi tiết hồ sơ"
           >
             <ArrowRightOutlined className="text-xs" />

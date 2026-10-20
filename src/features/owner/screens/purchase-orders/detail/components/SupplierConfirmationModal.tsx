@@ -196,7 +196,7 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
                 <ExclamationCircleOutlined />
                 Cảnh báo: Nhà máy xác nhận thiếu {totalDiscrepancyBoxes} hộp so với đơn đặt!
               </div>
-              <Form.Item label="Lý do NCC giảm số lượng" required className="!mb-0">
+              <Form.Item label="Lý do NCC giảm số lượng" required className="mb-0!">
                 <Input
                   placeholder="Ví dụ: Lò nung số 2 đang bảo trì, mẻ gạch tone A1 không đủ số lượng..."
                   value={discrepancyReason}
@@ -206,7 +206,7 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
             </div>
           )}
 
-          <Form.Item label="Ghi chú thêm từ nhà cung cấp" className="mt-3 !mb-0">
+          <Form.Item label="Ghi chú thêm từ nhà cung cấp" className="mt-3 mb-0!">
             <Input
               placeholder="Ghi chú thêm về điều kiện vận chuyển, người phụ trách giao hàng..."
               value={notes}

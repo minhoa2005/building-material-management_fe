@@ -47,7 +47,7 @@ export const InventoryWarningsBlock: React.FC<InventoryWarningsBlockProps> = Rea
                 size="sm"
                 variant={warningFilter === 'all' ? 'primary' : 'outline'}
                 onClick={() => setWarningFilter('all')}
-                className="!h-6 !min-h-0 !px-2.5 text-[10px] font-bold"
+                className="h-6! min-h-0! px-2.5! text-[10px] font-bold"
               >
                 Tất cả (5)
               </Button>
@@ -55,7 +55,7 @@ export const InventoryWarningsBlock: React.FC<InventoryWarningsBlockProps> = Rea
                 size="sm"
                 variant={warningFilter === 'critical' ? 'danger' : 'outline'}
                 onClick={() => setWarningFilter('critical')}
-                className="!h-6 !min-h-0 !px-2.5 text-[10px] font-bold"
+                className="h-6! min-h-0! px-2.5! text-[10px] font-bold"
               >
                 Khẩn cấp (3)
               </Button>

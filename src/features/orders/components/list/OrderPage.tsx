@@ -177,7 +177,7 @@ export const OrderPage: React.FC = () => {
               icon={<ReloadOutlined />}
               onClick={() => refetch()}
               loading={isFetching}
-              className="!h-9"
+              className="h-9!"
             >
               Làm Mới
             </Button>
@@ -185,7 +185,7 @@ export const OrderPage: React.FC = () => {
               variant="primary"
               icon={<PlusOutlined />}
               onClick={() => setIsCreateOpen(true)}
-              className="!h-9"
+              className="h-9!"
             >
               + Tạo Đơn Hàng Mới
             </Button>
@@ -281,7 +281,7 @@ export const OrderPage: React.FC = () => {
               setStatusFilter('all');
               setCurrentPage(1);
             }}
-            className="!h-8 !px-3 font-semibold !text-xs"
+            className="h-8! px-3! font-semibold text-xs!"
           >
             Tất Cả ({kpis.totalCount})
           </Button>
@@ -293,7 +293,7 @@ export const OrderPage: React.FC = () => {
               setStatusFilter('processing');
               setCurrentPage(1);
             }}
-            className="!h-8 !px-3 font-semibold !text-xs"
+            className="h-8! px-3! font-semibold text-xs!"
           >
             Đang Giao Hàng ({kpis.processingCount})
           </Button>
@@ -305,7 +305,7 @@ export const OrderPage: React.FC = () => {
               setStatusFilter('pending');
               setCurrentPage(1);
             }}
-            className="!h-8 !px-3 font-semibold !text-xs"
+            className="h-8! px-3! font-semibold text-xs!"
           >
             Chờ Tiếp Nhận ({kpis.pendingCount})
           </Button>
@@ -317,7 +317,7 @@ export const OrderPage: React.FC = () => {
               setStatusFilter('completed');
               setCurrentPage(1);
             }}
-            className="!h-8 !px-3 font-semibold !text-xs"
+            className="h-8! px-3! font-semibold text-xs!"
           >
             Đã Hoàn Tất ({kpis.completedCount})
           </Button>
@@ -329,7 +329,7 @@ export const OrderPage: React.FC = () => {
               setStatusFilter('cancelled');
               setCurrentPage(1);
             }}
-            className="!h-8 !px-3 font-semibold !text-xs"
+            className="h-8! px-3! font-semibold text-xs!"
           >
             Đã Hủy Đơn ({kpis.cancelledCount})
           </Button>
@@ -346,7 +346,7 @@ export const OrderPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={handleResetAllFilters}
-                className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
+                className="text-status-error hover:bg-status-error/10 h-7! px-2! text-xs"
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -408,7 +408,7 @@ export const OrderPage: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={handleClearAdvancedFilters}
-              className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+              className="text-xs text-text-muted hover:text-status-error h-6! px-1.5!"
             >
               Đặt lại
             </Button>

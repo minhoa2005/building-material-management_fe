@@ -56,7 +56,7 @@ export const LocationDetailHeader: React.FC<LocationDetailHeaderProps> = ({
         {/* Left: Title & Status */}
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-3">
-            <Title level={2} className="!mb-0 flex items-center gap-2 !text-2xl !font-bold text-text-main">
+            <Title level={2} className="mb-0! flex items-center gap-2 text-2xl! font-bold! text-text-main">
               <EnvironmentOutlined className="text-brand-primary" />
               <span>Chi Tiết Vị Trí</span>
               <span className="font-mono text-xl font-bold text-brand-primary">

@@ -52,7 +52,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                   Phẩm cấp kiểm định
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Select
                 value={grade}
@@ -78,7 +78,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                   Mã mẻ nung lò
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={factoryBatchCode}
@@ -100,7 +100,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                   Độ biến sắc (Shade)
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Select
                 value={shadeVariation}
@@ -132,7 +132,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                   Ngày sản xuất (≤ hôm nay)
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 type='date'
@@ -155,7 +155,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                   Nhà cung cấp
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Select
                 showSearch

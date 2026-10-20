@@ -66,7 +66,7 @@ export const CancelPurchaseOrderModal: React.FC<CancelPurchaseOrderModalProps> =
         </div>
 
         <Form layout="vertical">
-          <Form.Item label="Lý do huỷ đơn mua hàng" required className="!mb-0">
+          <Form.Item label="Lý do huỷ đơn mua hàng" required className="mb-0!">
             <Input
               placeholder="Ví dụ: Khách huỷ đơn công trình, nhà máy thông báo ngừng sản xuất mã gạch này..."
               value={reason}

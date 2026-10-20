@@ -278,7 +278,7 @@ export const AdjustmentDetailPage: React.FC = () => {
                   <Button
                     variant="link"
                     size="sm"
-                    className="!p-0 !h-auto font-mono text-brand font-bold inline"
+                    className="p-0! h-auto! font-mono text-brand font-bold inline"
                     onClick={() => navigate('/stocktakes')}
                   >
                     {adjustment.sourceDoc}
@@ -287,7 +287,7 @@ export const AdjustmentDetailPage: React.FC = () => {
                   <Button
                     variant="link"
                     size="sm"
-                    className="!p-0 !h-auto font-mono text-brand font-bold inline"
+                    className="p-0! h-auto! font-mono text-brand font-bold inline"
                     onClick={() => navigate('/transfers')}
                   >
                     {adjustment.sourceDoc}
@@ -417,7 +417,7 @@ export const AdjustmentDetailPage: React.FC = () => {
       {/* Cảnh báo hạn mức thẩm quyền (Nếu trị giá lệch >= 5.000.000đ) */}
       {isHighValue && isPending && (
         <div className="rounded-xl border border-status-error/30 bg-status-error/5 p-4 flex items-center gap-3 text-xs text-status-error">
-          <ExclamationCircleOutlined className="text-lg flex-shrink-0" />
+          <ExclamationCircleOutlined className="text-lg shrink-0" />
           <div>
             <strong>Cảnh báo hạn mức thẩm quyền:</strong> Giá trị chênh lệch tuyệt đối vượt 5.000.000 đ. Yêu cầu kiểm tra kỹ biên bản kiểm kê vật lý, hình ảnh chụp kiện gạch nứt vỡ trước khi duyệt xuất kho điều chỉnh.
           </div>

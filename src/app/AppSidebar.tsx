@@ -155,7 +155,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                 <Link
                   to={group.path}
                   className={clsx(
-                    'mx-2.5 my-0.5 flex h-[40px] items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium transition-all duration-150',
+                    'mx-2.5 my-0.5 flex h-10 items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium transition-all duration-150',
                     isDirectActive
                       ? 'bg-brand text-white shadow-xs font-semibold'
                       : 'text-text-main hover:bg-bg-neutral-pill hover:text-brand',
@@ -164,7 +164,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                   {group.icon ? (
                     <span
                       className={clsx(
-                        'flex-shrink-0 text-[15px]',
+                        'shrink-0 text-[15px]',
                         isDirectActive ? 'text-white' : 'text-text-secondary',
                       )}
                     >
@@ -190,10 +190,10 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                   <Button
                     variant="ghost"
                     onClick={() => toggleGroup(group.key)}
-                    className="!mx-2.5 !my-0.5 !flex !h-[40px] !w-[calc(100%-20px)] !items-center !justify-start !gap-2.5 !rounded-lg !px-3 !text-[13.5px] !font-medium !text-text-main hover:!bg-bg-neutral-pill hover:!text-brand !border-0 !shadow-none"
+                    className="mx-2.5! my-0.5! flex! h-10! w-[calc(100%-20px)]! items-center! justify-start! gap-2.5! rounded-lg! px-3! text-[13.5px]! font-medium! text-text-main! hover:bg-bg-neutral-pill! hover:text-brand! border-0! shadow-none!"
                   >
                     {group.icon ? (
-                      <span className="flex-shrink-0 text-[15px] text-text-secondary">
+                      <span className="shrink-0 text-[15px] text-text-secondary">
                         {group.icon}
                       </span>
                     ) : null}
@@ -214,7 +214,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                             key={item.key}
                             to={item.path}
                             className={clsx(
-                              'mx-3 my-0.5 flex h-[36px] items-center rounded-md pl-8 pr-3 text-[13px] transition-colors duration-150',
+                              'mx-3 my-0.5 flex h-9 items-center rounded-md pl-8 pr-3 text-[13px] transition-colors duration-150',
                               !isActive && 'text-text-secondary hover:bg-bg-neutral-pill hover:text-brand',
                             )}
                             style={isActive ? SUBITEM_ACTIVE_STYLE : SUBITEM_INACTIVE_STYLE}
@@ -268,7 +268,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       <div className="border-t border-border-divider p-3">
         <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="topLeft">
           <div className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-bg-neutral-pill">
-            <Avatar size={32} style={AVATAR_STYLE} className="flex-shrink-0">
+            <Avatar size={32} style={AVATAR_STYLE} className="shrink-0">
               {userInitials}
             </Avatar>
             <div className="min-w-0 flex-1">

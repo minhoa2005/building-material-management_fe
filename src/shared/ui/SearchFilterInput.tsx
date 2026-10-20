@@ -77,7 +77,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
                   size="sm"
                   onClick={onOpenFilter}
                   aria-label="Tìm kiếm nâng cao"
-                  className="relative !h-7 !w-7 !min-w-0 !p-0 flex items-center justify-center border-0 text-brand shadow-none hover:!bg-bg-brand-soft hover:!text-brand-dark cursor-pointer"
+                  className="relative h-7! w-7! min-w-0! p-0! flex items-center justify-center border-0 text-brand shadow-none hover:bg-bg-brand-soft! hover:text-brand-dark! cursor-pointer"
                 >
                   <SlidersOutlined className="text-[14px] text-brand" />
                   {hasActiveFilter ? (
@@ -88,7 +88,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
             </div>
           ) : null
         }
-        className="!h-[40px] rounded-lg border-input-border text-xs shadow-none transition-all hover:!border-input-border-hover focus:!border-input-border-focus"
+        className="h-10! rounded-lg border-input-border text-xs shadow-none transition-all hover:border-input-border-hover! focus:border-input-border-focus!"
       />
     </div>
   );

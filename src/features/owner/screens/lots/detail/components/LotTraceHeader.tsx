@@ -82,26 +82,26 @@ export const LotTraceHeader: React.FC<LotTraceHeaderProps> = ({
               icon={<ArrowLeftOutlined />}
               onClick={handleBack}
               size='small'
-              className='hover:!border-[#11025e] hover:!text-[#11025e]'
+              className='hover:border-[#11025e]! hover:text-[#11025e]!'
             >
               Quay lại
             </Button>
-            <Title level={3} className='!mb-0 text-gray-900'>
+            <Title level={3} className='mb-0! text-gray-900'>
               Truy Xuất Nguồn Gốc Lô Gạch
             </Title>
             <Tag
               color='purple'
-              className='!mr-0 font-mono text-sm font-bold text-[#11025e]'
+              className='mr-0! font-mono text-sm font-bold text-[#11025e]'
             >
               {lot.lotNumber}
             </Tag>
-            <Tag color='geekblue' className='!mr-0 font-medium'>
+            <Tag color='geekblue' className='mr-0! font-medium'>
               Tone: {lot.colorTone}
             </Tag>
-            <Tag color='cyan' className='!mr-0 font-medium'>
+            <Tag color='cyan' className='mr-0! font-medium'>
               Cỡ: {lot.calibre}
             </Tag>
-            <Tag color='blue' className='!mr-0 font-medium'>
+            <Tag color='blue' className='mr-0! font-medium'>
               Hạng {lot.grade || 'A1'}
             </Tag>
           </div>
@@ -125,7 +125,7 @@ export const LotTraceHeader: React.FC<LotTraceHeaderProps> = ({
             type='primary'
             icon={<FilePdfOutlined />}
             onClick={handleExportPdf}
-            className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Xuất PDF hồ sơ truy xuất
           </Button>

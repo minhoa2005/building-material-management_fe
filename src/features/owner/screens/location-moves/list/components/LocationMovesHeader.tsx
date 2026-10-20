@@ -29,7 +29,7 @@ export const LocationMovesHeader: React.FC<LocationMovesHeaderProps> = ({
               <DragOutlined className='text-xl' />
             </div>
             <div>
-              <Title level={2} className='!mb-0 text-gray-900'>
+              <Title level={2} className='mb-0! text-gray-900'>
                 Quản Lý Chuyển Vị Trí Trong Kho
               </Title>
               <Text type='secondary' className='text-sm text-gray-500'>
@@ -45,7 +45,7 @@ export const LocationMovesHeader: React.FC<LocationMovesHeaderProps> = ({
             type='primary'
             icon={<PlusOutlined />}
             onClick={onOpenCreateDrawer}
-            className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Tạo phiếu chuyển vị trí
           </Button>

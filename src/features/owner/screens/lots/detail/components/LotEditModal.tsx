@@ -261,7 +261,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 Mã lô hàng
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Input
               value={lot.lotNumber}
@@ -287,7 +287,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                   Tone màu *
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={tone}
@@ -305,7 +305,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                   Cỡ gạch (Calibre) *
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={calibre}
@@ -338,7 +338,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                     Lý do thay đổi Tone / Cỡ * (Bắt buộc)
                   </span>
                 }
-                className='!mb-1'
+                className='mb-1!'
               >
                 <Input.TextArea
                   rows={2}
@@ -360,7 +360,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                   Ngày sản xuất (≤ hôm nay)
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 type='date'
@@ -378,7 +378,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                   Nhà cung cấp
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Select
                 showSearch
@@ -402,7 +402,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 Trạng thái chất lượng lô
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Select
               value={qualityStatus}
@@ -465,7 +465,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                       Lý do phong toả * (Bắt buộc)
                     </span>
                   }
-                  className='!mb-1'
+                  className='mb-1!'
                 >
                   <Input.TextArea
                     rows={2}
@@ -487,7 +487,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 Ghi chú (≤ 500 ký tự)
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Input.TextArea
               rows={2}
@@ -510,7 +510,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
             htmlType='submit'
             loading={submitting}
             icon={<SaveOutlined />}
-            className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Lưu thay đổi (UC-17)
           </Button>

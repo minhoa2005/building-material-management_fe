@@ -49,7 +49,7 @@ export const ProductDetailSidebar: React.FC<ProductDetailSidebarProps> = React.m
             <div
               className={`absolute inset-0 rounded pointer-events-none ${
                 product.surface === 'Bóng'
-                  ? 'bg-gradient-to-tr from-transparent via-white/40 to-transparent'
+                  ? 'bg-linear-to-tr from-transparent via-white/40 to-transparent'
                   : product.surface === 'Nhám'
                     ? 'bg-[radial-gradient(#00000015_1px,transparent_1px)] [background-size:6px_6px]'
                     : 'opacity-20 bg-gray-400'

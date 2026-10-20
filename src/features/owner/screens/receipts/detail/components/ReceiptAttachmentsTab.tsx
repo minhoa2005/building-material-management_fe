@@ -114,7 +114,7 @@ export const ReceiptAttachmentsTab: React.FC<ReceiptAttachmentsTabProps> = ({
               });
               return false;
             }}
-            className='!border-dashed !border-slate-300 hover:!border-brand !bg-slate-50/50'
+            className='border-dashed! border-slate-300! hover:border-brand! bg-slate-50/50!'
           >
             <p className='ant-upload-drag-icon text-brand text-3xl mb-2'>
               <InboxOutlined />

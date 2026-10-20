@@ -646,7 +646,7 @@ export const SupplierReturnsPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-text-muted hover:text-status-error text-xs font-medium !px-2.5"
+                className="text-text-muted hover:text-status-error text-xs font-medium px-2.5!"
               >
                 Xoá tất cả bộ lọc
               </Button>

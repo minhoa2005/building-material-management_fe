@@ -68,7 +68,7 @@ export const InventoryFilterBar: FC<InventoryFilterBarProps> = ({
                   variant={isActive ? 'primary' : 'ghost'}
                   size="sm"
                   onClick={() => onSelectStatusTab(tab.key)}
-                  className={`flex items-center gap-1.5 !px-3 !py-1 text-xs font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3! py-1! text-xs font-medium transition-all ${
                     isActive
                       ? 'font-bold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -89,7 +89,7 @@ export const InventoryFilterBar: FC<InventoryFilterBarProps> = ({
                 variant={viewMode === 'by_product' ? 'outline' : 'ghost'}
                 icon={<AppstoreOutlined />}
                 onClick={() => onViewModeChange('by_product')}
-                className={`!px-2.5 !py-1 text-xs ${
+                className={`px-2.5! py-1! text-xs ${
                   viewMode === 'by_product'
                     ? '!border-brand-primary font-bold text-brand-primary'
                     : 'text-slate-600'
@@ -102,7 +102,7 @@ export const InventoryFilterBar: FC<InventoryFilterBarProps> = ({
                 variant={viewMode === 'by_location' ? 'outline' : 'ghost'}
                 icon={<EnvironmentOutlined />}
                 onClick={() => onViewModeChange('by_location')}
-                className={`!px-2.5 !py-1 text-xs ${
+                className={`px-2.5! py-1! text-xs ${
                   viewMode === 'by_location'
                     ? '!border-brand-primary font-bold text-brand-primary'
                     : 'text-slate-600'
@@ -115,7 +115,7 @@ export const InventoryFilterBar: FC<InventoryFilterBarProps> = ({
                 variant={viewMode === 'flat' ? 'outline' : 'ghost'}
                 icon={<TableOutlined />}
                 onClick={() => onViewModeChange('flat')}
-                className={`!px-2.5 !py-1 text-xs ${
+                className={`px-2.5! py-1! text-xs ${
                   viewMode === 'flat'
                     ? '!border-brand-primary font-bold text-brand-primary'
                     : 'text-slate-600'

@@ -128,7 +128,7 @@ export const PackagingTableCard: React.FC<PackagingTableCardProps> = React.memo(
             variant="ghost"
             size="sm"
             onClick={() => onRemoveRow(index)}
-            className="text-status-error hover:bg-status-error/10 !h-7 !w-7 !p-0"
+            className="text-status-error hover:bg-status-error/10 h-7! w-7! p-0!"
             leftIcon={<DeleteOutlined />}
             aria-label="Xoá cấp đóng gói"
           />

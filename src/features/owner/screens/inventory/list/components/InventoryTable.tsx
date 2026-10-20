@@ -85,10 +85,10 @@ export const InventoryTable: FC<InventoryTableProps> = ({
         <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono">
           <span>{record.productSku}</span>
           <span className="text-slate-300">•</span>
-          <Tag color="blue" className="!mr-0 text-[11px] font-normal">
+          <Tag color="blue" className="mr-0! text-[11px] font-normal">
             {record.nominalSize}
           </Tag>
-          <Tag color={record.grade === 'A1' ? 'cyan' : 'default'} className="!mr-0 text-[11px]">
+          <Tag color={record.grade === 'A1' ? 'cyan' : 'default'} className="mr-0! text-[11px]">
             {record.grade}
           </Tag>
         </div>
@@ -107,10 +107,10 @@ export const InventoryTable: FC<InventoryTableProps> = ({
           {record.lotNumber}
         </div>
         <div className="flex flex-wrap items-center gap-1 text-[11px]">
-          <Tag color="cyan" className="!mr-0">
+          <Tag color="cyan" className="mr-0!">
             Tone {record.colorTone}
           </Tag>
-          <Tag color="purple" className="!mr-0">
+          <Tag color="purple" className="mr-0!">
             Cal {record.calibre}
           </Tag>
         </div>
@@ -247,7 +247,7 @@ export const InventoryTable: FC<InventoryTableProps> = ({
             }}
             aria-label="Chi tiết"
             title="Chi tiết số dư (UC-48)"
-            className="!h-7 text-xs"
+            className="h-7! text-xs"
           >
             Chi tiết
           </Button>
@@ -262,7 +262,7 @@ export const InventoryTable: FC<InventoryTableProps> = ({
               }}
               aria-label="Chuyển trạng thái"
               title="Chuyển trạng thái tồn kho (UC-49)"
-              className="!h-7 text-xs"
+              className="h-7! text-xs"
             >
               Chuyển trạng thái
             </Button>
@@ -278,7 +278,7 @@ export const InventoryTable: FC<InventoryTableProps> = ({
               }}
               aria-label="Chuyển vị trí"
               title="Tạo phiếu chuyển vị trí (UC-57)"
-              className="!h-7 text-xs text-brand-primary"
+              className="h-7! text-xs text-brand-primary"
             >
               Chuyển vị trí
             </Button>
@@ -337,17 +337,17 @@ export const InventoryTable: FC<InventoryTableProps> = ({
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {record.isOddLot && (
-                      <Tag color="warning" icon={<AlertOutlined />} className="!mr-0">
+                      <Tag color="warning" icon={<AlertOutlined />} className="mr-0!">
                         Lô lẻ (&lt;10 hộp)
                       </Tag>
                     )}
                     {record.isBelowMinStock && (
-                      <Tag color="error" icon={<AlertOutlined />} className="!mr-0">
+                      <Tag color="error" icon={<AlertOutlined />} className="mr-0!">
                         Dưới định mức tối thiểu ({record.minStockBoxes} hộp)
                       </Tag>
                     )}
                     {record.isQuarantined && (
-                      <Tag color="gold" className="!mr-0 font-semibold">
+                      <Tag color="gold" className="mr-0! font-semibold">
                         Lô đang phong toả KCS
                       </Tag>
                     )}

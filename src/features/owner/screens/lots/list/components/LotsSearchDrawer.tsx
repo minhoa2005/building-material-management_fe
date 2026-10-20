@@ -72,7 +72,7 @@ export const LotsSearchDrawer: React.FC<LotsSearchDrawerProps> = React.memo(({
               { value: 'monitoring', label: 'Theo dõi (> 90 ngày / Nghi vấn)' },
               { value: 'quarantine', label: 'Phong toả (Chặn xuất bán hoàn toàn)' },
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 

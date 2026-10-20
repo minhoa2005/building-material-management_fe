@@ -327,7 +327,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                           {/* Xem chi tiết */}
                           <Button
                             variant="outline"
-                            className="!h-7 px-2 text-xs"
+                            className="h-7! px-2 text-xs"
                             icon={<EyeOutlined />}
                             onClick={() => navigate(`/accounts/${acc.id}`)}
                             title="Xem chi tiết"
@@ -338,7 +338,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                           {/* Sửa thông tin */}
                           <Button
                             variant="outline"
-                            className="!h-7 px-2 text-xs"
+                            className="h-7! px-2 text-xs"
                             icon={<EditOutlined />}
                             onClick={() => navigate(`/accounts/${acc.id}?edit=1`)}
                             title="Sửa thông tin"
@@ -350,7 +350,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                           {acc.status === 'active' ? (
                             <Button
                               variant="outline"
-                              className="!h-7 px-2 text-xs text-status-error hover:bg-red-50 border-red-200"
+                              className="h-7! px-2 text-xs text-status-error hover:bg-red-50 border-red-200"
                               icon={<LockOutlined />}
                               onClick={() => {
                                 if (
@@ -369,7 +369,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                           ) : (
                             <Button
                               variant="outline"
-                              className="!h-7 px-2 text-xs text-brand hover:bg-brand-light"
+                              className="h-7! px-2 text-xs text-brand hover:bg-brand-light"
                               icon={<UnlockOutlined />}
                               onClick={() => setUnlockTargetAccount(acc)}
                               title="Mở khoá tài khoản"
@@ -419,7 +419,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                 variant="ghost"
                 size="sm"
                 onClick={handleResetAllFilters}
-                className="text-status-error hover:bg-status-error/10 !h-7 !px-2 text-xs"
+                className="text-status-error hover:bg-status-error/10 h-7! px-2! text-xs"
               >
                 Xoá tất cả bộ lọc
               </Button>
@@ -487,7 +487,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
               variant="ghost"
               size="sm"
               onClick={handleClearAdvancedFilters}
-              className="text-xs text-text-muted hover:text-status-error !h-6 !px-1.5"
+              className="text-xs text-text-muted hover:text-status-error h-6! px-1.5!"
             >
               Đặt lại
             </Button>
@@ -511,7 +511,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                 setPageSize(Number(val));
                 setCurrentPage(1);
               }}
-              className="!h-7 !text-xs w-28"
+              className="h-7! text-xs! w-28"
               options={[
                 { value: 10, label: '10 dòng' },
                 { value: 20, label: '20 dòng' },
@@ -564,7 +564,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
             <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
-                className="!h-7 px-2 text-xs"
+                className="h-7! px-2 text-xs"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               >
@@ -584,7 +584,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
                       variant={pg === currentPage ? 'primary' : 'outline'}
                       size="sm"
                       onClick={() => setCurrentPage(pg)}
-                      className="!w-7 !h-7 !min-h-0 !p-0 !text-xs font-semibold"
+                      className="w-7! h-7! min-h-0! p-0! text-xs! font-semibold"
                     >
                       {pg}
                     </Button>
@@ -595,7 +595,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
 
               <Button
                 variant="outline"
-                className="!h-7 px-2 text-xs"
+                className="h-7! px-2 text-xs"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               >
@@ -625,7 +625,7 @@ return (<div className=""><div className="flex items-center gap-1.5 flex-wrap">
               placeholder="Nhập lý do khoá (Ví dụ: Chuyển địa bàn, kỷ luật...)"
               value={lockReasonInput}
               onChange={(e) => setLockReasonInput(e.target.value)}
-              className="!h-10"
+              className="h-10!"
             />
           </div>
 

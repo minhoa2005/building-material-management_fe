@@ -66,7 +66,7 @@ export const CustomerReturnsListHeader: React.FC<CustomerReturnsListHeaderProps>
           </div>
           <div>
             <div className='flex items-center gap-2'>
-              <Title level={4} className='!mb-0 !text-[#11025e]'>
+              <Title level={4} className='mb-0! text-[#11025e]!'>
                 Hàng Khách Trả
               </Title>
               <span className='text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-600'>
@@ -87,7 +87,7 @@ export const CustomerReturnsListHeader: React.FC<CustomerReturnsListHeaderProps>
           {(isSales || isOwner) && (
             <Button
               type='primary'
-              className='!bg-[#11025e] !border-[#11025e]'
+              className='bg-[#11025e]! border-[#11025e]!'
               icon={<PlusOutlined />}
               onClick={() => navigate('/returns/create')}
             >

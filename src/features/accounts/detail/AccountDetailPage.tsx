@@ -638,7 +638,7 @@ export const AccountDetailPage: React.FC = () => {
                 <Input
                   value={editFullName}
                   onChange={(e) => setEditFullName(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -657,7 +657,7 @@ export const AccountDetailPage: React.FC = () => {
                   type="email"
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -675,7 +675,7 @@ export const AccountDetailPage: React.FC = () => {
                 <Input
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -695,7 +695,7 @@ export const AccountDetailPage: React.FC = () => {
                   max={maxDobDate}
                   value={editDob}
                   onChange={(e) => setEditDob(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -713,7 +713,7 @@ export const AccountDetailPage: React.FC = () => {
                 <Input
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -731,7 +731,7 @@ export const AccountDetailPage: React.FC = () => {
                 <Select
                   value={editDepartment}
                   onChange={(v) => setEditDepartment(v)}
-                  className="w-full !h-10"
+                  className="w-full h-10!"
                   options={CERATILE_FACILITIES.map((f) => ({ value: f.value, label: f.label }))}
                 />
               ) : (
@@ -767,7 +767,7 @@ export const AccountDetailPage: React.FC = () => {
                               setEditWarehouses([...editWarehouses, f.value]);
                             }
                           }}
-                          className="!h-7 !px-2.5 !text-xs font-medium"
+                          className="h-7! px-2.5! text-xs! font-medium"
                         >
                           {f.value}
                         </Button>
@@ -805,7 +805,7 @@ export const AccountDetailPage: React.FC = () => {
                 <Input
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="!h-10"
+                  className="h-10!"
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -840,7 +840,7 @@ export const AccountDetailPage: React.FC = () => {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleRemoveRole(r)}
-                      className="!h-auto !min-h-0 !p-0 ml-1 !text-text-muted hover:!text-status-error text-sm font-bold"
+                      className="h-auto! min-h-0! p-0! ml-1 text-text-muted! hover:text-status-error! text-sm font-bold"
                       title="Gỡ vai trò"
                     >
                       ×
@@ -856,7 +856,7 @@ export const AccountDetailPage: React.FC = () => {
               <Select
                 value={selectedRoleToAdd}
                 onChange={(val) => setSelectedRoleToAdd(val as StaffRole)}
-                className="w-72 !h-9"
+                className="w-72 h-9!"
                 options={(Object.keys(ROLE_NAMES) as StaffRole[])
                   .filter((r) => !account.roles.includes(r))
                   .map((r) => ({ value: r, label: ROLE_NAMES[r] }))}
@@ -916,13 +916,13 @@ export const AccountDetailPage: React.FC = () => {
                 placeholder="Tìm hành động, người thực hiện..."
                 value={logSearchText}
                 onChange={(e) => setLogSearchText(e.target.value)}
-                className="w-56 !h-9"
+                className="w-56 h-9!"
               />
               <Input
                 type="date"
                 value={logDateFrom}
                 onChange={(e) => setLogDateFrom(e.target.value)}
-                className="!h-9 !w-36 text-xs"
+                className="h-9! w-36! text-xs"
                 title="Từ ngày"
               />
               <span className="text-xs text-text-muted">-</span>
@@ -930,7 +930,7 @@ export const AccountDetailPage: React.FC = () => {
                 type="date"
                 value={logDateTo}
                 onChange={(e) => setLogDateTo(e.target.value)}
-                className="!h-9 !w-36 text-xs"
+                className="h-9! w-36! text-xs"
                 title="Đến ngày"
               />
               {(logSearchText || logDateFrom || logDateTo) && (
@@ -981,7 +981,7 @@ export const AccountDetailPage: React.FC = () => {
               placeholder="Nhập lý do khoá (Ví dụ: Chuyển địa bàn công tác, Nghỉ việc...)"
               value={lockReasonInput}
               onChange={(e) => setLockReasonInput(e.target.value)}
-              className="!h-10"
+              className="h-10!"
             />
           </div>
 

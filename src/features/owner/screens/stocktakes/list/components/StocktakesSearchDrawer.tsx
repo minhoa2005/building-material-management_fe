@@ -49,7 +49,7 @@ export const StocktakesSearchDrawer: React.FC<StocktakesSearchDrawerProps> = Rea
               { value: 'all', label: 'Tất cả các kho' },
               ...warehouseOptions.map((w) => ({ value: w, label: w })),
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 
@@ -67,7 +67,7 @@ export const StocktakesSearchDrawer: React.FC<StocktakesSearchDrawerProps> = Rea
               { value: 'category', label: 'Theo chủng loại gạch' },
               { value: 'cycle', label: 'Kiểm kê xoay vòng' },
             ]}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 

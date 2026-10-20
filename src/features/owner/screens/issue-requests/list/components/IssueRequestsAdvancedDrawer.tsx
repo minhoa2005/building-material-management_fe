@@ -80,7 +80,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
               setDraftFilters((prev) => ({ ...prev, status: val as string }))
             }
             options={statusOptions}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
         </div>
 
@@ -96,7 +96,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
               setDraftFilters((prev) => ({ ...prev, warehouseId: val as string }))
             }
             options={warehouseOptions}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
           {isWarehouse && (
             <p className="mt-1 text-[11px] text-text-muted italic">
@@ -116,7 +116,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
               setDraftFilters((prev) => ({ ...prev, priority: val as string }))
             }
             options={priorityOptions}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
         </div>
 
@@ -134,7 +134,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
                 onChange={(e) =>
                   setDraftFilters((prev) => ({ ...prev, fromDate: e.target.value }))
                 }
-                className="w-full !h-8 text-xs"
+                className="w-full h-8! text-xs"
               />
             </div>
             <div>
@@ -145,7 +145,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
                 onChange={(e) =>
                   setDraftFilters((prev) => ({ ...prev, toDate: e.target.value }))
                 }
-                className="w-full !h-8 text-xs"
+                className="w-full h-8! text-xs"
               />
             </div>
           </div>
@@ -168,7 +168,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
                     fromDeliveryDate: e.target.value,
                   }))
                 }
-                className="w-full !h-8 text-xs"
+                className="w-full h-8! text-xs"
               />
             </div>
             <div>
@@ -182,7 +182,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
                     toDeliveryDate: e.target.value,
                   }))
                 }
-                className="w-full !h-8 text-xs"
+                className="w-full h-8! text-xs"
               />
             </div>
           </div>

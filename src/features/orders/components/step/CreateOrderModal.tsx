@@ -118,7 +118,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: Cty Xây Dựng Nam Thành"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="!h-9"
+                className="h-9!"
                 required
               />
             </div>
@@ -130,7 +130,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: 0912 888 999"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="!h-9"
+                className="h-9!"
                 required
               />
             </div>
@@ -142,7 +142,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: namthanh@gmail.com"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
-                className="!h-9"
+                className="h-9!"
               />
             </div>
           </div>
@@ -163,7 +163,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="Tên sản phẩm"
                 value={productName}
                 onChange={(e) => setProductName(e.target.value)}
-                className="!h-9"
+                className="h-9!"
                 required
               />
             </div>
@@ -176,7 +176,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="Khối lượng m²"
                 value={itemsCount}
                 onChange={(e) => setItemsCount(Number(e.target.value))}
-                className="!h-9"
+                className="h-9!"
                 required
               />
             </div>
@@ -188,7 +188,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: Lô B08 (Kho Tổng)"
                 value={batchAllocated}
                 onChange={(e) => setBatchAllocated(e.target.value)}
-                className="!h-9"
+                className="h-9!"
               />
             </div>
             <div>
@@ -199,7 +199,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: Đợt 1 / 2"
                 value={deliveryPhases}
                 onChange={(e) => setDeliveryPhases(e.target.value)}
-                className="!h-9"
+                className="h-9!"
               />
             </div>
           </div>
@@ -221,7 +221,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: 35000000"
                 value={totalAmount}
                 onChange={(e) => setTotalAmount(Number(e.target.value))}
-                className="!h-9 font-mono"
+                className="h-9! font-mono"
                 required
               />
             </div>
@@ -234,7 +234,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: 10000000"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(Number(e.target.value))}
-                className="!h-9 font-mono"
+                className="h-9! font-mono"
               />
             </div>
           </div>
@@ -255,7 +255,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="Tên lái xe"
                 value={driverName}
                 onChange={(e) => setDriverName(e.target.value)}
-                className="!h-9"
+                className="h-9!"
               />
             </div>
             <div>
@@ -266,7 +266,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 placeholder="VD: 29C-882.14"
                 value={truckPlate}
                 onChange={(e) => setTruckPlate(e.target.value)}
-                className="!h-9 font-mono"
+                className="h-9! font-mono"
               />
             </div>
           </div>

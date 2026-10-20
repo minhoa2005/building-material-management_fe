@@ -122,7 +122,7 @@ export const LocationMoveDetailPage: React.FC = () => {
             type='primary'
             icon={<ArrowLeftOutlined />}
             onClick={() => navigate('/location-moves')}
-            className='!bg-[#11025e] !border-[#11025e]'
+            className='bg-[#11025e]! border-[#11025e]!'
           >
             Quay lại danh sách chuyển vị trí
           </Button>

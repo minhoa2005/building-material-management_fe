@@ -148,7 +148,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                               returnBoxes: Math.max(0, parseInt(e.target.value, 10) || 0),
                             })
                           }
-                          className="!h-8 text-xs font-semibold"
+                          className="h-8! text-xs font-semibold"
                           aria-label={`Hộp nguyên ${item.productSku}`}
                         />
                       </div>
@@ -168,7 +168,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                               returnLoosePieces: Math.min(item.piecesPerBox - 1, val),
                             });
                           }}
-                          className="!h-8 text-xs"
+                          className="h-8! text-xs"
                           aria-label={`Viên lẻ ${item.productSku}`}
                         />
                       </div>
@@ -206,7 +206,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                         value: key,
                         label: CUSTOMER_RETURN_REASON_LABELS[key],
                       }))}
-                      className="w-full !h-8 text-xs"
+                      className="w-full h-8! text-xs"
                       aria-label={`Lý do trả ${item.productSku}`}
                     />
                   </td>
@@ -227,7 +227,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                         value: key,
                         label: CUSTOMER_RETURN_CONDITION_LABELS[key],
                       }))}
-                      className="w-full !h-8 text-xs"
+                      className="w-full h-8! text-xs"
                       aria-label={`Tình trạng hàng ${item.productSku}`}
                     />
                   </td>
@@ -257,7 +257,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                           label: PROPOSED_HANDLING_LABELS.scrap,
                         },
                       ]}
-                      className="w-full !h-8 text-xs"
+                      className="w-full h-8! text-xs"
                       aria-label={`Hướng xử lý đề xuất ${item.productSku}`}
                     />
 
@@ -295,7 +295,7 @@ export const CustomerReturnLinesTable: React.FC<CustomerReturnLinesTableProps> =
                         onUpdateLineItem(index, { lineNotes: e.target.value })
                       }
                       placeholder="Ghi chú chi tiết dòng..."
-                      className="w-full !h-8 text-xs"
+                      className="w-full h-8! text-xs"
                       aria-label={`Ghi chú ${item.productSku}`}
                     />
                   </td>

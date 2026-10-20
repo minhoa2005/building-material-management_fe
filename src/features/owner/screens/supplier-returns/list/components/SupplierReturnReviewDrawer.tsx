@@ -308,7 +308,7 @@ export const SupplierReturnReviewDrawer: React.FC<SupplierReturnReviewDrawerProp
                                   [item.id]: isNaN(val) ? 0 : val,
                                 }));
                               }}
-                              className="!h-8 text-right font-bold"
+                              className="h-8! text-right font-bold"
                             />
                           </div>
                         </div>

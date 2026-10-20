@@ -38,13 +38,13 @@ export const LotInfoOverviewCard: React.FC<LotInfoOverviewCardProps> = ({
                 Tồn kho hiện tại
               </Text>
               {lot.isOddLot && (
-                <Tag color='orange' className='!mr-0 font-semibold'>
+                <Tag color='orange' className='mr-0! font-semibold'>
                   Lô lẻ
                 </Tag>
               )}
             </div>
             <div className='flex items-baseline gap-2'>
-              <Title level={3} className='!mb-0 font-bold text-indigo-950'>
+              <Title level={3} className='mb-0! font-bold text-indigo-950'>
                 {lot.remainingBoxes.toLocaleString('vi-VN')}
               </Title>
               <span className='text-sm text-gray-500'>hộp</span>
@@ -76,7 +76,7 @@ export const LotInfoOverviewCard: React.FC<LotInfoOverviewCardProps> = ({
               Số lượng nhập ban đầu
             </Text>
             <div className='flex items-baseline gap-2'>
-              <Title level={3} className='!mb-0 font-bold text-gray-800'>
+              <Title level={3} className='mb-0! font-bold text-gray-800'>
                 {lot.initialImportBoxes.toLocaleString('vi-VN')}
               </Title>
               <span className='text-sm text-gray-500'>hộp</span>

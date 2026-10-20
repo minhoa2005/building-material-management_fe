@@ -42,7 +42,7 @@ export const ReceiptStickyActionBar: React.FC<ReceiptStickyActionBarProps> = ({
     receipt.status === 'inspecting' || receipt.status === 'discrepancy_pending';
 
   return (
-    <div className='sticky bottom-0 z-10 w-full pt-4 pb-2 bg-gradient-to-t from-white via-white to-transparent'>
+    <div className='sticky bottom-0 z-10 w-full pt-4 pb-2 bg-linear-to-t from-white via-white to-transparent'>
       <Card
         size='small'
         className='w-full shadow-lg border border-slate-300 bg-white/95 backdrop-blur-md rounded-xl'

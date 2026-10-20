@@ -36,7 +36,7 @@ export const LotHeader: React.FC<LotHeaderProps> = ({
           </div>
           <div>
             <div className='flex items-center gap-2'>
-              <Title level={2} className='!mb-0 !text-xl font-bold text-gray-900 sm:!text-2xl'>
+              <Title level={2} className='mb-0! text-xl! font-bold text-gray-900 sm:text-2xl!'>
                 Tạo Lô Hàng Mới (UC-16)
               </Title>
               <span className='rounded-md bg-[#eceafb] px-2 py-0.5 text-xs font-semibold text-[#11025e]'>
@@ -54,7 +54,7 @@ export const LotHeader: React.FC<LotHeaderProps> = ({
             icon={<ArrowLeftOutlined />}
             onClick={onCancel}
             disabled={submitting}
-            className='hover:!border-[#11025e]'
+            className='hover:border-[#11025e]!'
           >
             Quay lại danh sách
           </Button>
@@ -65,7 +65,7 @@ export const LotHeader: React.FC<LotHeaderProps> = ({
               onClick={onSubmit}
               loading={submitting}
               disabled={disabledSubmit}
-              className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#24128f]'
+              className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#24128f]!'
             >
               Lưu lô hàng
             </Button>

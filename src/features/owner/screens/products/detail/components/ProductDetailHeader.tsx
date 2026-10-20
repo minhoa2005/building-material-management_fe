@@ -54,7 +54,7 @@ export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.mem
             size="sm"
             onClick={onBack}
             leftIcon={<ArrowLeftOutlined />}
-            className="!px-2 font-medium"
+            className="px-2! font-medium"
           >
             Quay lại danh sách sản phẩm
           </Button>

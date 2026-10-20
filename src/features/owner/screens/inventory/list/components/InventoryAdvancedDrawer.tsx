@@ -80,7 +80,7 @@ export const InventoryAdvancedDrawer: React.FC<InventoryAdvancedDrawerProps> = R
             }
             options={warehouseOptions}
             disabled={isWarehouse}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
           {isWarehouse && (
             <p className="mt-1 text-xs text-text-muted italic">
@@ -198,7 +198,7 @@ export const InventoryAdvancedDrawer: React.FC<InventoryAdvancedDrawerProps> = R
               setDraftFilters((prev) => ({ ...prev, status: val as string }))
             }
             options={statusOptions}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 

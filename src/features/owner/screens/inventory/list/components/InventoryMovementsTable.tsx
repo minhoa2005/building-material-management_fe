@@ -72,7 +72,7 @@ export const InventoryMovementsTable: FC<InventoryMovementsTableProps> = ({
                   e.stopPropagation();
                   if (record.docLink) navigate(record.docLink);
                 }}
-                className="!h-6 !px-1.5 font-mono text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                className="h-6! px-1.5! font-mono text-xs font-semibold text-indigo-600 hover:text-indigo-800"
               >
                 {record.docCode}
               </Button>
@@ -98,13 +98,13 @@ export const InventoryMovementsTable: FC<InventoryMovementsTableProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-mono text-slate-500">{record.productSku}</span>
             <span className="text-slate-300">•</span>
-            <Tag color="geekblue" className="!mr-0 font-mono text-[11px]">
+            <Tag color="geekblue" className="mr-0! font-mono text-[11px]">
               {record.lotNumber}
             </Tag>
-            <Tag color="cyan" className="!mr-0 text-[11px]">
+            <Tag color="cyan" className="mr-0! text-[11px]">
               T.{record.colorTone}
             </Tag>
-            <Tag color="purple" className="!mr-0 text-[11px]">
+            <Tag color="purple" className="mr-0! text-[11px]">
               C.{record.calibre}
             </Tag>
           </div>

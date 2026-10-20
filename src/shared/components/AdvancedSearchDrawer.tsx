@@ -63,7 +63,7 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
                 icon={<RedoOutlined className="text-xs" />}
                 onClick={onReset}
                 aria-label={resetText}
-                className="rounded-md border-border-standard px-4 font-medium text-text-main hover:!border-border-standard hover:!text-text-main"
+                className="rounded-md border-border-standard px-4 font-medium text-text-main hover:border-border-standard! hover:text-text-main!"
               >
                 {resetText}
               </Button>
@@ -74,7 +74,7 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
               loading={loading}
               onClick={handleApply}
               aria-label={applyText}
-              className="!bg-brand hover:!bg-brand-hover !border-brand flex items-center gap-1.5 rounded-md px-5 font-medium shadow-sm text-white"
+              className="bg-brand! hover:bg-brand-hover! border-brand! flex items-center gap-1.5 rounded-md px-5 font-medium shadow-sm text-white"
             >
               {applyText}
             </Button>

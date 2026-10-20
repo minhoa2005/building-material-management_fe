@@ -47,10 +47,10 @@ export function ChoiceInput<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={clsx(
-              '!h-8 rounded-md !px-3 text-[13px] font-semibold border-0 shadow-none',
+              'h-8! rounded-md px-3! text-[13px] font-semibold border-0 shadow-none',
               active
-                ? '!bg-btn-primary-bg !text-btn-primary-text cursor-default'
-                : '!bg-transparent !text-text-secondary hover:!bg-btn-secondary-bg hover:!text-btn-secondary-text cursor-pointer',
+                ? 'bg-btn-primary-bg! text-btn-primary-text! cursor-default'
+                : 'bg-transparent! text-text-secondary! hover:bg-btn-secondary-bg! hover:text-btn-secondary-text! cursor-pointer',
             )}
           >
             {option.label}

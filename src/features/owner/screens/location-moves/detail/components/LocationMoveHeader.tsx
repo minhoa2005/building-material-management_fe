@@ -77,7 +77,7 @@ export const LocationMoveHeader: React.FC<LocationMoveHeaderProps> = ({
       <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-3'>
-            <Title level={2} className='!mb-0 text-gray-900'>
+            <Title level={2} className='mb-0! text-gray-900'>
               Phiếu Chuyển Vị Trí: {move.code}
             </Title>
             {renderStatusTag()}
@@ -98,7 +98,7 @@ export const LocationMoveHeader: React.FC<LocationMoveHeaderProps> = ({
           <Button
             icon={<ArrowLeftOutlined />}
             onClick={() => navigate('/location-moves')}
-            className='!border-gray-300 !text-gray-700 hover:!border-[#11025e] hover:!text-[#11025e]'
+            className='border-gray-300! text-gray-700! hover:border-[#11025e]! hover:text-[#11025e]!'
           >
             Quay lại danh sách
           </Button>
@@ -106,7 +106,7 @@ export const LocationMoveHeader: React.FC<LocationMoveHeaderProps> = ({
           <Button
             icon={<PrinterOutlined />}
             onClick={onPrint}
-            className='!border-gray-300 !text-gray-700 hover:!border-[#11025e] hover:!text-[#11025e]'
+            className='border-gray-300! text-gray-700! hover:border-[#11025e]! hover:text-[#11025e]!'
           >
             In phiếu
           </Button>
@@ -125,7 +125,7 @@ export const LocationMoveHeader: React.FC<LocationMoveHeaderProps> = ({
                 type='primary'
                 icon={<CheckCircleOutlined />}
                 onClick={onOpenConfirmComplete}
-                className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+                className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
               >
                 Xác nhận hoàn tất
               </Button>

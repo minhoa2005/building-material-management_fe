@@ -94,7 +94,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
                       variant="outline"
                       size="sm"
                       onClick={() => onOpenReject(selectedOrder)}
-                      className="text-status-error hover:!text-status-error border-status-error/40 text-xs"
+                      className="text-status-error hover:text-status-error! border-status-error/40 text-xs"
                     >
                       Từ chối
                     </Button>
@@ -286,7 +286,7 @@ export const ReplenishmentReviewDrawer: React.FC<ReplenishmentReviewDrawerProps>
                                   const val = parseInt(e.target.value, 10) || 0;
                                   onQtyChange(item.id, val);
                                 }}
-                                className="!text-right !font-mono !font-bold"
+                                className="text-right! font-mono! font-bold!"
                               />
                             </div>
                           ) : (

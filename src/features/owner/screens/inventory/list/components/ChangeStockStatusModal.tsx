@@ -201,7 +201,7 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
               }
             }}
             options={targetStatusOptions}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 
@@ -245,7 +245,7 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
             value={reason}
             onChange={(val) => setReason(val as ChangeStockStatusInput['reason'])}
             options={REASONS}
-            className="w-full !h-10"
+            className="w-full h-10!"
           />
         </div>
 

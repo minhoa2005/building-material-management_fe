@@ -88,7 +88,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                 { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
                 { value: 'Gạch trang trí', label: 'Gạch trang trí' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -106,7 +106,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                   label: `${dim} mm`,
                 })),
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -125,7 +125,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                 { value: 'Bán bóng', label: 'Bán bóng (Lappato)' },
                 { value: 'Vi tinh', label: 'Vi tinh kim cương' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -142,7 +142,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                 { value: 'Porcelain', label: 'Porcelain (Bán sứ chịu lực)' },
                 { value: 'Granite', label: 'Granite (Đồng chất cao cấp)' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -159,7 +159,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                 { value: 'A2', label: 'Loại 2 (A2)' },
                 { value: 'A3', label: 'Loại 3 (A3)' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -178,7 +178,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                     label: sup,
                   })),
                 ]}
-                className="w-full !h-10"
+                className="w-full h-10!"
               />
             </div>
           )}
@@ -196,7 +196,7 @@ export const ProductSearchDrawer: React.FC<ProductSearchDrawerProps> = React.mem
                   { value: 'active', label: 'Đang bán' },
                   { value: 'inactive', label: 'Tạm dừng' },
                 ]}
-                className="w-full !h-10"
+                className="w-full h-10!"
               />
             </div>
           )}

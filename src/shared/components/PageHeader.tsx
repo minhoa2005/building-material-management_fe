@@ -61,9 +61,9 @@ export const PageHeader: FC<PageHeaderProps> = ({
       <div className="flex flex-col gap-0.5">
         <Title
           level={2}
-          className="!mb-0 flex items-center gap-2.5 !text-[25px] !font-bold tracking-tight text-text-main"
+          className="mb-0! flex items-center gap-2.5 text-[25px]! font-bold! tracking-tight text-text-main"
         >
-          {icon ? <span className="flex-shrink-0 text-brand">{icon}</span> : null}
+          {icon ? <span className="shrink-0 text-brand">{icon}</span> : null}
           <span>{title}</span>
         </Title>
         {subtitle ? <Text className="text-[13px] text-text-muted">{subtitle}</Text> : null}

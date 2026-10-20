@@ -70,7 +70,7 @@ export const IssueRequestCreatePage: React.FC = () => {
               size="sm"
               onClick={handleBack}
               leftIcon={<ArrowLeftOutlined />}
-              className="!px-2 text-xs text-text-muted hover:text-brand"
+              className="px-2! text-xs text-text-muted hover:text-brand"
             >
               Danh sách yêu cầu
             </Button>

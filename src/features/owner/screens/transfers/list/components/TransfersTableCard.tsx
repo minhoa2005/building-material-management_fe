@@ -142,7 +142,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
           <Button
             variant="link"
             size="sm"
-            className="!h-auto !p-0 font-mono font-bold text-brand hover:underline"
+            className="h-auto! p-0! font-mono font-bold text-brand hover:underline"
             onClick={() => navigate(`/transfers/${r.id}`)}
           >
             {r.code}
@@ -242,7 +242,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
                 size="sm"
                 leftIcon={<CameraOutlined />}
                 onClick={() => handleViewEvidence(r)}
-                className="!h-6 !px-1.5 text-[11px] text-brand hover:bg-brand-light !border-0 font-medium"
+                className="h-6! px-1.5! text-[11px] text-brand hover:bg-brand-light border-0! font-medium"
               >
                 Xem {r.evidencePhotos?.length || 2} ảnh hiện trường vỡ gạch
               </Button>
@@ -357,7 +357,7 @@ export const TransfersTableCard: React.FC<TransfersTableCardProps> = React.memo(
               variant="ghost"
               size="sm"
               onClick={clearAllFilters}
-              className="text-text-muted hover:text-status-error text-xs font-medium !px-2.5"
+              className="text-text-muted hover:text-status-error text-xs font-medium px-2.5!"
             >
               Xoá tất cả bộ lọc
             </Button>

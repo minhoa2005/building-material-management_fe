@@ -167,7 +167,7 @@ export const TransferDiscrepancyCard: React.FC<TransferDiscrepancyCardProps> = R
                 key={photo.id}
                 variant="ghost"
                 onClick={() => onViewEvidencePhoto(idx)}
-                className="!h-auto !p-2.5 !block group rounded-lg border border-border-divider bg-white hover:!border-brand hover:shadow-xs transition-all text-left whitespace-normal w-full"
+                className="h-auto! p-2.5! block! group rounded-lg border border-border-divider bg-white hover:border-brand! hover:shadow-xs transition-all text-left whitespace-normal w-full"
               >
                 <div className="h-20 rounded bg-bg-neutral flex flex-col items-center justify-center p-2 text-center group-hover:bg-brand-light/30 transition-colors">
                   <PictureOutlined className="text-2xl text-brand mb-1" />

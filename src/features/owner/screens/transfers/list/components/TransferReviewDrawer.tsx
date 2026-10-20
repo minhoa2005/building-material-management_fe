@@ -324,7 +324,7 @@ export const TransferReviewDrawer: React.FC<TransferReviewDrawerProps> = React.m
                     key={photo.id}
                     variant="ghost"
                     onClick={() => onViewEvidencePhoto(idx)}
-                    className="!h-auto !p-3 !block group rounded-xl border border-border-divider bg-white hover:!border-brand hover:shadow-md transition-all text-left whitespace-normal w-full"
+                    className="h-auto! p-3! block! group rounded-xl border border-border-divider bg-white hover:border-brand! hover:shadow-md transition-all text-left whitespace-normal w-full"
                   >
                     <div>
                       <div className="h-28 rounded-lg bg-bg-neutral flex flex-col items-center justify-center p-2 text-center group-hover:bg-brand-light/30 transition-colors">

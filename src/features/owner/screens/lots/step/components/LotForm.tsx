@@ -89,7 +89,7 @@ export const LotForm: React.FC<LotFormProps> = ({
 
         {isModal ? (
           /* MODAL COMPACT LAYOUT */
-          <Card className='!border-0 !p-0 !shadow-none space-y-4'>
+          <Card className='border-0! p-0! shadow-none! space-y-4'>
             <LotBasicInfoCard
               allProducts={allProducts}
               productId={productId}
@@ -150,7 +150,7 @@ export const LotForm: React.FC<LotFormProps> = ({
                   loading={submitting}
                   icon={<SaveOutlined />}
                   disabled={isDuplicateLotNumber}
-                  className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#24128f]'
+                  className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#24128f]!'
                 >
                   Lưu lô hàng
                 </Button>
@@ -225,7 +225,7 @@ export const LotForm: React.FC<LotFormProps> = ({
                       loading={submitting}
                       icon={<SaveOutlined />}
                       disabled={isDuplicateLotNumber}
-                      className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#24128f]'
+                      className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#24128f]!'
                     >
                       Lưu lô hàng
                     </Button>

@@ -171,7 +171,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
                 Kho xuất hàng <span className="text-status-error">*</span>
               </label>
               {suggestedWarehouse && suggestedWarehouse.totalCount > 0 && (
-                <Tag color="warning" className="text-[10px] !m-0 !px-1.5 py-0">
+                <Tag color="warning" className="text-[10px] m-0! px-1.5! py-0">
                   Gợi ý tối ưu tone
                 </Tag>
               )}

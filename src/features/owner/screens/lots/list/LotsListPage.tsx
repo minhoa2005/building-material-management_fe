@@ -596,7 +596,7 @@ export const LotsListPage: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-text-muted hover:text-status-danger text-xs font-medium !px-2"
+                    className="text-text-muted hover:text-status-danger text-xs font-medium px-2!"
                   >
                     Xoá tất cả bộ lọc
                   </Button>

@@ -389,7 +389,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                                       danger
                                       icon={<DeleteOutlined />}
                                       onClick={() => onRemoveAllocationRow(line.id, lotIndex)}
-                                      className="!h-7 !w-7 !p-0"
+                                      className="h-7! w-7! p-0!"
                                     />
                                   )}
                                 </td>

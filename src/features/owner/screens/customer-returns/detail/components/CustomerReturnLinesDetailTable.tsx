@@ -133,7 +133,7 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
                           Math.max(0, parseInt(e.target.value, 10) || 0),
                         )
                       }
-                      className='!h-8 text-xs font-semibold'
+                      className='h-8! text-xs font-semibold'
                       aria-label={`Thực nhận hộp ${record.productSku}`}
                     />
                   </div>
@@ -152,7 +152,7 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
                           Math.max(0, parseInt(e.target.value, 10) || 0),
                         )
                       }
-                      className='!h-8 text-xs font-semibold'
+                      className='h-8! text-xs font-semibold'
                       aria-label={`Thực nhận viên lẻ ${record.productSku}`}
                     />
                   </div>

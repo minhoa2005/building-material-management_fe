@@ -34,7 +34,7 @@ export const LotTraceabilityModal: React.FC<LotTraceabilityModalProps> = React.m
                 onClose();
                 navigate(`/lots/${traceLot.id}/trace`);
               }}
-              className='!border-[#11025e] !bg-[#11025e] text-white hover:!bg-[#1c0880]'
+              className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
             >
               Xem trang truy xuất toàn trình (M-N23)
             </Button>

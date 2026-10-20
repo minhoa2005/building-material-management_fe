@@ -158,7 +158,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
               variant="link"
               size="sm"
               onClick={() => onOpenDrawer(r)}
-              className="!p-0 !h-auto font-mono font-bold text-brand hover:underline text-sm"
+              className="p-0! h-auto! font-mono font-bold text-brand hover:underline text-sm"
             >
               {r.code}
             </Button>
@@ -169,7 +169,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 variant="link"
                 size="sm"
                 onClick={() => navigate('/stocktakes')}
-                className="!p-0 !h-auto font-mono text-xs text-brand font-semibold hover:underline"
+                className="p-0! h-auto! font-mono text-xs text-brand font-semibold hover:underline"
               >
                 {r.sourceDoc}
               </Button>
@@ -178,7 +178,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 variant="link"
                 size="sm"
                 onClick={() => navigate('/transfers')}
-                className="!p-0 !h-auto font-mono text-xs text-brand font-semibold hover:underline"
+                className="p-0! h-auto! font-mono text-xs text-brand font-semibold hover:underline"
               >
                 {r.sourceDoc}
               </Button>
@@ -234,7 +234,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
               variant="link"
               size="sm"
               onClick={() => onOpenPhotos(r.evidencePhotos || [], r.code)}
-              className="!p-0 !h-auto text-[11px] text-brand flex items-center gap-1 font-semibold hover:underline"
+              className="p-0! h-auto! text-[11px] text-brand flex items-center gap-1 font-semibold hover:underline"
             >
               <CameraOutlined className="text-xs" />
               {r.evidencePhotos.length} ảnh hiện trường
@@ -397,7 +397,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => onOpenPrint(r)}
-            className="text-xs text-text-muted hover:text-brand !px-1.5"
+            className="text-xs text-text-muted hover:text-brand px-1.5!"
             title="Xem và in biên bản điều chỉnh"
           >
             <PrinterOutlined className="text-sm" />
@@ -406,7 +406,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/adjustments/${r.id}`)}
-            className="text-xs text-text-muted hover:text-brand !px-1.5"
+            className="text-xs text-text-muted hover:text-brand px-1.5!"
             title="Mở toàn trang chi tiết"
             rightIcon={<ArrowRightOutlined className="text-[10px]" />}
           >
@@ -528,7 +528,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
               variant="ghost"
               size="sm"
               onClick={clearAllFilters}
-              className="text-text-muted hover:text-status-error text-xs font-medium !px-2"
+              className="text-text-muted hover:text-status-error text-xs font-medium px-2!"
               leftIcon={<CloseCircleOutlined />}
             >
               Xoá tất cả bộ lọc
@@ -852,7 +852,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 { value: 'all', label: 'Tất cả kho hàng' },
                 ...warehouseOptions.map((w) => ({ value: w, label: w })),
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -870,7 +870,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 { value: 'defect_note', label: 'Biên bản phát hiện hàng hỏng bãi' },
                 { value: 'manual', label: 'Điều chỉnh kiểm đếm thủ công' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -889,7 +889,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 { value: 'count_error', label: 'Sai sót kiểm đếm nhập xuất' },
                 { value: 'normal_tolerance', label: 'Hao hụt tự nhiên định mức' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 
@@ -906,7 +906,7 @@ export const AdjustmentListView: React.FC<AdjustmentListViewProps> = ({
                 { value: 'medium', label: 'Trung bình (500.000 đ - 2.000.000 đ)' },
                 { value: 'low', label: 'Mức nhẹ (< 500.000 đ)' },
               ]}
-              className="w-full !h-10"
+              className="w-full h-10!"
             />
           </div>
 

@@ -50,7 +50,7 @@ export const DefectiveSourceAndSupplierCard: React.FC<DefectiveSourceAndSupplier
                   variant="ghost"
                   size="sm"
                   onClick={() => navigate(item.sourceDocLink!)}
-                  className="!px-1 text-xs text-brand hover:underline"
+                  className="px-1! text-xs text-brand hover:underline"
                   title="Mở chứng từ nguồn"
                 >
                   <LinkOutlined className="text-xs" />

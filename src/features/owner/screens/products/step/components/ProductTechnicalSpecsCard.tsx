@@ -71,7 +71,7 @@ export const ProductTechnicalSpecsCard: React.FC<ProductTechnicalSpecsCardProps>
             variant="outline"
             size="sm"
             onClick={() => onSelectDimensionPreset(300, 300, 8)}
-            className="!h-6 !min-h-0 !px-2 text-[11px] font-semibold"
+            className="h-6! min-h-0! px-2! text-[11px] font-semibold"
           >
             300×300
           </Button>
@@ -79,7 +79,7 @@ export const ProductTechnicalSpecsCard: React.FC<ProductTechnicalSpecsCardProps>
             variant="outline"
             size="sm"
             onClick={() => onSelectDimensionPreset(300, 600, 9)}
-            className="!h-6 !min-h-0 !px-2 text-[11px] font-semibold"
+            className="h-6! min-h-0! px-2! text-[11px] font-semibold"
           >
             300×600
           </Button>
@@ -87,7 +87,7 @@ export const ProductTechnicalSpecsCard: React.FC<ProductTechnicalSpecsCardProps>
             variant="outline"
             size="sm"
             onClick={() => onSelectDimensionPreset(600, 600, 9.5)}
-            className="!h-6 !min-h-0 !px-2 text-[11px] font-semibold"
+            className="h-6! min-h-0! px-2! text-[11px] font-semibold"
           >
             600×600
           </Button>
@@ -95,7 +95,7 @@ export const ProductTechnicalSpecsCard: React.FC<ProductTechnicalSpecsCardProps>
             variant="outline"
             size="sm"
             onClick={() => onSelectDimensionPreset(800, 800, 10.5)}
-            className="!h-6 !min-h-0 !px-2 text-[11px] font-semibold"
+            className="h-6! min-h-0! px-2! text-[11px] font-semibold"
           >
             800×800
           </Button>
@@ -103,7 +103,7 @@ export const ProductTechnicalSpecsCard: React.FC<ProductTechnicalSpecsCardProps>
             variant="outline"
             size="sm"
             onClick={() => onSelectDimensionPreset(600, 1200, 11)}
-            className="!h-6 !min-h-0 !px-2 text-[11px] font-semibold"
+            className="h-6! min-h-0! px-2! text-[11px] font-semibold"
           >
             600×1200
           </Button>

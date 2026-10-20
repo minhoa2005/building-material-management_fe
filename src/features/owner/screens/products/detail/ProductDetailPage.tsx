@@ -324,7 +324,7 @@ export const ProductDetailPage: React.FC = () => {
                     variant="link"
                     size="sm"
                     onClick={() => navigate('/inventory')}
-                    className="!p-0 text-brand font-semibold text-xs"
+                    className="p-0! text-brand font-semibold text-xs"
                   >
                     Mở màn hình Tồn kho &rarr;
                   </Button>
@@ -350,7 +350,7 @@ export const ProductDetailPage: React.FC = () => {
                     variant="link"
                     size="sm"
                     onClick={() => navigate('/inventory/movements')}
-                    className="!p-0 text-brand font-semibold text-xs"
+                    className="p-0! text-brand font-semibold text-xs"
                   >
                     Xem lịch sử biến động &rarr;
                   </Button>

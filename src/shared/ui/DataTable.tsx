@@ -264,7 +264,7 @@ export function DataTable<T extends object>({
               size="small"
               icon={<DownloadOutlined />}
               onClick={onExport}
-              className="flex items-center gap-1 rounded border-border-divider px-2.5 text-xs text-text-secondary hover:!border-brand hover:!text-brand"
+              className="flex items-center gap-1 rounded border-border-divider px-2.5 text-xs text-text-secondary hover:border-brand! hover:text-brand!"
             >
               {exportText}
             </Button>

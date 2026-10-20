@@ -234,7 +234,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/issue-requests/${r.id}`)}
-            className="!h-auto !p-0 font-mono text-xs font-bold text-brand hover:underline cursor-pointer"
+            className="h-auto! p-0! font-mono text-xs font-bold text-brand hover:underline cursor-pointer"
           >
             {r.code}
           </Button>
@@ -332,7 +332,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
               variant="ghost"
               size="sm"
               onClick={() => navigate(`/issue-requests/${r.id}`)}
-              className="!h-6 !px-2 text-xs text-brand hover:!bg-bg-brand-soft"
+              className="h-6! px-2! text-xs text-brand hover:bg-bg-brand-soft!"
             >
               <EyeOutlined className="text-xs" />
               Xem
@@ -344,7 +344,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate(`/issue-requests/${r.id}`)}
-                className="!h-6 !px-2 text-xs text-text-main hover:!bg-slate-100"
+                className="h-6! px-2! text-xs text-text-main hover:bg-slate-100!"
               >
                 <EditOutlined className="text-xs" />
                 Sửa
@@ -358,7 +358,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                 size="sm"
                 aria-label={`Huỷ yêu cầu ${r.code}`}
                 onClick={() => onOpenCancelDialog(r)}
-                className="!h-6 !px-2 text-xs text-status-danger hover:!bg-red-50"
+                className="h-6! px-2! text-xs text-status-danger hover:bg-red-50!"
               >
                 <StopOutlined className="text-xs" />
                 Huỷ
@@ -383,7 +383,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/issue-requests/${r.id}`)}
-            className="!h-auto !p-0 font-mono text-xs font-bold text-brand hover:underline cursor-pointer"
+            className="h-auto! p-0! font-mono text-xs font-bold text-brand hover:underline cursor-pointer"
           >
             {r.code}
           </Button>
@@ -498,7 +498,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
               variant="primary"
               size="sm"
               onClick={() => onClaimPicking(r.id)}
-              className="!h-7 !px-2.5 text-xs font-semibold"
+              className="h-7! px-2.5! text-xs font-semibold"
             >
               Nhận soạn hàng
             </Button>
@@ -510,7 +510,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
               variant="primary"
               size="sm"
               onClick={() => navigate(`/issue-requests/${r.id}/picking`)}
-              className="!h-7 !px-2.5 text-xs font-semibold !bg-blue-700 !border-blue-700"
+              className="h-7! px-2.5! text-xs font-semibold bg-blue-700! border-blue-700!"
             >
               Soạn hàng
             </Button>
@@ -521,7 +521,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/issue-requests/${r.id}`)}
-            className="!h-7 !px-2 text-xs text-brand hover:!bg-bg-brand-soft"
+            className="h-7! px-2! text-xs text-brand hover:bg-bg-brand-soft!"
           >
             Chi tiết
           </Button>

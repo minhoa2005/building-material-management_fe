@@ -48,7 +48,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                   Phiếu nhập nguồn
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Input
                 value={importDocNumber}
@@ -70,7 +70,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                   Kho lưu trữ mặc định
                 </span>
               }
-              className='!mb-1'
+              className='mb-1!'
             >
               <Select
                 value={warehouseName}
@@ -96,7 +96,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                 Số lượng nhập ban đầu (hộp)
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Input
               type='number'
@@ -123,7 +123,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                 Ghi chú (Tối đa 500 ký tự)
               </span>
             }
-            className='!mb-1'
+            className='mb-1!'
           >
             <Input.TextArea
               rows={3}

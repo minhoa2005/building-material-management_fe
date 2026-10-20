@@ -100,7 +100,7 @@ export const InventoryMovementsAdvancedDrawer: FC<InventoryMovementsAdvancedDraw
               size="sm"
               variant="ghost"
               onClick={handleLast30Days}
-              className="!h-5 !px-1 text-[11px] text-brand-primary hover:underline"
+              className="h-5! px-1! text-[11px] text-brand-primary hover:underline"
             >
               30 ngày gần nhất
             </Button>

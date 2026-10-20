@@ -133,7 +133,7 @@ export const ReceiptItemRowExpansion: React.FC<ReceiptItemRowExpansionProps> = (
                   size='small'
                   icon={<PlusOutlined />}
                   onClick={onRequestCreateLot}
-                  className='!p-0 !h-auto text-[11px]'
+                  className='p-0! h-auto! text-[11px]'
                 >
                   + Tạo lô
                 </Button>

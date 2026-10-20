@@ -138,7 +138,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
               value: c.id,
               label: `${c.name} (${c.phone})`,
             }))}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
           {errors.customerId && (
             <p className="mt-1 text-xs text-status-danger">{errors.customerId}</p>
@@ -159,7 +159,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
               value: r.id,
               label: `${r.code} • ${r.customerName} (${r.status === 'delivered' ? 'Đã giao' : 'Đã xuất'})`,
             }))}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
           {errors.requestId && (
             <p className="mt-1 text-xs text-status-danger">{errors.requestId}</p>
@@ -182,7 +182,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
             aria-label="Ngày khách trả hàng"
             value={returnDate}
             onChange={(e) => setReturnDate(e.target.value)}
-            className={`w-full !h-9 text-xs ${
+            className={`w-full h-9! text-xs ${
               isReturnDateOverdue || isReturnDateBeforeSource ? '!border-amber-500' : ''
             }`}
           />
@@ -220,7 +220,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
               value: w.id,
               label: w.name,
             }))}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
           {errors.warehouseId && (
             <p className="mt-1 text-xs text-status-danger">{errors.warehouseId}</p>
@@ -242,7 +242,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
                 label: CUSTOMER_RETURN_REASON_LABELS[key],
               }),
             )}
-            className="w-full !h-9 text-xs"
+            className="w-full h-9! text-xs"
           />
           {requiresPhoto && (
             <p className="mt-1 text-[11px] text-amber-700 font-semibold flex items-center gap-1">

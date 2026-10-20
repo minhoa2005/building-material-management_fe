@@ -162,7 +162,7 @@ export const RolePermissionsPage: React.FC = () => {
             variant="link"
             size="sm"
             onClick={() => handleToggleAllColumn(action)}
-            className="!h-auto !min-h-0 !p-0 text-[10px] text-brand hover:underline"
+            className="h-auto! min-h-0! p-0! text-[10px] text-brand hover:underline"
           >
             Chọn tất cả
           </Button>
