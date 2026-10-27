@@ -23,7 +23,7 @@ Baseline nghiệp vụ **3.3.0 (quyết định 27/10/2026)**; quy trình và th
 | [Report 3](../be/git_doc/docs/01_bao_cao/WMSD_Report3_Fix.docx.txt) | I.4.4 ma trận quyền; II đặc tả từng UC; III SC; IV NFR; V BR/MSG |
 | [Thiết kế chi tiết](../be/git_doc/docs/03_thiet_ke/WMSD_Thiet_ke_he_thong_chi_tiet.md) | mục 5–8 model/trạng thái/transaction/API; mục 11 R-01–26; mục 14 nghiệm thu; phụ lục 111 UC |
 | [Thiết kế dữ liệu VI](../be/git_doc/docs/03_thiet_ke/de_xuat_database_design_VI.md) | mục 2 MongoDB; mục 3.4/3.6 A1/B1/C2; mục 4 ràng buộc; mục 6 T01–T56 |
-| [DDL tham chiếu](../be/git_doc/docs/03_thiet_ke/WMSD_SQL_schema.sql) | 85 bảng/2 view để đối chiếu; không chạy như migration MongoDB |
+| [DDL tham chiếu](../be/git_doc/docs/03_thiet_ke/WMSD_SQL_schema.sql) | 84 bảng/2 view để đối chiếu; không chạy như migration MongoDB |
 | [Report 1](../be/git_doc/docs/01_bao_cao/WMSD_Report1_Fix.docx.txt) | bối cảnh, phạm vi, FE và giới hạn |
 | [Report 2](../be/git_doc/docs/01_bao_cao/WMSD_Report2.docx.txt) | Software Configuration Management: nhánh theo việc, peer review, UC/task, kiểm tra trước merge |
 | [Hậu kiểm 25/10](../be/git_doc/docs/07_ra_soat/Ket_qua_dong_bo_tai_lieu_2026-10-25.md) | quyết định đã đồng bộ; mục 6 là trạng thái Mermaid mới hơn mục 1–5 |
@@ -56,6 +56,8 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 
 ## 2. Ngôn ngữ nghiệp vụ và quyền
 
+Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong OWNER/SALES/WAREHOUSE/ACCOUNTANT/ADMIN, kể cả tài khoản inactive; một role có thể được gán cho nhiều user. Quyền chỉ lấy từ role hiện tại, không cộng gộp quyền hoặc cho người dùng chọn role hoạt động trong phiên. Phạm vi kho vẫn là nhiều kho được phân công. Đổi role chỉ áp dụng cho yêu cầu tiếp theo, không thay danh tính và quyết định lịch sử.
+
 | Khái niệm | Quy tắc khi code |
 |---|---|
 | Warehouse / location | Kho vật lý khác receiving/storage/staging/quarantine/custody location trong cùng kho. |
@@ -80,7 +82,7 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 
 Kiểm quyền = active user + role + operation/sub-operation + warehouse/record/evidence scope + state/version + danh tính thực. Quyền View không suy ra mutate; URL trực tiếp/export/download áp cùng scope. Owner/Accountant hỗ trợ kiểm thực tế không kế thừa quyền GR. Mỗi thao tác lưu actual userId từ session.
 
-Người duyệt Owner khác người đề xuất dù một người có nhiều role; người nhận điều chuyển khác dispatcher. Ngoại lệ duy nhất đã chọn C2: Sales được STANDARD_ACCEPTANCE cho chính CR thường mình lập, sau Warehouse inspection. Không dùng quy tắc cấm tự duyệt để vô hiệu C2, cũng không mở C2 sang Owner EXCEPTION_APPROVAL.
+Mỗi user có đúng một role; người duyệt Owner khác người đề xuất kể cả sau khi đổi role; người nhận điều chuyển khác dispatcher. Ngoại lệ duy nhất đã chọn C2: Sales được STANDARD_ACCEPTANCE cho chính CR thường mình lập, sau Warehouse inspection. Không dùng quy tắc cấm tự duyệt để vô hiệu C2, cũng không mở C2 sang Owner EXCEPTION_APPROVAL.
 
 Master data: UC-13 Owner; UC-16 Owner create/update, Warehouse create only; UC-19 Accountant create/update, Owner activate/deactivate; UC-22 Sales; UC-29 Owner. UC-99 giới hạn theo nhóm báo cáo, không chỉ một cờ report:read.
 
@@ -221,7 +223,7 @@ Nguồn quyết định đã được người dùng yêu cầu áp dụng: [đ�
 - Outbox STOCKTAKE_CLOSED/SALES_ORDER_SAVED lưu documentVersion cùng transaction nguồn; consumer sau commit đánh giá và lưu Notification, không tạo RR. Notification có recipient/type/title/message/warehouse/sourceDocumentId/sourceDocumentVersion/eventKey/evaluatedAt/readAt/dedupKey; retry không tạo trùng hay reset readAt. Warehouse active đúng kho nhận thông báo tổng hợp; SO chỉ báo người có quyền nguồn.
 - List, unread count và mở nguồn đều kiểm recipient + quyền nguồn/kho hiện hành. Đã đọc không phải đã giải quyết thiếu hàng; khi mở cảnh báo/tạo RR tính lại dữ liệu. Để sau không tạo pending coverage/ẩn cảnh báo. MVP không có StockAlert; chưa hỗ trợ assignment/snooze/dismissal lifecycle.
 - Contract [TK]: POST /api/replenishments/evaluate, POST /api/replenishments, GET /api/notifications, GET /api/notifications/unread-count, POST /api/notifications/:id/read. Envelope theo data hiện có, ObjectId/decimal strings/UTC ISO. Quyền evaluate + notification:read/mark_read chỉ OWNER/WAREHOUSE/SALES theo scope; Owner không được create RR chỉ vì có evaluate, ADMIN không bypass.
-- Seed có39 collections/35 document kinds/19 line kinds; có RR lưu từ form kiểm kê, RR SO chưa WIR có thêm dòng dự trữ riêng, SO chưa có nguồn đúng tone chưa tạo RR và hai recipient readAt độc lập. DB đã có dữ liệu không bị seed lại; SQL tham chiếu85 bảng/2 view.
+- Seed có39 collections/35 document kinds/19 line kinds; có RR lưu từ form kiểm kê, RR SO chưa WIR có thêm dòng dự trữ riêng, SO chưa có nguồn đúng tone chưa tạo RR và hai recipient readAt độc lập. DB đã có dữ liệu không bị seed lại; SQL tham chiếu84 bảng/2 view.
 
 
 **Form tạo RR thống nhất (đề xuất 1.4.0 được chấp thuận, baseline 3.3.0):** Người dùng chọn dòng cảnh báo và bấm Tạo yêu cầu, hoặc mở từ menu rồi chọn nguồn/nhu cầu khác. Form điền sẵn sản phẩm, kho, lượng gợi ý, lý do và refs có căn cứ. Sửa lượng/ngày cần/lý do; dòng nguồn giữ sản phẩm/kho/refs. Đổi ngữ cảnh phải chọn lại và tính lại. Một RR một kho/ngày cần; khác nhóm tạo phiếu riêng sau review.
@@ -319,13 +321,13 @@ Success envelope thực {success,message,data?,meta?}; users list data={items,to
 
 Reauth hiện có async-mutex chống refresh song song; login/refresh loại khỏi retry401. Khi triển khai mutation có tác động, giữ key/payload ổn định qua retry401/timeout. Không tự đổi key sau mạng lỗi, không retry blind POST. Version conflict refresh/review; payload đã đổi sau conflict là lần thực hiện mới, tra kết quả cũ trước.
 
-Session hiện localStorage claim_access_token và tile_erp_user. BE role code UPPERCASE; UI role keys lowercase. Login/refresh/me đang khác casing, nên normalize một chỗ ở boundary, preserve roles+permissions; không xem primaryRole là toàn bộ quyền. Kho phải lấy warehouseIds thật từ session/API, không wh-01 hoặc so tên kho.
+Session hiện localStorage claim_access_token và tile_erp_user. Role catalogue và roleCode đầu vào dùng UPPERCASE; login/refresh/me/users trả role lowercase thống nhất. roles=[role] và primaryRole=role là alias tương thích FE, chỉ permissions của roleId hiện tại có hiệu lực. Kho phải lấy warehouseIds thật từ session/API, không wh-01 hoặc so tên kho.
 
 **Cảnh báo lệch phải biết trước khi nối production:**
 
 1. useCurrentRole.hasPermission mặc định admin có tất cả quyền, trái baseline Admin chỉ kỹ thuật; không tái sử dụng hành vi này cho business action. Các route allowedRoles và localStorage chỉ bảo vệ UX; BE bắt buộc kiểm thật.
 2. Permission keys chuẩn seed BE là resource:action. Hook hiện chấp nhận dấu chấm cũ; code mới dùng catalogue chuẩn, không invent orders.approve/customerReturn.approve chung. Một UC gộp có nhiều quyền và actor khác nhau.
-3. apiClient refresh ghi roles/primaryRole trực tiếp và wh-01 demo; getCurrentUser chỉ nhận role lowercase. Phải normalize/resync khi tích hợp; không cấp quyền fallback admin khi dữ liệu lỗi.
+3. apiClient refresh ghi roles/primaryRole lowercase trực tiếp từ BE và wh-01 demo; getCurrentUser chỉ nhận role lowercase. Phải normalize/resync khi tích hợp; không cấp quyền fallback admin khi dữ liệu lỗi.
 4. authToken.ts comment có thông tin lịch sử chưa đúng runtime (refresh rotation/reuse detection/thiếu cookie); BE hiện có cookie refresh nhưng chưa thấy rotation/reuse detection. Không coi comment là chức năng đã triển khai.
 5. FE có helper đọc X-CSRF-Token nhưng chưa chứng minh BE cưỡng chế CSRF; header có mặt chưa xác nhận bảo vệ xong.
 
@@ -1444,7 +1446,7 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Quyền theo Report 3:** Administrator — View.
 - **Mã quyền trong seed hiện tại:** `user:read`→ADMIN.
 - **Đầu vào/điều kiện:** Admin: account ID.
-- **Logic/kết quả:** Account detail staff roles/status/permitted operations/warehouse scope; preserve historical identity.
+- **Logic/kết quả:** Account detail staff single role/status/permitted operations/warehouse scope; preserve historical identity.
 - **Thiết kế FE:** accounts/detail show permitted operations, không show password/hash.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
@@ -1467,11 +1469,11 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-02.**
 - **Quyền theo Report 3:** Administrator — Maintain existing role / operation / warehouse scope.
 - **Mã quyền trong seed hiện tại:** `access_control:read`→ADMIN; `access_control:create`→ADMIN; `access_control:update`→ADMIN.
-- **Đầu vào/điều kiện:** Admin: existing role codes/operation catalogue/warehouseIds và account/role version.
-- **Logic/kết quả:** Gán đúng 5 role/finite operations/assigned warehouses, audit changes, future requests enforce; no retired/arbitrary permissions; multi-role vẫn SoD.
+- **Đầu vào/điều kiện:** Admin: one existing roleCode/operation catalogue/warehouseIds và account/role version.
+- **Logic/kết quả:** Gán đúng một trong 5 role/finite operations/assigned warehouses, audit changes, future requests enforce; no retired/arbitrary permissions; mỗi user đúng một role, vẫn kiểm SoD theo userId.
 - **Thiết kế FE:** Permission matrix chuẩn resource:action, operation-specific; warehouse IDs thật, no admin bypass for business.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** Không gán retired/arbitrary permission hoặc dùng multi-role lách SoD.
+- **Điểm kiểm chứng:** Từ chối quyền retired/arbitrary, gán nhiều role và đổi role để lách SoD.
 - **Truy vết:** Report 3 phần II, UC-98 (dòng 2425 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
 
 ### UC-99 — View Operational Reports
@@ -1659,3 +1661,7 @@ Các hash dùng nhận biết nguồn đã đổi, không thay kiểm thử. Fil
 ### Đồng bộ 27/10/2026 — 3.3.0
 
 Đã cập nhật quy tắc chung và UC liên quan theo đề xuất 1.4.0 được người dùng yêu cầu áp dụng. Schema/seed có cấu trúc mới; API đánh giá/tạo RR, notification consumer và UI vẫn là thiết kế cần triển khai. Hash snapshot26/10 phía trên là lịch sử, không xác nhận nội dung nguồn hiện tại. Không tự commit.
+
+### Đồng bộ phân quyền 28/10/2026
+
+Model/BE dùng roleId đơn; API role lowercase và aliases roles=[role], primaryRole=role. Payload gán nhiều role bị từ chối. FE còn màn hình chọn nhiều role và cần sửa riêng; aliases chỉ tương thích đăng nhập/đọc. Chuẩn bị migration mặc định dry-run, ánh xạ userId→roleCode cho ca mơ hồ, backup và transaction trước apply; chưa chạy trên database đang dùng. Duy trì 84 bảng SQL tham chiếu, 39 collections Mongo, năm role và nguyên IDs UC/BR. Không tự commit.
