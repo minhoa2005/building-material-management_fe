@@ -74,3 +74,8 @@ pnpm typecheck  # Kiểm tra kiểu TypeScript (tsc --noEmit)
 pnpm lint       # Kiểm tra chuẩn code (eslint .)
 pnpm test       # Chạy unit & integration test (vitest run)
 ```
+
+
+## Contract bổ sung hàng và thông báo — 3.3.0
+
+`src/features/owner/replenishmentContracts.ts` mô tả một form điền sẵn, nguồn SO-line/kiểm kê, evaluationKey và quantity dạng decimal string. `src/features/notifications/types.ts` mô tả Notification theo recipient và readAt. Đây là contract chuẩn bị tích hợp theo [đề xuất](../be/git_doc/docs/03_thiet_ke/De_xuat_bo_sung_hang_theo_nguon_2026-10-27.md); chưa có API/consumer/UI thông báo chạy thật. ownerTypes/ownerStore vẫn dùng định dạng demo local và cần adapter khi nối HTTP.
