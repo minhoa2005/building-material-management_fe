@@ -26,6 +26,67 @@ export interface AppRouteItem {
   children?: AppRouteItem[];
 }
 
+export const roleLandingFirstOrder: Record<string, string> = {
+  admin: '/accounts',
+  owner: '/owner',
+  warehouse: '/warehouse',
+  sales: '/issue-requests',
+  accountant: '/purchase-orders',
+};
+
+/**
+ * Trả về đường dẫn của trang đầu tiên xuất hiện trong sidebar theo đúng quyền (role) của người dùng.
+ */
+export function getFirstSidebarRouteForRole(
+  role?: string,
+  roles?: string[],
+): string {
+  const normalizedRole = (role || '').toLowerCase().trim();
+  const userRoles = (roles && roles.length > 0 ? roles : [normalizedRole])
+    .map((r) => String(r).toLowerCase().trim())
+    .filter(Boolean);
+
+  const primaryRole = userRoles[0] || normalizedRole || 'admin';
+  const landingPath = roleLandingFirstOrder[primaryRole];
+
+  const allowedSidebarRoutes = routesConfig.filter((route) => {
+    if (!route.meta?.sidebar) return false;
+    if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
+    return route.meta.allowedRoles.some((ar) =>
+      userRoles.includes(ar.toLowerCase().trim()),
+    );
+  });
+
+  if (allowedSidebarRoutes.length === 0) {
+    const anyAllowedRoute = routesConfig.find((route) => {
+      if (
+        route.redirect ||
+        !route.path ||
+        route.path === '/' ||
+        route.path === '/forbidden' ||
+        route.path === '*'
+      ) {
+        return false;
+      }
+      if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
+      return route.meta.allowedRoles.some((ar) =>
+        userRoles.includes(ar.toLowerCase().trim()),
+      );
+    });
+    return anyAllowedRoute?.path || '/forbidden';
+  }
+
+  const sorted = [...allowedSidebarRoutes].sort((a, b) => {
+    if (landingPath) {
+      if (a.path === landingPath) return -1;
+      if (b.path === landingPath) return 1;
+    }
+    return (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0);
+  });
+
+  return sorted[0]?.path || '/forbidden';
+}
+
 export const routesConfig: AppRouteItem[] = [
   {
     path: '/',

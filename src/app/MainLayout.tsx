@@ -93,7 +93,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
     if (onLogout) {
       onLogout();
     }
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   const defaultGroups: MenuGroup[] = useMemo(() => {

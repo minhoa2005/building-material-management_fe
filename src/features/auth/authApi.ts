@@ -12,8 +12,9 @@ export interface LoginResponseData {
     username: string;
     fullName: string;
     phone?: string;
-    roles: string[];
-    primaryRole: string;
+    role?: string;
+    roles?: string[];
+    primaryRole?: string;
     permissions?: string[];
   };
 }
@@ -23,8 +24,9 @@ export interface CurrentUserProfile {
   username: string;
   fullName: string;
   phone?: string;
-  roles: string[];
-  primaryRole: string;
+  role?: string;
+  roles?: string[];
+  primaryRole?: string;
   permissions: string[];
 }
 
@@ -50,4 +52,11 @@ export const authApi = baseApi.injectEndpoints({
   overrideExisting: false,
 });
 
-export const { useLoginMutation, useGetMeQuery } = authApi;
+export const {
+  useLoginMutation,
+  useGetMeQuery,
+  useLazyGetMeQuery,
+} = authApi;
+
+export const useAuthMeQuery = useGetMeQuery;
+export const useLazyAuthMeQuery = useLazyGetMeQuery;
