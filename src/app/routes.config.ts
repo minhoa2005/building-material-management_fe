@@ -881,6 +881,23 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/warehouse/outbound-deliveries',
+    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseOutboundListPage }))),
+    meta: { title: 'Phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'], sidebar: {
+      label: 'Phiếu xuất kho', sectionTitle: 'PHÂN HỆ KHO VẬN', key: '/warehouse/outbound-deliveries', order: 33,
+    } },
+  },
+  {
+    path: '/warehouse/outbound-deliveries/:id',
+    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseOutboundDetailPage }))),
+    meta: { title: 'Chi tiết phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'] },
+  },
+  {
+    path: '/warehouse/sales-orders/:id',
+    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseSalesOrderDetailPage }))),
+    meta: { title: 'Đơn bán liên quan', requiresAuth: true, allowedRoles: ['warehouse'] },
+  },
+  {
     path: '/forbidden',
     lazyComponent: lazy(() => import('./pages/ForbiddenPage')),
     meta: {
