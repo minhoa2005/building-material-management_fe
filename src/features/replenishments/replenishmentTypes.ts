@@ -1,0 +1,251 @@
+export type ReplenishmentWorkflowStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'REVISION_REQUIRED';
+
+export type ReplenishmentApprovalDecision =
+  | 'APPROVE'
+  | 'REJECT'
+  | 'REVISE'
+  | 'NONE';
+
+export type ReplenishmentTriggerType =
+  | 'SALES_SHORTAGE'
+  | 'STOCKTAKE_LOW_STOCK'
+  | 'MANUAL_OTHER';
+
+export interface UserReference {
+  id: string;
+  fullName: string | null;
+}
+
+export interface WarehouseReference {
+  id: string;
+  code: string | null;
+  name: string | null;
+}
+
+export interface UomReference {
+  id: string;
+  code: string | null;
+  name: string | null;
+}
+
+export interface ProductReference {
+  id: string;
+  sku: string | null;
+  name: string | null;
+  isActive: boolean | null;
+}
+
+export interface ReplenishmentApprovalDTO {
+  id: string;
+  documentVersion: number;
+  isForCurrentVersion: boolean;
+  decisionKind: string;
+  decision: 'APPROVE' | 'REJECT' | 'REVISE';
+  requestedBy: UserReference | null;
+  decidedBy: UserReference | null;
+  decidedAt: string | null;
+  reason: string | null;
+  lines?: Array<{
+    lineId: string;
+    approvedQtyBase: string | null;
+    outcome: string;
+  }>;
+}
+
+export interface ReplenishmentLinePreviewDTO {
+  id: string;
+  lineNo: number;
+  product: ProductReference;
+  enteredQty: string;
+  enteredUom: UomReference | null;
+  conversionId: string;
+  conversionVersion: number | null;
+  conversionSnapshot: string | null;
+  qtyBase: string;
+  baseUom: UomReference | null;
+}
+
+export interface ReplenishmentListItem {
+  id: string;
+  documentNo: string;
+  workflowStatus: ReplenishmentWorkflowStatus;
+  version: number;
+  warehouse: WarehouseReference;
+  createdBy: UserReference | null;
+  createdAt: string;
+  neededOn: string;
+  lineCount: number;
+  linePreview: ReplenishmentLinePreviewDTO[];
+  latestDecision: ReplenishmentApprovalDTO | null;
+}
+
+export interface ListReplenishmentsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  warehouseId?: string;
+  createdBy?: string;
+  status?: ReplenishmentWorkflowStatus;
+  approvalDecision?: ReplenishmentApprovalDecision;
+  createdFrom?: string;
+  createdTo?: string;
+}
+
+export interface ListReplenishmentsResponse {
+  items: ReplenishmentListItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ReplenishmentSourceReference {
+  lineId?: string;
+  id?: string;
+  documentKind: 'SALES_ORDER' | 'ISSUE_REQUEST' | 'STOCKTAKE' | 'PO';
+  access: 'READABLE' | 'UNAVAILABLE';
+  document?: {
+    id: string;
+    documentKind: string;
+    access: 'READABLE';
+    documentNo?: string;
+    workflowStatus?: string;
+    version?: number;
+  };
+  documentNo?: string;
+  workflowStatus?: string;
+  version?: number;
+}
+
+export interface ReplenishmentEvaluationSnapshot {
+  evaluationKey: string | null;
+  evaluatedAt: string | null;
+  suggestedQtyBase: string | null;
+  availableQtyBase: string | null;
+  otherWarehouseCoverageQtyBase: string | null;
+  remainingDemandQtyBase: string | null;
+  reservedForDemandQtyBase: string | null;
+  onHandCoverageQtyBase: string | null;
+  incomingCoverageQtyBase: string | null;
+  pendingRequestCoverageQtyBase: string | null;
+  minimumQtyBase: string | null;
+  targetQtyBase: string | null;
+}
+
+export interface ReplenishmentCurrentStock {
+  warehouseId: string;
+  productId: string;
+  scope: 'PRODUCT_WAREHOUSE';
+  baseUom: UomReference | null;
+  availableQtyBase: string | null;
+  computedAt: string | null;
+}
+
+export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
+  approvedQtyBase: string | null;
+  reasonNote: string | null;
+  quantityAdjustmentReason: string | null;
+  source: {
+    triggerType: ReplenishmentTriggerType | null;
+    sourceSalesOrderLineId?: string | null;
+    sourceIssueRequestLineId?: string | null;
+    sourceStocktakeId?: string | null;
+    policyId?: string | null;
+    sourceSalesOrderVersion?: number | null;
+    sourceIssueRequestVersion?: number | null;
+    sourceStocktakeVersion?: number | null;
+    policyVersion?: number | null;
+    references: ReplenishmentSourceReference[];
+  };
+  evaluationSnapshot: ReplenishmentEvaluationSnapshot;
+  currentStock: ReplenishmentCurrentStock;
+}
+
+export interface ReplenishmentDetail {
+  id: string;
+  documentNo: string;
+  workflowStatus: ReplenishmentWorkflowStatus;
+  version: number;
+  warehouse: WarehouseReference;
+  createdBy: UserReference | null;
+  createdAt: string;
+  neededOn: string;
+  updatedAt: string | null;
+  submittedBy: UserReference | null;
+  submittedAt: string | null;
+  triggerReason: string | null;
+  note: string | null;
+  lines: ReplenishmentLineDetail[];
+  latestDecision: ReplenishmentApprovalDTO | null;
+  approvalHistory: ReplenishmentApprovalDTO[];
+  reservations: Array<{
+    id: string;
+    demandLineId: string;
+    canonicalSalesOrderLineId: string;
+    qtyBase: string;
+    status: string;
+  }>;
+  allocations: Array<{
+    id: string;
+    demandLineId: string;
+    canonicalSalesOrderLineId: string;
+    qtyBase: string;
+    status: string;
+    supply: {
+      lineId?: string;
+      document?: {
+        id: string;
+        documentKind: string;
+        access: 'READABLE';
+        documentNo?: string;
+        workflowStatus?: string;
+        version?: number;
+      };
+      access: 'READABLE' | 'UNAVAILABLE';
+    };
+  }>;
+  purchaseReferences: Array<{
+    id: string;
+    documentKind: 'PO';
+    access: 'READABLE' | 'UNAVAILABLE';
+    documentNo?: string;
+    workflowStatus?: string;
+    version?: number;
+  }>;
+  sourceLineLinks: Array<{
+    id: string;
+    relationCode: string;
+    sourceLineId: string;
+    replenishmentLineId: string;
+    linkedQtyBase: string;
+  }>;
+  purchaseLineLinks: Array<{
+    id: string;
+    replenishmentLineId: string;
+    purchaseLineId: string;
+    linkedQtyBase: string;
+    purchaseOrder: {
+      id: string;
+      documentKind: string;
+      access: 'READABLE';
+      documentNo?: string;
+      workflowStatus?: string;
+      version?: number;
+    } | null;
+  }>;
+  sourceDocumentLinks: Array<{
+    relationCode: string;
+    source: {
+      id: string;
+      documentKind: string;
+      access: 'READABLE';
+      documentNo?: string;
+      workflowStatus?: string;
+      version?: number;
+    } | null;
+  }>;
+}

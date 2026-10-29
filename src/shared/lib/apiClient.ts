@@ -2,21 +2,12 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
 import { env } from "@app/env";
 
-import { clearAccessToken, getAccessToken, setAccessToken } from "./authToken";
+import { getAccessToken, setAccessToken } from "./authToken";
+import { clearSession, saveSessionProfile, type SessionProfile } from "./authSession";
 import { getCsrfTokenFromCookie } from "./csrf";
 import { Mutex } from "async-mutex";
 import { BaseQueryFn, FetchArgs } from "@reduxjs/toolkit/query";
 import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-
-type userData = {
-  id: string;
-  username: string;
-  fullName: string;
-  phone?: string;
-  roles: string[];
-  primaryRole: string;
-  permissions?: string[];
-};
 
 const EXCLUDED_URLS = ["/auth/login", "/auth/refresh"];
 
@@ -62,31 +53,17 @@ const baseQueryWithReauth: BaseQueryFn<
             const newAccessToken = (
               refreshResult.data as { data: { accessToken: string } }
             ).data.accessToken;
-            const loggedUser = (
-              refreshResult.data as { data: { user: userData } }
-            ).data.user;
+            const loggedUser = (refreshResult.data as { data: { user: SessionProfile } }).data.user;
+            saveSessionProfile(loggedUser);
             setAccessToken(newAccessToken);
-            localStorage.setItem(
-              "tile_erp_user",
-              JSON.stringify({
-                id: loggedUser.id,
-                name: loggedUser.fullName,
-                role: loggedUser.primaryRole,
-                roles: loggedUser.roles,
-                email: loggedUser.username,
-                roleTitle: loggedUser.primaryRole,
-                permissions: loggedUser.permissions || [],
-                warehouseId:
-                  loggedUser.primaryRole === "warehouse" ? "wh-01" : undefined,
-              }),
-            );
             result = await rawBaseQuery(args, api, extraOptions);
           } else {
-            clearAccessToken();
-            window.location.href = "/login";
+            if (refreshResult.error?.status === 401) clearSession();
+            result = { error: refreshResult.error! };
           }
         } catch (error) {
-          console.error("Error refreshing token:", error);
+          clearSession();
+          result = { error: { status: 401, data: error instanceof Error ? error.message : "Invalid session" } };
         } finally {
           release();
         }
@@ -102,7 +79,7 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Orders", "Users", "Roles"],
+  tagTypes: ["Orders", "Users", "Roles", "Replenishments"],
   endpoints: () => ({}),
 });
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AccountBookOutlined,
@@ -13,9 +13,11 @@ import {
   ShoppingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Dialog, Input, message } from "@shared/ui";
-import { setAccessToken } from "@shared/lib/authToken";
-import { useLoginMutation } from "./authApi";
+import { Alert, Button, Checkbox, Dialog, Input, Spin, message } from "@shared/ui";
+import { getAccessToken, setAccessToken } from "@shared/lib/authToken";
+import { clearSession, saveSessionProfile } from "@shared/lib/authSession";
+import { getFirstSidebarRouteForRole, roleLandingFirstOrder } from "@app/routes.config";
+import { useLazyGetMeQuery, useLoginMutation } from "./authApi";
 
 export interface DemoRolePreset {
   id: string;
@@ -26,6 +28,9 @@ export interface DemoRolePreset {
   icon: React.ReactNode;
   desc: string;
 }
+
+export const ROLE_ROUTE_MAP = roleLandingFirstOrder;
+export const getTargetRouteByRole = getFirstSidebarRouteForRole;
 
 export const DEMO_ROLES: DemoRolePreset[] = [
   {
@@ -78,17 +83,47 @@ export const DEMO_ROLES: DemoRolePreset[] = [
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [loginMutation] = useLoginMutation();
+  const [triggerGetMe] = useLazyGetMeQuery();
 
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() =>
+    Boolean(getAccessToken()),
+  );
   const [username, setUsername] = useState("admin@ceratile.vn");
   const [password, setPassword] = useState("Admin@123");
   const [rememberMe, setRememberMe] = useState(true);
   const [selectedRole, setSelectedRole] = useState<string>("admin");
   const [loading, setLoading] = useState(false);
+  const [authRetry, setAuthRetry] = useState(0);
+  const [authError, setAuthError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
   const [failedAttempts, setFailedAttempts] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+
+  // Nếu đã đăng nhập (có token), gọi API getMe để xác minh danh tính rồi đưa về trang chủ theo role
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) return;
+
+    let isMounted = true;
+
+    triggerGetMe().unwrap().then((res) => {
+      if (!isMounted) return;
+      const role = saveSessionProfile(res.data);
+      navigate(getFirstSidebarRouteForRole(role, [role]), { replace: true });
+    }).catch((error: unknown) => {
+      if (!isMounted) return;
+      const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+      if (status === 401 || error instanceof Error && error.message === 'Thông tin phiên đăng nhập không hợp lệ.') clearSession();
+      else setAuthError(true);
+      setIsCheckingAuth(false);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate, triggerGetMe, authRetry]);
 
   const handleSelectRole = (role: DemoRolePreset) => {
     setSelectedRole(role.id);
@@ -140,39 +175,13 @@ export const LoginPage: React.FC = () => {
         const token = res.data.accessToken;
         const loggedUser = res.data.user;
 
+        const role = saveSessionProfile(loggedUser);
         setAccessToken(token);
-
-        try {
-          localStorage.setItem(
-            "tile_erp_user",
-            JSON.stringify({
-              id: loggedUser.id,
-              name: loggedUser.fullName,
-              role: loggedUser.primaryRole,
-              roles: loggedUser.roles,
-              email: loggedUser.username,
-              roleTitle: loggedUser.primaryRole,
-              permissions: loggedUser.permissions || [],
-              warehouseId: loggedUser.primaryRole === "warehouse" ? "wh-01" : undefined,
-            }),
-          );
-        } catch {
-          // Ignore quota error
-        }
-
-        const ROLE_ROUTE_MAP: Record<string, string> = {
-          admin: "/accounts",
-          owner: "/owner",
-          sales: "/issue-requests",
-          warehouse: "/warehouse",
-          accountant: "/purchase-orders",
-        };
-
-        const targetRoute = ROLE_ROUTE_MAP[loggedUser.primaryRole] || "/accounts";
+        const targetRoute = getFirstSidebarRouteForRole(role, [role]);
 
         message.success(`Đăng nhập thành công! Chào mừng ${loggedUser.fullName}`);
         setLoading(false);
-        navigate(targetRoute);
+        navigate(targetRoute, { replace: true });
       })
       .catch((err) => {
         setLoading(false);
@@ -189,6 +198,21 @@ export const LoginPage: React.FC = () => {
         }
       });
   };
+
+  if (authError) {
+    return <div role="alert"><p>Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.</p><Button onClick={() => { setAuthError(false); setIsCheckingAuth(true); setAuthRetry((value) => value + 1); }}>Thử lại</Button></div>;
+  }
+
+  if (isCheckingAuth) {
+    return (
+      <div className="flex min-h-[360px] flex-col items-center justify-center space-y-4 py-12 text-center">
+        <Spin size="large" />
+        <p className="text-xs font-semibold text-text-secondary">
+          Đang xác thực phiên đăng nhập...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">

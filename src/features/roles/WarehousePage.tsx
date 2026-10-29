@@ -20,8 +20,8 @@ import {
   Select,
   Tag,
   message, Table, type ColumnsType } from '@shared/ui';
-import { CreateBatchModal, MOCK_TILE_PRODUCTS } from '@features/owner';
-import type { TileProduct } from '@features/owner';
+import { CreateBatchModal } from '@features/lots';
+import { MOCK_TILE_PRODUCTS, type TileProduct } from '@features/products';
 
 export const WarehousePage: React.FC = () => {
   // Sync products with localStorage

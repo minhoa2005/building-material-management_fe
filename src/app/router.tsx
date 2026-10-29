@@ -2,18 +2,37 @@ import React, { Profiler, Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   Navigate,
+  Outlet,
+  useLocation,
+  useNavigationType,
   useRouteError,
   type RouteObject,
 } from 'react-router-dom';
 import { Button, Loader } from '@shared/ui';
 import { getAccessToken } from '@shared/lib/authToken';
+import { getSessionRole } from '@shared/lib/authSession';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
-import { routesConfig, type AppRouteItem } from './routes.config';
+import { getFirstSidebarRouteForRole, routesConfig, type AppRouteItem } from './routes.config';
 
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
 );
+
+type NavigationOrigin = 'initial' | 'history' | 'application';
+const NavigationOriginContext = React.createContext<NavigationOrigin>('initial');
+
+const NavigationOriginProvider: React.FC = () => {
+  const location = useLocation();
+  const action = useNavigationType();
+  const [visit, setVisit] = React.useState<{ key: string; origin: NavigationOrigin }>(
+    () => ({ key: location.key, origin: 'initial' }),
+  );
+  if (visit.key !== location.key) {
+    setVisit({ key: location.key, origin: action === 'POP' ? 'history' : 'application' });
+  }
+  return <NavigationOriginContext.Provider value={visit.origin}><Outlet /></NavigationOriginContext.Provider>;
+};
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -26,39 +45,39 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requiresAuth,
   allowedRoles,
 }) => {
+  const origin = React.useContext(NavigationOriginContext);
   const isAuth = Boolean(getAccessToken());
 
   if (requiresAuth && !isAuth) {
     return <Navigate to="/login" replace />;
   }
 
-  let userRoles: string[] = ['admin'];
-  try {
-    const saved = localStorage.getItem('tile_erp_user');
-    if (saved) {
-      const parsed = JSON.parse(saved) as { role?: string; roles?: string[] };
-      userRoles = parsed.roles && parsed.roles.length > 0 ? parsed.roles : [parsed.role || 'admin'];
-    }
-  } catch {
-    // Ignore
-  }
-
-  if (
-    allowedRoles &&
-    allowedRoles.length > 0 &&
-    !allowedRoles.some((r) => userRoles.includes(r.toLowerCase()))
-  ) {
-    return <Navigate to="/forbidden" replace />;
+  const role = getSessionRole();
+  if (requiresAuth && !role) return <Navigate to="/login" replace />;
+  if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
+    const target = origin === 'history' && role
+      ? getFirstSidebarRouteForRole(role, [role])
+      : '/forbidden';
+    return <Navigate to={target} replace />;
   }
 
   return <>{children}</>;
 };
 
+const RootRedirect: React.FC = () => <Navigate to="/login" replace />;
+
 function transformRouteItem(item: AppRouteItem): RouteObject {
+  if (item.path === '/') {
+    return {
+      path: '',
+      index: true,
+      element: <RootRedirect />,
+    };
+  }
+
   if (item.redirect) {
     return {
-      path: item.path === '/' ? '' : item.path,
-      index: item.path === '/',
+      path: item.path,
       element: <Navigate to={item.redirect} replace />,
     };
   }
@@ -110,7 +129,9 @@ const RouteErrorFallback: React.FC = () => {
   );
 };
 
-export const router = createBrowserRouter([
+export const appRoutes: RouteObject[] = [{
+  element: <NavigationOriginProvider />,
+  children: [
   {
     element: <AuthLayout />,
     errorElement: <RouteErrorFallback />,
@@ -131,4 +152,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     children: routesConfig.map(transformRouteItem),
   },
-]);
+  ],
+}];
+
+export const router = createBrowserRouter(appRoutes);
