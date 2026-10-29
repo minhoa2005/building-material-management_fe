@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -13,6 +13,11 @@ import {
   ApartmentOutlined,
   LockOutlined,
   FileTextOutlined,
+  ThunderboltOutlined,
+  UndoOutlined,
+  CalendarOutlined,
+  UserOutlined,
+  HomeOutlined,
 } from '@ant-design/icons';
 
 import { useCurrentRole } from '@shared/hooks';
@@ -27,6 +32,7 @@ import {
   PageHeader,
   Result,
   Table,
+  Tabs,
   Tag,
   message,
 } from '@shared/ui';
@@ -46,6 +52,8 @@ import {
 } from '../components/replenishmentUtils';
 import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDialog';
 import { ReplenishmentSourceModal } from '../components/ReplenishmentSourceModal';
+import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbon';
+import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
 import { useGetReplenishmentByIdQuery } from '@features/replenishments/api/replenishmentsApi';
 import type {
   ReplenishmentDetail,
@@ -71,6 +79,9 @@ const ReplenishmentDetailContent: React.FC<{
     allowLegacyStore && id ? ownerStore.getReplenishmentById(id) : undefined,
   );
   const storeOrder = allowLegacyStore ? legacyOrder : undefined;
+
+  // Active tab state
+  const [activeTab, setActiveTab] = useState<'lines' | 'history' | 'references'>('lines');
 
   // Modal / Drawer states
   const [selectedModalLine, setSelectedModalLine] = useState<ReplenishmentLineDetail | null>(null);
@@ -184,6 +195,37 @@ const ReplenishmentDetailContent: React.FC<{
     }
   };
 
+  // Quick batch approval actions for Owner
+  const handleMatchAll = () => {
+    if (detailData?.lines) {
+      const next: Record<string, number> = {};
+      detailData.lines.forEach((l) => {
+        next[l.id] = Number(l.enteredQty || 0);
+      });
+      setApprovedQtys(next);
+      message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
+    } else if (storeOrder?.items) {
+      const next: Record<string, number> = {};
+      storeOrder.items.forEach((item) => {
+        next[item.id] = item.requestedQty;
+      });
+      setApprovedQtys(next);
+      message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
+    }
+  };
+
+  const handleResetAllToZero = () => {
+    const keys = detailData?.lines
+      ? detailData.lines.map((l) => l.id)
+      : (storeOrder?.items || []).map((i) => i.id);
+    const next: Record<string, number> = {};
+    keys.forEach((k) => {
+      next[k] = 0;
+    });
+    setApprovedQtys(next);
+    message.info('Đã đặt toàn bộ số lượng duyệt về 0.');
+  };
+
   // Loading and Not-Found guards
   const isLoading = isApiLoading && !storeOrder;
   if (isLoading) return <Loader />;
@@ -204,25 +246,69 @@ const ReplenishmentDetailContent: React.FC<{
     setSourceModalOpen(true);
   };
 
+  // Smart Cards metrics calculation
+  const totalLines = detailData?.lines?.length ?? storeOrder?.items?.length ?? 0;
+  const totalRequestedQtyBase = detailData?.lines
+    ? detailData.lines.reduce((sum, l) => sum + Number(l.qtyBase || l.enteredQty || 0), 0)
+    : storeOrder?.items
+      ? storeOrder.items.reduce((sum, item) => sum + item.requestedQty * (item.sqmPerBox || 1), 0)
+      : 0;
+
+  const totalApprovedQtyBase = detailData?.lines
+    ? detailData.lines.reduce((sum, l) => {
+        const approvedVal =
+          approvedQtys[l.id] ??
+          l.approvedQtyBase ??
+          (normalizedStatus === 'APPROVED' ? l.qtyBase : 0);
+        return sum + Number(approvedVal || 0);
+      }, 0)
+    : storeOrder?.items
+      ? storeOrder.items.reduce((sum, item) => {
+          const approvedVal =
+            approvedQtys[item.id] ??
+            item.approvedQty ??
+            (storeOrder.status === 'approved' ? item.requestedQty : 0);
+          return sum + Number(approvedVal || 0) * (item.sqmPerBox || 1);
+        }, 0)
+      : 0;
+
+  const approvedLinesCount = detailData?.lines
+    ? detailData.lines.filter((l) => (approvedQtys[l.id] ?? l.approvedQtyBase ?? 0) > 0).length
+    : storeOrder?.items
+      ? storeOrder.items.filter((item) => (approvedQtys[item.id] ?? item.approvedQty ?? 0) > 0)
+          .length
+      : 0;
+
+  const purchaseOrdersCount =
+    detailData?.purchaseReferences?.length ??
+    (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
+
+  const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
+
   // Table columns for real backend lines
   const detailColumns: ColumnsType<ReplenishmentLineDetail> = [
     {
       title: '#',
       dataIndex: 'lineNo',
       key: 'lineNo',
-      width: 50,
+      width: 55,
       align: 'center',
+      render: (val) => <span className="font-bold text-text-muted">{val}</span>,
     },
     {
       title: 'Sản phẩm',
       key: 'product',
-      width: 240,
+      width: 260,
       render: (_, line) => (
-        <div className="space-y-1">
-          <div className="font-bold text-brand">{line.product.sku || 'SKU N/A'}</div>
-          <div className="font-medium text-text-main text-xs">{line.product.name}</div>
+        <div className="space-y-1 py-1">
+          <div className="font-bold text-brand font-mono text-sm tracking-wide">
+            {line.product.sku || 'SKU N/A'}
+          </div>
+          <div className="font-semibold text-text-main text-sm">
+            {line.product.name}
+          </div>
           {line.product.isActive === false && (
-            <Tag color="error" className="text-[10px]">
+            <Tag color="error" className="text-xs">
               Ngưng kinh doanh
             </Tag>
           )}
@@ -232,10 +318,10 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Lượng yêu cầu',
       key: 'requestedQty',
-      width: 140,
+      width: 150,
       render: (_, line) => (
-        <div>
-          <div className="font-bold text-text-main">
+        <div className="space-y-0.5 py-1">
+          <div className="font-black text-text-main text-base">
             {formatDecimalNumber(line.enteredQty)} {line.enteredUom?.name || line.enteredUom?.code || ''}
           </div>
         </div>
@@ -244,14 +330,15 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Quy đổi chuẩn',
       key: 'conversion',
-      width: 160,
+      width: 170,
       render: (_, line) => (
-        <div className="text-xs space-y-0.5">
-          <div className="font-semibold text-brand">
-            {formatDecimalNumber(line.qtyBase)} {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
+        <div className="space-y-0.5 py-1">
+          <div className="font-bold text-brand text-sm">
+            {formatDecimalNumber(line.qtyBase)}{' '}
+            {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
           </div>
           {line.conversionSnapshot && (
-            <div className="text-[11px] text-text-muted">
+            <div className="text-xs text-text-muted">
               (Tỷ lệ quy đổi: {line.conversionSnapshot})
             </div>
           )}
@@ -261,37 +348,48 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Lượng duyệt',
       key: 'approvedQty',
-      width: 170,
+      width: 190,
       render: (_, line) => {
         if (canApprove) {
           const currentVal = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
+          const isModified = currentVal !== Number(line.enteredQty || 0);
           return (
-            <div className="space-y-1">
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                aria-label={`Số lượng duyệt ${line.product.sku}`}
-                value={currentVal}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isInteger(val) && val >= 0) {
-                    setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
-                  }
-                }}
-              />
-              <div className="text-[11px] text-text-muted">
-                {formatDecimalNumber(currentVal)} {line.enteredUom?.name || ''}
+            <div className="space-y-1 py-1">
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  aria-label={`Số lượng duyệt ${line.product.sku}`}
+                  value={currentVal}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (Number.isInteger(val) && val >= 0) {
+                      setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
+                    }
+                  }}
+                  className="w-28 font-bold text-center"
+                />
+                <span className="text-xs font-semibold text-text-secondary">
+                  {line.enteredUom?.name || ''}
+                </span>
               </div>
+              {isModified && (
+                <div className="text-xs text-amber-700 font-medium">
+                  Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
+                </div>
+              )}
             </div>
           );
         }
 
         if (line.approvedQtyBase != null) {
           return (
-            <span className="font-bold text-emerald-600">
+            <span className="font-black text-emerald-700 text-base">
               {formatDecimalNumber(line.approvedQtyBase)}{' '}
-              {line.baseUom?.name || line.baseUom?.code || ''}
+              <span className="text-xs font-semibold text-emerald-800">
+                {line.baseUom?.name || line.baseUom?.code || ''}
+              </span>
             </span>
           );
         }
@@ -302,15 +400,15 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Tồn khả dụng tại kho',
       key: 'currentStock',
-      width: 160,
+      width: 170,
       render: (_, line) => (
-        <div className="text-xs space-y-0.5">
-          <div className="font-semibold text-text-main">
+        <div className="space-y-0.5 py-1">
+          <div className="font-bold text-text-main text-sm">
             {formatDecimalNumber(line.currentStock?.availableQtyBase)}{' '}
             {line.currentStock?.baseUom?.name || line.baseUom?.name || ''}
           </div>
           {line.currentStock?.computedAt && (
-            <div className="text-[10px] text-text-muted">
+            <div className="text-[11px] text-text-muted">
               Tính lúc: {formatDateTime(line.currentStock.computedAt)}
             </div>
           )}
@@ -326,24 +424,23 @@ const ReplenishmentDetailContent: React.FC<{
           ? triggerTypeMeta[line.source.triggerType]
           : null;
         return (
-          <div className="space-y-1.5">
+          <div className="space-y-2 py-1">
             {trigger ? (
-              <Tag color={trigger.tagColor} className="text-[11px]">
+              <Tag color={trigger.tagColor} className="text-xs font-bold px-2.5 py-0.5">
                 {trigger.label}
               </Tag>
             ) : (
-              <Tag className="text-[11px]">Chưa xác định</Tag>
+              <Tag className="text-xs font-medium">Chưa xác định</Tag>
             )}
             <div>
-              <Button
-                type="link"
-                size="small"
-                icon={<InfoCircleOutlined />}
+              <button
+                type="button"
                 onClick={() => handleOpenSourceModal(line)}
-                className="p-0 text-xs text-brand"
+                className="p-0 text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1 cursor-pointer bg-transparent border-0"
               >
-                Xem chi tiết đánh giá
-              </Button>
+                <InfoCircleOutlined />
+                <span>Xem chi tiết</span>
+              </button>
             </div>
           </div>
         );
@@ -354,10 +451,10 @@ const ReplenishmentDetailContent: React.FC<{
       key: 'notes',
       width: 180,
       render: (_, line) => (
-        <div className="text-xs space-y-1">
-          {line.reasonNote && <div>{line.reasonNote}</div>}
+        <div className="text-xs space-y-1 py-1">
+          {line.reasonNote && <div className="text-text-main font-medium">{line.reasonNote}</div>}
           {line.quantityAdjustmentReason && (
-            <div className="text-[11px] text-amber-700 bg-amber-50 p-1 rounded">
+            <div className="text-[11px] text-amber-800 bg-amber-50 p-1.5 rounded border border-amber-200">
               Lý do sửa lượng: {line.quantityAdjustmentReason}
             </div>
           )}
@@ -374,11 +471,11 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Sản phẩm',
       key: 'product',
-      width: 250,
+      width: 260,
       render: (_, line) => (
-        <div className="space-y-1">
-          <strong className="text-brand">{line.productSku}</strong>
-          <div>{line.productName}</div>
+        <div className="space-y-1 py-1">
+          <strong className="text-brand font-mono text-sm">{line.productSku}</strong>
+          <div className="font-semibold text-text-main text-sm">{line.productName}</div>
           <div className="text-xs text-text-muted">
             {line.colorTone || 'Chưa yêu cầu tone'} · {line.calibre || 'Chưa yêu cầu cỡ'}
           </div>
@@ -390,9 +487,9 @@ const ReplenishmentDetailContent: React.FC<{
       key: 'stock',
       width: 180,
       render: (_, line) => (
-        <div>
-          Tồn: {line.currentStockSqm} m²
-          <div className="text-text-muted">Tối thiểu: {line.minStockSqm} m²</div>
+        <div className="space-y-0.5 py-1 text-sm">
+          <div className="font-bold text-text-main">Tồn: {line.currentStockSqm} m²</div>
+          <div className="text-xs text-text-muted">Tối thiểu: {line.minStockSqm} m²</div>
         </div>
       ),
     },
@@ -400,7 +497,11 @@ const ReplenishmentDetailContent: React.FC<{
       title: 'SL đề xuất',
       key: 'requested',
       width: 180,
-      render: (_, line) => formatQuantity(line, line.requestedQty),
+      render: (_, line) => (
+        <div className="font-bold text-text-main text-sm">
+          {formatQuantity(line, line.requestedQty)}
+        </div>
+      ),
     },
     {
       title: 'SL đã duyệt',
@@ -408,7 +509,7 @@ const ReplenishmentDetailContent: React.FC<{
       width: 220,
       render: (_, line) =>
         canApprove ? (
-          <div className="space-y-2">
+          <div className="space-y-1.5 py-1">
             <Input
               type="number"
               min={0}
@@ -421,15 +522,18 @@ const ReplenishmentDetailContent: React.FC<{
                   setApprovedQtys((previous) => ({ ...previous, [line.id]: quantity }));
                 }
               }}
+              className="w-28 font-bold text-center"
             />
-            <div className="text-xs text-text-muted">
+            <div className="text-xs text-text-muted font-medium">
               {formatQuantity(line, approvedQtys[line.id] ?? line.requestedQty)}
             </div>
           </div>
         ) : line.approvedQty === undefined ? (
-          'Chưa duyệt'
+          <span className="text-text-muted italic text-xs">Chưa duyệt</span>
         ) : (
-          formatQuantity(line, line.approvedQty)
+          <span className="font-black text-emerald-700 text-sm">
+            {formatQuantity(line, line.approvedQty)}
+          </span>
         ),
     },
     {
@@ -437,20 +541,23 @@ const ReplenishmentDetailContent: React.FC<{
       dataIndex: 'supplierName',
       key: 'supplier',
       width: 200,
-      render: (value?: string) => value || 'Chưa chọn',
+      render: (value?: string) => (
+        <span className="font-medium text-text-main text-sm">{value || 'Chưa chọn'}</span>
+      ),
     },
     {
       title: 'Ghi chú / PO',
       key: 'notes',
       width: 180,
       render: (_, line) => (
-        <div className="space-y-2">
-          <span>{line.notes || '—'}</span>
+        <div className="space-y-1.5 py-1">
+          <div className="text-xs text-text-main">{line.notes || '—'}</div>
           {line.purchaseOrderId && (
             <Button
               variant="link"
               size="sm"
               onClick={() => navigate(`/purchase-orders/${line.purchaseOrderId}`)}
+              className="p-0 text-xs font-semibold text-brand"
             >
               Xem PO
             </Button>
@@ -468,134 +575,172 @@ const ReplenishmentDetailContent: React.FC<{
   const eligibleLines = storeOrder ? eligiblePurchaseLines(storeOrder) : [];
 
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
-      {/* Navigation & Header */}
-      <div className="flex items-center justify-between">
-        <Button
-          variant="ghost"
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/replenishments')}
-        >
-          Quay lại danh sách
-        </Button>
-        <Button icon={<ReloadOutlined />} onClick={reloadOrder} size="small">
-          Làm mới
-        </Button>
+    <div className="w-full min-w-0 space-y-5 p-6">
+      {/* 1. Navigation & Command Header Bar (Dynamics 365 Action Bar style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate('/replenishments')}
+            className="text-sm font-semibold"
+          >
+            Quay lại danh sách
+          </Button>
+          <div className="h-4 w-px bg-border-divider hidden sm:block" />
+          <Button icon={<ReloadOutlined />} onClick={reloadOrder} size="small">
+            Làm mới
+          </Button>
+        </div>
+
+        {/* Action Buttons Hub */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canApprove && (
+            <>
+              <Button
+                variant="danger-outline"
+                icon={<CloseCircleOutlined />}
+                onClick={() => setRejectOpen(true)}
+                className="font-bold"
+              >
+                Từ chối
+              </Button>
+              <Button
+                type="primary"
+                icon={<CheckCircleOutlined />}
+                onClick={() => setApproveOpen(true)}
+                className="font-bold shadow-xs"
+              >
+                Phê duyệt
+              </Button>
+            </>
+          )}
+          {canEdit && (
+            <>
+              <Button
+                variant="outline"
+                icon={<EditOutlined />}
+                onClick={() => setEditOpen(true)}
+                className="font-semibold"
+              >
+                Sửa
+              </Button>
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                onClick={() => setSubmitOpen(true)}
+                className="font-bold shadow-xs"
+              >
+                Gửi duyệt
+              </Button>
+            </>
+          )}
+          {isAccountant && eligibleLines.length > 0 && (
+            <Button
+              type="primary"
+              icon={<ShoppingCartOutlined />}
+              onClick={() => setPurchaseOpen(true)}
+              className="font-bold shadow-xs"
+            >
+              Tạo đơn mua hàng
+            </Button>
+          )}
+        </div>
       </div>
 
-      <PageHeader
-        title={documentNo}
-        subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
-        breadcrumbItems={[
-          { title: 'Yêu cầu bổ sung', path: '/replenishments' },
-          documentNo,
-        ]}
+      {/* 2. Document Title & Pipeline Status Ribbon */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-5 rounded-2xl border border-border-divider shadow-xs">
+        <div>
+          <PageHeader
+            title={documentNo}
+            subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
+            breadcrumbItems={[
+              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
+              documentNo,
+            ]}
+            className="p-0"
+          />
+          <div className="flex items-center gap-2 mt-2">
+            <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
+              {statusMeta.label}
+            </Tag>
+            <Tag color="blue" className="text-xs font-semibold">
+              Phiên bản v{version}
+            </Tag>
+          </div>
+        </div>
+
+        {/* Status Pipeline Ribbon */}
+        <div className="lg:border-l lg:border-border-divider/70 lg:pl-6">
+          <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
+            Tiến trình luồng duyệt (Workflow Lifecycle)
+          </div>
+          <ReplenishmentStatusRibbon
+            status={normalizedStatus}
+            hasPurchaseOrder={purchaseOrdersCount > 0}
+          />
+        </div>
+      </div>
+
+      {/* 3. Top Smart KPI Cards */}
+      <ReplenishmentSmartCards
+        totalLines={totalLines}
+        totalRequestedQtyBase={totalRequestedQtyBase}
+        totalApprovedQtyBase={totalApprovedQtyBase}
+        approvedLinesCount={approvedLinesCount}
+        purchaseOrdersCount={purchaseOrdersCount}
+        baseUomName={baseUomName}
       />
 
-      {/* Main Status & Action Card */}
-      <Card>
-        <div className="flex flex-col justify-between gap-6 sm:flex-row">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Tag color={statusMeta.color} className="text-sm px-2.5 py-0.5">
-                {statusMeta.label}
-              </Tag>
-              <Tag color="blue" className="text-xs">
-                Phiên bản v{version}
-              </Tag>
+      {/* 4. Document Information Strip (FastTabs 4-column grid) */}
+      <Card className="border-border-divider shadow-xs p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          {/* Kho tiếp nhận */}
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <HomeOutlined /> Kho Tiếp Nhận
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-xs text-text-secondary">
-              <div>
-                Kho tiếp nhận:{' '}
-                <strong className="text-text-main font-semibold">
-                  {warehouseName} ({warehouseCode})
-                </strong>
-              </div>
-              <div>
-                Ngày cần hàng:{' '}
-                <strong className="text-text-main font-semibold">
-                  {formatDate(detailData?.neededOn || storeOrder?.createdAt)}
-                </strong>
-              </div>
-              <div>
-                Người lập:{' '}
-                <strong className="text-text-main font-semibold">
-                  {detailData?.createdBy?.fullName || storeOrder?.createdBy || 'Hệ thống'}
-                </strong>{' '}
-                · Ngày tạo: {formatDateTime(detailData?.createdAt || storeOrder?.createdAt)}
-              </div>
-              {detailData?.submittedBy && (
-                <div>
-                  Người gửi duyệt:{' '}
-                  <strong className="text-text-main font-semibold">
-                    {detailData.submittedBy.fullName}
-                  </strong>{' '}
-                  · Lúc: {formatDateTime(detailData.submittedAt)}
-                </div>
-              )}
-              {detailData?.triggerReason && (
-                <div className="sm:col-span-2">
-                  Lý do kích hoạt:{' '}
-                  <span className="text-text-main font-medium">{detailData.triggerReason}</span>
-                </div>
-              )}
-              {(detailData?.note || storeOrder?.notes) && (
-                <div className="sm:col-span-2">
-                  Ghi chú chứng từ:{' '}
-                  <span className="text-text-main">{detailData?.note || storeOrder?.notes}</span>
-                </div>
-              )}
+            <div className="font-bold text-text-main text-sm">
+              {warehouseName} ({warehouseCode})
             </div>
           </div>
 
-          {/* Action buttons */}
-          <div className="flex flex-wrap items-start gap-3">
-            {canApprove && (
-              <>
-                <Button
-                  variant="danger-outline"
-                  icon={<CloseCircleOutlined />}
-                  onClick={() => setRejectOpen(true)}
-                >
-                  Từ chối
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => setApproveOpen(true)}
-                >
-                  Phê duyệt
-                </Button>
-              </>
+          {/* Ngày cần hàng */}
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <CalendarOutlined /> Thời Hạn Cần Hàng
+            </div>
+            <div className="font-bold text-text-main text-sm">
+              {formatDate(detailData?.neededOn || storeOrder?.createdAt)}
+            </div>
+            <div className="text-[11px] text-text-muted">
+              Ngày tạo: {formatDateTime(detailData?.createdAt || storeOrder?.createdAt)}
+            </div>
+          </div>
+
+          {/* Người lập / gửi duyệt */}
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <UserOutlined /> Người Lập Phiếu
+            </div>
+            <div className="font-bold text-text-main text-sm">
+              {detailData?.createdBy?.fullName || storeOrder?.createdBy || 'Hệ thống'}
+            </div>
+            {detailData?.submittedBy && (
+              <div className="text-[11px] text-text-muted">
+                Gửi duyệt: {detailData.submittedBy.fullName}
+              </div>
             )}
-            {canEdit && (
-              <>
-                <Button
-                  variant="outline"
-                  icon={<EditOutlined />}
-                  onClick={() => setEditOpen(true)}
-                >
-                  Sửa
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<SendOutlined />}
-                  onClick={() => setSubmitOpen(true)}
-                >
-                  Gửi duyệt
-                </Button>
-              </>
-            )}
-            {isAccountant && eligibleLines.length > 0 && (
-              <Button
-                type="primary"
-                icon={<ShoppingCartOutlined />}
-                onClick={() => setPurchaseOpen(true)}
-              >
-                Tạo đơn mua hàng
-              </Button>
-            )}
+          </div>
+
+          {/* Căn cứ & Ghi chú */}
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <FileTextOutlined /> Căn Cứ & Ghi Chú
+            </div>
+            <div className="font-medium text-text-main text-sm truncate">
+              {detailData?.triggerReason || detailData?.note || storeOrder?.notes || 'Không có ghi chú'}
+            </div>
           </div>
         </div>
       </Card>
@@ -610,212 +755,360 @@ const ReplenishmentDetailContent: React.FC<{
         />
       )}
 
-      {/* Core Section: Requested Lines Table */}
-      <Card
-        title={
-          <div className="flex items-center gap-2">
-            <ApartmentOutlined className="text-brand" />
-            <span>Danh sách dòng sản phẩm yêu cầu</span>
-          </div>
-        }
-        className="min-w-0 overflow-hidden"
-      >
-        {canApprove && (
-          <p className="mb-4 text-xs text-text-secondary">
-            Nhập số lượng duyệt trên từng dòng; số lượng 0 loại dòng khỏi việc lập đơn mua hàng (PO).
-          </p>
-        )}
-
-        {detailData?.lines ? (
-          <Table<ReplenishmentLineDetail>
-            columns={detailColumns}
-            dataSource={detailData.lines}
-            rowKey="id"
-            pagination={false}
-            scroll={{ x: 1050 }}
-            locale={{ emptyText: <EmptyState description="Chưa có dòng hàng nào" /> }}
-          />
-        ) : storeOrder ? (
-          <Table<ReplenishmentItem>
-            columns={legacyColumns}
-            dataSource={storeOrder.items}
-            rowKey="id"
-            pagination={false}
-            scroll={{ x: 1180 }}
-            locale={{ emptyText: <EmptyState description="Chưa có dòng hàng" /> }}
-          />
-        ) : null}
-      </Card>
-
-      {/* Section 4: Versioned Approval History */}
-      {detailData?.approvalHistory && detailData.approvalHistory.length > 0 && (
-        <Card
-          title={
-            <div className="flex items-center gap-2">
-              <HistoryOutlined className="text-brand" />
-              <span>Lịch sử phê duyệt theo phiên bản</span>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            {detailData.approvalHistory.map((approval) => {
-              const dec = decisionMeta[approval.decision] || {
-                label: approval.decision,
-                color: 'default',
-              };
-              return (
-                <div
-                  key={approval.id}
-                  className="p-3.5 rounded-lg border border-border-divider bg-bg-app space-y-2 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Tag color={dec.color} className="font-semibold">
-                        {dec.label}
-                      </Tag>
-                      <Tag color="blue">Phiên bản v{approval.documentVersion}</Tag>
-                      {approval.isForCurrentVersion && (
-                        <Tag color="cyan">Phiên bản hiện hành</Tag>
-                      )}
-                    </div>
-                    <div className="text-text-muted">
-                      Thời gian: {formatDateTime(approval.decidedAt)}
-                    </div>
-                  </div>
-
-                  <div className="text-text-secondary">
-                    Người duyệt:{' '}
-                    <strong className="text-text-main">
-                      {approval.decidedBy?.fullName || 'Chưa xác định'}
-                    </strong>
-                    {approval.requestedBy?.fullName && (
-                      <span className="ml-3">
-                        Người yêu cầu duyệt: {approval.requestedBy.fullName}
-                      </span>
-                    )}
-                  </div>
-
-                  {approval.reason && (
-                    <div className="p-2 bg-white rounded border border-border-divider text-text-main">
-                      <span className="font-semibold text-text-muted">Ý kiến / Lý do: </span>
-                      {approval.reason}
+      {/* 5. Main Tabbed Content Area */}
+      <Card className="shadow-xs border-border-divider p-4 sm:p-5">
+        <Tabs
+          activeKey={activeTab}
+          onChange={(key) => {
+            if (key === 'lines' || key === 'history' || key === 'references') {
+              setActiveTab(key);
+            }
+          }}
+          destroyOnHidden={false}
+          items={[
+            {
+              key: 'lines',
+              label: (
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <ApartmentOutlined /> Danh sách dòng sản phẩm yêu cầu ({totalLines})
+                </span>
+              ),
+              children: (
+                <div className="space-y-4 pt-1">
+                  {canApprove && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-brand/5 border border-brand/20 rounded-xl">
+                      <p className="text-xs text-text-secondary m-0">
+                        Nhập số lượng duyệt trên từng dòng; số lượng 0 loại dòng khỏi việc lập đơn mua hàng (PO).
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="small"
+                          icon={<ThunderboltOutlined />}
+                          onClick={handleMatchAll}
+                          className="text-xs font-semibold"
+                        >
+                          Duyệt tất cả theo đề xuất
+                        </Button>
+                        <Button
+                          size="small"
+                          icon={<UndoOutlined />}
+                          onClick={handleResetAllToZero}
+                          className="text-xs text-text-muted"
+                        >
+                          Đặt lại về 0
+                        </Button>
+                      </div>
                     </div>
                   )}
 
-                  {approval.lines && approval.lines.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-border-divider/50">
-                      <div className="text-[11px] font-semibold text-text-muted mb-1">
-                        Chi tiết lượng duyệt từng dòng:
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {approval.lines.map((l) => (
-                          <Tag key={l.lineId} color={l.outcome === 'APPROVE' ? 'green' : 'red'}>
-                            Dòng {l.lineId.slice(-4)}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
-                            ({l.outcome})
-                          </Tag>
-                        ))}
-                      </div>
+                  {detailData?.lines ? (
+                    <Table<ReplenishmentLineDetail>
+                      columns={detailColumns}
+                      dataSource={detailData.lines}
+                      rowKey="id"
+                      pagination={false}
+                      scroll={{ x: 1050 }}
+                      locale={{ emptyText: <EmptyState description="Chưa có dòng hàng nào" /> }}
+                      summary={(pageData) => {
+                        let totalReq = 0;
+                        let totalApp = 0;
+                        pageData.forEach((l) => {
+                          totalReq += Number(l.qtyBase || l.enteredQty || 0);
+                          totalApp += Number(
+                            approvedQtys[l.id] ??
+                              l.approvedQtyBase ??
+                              (normalizedStatus === 'APPROVED' ? l.qtyBase : 0),
+                          );
+                        });
+                        return (
+                          <Table.Summary fixed>
+                            <Table.Summary.Row className="bg-bg-app font-bold text-sm">
+                              <Table.Summary.Cell index={0} align="center">
+                                Σ
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={1}>
+                                <span className="font-bold text-text-main">
+                                  Tổng cộng: {pageData.length} mặt hàng
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={2}>
+                                <span className="text-text-main font-bold">
+                                  Tổng yêu cầu: {formatDecimalNumber(totalReq)} {baseUomName}
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={3} />
+                              <Table.Summary.Cell index={4}>
+                                <span className="text-emerald-700 font-bold">
+                                  Tổng duyệt: {formatDecimalNumber(totalApp)} {baseUomName}
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={5} />
+                              <Table.Summary.Cell index={6} />
+                              <Table.Summary.Cell index={7} />
+                            </Table.Summary.Row>
+                          </Table.Summary>
+                        );
+                      }}
+                    />
+                  ) : storeOrder ? (
+                    <Table<ReplenishmentItem>
+                      columns={legacyColumns}
+                      dataSource={storeOrder.items}
+                      rowKey="id"
+                      pagination={false}
+                      scroll={{ x: 1180 }}
+                      locale={{ emptyText: <EmptyState description="Chưa có dòng hàng" /> }}
+                      summary={(pageData) => {
+                        let totalReq = 0;
+                        let totalApp = 0;
+                        pageData.forEach((item) => {
+                          totalReq += item.requestedQty * (item.sqmPerBox || 1);
+                          totalApp +=
+                            (approvedQtys[item.id] ?? item.approvedQty ?? item.requestedQty) *
+                            (item.sqmPerBox || 1);
+                        });
+                        return (
+                          <Table.Summary fixed>
+                            <Table.Summary.Row className="bg-bg-app font-bold text-sm">
+                              <Table.Summary.Cell index={0}>
+                                <span className="font-bold text-text-main">
+                                  Tổng cộng: {pageData.length} mặt hàng
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={1} />
+                              <Table.Summary.Cell index={2}>
+                                <span className="text-text-main font-bold">
+                                  Tổng yêu cầu: {formatDecimalNumber(totalReq)} m²
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={3}>
+                                <span className="text-emerald-700 font-bold">
+                                  Tổng duyệt: {formatDecimalNumber(totalApp)} m²
+                                </span>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={4} />
+                              <Table.Summary.Cell index={5} />
+                            </Table.Summary.Row>
+                          </Table.Summary>
+                        );
+                      }}
+                    />
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'history',
+              forceRender: true,
+              label: (
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <HistoryOutlined /> Lịch sử phê duyệt theo phiên bản
+                </span>
+              ),
+              children: (
+                <div className="pt-2">
+                  {detailData?.approvalHistory && detailData.approvalHistory.length > 0 ? (
+                    <div className="space-y-4">
+                      {detailData.approvalHistory.map((approval) => {
+                        const dec = decisionMeta[approval.decision] || {
+                          label: approval.decision,
+                          color: 'default',
+                        };
+                        return (
+                          <div
+                            key={approval.id}
+                            className="p-4 rounded-xl border border-border-divider bg-bg-app space-y-2.5 text-sm"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Tag color={dec.color} className="font-bold text-xs px-2.5 py-0.5">
+                                  {dec.label}
+                                </Tag>
+                                <Tag color="blue" className="text-xs font-semibold">
+                                  Phiên bản v{approval.documentVersion}
+                                </Tag>
+                                {approval.isForCurrentVersion && (
+                                  <Tag color="cyan" className="text-xs font-semibold">
+                                    Phiên bản hiện hành
+                                  </Tag>
+                                )}
+                              </div>
+                              <div className="text-xs text-text-muted">
+                                Thời gian: {formatDateTime(approval.decidedAt)}
+                              </div>
+                            </div>
+
+                            <div className="text-text-secondary text-sm">
+                              Người duyệt:{' '}
+                              <strong className="text-text-main font-semibold">
+                                {approval.decidedBy?.fullName || 'Chưa xác định'}
+                              </strong>
+                              {approval.requestedBy?.fullName && (
+                                <span className="ml-3">
+                                  Người yêu cầu duyệt: {approval.requestedBy.fullName}
+                                </span>
+                              )}
+                            </div>
+
+                            {approval.reason && (
+                              <div className="p-3 bg-white rounded-lg border border-border-divider text-text-main">
+                                <span className="font-semibold text-text-muted">Ý kiến / Lý do: </span>
+                                {approval.reason}
+                              </div>
+                            )}
+
+                            {approval.lines && approval.lines.length > 0 && (
+                              <div className="mt-2 pt-2 border-t border-border-divider/50">
+                                <div className="text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wider">
+                                  Chi tiết lượng duyệt từng dòng:
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {approval.lines.map((l) => (
+                                    <Tag
+                                      key={l.lineId}
+                                      color={l.outcome === 'APPROVE' ? 'green' : 'red'}
+                                      className="text-xs font-semibold px-2 py-0.5"
+                                    >
+                                      Dòng {l.lineId.slice(-4)}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
+                                      ({l.outcome})
+                                    </Tag>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-text-muted italic bg-bg-app rounded-xl border border-border-divider">
+                      Chưa có lịch sử phê duyệt cho chứng từ này.
                     </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
-
-      {/* Section 5: Related Documents & Allocations */}
-      {detailData && (
-        <Card
-          title={
-            <div className="flex items-center gap-2">
-              <FileTextOutlined className="text-brand" />
-              <span>Chứng từ liên quan & Phân bổ chuỗi cung ứng</span>
-            </div>
-          }
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-            {/* Purchase orders */}
-            <div className="space-y-2">
-              <div className="font-semibold text-text-main">
-                Đơn mua hàng liên kết (Purchase Orders):
-              </div>
-              {detailData.purchaseReferences && detailData.purchaseReferences.length > 0 ? (
-                <div className="space-y-1.5">
-                  {detailData.purchaseReferences.map((po) => (
-                    <div
-                      key={po.id}
-                      className="p-2.5 rounded border border-border-divider bg-bg-app flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-brand font-mono">PO</span>
-                        {po.access === 'READABLE' ? (
-                          <>
-                            <button
-                              onClick={() => navigate(`/purchase-orders/${po.id}`)}
-                              className="font-medium text-brand hover:underline cursor-pointer"
-                            >
-                              {po.documentNo || po.id}
-                            </button>
-                            {po.workflowStatus && <Tag color="blue">{po.workflowStatus}</Tag>}
-                          </>
+              ),
+            },
+            {
+              key: 'references',
+              forceRender: true,
+              label: (
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <FileTextOutlined /> Chứng từ liên quan & Phân bổ chuỗi cung ứng
+                </span>
+              ),
+              children: (
+                <div className="pt-2">
+                  {detailData ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                      {/* Purchase orders */}
+                      <div className="space-y-3">
+                        <div className="font-bold text-text-main text-base flex items-center gap-2">
+                          <ShoppingCartOutlined className="text-brand" />
+                          Đơn mua hàng liên kết (Purchase Orders):
+                        </div>
+                        {detailData.purchaseReferences && detailData.purchaseReferences.length > 0 ? (
+                          <div className="space-y-2">
+                            {detailData.purchaseReferences.map((po) => (
+                              <div
+                                key={po.id}
+                                className="p-3 rounded-xl border border-border-divider bg-bg-app flex items-center justify-between hover:border-brand/30 transition-colors"
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <span className="font-bold text-brand font-mono text-xs px-2.5 py-0.5 bg-brand/10 rounded-md">
+                                    PO
+                                  </span>
+                                  {po.access === 'READABLE' ? (
+                                    <>
+                                      <button
+                                        onClick={() => navigate(`/purchase-orders/${po.id}`)}
+                                        className="font-bold text-brand hover:underline cursor-pointer text-sm"
+                                      >
+                                        {po.documentNo || po.id}
+                                      </button>
+                                      {po.workflowStatus && (
+                                        <Tag color="blue" className="text-xs font-medium">
+                                          {po.workflowStatus}
+                                        </Tag>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="text-text-muted italic flex items-center gap-1 text-xs">
+                                      <LockOutlined className="text-amber-500" />
+                                      {po.id} (Không có quyền xem chi tiết PO)
+                                    </span>
+                                  )}
+                                </div>
+                                <Tag color={po.access === 'READABLE' ? 'success' : 'default'} className="text-xs">
+                                  {po.access === 'READABLE' ? 'Được xem' : 'Bị giới hạn'}
+                                </Tag>
+                              </div>
+                            ))}
+                          </div>
                         ) : (
-                          <span className="text-text-muted italic flex items-center gap-1">
-                            <LockOutlined className="text-amber-500" />
-                            {po.id} (Không có quyền xem chi tiết PO)
-                          </span>
+                          <div className="text-text-muted italic p-4 bg-bg-app rounded-xl border border-border-divider">
+                            Chưa có đơn mua hàng liên kết.
+                          </div>
                         )}
                       </div>
-                      <Tag color={po.access === 'READABLE' ? 'success' : 'default'}>
-                        {po.access === 'READABLE' ? 'Được xem' : 'Bị giới hạn'}
-                      </Tag>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-text-muted italic">Chưa có đơn mua hàng liên kết.</div>
-              )}
-            </div>
 
-            {/* Reservations & allocations */}
-            <div className="space-y-2">
-              <div className="font-semibold text-text-main">
-                Giữ chỗ & Phân bổ nguồn cung:
-              </div>
-              {detailData.reservations?.length > 0 || detailData.allocations?.length > 0 ? (
-                <div className="space-y-1.5">
-                  {detailData.reservations?.map((res) => (
-                    <div
-                      key={res.id}
-                      className="p-2 rounded border border-border-divider bg-bg-app flex justify-between items-center"
-                    >
-                      <span>
-                        Giữ chỗ nhu cầu: <strong>{formatDecimalNumber(res.qtyBase)}</strong>
-                      </span>
-                      <Tag color="cyan">{res.status}</Tag>
+                      {/* Reservations & allocations */}
+                      <div className="space-y-3">
+                        <div className="font-bold text-text-main text-base flex items-center gap-2">
+                          <ApartmentOutlined className="text-brand" />
+                          Giữ chỗ & Phân bổ nguồn cung:
+                        </div>
+                        {detailData.reservations?.length > 0 || detailData.allocations?.length > 0 ? (
+                          <div className="space-y-2">
+                            {detailData.reservations?.map((res) => (
+                              <div
+                                key={res.id}
+                                className="p-3 rounded-xl border border-border-divider bg-bg-app flex justify-between items-center text-sm"
+                              >
+                                <span>
+                                  Giữ chỗ nhu cầu:{' '}
+                                  <strong className="text-text-main font-bold">
+                                    {formatDecimalNumber(res.qtyBase)}
+                                  </strong>
+                                </span>
+                                <Tag color="cyan" className="text-xs font-semibold">
+                                  {res.status}
+                                </Tag>
+                              </div>
+                            ))}
+                            {detailData.allocations?.map((alloc) => (
+                              <div
+                                key={alloc.id}
+                                className="p-3 rounded-xl border border-border-divider bg-bg-app flex justify-between items-center text-sm"
+                              >
+                                <span>
+                                  Phân bổ cung:{' '}
+                                  <strong className="text-text-main font-bold">
+                                    {formatDecimalNumber(alloc.qtyBase)}
+                                  </strong>
+                                </span>
+                                <Tag
+                                  color={alloc.supply.access === 'READABLE' ? 'green' : 'default'}
+                                  className="text-xs font-semibold"
+                                >
+                                  {alloc.supply.access === 'READABLE' ? 'Đã gán nguồn' : 'Nguồn bị giới hạn'}
+                                </Tag>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-text-muted italic p-4 bg-bg-app rounded-xl border border-border-divider">
+                            Chưa có bản ghi phân bổ hoặc giữ chỗ.
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  ))}
-                  {detailData.allocations?.map((alloc) => (
-                    <div
-                      key={alloc.id}
-                      className="p-2 rounded border border-border-divider bg-bg-app flex justify-between items-center"
-                    >
-                      <span>
-                        Phân bổ cung: <strong>{formatDecimalNumber(alloc.qtyBase)}</strong>
-                      </span>
-                      <Tag color={alloc.supply.access === 'READABLE' ? 'green' : 'default'}>
-                        {alloc.supply.access === 'READABLE' ? 'Đã gán nguồn' : 'Nguồn bị giới hạn'}
-                      </Tag>
-                    </div>
-                  ))}
+                  ) : null}
                 </div>
-              ) : (
-                <div className="text-text-muted italic">Chưa có bản ghi phân bổ hoặc giữ chỗ.</div>
-              )}
-            </div>
-          </div>
-        </Card>
-      )}
+              ),
+            },
+          ]}
+        />
+      </Card>
 
       {/* Modal for Line Source & Evaluation details */}
       <ReplenishmentSourceModal
@@ -873,9 +1166,9 @@ const ReplenishmentDetailContent: React.FC<{
         }
       >
         <div className="space-y-4 py-3">
-          <p className="text-xs text-text-secondary">
-            Xác nhận phê duyệt yêu cầu bổ sung hàng {documentNo}. Sau khi duyệt, kế toán có thể
-            tiến hành lập đơn mua hàng (PO).
+          <p className="text-sm text-text-secondary">
+            Xác nhận phê duyệt yêu cầu bổ sung hàng <strong className="text-text-main">{documentNo}</strong>.
+            Sau khi duyệt, kế toán có thể tiến hành lập đơn mua hàng (PO).
           </p>
           <Input.TextArea
             aria-label="Ghi chú phê duyệt"
@@ -883,6 +1176,7 @@ const ReplenishmentDetailContent: React.FC<{
             onChange={(event) => setNotes(event.target.value)}
             rows={3}
             placeholder="Ghi chú cho kế toán / người lập..."
+            className="text-sm"
           />
         </div>
       </Dialog>
@@ -903,7 +1197,7 @@ const ReplenishmentDetailContent: React.FC<{
         }
       >
         <div className="space-y-4 py-3">
-          <p className="text-xs text-text-secondary">
+          <p className="text-sm text-text-secondary">
             Nhập lý do từ chối để người tạo yêu cầu nắm rõ nguyên nhân và điều chỉnh nếu cần.
           </p>
           <Input.TextArea
@@ -913,6 +1207,7 @@ const ReplenishmentDetailContent: React.FC<{
             rows={3}
             maxLength={500}
             placeholder="Lý do từ chối..."
+            className="text-sm"
           />
         </div>
       </Dialog>
@@ -932,13 +1227,11 @@ const ReplenishmentDetailContent: React.FC<{
           </div>
         }
       >
-        <p className="py-4 text-xs text-text-secondary">
-          Yêu cầu {documentNo} sẽ được chuyển sang trạng thái <strong>Chờ duyệt</strong> để chủ
-          cửa hàng xem xét.
+        <p className="py-4 text-sm text-text-secondary">
+          Yêu cầu <strong className="text-text-main">{documentNo}</strong> sẽ được chuyển sang trạng thái{' '}
+          <strong className="text-brand">Chờ duyệt</strong> để chủ cửa hàng xem xét.
         </p>
       </Dialog>
     </div>
   );
 };
-
-

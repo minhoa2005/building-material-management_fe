@@ -7,6 +7,7 @@ import { server } from '@test/msw/server';
 import { store } from './store';
 import { baseApi } from '@shared/lib';
 import { appRoutes } from './router';
+import { replenishmentsApi } from '@features/replenishments/api/replenishmentsApi';
 
 vi.mock('./MainLayout', () => ({ MainLayout: () => <Outlet /> }));
 vi.mock('./AuthLayout', () => ({ AuthLayout: () => <Outlet /> }));
@@ -15,6 +16,22 @@ vi.mock('@features/roles', () => ({ WarehousePage: () => <div>Kho vận test</di
 afterEach(() => { localStorage.clear(); store.dispatch(baseApi.util.resetApiState()); });
 
 describe('session navigation', () => {
+  it('clears the previous user’s replenishment cache when another user signs in', async () => {
+    const profile = { id: 'sales-id', username: 'sales', fullName: 'Sales', role: 'sales', permissions: [] };
+    server.use(
+      http.get('*/replenishments', () => HttpResponse.json({ success: true, data: { items: [{ id: 'owner-only' }], total: 1, page: 1, limit: 10 } })),
+      http.post('*/auth/login', () => HttpResponse.json({ data: { accessToken: 'sales-token', user: profile } })),
+    );
+    const args = { page: 1, limit: 10 };
+    await store.dispatch(replenishmentsApi.endpoints.getReplenishments.initiate(args)).unwrap();
+    expect(replenishmentsApi.endpoints.getReplenishments.select(args)(store.getState()).data?.data.items[0].id).toBe('owner-only');
+    const router = createMemoryRouter(appRoutes, { initialEntries: ['/login'] });
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập hệ thống/i }));
+    await waitFor(() => expect(localStorage.getItem('claim_access_token')).toBe('sales-token'));
+    expect(replenishmentsApi.endpoints.getReplenishments.select(args)(store.getState()).data).toBeUndefined();
+    router.dispose();
+  });
   it('verifies the session when Back returns to login and pushes the current role landing page', async () => {
     localStorage.setItem('claim_access_token', 'token');
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner', roles: ['owner'] }));
