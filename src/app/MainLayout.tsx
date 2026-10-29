@@ -28,6 +28,7 @@ import {
 } from '@ant-design/icons';
 import { Loader } from '@shared/ui';
 import { clearAccessToken } from '@shared/lib/authToken';
+import { useCurrentRole } from '@shared/hooks';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
 import { routesConfig } from './routes.config';
@@ -79,9 +80,10 @@ export const MainLayout: FC<MainLayoutProps> = ({
     }
   }, []);
 
+  const activeRole = useCurrentRole();
   const currentUserName = savedUser?.name || defaultUserName;
   const currentUserEmail = savedUser?.email || defaultUserEmail;
-  const currentUserRole = savedUser?.role || 'admin';
+  const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
 
   const handleLogout = () => {
     clearAccessToken();
@@ -182,11 +184,11 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
       return {
         key: route.meta?.sidebar?.key || route.path,
-        label: currentUserRole === 'accountant' && route.path === '/replenishments' ? 'Yêu cầu bổ sung'
+        label: currentUserRole !== 'owner' && route.path === '/replenishments' ? 'Yêu cầu bổ sung'
           : currentUserRole === 'accountant' && route.path === '/supplier-returns' ? 'Trả hàng NCC'
           : route.meta?.sidebar?.label || route.meta?.title || route.path,
         sectionTitle,
-        badge: currentUserRole === 'accountant' ? undefined : route.meta?.sidebar?.badge,
+        badge: currentUserRole !== 'owner' && route.path === '/replenishments' || currentUserRole === 'accountant' ? undefined : route.meta?.sidebar?.badge,
         badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
         path: route.path,

@@ -8,4 +8,5 @@ export * from './PageHeader';
 export * from './SideDrawer';
 export * from './Tabs';
 export * from './SectionCard';
+export * from './ScreenSkeleton';
 
