@@ -1,4 +1,4 @@
-﻿import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -177,7 +177,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
   it('opens line evaluation snapshot modal on demand', async () => {
     renderApiDetail();
 
-    const detailBtn = await screen.findByRole('button', { name: /Xem chi tiết đánh giá/ });
+    const detailBtn = await screen.findByRole('button', { name: /Xem chi tiết/ });
     fireEvent.click(detailBtn);
 
     // Modal opens
