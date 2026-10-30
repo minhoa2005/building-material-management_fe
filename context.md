@@ -392,7 +392,7 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Own / assigned scope; Sales Staff — Own / assigned scope.
 - **Mã quyền trong seed hiện tại:** `replenishment_request:read`→OWNER/ACCOUNTANT/WAREHOUSE/SALES.
 - **Đầu vào/điều kiện:** Filter ngày tạo/người lập/status/decision, phân trang tùy chọn.
-- **Logic/kết quả:** Danh sách mã RR/sản phẩm/lượng/quyết định; Sales/Warehouse chỉ own/assigned, Owner/Accountant theo trách nhiệm. Read-only.
+- **Logic/kết quả:** Danh sách mã RR/sản phẩm/lượng/quyết định. UC-01/02: Owner xem RR mọi kho không phụ thuộc warehouseIds; Accountant xem RR trong warehouseIds; Sales/Warehouse chỉ RR createdBy chính mình VÀ kho còn trong warehouseIds. Không thêm giao người phụ trách từng RR. Read-only.
 - **Thiết kế FE:** Table/filter/query theo URL; empty không giả lỗi; không auto-submit RR khi mở trang.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
@@ -404,11 +404,15 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Own / assigned scope; Sales Staff — Own / assigned scope.
 - **Mã quyền trong seed hiện tại:** `replenishment_request:read`→OWNER/ACCOUNTANT/WAREHOUSE/SALES.
 - **Đầu vào/điều kiện:** RR ID đã lưu.
-- **Logic/kết quả:** Chi tiết nguồn thiếu/available/pending supply, dòng hàng và versioned approval history; không coi inbound là available.
-- **Thiết kế FE:** Detail hiển thị requested/covered/uncovered riêng, source links theo quyền.
+- **Logic/kết quả:** Backend trả nguồn, coverage snapshot đã lưu, reservation ACTIVE/allocation đã lưu, dòng hàng, PO links và versioned approval history; `currentStock` chỉ là available hiện tại theo sản phẩm/kho. Chưa có engine tính current shortage/suggested purchase trong UC-02; không coi inbound là available.
+- **Thiết kế FE:** Tách `evaluationSnapshot` có evaluatedAt khỏi `currentStock` có computedAt; nếu hiển thị covered/uncovered lịch sử phải ghi rõ thời điểm, không trình bày là đánh giá thiếu hiện tại. Source links theo quyền.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
 - **Truy vết:** Report 3 phần II, UC-02 (dòng 904 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+
+**Contract UC-01/02 Backend đã triển khai, FE chưa nối:** [replenishment read API](../be/src/modules/replenishments/README.md). `GET /api/replenishments` → data={items,total,page,limit}, mỗi item có lineCount/linePreview tối đa ba dòng/latestDecision. Filter `page/limit/search/warehouseId/createdBy/status/approvalDecision/createdFrom/createdTo`; ngày YYYY-MM-DD theo Asia/Saigon. `GET /api/replenishments/:id` → header/lines/approvalHistory/reservations/allocations/source links/purchase references. Dùng decimal strings, ObjectId strings, UTC ISO; trạng thái chuẩn uppercase, không map PO links thành PO_CREATED. Ref thiếu/ngoài quyền có `access=UNAVAILABLE`; không tạo link mở hoặc tải evidence từ ref này. Dữ liệu null lịch sử giữ null, approvedQtyBase="0" là quyết định hợp lệ. Không fallback localStorage khi API lỗi.
+
+Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/checkPermission; Owner xem/lọc RR mọi kho, các role khác theo warehouseIds và phạm vi người tạo tương ứng. Khi nối FE, bộ lọc kho của Owner cần cung cấp đủ kho, không dựa vào warehouseIds. Không cộng hoặc chọn phạm vi từ nhiều role/alias roles của payload. Metadata chứng từ SO/PO/stocktake trong UC-02 vẫn kiểm permission riêng; không suy ra quyền download hoặc quyền thao tác của UC khác.
 
 ### UC-03 — Create replenishment request
 

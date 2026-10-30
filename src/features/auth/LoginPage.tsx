@@ -17,6 +17,8 @@ import { Alert, Button, Checkbox, Dialog, Input, Spin, message } from "@shared/u
 import { getAccessToken, setAccessToken } from "@shared/lib/authToken";
 import { clearSession, saveSessionProfile } from "@shared/lib/authSession";
 import { getFirstSidebarRouteForRole, roleLandingFirstOrder } from "@app/routes.config";
+import { useAppDispatch } from "@app/store";
+import { baseApi } from "@shared/lib";
 import { useLazyGetMeQuery, useLoginMutation } from "./authApi";
 
 export interface DemoRolePreset {
@@ -82,6 +84,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const [loginMutation] = useLoginMutation();
   const [triggerGetMe] = useLazyGetMeQuery();
 
@@ -175,6 +178,7 @@ export const LoginPage: React.FC = () => {
         const token = res.data.accessToken;
         const loggedUser = res.data.user;
 
+        dispatch(baseApi.util.resetApiState());
         const role = saveSessionProfile(loggedUser);
         setAccessToken(token);
         const targetRoute = getFirstSidebarRouteForRole(role, [role]);
