@@ -49,8 +49,8 @@ describe('CustomerReturnCreatePage (M-S08 · UC-92)', () => {
 
     // Header & Badge
     expect(screen.getByRole('heading', { name: 'Ghi Nhận Hàng Khách Trả' })).toBeInTheDocument();
-    expect(screen.getByText('M-S08 · UC-92')).toBeInTheDocument();
-    expect(screen.getByText(/Hạn nhận trả theo chính sách/i)).toBeInTheDocument();
+    expect(screen.getByText('UC-70')).toBeInTheDocument();
+    expect(screen.getByText(/Thời hạn đổi trả sẽ được xác minh theo chứng từ/i)).toBeInTheDocument();
 
     // Group 1 Fields
     expect(screen.getByText(/Nhóm 1 — Thông Tin Phiếu Trả Hàng/i)).toBeInTheDocument();

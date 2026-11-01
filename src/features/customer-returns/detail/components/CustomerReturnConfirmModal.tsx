@@ -6,15 +6,17 @@ import {
 } from '@ant-design/icons';
 import {
   CUSTOMER_RETURN_CONDITION_LABELS,
-  PROPOSED_HANDLING_LABELS,
   type CustomerReturn,
   type CustomerReturnLineItem,
 } from '@features/customer-returns/customerReturnTypes';
 import { formatCurrency } from '@shared/lib/format';
 
+type CustomerReturnDecisionMode = 'inspection' | 'acceptance' | 'exception';
+
 export interface CustomerReturnConfirmModalProps {
   open: boolean;
   returnData: CustomerReturn;
+  mode: CustomerReturnDecisionMode;
   draftItems: CustomerReturnLineItem[];
   warehouseGeneralNotes: string;
   onGeneralNotesChange: (notes: string) => void;
@@ -25,6 +27,7 @@ export interface CustomerReturnConfirmModalProps {
 export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProps> = React.memo(({
   open,
   returnData,
+  mode,
   draftItems,
   warehouseGeneralNotes,
   onGeneralNotesChange,
@@ -76,31 +79,18 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
       ),
     },
     {
-      title: 'Hướng xử lý cuối',
-      key: 'handling',
+      title: 'Đánh giá D6',
+      key: 'eligibility',
       render: (_: unknown, record: CustomerReturnLineItem) => {
-        const handling = record.finalHandling || record.proposedHandling;
-        const color =
-          handling === 'restock'
-            ? 'green'
-            : handling === 'scrap'
-            ? 'red'
-            : 'orange';
+        const status = record.eligibilityStatus || 'PENDING';
+        const color = status === 'CASE_REVIEW' ? 'blue' : status === 'INELIGIBLE' ? 'red' : 'orange';
         return (
-          <Tag color={color} className='text-xs'>
-            {PROPOSED_HANDLING_LABELS[handling]}
-          </Tag>
+          <div className='space-y-1'>
+            <Tag color={color} className='text-xs'>{status}</Tag>
+            <div className='text-[11px] text-gray-600'>{record.assessmentReason || 'Chưa có lý do kiểm tra'}</div>
+          </div>
         );
       },
-    },
-    {
-      title: 'Vị trí cất',
-      key: 'location',
-      render: (_: unknown, record: CustomerReturnLineItem) => (
-        <span className='text-xs font-medium text-gray-800'>
-          {record.locationName || 'Chưa chọn'}
-        </span>
-      ),
     },
     {
       title: 'Thành tiền',
@@ -121,7 +111,11 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
       title={
         <div className='flex items-center gap-2 text-base font-bold text-[#11025e]'>
           <CheckCircleOutlined className='text-green-600' />
-          <span>Xác Nhận Nhập Hàng Khách Trả Vào Kho</span>
+          <span>{mode === 'inspection'
+            ? 'Ghi Nhận Kiểm Tra Hàng Khách Trả'
+            : mode === 'exception'
+              ? 'Phê Duyệt Ngoại Lệ Trả Hàng'
+              : 'Quyết Định Chấp Nhận Trả Hàng'}</span>
         </div>
       }
       width={780}
@@ -136,7 +130,7 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
           icon={<CheckCircleOutlined />}
           onClick={onConfirm}
         >
-          Xác nhận tiếp nhận & Cập nhật tồn
+          {mode === 'inspection' ? 'Ghi nhận kiểm tra' : mode === 'exception' ? 'Phê duyệt ngoại lệ' : 'Chấp nhận trả hàng'}
         </Button>,
       ]}
     >
@@ -155,17 +149,17 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
             <strong className='text-gray-900'>{returnData.customerName}</strong>
           </div>
           <div>
-            <span className='text-gray-500'>Tổng giá trị nhận:</span>{' '}
+            <span className='text-gray-500'>Giá trị hàng thực nhận (tham khảo):</span>{' '}
             <strong className='text-[#11025e]'>{formatCurrency(totalRecAmount)}</strong>
           </div>
         </div>
 
-        {discrepancies.length > 0 && (
+        {mode === 'inspection' && discrepancies.length > 0 && (
           <Alert
             type='warning'
             showIcon
             icon={<WarningOutlined />}
-            message='Cảnh báo chênh lệch số lượng thực nhận'
+            title='Cảnh báo chênh lệch số lượng thực nhận'
             description={
               <ul className='list-disc pl-4 text-xs space-y-1 mt-1'>
                 {discrepancies.map((it) => (
@@ -179,15 +173,20 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
           />
         )}
 
-        <div className='text-xs text-gray-600'>
-          Sau khi xác nhận:
-          <ul className='list-disc pl-4 space-y-1 mt-1 text-gray-700'>
-            <li>Gạch nguyên vẹn (Nhập lại khả dụng) sẽ được cộng vào đúng lô gạch ban đầu.</li>
-            <li>Gạch hư hỏng sẽ được ghi nhận vào kho hàng lỗi tại vị trí chỉ định.</li>
-            <li>Hệ thống tự động ghi vết biến động kho loại <strong>Khách trả</strong>.</li>
-            <li>Trạng thái phiếu sẽ chuyển sang <strong>Đã nhận lại</strong> để Kế toán hạch toán giảm doanh thu.</li>
-          </ul>
-        </div>
+        <Alert
+          type={mode === 'exception' ? 'warning' : 'info'}
+          showIcon
+          title={mode === 'inspection'
+            ? 'Kiểm tra và lưu giữ thuộc quyền sở hữu của khách hàng'
+            : mode === 'exception'
+              ? 'Ngoại lệ không bỏ qua điều kiện D6'
+              : 'Chấp nhận yêu cầu chưa ghi tăng tồn kho cửa hàng'}
+          description={mode === 'inspection'
+            ? 'Bước này chỉ ghi nhận số lượng, tình trạng và đánh giá. Hàng nhận giữ vẫn thuộc khách hàng; tồn cửa hàng và kế toán chưa thay đổi.'
+            : mode === 'exception'
+              ? 'Chỉ có thể phê duyệt khi dòng hàng đủ điều kiện xem xét D6. Owner phải khác người tạo yêu cầu; bước nhập kho được xử lý riêng.'
+              : 'Quyết định Sales ghi nhận tính hợp lệ của yêu cầu. Việc nhập kho được thực hiện bằng chứng từ riêng sau đó.'}
+        />
 
         <div className='border rounded overflow-hidden'>
           <Table
@@ -201,13 +200,13 @@ export const CustomerReturnConfirmModal: React.FC<CustomerReturnConfirmModalProp
 
         <div>
           <span className='text-xs font-semibold text-gray-700 block mb-1'>
-            Ghi chú chung của Thủ kho:
+            {mode === 'inspection' ? 'Ghi chú kiểm tra:' : 'Lý do quyết định (bắt buộc):'}
           </span>
           <Input.TextArea
             rows={2}
             value={warehouseGeneralNotes}
             onChange={(e) => onGeneralNotesChange(e.target.value)}
-            placeholder='Nhập ghi chú thêm khi tiếp nhận hàng...'
+            placeholder={mode === 'inspection' ? 'Nhập ghi chú kiểm tra...' : 'Nêu căn cứ chấp nhận hoặc phê duyệt ngoại lệ...'}
             className='text-xs'
           />
         </div>

@@ -4,7 +4,6 @@ import { Button, Empty, Spin } from '@shared/ui';
 import { LeftOutlined } from '@ant-design/icons';
 import { useCustomerReturnDetail } from './hooks/useCustomerReturnDetail';
 import {
-  CustomerReturnAccountingModal,
   CustomerReturnConfirmModal,
   CustomerReturnDetailHeader,
   CustomerReturnHistoryTimeline,
@@ -21,34 +20,27 @@ export const CustomerReturnDetailPage: React.FC = () => {
     returnData,
     loading,
     isWarehouse,
-    isAccountant,
     isSales,
     isOwner,
     warehouseDraftItems,
     warehouseGeneralNotes,
     setWarehouseGeneralNotes,
-    availableLocations,
-    defectLocations,
     validationError,
     confirmModalOpen,
     setConfirmModalOpen,
     rejectModalOpen,
     setRejectModalOpen,
-    accountingModalOpen,
-    setAccountingModalOpen,
     rejectReasonInput,
     setRejectReasonInput,
     updateItemReceivedBoxes,
     updateItemReceivedLoosePieces,
     updateItemCondition,
-    updateItemFinalHandling,
-    updateItemLocation,
+    updateItemAssessment,
     updateItemWarehouseNotes,
     handleOpenConfirmModal,
     handleConfirmSubmit,
     handleOpenRejectModal,
     handleRejectSubmit,
-    handlePostAccounting,
     handlePrint,
   } = useCustomerReturnDetail(id);
 
@@ -80,8 +72,12 @@ export const CustomerReturnDetailPage: React.FC = () => {
     );
   }
 
-  const isWarehouseEditMode =
-    (isWarehouse || isOwner) && returnData.status === 'pending_confirmation';
+  const isWarehouseEditMode = isWarehouse && returnData.status === 'pending_confirmation';
+  const confirmMode = isWarehouseEditMode
+    ? 'inspection'
+    : isOwner
+      ? 'exception'
+      : 'acceptance';
 
   return (
     <div className='w-full min-w-0 space-y-6 p-6'>
@@ -89,12 +85,10 @@ export const CustomerReturnDetailPage: React.FC = () => {
       <CustomerReturnDetailHeader
         returnData={returnData}
         isWarehouse={isWarehouse}
-        isAccountant={isAccountant}
         isSales={isSales}
         isOwner={isOwner}
         onOpenConfirmModal={handleOpenConfirmModal}
         onOpenRejectModal={handleOpenRejectModal}
-        onOpenAccountingModal={() => setAccountingModalOpen(true)}
         onPrint={handlePrint}
       />
 
@@ -105,14 +99,11 @@ export const CustomerReturnDetailPage: React.FC = () => {
       <CustomerReturnLinesDetailTable
         items={isWarehouseEditMode ? warehouseDraftItems : returnData.items}
         isWarehouseEditMode={isWarehouseEditMode}
-        availableLocations={availableLocations}
-        defectLocations={defectLocations}
         validationError={validationError}
         onUpdateReceivedBoxes={updateItemReceivedBoxes}
         onUpdateReceivedLoosePieces={updateItemReceivedLoosePieces}
         onUpdateCondition={updateItemCondition}
-        onUpdateFinalHandling={updateItemFinalHandling}
-        onUpdateLocation={updateItemLocation}
+        onUpdateAssessment={updateItemAssessment}
         onUpdateWarehouseNotes={updateItemWarehouseNotes}
       />
 
@@ -124,6 +115,7 @@ export const CustomerReturnDetailPage: React.FC = () => {
         <CustomerReturnConfirmModal
           open={confirmModalOpen}
           returnData={returnData}
+          mode={confirmMode}
           draftItems={warehouseDraftItems}
           warehouseGeneralNotes={warehouseGeneralNotes}
           onGeneralNotesChange={setWarehouseGeneralNotes}
@@ -143,14 +135,6 @@ export const CustomerReturnDetailPage: React.FC = () => {
         />
       )}
 
-      {accountingModalOpen && (
-        <CustomerReturnAccountingModal
-          open={accountingModalOpen}
-          returnData={returnData}
-          onCancel={() => setAccountingModalOpen(false)}
-          onConfirm={handlePostAccounting}
-        />
-      )}
     </div>
   );
 };

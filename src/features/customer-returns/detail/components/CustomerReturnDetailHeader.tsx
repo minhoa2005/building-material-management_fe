@@ -1,7 +1,6 @@
 ﻿import type { FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AccountBookOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   EditOutlined,
@@ -19,34 +18,28 @@ const { Title, Text } = Typography;
 export interface CustomerReturnDetailHeaderProps {
   returnData: CustomerReturn;
   isWarehouse: boolean;
-  isAccountant: boolean;
   isSales: boolean;
   isOwner: boolean;
   onOpenConfirmModal: () => void;
   onOpenRejectModal: () => void;
-  onOpenAccountingModal: () => void;
   onPrint: () => void;
 }
 
 export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = ({
   returnData,
   isWarehouse,
-  isAccountant,
+  isSales,
   isOwner,
   onOpenConfirmModal,
   onOpenRejectModal,
-  onOpenAccountingModal,
   onPrint,
 }) => {
   const navigate = useNavigate();
   const statusMeta = CUSTOMER_RETURN_STATUS_META[returnData.status];
 
-  const canWarehouseConfirm =
-    (isWarehouse || isOwner) && returnData.status === 'pending_confirmation';
-  const canAccountantPost =
-    (isAccountant || isOwner) &&
-    returnData.status === 'received' &&
-    !returnData.accountingPosted;
+  const canWarehouseInspect = isWarehouse && returnData.status === 'pending_confirmation';
+  const canSalesDecide = isSales && returnData.status === 'inspected';
+  const canOwnerApproveException = isOwner && returnData.status === 'inspected';
 
   return (
     <div className='w-full space-y-3 pb-2 border-b border-gray-200'>
@@ -85,11 +78,6 @@ export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = (
               <Tag color={statusMeta.color} className='text-xs font-semibold px-2.5 py-0.5 rounded'>
                 {statusMeta.label}
               </Tag>
-              {returnData.accountingPosted && (
-                <Tag color='success' icon={<CheckCircleOutlined />} className='text-xs font-medium'>
-                  Đã hạch toán giảm DT
-                </Tag>
-              )}
             </div>
             <Text type='secondary' className='text-xs'>
               Tạo lúc {returnData.createdAt} bởi {returnData.createdBy} • Kho nhận:{' '}
@@ -112,35 +100,35 @@ export const CustomerReturnDetailHeader: FC<CustomerReturnDetailHeaderProps> = (
             </Button>
           )}
 
-          {canWarehouseConfirm && (
+          {canWarehouseInspect && (
             <Space>
-              <Button
-                danger
-                icon={<CloseCircleOutlined />}
-                onClick={onOpenRejectModal}
-              >
-                Từ chối nhận
-              </Button>
               <Button
                 type='primary'
                 className='bg-[#11025e]! border-[#11025e]!'
                 icon={<CheckCircleOutlined />}
                 onClick={onOpenConfirmModal}
               >
-                Xác nhận nhận lại
+                Ghi nhận kiểm tra
               </Button>
             </Space>
           )}
 
-          {canAccountantPost && (
-            <Button
-              type='primary'
-              className='bg-[#11025e]! border-[#11025e]!'
-              icon={<AccountBookOutlined />}
-              onClick={onOpenAccountingModal}
-            >
-              Hạch toán giảm doanh thu
-            </Button>
+          {(canSalesDecide || canOwnerApproveException) && (
+            <Space>
+              {canSalesDecide && (
+                <Button danger icon={<CloseCircleOutlined />} onClick={onOpenRejectModal}>
+                  Từ chối yêu cầu
+                </Button>
+              )}
+              <Button
+                type='primary'
+                className='bg-[#11025e]! border-[#11025e]!'
+                icon={<CheckCircleOutlined />}
+                onClick={onOpenConfirmModal}
+              >
+                {canSalesDecide ? 'Chấp nhận trả hàng' : 'Phê duyệt ngoại lệ'}
+              </Button>
+            </Space>
           )}
         </div>
       </div>

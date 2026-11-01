@@ -6,24 +6,18 @@ import type {
   CustomerReturn,
   CustomerReturnCondition,
   CustomerReturnLineItem,
-  ProposedHandling,
 } from '@features/customer-returns/customerReturnTypes';
-import { ownerStore } from '@shared/lib';
-import type { WarehouseLocation } from '@features/warehouses/types';
 
 export interface UseCustomerReturnDetailReturn {
   returnData: CustomerReturn | null;
   loading: boolean;
   role: string;
   isWarehouse: boolean;
-  isAccountant: boolean;
   isSales: boolean;
   isOwner: boolean;
   warehouseDraftItems: CustomerReturnLineItem[];
   warehouseGeneralNotes: string;
   setWarehouseGeneralNotes: (notes: string) => void;
-  availableLocations: WarehouseLocation[];
-  defectLocations: WarehouseLocation[];
   // Validation
   hasDiscrepancies: boolean;
   validationError: string | null;
@@ -32,32 +26,28 @@ export interface UseCustomerReturnDetailReturn {
   setConfirmModalOpen: (open: boolean) => void;
   rejectModalOpen: boolean;
   setRejectModalOpen: (open: boolean) => void;
-  accountingModalOpen: boolean;
-  setAccountingModalOpen: (open: boolean) => void;
   rejectReasonInput: string;
   setRejectReasonInput: (val: string) => void;
   // Item edit actions
   updateItemReceivedBoxes: (lineId: string, boxes: number) => void;
   updateItemReceivedLoosePieces: (lineId: string, loose: number) => void;
   updateItemCondition: (lineId: string, condition: CustomerReturnCondition) => void;
-  updateItemFinalHandling: (lineId: string, handling: ProposedHandling) => void;
-  updateItemLocation: (lineId: string, locationId: string, locationName: string) => void;
+  updateItemAssessment: (lineId: string, updates: Partial<CustomerReturnLineItem>) => void;
   updateItemWarehouseNotes: (lineId: string, notes: string) => void;
   // Handlers
   handleOpenConfirmModal: () => void;
   handleConfirmSubmit: () => void;
   handleOpenRejectModal: () => void;
   handleRejectSubmit: () => void;
-  handlePostAccounting: () => void;
   handlePrint: () => void;
   reload: () => void;
 }
 
 function initDraftItems(item: CustomerReturn): CustomerReturnLineItem[] {
   return item.items.map((it) => {
-    const receivedBoxes = it.receivedBoxes ?? it.returnBoxes;
-    const receivedLoosePieces = it.receivedLoosePieces ?? it.returnLoosePieces;
-    const actualCondition = it.actualCondition ?? it.condition;
+    const receivedBoxes = it.receivedBoxes ?? 0;
+    const receivedLoosePieces = it.receivedLoosePieces ?? 0;
+    const actualCondition = it.actualCondition ?? 'needs_inspection';
     const finalHandling = it.finalHandling ?? it.proposedHandling;
     const totalReceivedBoxes = Number(
       (receivedBoxes + receivedLoosePieces / (it.piecesPerBox || 1)).toFixed(2),
@@ -74,9 +64,12 @@ function initDraftItems(item: CustomerReturn): CustomerReturnLineItem[] {
       receivedLoosePieces,
       actualCondition,
       finalHandling,
-      locationId: it.locationId || '',
-      locationName: it.locationName || '',
       warehouseNotes: it.warehouseNotes || '',
+      installationStatus: it.installationStatus ?? 'UNKNOWN',
+      damageCause: it.damageCause ?? 'UNKNOWN',
+      deadlineStatus: it.deadlineStatus ?? 'UNKNOWN',
+      deadlineReference: it.deadlineReference || '',
+      assessmentReason: it.assessmentReason || '',
       totalReceivedBoxes,
       totalReceivedSqm,
       actualTotalAmount,
@@ -89,7 +82,6 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
   const role = useCurrentRole();
 
   const isWarehouse = role === 'warehouse';
-  const isAccountant = role === 'accountant';
   const isSales = role === 'sales';
   const isOwner = role === 'owner';
 
@@ -118,26 +110,7 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
 
   const [confirmModalOpen, setConfirmModalOpen] = useState<boolean>(false);
   const [rejectModalOpen, setRejectModalOpen] = useState<boolean>(false);
-  const [accountingModalOpen, setAccountingModalOpen] = useState<boolean>(false);
   const [rejectReasonInput, setRejectReasonInput] = useState<string>('');
-
-  // Locations for current warehouse
-  const allLocations = useMemo(() => {
-    return ownerStore.getLocations();
-  }, []);
-
-  const availableLocations = useMemo(() => {
-    if (!returnData) return allLocations;
-    return allLocations.filter(
-      (loc) => loc.warehouseId === returnData.warehouseId && loc.status === 'active',
-    );
-  }, [allLocations, returnData]);
-
-  const defectLocations = useMemo(() => {
-    return availableLocations.filter(
-      (loc) => loc.type === 'defect' || loc.zone.toLowerCase().includes('lỗi'),
-    );
-  }, [availableLocations]);
 
   // Check discrepancies (any item with received < sales)
   const hasDiscrepancies = useMemo(() => {
@@ -158,16 +131,9 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
         return `Dòng "${it.productName}": SL thực nhận (${totalRec.toFixed(2)} hộp) vượt quá SL Sales ghi (${it.totalReturnBoxes} hộp).`;
       }
 
-      if (it.finalHandling === 'scrap' && !it.locationId) {
-        return `Dòng "${it.productName}": Hàng hư hỏng bắt buộc phải chọn vị trí Khu hàng lỗi.`;
-      }
-
-      if (it.finalHandling === 'restock' && it.actualCondition !== 'intact_unopened') {
-        return `Dòng "${it.productName}": Nhập lại khả dụng chỉ cho phép gạch còn tốt – nguyên hộp.`;
-      }
-
-      if (it.finalHandling === 'restock' && (it.receivedLoosePieces ?? 0) > 0) {
-        return `Dòng "${it.productName}": Nhập lại khả dụng không cho phép nhận viên lẻ (chỉ nhận hộp nguyên vẹn).`;
+      if (!it.assessmentReason?.trim()) return `Dòng "${it.productName}": cần ghi lý do kiểm tra.`;
+      if (it.deadlineStatus && it.deadlineStatus !== 'UNKNOWN' && !it.deadlineReference?.trim()) {
+        return `Dòng "${it.productName}": thời hạn đã xác định cần dẫn chiếu điều khoản hoặc chứng cứ.`;
       }
     }
     return null;
@@ -217,16 +183,9 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
           const actualTotalAmount = Math.round(totalRecSqm * it.unitPrice);
           const differenceBoxes = Number((totalRecBoxes - it.totalReturnBoxes).toFixed(2));
 
-          // If receiving loose pieces, cannot restock directly as full boxes
-          let finalHandling = it.finalHandling;
-          if (validLoose > 0 && finalHandling === 'restock') {
-            finalHandling = 'pending_inspection';
-          }
-
           return {
             ...it,
             receivedLoosePieces: validLoose,
-            finalHandling,
             totalReceivedBoxes: totalRecBoxes,
             totalReceivedSqm: totalRecSqm,
             actualTotalAmount,
@@ -243,93 +202,16 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
       setWarehouseDraftItems((prev) =>
         prev.map((it) => {
           if (it.id !== lineId) return it;
-          let finalHandling = it.finalHandling;
-          let locationId = it.locationId;
-          let locationName = it.locationName;
-
-          if (condition === 'damaged') {
-            finalHandling = 'scrap';
-            // Auto pick defect location if current location is not defect
-            const isCurrDefect = defectLocations.some((l) => l.id === locationId);
-            if (!isCurrDefect && defectLocations.length > 0) {
-              locationId = defectLocations[0].id;
-              locationName = `${defectLocations[0].code} (${defectLocations[0].zone})`;
-            }
-          } else if (condition !== 'intact_unopened' && finalHandling === 'restock') {
-            finalHandling = 'pending_inspection';
-          }
-
-          return {
-            ...it,
-            actualCondition: condition,
-            finalHandling,
-            locationId,
-            locationName,
-          };
-        }),
-      );
-    },
-    [defectLocations],
-  );
-
-  const updateItemFinalHandling = useCallback(
-    (lineId: string, handling: ProposedHandling) => {
-      setWarehouseDraftItems((prev) =>
-        prev.map((it) => {
-          if (it.id !== lineId) return it;
-          // Constraint: damaged condition is locked to scrap
-          if (it.actualCondition === 'damaged' && handling !== 'scrap') {
-            message.warning('Gạch hư hỏng bắt buộc phải chuyển hư hỏng (scrap)');
-            return it;
-          }
-          // Constraint: restock only for intact_unopened and 0 loose pieces
-          if (handling === 'restock') {
-            if (it.actualCondition !== 'intact_unopened' || (it.receivedLoosePieces ?? 0) > 0) {
-              message.warning(
-                'Nhập lại khả dụng chỉ áp dụng cho gạch còn tốt – nguyên hộp và không có viên lẻ',
-              );
-              return it;
-            }
-          }
-
-          let locationId = it.locationId;
-          let locationName = it.locationName;
-
-          if (handling === 'scrap') {
-            const isCurrDefect = defectLocations.some((l) => l.id === locationId);
-            if (!isCurrDefect && defectLocations.length > 0) {
-              locationId = defectLocations[0].id;
-              locationName = `${defectLocations[0].code} (${defectLocations[0].zone})`;
-            }
-          }
-
-          return {
-            ...it,
-            finalHandling: handling,
-            locationId,
-            locationName,
-          };
-        }),
-      );
-    },
-    [defectLocations],
-  );
-
-  const updateItemLocation = useCallback(
-    (lineId: string, locationId: string, locationName: string) => {
-      setWarehouseDraftItems((prev) =>
-        prev.map((it) => {
-          if (it.id !== lineId) return it;
-          return {
-            ...it,
-            locationId,
-            locationName,
-          };
+          return { ...it, actualCondition: condition };
         }),
       );
     },
     [],
   );
+
+  const updateItemAssessment = useCallback((lineId: string, updates: Partial<CustomerReturnLineItem>) => {
+    setWarehouseDraftItems((prev) => prev.map((it) => it.id === lineId ? { ...it, ...updates } : it));
+  }, []);
 
   const updateItemWarehouseNotes = useCallback((lineId: string, notes: string) => {
     setWarehouseDraftItems((prev) =>
@@ -354,22 +236,35 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
 
   const handleConfirmSubmit = useCallback(() => {
     if (!returnData) return;
-    if (validationError) {
-      message.error(validationError);
-      return;
+    let updated: CustomerReturn | undefined;
+    if (isWarehouse) {
+      if (validationError) {
+        message.error(validationError);
+        return;
+      }
+      updated = customerReturnStore.confirmCustomerReturn(returnData.id, {
+        items: warehouseDraftItems,
+        warehouseNotes: warehouseGeneralNotes,
+      });
+    } else {
+      if (!warehouseGeneralNotes.trim()) {
+        message.error('Vui lòng ghi lý do quyết định.');
+        return;
+      }
+      const decisionKind = isOwner ? 'EXCEPTION_APPROVAL' : 'STANDARD_ACCEPTANCE';
+      updated = customerReturnStore.decideCustomerReturn(returnData.id, warehouseGeneralNotes, decisionKind);
     }
-
-    const updated = customerReturnStore.confirmCustomerReturn(returnData.id, {
-      items: warehouseDraftItems,
-      warehouseNotes: warehouseGeneralNotes,
-    });
 
     if (updated) {
       setConfirmModalOpen(false);
-      message.success('Xác nhận tiếp nhận và nhập hàng khách trả thành công!');
+      message.success(isWarehouse
+        ? 'Đã ghi nhận kiểm tra; hàng chưa được nhập vào tồn sở hữu của cửa hàng.'
+        : 'Đã ghi nhận quyết định chấp nhận; bước nhập kho sẽ được thực hiện riêng.');
       reload();
+    } else if (!isWarehouse) {
+      message.error('Không thể chấp nhận: mọi dòng cần đủ điều kiện D6 và đã có số lượng nhận thực tế.');
     }
-  }, [returnData, validationError, warehouseDraftItems, warehouseGeneralNotes, reload]);
+  }, [returnData, isWarehouse, isOwner, validationError, warehouseDraftItems, warehouseGeneralNotes, reload]);
 
   const handleOpenRejectModal = useCallback(() => {
     setRejectReasonInput('');
@@ -379,7 +274,7 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
   const handleRejectSubmit = useCallback(() => {
     if (!returnData) return;
     if (!rejectReasonInput.trim()) {
-      message.error('Vui lòng nhập lý do từ chối nhận hàng.');
+      message.error('Vui lòng nhập lý do từ chối yêu cầu trả hàng.');
       return;
     }
 
@@ -390,20 +285,10 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
 
     if (updated) {
       setRejectModalOpen(false);
-      message.success('Đã từ chối tiếp nhận hàng khách trả.');
+      message.success('Đã ghi nhận Sales từ chối yêu cầu trả hàng.');
       reload();
     }
   }, [returnData, rejectReasonInput, reload]);
-
-  const handlePostAccounting = useCallback(() => {
-    if (!returnData) return;
-    const updated = customerReturnStore.postAccounting(returnData.id);
-    if (updated) {
-      setAccountingModalOpen(false);
-      message.success('Hạch toán giảm doanh thu và công nợ thành công!');
-      reload();
-    }
-  }, [returnData, reload]);
 
   const handlePrint = useCallback(() => {
     window.print();
@@ -414,35 +299,28 @@ export function useCustomerReturnDetail(returnId?: string): UseCustomerReturnDet
     loading,
     role,
     isWarehouse,
-    isAccountant,
     isSales,
     isOwner,
     warehouseDraftItems,
     warehouseGeneralNotes,
     setWarehouseGeneralNotes,
-    availableLocations,
-    defectLocations,
     hasDiscrepancies,
     validationError,
     confirmModalOpen,
     setConfirmModalOpen,
     rejectModalOpen,
     setRejectModalOpen,
-    accountingModalOpen,
-    setAccountingModalOpen,
     rejectReasonInput,
     setRejectReasonInput,
     updateItemReceivedBoxes,
     updateItemReceivedLoosePieces,
     updateItemCondition,
-    updateItemFinalHandling,
-    updateItemLocation,
+    updateItemAssessment,
     updateItemWarehouseNotes,
     handleOpenConfirmModal,
     handleConfirmSubmit,
     handleOpenRejectModal,
     handleRejectSubmit,
-    handlePostAccounting,
     handlePrint,
     reload,
   };

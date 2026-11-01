@@ -27,8 +27,10 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Loader } from '@shared/ui';
+import { baseApi } from '@shared/lib';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { useCurrentRole } from '@shared/hooks';
+import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
 import { routesConfig } from './routes.config';
@@ -68,6 +70,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
 
   const savedUser = useMemo(() => {
     try {
@@ -86,6 +89,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
 
   const handleLogout = () => {
+    dispatch(baseApi.util.resetApiState());
     clearAccessToken();
     try {
       localStorage.removeItem('tile_erp_user');

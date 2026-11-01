@@ -209,14 +209,14 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/supplier-returns',
     lazyComponent: lazy(() =>
-      import('@features/supplier-returns/list/SupplierReturnsPage').then((m) => ({ default: m.SupplierReturnsPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.SupplierReturnsListPage })),
     ),
     meta: {
       title: 'Trả Hàng NCC',
       requiresAuth: true,
       allowedRoles: ['owner', 'accountant', 'warehouse'],
       sidebar: {
-        label: 'Duyệt Trả NCC',
+        label: 'Trả Nhà Cung Cấp',
         key: '/supplier-returns',
         order: 5,
       },
@@ -455,18 +455,18 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/lots/:id/trace',
     lazyComponent: lazy(() =>
-      import('@features/lots/detail/LotTracePage').then((m) => ({ default: m.LotTracePage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.WorkflowTracePage })),
     ),
     meta: {
       title: 'Truy Xuất Nguồn Gốc Lô',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
   {
     path: '/defective-goods',
     lazyComponent: lazy(() =>
-      import('@features/defective-goods/list/DefectiveGoodsListPage').then((m) => ({ default: m.DefectiveGoodsListPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.DefectsListPage })),
     ),
     meta: {
       title: 'Hàng Lỗi',
@@ -482,7 +482,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/defective-goods/:id',
     lazyComponent: lazy(() =>
-      import('@features/defective-goods/detail/DefectiveGoodDetailPage').then((m) => ({ default: m.DefectiveGoodDetailPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.DefectsDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Hàng Lỗi',
@@ -656,18 +656,18 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/supplier-returns/create',
     lazyComponent: lazy(() =>
-      import('@features/supplier-returns/step/SupplierReturnCreatePage').then((m) => ({ default: m.SupplierReturnCreatePage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.SupplierReturnsCreatePage })),
     ),
     meta: {
       title: 'Tạo Yêu Cầu Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['accountant', 'warehouse', 'owner'],
+      allowedRoles: ['warehouse'],
     },
   },
   {
     path: '/supplier-returns/:id',
     lazyComponent: lazy(() =>
-      import('@features/supplier-returns/detail/SupplierReturnDetailPage').then((m) => ({ default: m.SupplierReturnDetailPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.SupplierReturnsDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Trả Hàng NCC',
@@ -732,7 +732,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns',
     lazyComponent: lazy(() =>
-      import('@features/customer-returns/list/CustomerReturnsListPage').then((m) => ({ default: m.CustomerReturnsListPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsListPage })),
     ),
     meta: {
       title: 'Hàng Khách Trả',
@@ -748,7 +748,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns/create',
     lazyComponent: lazy(() =>
-      import('@features/customer-returns/step/CustomerReturnCreatePage').then((m) => ({ default: m.CustomerReturnCreatePage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsCreatePage })),
     ),
     meta: {
       title: 'Ghi Nhận Hàng Khách Trả',
@@ -759,7 +759,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/returns/:id',
     lazyComponent: lazy(() =>
-      import('@features/customer-returns/detail/CustomerReturnDetailPage').then((m) => ({ default: m.CustomerReturnDetailPage })),
+      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Hàng Khách Trả',
@@ -896,6 +896,31 @@ export const routesConfig: AppRouteItem[] = [
     path: '/warehouse/sales-orders/:id',
     lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseSalesOrderDetailPage }))),
     meta: { title: 'Đơn bán liên quan', requiresAuth: true, allowedRoles: ['warehouse'] },
+  },
+  {
+    path: '/defective-goods/create',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.DefectsCreatePage }))),
+    meta: { title: 'Kiểm tra và cách ly hàng lỗi', requiresAuth: true, allowedRoles: ['warehouse'] },
+  },
+  {
+    path: '/failed-deliveries',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesListPage }))),
+    meta: { title: 'Giao thất bại', requiresAuth: true, allowedRoles: ['owner', 'warehouse', 'accountant'], sidebar: { label: 'Giao Thất Bại', key: '/failed-deliveries', order: 23 } },
+  },
+  {
+    path: '/failed-deliveries/create',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesCreatePage }))),
+    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, allowedRoles: ['warehouse'] },
+  },
+  {
+    path: '/failed-deliveries/:id',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesDetailPage }))),
+    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, allowedRoles: ['owner', 'warehouse', 'accountant'] },
+  },
+  {
+    path: '/external-references',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.ExternalReferencesPage }))),
+    meta: { title: 'Tham chiếu chứng từ ngoài', requiresAuth: true, allowedRoles: ['accountant'], sidebar: { label: 'Chứng Từ Ngoài', key: '/external-references', order: 24 } },
   },
   {
     path: '/forbidden',
