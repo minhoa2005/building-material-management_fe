@@ -1,454 +1,284 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AppstoreAddOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { useCurrentRole } from '@shared/hooks';
 import {
-  ArrowLeftOutlined,
-  CopyOutlined,
-  InfoCircleOutlined,
-} from '@ant-design/icons';
-import { Button, Dialog, message } from '@shared/ui';
-import { ownerStore } from '@shared/lib';
-import type {
-  PackagingLevel,
-  TileCategory,
-  TileGrade,
-  TileMaterial,
-  TileProductDetail,
-  TileSurface,
-} from '../types';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  PageHeader,
+  Result,
+  Select,
+  message,
+} from '@shared/ui';
 import {
-  ProductBasicInfoCard,
-  ProductBatchLotPolicyCard,
-  ProductCreateActionsCard,
-  ProductGeometryPreviewCard,
-  ProductInventoryPriceCard,
-  ProductTechnicalSpecsCard,
-} from './components';
+  useCreateProductMutation,
+  useGetProductOptionsQuery,
+  type CreateProductInput,
+} from '@features/products/api/productsApi';
 
 export const ProductCreatePage: React.FC = () => {
   const navigate = useNavigate();
-  const salesPolicy = ownerStore.getSalesPolicy();
-  const suppliers = useMemo(() => ownerStore.getSuppliers(), []);
+  const role = useCurrentRole();
+  const isOwner = role === 'owner';
 
-  // Form State
-  const [sku, setSku] = useState('');
-  const [name, setName] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [category, setCategory] = useState<TileCategory>('Gạch lát nền');
-  const [description, setDescription] = useState('');
-  const [length, setLength] = useState<number | ''>(600);
-  const [width, setWidth] = useState<number | ''>(600);
-  const [thickness, setThickness] = useState<number | ''>(9.5);
-  const [surface, setSurface] = useState<TileSurface>('Bóng');
-  const [material, setMaterial] = useState<TileMaterial>('Porcelain');
-  const [grade, setGrade] = useState<TileGrade>('A1');
-  const [brand, setBrand] = useState('Prime');
-  const [origin, setOrigin] = useState('Việt Nam');
-  const [waterAbsorption, setWaterAbsorption] = useState('E ≤ 0.5% (Tiêu chuẩn ISO 13006)');
-  const [slipResistance, setSlipResistance] = useState('R9 (Chống trơn thông thường)');
-  const [oddLotThreshold, setOddLotThreshold] = useState<number>(
-    salesPolicy.defaultOddLotThreshold || 10,
-  );
-  const [minStockSqm, setMinStockSqm] = useState<number | ''>(500);
-  const [maxStockSqm, setMaxStockSqm] = useState<number | ''>(2500);
-  const [refPrice, setRefPrice] = useState<number | ''>(220000);
-  const [defaultSupplier, setDefaultSupplier] = useState(
-    suppliers[0]?.name || 'Công ty Cổ phần Prime Group',
-  );
+  const [form] = Form.useForm();
+  const [errorMsg, setErrorMsg] = useState('');
 
-  // Errors state
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const { data: optionsData, isLoading: isLoadingOptions } = useGetProductOptionsQuery();
+  const [createProduct, { isLoading }] = useCreateProductMutation();
 
-  // Calculate sqm per piece automatically: D * R / 1,000,000
-  const sqmPerPiece = useMemo(() => {
-    if (typeof length === 'number' && typeof width === 'number' && length > 0 && width > 0) {
-      return Math.round(((length * width) / 1000000) * 10000) / 10000;
-    }
-    return 0;
-  }, [length, width]);
+  const uoms = optionsData?.data?.uoms || [];
 
-  // Dimension presets handler
-  const handleSelectDimensionPreset = useCallback((l: number, w: number, th: number) => {
-    setLength(l);
-    setWidth(w);
-    setThickness(th);
-    setErrors((prev) => ({ ...prev, length: '', width: '' }));
-    message.info(`Đã áp dụng kích thước chuẩn ${l}×${w} mm (độ dày ${th} mm)`);
-  }, []);
+  if (!isOwner) {
+    return (
+      <Result
+        status="403"
+        title="Không có quyền truy cập"
+        subTitle="Chỉ Chủ cửa hàng (Owner) mới có quyền tạo sản phẩm mới vào danh mục."
+      />
+    );
+  }
 
-  // Auto-generate SKU
-  const handleAutoGenerateSku = useCallback(() => {
-    const brandPrefix = brand.substring(0, 3).toUpperCase();
-    const dimPrefix = length && width ? `${length}${width}` : 'MIX';
-    const rand = Math.floor(100 + Math.random() * 900);
-    setSku(`GK-${brandPrefix}-${dimPrefix}-${grade}-${rand}`);
-    setErrors((prev) => ({ ...prev, sku: '' }));
-  }, [brand, length, width, grade]);
+  const handleSubmit = async () => {
+    setErrorMsg('');
+    try {
+      const values = await form.validateFields();
 
-  const validate = useCallback((): boolean => {
-    const newErrors: Record<string, string> = {};
+      const lengthMm = values.lengthMm ? Number(values.lengthMm) : undefined;
+      const widthMm = values.widthMm ? Number(values.widthMm) : undefined;
+      const thicknessMm = values.thicknessMm ? Number(values.thicknessMm) : undefined;
 
-    if (!sku.trim()) {
-      newErrors.sku = 'Mã sản phẩm là bắt buộc (3–30 ký tự).';
-    } else if (sku.length < 3 || sku.length > 30) {
-      newErrors.sku = 'Mã sản phẩm phải từ 3 đến 30 ký tự.';
-    } else {
-      const existing = ownerStore
-        .getProducts()
-        .find((p) => p.sku.toLowerCase() === sku.trim().toLowerCase());
-      if (existing) {
-        newErrors.sku = `Mã sản phẩm đã tồn tại cho ${existing.name}.`;
-      }
-    }
-
-    if (!name.trim()) {
-      newErrors.name = 'Tên mẫu sản phẩm là bắt buộc (2–200 ký tự).';
-    } else if (name.length < 2 || name.length > 200) {
-      newErrors.name = 'Tên mẫu sản phẩm phải từ 2 đến 200 ký tự.';
-    }
-
-    if (typeof length !== 'number' || length <= 0) {
-      newErrors.length = 'Chiều dài phải là số nguyên > 0 (mm).';
-    }
-    if (typeof width !== 'number' || width <= 0) {
-      newErrors.width = 'Chiều rộng phải là số nguyên > 0 (mm).';
-    }
-
-    if (typeof minStockSqm === 'number' && typeof maxStockSqm === 'number') {
-      if (maxStockSqm <= minStockSqm) {
-        newErrors.maxStockSqm = 'Tồn tối đa phải lớn hơn tồn tối thiểu.';
-      }
-    }
-
-    if (typeof refPrice !== 'number' || refPrice < 0) {
-      newErrors.refPrice = 'Giá bán tham chiếu phải ≥ 0 đ/m².';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [sku, name, length, width, minStockSqm, maxStockSqm, refPrice]);
-
-  const buildProductObject = useCallback((): TileProductDetail => {
-    const len = typeof length === 'number' ? length : 600;
-    const wid = typeof width === 'number' ? width : 600;
-    const sqm = Math.round(((len * wid) / 1000000) * 10000) / 10000;
-
-    const defaultPackaging: PackagingLevel[] = [
-      {
-        id: `pkg-${Date.now()}-1`,
-        name: 'Viên',
-        factor: 1,
-        sqm: sqm,
-        isDefaultImport: false,
-        isDefaultExport: false,
-      },
-      {
-        id: `pkg-${Date.now()}-2`,
-        name: 'Hộp',
-        factor: 4,
-        sqm: Math.round(sqm * 4 * 100) / 100,
-        isDefaultImport: false,
-        isDefaultExport: true,
-        weightKg: 28,
-      },
-      {
-        id: `pkg-${Date.now()}-3`,
-        name: 'Pallet',
-        factor: 160,
-        sqm: Math.round(sqm * 160 * 100) / 100,
-        isDefaultImport: true,
-        isDefaultExport: false,
-        weightKg: 1150,
-      },
-    ];
-
-    return {
-      id: `prod-${Date.now()}`,
-      sku: sku.trim(),
-      name: name.trim(),
-      barcode: barcode.trim() || undefined,
-      category,
-      description: description.trim() || undefined,
-      dimensions: {
-        length: len,
-        width: wid,
-        thickness: typeof thickness === 'number' ? thickness : undefined,
-      },
-      surface,
-      material,
-      grade,
-      brand,
-      origin,
-      baseUnit: 'Viên',
-      sqmPerPiece: sqm,
-      isLotManaged: true,
-      oddLotThreshold: Number(oddLotThreshold) || 10,
-      minStockSqm: Number(minStockSqm) || 0,
-      maxStockSqm: Number(maxStockSqm) || 1000,
-      refPrice: Number(refPrice) || 0,
-      defaultSupplier,
-      status: 'active',
-      packaging: defaultPackaging,
-      currentStockSqm: 0,
-      currentBoxes: 0,
-      createdAt: new Date().toLocaleDateString('vi-VN'),
-    };
-  }, [
-    sku,
-    name,
-    barcode,
-    category,
-    description,
-    length,
-    width,
-    thickness,
-    surface,
-    material,
-    grade,
-    brand,
-    origin,
-    oddLotThreshold,
-    minStockSqm,
-    maxStockSqm,
-    refPrice,
-    defaultSupplier,
-  ]);
-
-  const handleSave = useCallback(
-    (target: 'detail' | 'packaging' | 'create-next') => {
-      if (!validate()) {
-        message.error(
-          'Vui lòng kiểm tra lại các trường thông tin bắt buộc còn thiếu hoặc sai định dạng!',
-        );
+      if ((lengthMm && !widthMm) || (!lengthMm && widthMm)) {
+        setErrorMsg('Chiều dài và chiều rộng phải cùng được nhập hoặc cùng để trống.');
         return;
       }
 
-      const newProd = buildProductObject();
-      ownerStore.saveProduct(newProd);
-
-      if (target === 'detail') {
-        message.success(`Đã tạo thành công sản phẩm SKU: ${newProd.sku}`);
-        navigate(`/products/${newProd.id}`);
-      } else if (target === 'packaging') {
-        message.success(`Đã tạo sản phẩm! Tiếp tục cấu hình quy cách đóng gói.`);
-        navigate(`/products/${newProd.id}/packaging`);
-      } else if (target === 'create-next') {
-        message.success(`Đã lưu ${newProd.sku}. Sẵn sàng tạo sản phẩm tiếp theo.`);
-        setSku('');
-        setName('');
-        setBarcode('');
-        setDescription('');
-        setErrors({});
+      if (lengthMm && lengthMm <= 0) {
+        setErrorMsg('Chiều dài phải lớn hơn 0.');
+        return;
       }
-    },
-    [validate, buildProductObject, navigate],
-  );
-
-  // Clone into another grade (A2 or A3)
-  const handleCloneOtherGrade = useCallback(
-    (targetGrade: TileGrade) => {
-      setGrade(targetGrade);
-      const prefix = brand.substring(0, 3).toUpperCase();
-      const dim = length && width ? `${length}${width}` : '600600';
-      setSku(`GK-${prefix}-${dim}-${targetGrade}-${Math.floor(100 + Math.random() * 900)}`);
-      if (typeof refPrice === 'number') {
-        const discount = targetGrade === 'A2' ? 0.85 : 0.7;
-        setRefPrice(Math.round(refPrice * discount));
+      if (widthMm && widthMm <= 0) {
+        setErrorMsg('Chiều rộng phải lớn hơn 0.');
+        return;
       }
-      message.info(
-        `Đã nhân bản thông số sang Loại ${targetGrade}, giá bán đã được tự động điều chỉnh theo chính sách.`,
-      );
-    },
-    [brand, length, width, refPrice],
-  );
+      if (thicknessMm && thicknessMm <= 0) {
+        setErrorMsg('Độ dày phải lớn hơn 0.');
+        return;
+      }
 
-  const formatVND = useCallback((num: number) => {
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-      maximumFractionDigits: 0,
-    }).format(num);
-  }, []);
+      const payload: CreateProductInput = {
+        sku: values.sku.trim().toUpperCase(),
+        name: values.name.trim(),
+        baseUomId: values.baseUomId,
+        wholeBaseUnits: Boolean(values.wholeBaseUnits),
+        lengthMm,
+        widthMm,
+        thicknessMm,
+        category: values.category?.trim() || undefined,
+        brand: values.brand?.trim() || undefined,
+        material: values.material?.trim() || undefined,
+        surface: values.surface?.trim() || undefined,
+        origin: values.origin?.trim() || undefined,
+        description: values.description?.trim() || undefined,
+      };
 
-  const minStockBudget = (Number(minStockSqm) || 0) * (Number(refPrice) || 0);
-  const maxStockBudget = (Number(maxStockSqm) || 0) * (Number(refPrice) || 0);
-  const boxEstimatedSqm = Math.round(sqmPerPiece * 4 * 100) / 100;
-  const boxEstimatedPrice = Math.round(boxEstimatedSqm * (Number(refPrice) || 0));
+      const res = await createProduct(payload).unwrap();
+      message.success('Đã tạo sản phẩm mới thành công (Phiên bản 1).');
+      navigate(`/products/${res.data.id}`);
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string; code?: string } };
+      if (apiErr?.data?.message) {
+        setErrorMsg(
+          apiErr.data.code === 'ERR-CORE-409-002'
+            ? 'Mã SKU này đã tồn tại trong hệ thống. Vui lòng chọn SKU khác.'
+            : apiErr.data.message
+        );
+      } else if (err instanceof Error) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg('Đã xảy ra lỗi khi tạo sản phẩm.');
+      }
+    }
+  };
 
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
-        {/* =========================================================================
-            TOP BANNER & BREADCRUMB
-            ========================================================================= */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border-divider/60 pb-4">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmCancelOpen(true)}
-              leftIcon={<ArrowLeftOutlined />}
-            >
-              Quay lại
-            </Button>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-semibold text-brand">
-                  Tạo sản phẩm mới
-                </span>
-                <span className="text-xs text-text-muted">
-                  Khai báo danh mục gạch ốp lát toàn hệ thống
-                </span>
-              </div>
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
-                Khai Báo Sản Phẩm Mới (Master SKU)
-              </h1>
-            </div>
-          </div>
-
-          {/* Nút nhân bản nhanh cho loại 2/3 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<CopyOutlined />}
-              onClick={() => handleCloneOtherGrade('A2')}
-            >
-              Nhân bản sang Loại 2 (A2)
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<CopyOutlined />}
-              onClick={() => handleCloneOtherGrade('A3')}
-            >
-              Nhân bản sang Loại 3 (A3)
-            </Button>
-          </div>
-        </div>
-
-        {/* =========================================================================
-            MAIN 2-COLUMN FULL-WIDTH GRID
-            ========================================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* =====================================================================
-              LEFT COLUMN (8 SPANS) — FORM INPUTS & FIELD GROUPS
-              ===================================================================== */}
-          <div className="lg:col-span-8 space-y-6">
-            <ProductBasicInfoCard
-              sku={sku}
-              onSkuChange={setSku}
-              onAutoGenerateSku={handleAutoGenerateSku}
-              name={name}
-              onNameChange={setName}
-              category={category}
-              onCategoryChange={setCategory}
-              barcode={barcode}
-              onBarcodeChange={setBarcode}
-              description={description}
-              onDescriptionChange={setDescription}
-              errors={errors}
-            />
-
-            <ProductTechnicalSpecsCard
-              length={length}
-              onLengthChange={setLength}
-              width={width}
-              onWidthChange={setWidth}
-              thickness={thickness}
-              onThicknessChange={setThickness}
-              surface={surface}
-              onSurfaceChange={setSurface}
-              material={material}
-              onMaterialChange={setMaterial}
-              grade={grade}
-              onGradeChange={setGrade}
-              brand={brand}
-              onBrandChange={setBrand}
-              origin={origin}
-              onOriginChange={setOrigin}
-              defaultSupplier={defaultSupplier}
-              onDefaultSupplierChange={setDefaultSupplier}
-              waterAbsorption={waterAbsorption}
-              onWaterAbsorptionChange={setWaterAbsorption}
-              slipResistance={slipResistance}
-              onSlipResistanceChange={setSlipResistance}
-              suppliers={suppliers}
-              errors={errors}
-              onSelectDimensionPreset={handleSelectDimensionPreset}
-            />
-
-            <ProductBatchLotPolicyCard
-              sqmPerPiece={sqmPerPiece}
-              length={length}
-              width={width}
-              oddLotThreshold={oddLotThreshold}
-              onOddLotThresholdChange={setOddLotThreshold}
-            />
-
-            <ProductInventoryPriceCard
-              minStockSqm={minStockSqm}
-              onMinStockSqmChange={setMinStockSqm}
-              maxStockSqm={maxStockSqm}
-              onMaxStockSqmChange={setMaxStockSqm}
-              refPrice={refPrice}
-              onRefPriceChange={setRefPrice}
-              errors={errors}
-            />
-          </div>
-
-          {/* =====================================================================
-              RIGHT COLUMN (4 SPANS) — STICKY SIDEBAR (VISUALIZER + METRICS + ACTIONS)
-              ===================================================================== */}
-          <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6">
-            <ProductGeometryPreviewCard
-              length={length}
-              width={width}
-              thickness={thickness}
-              surface={surface}
-              material={material}
-              grade={grade}
-              brand={brand}
-              origin={origin}
-              sqmPerPiece={sqmPerPiece}
-              boxEstimatedSqm={boxEstimatedSqm}
-              boxEstimatedPrice={boxEstimatedPrice}
-              minStockBudget={minStockBudget}
-              maxStockBudget={maxStockBudget}
-              formatVND={formatVND}
-            />
-
-            <ProductCreateActionsCard
-              onSave={handleSave}
-              onCancelClick={() => setConfirmCancelOpen(true)}
-            />
-          </div>
-        </div>
-
-        {/* Confirmation Modal when canceling with edits */}
-        <Dialog
-          open={confirmCancelOpen}
-          onClose={() => setConfirmCancelOpen(false)}
-          title="Xác nhận rời khỏi trang"
-          width={420}
-          footer={
-            <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-              <Button variant="outline" onClick={() => setConfirmCancelOpen(false)}>
-                Tiếp tục chỉnh sửa
-              </Button>
-              <Button variant="danger" onClick={() => navigate('/products')}>
-                Rời khỏi trang
-              </Button>
-            </div>
-          }
+      <div className="flex items-center gap-3">
+        <Button
+          variant="ghost"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/products')}
         >
-          <div className="py-2 text-xs text-text-secondary flex items-start gap-2">
-            <InfoCircleOutlined className="text-brand text-sm mt-0.5" />
-            <span>
-              Dữ liệu bạn vừa nhập chưa được lưu. Bạn có chắc chắn muốn rời khỏi trang khai báo này?
-            </span>
-          </div>
-        </Dialog>
+          Quay lại danh sách
+        </Button>
       </div>
+
+      <PageHeader
+        title="Tạo sản phẩm gạch mới"
+        icon={<AppstoreAddOutlined />}
+        breadcrumbItems={[
+          { title: 'Sản phẩm & SKU', path: '/products' },
+          'Tạo mới',
+        ]}
+      />
+
+      {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
+
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{
+          wholeBaseUnits: true,
+        }}
+        className="space-y-6"
+      >
+        <Card className="p-5 space-y-4">
+          <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
+            1. Thông tin định danh & Đơn vị tính cơ sở
+          </h3>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Form.Item
+              name="sku"
+              label="Mã SKU (*)"
+              rules={[
+                { required: true, whitespace: true, message: 'Nhập mã SKU sản phẩm.' },
+                { max: 40, message: 'Tối đa 40 ký tự.' },
+              ]}
+              extra="Hệ thống tự động chuẩn hóa viết hoa (Ví dụ: GAC-6060-VIG01)."
+            >
+              <Input placeholder="GAC-6060-01" className="font-mono uppercase" />
+            </Form.Item>
+
+            <Form.Item
+              name="name"
+              label="Tên sản phẩm (*)"
+              rules={[
+                { required: true, whitespace: true, message: 'Nhập tên sản phẩm.' },
+                { max: 200, message: 'Tối đa 200 ký tự.' },
+              ]}
+            >
+              <Input placeholder="Gạch Men Ceramic Viglacera 60x60 Vân Đá..." />
+            </Form.Item>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Form.Item
+              name="baseUomId"
+              label="Đơn vị tính gốc (*)"
+              rules={[{ required: true, message: 'Chọn đơn vị tính gốc.' }]}
+              extra="Đơn vị nhỏ nhất để kiểm soát tồn kho (mặc định sẽ tạo quy cách hệ số 1)."
+            >
+              <Select
+                placeholder="Chọn đơn vị gốc (Viên, Mét vuông...)"
+                loading={isLoadingOptions}
+                options={uoms.map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.code})`,
+                }))}
+              />
+            </Form.Item>
+
+            <div className="flex items-center pt-8">
+              <Form.Item name="wholeBaseUnits" valuePropName="checked" className="m-0">
+                <Checkbox>
+                  Đơn vị nguyên chiếc (không chia lẻ, ví dụ: Viên)
+                </Checkbox>
+              </Form.Item>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-5 space-y-4">
+          <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
+            2. Thuộc tính kỹ thuật gạch (Tùy chọn, điền đúng thực tế)
+          </h3>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Form.Item name="lengthMm" label="Chiều dài (mm)">
+              <Input type="number" min="1" placeholder="600" className="font-mono" />
+            </Form.Item>
+
+            <Form.Item name="widthMm" label="Chiều rộng (mm)">
+              <Input type="number" min="1" placeholder="600" className="font-mono" />
+            </Form.Item>
+
+            <Form.Item name="thicknessMm" label="Độ dày (mm)">
+              <Input type="number" min="0.1" step="0.1" placeholder="9.5" className="font-mono" />
+            </Form.Item>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Form.Item name="category" label="Phân loại gạch">
+              <Select
+                allowClear
+                placeholder="Chọn danh mục"
+                options={[
+                  { value: 'Gạch lát nền', label: 'Gạch lát nền' },
+                  { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
+                  { value: 'Gạch trang trí', label: 'Gạch trang trí' },
+                  { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item name="material" label="Chất liệu xương gạch">
+              <Select
+                allowClear
+                placeholder="Chọn chất liệu"
+                options={[
+                  { value: 'Ceramic', label: 'Ceramic' },
+                  { value: 'Granite', label: 'Granite' },
+                  { value: 'Porcelain', label: 'Porcelain' },
+                  { value: 'Bán sứ', label: 'Bán sứ' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item name="surface" label="Bề mặt men">
+              <Select
+                allowClear
+                placeholder="Chọn bề mặt"
+                options={[
+                  { value: 'Men bóng Nano', label: 'Men bóng Nano' },
+                  { value: 'Men mờ (Matt)', label: 'Men mờ (Matt)' },
+                  { value: 'Nhám chống trơn', label: 'Nhám chống trơn' },
+                  { value: 'Bán bóng (Lappato)', label: 'Bán bóng (Lappato)' },
+                ]}
+              />
+            </Form.Item>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Form.Item name="brand" label="Thương hiệu">
+              <Input placeholder="Viglacera, Prime, Đồng Tâm, Taicera..." />
+            </Form.Item>
+
+            <Form.Item name="origin" label="Xuất xứ">
+              <Input placeholder="Việt Nam, Ấn Độ, Tây Ban Nha..." />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="description" label="Mô tả chi tiết">
+            <Input.TextArea rows={3} placeholder="Mô tả công năng, ứng dụng lát phòng khách, phòng tắm..." />
+          </Form.Item>
+        </Card>
+
+        <div className="flex items-center justify-end gap-3 pt-2">
+          <Button variant="outline" onClick={() => navigate('/products')}>
+            Hủy bỏ
+          </Button>
+          <Button type="primary" loading={isLoading} onClick={handleSubmit}>
+            Lưu sản phẩm (Version 1)
+          </Button>
+        </div>
+      </Form>
+    </div>
   );
 };
 
+export default ProductCreatePage;
