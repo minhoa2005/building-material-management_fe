@@ -116,6 +116,10 @@ export const ProductListPage: React.FC = () => {
             </span>
           );
         }
+        if (p.nominalSize) {
+          const formatted = p.nominalSize.replace(/x/i, ' × ');
+          return <span className="font-mono text-xs">{formatted} mm</span>;
+        }
         return <span className="text-text-muted text-xs">—</span>;
       },
     },

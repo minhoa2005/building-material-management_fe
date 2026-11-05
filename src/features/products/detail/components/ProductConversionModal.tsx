@@ -35,14 +35,23 @@ export const ProductConversionModal: React.FC<Props> = ({
       const factorNum = Number(values.basePerUnit);
 
       if (isNaN(factorNum) || factorNum <= 0) {
-        setErrorMsg('Hệ số quy đổi phải là số dương lớn hơn 0.');
+        form.setFields([
+          { name: 'basePerUnit', errors: ['Hệ số quy đổi phải là số dương lớn hơn 0.'] },
+        ]);
         return;
       }
 
       if (product.wholeBaseUnits) {
         const selectedUom = eligibleUoms.find((u) => u.id === values.uomId);
         if (selectedUom?.code === 'BOX' && !Number.isInteger(factorNum)) {
-          setErrorMsg('Sản phẩm tính theo đơn vị nguyên viên yêu cầu quy cách Hộp (BOX) phải có hệ số là số nguyên.');
+          form.setFields([
+            {
+              name: 'basePerUnit',
+              errors: [
+                'Sản phẩm tính theo đơn vị nguyên viên yêu cầu quy cách Hộp (BOX) phải có hệ số là số nguyên.',
+              ],
+            },
+          ]);
           return;
         }
       }
@@ -104,9 +113,8 @@ export const ProductConversionModal: React.FC<Props> = ({
           name="basePerUnit"
           label={`Hệ số quy đổi ra ${product.baseUom.name} (*)`}
           rules={[{ required: true, message: 'Nhập hệ số quy đổi.' }]}
-          extra="Ví dụ: 1 Hộp = 4 Viên thì nhập 4."
         >
-          <Input type="number" step="any" min="0.000001" placeholder="4" className="font-mono" />
+          <Input type="number" step="any" min="0.000001" placeholder="Ví dụ: 4 (1 Hộp = 4 Viên)" className="font-mono" />
         </Form.Item>
 
         <Form.Item

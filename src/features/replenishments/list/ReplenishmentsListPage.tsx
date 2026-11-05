@@ -157,17 +157,17 @@ export const ReplenishmentsListPage: React.FC = () => {
       title: "Mã yêu cầu",
       dataIndex: "documentNo",
       key: "documentNo",
-      width: 170,
+      width: 220,
       render: (_, record) => (
-        <div className="flex flex-col">
+        <div className="flex flex-col min-w-0 pr-2">
           <button
             onClick={() => navigate(`/replenishments/${record.id}`)}
-            className="text-left font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
+            className="text-left font-bold text-brand hover:underline cursor-pointer inline-flex items-center flex-wrap gap-1 max-w-full"
           >
-            <span>{record.documentNo}</span>
+            <span className="break-all font-mono text-xs">{record.documentNo}</span>
             <Tag
               color="blue"
-              className="text-[10px] leading-tight px-1 py-0 m-0"
+              className="text-[10px] leading-tight px-1 py-0 m-0 shrink-0"
             >
               v{record.version}
             </Tag>
@@ -182,13 +182,13 @@ export const ReplenishmentsListPage: React.FC = () => {
       title: "Kho nhận",
       dataIndex: "warehouse",
       key: "warehouse",
-      width: 160,
+      width: 170,
       render: (_, record) => (
-        <div>
-          <div className="font-medium text-text-main text-xs">
+        <div className="min-w-0 pr-2">
+          <div className="font-medium text-text-main text-xs break-words">
             {record.warehouse?.name || "Kho chưa đặt tên"}
           </div>
-          <div className="text-[11px] text-text-muted font-mono">
+          <div className="text-[11px] text-text-muted font-mono mt-0.5 break-all">
             {record.warehouse?.code || record.warehouse?.id}
           </div>
         </div>
@@ -210,14 +210,19 @@ export const ReplenishmentsListPage: React.FC = () => {
     {
       title: "Sản phẩm tóm tắt",
       key: "linePreview",
+      width: 240,
       render: (_, record) => (
-        <div className="max-w-xs">
+        <div className="min-w-0 pr-2">
           <div className="font-semibold text-text-main text-xs">
             {record.lineCount} dòng sản phẩm
           </div>
-          <div className="text-[11px] text-text-secondary truncate mt-0.5 space-y-0.5">
+          <div className="text-[11px] text-text-secondary mt-0.5 space-y-0.5">
             {record.linePreview?.slice(0, 2).map((line) => (
-              <div key={line.id} className="truncate">
+              <div
+                key={line.id}
+                className="break-words"
+                title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
+              >
                 •{" "}
                 <span className="font-medium">
                   {line.product.name || line.product.sku}
@@ -239,7 +244,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       title: "Ngày cần hàng",
       dataIndex: "neededOn",
       key: "neededOn",
-      width: 130,
+      width: 120,
       render: (dateStr: string) => (
         <div className="text-xs text-text-main font-medium">
           {formatDate(dateStr)}
@@ -252,7 +257,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       key: "createdBy",
       width: 140,
       render: (_, record) => (
-        <div className="text-xs text-text-main">
+        <div className="text-xs text-text-main break-words">
           {record.createdBy?.fullName || "Hệ thống"}
         </div>
       ),
@@ -280,7 +285,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               {dec.label}
             </Tag>
             {record.latestDecision.decidedBy?.fullName && (
-              <div className="text-[10px] text-text-muted truncate mt-0.5">
+              <div className="text-[10px] text-text-muted break-words mt-0.5">
                 Bởi: {record.latestDecision.decidedBy.fullName}
               </div>
             )}
@@ -375,13 +380,15 @@ export const ReplenishmentsListPage: React.FC = () => {
           >
             Làm mới
           </Button>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => navigate("/replenishments/create")}
-          >
-            Tạo yêu cầu
-          </Button>
+          {(role === 'warehouse' || role === 'sales') && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => navigate("/replenishments/create")}
+            >
+              Tạo yêu cầu
+            </Button>
+          )}
         </div>
       </div>
 
@@ -426,7 +433,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           dataSource={items}
           rowKey="id"
           loading={isLoading || isFetching}
-          scroll={{ x: 1150, y: 460 }}
+          scroll={{ x: 1300, y: 460 }}
           className="[&_.ant-table-body]:min-h-[420px] [&_.ant-table-placeholder_.ant-table-cell]:h-[420px]"
           pagination={{
             current: page,

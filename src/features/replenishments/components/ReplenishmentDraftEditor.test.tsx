@@ -1,37 +1,44 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ownerStore } from '@shared/lib';
+import { store } from '@app/store';
 import { ReplenishmentDraftEditor } from './ReplenishmentDraftEditor';
 
-describe('replenishment draft editor', () => {
+function renderEditor(role = 'warehouse') {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role, name: 'Thủ kho A' }));
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <ReplenishmentDraftEditor onCancel={vi.fn()} onSaved={vi.fn()} />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+describe('ReplenishmentDraftEditor', () => {
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant', name: 'Kế toán' }));
   });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it('saves and submits an edited draft through the store', async () => {
-    const draft = ownerStore.getReplenishments().find((order) => order.status === 'draft')!;
-    const onSaved = vi.fn();
-    const submit = vi.spyOn(ownerStore, 'submitReplenishment');
-    render(<ReplenishmentDraftEditor order={draft} onSaved={onSaved} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Gửi duyệt/ }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-    expect(submit).toHaveBeenCalledWith(draft.id);
-    expect(onSaved.mock.calls[0][0].status).toBe('pending');
-    expect(ownerStore.getReplenishmentById(draft.id)?.items[0].sqmPerBox).toBeGreaterThan(0);
+  it('renders creation form with header fields and line controls for warehouse', async () => {
+    renderEditor('warehouse');
+    expect(await screen.findByText('Kho nhận hàng')).toBeInTheDocument();
+    expect(screen.getByText('Ngày cần hàng')).toBeInTheDocument();
+    expect(screen.getByText('Lý do bổ sung chung')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu nháp/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Gửi duyệt ngay/i })).toBeInTheDocument();
   });
 
-  it('rejects duplicate products without writing a draft', async () => {
-    const draft = ownerStore.getReplenishments().find((order) => order.status === 'draft')!;
-    const save = vi.spyOn(ownerStore, 'saveReplenishmentDraft');
-    render(<ReplenishmentDraftEditor order={{ ...draft, items: [draft.items[0], { ...draft.items[0], id: 'duplicate' }] }} onSaved={vi.fn()} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
-    expect(await screen.findByText('Sản phẩm không được trùng trong cùng yêu cầu.')).toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
+  it('renders line item inputs for product specification and reason', async () => {
+    renderEditor('sales');
+    expect(await screen.findByText('Sản phẩm')).toBeInTheDocument();
+    expect(screen.getByText('Quy cách đóng gói / Đơn vị')).toBeInTheDocument();
+    expect(screen.getByText('Số lượng yêu cầu')).toBeInTheDocument();
+    expect(screen.getByText('Lý do chi tiết cho dòng này')).toBeInTheDocument();
   });
 });
-

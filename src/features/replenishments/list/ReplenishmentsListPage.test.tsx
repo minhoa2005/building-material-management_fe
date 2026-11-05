@@ -25,8 +25,8 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
     cleanup();
   });
 
-  it('renders page header without subtitle and renders action buttons', async () => {
-    renderListPage('owner');
+  it('renders page header without subtitle and renders action buttons for warehouse', async () => {
+    renderListPage('warehouse');
 
     expect(await screen.findByRole('heading', { name: /Yêu cầu bổ sung hàng/ })).toBeInTheDocument();
     expect(screen.queryByText(/Quản lý và theo dõi danh sách các phiếu/i)).not.toBeInTheDocument();

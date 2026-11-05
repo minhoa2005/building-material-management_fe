@@ -286,7 +286,9 @@ export const ProductDetailPage: React.FC = () => {
             <div className="font-mono font-semibold text-text-main mt-0.5">
               {product.lengthMm && product.widthMm
                 ? `${product.lengthMm} × ${product.widthMm} ${product.thicknessMm ? `× ${product.thicknessMm}` : ''} mm`
-                : '—'}
+                : product.nominalSize
+                  ? `${product.nominalSize.replace(/x/i, ' × ')} mm`
+                  : '—'}
             </div>
           </div>
           <div>

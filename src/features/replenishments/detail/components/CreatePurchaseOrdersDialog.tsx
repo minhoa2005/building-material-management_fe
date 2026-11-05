@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 
@@ -55,19 +55,32 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     }
     try {
       const values = await form.validateFields();
-      const lines = selectedLines.map((line) => ({
-        lineId: line.id,
-        supplierId: values.lines[line.id].supplierId || '',
-        unitPrice: Number(values.lines[line.id].unitPrice),
-      }));
-      if (lines.some((line) => !line.supplierId || !Number.isFinite(line.unitPrice) || line.unitPrice <= 0)) {
-        setError('Mỗi dòng được chọn cần nhà cung cấp và đơn giá lớn hơn 0.');
+      let hasLineError = false;
+      const lines = selectedLines.map((line) => {
+        const val = values.lines?.[line.id];
+        const supplierId = val?.supplierId || '';
+        const unitPrice = Number(val?.unitPrice);
+        if (!supplierId) {
+          form.setFields([{ name: ['lines', line.id, 'supplierId'], errors: ['Vui lòng chọn nhà cung cấp.'] }]);
+          hasLineError = true;
+        }
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+          form.setFields([{ name: ['lines', line.id, 'unitPrice'], errors: ['Đơn giá phải lớn hơn 0.'] }]);
+          hasLineError = true;
+        }
+        return {
+          lineId: line.id,
+          supplierId,
+          unitPrice,
+        };
+      });
+      if (hasLineError) {
         return;
       }
       const groups = Array.from(new Set(lines.map((line) => line.supplierId))).map((supplierId) => ({
         supplierId,
-        expectedDeliveryDate: values.groups[supplierId]?.expectedDeliveryDate || '',
-        paymentTerms: values.groups[supplierId]?.paymentTerms || '',
+        expectedDeliveryDate: values.groups?.[supplierId]?.expectedDeliveryDate || '',
+        paymentTerms: values.groups?.[supplierId]?.paymentTerms || '',
       }));
       setSaving(true);
       const results = purchaseOrderStore.createFromReplenishment(order.id, lines, groups);

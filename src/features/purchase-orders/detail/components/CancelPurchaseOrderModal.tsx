@@ -1,6 +1,6 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { ExclamationCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Form, Input } from '@shared/ui';
+import { Button, Dialog, Form, Input } from '@shared/ui';
 import type { PurchaseOrder } from '@features/purchase-orders/purchaseOrderTypes';
 
 export interface CancelPurchaseOrderModalProps {
@@ -52,8 +52,6 @@ export const CancelPurchaseOrderModal: React.FC<CancelPurchaseOrderModalProps> =
       }
     >
       <div className="space-y-3 py-1 text-xs">
-        {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
-
         <div className="p-3 rounded-lg border border-status-error/30 bg-status-error/5 flex items-start gap-2.5 text-text-main">
           <ExclamationCircleOutlined className="text-status-error text-base shrink-0 mt-0.5" />
           <div>
@@ -66,11 +64,21 @@ export const CancelPurchaseOrderModal: React.FC<CancelPurchaseOrderModalProps> =
         </div>
 
         <Form layout="vertical">
-          <Form.Item label="Lý do huỷ đơn mua hàng" required className="mb-0!">
+          <Form.Item
+            label="Lý do huỷ đơn mua hàng"
+            required
+            className="mb-0!"
+            validateStatus={errorMsg ? 'error' : undefined}
+            help={errorMsg}
+          >
             <Input
+              status={errorMsg ? 'error' : undefined}
               placeholder="Ví dụ: Khách huỷ đơn công trình, nhà máy thông báo ngừng sản xuất mã gạch này..."
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
             />
           </Form.Item>
         </Form>

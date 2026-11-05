@@ -37,17 +37,34 @@ export const WarehousePolicyModal: React.FC<Props> = ({
       const targetNum = values.targetQtyBase ? Number(values.targetQtyBase) : minNum;
 
       if (isNaN(minNum) || minNum < 0) {
-        setErrorMsg('Tồn tối thiểu không được âm.');
+        form.setFields([{ name: 'minimumQtyBase', errors: ['Tồn tối thiểu không được âm.'] }]);
         return;
       }
 
       if (isNaN(targetNum) || targetNum < minNum) {
-        setErrorMsg('Tồn mục tiêu phải lớn hơn hoặc bằng tồn tối thiểu.');
+        form.setFields([
+          { name: 'targetQtyBase', errors: ['Tồn mục tiêu phải lớn hơn hoặc bằng tồn tối thiểu.'] },
+        ]);
         return;
       }
 
       if (product.wholeBaseUnits && (!Number.isInteger(minNum) || !Number.isInteger(targetNum))) {
-        setErrorMsg('Sản phẩm nguyên viên yêu cầu số lượng tồn kho phải là số nguyên.');
+        if (!Number.isInteger(minNum)) {
+          form.setFields([
+            {
+              name: 'minimumQtyBase',
+              errors: ['Sản phẩm nguyên viên yêu cầu số lượng tồn kho phải là số nguyên.'],
+            },
+          ]);
+        }
+        if (!Number.isInteger(targetNum)) {
+          form.setFields([
+            {
+              name: 'targetQtyBase',
+              errors: ['Sản phẩm nguyên viên yêu cầu số lượng tồn kho phải là số nguyên.'],
+            },
+          ]);
+        }
         return;
       }
 
@@ -117,9 +134,8 @@ export const WarehousePolicyModal: React.FC<Props> = ({
         <Form.Item
           name="targetQtyBase"
           label={`Tồn mục tiêu (${product.baseUom.name})`}
-          extra="Mặc định bằng tồn tối thiểu nếu không điền."
         >
-          <Input type="number" min="0" step="any" className="font-mono" />
+          <Input type="number" min="0" step="any" placeholder="Mặc định bằng tồn tối thiểu" className="font-mono" />
         </Form.Item>
 
         <div className="flex justify-end gap-3 pt-2">

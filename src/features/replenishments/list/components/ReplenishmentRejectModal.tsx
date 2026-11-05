@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Button, Dialog, Input } from '@shared/ui';
 import type { ReplenishmentOrder } from '@features/replenishments/types';
 
@@ -13,6 +13,21 @@ interface ReplenishmentRejectModalProps {
 
 export const ReplenishmentRejectModal: React.FC<ReplenishmentRejectModalProps> = React.memo(
   ({ open, onClose, order, rejectionReason, onReasonChange, onConfirm }) => {
+    const [touched, setTouched] = React.useState(false);
+    const hasError = touched && !rejectionReason.trim();
+
+    React.useEffect(() => {
+      if (open) {
+        setTouched(false);
+      }
+    }, [open]);
+
+    const handleConfirm = () => {
+      setTouched(true);
+      if (!rejectionReason.trim()) return;
+      onConfirm();
+    };
+
     return (
       <Dialog
         open={open}
@@ -26,7 +41,7 @@ export const ReplenishmentRejectModal: React.FC<ReplenishmentRejectModalProps> =
             </Button>
             <Button
               variant="primary"
-              onClick={onConfirm}
+              onClick={handleConfirm}
               className="bg-status-error! hover:bg-status-error/90! border-status-error! text-white"
             >
               Xác Nhận Từ Chối
@@ -47,10 +62,19 @@ export const ReplenishmentRejectModal: React.FC<ReplenishmentRejectModalProps> =
               </label>
               <Input.TextArea
                 value={rejectionReason}
-                onChange={(e) => onReasonChange(e.target.value)}
-                placeholder="VD: Tồn kho dự án sắp hoàn trả 150 hộp; Ưu tiên cân đối dòng tiền sang tuần sau; Tốc độ bán thực tế đang chững..."
+                onChange={(e) => {
+                  onReasonChange(e.target.value);
+                  if (touched) setTouched(false);
+                }}
+                status={hasError ? 'error' : undefined}
+                placeholder="VD: Tồn kho dự án sắp hoàn trả 150 hộp; Ưu tiên cân đối dòng tiền sang tuần sau..."
                 rows={4}
               />
+              {hasError && (
+                <span className="mt-1 block text-xs text-status-error">
+                  Vui lòng nhập lý do từ chối yêu cầu bổ sung.
+                </span>
+              )}
             </div>
           </div>
         )}

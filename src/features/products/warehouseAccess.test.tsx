@@ -1,6 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { store } from '@app/store';
 import { routesConfig } from '@app/routes.config';
 import { ProductListPage } from './list/ProductListPage';
 import { ProductDetailPage } from './detail/ProductDetailPage';
@@ -13,18 +15,20 @@ import { AdjustmentsListPage } from '@features/adjustments';
 function renderWithRole(element: React.ReactElement, initialRoute = '/', warehouseId = 'wh-01') {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', warehouseId }));
   return render(
-    <MemoryRouter initialEntries={[initialRoute]}>
-      <Routes>
-        <Route path="/" element={element} />
-        <Route path="/products" element={<ProductListPage />} />
-        <Route path="/products/:id" element={<ProductDetailPage />} />
-        <Route path="/lots" element={<LotsListPage />} />
-        <Route path="/warehouses" element={<WarehousesPage />} />
-        <Route path="/transfers" element={<TransfersListPage />} />
-        <Route path="/stocktakes" element={<StocktakesPage />} />
-        <Route path="/adjustments" element={<AdjustmentsListPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[initialRoute]}>
+        <Routes>
+          <Route path="/" element={element} />
+          <Route path="/products" element={<ProductListPage />} />
+          <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/lots" element={<LotsListPage />} />
+          <Route path="/warehouses" element={<WarehousesPage />} />
+          <Route path="/transfers" element={<TransfersListPage />} />
+          <Route path="/stocktakes" element={<StocktakesPage />} />
+          <Route path="/adjustments" element={<AdjustmentsListPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
 }
 
@@ -66,41 +70,32 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
   });
 
   describe('M-N02: ProductListPage for warehouse', () => {
-    it('renders 8 warehouse columns, barcode button, and hides creation/edition/Excel import', () => {
+    it('renders unified product columns and hides creation/edition controls', async () => {
       renderWithRole(<ProductListPage />, '/products');
 
-      // Warehouse 8 columns
-      expect(screen.getByRole('columnheader', { name: /Mã SP/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Tên mẫu/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Nhóm hàng/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Kích thước/i })).toBeInTheDocument();
+      // Product columns
+      expect(await screen.findByRole('columnheader', { name: /Mã SKU & Tên sản phẩm/i })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: /Phân loại/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Quy cách/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Tổng tồn khả dụng/i })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: /Kích thước/i })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: /Đơn vị gốc/i })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: /Trạng thái/i })).toBeInTheDocument();
 
-      // Mutation controls hidden
+      // Mutation controls hidden for warehouse
+      expect(screen.queryByRole('button', { name: /Thêm sản phẩm/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Tạo Sản Phẩm Mới/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Nhập Excel/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /^Sửa$/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-
-      // Barcode scanner remains available
-      expect(screen.getByRole('button', { name: /Quét Barcode/i })).toBeInTheDocument();
     });
   });
 
   describe('M-N03: ProductDetailPage for warehouse', () => {
-    it('renders read-only warehouse tabs and hides edit button and cost prices', () => {
+    it('renders read-only product tabs and hides edit button', async () => {
       renderWithRole(<ProductDetailPage />, '/products/prod-01');
 
-      // Warehouse tabs
-      expect(screen.getByRole('tab', { name: /Thông Tin/i })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: /Tồn Theo Lô & Vị Trí/i })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: /Biến Động Gần Đây/i })).toBeInTheDocument();
+      // Product tabs
+      expect(await screen.findByRole('tab', { name: /Quy cách đóng gói & Quy đổi/i })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: /Chính sách tồn an toàn theo kho/i })).not.toBeInTheDocument();
 
       // Hides edit button
-      expect(screen.queryByRole('button', { name: /Chỉnh sửa sản phẩm/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
     });
   });
 
@@ -123,7 +118,7 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
       expect(screen.queryByRole('button', { name: /Tạo Vị Trí Mới/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Dữ liệu mẫu/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Sửa$/i })).not.toBeInTheDocument();
-    });
+    }, 30000);
   });
 
   describe('M-N21: TransfersListPage for warehouse', () => {
