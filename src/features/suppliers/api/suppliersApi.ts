@@ -94,8 +94,25 @@ export interface SupplierDocumentItem {
   lineCount?: number;
 }
 
+export interface SupplierNameItem {
+  id: string;
+  name: string;
+}
+
 export const suppliersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getSupplierNames: builder.query<ApiResponse<SupplierNameItem[]>, void>({
+      query: () => '/suppliers/names',
+      transformResponse: (response: ApiResponse<Array<{ _id?: string; id?: string; name: string }>>) => ({
+        ...response,
+        data: (response.data || []).map((item) => ({
+          id: item.id || item._id || '',
+          name: item.name,
+        })),
+      }),
+      providesTags: [{ type: 'Suppliers' as const, id: 'NAMES' }],
+    }),
+
     getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
       query: (params) => ({
         url: '/suppliers',
@@ -174,6 +191,7 @@ export const suppliersApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetSupplierNamesQuery,
   useGetSuppliersQuery,
   useGetSupplierByIdQuery,
   useCreateSupplierMutation,

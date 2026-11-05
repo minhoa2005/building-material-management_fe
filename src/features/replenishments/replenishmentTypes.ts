@@ -82,6 +82,8 @@ export interface ReplenishmentListItem {
   lineCount: number;
   linePreview: ReplenishmentLinePreviewDTO[];
   latestDecision: ReplenishmentApprovalDTO | null;
+  hasPurchaseOrder?: boolean;
+  poCreated?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -92,6 +94,8 @@ export interface ListReplenishmentsParams {
   createdBy?: string;
   status?: ReplenishmentWorkflowStatus;
   approvalDecision?: ReplenishmentApprovalDecision;
+  hasPurchaseOrder?: boolean;
+  poCreated?: boolean;
   createdFrom?: string;
   createdTo?: string;
 }

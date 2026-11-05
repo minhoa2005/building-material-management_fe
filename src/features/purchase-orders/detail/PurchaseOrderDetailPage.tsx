@@ -4,6 +4,7 @@ import { Alert, Button, Card, PageHeader, Result, Table, Tag } from '@shared/ui'
 import type { ColumnsType } from '@shared/ui/Table';
 import { useGetPurchaseOrderQuery, type PurchaseOrderLinePreview } from '../api/purchaseOrdersApi';
 import { ReceivingWorkspace } from './components/ReceivingWorkspace';
+import { PurchaseOrderDraftActions } from './components/PurchaseOrderDraftActions';
 
 const columns: ColumnsType<PurchaseOrderLinePreview> = [
   { title: 'Mặt hàng', key: 'product', render: (_, line) => <span>{line.product.name ?? line.product.sku ?? line.product.id}</span> },
@@ -28,7 +29,8 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   const order = data.data;
   const date = (value: string | null) => value ? new Date(value).toLocaleDateString('vi-VN') : '—';
   return <div className="w-full min-w-0 space-y-6 p-6">
-    <PageHeader title={`Đơn mua hàng ${order.documentNo}`} />
+    <PageHeader className="[&>div:last-child]:w-full md:[&>div:last-child]:w-auto"
+      title={`Đơn mua hàng ${order.documentNo}`} extra={<PurchaseOrderDraftActions key={order.id} order={order} />} />
     <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
     <Card className="p-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -40,6 +42,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         <div>Phiên bản: {order.version}</div>
       </div>
     </Card>
+    {order.workflowStatus === 'DRAFT' && <Alert type="info" showIcon message="PO đang ở trạng thái Nháp. Kế toán cần xác nhận PO trước khi nhân viên kho tiếp nhận hàng." />}
     {order.outstandingStatus === 'UNKNOWN' && <Alert type="warning" showIcon message="Chưa đủ căn cứ xác định tiến độ nhận của đơn mua hàng." />}
     <Card className="p-4"><h2 className="mb-4 font-semibold">Dòng hàng ({order.lines.length})</h2>
       <Table columns={columns} dataSource={order.lines} rowKey="lineId" pagination={false} />

@@ -50,7 +50,7 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     if (role !== 'accountant' || saving || createdOrders.length > 0) return;
     setError('');
     if (selectedLines.length === 0) {
-      setError('Chọn ít nhất một dòng hàng đã duyệt, chưa tạo PO.');
+      setError('Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.');
       return;
     }
     try {
@@ -104,12 +104,12 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     <Dialog open onClose={onClose} title="Tạo đơn mua hàng" icon={<ShoppingCartOutlined />} width={960} footer={createdOrders.length ? <Button onClick={onClose}>Đóng</Button> : <div className="flex flex-wrap justify-end gap-4"><Button variant="outline" onClick={onClose}>Huỷ</Button><Button onClick={() => void handleConfirm()} loading={saving}>Xác nhận tạo</Button></div>}>
       {createdOrders.length > 0 ? (
         <div className="space-y-6 py-4">
-          <p>Đã tạo {createdOrders.length} đơn mua hàng ở trạng thái Nháp. Các dòng đã chọn được liên kết với PO và không thể tạo lại.</p>
+          <p>Đã tạo {createdOrders.length} đơn mua hàng ở trạng thái Nháp. Các mặt hàng đã chọn đã được liên kết với đơn mua hàng và không thể lập lại.</p>
           <div className="flex flex-wrap gap-4">{createdOrders.map((purchaseOrder) => <Button key={purchaseOrder.id} variant="outline" onClick={() => navigate(`/purchase-orders/${purchaseOrder.id}`)}>{purchaseOrder.code} · Nháp</Button>)}</div>
         </div>
       ) : (
         <Form form={form} layout="vertical" initialValues={{ lines: initialLines }} className="space-y-6 py-4">
-          <p className="text-text-secondary">Chọn các dòng chưa tạo PO. Mỗi nhà cung cấp nhận một đơn mua hàng riêng.</p>
+          <p className="text-text-secondary">Chọn các mặt hàng chưa lập đơn mua. Mỗi nhà cung cấp sẽ được lập một đơn mua hàng riêng.</p>
           {error && <Alert type="error" message={error} showIcon />}
           <div className="min-w-0 overflow-hidden">
             <Table columns={columns} dataSource={eligibleLines} rowKey="id" pagination={false} scroll={{ x: 860 }} rowSelection={{ selectedRowKeys: selectedIds, onChange: setSelectedIds }} />

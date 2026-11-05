@@ -1,4 +1,4 @@
-﻿import React, { lazy } from 'react';
+import React, { lazy } from 'react';
 
 export interface RouteSidebarMeta {
   label: string;
@@ -421,6 +421,17 @@ export const routesConfig: AppRouteItem[] = [
   },
   {
     path: '/receipts/:id',
+    lazyComponent: lazy(() =>
+      import('@features/receipts/detail/ReceiptDetailPage').then((m) => ({ default: m.ReceiptDetailPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Phiếu Nhập',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
+    path: '/receipt/:id',
     lazyComponent: lazy(() =>
       import('@features/receipts/detail/ReceiptDetailPage').then((m) => ({ default: m.ReceiptDetailPage })),
     ),
