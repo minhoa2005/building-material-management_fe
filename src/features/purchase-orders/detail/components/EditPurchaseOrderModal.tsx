@@ -1,5 +1,5 @@
-﻿import React, { useState } from 'react';
-import { Alert, Button, Dialog, Form, Input, Table } from '@shared/ui';
+import React, { useState } from 'react';
+import { Button, Dialog, Form, Input, Table } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { PurchaseOrder, PurchaseOrderItem } from '@features/purchase-orders/purchaseOrderTypes';
 
@@ -20,7 +20,7 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
   const [paymentTerms, setPaymentTerms] = useState(order.paymentTerms);
   const [items, setItems] = useState<PurchaseOrderItem[]>(() => structuredClone(order.items));
   const [notes, setNotes] = useState(order.notes || '');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errors, setErrors] = useState<{ expectedDeliveryDate?: string; paymentTerms?: string }>({});
 
   const handleQtyChange = (itemId: string, val: string) => {
     const num = Number(val);
@@ -39,12 +39,16 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
   };
 
   const handleSave = () => {
+    const newErrors: { expectedDeliveryDate?: string; paymentTerms?: string } = {};
     if (!expectedDeliveryDate || expectedDeliveryDate < order.orderedAt) {
-      setErrorMsg('Ngày giao dự kiến phải sau ngày đặt hàng.');
-      return;
+      newErrors.expectedDeliveryDate = 'Ngày giao dự kiến phải sau ngày đặt hàng.';
     }
     if (!paymentTerms.trim()) {
-      setErrorMsg('Vui lòng chọn hoặc nhập điều khoản thanh toán.');
+      newErrors.paymentTerms = 'Vui lòng chọn hoặc nhập điều khoản thanh toán.';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
@@ -55,10 +59,10 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
         items,
         notes: notes.trim(),
       });
-      setErrorMsg('');
+      setErrors({});
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Có lỗi khi lưu đơn mua hàng.');
+      setErrors({ expectedDeliveryDate: err instanceof Error ? err.message : 'Có lỗi khi lưu đơn mua hàng.' });
     }
   };
 
@@ -109,7 +113,7 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Chỉnh Sửa Đơn Mua Hàng Nháp (UC-30)"
+      title="Chỉnh sửa đơn mua hàng nháp"
       width={680}
       footer={
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-divider">
@@ -123,24 +127,42 @@ export const EditPurchaseOrderModal: React.FC<EditPurchaseOrderModalProps> = ({
       }
     >
       <div className="space-y-4 py-1 text-xs">
-        {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
-
         <Form layout="vertical">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Form.Item label="Ngày giao dự kiến" required>
+            <Form.Item
+              label="Ngày giao dự kiến"
+              required
+              validateStatus={errors.expectedDeliveryDate ? 'error' : undefined}
+              help={errors.expectedDeliveryDate}
+            >
               <Input
                 type="date"
                 value={expectedDeliveryDate}
                 min={order.orderedAt}
-                onChange={(e) => setExpectedDeliveryDate(e.target.value)}
+                onChange={(e) => {
+                  setExpectedDeliveryDate(e.target.value);
+                  if (errors.expectedDeliveryDate) {
+                    setErrors((prev) => ({ ...prev, expectedDeliveryDate: undefined }));
+                  }
+                }}
               />
             </Form.Item>
 
-            <Form.Item label="Điều khoản thanh toán" required>
+            <Form.Item
+              label="Điều khoản thanh toán"
+              required
+              validateStatus={errors.paymentTerms ? 'error' : undefined}
+              help={errors.paymentTerms}
+            >
               <Input
                 value={paymentTerms}
                 placeholder="Ví dụ: Net 15, Net 30, Trả ngay..."
-                onChange={(e) => setPaymentTerms(e.target.value)}
+                onChange={(e) => {
+                  setPaymentTerms(e.target.value);
+                  if (errors.paymentTerms) {
+                    setErrors((prev) => ({ ...prev, paymentTerms: undefined }));
+                  }
+                }}
               />
             </Form.Item>
           </div>

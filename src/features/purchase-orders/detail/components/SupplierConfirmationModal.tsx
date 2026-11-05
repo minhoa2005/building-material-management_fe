@@ -1,6 +1,6 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { ExclamationCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Form, Input, Table } from '@shared/ui';
+import { Button, Dialog, Form, Input, Table } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { PurchaseOrder, PurchaseOrderItem } from '@features/purchase-orders/purchaseOrderTypes';
 
@@ -31,7 +31,7 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
   });
   const [notes, setNotes] = useState('');
   const [discrepancyReason, setDiscrepancyReason] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errors, setErrors] = useState<{ confirmedAt?: string; confirmedDeliveryDate?: string; discrepancyReason?: string }>({});
 
   // Check if any line has confirmed < ordered
   const hasDiscrepancy = useMemo(() => {
@@ -56,16 +56,19 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
   };
 
   const handleSubmit = () => {
+    const newErrors: typeof errors = {};
     if (!confirmedAt || confirmedAt > today) {
-      setErrorMsg('Ngày xác nhận phải hợp lệ và không được sau ngày hôm nay.');
-      return;
+      newErrors.confirmedAt = 'Ngày xác nhận phải hợp lệ và không được sau ngày hôm nay.';
     }
     if (!confirmedDeliveryDate || confirmedDeliveryDate < confirmedAt) {
-      setErrorMsg('Ngày giao cam kết phải từ ngày xác nhận trở đi.');
-      return;
+      newErrors.confirmedDeliveryDate = 'Ngày giao cam kết phải từ ngày xác nhận trở đi.';
     }
     if (hasDiscrepancy && !discrepancyReason.trim()) {
-      setErrorMsg('Bắt buộc nhập lý do khi số lượng NCC xác nhận ít hơn số lượng đặt.');
+      newErrors.discrepancyReason = 'Bắt buộc nhập lý do khi số lượng NCC xác nhận ít hơn số lượng đặt.';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
@@ -77,10 +80,10 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
         notes: notes.trim(),
         discrepancyReason: hasDiscrepancy ? discrepancyReason.trim() : undefined,
       });
-      setErrorMsg('');
+      setErrors({});
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu xác nhận.');
+      setErrors({ confirmedAt: err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu xác nhận.' });
     }
   };
 
@@ -137,7 +140,7 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
     <Dialog
       open={open}
       onClose={onClose}
-      title="Ghi Nhận Xác Nhận Từ Nhà Cung Cấp (UC-31)"
+      title="Ghi nhận xác nhận từ Nhà cung cấp"
       width={720}
       footer={
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-divider">
@@ -151,25 +154,39 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
       }
     >
       <div className="space-y-4 py-1 text-xs">
-        {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
-
         <Form layout="vertical">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Form.Item label="Ngày NCC xác nhận" required>
+            <Form.Item
+              label="Ngày NCC xác nhận"
+              required
+              validateStatus={errors.confirmedAt ? 'error' : undefined}
+              help={errors.confirmedAt}
+            >
               <Input
                 type="date"
                 value={confirmedAt}
                 max={today}
-                onChange={(e) => setConfirmedAt(e.target.value)}
+                onChange={(e) => {
+                  setConfirmedAt(e.target.value);
+                  if (errors.confirmedAt) setErrors((prev) => ({ ...prev, confirmedAt: undefined }));
+                }}
               />
             </Form.Item>
 
-            <Form.Item label="Ngày giao cam kết của nhà máy" required>
+            <Form.Item
+              label="Ngày giao cam kết của nhà máy"
+              required
+              validateStatus={errors.confirmedDeliveryDate ? 'error' : undefined}
+              help={errors.confirmedDeliveryDate}
+            >
               <Input
                 type="date"
                 value={confirmedDeliveryDate}
                 min={confirmedAt}
-                onChange={(e) => setConfirmedDeliveryDate(e.target.value)}
+                onChange={(e) => {
+                  setConfirmedDeliveryDate(e.target.value);
+                  if (errors.confirmedDeliveryDate) setErrors((prev) => ({ ...prev, confirmedDeliveryDate: undefined }));
+                }}
               />
             </Form.Item>
           </div>
@@ -196,11 +213,20 @@ export const SupplierConfirmationModal: React.FC<SupplierConfirmationModalProps>
                 <ExclamationCircleOutlined />
                 Cảnh báo: Nhà máy xác nhận thiếu {totalDiscrepancyBoxes} hộp so với đơn đặt!
               </div>
-              <Form.Item label="Lý do NCC giảm số lượng" required className="mb-0!">
+              <Form.Item
+                label="Lý do NCC giảm số lượng"
+                required
+                className="mb-0!"
+                validateStatus={errors.discrepancyReason ? 'error' : undefined}
+                help={errors.discrepancyReason}
+              >
                 <Input
                   placeholder="Ví dụ: Lò nung số 2 đang bảo trì, mẻ gạch tone A1 không đủ số lượng..."
                   value={discrepancyReason}
-                  onChange={(e) => setDiscrepancyReason(e.target.value)}
+                  onChange={(e) => {
+                    setDiscrepancyReason(e.target.value);
+                    if (errors.discrepancyReason) setErrors((prev) => ({ ...prev, discrepancyReason: undefined }));
+                  }}
                 />
               </Form.Item>
             </div>

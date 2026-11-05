@@ -650,7 +650,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['accountant'],
+      allowedRoles: ['warehouse', 'sales'],
     },
   },
   {
