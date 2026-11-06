@@ -1,3 +1,4 @@
+import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { Profiler, Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
@@ -38,12 +39,14 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
   requiresAuth?: boolean;
   allowedRoles?: string[];
+  requiredPermission?: string;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiresAuth,
   allowedRoles,
+  requiredPermission,
 }) => {
   const origin = React.useContext(NavigationOriginContext);
   const isAuth = Boolean(getAccessToken());
@@ -54,6 +57,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
+  if (requiredPermission && !getCurrentUser()?.permissions?.includes(requiredPermission)) return <Navigate to="/forbidden" replace />;
   if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
     const target = origin === 'history' && role
       ? getFirstSidebarRouteForRole(role, [role])
@@ -97,6 +101,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
       <ProtectedRoute
         requiresAuth={item.meta?.requiresAuth}
         allowedRoles={item.meta?.allowedRoles}
+        requiredPermission={item.meta?.requiredPermission}
       >
         {content}
       </ProtectedRoute>

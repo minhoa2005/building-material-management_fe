@@ -12,7 +12,6 @@ import {
 
 export const CustomerReturnCreatePage: React.FC = () => {
   const {
-    returnDaysWindow,
     warehouses,
     eligibleCustomers,
     filteredRequests,
@@ -23,8 +22,6 @@ export const CustomerReturnCreatePage: React.FC = () => {
     returnDate,
     setReturnDate,
     sourceDate,
-    maxAllowedPolicyDate,
-    isReturnDateOverdue,
     isReturnDateBeforeSource,
     warehouseId,
     setWarehouseId,
@@ -61,7 +58,7 @@ export const CustomerReturnCreatePage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       {/* Screen Header */}
-      <CustomerReturnHeaderSection returnDaysWindow={returnDaysWindow} />
+      <CustomerReturnHeaderSection />
 
       {/* Group 1: General Return Info */}
       <CustomerReturnGeneralInfo
@@ -75,10 +72,7 @@ export const CustomerReturnCreatePage: React.FC = () => {
         returnDate={returnDate}
         setReturnDate={setReturnDate}
         sourceDate={sourceDate}
-        maxAllowedPolicyDate={maxAllowedPolicyDate}
-        isReturnDateOverdue={isReturnDateOverdue}
         isReturnDateBeforeSource={isReturnDateBeforeSource}
-        returnDaysWindow={returnDaysWindow}
         warehouses={warehouses}
         warehouseId={warehouseId}
         setWarehouseId={setWarehouseId}

@@ -96,6 +96,7 @@ export interface SupplierDocumentItem {
 
 export const suppliersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getSupplierNames: builder.query<ApiResponse<{ id: string; _id: string; name: string }[]>, void>({ query: () => "/suppliers/names", transformResponse: (r: ApiResponse<{ _id: string; name: string }[]>) => ({ ...r, data: r.data.map(s => ({ ...s, id: s._id })) }), providesTags: ["Suppliers"] }),
     getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
       query: (params) => ({
         url: '/suppliers',
@@ -174,6 +175,7 @@ export const suppliersApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetSupplierNamesQuery,
   useGetSuppliersQuery,
   useGetSupplierByIdQuery,
   useCreateSupplierMutation,

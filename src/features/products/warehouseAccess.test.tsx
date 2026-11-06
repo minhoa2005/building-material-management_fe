@@ -65,7 +65,7 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
 
     it('allows warehouse on supplier returns', () => {
       const supplierReturns = routesConfig.find((r) => r.path === '/supplier-returns');
-      expect(supplierReturns?.meta?.allowedRoles).toContain('warehouse');
+      expect(supplierReturns?.meta?.requiredPermission).toBe('supplier_return:read');
     });
   });
 

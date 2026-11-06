@@ -1,6 +1,8 @@
 export type CustomerReturnStatus =
   | 'draft'
   | 'pending_confirmation'
+  | 'inspected'
+  | 'accepted'
   | 'received'
   | 'rejected';
 
@@ -10,8 +12,10 @@ export const CUSTOMER_RETURN_STATUS_META: Record<
 > = {
   draft: { label: 'Nháp', color: 'default', badgeStatus: 'default' },
   pending_confirmation: { label: 'Chờ kho xác nhận', color: 'warning', badgeStatus: 'warning' },
+  inspected: { label: 'Đã kiểm tra · chờ Sales', color: 'processing', badgeStatus: 'processing' },
+  accepted: { label: 'Đã chấp nhận · chờ nhập kho', color: 'success', badgeStatus: 'success' },
   received: { label: 'Đã nhận lại', color: 'success', badgeStatus: 'success' },
-  rejected: { label: 'Từ chối nhận', color: 'error', badgeStatus: 'error' },
+  rejected: { label: 'Từ chối yêu cầu trả', color: 'error', badgeStatus: 'error' },
 };
 
 export type CustomerReturnReason =
@@ -91,6 +95,12 @@ export interface CustomerReturnLineItem {
   warehouseNotes?: string;
   differenceBoxes?: number; // Chênh lệch (SL thực nhận - SL Sales ghi)
   actualTotalAmount?: number; // Thành tiền thực nhận = m² thực nhận * đơn giá
+  installationStatus?: 'UNUSED' | 'INSTALLED' | 'UNKNOWN';
+  damageCause?: 'NONE' | 'CUSTOMER' | 'SUPPLIER' | 'OTHER' | 'UNKNOWN';
+  deadlineStatus?: 'WITHIN' | 'EXCEEDED' | 'NOT_APPLICABLE' | 'UNKNOWN';
+  deadlineReference?: string;
+  assessmentReason?: string;
+  eligibilityStatus?: 'PENDING' | 'CASE_REVIEW' | 'INELIGIBLE';
 }
 
 export interface CustomerReturnHistoryItem {

@@ -27,9 +27,9 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Loader } from '@shared/ui';
-import { clearAccessToken } from '@shared/lib/authToken';
 import { baseApi } from '@shared/lib';
-import { useCurrentRole } from '@shared/hooks';
+import { clearAccessToken } from '@shared/lib/authToken';
+import { getCurrentUser, useCurrentRole } from '@shared/hooks';
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
@@ -89,8 +89,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
 
   const handleLogout = () => {
-    clearAccessToken();
     dispatch(baseApi.util.resetApiState());
+    clearAccessToken();
     try {
       localStorage.removeItem('tile_erp_user');
     } catch {
@@ -172,7 +172,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)),
+          (route.meta?.requiredPermission ? getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) : (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole))),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;
