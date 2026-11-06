@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage, getTargetRouteByRole } from './LoginPage';
 import { getFirstSidebarRouteForRole } from '@app/routes.config';
+import { Provider } from 'react-redux';
+import { store } from '@app/store';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -78,7 +80,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
           }),
       });
 
-      render(<LoginPage />);
+      render(<Provider store={store}><LoginPage /></Provider>);
 
       await waitFor(() => {
         expect(mockTriggerGetMe).toHaveBeenCalled();
@@ -97,7 +99,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
         unwrap: () => Promise.reject({ status: 401 }),
       });
 
-      render(<LoginPage />);
+      render(<Provider store={store}><LoginPage /></Provider>);
 
       await waitFor(() => {
         expect(mockTriggerGetMe).toHaveBeenCalled();
@@ -128,7 +130,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
           }),
       });
 
-      render(<LoginPage />);
+      render(<Provider store={store}><LoginPage /></Provider>);
 
       const submitButton = screen.getByRole('button', { name: /Đăng nhập hệ thống/i });
       fireEvent.click(submitButton);

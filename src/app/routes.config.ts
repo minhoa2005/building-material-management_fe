@@ -1,3 +1,4 @@
+import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 ﻿import React, { lazy } from 'react';
 
 export interface RouteSidebarMeta {
@@ -15,6 +16,7 @@ export interface RouteMeta {
   isPublic?: boolean;
   requiresAuth?: boolean;
   allowedRoles?: string[];
+  requiredPermission?: string;
   sidebar?: RouteSidebarMeta;
 }
 
@@ -51,6 +53,7 @@ export function getFirstSidebarRouteForRole(
 
   const allowedSidebarRoutes = routesConfig.filter((route) => {
     if (!route.meta?.sidebar) return false;
+    if (route.meta?.requiredPermission) return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
     if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
     return route.meta.allowedRoles.some((ar) =>
       userRoles.includes(ar.toLowerCase().trim()),
@@ -68,7 +71,8 @@ export function getFirstSidebarRouteForRole(
       ) {
         return false;
       }
-      if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
+      if (route.meta?.requiredPermission) return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
+    if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
       return route.meta.allowedRoles.some((ar) =>
         userRoles.includes(ar.toLowerCase().trim()),
       );
@@ -214,7 +218,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['owner', 'accountant', 'warehouse'],
+      requiredPermission: 'supplier_return:read',
       sidebar: {
         label: 'Trả Nhà Cung Cấp',
         key: '/supplier-returns',
@@ -460,7 +464,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Truy Xuất Nguồn Gốc Lô',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      requiredPermission: 'stock_movement:read',
     },
   },
   {
@@ -471,7 +475,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Hàng Lỗi',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'defect:read',
       sidebar: {
         label: 'Hàng Lỗi',
         key: '/defective-goods',
@@ -487,7 +491,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Hàng Lỗi',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'defect:read',
     },
   },
   {
@@ -650,7 +654,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
-      allowedRoles: ['accountant'],
+      allowedRoles: ['warehouse', 'sales'],
     },
   },
   {
@@ -661,7 +665,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Yêu Cầu Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['warehouse'],
+      requiredPermission: 'supplier_return:create',
     },
   },
   {
@@ -672,7 +676,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Trả Hàng NCC',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      requiredPermission: 'supplier_return:read',
     },
   },
   {
@@ -737,7 +741,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Hàng Khách Trả',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
+      requiredPermission: 'customer_return:read',
       sidebar: {
         label: 'Hàng Khách Trả',
         key: '/returns',
@@ -753,7 +757,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Ghi Nhận Hàng Khách Trả',
       requiresAuth: true,
-      allowedRoles: ['sales'],
+      requiredPermission: 'customer_return:create',
     },
   },
   {
@@ -764,7 +768,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Hàng Khách Trả',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
+      requiredPermission: 'customer_return:read',
     },
   },
 
@@ -900,27 +904,27 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/defective-goods/create',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.DefectsCreatePage }))),
-    meta: { title: 'Kiểm tra và cách ly hàng lỗi', requiresAuth: true, allowedRoles: ['warehouse'] },
+    meta: { title: 'Kiểm tra và cách ly hàng lỗi', requiresAuth: true, requiredPermission: 'defect:create' },
   },
   {
     path: '/failed-deliveries',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesListPage }))),
-    meta: { title: 'Giao thất bại', requiresAuth: true, allowedRoles: ['owner', 'warehouse', 'accountant'], sidebar: { label: 'Giao Thất Bại', key: '/failed-deliveries', order: 23 } },
+    meta: { title: 'Giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:read', sidebar: { label: 'Giao Thất Bại', key: '/failed-deliveries', order: 23 } },
   },
   {
     path: '/failed-deliveries/create',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesCreatePage }))),
-    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, allowedRoles: ['warehouse'] },
+    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:inspect' },
   },
   {
     path: '/failed-deliveries/:id',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesDetailPage }))),
-    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, allowedRoles: ['owner', 'warehouse', 'accountant'] },
+    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:read' },
   },
   {
     path: '/external-references',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.ExternalReferencesPage }))),
-    meta: { title: 'Tham chiếu chứng từ ngoài', requiresAuth: true, allowedRoles: ['accountant'], sidebar: { label: 'Chứng Từ Ngoài', key: '/external-references', order: 24 } },
+    meta: { title: 'Tham chiếu chứng từ ngoài', requiresAuth: true, requiredPermission: 'external_reference:read', sidebar: { label: 'Chứng Từ Ngoài', key: '/external-references', order: 24 } },
   },
   {
     path: '/forbidden',

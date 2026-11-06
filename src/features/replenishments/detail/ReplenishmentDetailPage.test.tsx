@@ -1,4 +1,4 @@
-﻿import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,9 +75,9 @@ describe('replenishment role actions', () => {
     expect(screen.getByRole('spinbutton')).toHaveValue(3);
   });
 
-  it('offers accountant draft editing and submission', async () => {
+  it('offers warehouse draft editing and submission', async () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'draft')!;
-    renderDetail('accountant', request);
+    renderDetail('warehouse', request);
     expect(await screen.findByRole('button', { name: /Sửa/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Gửi duyệt/ })).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe('replenishment role actions', () => {
     );
     const tab = await screen.findByRole('tab', { name: /Đã duyệt/ });
     expect(tab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('button', { name: /Tạo yêu cầu/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo yêu cầu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt hàng loạt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -177,7 +177,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
   it('opens line evaluation snapshot modal on demand', async () => {
     renderApiDetail();
 
-    const detailBtn = await screen.findByRole('button', { name: /Xem chi tiết đánh giá/ });
+    const detailBtn = await screen.findByRole('button', { name: /Xem chi tiết/ });
     fireEvent.click(detailBtn);
 
     // Modal opens

@@ -1,573 +1,401 @@
-﻿import React, { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, Tabs, message } from '@shared/ui';
-import { useCurrentRole } from '@shared/hooks';
-import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
-import { PURCHASE_ORDER_STATUS_LABELS } from '@features/purchase-orders/purchaseOrderTypes';
-import { ownerStore } from '@shared/lib';
-import type { TileProductDetail } from '@features/products/types';
+import React, { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ProductDetailHeader,
-  ProductDetailSidebar,
-  ProductInfoTab,
-  ProductLotsTab,
-  ProductMovementsTab,
-  ProductPackagingTab,
-  ProductPurchaseHistoryTab,
-  ProductSalesHistoryTab,
-  ProductSalesInfoTab,
-  ProductToggleConfirmModal,
-} from './components';
+  ArrowLeftOutlined,
+  SettingOutlined,
+  SwapOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Result,
+  Table,
+  Tabs,
+  Tag,
+} from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import { useCurrentRole } from '@shared/hooks';
+import {
+  useGetProductByIdQuery,
+  useGetProductConversionsQuery,
+  useGetWarehousePoliciesQuery,
+  type ProductConversionItem,
+  type WarehousePolicyItem,
+} from '@features/products/api/productsApi';
+import { ProductConversionModal } from './components/ProductConversionModal';
+import { WarehousePolicyModal } from './components/WarehousePolicyModal';
+import { ProductToggleStatusModal } from '../list/components/ProductToggleStatusModal';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const role = useCurrentRole();
+  const isOwner = role === 'owner';
 
-  // Role detection
-  const userRole = useCurrentRole();
-  const isAccountant = userRole === 'accountant';
-  const isSales = userRole === 'sales';
-  const isWarehouse = userRole === 'warehouse';
-  const canEdit = (userRole === 'owner' || userRole === 'admin') && !isAccountant && !isSales && !isWarehouse;
-  const canViewCost = (userRole === 'owner' || userRole === 'admin' || isAccountant) && !isSales && !isWarehouse;
+  const [activeTab, setActiveTab] = useState<'conversions' | 'policies'>('conversions');
+  const [conversionModalOpen, setConversionModalOpen] = useState(false);
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  const [editingPolicy, setEditingPolicy] = useState<WarehousePolicyItem | null>(null);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
 
-  // Load product
-  const [product, setProduct] = useState<TileProductDetail | undefined>(() => {
-    return id ? ownerStore.getProductById(id) : undefined;
+  const {
+    data: productRes,
+    isLoading: isLoadingProduct,
+    error: productError,
+    refetch: refetchProduct,
+  } = useGetProductByIdQuery(id || '', { skip: !id });
+
+  const product = productRes?.data;
+
+  // Conversions history query
+  const {
+    data: conversionsRes,
+    isLoading: isLoadingConversions,
+    refetch: refetchConversions,
+  } = useGetProductConversionsQuery(
+    { productId: id || '', limit: 50 },
+    { skip: !id }
+  );
+
+  // Warehouse policies query (Owner only)
+  const {
+    data: policiesRes,
+    isLoading: isLoadingPolicies,
+    refetch: refetchPolicies,
+  } = useGetWarehousePoliciesQuery(id || '', {
+    skip: !id || !isOwner,
   });
 
-  // Edit Mode state (activates if query param mode=edit)
-  const isEditModeRequested =
-    searchParams.get('mode') === 'edit' || searchParams.get('edit') === 'true';
-  const [isEditing, setIsEditing] = useState<boolean>(isEditModeRequested && canEdit);
-  const [editForm, setEditForm] = useState<Partial<TileProductDetail>>(() => {
-    if (!product) return {};
-    return {
-      name: product.name,
-      category: product.category,
-      brand: product.brand,
-      defaultSupplier: product.defaultSupplier,
-      refPrice: product.refPrice,
-      minStockSqm: product.minStockSqm,
-      maxStockSqm: product.maxStockSqm,
-      oddLotThreshold: product.oddLotThreshold,
-      description: product.description || '',
-      barcode: product.barcode || '',
-    };
-  });
-  const [activeTab, setActiveTab] = useState(isSales ? 'sales-info' : 'info');
+  const conversions = conversionsRes?.data?.items || product?.currentConversions || [];
+  const policies = policiesRes?.data || [];
 
-  // Filter state for inventory tab
-  const [inventoryWarehouseFilter, setInventoryWarehouseFilter] = useState<string>('all');
-  const [movementDocTypeFilter, setMovementDocTypeFilter] = useState<string>('all');
+  if (isLoadingProduct) {
+    return <div className="p-6 text-text-muted">Đang tải thông tin sản phẩm...</div>;
+  }
 
-  // Modal confirm toggle business
-  const [toggleModalOpen, setToggleModalOpen] = useState(false);
-
-  const allLots = useMemo(
-    () => (product ? ownerStore.getLots().filter((l) => l.productId === product.id) : []),
-    [product],
-  );
-
-  const hasInventory = product ? product.currentStockSqm > 0 || allLots.length > 0 : false;
-  const hasPackaging = product?.packaging && product.packaging.length > 1;
-  const boxPkg = product?.packaging.find((p) => p.name === 'Hộp');
-  const isLowStock = product ? product.currentStockSqm < product.minStockSqm : false;
-  const piecesPerSqm =
-    product && product.sqmPerPiece > 0 ? (1 / product.sqmPerPiece).toFixed(1) : '—';
-  const totalStockValue = product ? product.currentStockSqm * product.refPrice : 0;
-
-  const handleStartEdit = useCallback(() => {
-    if (!canEdit || !product) return;
-    setEditForm({
-      name: product.name,
-      category: product.category,
-      brand: product.brand,
-      defaultSupplier: product.defaultSupplier,
-      refPrice: product.refPrice,
-      minStockSqm: product.minStockSqm,
-      maxStockSqm: product.maxStockSqm,
-      oddLotThreshold: product.oddLotThreshold,
-      description: product.description || '',
-      barcode: product.barcode || '',
-    });
-    setIsEditing(true);
-    setSearchParams({ mode: 'edit' });
-  }, [canEdit, product, setSearchParams]);
-
-  const handleCancelEdit = useCallback(() => {
-    if (!product) return;
-    setEditForm({
-      name: product.name,
-      category: product.category,
-      brand: product.brand,
-      defaultSupplier: product.defaultSupplier,
-      refPrice: product.refPrice,
-      minStockSqm: product.minStockSqm,
-      maxStockSqm: product.maxStockSqm,
-      oddLotThreshold: product.oddLotThreshold,
-      description: product.description || '',
-      barcode: product.barcode || '',
-    });
-    setIsEditing(false);
-    setSearchParams({});
-  }, [product, setSearchParams]);
-
-  const handleSaveEdit = useCallback(() => {
-    if (!canEdit || !product) return;
-    if (!editForm.name?.trim()) {
-      message.error('Tên sản phẩm không được để trống!');
-      return;
-    }
-    if (editForm.refPrice === undefined || Number(editForm.refPrice) < 0) {
-      message.error('Giá bán tham chiếu phải lớn hơn hoặc bằng 0 đ/m²!');
-      return;
-    }
-    if (editForm.minStockSqm === undefined || Number(editForm.minStockSqm) < 0) {
-      message.error('Tồn tối thiểu an toàn phải lớn hơn hoặc bằng 0 m²!');
-      return;
-    }
-    if (
-      editForm.maxStockSqm !== undefined &&
-      editForm.minStockSqm !== undefined &&
-      Number(editForm.maxStockSqm) <= Number(editForm.minStockSqm)
-    ) {
-      message.error('Tồn tối đa sức chứa phải lớn hơn tồn tối thiểu an toàn!');
-      return;
-    }
-
-    const priceChanged = editForm.refPrice !== undefined && editForm.refPrice !== product.refPrice;
-    const history = product.priceHistory ? [...product.priceHistory] : [];
-    if (priceChanged && typeof editForm.refPrice === 'number') {
-      history.unshift({
-        date: new Date().toLocaleDateString('vi-VN'),
-        oldPrice: product.refPrice,
-        newPrice: editForm.refPrice,
-        changedBy: 'Trần Văn Minh (Chủ CH)',
-      });
-    }
-
-    const updated: TileProductDetail = {
-      ...product,
-      name: editForm.name.trim(),
-      category: editForm.category || product.category,
-      brand: editForm.brand?.trim() || product.brand,
-      defaultSupplier: editForm.defaultSupplier?.trim() || product.defaultSupplier,
-      barcode: editForm.barcode?.trim() || product.barcode,
-      refPrice: Number(editForm.refPrice),
-      minStockSqm: Number(editForm.minStockSqm),
-      maxStockSqm: Number(editForm.maxStockSqm),
-      oddLotThreshold:
-        editForm.oddLotThreshold !== undefined
-          ? Number(editForm.oddLotThreshold)
-          : product.oddLotThreshold,
-      description: editForm.description,
-      priceHistory: history,
-    };
-
-    ownerStore.saveProduct(updated);
-    setProduct(updated);
-    setIsEditing(false);
-    setSearchParams({});
-    message.success('Đã lưu thay đổi thông tin sản phẩm thành công!');
-  }, [canEdit, editForm, product, setSearchParams]);
-
-  const handleToggleBusiness = useCallback(() => {
-    if (!canEdit || !product) return;
-    const updated = ownerStore.toggleProductStatus(product.id);
-    if (updated) {
-      setProduct({ ...updated });
-      setToggleModalOpen(false);
-      message.success(
-        `Đã chuyển trạng thái sang ${updated.status === 'active' ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}`,
-      );
-    }
-  }, [canEdit, product]);
-
-  const formatVND = useCallback((num: number) => {
-    return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
-  }, []);
-
-  const purchaseHistory = useMemo(() => purchaseOrderStore.getOrders().flatMap((order) =>
-    order.items.filter((item) => item.productId === product?.id).map((item) => ({
-      key: `${order.id}-${item.id}`,
-      poId: order.id,
-      date: order.orderedAt,
-      poCode: order.code,
-      supplier: order.supplierName,
-      qty: `${item.qtyBoxes} hộp (${(item.qtyBoxes * item.sqmPerBox).toLocaleString('vi-VN')} m²)`,
-      unitPrice: item.unitPrice,
-      receivedQty: `${item.receivedBoxes} hộp (${(item.receivedBoxes * item.sqmPerBox).toLocaleString('vi-VN')} m²)`,
-      status: PURCHASE_ORDER_STATUS_LABELS[order.status],
-    })),
-  ), [product?.id]);
-
-  // Mock stock movements
-  const stockMovements = useMemo(
-    () => [
-      {
-        key: 'mv-1',
-        date: '02/10/2026 14:30',
-        docType: 'Phiếu xuất bán (PXK-0842)',
-        typeKey: 'export',
-        warehouse: 'Kho Hà Nội',
-        inQty: '—',
-        outQty: '50 hộp (72 m²)',
-        balance: `${product?.currentBoxes || 0} hộp (${product?.currentStockSqm || 0} m²)`,
-        performer: 'Vũ Nam (Kho)',
-      },
-      {
-        key: 'mv-2',
-        date: '28/09/2026 10:15',
-        docType: 'Điều chuyển kho nội bộ (CK-2026-0928)',
-        typeKey: 'transfer',
-        warehouse: 'Kho Hà Nội → Kho Đông Anh',
-        inQty: '—',
-        outQty: '100 hộp (144 m²)',
-        balance: `${(product?.currentBoxes || 0) + 50} hộp`,
-        performer: 'Trần Văn Minh (Chủ CH)',
-      },
-      {
-        key: 'mv-3',
-        date: '15/08/2026 09:15',
-        docType: 'Phiếu nhập kho NCC (PNK-0815)',
-        typeKey: 'import',
-        warehouse: 'Kho Hà Nội',
-        inQty: '1.000 hộp (1.440 m²)',
-        outQty: '—',
-        balance: '1.000 hộp (1.440 m²)',
-        performer: 'Nguyễn Văn Hùng (Thủ kho)',
-      },
-    ],
-    [product?.currentBoxes, product?.currentStockSqm],
-  );
-
-  const tabItems = useMemo(
-    () => {
-      if (!product) return [];
-
-      if (isSales) {
-        return [
-          {
-            key: 'sales-info',
-            label: 'Thông Tin Bán Hàng',
-            children: (
-              <ProductSalesInfoTab
-                product={product}
-                formatVND={formatVND}
-              />
-            ),
-          },
-          {
-            key: 'sales-lots',
-            label: 'Tồn Theo Lô',
-            children: (
-              <ProductLotsTab
-                lots={allLots}
-                warehouseFilter={inventoryWarehouseFilter}
-                onWarehouseFilterChange={setInventoryWarehouseFilter}
-                isSales={true}
-                oddLotThreshold={product.oddLotThreshold}
-              />
-            ),
-          },
-          {
-            key: 'sales-issue-history',
-            label: 'Lịch Sử Xuất',
-            children: (
-              <ProductSalesHistoryTab
-                product={product}
-              />
-            ),
-          },
-        ];
-      }
-
-      if (isWarehouse) {
-        return [
-          {
-            key: 'info',
-            label: 'Thông Tin',
-            children: (
-              <div className="space-y-6">
-                <ProductInfoTab
-                  product={product}
-                  isEditing={false}
-                  canEdit={false}
-                  canViewCost={false}
-                  editForm={editForm}
-                  setEditForm={setEditForm}
-                  onStartEdit={handleStartEdit}
-                  onCancelEdit={handleCancelEdit}
-                  onSaveEdit={handleSaveEdit}
-                  formatVND={formatVND}
-                />
-                <ProductPackagingTab
-                  product={product}
-                  canConfigure={false}
-                  onConfigurePackaging={() => {}}
-                />
-              </div>
-            ),
-          },
-          {
-            key: 'inventory',
-            label: 'Tồn Theo Lô & Vị Trí',
-            children: (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between bg-bg-neutral/40 p-3 rounded-lg border border-border-divider">
-                  <span className="text-xs text-text-secondary">
-                    Xem tồn chi tiết toàn kho và phân bổ vị trí kệ lưu trữ tại màn hình Tồn kho.
-                  </span>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => navigate('/inventory')}
-                    className="p-0! text-brand font-semibold text-xs"
-                  >
-                    Mở màn hình Tồn kho &rarr;
-                  </Button>
-                </div>
-                <ProductLotsTab
-                  lots={allLots}
-                  warehouseFilter={inventoryWarehouseFilter}
-                  onWarehouseFilterChange={setInventoryWarehouseFilter}
-                />
-              </div>
-            ),
-          },
-          {
-            key: 'movements',
-            label: 'Biến Động Gần Đây',
-            children: (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between bg-bg-neutral/40 p-3 rounded-lg border border-border-divider">
-                  <span className="text-xs text-text-secondary">
-                    Hiển thị 20 biến động mới nhất của sản phẩm. Xem đầy đủ lịch sử tại Biến động tồn kho.
-                  </span>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => navigate('/inventory/movements')}
-                    className="p-0! text-brand font-semibold text-xs"
-                  >
-                    Xem lịch sử biến động &rarr;
-                  </Button>
-                </div>
-                <ProductMovementsTab
-                  stockMovements={stockMovements.slice(0, 20)}
-                  docTypeFilter={movementDocTypeFilter}
-                  onDocTypeFilterChange={setMovementDocTypeFilter}
-                />
-              </div>
-            ),
-          },
-        ];
-      }
-
-      if (isAccountant) {
-        return [
-          {
-            key: 'info',
-            label: 'Thông Tin Chung',
-            children: (
-              <div className="space-y-6">
-              <ProductInfoTab
-                product={product}
-                isEditing={false}
-                canEdit={false}
-                canViewCost={true}
-                editForm={editForm}
-                setEditForm={setEditForm}
-                onStartEdit={handleStartEdit}
-                onCancelEdit={handleCancelEdit}
-                onSaveEdit={handleSaveEdit}
-                formatVND={formatVND}
-              />
-              <ProductPackagingTab product={product} canConfigure={false} onConfigurePackaging={() => navigate(`/products/${product.id}/packaging`)} />
-              </div>
-            ),
-          },
-          {
-            key: 'purchase',
-            label: 'Lịch Sử Mua Hàng',
-            children: (
-              <ProductPurchaseHistoryTab
-                purchaseHistory={purchaseHistory}
-                formatVND={formatVND}
-              />
-            ),
-          },
-          {
-            key: 'inventory',
-            label: 'Tồn Kho (Chỉ Đọc)',
-            children: (
-              <ProductLotsTab
-                lots={allLots}
-                warehouseFilter={inventoryWarehouseFilter}
-                onWarehouseFilterChange={setInventoryWarehouseFilter}
-              />
-            ),
-          },
-        ];
-      }
-
-      return [
-        {
-          key: 'info',
-          label: 'Thông Tin Sản Phẩm & Giá Bán',
-          children: (
-            <ProductInfoTab
-              product={product}
-              isEditing={isEditing}
-              canEdit={canEdit}
-              canViewCost={canViewCost}
-              editForm={editForm}
-              setEditForm={setEditForm}
-              onStartEdit={handleStartEdit}
-              onCancelEdit={handleCancelEdit}
-              onSaveEdit={handleSaveEdit}
-              formatVND={formatVND}
-            />
-          ),
-        },
-        {
-          key: 'packaging',
-          label: 'Quy Cách & Quy Đổi',
-          children: (
-            <ProductPackagingTab
-              product={product}
-              canConfigure={canEdit}
-              onConfigurePackaging={() => navigate(`/products/${product.id}/packaging`)}
-            />
-          ),
-        },
-        {
-          key: 'inventory',
-          label: 'Tồn Theo Lô & Kệ (Toàn Bộ Kho)',
-          children: (
-            <ProductLotsTab
-              lots={allLots}
-              warehouseFilter={inventoryWarehouseFilter}
-              onWarehouseFilterChange={setInventoryWarehouseFilter}
-            />
-          ),
-        },
-        ...(canViewCost
-          ? [
-              {
-                key: 'purchase',
-                label: 'Lịch Sử Mua Hàng (PO & NCC)',
-                children: (
-                  <ProductPurchaseHistoryTab
-                    purchaseHistory={purchaseHistory}
-                    formatVND={formatVND}
-                  />
-                ),
-              },
-            ]
-          : []),
-        {
-          key: 'movements',
-          label: 'Biến Động Thẻ Kho (Audit Trail)',
-          children: (
-            <ProductMovementsTab
-              stockMovements={stockMovements}
-              docTypeFilter={movementDocTypeFilter}
-              onDocTypeFilterChange={setMovementDocTypeFilter}
-            />
-          ),
-        },
-      ];
-    },
-    [
-      product,
-      isAccountant,
-      isSales,
-      isWarehouse,
-      isEditing,
-      canEdit,
-      canViewCost,
-      editForm,
-      handleStartEdit,
-      handleCancelEdit,
-      handleSaveEdit,
-      formatVND,
-      allLots,
-      inventoryWarehouseFilter,
-      purchaseHistory,
-      stockMovements,
-      movementDocTypeFilter,
-      navigate,
-    ],
-  );
-
-  // If product not found
-  if (!product) {
+  if (productError || !product) {
     return (
-      <div className="w-full p-12 text-center">
-        <h2 className="text-lg font-bold text-text-main mb-2">Không tìm thấy sản phẩm</h2>
-        <p className="text-xs text-text-muted mb-4">
-          Sản phẩm với mã này có thể đã bị xoá hoặc không tồn tại trong hệ thống.
-        </p>
-        <Button variant="primary" onClick={() => navigate('/products')}>
-          Về danh sách sản phẩm
-        </Button>
+      <div className="p-6">
+        <Result
+          status="404"
+          title="Không tìm thấy sản phẩm"
+          subTitle="Sản phẩm này không tồn tại hoặc đã bị xóa khỏi hệ thống."
+          extra={<Button onClick={() => navigate('/products')}>Về danh sách</Button>}
+        />
       </div>
     );
   }
 
+  const conversionColumns: ColumnsType<ProductConversionItem> = [
+    {
+      title: 'Đơn vị quy đổi',
+      key: 'uom',
+      width: 180,
+      render: (_, item) => (
+        <div className="font-semibold text-text-main text-xs">
+          {item.uom?.name || item.uom?.code}
+        </div>
+      ),
+    },
+    {
+      title: `Hệ số quy đổi (${product.baseUom.name})`,
+      dataIndex: 'basePerUnit',
+      key: 'basePerUnit',
+      width: 200,
+      align: 'right',
+      render: (factor: string) => (
+        <span className="font-mono text-xs font-bold text-brand">
+          {factor} {product.baseUom.name}
+        </span>
+      ),
+    },
+    {
+      title: 'Có hiệu lực từ',
+      dataIndex: 'validFrom',
+      key: 'validFrom',
+      width: 180,
+      render: (dateStr: string) => (
+        <span className="text-xs text-text-main font-medium">
+          {dateStr ? new Date(dateStr).toLocaleString('vi-VN') : '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'Căn cứ xác minh quy cách',
+      dataIndex: 'verificationReference',
+      key: 'verificationReference',
+      render: (ref?: string) => (
+        <span className="text-xs text-text-secondary">{ref || '—'}</span>
+      ),
+    },
+    {
+      title: 'Phiên bản',
+      key: 'version',
+      width: 100,
+      render: (_, item) => (
+        <Tag color={item.isCurrent ? 'green' : 'default'} className="text-[10px]">
+          v{item.version} {item.isCurrent ? '(Hiện hành)' : ''}
+        </Tag>
+      ),
+    },
+  ];
+
+  const policyColumns: ColumnsType<WarehousePolicyItem> = [
+    {
+      title: 'Kho lưu trữ',
+      key: 'warehouse',
+      width: 220,
+      render: (_, item) => (
+        <div>
+          <div className="font-semibold text-text-main text-xs">{item.warehouse?.name}</div>
+          <div className="text-[11px] text-text-muted font-mono">{item.warehouse?.code}</div>
+        </div>
+      ),
+    },
+    {
+      title: `Tồn tối thiểu (${product.baseUom.name})`,
+      dataIndex: 'minimumQtyBase',
+      key: 'minimumQtyBase',
+      width: 180,
+      align: 'right',
+      render: (val: string) => <span className="font-mono font-bold text-xs">{val}</span>,
+    },
+    {
+      title: `Tồn mục tiêu (${product.baseUom.name})`,
+      dataIndex: 'targetQtyBase',
+      key: 'targetQtyBase',
+      width: 180,
+      align: 'right',
+      render: (val: string) => <span className="font-mono font-bold text-xs">{val}</span>,
+    },
+    {
+      title: 'Cập nhật lần cuối',
+      key: 'updated',
+      render: (_, item) => (
+        <span className="text-xs text-text-muted">
+          {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('vi-VN') : '—'}
+          {item.updatedBy?.fullName ? ` bởi ${item.updatedBy.fullName}` : ''}
+        </span>
+      ),
+    },
+    {
+      title: 'Thao tác',
+      key: 'action',
+      width: 120,
+      align: 'right',
+      render: (_, item) => (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setEditingPolicy(item);
+            setPolicyModalOpen(true);
+          }}
+        >
+          Chỉnh sửa
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
-        {/* Header & Hero */}
-        <ProductDetailHeader
-          product={product}
-          isEditing={isEditing}
-          canEdit={canEdit}
-          isSales={isSales}
-          onCreateIssueRequest={() => navigate(`/issue-requests/create?productId=${product.id}`)}
-          editName={editForm.name}
-          hasPackaging={Boolean(hasPackaging)}
-          onBack={() => navigate('/products')}
-          onStartEdit={handleStartEdit}
-          onCancelEdit={handleCancelEdit}
-          onSaveEdit={handleSaveEdit}
-          onConfigurePackaging={() => navigate(`/products/${product.id}/packaging`)}
-          onToggleStatus={() => setToggleModalOpen(true)}
-          onCreateNewGrade={() => navigate('/products/create')}
-        />
+      <div className="flex items-center justify-between">
+        <Button
+          variant="ghost"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/products')}
+        >
+          Quay lại danh sách
+        </Button>
 
-        {/* Main 12-Column Responsive Layout */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* LEFT COLUMN (8 SPANS) — TABS CONTENT */}
-          <div className="lg:col-span-8 min-w-0 space-y-6">
-            <Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k)} items={tabItems} />
+        <div className="flex items-center gap-2">
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              refetchProduct();
+              refetchConversions();
+              if (isOwner) refetchPolicies();
+            }}
+          >
+            Làm mới
+          </Button>
+
+          {isOwner && (
+            <>
+              <Button
+                variant={product.isActive ? 'danger-outline' : 'outline'}
+                onClick={() => setStatusModalOpen(true)}
+              >
+                {product.isActive ? 'Ngừng kinh doanh' : 'Kích hoạt lại'}
+              </Button>
+              <Button
+                variant="outline"
+                icon={<SwapOutlined />}
+                onClick={() => setConversionModalOpen(true)}
+              >
+                Thêm quy cách quy đổi
+              </Button>
+              <Button
+                type="primary"
+                icon={<SettingOutlined />}
+                onClick={() => {
+                  setEditingPolicy(null);
+                  setPolicyModalOpen(true);
+                }}
+              >
+                Cấu hình chính sách kho
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Header Info */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
+                {product.sku}
+              </span>
+              <Tag color="blue">Phiên bản v{product.version}</Tag>
+              <Tag color={product.isActive ? 'green' : 'default'}>
+                {product.isActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
+              </Tag>
+            </div>
+            <h1 className="text-xl font-bold text-text-main mt-1.5">{product.name}</h1>
           </div>
 
-          {/* RIGHT COLUMN (4 SPANS) — SIDEBAR */}
-          <ProductDetailSidebar
-            product={product}
-            canEdit={canEdit}
-            isLowStock={isLowStock}
-            boxPkg={boxPkg}
-            piecesPerSqm={piecesPerSqm}
-            totalStockValue={totalStockValue}
-            formatVND={formatVND}
-            onNavigatePackaging={() => navigate(`/products/${product.id}/packaging`)}
-          />
+          <div className="flex items-center gap-6 border-t sm:border-t-0 sm:border-l border-border-divider sm:pl-6 pt-3 sm:pt-0">
+            <div>
+              <div className="text-xs text-text-muted">Đơn vị tính gốc</div>
+              <div className="text-base font-bold text-brand mt-0.5">
+                {product.baseUom.name} ({product.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'})
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Confirmation Dialog for Business Status Toggle */}
-        <ProductToggleConfirmModal
-          open={canEdit && toggleModalOpen}
-          product={product}
-          hasInventory={hasInventory}
-          onClose={() => setToggleModalOpen(false)}
-          onConfirm={handleToggleBusiness}
-        />
+        {/* Technical Specs FastTab */}
+        <div className="mt-6 pt-6 border-t border-border-divider grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+          <div>
+            <span className="text-text-muted">Kích thước (D x R x C):</span>
+            <div className="font-mono font-semibold text-text-main mt-0.5">
+              {product.lengthMm && product.widthMm
+                ? `${product.lengthMm} × ${product.widthMm} ${product.thicknessMm ? `× ${product.thicknessMm}` : ''} mm`
+                : product.nominalSize
+                  ? `${product.nominalSize.replace(/x/i, ' × ')} mm`
+                  : '—'}
+            </div>
+          </div>
+          <div>
+            <span className="text-text-muted">Phân loại / Danh mục:</span>
+            <div className="font-semibold text-text-main mt-0.5">
+              {product.category || '—'}
+            </div>
+          </div>
+          <div>
+            <span className="text-text-muted">Chất liệu / Bề mặt:</span>
+            <div className="font-semibold text-text-main mt-0.5">
+              {product.material || '—'} · {product.surface || '—'}
+            </div>
+          </div>
+          <div>
+            <span className="text-text-muted">Thương hiệu / Xuất xứ:</span>
+            <div className="font-semibold text-text-main mt-0.5">
+              {product.brand || '—'} · {product.origin || '—'}
+            </div>
+          </div>
+        </div>
+
+        {product.description && (
+          <div className="mt-4 pt-3 border-t border-border-divider/50 text-xs text-text-secondary">
+            <span className="font-medium text-text-main">Mô tả: </span>
+            {product.description}
+          </div>
+        )}
       </div>
+
+      {/* Tabs Section */}
+      <Card className="p-4 space-y-4">
+        <Tabs
+          activeKey={activeTab}
+          onChange={(k) => setActiveTab(k as 'conversions' | 'policies')}
+          items={[
+            {
+              key: 'conversions',
+              label: `Quy cách đóng gói & Quy đổi (${conversions.length})`,
+            },
+            ...(isOwner
+              ? [
+                  {
+                    key: 'policies',
+                    label: `Chính sách tồn an toàn theo kho (${policies.length})`,
+                  },
+                ]
+              : []),
+          ]}
+        />
+
+        {activeTab === 'conversions' ? (
+          <Table
+            columns={conversionColumns}
+            dataSource={conversions}
+            rowKey="id"
+            loading={isLoadingConversions}
+            pagination={false}
+            locale={{
+              emptyText: <EmptyState description="Chưa có quy cách quy đổi bổ sung nào" />,
+            }}
+          />
+        ) : (
+          <Table
+            columns={policyColumns}
+            dataSource={policies}
+            rowKey={(r) => r.warehouse.id}
+            loading={isLoadingPolicies}
+            pagination={false}
+            locale={{
+              emptyText: <EmptyState description="Chưa cấu hình chính sách kho nào cho sản phẩm này" />,
+            }}
+          />
+        )}
+      </Card>
+
+      {/* Modals */}
+      <ProductConversionModal
+        open={conversionModalOpen}
+        onClose={() => setConversionModalOpen(false)}
+        product={product}
+        onSuccess={() => {
+          refetchProduct();
+          refetchConversions();
+        }}
+      />
+
+      <WarehousePolicyModal
+        open={policyModalOpen}
+        onClose={() => setPolicyModalOpen(false)}
+        product={product}
+        existingPolicy={editingPolicy}
+        onSuccess={() => {
+          refetchPolicies();
+        }}
+      />
+
+      <ProductToggleStatusModal
+        open={statusModalOpen}
+        product={product}
+        onClose={() => setStatusModalOpen(false)}
+        onSuccess={() => {
+          refetchProduct();
+        }}
+      />
+    </div>
   );
 };
 
-
+export default ProductDetailPage;

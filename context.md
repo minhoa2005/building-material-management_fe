@@ -390,7 +390,7 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Own / assigned scope; Sales Staff — Own / assigned scope.
 - **Mã quyền trong seed hiện tại:** `replenishment_request:read`→OWNER/ACCOUNTANT/WAREHOUSE/SALES.
 - **Đầu vào/điều kiện:** Filter ngày tạo/người lập/status/decision, phân trang tùy chọn.
-- **Logic/kết quả:** Danh sách mã RR/sản phẩm/lượng/quyết định; Sales/Warehouse chỉ own/assigned, Owner/Accountant theo trách nhiệm. Read-only.
+- **Logic/kết quả:** Danh sách mã RR/sản phẩm/lượng/quyết định. UC-01/02: Owner xem RR mọi kho không phụ thuộc warehouseIds; Accountant xem RR trong warehouseIds; Sales/Warehouse chỉ RR createdBy chính mình VÀ kho còn trong warehouseIds. Không thêm giao người phụ trách từng RR. Read-only.
 - **Thiết kế FE:** Table/filter/query theo URL; empty không giả lỗi; không auto-submit RR khi mở trang.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
@@ -402,11 +402,15 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Own / assigned scope; Sales Staff — Own / assigned scope.
 - **Mã quyền trong seed hiện tại:** `replenishment_request:read`→OWNER/ACCOUNTANT/WAREHOUSE/SALES.
 - **Đầu vào/điều kiện:** RR ID đã lưu.
-- **Logic/kết quả:** Chi tiết nguồn thiếu/available/pending supply, dòng hàng và versioned approval history; không coi inbound là available.
-- **Thiết kế FE:** Detail hiển thị requested/covered/uncovered riêng, source links theo quyền.
+- **Logic/kết quả:** Backend trả nguồn, coverage snapshot đã lưu, reservation ACTIVE/allocation đã lưu, dòng hàng, PO links và versioned approval history; `currentStock` chỉ là available hiện tại theo sản phẩm/kho. Chưa có engine tính current shortage/suggested purchase trong UC-02; không coi inbound là available.
+- **Thiết kế FE:** Tách `evaluationSnapshot` có evaluatedAt khỏi `currentStock` có computedAt; nếu hiển thị covered/uncovered lịch sử phải ghi rõ thời điểm, không trình bày là đánh giá thiếu hiện tại. Source links theo quyền.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
 - **Truy vết:** Report 3 phần II, UC-02 (dòng 904 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+
+**Contract UC-01/02 Backend đã triển khai, FE chưa nối:** [replenishment read API](../be/src/modules/replenishments/README.md). `GET /api/replenishments` → data={items,total,page,limit}, mỗi item có lineCount/linePreview tối đa ba dòng/latestDecision. Filter `page/limit/search/warehouseId/createdBy/status/approvalDecision/createdFrom/createdTo`; ngày YYYY-MM-DD theo Asia/Saigon. `GET /api/replenishments/:id` → header/lines/approvalHistory/reservations/allocations/source links/purchase references. Dùng decimal strings, ObjectId strings, UTC ISO; trạng thái chuẩn uppercase, không map PO links thành PO_CREATED. Ref thiếu/ngoài quyền có `access=UNAVAILABLE`; không tạo link mở hoặc tải evidence từ ref này. Dữ liệu null lịch sử giữ null, approvedQtyBase="0" là quyết định hợp lệ. Không fallback localStorage khi API lỗi.
+
+Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/checkPermission; Owner xem/lọc RR mọi kho, các role khác theo warehouseIds và phạm vi người tạo tương ứng. Khi nối FE, bộ lọc kho của Owner cần cung cấp đủ kho, không dựa vào warehouseIds. Không cộng hoặc chọn phạm vi từ nhiều role/alias roles của payload. Metadata chứng từ SO/PO/stocktake trong UC-02 vẫn kiểm permission riêng; không suy ra quyền download hoặc quyền thao tác của UC khác.
 
 ### UC-03 — Create replenishment request
 
@@ -1665,3 +1669,7 @@ Các hash dùng nhận biết nguồn đã đổi, không thay kiểm thử. Fil
 ### Đồng bộ phân quyền 28/10/2026
 
 Model/BE dùng roleId đơn; API role lowercase và aliases roles=[role], primaryRole=role. Payload gán nhiều role bị từ chối. FE còn màn hình chọn nhiều role và cần sửa riêng; aliases chỉ tương thích đăng nhập/đọc. Chuẩn bị migration mặc định dry-run, ánh xạ userId→roleCode cho ca mơ hồ, backup và transaction trước apply; chưa chạy trên database đang dùng. Duy trì 84 bảng SQL tham chiếu, 39 collections Mongo, năm role và nguyên IDs UC/BR. Không tự commit.
+
+## Native returns contract — 7 November 2026
+
+Trungph's three-iteration defects/CR/FD/SR/trace/external-reference routes now consume the backend native model contract in `building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md` (locate the paired checkout on each machine). Storage uses dedicated collections with stable embedded items, typed ownership, item conversion/packaging snapshots and attachments. UI adapters preserve display rows without restoring old collections. Actions and the owned routes/sidebar use current operation permissions, including server-defined custom roles; backend scope/version/identity checks remain authoritative. Commands carry stable idempotencyKey and parent expectedVersion, recipient/packaging facts where required, and parse native id/version/replayed receipts. The user confirmed Accountant historical customer-delivery verification with uploaded evidence; broader new-SO source gates are not changed. No localStorage demo fallback is used by these routed screens. No Atlas write or connection change was performed.

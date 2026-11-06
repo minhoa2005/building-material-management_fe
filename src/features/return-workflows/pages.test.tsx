@@ -8,7 +8,7 @@ vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
 vi.mock('./api', () => ({
   useWorkflowListQuery: () => ({ data: { items: state.items, total: state.items.length }, error: state.error, refetch: vi.fn() }),
   useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
-  useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [] } }),
+  useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
   useWorkflowCommandMutation: () => [vi.fn(), { isLoading: false }],
   useLazyWorkflowEvidenceQuery: () => [vi.fn()],
   useWorkflowTraceQuery: () => ({}),

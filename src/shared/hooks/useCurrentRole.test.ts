@@ -11,6 +11,12 @@ describe('useCurrentRole', () => {
     expect(renderHook(useCurrentRole).result.current).toBe('');
   });
 
+  it('accepts a custom role with explicit server permissions', () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'quality_assistant', permissions: ['defect:read'] }));
+    expect(getCurrentUser()?.role).toBe('quality_assistant');
+    expect(renderHook(useCurrentRole).result.current).toBe('quality_assistant');
+  });
+
   it('updates the role and removes access when another tab signs out', () => {
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant' }));
     const { result } = renderHook(useCurrentRole);

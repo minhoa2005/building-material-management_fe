@@ -44,117 +44,102 @@ export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> =
         {/* Card 1: Chờ duyệt */}
         <div
           onClick={() => onSelectTab('submitted')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
             activeTab === 'submitted' || activeTab === 'pending'
-              ? 'border-brand bg-white ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
+              ? 'border-brand bg-slate-50/50'
+              : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
               Chờ phê duyệt
             </span>
             <ClockCircleOutlined className="text-blue-500 text-sm" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{submitted}</span>
-            <span className="text-xs text-text-muted">yêu cầu</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary truncate">
-            Cần chủ cửa hàng xem xét
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-slate-900">{submitted}</span>
+            <span className="text-xs text-slate-500">yêu cầu</span>
           </div>
         </div>
 
         {/* Card 2: Đã phê duyệt */}
         <div
           onClick={() => onSelectTab('approved')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
             activeTab === 'approved'
-              ? 'border-emerald-500 bg-white ring-2 ring-emerald-500/20'
-              : 'border-border-divider bg-white hover:border-emerald-500/40'
+              ? 'border-emerald-600 bg-slate-50/50'
+              : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
-              <CheckCircleOutlined /> Đã phê duyệt
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              <CheckCircleOutlined className="text-emerald-600" /> Đã phê duyệt
             </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-600">{approved}</span>
-            <span className="text-xs text-text-muted">yêu cầu</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary truncate">
-            Sẵn sàng lập đơn mua PO
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-slate-900">{approved}</span>
+            <span className="text-xs text-slate-500">yêu cầu</span>
           </div>
         </div>
 
         {/* Card 3: Yêu cầu sửa đổi */}
         <div
           onClick={() => onSelectTab('revision_required')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
             activeTab === 'revision_required'
-              ? 'border-amber-500 bg-white ring-2 ring-amber-500/20'
-              : 'border-border-divider bg-white hover:border-amber-500/40'
+              ? 'border-amber-600 bg-slate-50/50'
+              : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider flex items-center gap-1">
-              <ExclamationCircleOutlined /> Yêu cầu sửa
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              <ExclamationCircleOutlined className="text-amber-600" /> Yêu cầu sửa
             </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-600">{revision}</span>
-            <span className="text-xs text-text-muted">yêu cầu</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary truncate">
-            Người lập cần hiệu chỉnh
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-slate-900">{revision}</span>
+            <span className="text-xs text-slate-500">yêu cầu</span>
           </div>
         </div>
 
         {/* Card 4: Bản nháp */}
         <div
           onClick={() => onSelectTab('draft')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
             activeTab === 'draft'
-              ? 'border-gray-500 bg-white ring-2 ring-gray-500/20'
-              : 'border-border-divider bg-white hover:border-gray-400'
+              ? 'border-slate-600 bg-slate-50/50'
+              : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1">
-              <FileTextOutlined /> Bản nháp
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              <FileTextOutlined className="text-slate-500" /> Bản nháp
             </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-gray-700">{draft}</span>
-            <span className="text-xs text-text-muted">yêu cầu</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary truncate">
-            Chưa gửi phê duyệt
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-slate-900">{draft}</span>
+            <span className="text-xs text-slate-500">yêu cầu</span>
           </div>
         </div>
 
         {/* Card 5: Tổng số yêu cầu */}
         <div
           onClick={() => onSelectTab('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
             activeTab === 'all'
-              ? 'border-brand bg-white ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
+              ? 'border-brand bg-slate-50/50'
+              : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
               Tổng số yêu cầu
             </span>
-            <InboxOutlined className="text-brand text-sm" />
+            <InboxOutlined className="text-slate-500 text-sm" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-text-main">{total}</span>
-            <span className="text-xs text-text-muted">chứng từ</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-muted truncate">
-            Toàn bộ trong phạm vi xem
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-slate-900">{total}</span>
+            <span className="text-xs text-slate-500">chứng từ</span>
           </div>
         </div>
       </div>

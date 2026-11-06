@@ -248,4 +248,119 @@ export interface ReplenishmentDetail {
       version?: number;
     } | null;
   }>;
+  submissionHistoryAvailable?: boolean;
+  submissionCount?: number;
+}
+
+export interface CreateReplenishmentLineInput {
+  productId: string;
+  conversionId: string;
+  enteredQty: string;
+  reasonNote: string;
+}
+
+export interface CreateReplenishmentInput {
+  action: 'SAVE_DRAFT' | 'SUBMIT';
+  creationKey: string;
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: CreateReplenishmentLineInput[];
+}
+
+export interface UpdateReplenishmentLineInput extends CreateReplenishmentLineInput {
+  id?: string;
+}
+
+export interface UpdateReplenishmentInput {
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: UpdateReplenishmentLineInput[];
+}
+
+export interface SubmitReplenishmentInput {
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+}
+
+export interface ReviewReplenishmentLineInput {
+  lineId: string;
+  approvedQtyBase: string;
+  reason?: string;
+}
+
+export interface ReviewReplenishmentInput {
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+  decision: 'APPROVE' | 'REJECT' | 'REVISE';
+  reason: string;
+  lines?: ReviewReplenishmentLineInput[];
+}
+
+export interface ReplenishmentOptionWarehouse {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface ReplenishmentOptionsResponse {
+  warehouses: ReplenishmentOptionWarehouse[];
+}
+
+export interface SubmissionSnapshotLine {
+  lineId: string;
+  lineNo: number;
+  productId: string;
+  productSku: string;
+  productName: string;
+  conversionId: string;
+  conversionFactor: string;
+  enteredQty: string;
+  enteredUomName: string;
+  qtyBase: string;
+  baseUomName: string;
+  reasonNote: string;
+}
+
+export interface SubmissionSnapshot {
+  version: number;
+  submittedAt: string;
+  submittedBy: {
+    id: string;
+    fullName: string;
+  };
+  warehouse: {
+    id: string;
+    code: string;
+    name: string;
+  };
+  neededOn: string;
+  triggerReason: string;
+  lines: SubmissionSnapshotLine[];
+}
+
+export interface SubmissionItemDTO {
+  version: number;
+  submittedAt: string;
+  submittedBy: {
+    id: string;
+    fullName: string;
+  };
+  approval?: ReplenishmentApprovalDTO | null;
+}
+
+export interface SubmissionDetailDTO {
+  available: boolean;
+  availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
+  snapshot: SubmissionSnapshot | null;
+  approval: ReplenishmentApprovalDTO | null;
 }

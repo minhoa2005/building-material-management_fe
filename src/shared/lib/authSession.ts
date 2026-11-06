@@ -1,12 +1,11 @@
 import { clearAccessToken } from './authToken';
 
-export type SessionRole = 'admin' | 'owner' | 'sales' | 'warehouse' | 'accountant';
-const validRoles: string[] = ['admin', 'owner', 'sales', 'warehouse', 'accountant'];
+export type SessionRole = string;
 export interface SessionProfile { id: string; username: string; fullName: string; role?: string; primaryRole?: string; roles?: string[]; permissions?: string[] }
-export function normalizeRole(profile: Pick<SessionProfile, 'role' | 'primaryRole' | 'roles'>): SessionRole | null {
+export function normalizeRole(profile: Pick<SessionProfile, 'role' | 'primaryRole' | 'roles' | 'permissions'>): SessionRole | null {
   const raw = profile.role ?? profile.primaryRole ?? (profile.roles?.length === 1 ? profile.roles[0] : undefined);
   const role = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  return validRoles.includes(role) ? role as SessionRole : null;
+  return /^[a-z][a-z0-9_:-]{0,59}$/.test(role) && (['admin', 'owner', 'sales', 'warehouse', 'accountant'].includes(role) || Array.isArray(profile.permissions) && profile.permissions.length > 0 && profile.permissions.every(p => typeof p === 'string')) ? role : null;
 }
 export function saveSessionProfile(profile: SessionProfile): SessionRole {
   if (!profile) throw new Error('Thông tin phiên đăng nhập không hợp lệ.');
@@ -20,7 +19,7 @@ export function getSessionRole(): SessionRole | null {
     const raw = localStorage.getItem('tile_erp_user');
     if (!raw) return null;
     const user = JSON.parse(raw);
-    return user && typeof user.role === 'string' ? normalizeRole({ role: user.role }) : null;
+    return user && typeof user.role === 'string' ? normalizeRole({ role: user.role, permissions: user.permissions }) : null;
   } catch { return null; }
 }
 export function clearSession(): void {

@@ -25,40 +25,34 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
     cleanup();
   });
 
-  it('renders page header and action buttons', async () => {
-    renderListPage('owner');
+  it('renders page header without subtitle and renders action buttons for warehouse', async () => {
+    renderListPage('warehouse');
 
     expect(await screen.findByRole('heading', { name: /Yêu cầu bổ sung hàng/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Quản lý và theo dõi danh sách các phiếu/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tạo yêu cầu/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Làm mới/ })).toBeInTheDocument();
   });
 
-  it('displays correct scoping message for owner', async () => {
+  it('does not render scoping notice alert or KPI metric cards', async () => {
     renderListPage('owner');
-    expect(
-      await screen.findByText(/Chủ cửa hàng \(Owner\): Toàn quyền xem yêu cầu bổ sung/i),
-    ).toBeInTheDocument();
+
+    // Scoping notice alert should be gone
+    expect(screen.queryByText(/Phạm vi dữ liệu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chủ cửa hàng \(Owner\)/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kế toán \(Accountant\)/i)).not.toBeInTheDocument();
+
+    // Metric cards should be gone
+    expect(screen.queryByText(/Yêu cầu cần duyệt/i)).not.toBeInTheDocument();
   });
 
-  it('displays correct scoping message for accountant', async () => {
-    renderListPage('accountant');
-    expect(
-      await screen.findByText(/Kế toán \(Accountant\): Xem các yêu cầu bổ sung trong phạm vi các kho/i),
-    ).toBeInTheDocument();
-  });
+  it('renders search and filter date controls in top toolbar', async () => {
+    renderListPage('owner');
 
-  it('displays correct scoping message for sales staff', async () => {
-    renderListPage('sales');
-    expect(
-      await screen.findByText(/Nhân viên kinh doanh \(Sales\): Chỉ xem các yêu cầu bổ sung do chính mình tạo/i),
-    ).toBeInTheDocument();
-  });
-
-  it('displays correct scoping message for warehouse staff', async () => {
-    renderListPage('warehouse');
-    expect(
-      await screen.findByText(/Nhân viên kho \(Warehouse\): Chỉ xem các yêu cầu bổ sung do chính mình tạo/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/Tìm mã yêu cầu/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Tất cả' })).toBeInTheDocument();
+    expect(screen.getByText('Từ ngày:')).toBeInTheDocument();
+    expect(screen.getByText('Đến:')).toBeInTheDocument();
   });
 
   it('renders replenishment items loaded from backend API into table', async () => {

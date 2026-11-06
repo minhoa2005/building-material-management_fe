@@ -29,7 +29,7 @@ import {
 import { Loader } from '@shared/ui';
 import { baseApi } from '@shared/lib';
 import { clearAccessToken } from '@shared/lib/authToken';
-import { useCurrentRole } from '@shared/hooks';
+import { getCurrentUser, useCurrentRole } from '@shared/hooks';
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
@@ -172,7 +172,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)),
+          (route.meta?.requiredPermission ? getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) : (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole))),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;
