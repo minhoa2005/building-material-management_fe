@@ -10,7 +10,7 @@ export function mapDocument(value: NativeDocument): WorkflowDocument {
     assessments: [...latest.values()].flatMap((inspection) => inspection.portions.map((portion) => ({ returnLineId: inspection.returnLineId, eligibilityStatus: portion.eligibilityStatus, damageCause: portion.damageCause, assessmentReason: portion.reason }))),
     assessmentHistory: value.inspections?.filter(i => i.returnLineId && Array.isArray(i.portions)).flatMap(i => i.portions.map(p => ({ ...p, returnLineId: i.returnLineId, inspectionNo: i.inspectionNo, inspectedAt: i.inspectedAt, inspectedBy: i.inspectedBy }))),
     linkedDocuments: related.map((doc) => ({ document: mapDocument(doc), lines: doc.items || [], relationCode: ['GI_SUPPLIER_RETURN', 'CUSTODY_RELEASE'].includes(doc.documentKind) ? 'SUPPLIER_RETURN_DISPATCH' : doc.documentKind })),
-    history: value.history?.map((event) => ({ ...event, eventAt: event.occurredAt || event.createdAt || '', details: event.reason || '' })),
+    history: value.history?.map((event) => ({ ...event, eventAt: event.eventAt || event.occurredAt || event.createdAt || '', details: event.details || event.reason || '' })),
   };
 }
 type NativeOptions = { warehouses: Entity[]; locations: Entity[]; balances: Entity[]; holdingPoints: Entity[]; lots: Entity[]; customers: Entity[]; suppliers: Entity[]; sourceDocuments: NativeDocument[]; sourceLines: Line[]; permissions: string[] };
