@@ -1,0 +1,75 @@
+import { useRef, useState } from 'react';
+import { Alert, Button, Form, Input, Modal, Select, Space, Table, Typography } from '@shared/ui';
+import { type LookupRow, useWorkflowCommandMutation, useWorkflowListQuery, useWorkflowOptionsQuery, useWorkflowReferenceContextQuery } from './api';
+import { RecordPicker } from './RecordPicker';
+import { quantityError } from './quantity';
+import { EvidenceFile, EvidenceUpload, errorText, fileFingerprint, required, status, type Values } from './workflow-ui';
+
+export function ExternalReferencesPage() {
+  const [form] = Form.useForm<Values>(); const [page, setPage] = useState(1); const [search, setSearch] = useState('');
+  const query = useWorkflowListQuery({ resource: 'external-references', page, ...(search && { search }) });
+  const options = useWorkflowOptionsQuery(); const [mutate, state] = useWorkflowCommandMutation(); const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File>(); const [error, setError] = useState(''); const [selectedLots, setSelectedLots] = useState<Record<number, LookupRow>>({});
+  const documentId = Form.useWatch('documentId', form) as string | undefined;
+  const kind = Form.useWatch('referenceKind', form) as string | undefined;
+  const historical = kind === 'HISTORICAL_DELIVERY';
+  const context = useWorkflowReferenceContextQuery(documentId || '', { skip: !documentId || historical });
+  const pending = useRef({ fingerprint: '', key: '' });
+  const submit = async (values: Values) => {
+    setError('');
+    try {
+      if (historical) {
+        if (!file) throw new Error('Chọn ảnh/PDF chứng minh giao hàng lịch sử.');
+        const data = { sourceSystem: values.sourceSystem, referenceNo: values.referenceNo, referenceDate: new Date(values.referenceDate as string).toISOString(), correlationId: values.correlationId, customerId: values.customerId, warehouseId: values.warehouseId, note: values.note, lines: (values.lines || []).map((line, index) => {
+          const lot = selectedLots[index]; if (!lot || lot._id !== line.lotId) throw new Error('Chọn lại lô có chứng cứ cho từng dòng.');
+          return { lotId: line.lotId, productId: lot.productId, qtyBase: line.qtyBase, enteredUnit: line.enteredUnit, baseUnitsPerUnit: line.baseUnitsPerUnit, ...(line.returnedQty && { returnedQty: line.returnedQty }) };
+        }) };
+        const fingerprint = JSON.stringify(data) + await fileFingerprint(file); if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
+        const body = new FormData(); body.append('payload', JSON.stringify({ ...data, idempotencyKey: pending.current.key })); body.append('file', file);
+        await mutate({ path: 'external-references/historical', body }).unwrap();
+      } else {
+        if (!context.currentData || context.isFetching || context.currentData.id !== documentId) throw new Error('Chờ tải phiên bản chứng từ nguồn sau khi lưu chứng cứ.');
+        const data = { ...values, expectedVersion: context.currentData.version, referenceDate: new Date(values.referenceDate as string).toISOString() };
+        const fingerprint = JSON.stringify(data); if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
+        await mutate({ path: 'external-references', body: { ...data, idempotencyKey: pending.current.key } }).unwrap();
+      }
+      setOpen(false); form.resetFields(); setFile(undefined); setSelectedLots({}); setPage(1); query.refetch();
+    } catch (problem) { setError(errorText(problem)); }
+  };
+  return <section className="w-full min-w-0 space-y-6 p-6"><div className="flex flex-wrap justify-between gap-4"><Typography.Title level={2}>Tham chiếu chứng từ ngoài</Typography.Title><Space><Button type="default" onClick={() => query.refetch()}>Tải lại</Button>{options.data?.permissions.includes('external_reference:create') && <Button type="primary" onClick={() => { setOpen(true); setError(''); }}>Ghi tham chiếu</Button>}</Space></div>
+    <Input.Search aria-label="Tìm tham chiếu" placeholder="Tìm số chứng từ, hệ thống hoặc mã đối chiếu" allowClear onSearch={value => { setSearch(value.trim()); setPage(1); }} />
+    {query.error && <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />}
+    <Table rowKey="_id" loading={query.isFetching} dataSource={query.data?.items || []} scroll={{ x: 'max-content' }} pagination={{ current: page, pageSize: 25, total: query.data?.total || 0, onChange: setPage, showSizeChanger: false }} columns={[{ title: 'Hệ thống', dataIndex: 'sourceSystem' }, { title: 'Loại', dataIndex: 'referenceKind' }, { title: 'Số chứng từ', dataIndex: 'referenceNo' }, { title: 'Ngày chứng từ', dataIndex: 'referenceDate', render: (date: string) => new Date(date).toLocaleDateString('vi-VN') }, { title: 'Trạng thái', dataIndex: 'status', render: status }]} />
+    <Modal title="Ghi tham chiếu chứng từ ngoài" open={open} onCancel={() => setOpen(false)} footer={null} width="min(900px, calc(100vw - 32px))" maskClosable={false}>
+      <div className="space-y-4"><Alert type="info" message="Ghi nhận kết quả từ bên ngoài. Thao tác này không thu/hoàn tiền và không thay đổi tồn." />
+        <Form form={form} layout="vertical" initialValues={{ status: 'RECORDED', referenceKind: 'INVOICE', lines: [{}] }} onFinish={submit} scrollToFirstError onValuesChange={changed => {
+          setError(''); if ('referenceKind' in changed) { form.setFieldsValue({ documentId: undefined, evidenceId: undefined, lines: [{}], customerId: undefined, warehouseId: undefined }); setSelectedLots({}); setFile(undefined); }
+          if ('documentId' in changed) form.setFieldsValue({ evidenceId: undefined, lines: [{}] });
+        }}>
+          <Form.Item name="referenceKind" label="Loại tham chiếu" rules={required}><Select options={['INVOICE', 'CREDIT_NOTE', 'REFUND', 'RECONCILIATION', 'HISTORICAL_DELIVERY'].map((value, i) => ({ value, label: ['Hóa đơn', 'Điều chỉnh giảm', 'Tham chiếu hoàn tiền', 'Đối chiếu', 'Giao hàng lịch sử đã xác minh'][i] }))} /></Form.Item>
+          {historical ? <>
+            <Alert className="mb-4" type="warning" showIcon message="Lưu tham chiếu này xác nhận Kế toán đã đối chiếu nguồn lịch sử với chứng cứ, khách hàng, kho, lô, quy đổi và lượng đã trả." />
+            <div className="grid gap-x-6 lg:grid-cols-2"><Form.Item name="customerId" label="Khách đã nhận hàng lịch sử" rules={required}><RecordPicker kind="customers" title="Khách hàng" /></Form.Item><Form.Item name="warehouseId" label="Kho đối chiếu" rules={required}><Select options={options.data?.warehouses.map(w => ({ value: w._id, label: `${w.code} · ${w.name}` }))} /></Form.Item></div>
+            <Form.Item label="Chứng cứ giao hàng lịch sử" required><EvidenceFile value={file} onChange={setFile} /></Form.Item>
+          </> : <>
+            <Form.Item name="documentId" label="Chứng từ WMS nguồn" rules={required}><RecordPicker kind="documents" title="Chứng từ nguồn" /></Form.Item>
+            {documentId && context.currentData?.canUpload && <div className="mb-4"><EvidenceUpload documentId={documentId} onUploaded={id => form.setFieldValue('evidenceId', id)} /></div>}
+            <Form.Item name="evidenceId" label="Chứng cứ đã lưu của chứng từ nguồn" rules={required}><RecordPicker kind="evidence" title="Chứng cứ" filters={{ documentId }} disabled={!documentId} hint="Chọn chứng cứ hiện có; chỉ thêm tệp mới nếu được phép ghi vào chứng từ nguồn." /></Form.Item>
+            {context.error && <Alert className="mb-4" type="error" message={errorText(context.error)} action={<Button type="default" onClick={() => context.refetch()}>Thử lại</Button>} />}
+          </>}
+          <div className="grid gap-x-6 lg:grid-cols-2"><Form.Item name="sourceSystem" label="Hệ thống ngoài" rules={required}><Input placeholder="MISA / chứng từ giấy" /></Form.Item><Form.Item name="referenceNo" label="Số chứng từ ngoài" rules={required}><Input /></Form.Item><Form.Item name="referenceDate" label="Ngày chứng từ" rules={required}><Input type="date" /></Form.Item><Form.Item name="correlationId" label="Mã đối chiếu duy nhất" rules={required}><Input /></Form.Item>
+            {!historical && <><Form.Item name="sourceVersion" label="Phiên bản nguồn (nếu có)"><Input /></Form.Item><Form.Item name="status" label="Trạng thái" rules={required}><Select options={['RECORDED', 'VERIFIED', 'DISPUTED'].map(value => ({ value, label: status(value) }))} /></Form.Item></>}
+          </div>
+          <Form.List name="lines" rules={[{ validator: async (_, rows) => { if (!rows?.length) throw new Error('Thêm ít nhất một dòng đối chiếu.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">{fields.map(({ key, name }) => <section key={`${historical}-${documentId}-${key}`} className="space-y-4 border-b border-card-border pb-4"><div className="grid gap-x-6 lg:grid-cols-2">
+            {historical ? <Form.Item name={[name, 'lotId']} label="Lô lịch sử có chứng cứ" rules={required}><RecordPicker kind="lots" title="Lô hàng" onSelect={lot => setSelectedLots(old => ({ ...old, [name]: lot }))} /></Form.Item> : <Form.Item name={[name, 'lineId']} label="Dòng nguồn" rules={required}><RecordPicker kind="document-lines" title="Dòng chứng từ" filters={{ documentId }} disabled={!documentId} /></Form.Item>}
+            <Form.Item name={[name, 'qtyBase']} label="Số lượng khớp (đơn vị gốc)" rules={[...required, { validator: async (_, value: string) => { const problem = quantityError(value); if (problem) throw new Error(problem); } }]}><Input inputMode="decimal" /></Form.Item>
+            {historical && <><Form.Item name={[name, 'enteredUnit']} label="Đơn vị trên chứng từ lịch sử" rules={required}><Input /></Form.Item><Form.Item name={[name, 'baseUnitsPerUnit']} label="Hệ số quy đổi lịch sử có chứng cứ" rules={required}><Input inputMode="decimal" /></Form.Item><Form.Item name={[name, 'returnedQty']} label="Lượng đã trả trước khi nhập lịch sử"><Input inputMode="decimal" placeholder="0" /></Form.Item></>}
+          </div><Button type="default" onClick={() => { remove(name); setSelectedLots(old => Object.fromEntries(Object.entries(old).filter(([i]) => Number(i) !== name).map(([i, value]) => [Number(i) > name ? Number(i) - 1 : i, value]))); }}>Bỏ dòng</Button></section>)}<Form.ErrorList errors={errors} /><Button type="default" onClick={() => add({})}>Thêm dòng đối chiếu</Button></div>}</Form.List>
+          <Form.Item name="note" label="Kết quả đối chiếu / ghi chú" rules={required}><Input.TextArea /></Form.Item>
+          {error && <Alert className="mb-4" type="error" showIcon message={error} description="Thông tin đã nhập được giữ lại." />}
+          <Button type="primary" htmlType="submit" loading={state.isLoading} disabled={!historical && context.isFetching}>{historical ? 'Xác minh và lưu nguồn lịch sử' : 'Ghi tham chiếu'}</Button>
+        </Form>
+      </div>
+    </Modal>
+  </section>;
+}

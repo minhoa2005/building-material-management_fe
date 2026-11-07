@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState, type FC, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
@@ -26,7 +26,7 @@ import {
   UserAddOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { Loader } from '@shared/ui';
+import { Button, Loader } from '@shared/ui';
 import { baseApi } from '@shared/lib';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { getCurrentUser, useCurrentRole } from '@shared/hooks';
@@ -68,7 +68,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
   notificationsSlot,
   title,
 }) => {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [mobile, setMobile] = useState(() => !window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(min-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => { setSidebarOpen(event.matches); setMobile(!event.matches); };
+    breakpoint.addEventListener('change', onChange);
+    return () => breakpoint.removeEventListener('change', onChange);
+  }, []);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
@@ -210,7 +217,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
         notificationsSlot={notificationsSlot}
         title={title}
       />
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {sidebarOpen && mobile && <Button type="text" aria-label="Đóng menu" className="absolute inset-0 z-10 !h-full !w-full !border-0 bg-bg-app/80" onClick={() => setSidebarOpen(false)} />}
+        <div className="absolute inset-y-0 left-0 z-20 md:static" inert={!sidebarOpen} aria-hidden={!sidebarOpen} onClick={event => { if (!window.matchMedia('(min-width: 768px)').matches && (event.target as HTMLElement).closest('a')) setSidebarOpen(false); }}>
         <AppSidebar
           groups={groups}
           isOpen={sidebarOpen}
@@ -218,8 +227,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
           userEmail={currentUserEmail}
           onLogout={handleLogout}
         />
+        </div>
         <main
-          className="relative flex w-full flex-1 flex-col overflow-y-auto overflow-x-auto bg-bg-app"
+          className="relative flex min-w-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden bg-bg-app"
           id="main-content-area"
         >
           <Suspense fallback={<Loader />}>
