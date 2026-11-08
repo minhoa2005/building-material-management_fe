@@ -18,6 +18,8 @@ export const mockReplenishmentItem = {
   createdAt: '2026-10-27T10:00:00.000Z',
   neededOn: '2026-10-30T00:00:00.000Z',
   lineCount: 1,
+  hasPurchaseOrder: false,
+  poCreated: false,
   linePreview: [
     {
       id: '671e00000000000000000031',
@@ -38,6 +40,87 @@ export const mockReplenishmentItem = {
     },
   ],
   latestDecision: null,
+};
+
+export const mockApprovedReplenishmentItem = {
+  id: '671e00000000000000000002',
+  documentNo: 'RR-20261027-0002',
+  workflowStatus: 'APPROVED',
+  version: 1,
+  warehouse: {
+    id: '671e00000000000000000011',
+    code: 'WH-HN',
+    name: 'Kho Hà Nội (Kho Tổng)',
+  },
+  createdBy: {
+    id: '671e00000000000000000021',
+    fullName: 'Nguyễn Văn Kinh Doanh',
+  },
+  createdAt: '2026-10-27T10:00:00.000Z',
+  neededOn: '2026-10-30T00:00:00.000Z',
+  lineCount: 1,
+  hasPurchaseOrder: false,
+  poCreated: false,
+  linePreview: [
+    {
+      id: '671e00000000000000000032',
+      lineNo: 1,
+      product: {
+        id: '671e00000000000000000041',
+        sku: 'TILE-PRIM-80',
+        name: 'Gạch Prime Khắc Kim 80x80',
+        isActive: true,
+      },
+      enteredQty: '50',
+      enteredUom: { id: 'uom-1', code: 'BOX', name: 'Thùng' },
+      conversionId: 'conv-1',
+      conversionVersion: 1,
+      conversionSnapshot: '1.44',
+      qtyBase: '72',
+      baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+    },
+  ],
+  latestDecision: {
+    id: '671e00000000000000000071',
+    documentVersion: 1,
+    isForCurrentVersion: true,
+    decisionKind: 'REPLENISHMENT_APPROVAL',
+    decision: 'APPROVE',
+    requestedBy: null,
+    decidedBy: null,
+    decidedAt: '2026-10-27T11:00:00.000Z',
+    reason: 'Duyệt mua hàng demo',
+  },
+};
+
+export const mockApprovedReplenishmentDetail = {
+  ...mockApprovedReplenishmentItem,
+  updatedAt: '2026-10-27T11:00:00.000Z',
+  submittedBy: {
+    id: '671e00000000000000000021',
+    fullName: 'Nguyễn Văn Kinh Doanh',
+  },
+  submittedAt: '2026-10-27T10:05:00.000Z',
+  triggerReason: 'Thiếu hàng đơn bán',
+  note: 'Cần bổ sung',
+  lines: [
+    {
+      ...mockApprovedReplenishmentItem.linePreview[0],
+      approvedQtyBase: '72',
+      reasonNote: 'Cần bổ sung cho dự án',
+      quantityAdjustmentReason: null,
+      source: {
+        triggerType: 'MANUAL_OTHER',
+        references: [],
+      },
+      evaluationSnapshot: {},
+      currentStock: {},
+    },
+  ],
+  approvalHistory: [mockApprovedReplenishmentItem.latestDecision],
+  purchaseReferences: [],
+  sourceLineLinks: [],
+  purchaseLineLinks: [],
 };
 
 export const mockReplenishmentDetail = {
@@ -146,12 +229,18 @@ export const handlers: HttpHandler[] = [
   http.post('http://localhost:8080/api/v1/notifications/messages', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),
   ),
-  http.get('*/replenishments', () => {
+  http.get('*/replenishments', ({ request }) => {
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status');
+    const items =
+      status === 'APPROVED'
+        ? [mockApprovedReplenishmentItem]
+        : [mockReplenishmentItem, mockApprovedReplenishmentItem];
     return HttpResponse.json({
       success: true,
       data: {
-        items: [mockReplenishmentItem],
-        total: 1,
+        items,
+        total: items.length,
         page: 1,
         limit: 10,
       },
@@ -162,11 +251,92 @@ export const handlers: HttpHandler[] = [
     if (typeof id === 'string' && id.startsWith('rep-')) {
       return HttpResponse.json({ success: false, message: 'Not found in API' }, { status: 404 });
     }
+    if (id === mockApprovedReplenishmentItem.id) {
+      return HttpResponse.json({
+        success: true,
+        data: mockApprovedReplenishmentDetail,
+      });
+    }
     return HttpResponse.json({
       success: true,
       data: {
         ...mockReplenishmentDetail,
         id: String(id),
+      },
+    });
+  }),
+  http.get('*/replenishments/options', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        warehouses: [
+          { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội (Kho Tổng)', isActive: true },
+        ],
+        products: [
+          {
+            id: '671e00000000000000000041',
+            sku: 'TILE-PRIM-80',
+            name: 'Gạch Prime Khắc Kim 80x80',
+            isActive: true,
+            baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+            conversions: [
+              {
+                id: 'conv-1',
+                version: 1,
+                uom: { id: 'uom-1', code: 'BOX', name: 'Thùng' },
+                factor: '1.44',
+                isCurrent: true,
+              },
+            ],
+          },
+        ],
+      },
+    });
+  }),
+  http.get('*/suppliers/names', () => {
+    return HttpResponse.json({
+      success: true,
+      data: [
+        { id: 'sup-01', name: 'Công ty Cổ phần Prime Group' },
+        { id: 'sup-02', name: 'Công ty Viglacera' },
+        { id: 'sup-03', name: 'Công ty Taicera Enterprise Việt Nam' },
+      ],
+    });
+  }),
+  http.get('*/purchase-orders', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'po-01',
+            documentNo: 'PO-202610-001',
+            supplier: { id: 'sup-01', code: 'SUP-PRIME', name: 'Công ty Cổ phần Prime Group' },
+            createdAt: '2026-10-20T00:00:00.000Z',
+            expectedOn: '2026-10-30T00:00:00.000Z',
+            workflowStatus: 'SUBMITTED',
+            version: 1,
+            lineCount: 2,
+            linePreview: [],
+            warehouse: { id: 'wh-01', code: 'WH-HN', name: 'Kho Hà Nội' },
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.post('*/purchase-orders', async () => {
+    return HttpResponse.json({
+      success: true,
+      message: 'Tạo đơn mua hàng thành công',
+      data: {
+        id: 'po-new-001',
+        version: 1,
+        workflowStatus: 'DRAFT',
+        operationId: 'op-create-po-01',
+        replayed: false,
       },
     });
   }),

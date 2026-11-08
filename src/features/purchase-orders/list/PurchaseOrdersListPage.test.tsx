@@ -58,4 +58,23 @@ describe('PurchaseOrdersListPage', () => {
 
     expect(screen.getByTestId('po-detail')).toBeInTheDocument();
   });
+
+  it('renders Create Purchase Order button for accountant and opens modal', async () => {
+    renderPage('/purchase-orders', 'accountant');
+
+    const createBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
+    expect(createBtn).toBeInTheDocument();
+
+    await userEvent.click(createBtn);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getAllByText(/Phiếu yêu cầu mua hàng/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not render Create Purchase Order button for warehouse role', async () => {
+    renderPage('/purchase-orders', 'warehouse');
+
+    await screen.findByRole('button', { name: 'PO-202610-001' });
+    expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/i })).not.toBeInTheDocument();
+  });
 });

@@ -188,6 +188,18 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Lượng hệ thống gợi ý:')).toBeInTheDocument();
   });
+
+  it('allows accountant to open create purchase order modal from approved API replenishment', async () => {
+    renderApiDetail('671e00000000000000000002', 'accountant');
+
+    const createPoBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
+    expect(createPoBtn).toBeInTheDocument();
+
+    fireEvent.click(createPoBtn);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getAllByText('RR-20261027-0002').length).toBeGreaterThanOrEqual(1);
+  });
 });
 
 

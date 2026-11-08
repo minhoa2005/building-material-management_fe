@@ -51,6 +51,7 @@ import {
   formatDecimalNumber,
 } from '../components/replenishmentUtils';
 import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDialog';
+import { CreatePurchaseOrderModal } from '@features/purchase-orders';
 import { ReplenishmentSourceModal } from '../components/ReplenishmentSourceModal';
 import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbon';
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
@@ -671,7 +672,21 @@ const ReplenishmentDetailContent: React.FC<{
     color: 'default',
   };
 
-  const eligibleLines = storeOrder ? eligiblePurchaseLines(storeOrder) : [];
+  const detailEligibleLines =
+    detailData && normalizedStatus === 'APPROVED'
+      ? detailData.lines.filter((line) => {
+          const approvedBase = Number(line.approvedQtyBase || 0);
+          if (approvedBase <= 0) return false;
+          const links = detailData.purchaseLineLinks || [];
+          const linkedBase = links
+            .filter((link) => link.replenishmentLineId === line.id)
+            .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
+          return approvedBase - linkedBase > 0;
+        })
+      : [];
+
+  const storeEligibleLines = storeOrder ? eligiblePurchaseLines(storeOrder) : [];
+  const eligibleLines = detailData ? detailEligibleLines : storeEligibleLines;
 
   return (
     <div className="w-full min-w-0 space-y-5 p-6">
@@ -1268,12 +1283,26 @@ const ReplenishmentDetailContent: React.FC<{
 
 
 
-      {isAccountant && purchaseOpen && storeOrder && (
-        <CreatePurchaseOrdersDialog
-          order={storeOrder}
-          onClose={() => setPurchaseOpen(false)}
-          onCreated={reloadOrder}
-        />
+      {isAccountant && purchaseOpen && (
+        detailData ? (
+          <CreatePurchaseOrderModal
+            open={purchaseOpen}
+            onClose={() => setPurchaseOpen(false)}
+            replenishmentId={detailData.id}
+            initialReplenishment={detailData}
+            onSuccess={(newPoId) => {
+              setPurchaseOpen(false);
+              reloadOrder();
+              navigate(`/purchase-orders/${newPoId}`);
+            }}
+          />
+        ) : storeOrder ? (
+          <CreatePurchaseOrdersDialog
+            order={storeOrder}
+            onClose={() => setPurchaseOpen(false)}
+            onCreated={reloadOrder}
+          />
+        ) : null
       )}
 
       <Dialog

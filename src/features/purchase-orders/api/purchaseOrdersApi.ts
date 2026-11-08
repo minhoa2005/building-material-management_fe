@@ -53,6 +53,15 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   version: number;
   outstandingStatus: 'YES' | 'NO' | 'UNKNOWN';
   lines: PurchaseOrderLinePreview[];
+  draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
+}
+
+export interface PurchaseOrderDraftLine {
+  id: string;
+  rrLineId: string | null;
+  approvalId: string | null;
+  enteredQty: string;
+  enteredUomCode: string | null;
 }
 
 export interface ListPurchaseOrdersParams {
@@ -74,8 +83,52 @@ export interface ListPurchaseOrdersResponse {
   limit: number;
 }
 
+export interface CreatePurchaseOrderLineInput {
+  id?: string;
+  rrLineId: string;
+  approvalId: string;
+  enteredQty: string;
+}
+
+export interface CreatePurchaseOrderInput {
+  warehouseId: string;
+  supplierId: string;
+  expectedOn?: string;
+  creationKey: string;
+  lines: CreatePurchaseOrderLineInput[];
+}
+
+export interface CreatePurchaseOrderResult {
+  id: string;
+  version: number;
+  workflowStatus: string;
+  operationId: string;
+  replayed: boolean;
+}
+
+export interface PurchaseOrderCommandInput {
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+}
+
+export interface UpdatePurchaseOrderInput extends PurchaseOrderCommandInput {
+  warehouseId: string;
+  supplierId: string;
+  expectedOn?: string;
+  lines: CreatePurchaseOrderLineInput[];
+}
+
 export const purchaseOrdersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    updatePurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, UpdatePurchaseOrderInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}`, method: 'PUT', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
+    confirmPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, PurchaseOrderCommandInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/confirm`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
     getPurchaseOrder: builder.query<ApiResponse<PurchaseOrderDetail>, string>({
       query: (id) => `/purchase-orders/${encodeURIComponent(id)}`,
       providesTags: (_result, _error, id) => [{ type: 'PurchaseOrders', id }],
@@ -96,8 +149,28 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
             ]
           : [{ type: 'PurchaseOrders' as const, id: 'LIST' }],
     }),
+    createPurchaseOrder: builder.mutation<
+      ApiResponse<CreatePurchaseOrderResult>,
+      CreatePurchaseOrderInput
+    >({
+      query: (body) => ({
+        url: '/purchase-orders',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [
+        { type: 'PurchaseOrders' as const, id: 'LIST' },
+        { type: 'Replenishments' as const, id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
 
-export const { useGetPurchaseOrdersQuery, useGetPurchaseOrderQuery } = purchaseOrdersApi;
+export const {
+  useGetPurchaseOrdersQuery,
+  useGetPurchaseOrderQuery,
+  useCreatePurchaseOrderMutation,
+  useUpdatePurchaseOrderMutation,
+  useConfirmPurchaseOrderMutation,
+} = purchaseOrdersApi;
