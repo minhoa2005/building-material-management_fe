@@ -89,6 +89,7 @@ export const baseApi = createApi({
     "Suppliers",
     "PurchaseOrders",
     "ReturnWorkflows",
+    "Transfers",
   ],
   endpoints: () => ({}),
 });

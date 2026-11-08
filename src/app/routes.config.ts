@@ -229,7 +229,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/transfers',
     lazyComponent: lazy(() =>
-      import('@features/transfers/list/TransfersListPage').then((m) => ({ default: m.TransfersListPage })),
+      import('@features/transfers/live/TransferFlowPage').then((m) => ({ default: m.TransferFlowPage })),
     ),
     meta: {
       title: 'Chuyển Kho & Chênh Lệch',
@@ -519,7 +519,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/location-moves',
     lazyComponent: lazy(() =>
-      import('@features/location-moves/list/LocationMovesListPage').then((m) => ({ default: m.LocationMovesListPage })),
+      import('@features/location-moves/live/pages').then((m) => ({ default: m.LiveLocationMovesListPage })),
     ),
     meta: {
       title: 'Chuyển Vị Trí Trong Kho',
@@ -535,7 +535,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/location-moves/:id',
     lazyComponent: lazy(() =>
-      import('@features/location-moves/detail/LocationMoveDetailPage').then((m) => ({ default: m.LocationMoveDetailPage })),
+      import('@features/location-moves/live/pages').then((m) => ({ default: m.LiveLocationMoveDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Phiếu Chuyển Vị Trí',
@@ -546,7 +546,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/transfers/:id',
     lazyComponent: lazy(() =>
-      import('@features/transfers/detail/TransferDetailPage').then((m) => ({ default: m.TransferDetailPage })),
+      import('@features/transfers/live/TransferFlowPage').then((m) => ({ default: m.TransferFlowPage })),
     ),
     meta: {
       title: 'Chi Tiết Chuyển Kho',
