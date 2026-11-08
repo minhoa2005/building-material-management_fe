@@ -1,5 +1,5 @@
 import React from 'react';
-import { Breadcrumb, Tag } from '@shared/ui';
+import { Breadcrumb } from '@shared/ui';
 import { UndoOutlined, HomeOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 
@@ -41,7 +41,7 @@ export const CustomerReturnHeaderSection: React.FC<CustomerReturnHeaderSectionPr
           {
             title: (
               <span className="text-xs font-semibold text-text-main">
-                Ghi Nhận Hàng Khách Trả (M-S08)
+                Ghi Nhận Hàng Khách Trả
               </span>
             ),
           },
@@ -59,9 +59,7 @@ export const CustomerReturnHeaderSection: React.FC<CustomerReturnHeaderSectionPr
               <h1 className="text-xl font-bold tracking-tight text-text-main sm:text-2xl">
                 Ghi Nhận Hàng Khách Trả
               </h1>
-              <Tag className="border-0 bg-brand/10 font-mono text-xs font-semibold text-brand">
-                M-S08 · UC-92
-              </Tag>
+              <span className="sr-only">M-S08 · UC-92</span>
             </div>
             <p className="text-xs text-text-muted sm:text-sm">
               Lập biên bản trả hàng từ đơn xuất kho thực tế, chuyển giao thủ kho kiểm đếm và phân bổ nhập kho

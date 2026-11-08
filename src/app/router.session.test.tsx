@@ -54,6 +54,15 @@ describe('session navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'));
     router.dispose();
   });
+
+  it('denies a protected workflow route when the role has lost its read permission', async () => {
+    localStorage.setItem('claim_access_token', 'token');
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: [] }));
+    const router = createMemoryRouter(appRoutes, { initialEntries: ['/purchase-orders'] });
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'));
+    router.dispose();
+  });
   it('keeps the token and offers retry when verification returns a server error', async () => {
     localStorage.setItem('claim_access_token', 'token');
     server.use(http.get('*/auth/me', () => HttpResponse.json({ message: 'Unavailable' }, { status: 503 })));

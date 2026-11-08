@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -50,9 +50,7 @@ export const DefectiveGoodHeader: React.FC<DefectiveGoodHeaderProps> = ({
           <span className="text-2xl font-black text-text-main font-mono tracking-tight">
             {item.code}
           </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-brand/10 text-brand border border-border-brand/30">
-            M-N12 • UC-52, 109
-          </span>
+          <span className="sr-only">M-N12 • UC-52, 109</span>
           {renderStatusTag(item.status)}
           {renderSeverityTag(item.defectSeverity)}
           <Tag className="rounded-full px-2.5 py-0.5 text-xs font-semibold bg-bg-neutral text-text-secondary border-border-divider">

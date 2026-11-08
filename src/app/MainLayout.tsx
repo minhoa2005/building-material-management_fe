@@ -27,9 +27,10 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Loader } from '@shared/ui';
-import { clearAccessToken } from '@shared/lib/authToken';
+import { clearSession } from '@shared/lib/authSession';
+import { authApi } from '@features/auth/authApi';
 import { baseApi } from '@shared/lib';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, useSessionPermissions } from '@shared/hooks';
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
@@ -69,6 +70,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   title,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
@@ -84,22 +86,26 @@ export const MainLayout: FC<MainLayoutProps> = ({
   }, []);
 
   const activeRole = useCurrentRole();
+  const permissions = useSessionPermissions();
   const currentUserName = savedUser?.name || defaultUserName;
   const currentUserEmail = savedUser?.email || defaultUserEmail;
   const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
 
-  const handleLogout = () => {
-    clearAccessToken();
-    dispatch(baseApi.util.resetApiState());
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    // Invalidate pending responses before they can restore the old session.
+    clearSession();
     try {
-      localStorage.removeItem('tile_erp_user');
+      await dispatch(authApi.endpoints.logout.initiate()).unwrap();
     } catch {
-      // Ignore
+      // End the local session even if the server is unreachable.
+    } finally {
+      dispatch(baseApi.util.resetApiState());
+      navigate('/login', { replace: true });
+      onLogout?.();
+      setIsLoggingOut(false);
     }
-    if (onLogout) {
-      onLogout();
-    }
-    navigate('/login', { replace: true });
   };
 
   const defaultGroups: MenuGroup[] = useMemo(() => {
@@ -172,7 +178,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)),
+          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)) &&
+          (!route.meta?.requiredPermission || permissions.includes(route.meta.requiredPermission)),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;
@@ -198,7 +205,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         path: route.path,
       };
     });
-  }, [currentUserRole]);
+  }, [currentUserRole, permissions]);
 
   const groups = propGroups ?? defaultGroups;
 
@@ -217,14 +224,17 @@ export const MainLayout: FC<MainLayoutProps> = ({
           userName={currentUserName}
           userEmail={currentUserEmail}
           onLogout={handleLogout}
+          isLoggingOut={isLoggingOut}
         />
         <main
           className="relative flex w-full flex-1 flex-col overflow-y-auto overflow-x-auto bg-bg-app"
           id="main-content-area"
         >
-          <Suspense fallback={<Loader />}>
-            <Outlet />
-          </Suspense>
+          {isLoggingOut ? <Loader /> : (
+            <Suspense fallback={<Loader />}>
+              <Outlet />
+            </Suspense>
+          )}
         </main>
       </div>
     </div>

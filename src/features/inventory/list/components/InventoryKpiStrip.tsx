@@ -62,7 +62,7 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
               {formatArea(stats.totalSqm)} ({stats.totalCount} bản ghi)
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
             <DatabaseOutlined className="text-lg" />
           </div>
         </div>
@@ -75,14 +75,14 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Tồn kho khả dụng
             </p>
-            <div className="mt-2 text-2xl font-bold text-emerald-600">
+            <div className="mt-2 text-2xl font-bold text-slate-900">
               {formatBoxes(stats.availableBoxes)}
             </div>
-            <p className="mt-1 text-xs font-medium text-emerald-700">
-              {formatArea(stats.availableSqm)} sẵn sàng xuất bán
+            <p className="mt-1 text-xs font-medium text-slate-600">
+              {formatArea(stats.availableSqm)}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
             <CheckCircleOutlined className="text-lg" />
           </div>
         </div>
@@ -93,16 +93,16 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Đang giữ chỗ (Yêu cầu xuất)
+              Đang giữ chỗ
             </p>
-            <div className="mt-2 text-2xl font-bold text-blue-600">
+            <div className="mt-2 text-2xl font-bold text-slate-900">
               {formatBoxes(stats.reservedBoxes)}
             </div>
-            <p className="mt-1 text-xs font-medium text-blue-700">
-              {formatArea(stats.reservedSqm)} đã lên lịch giao
+            <p className="mt-1 text-xs font-medium text-slate-600">
+              {formatArea(stats.reservedSqm)}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
             <LockOutlined className="text-lg" />
           </div>
         </div>
@@ -116,14 +116,14 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
                 Tổng giá trị tồn kho
               </p>
-              <div className="mt-2 text-2xl font-bold text-brand-primary">
+              <div className="mt-2 text-2xl font-bold text-slate-900">
                 {formatCurrency(stats.totalStockValue)}
               </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Giá vốn bình quân lưu kho
+              <p className="mt-1 text-xs text-slate-500">
+                Theo giá vốn bình quân
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 text-brand-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
               <AccountBookOutlined className="text-lg" />
             </div>
           </div>
@@ -135,14 +135,14 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
                 Chờ xử lý & Hư hỏng
               </p>
-              <div className="mt-2 text-2xl font-bold text-amber-600">
+              <div className="mt-2 text-2xl font-bold text-slate-900">
                 {formatBoxes(stats.pendingBoxes + stats.damagedBoxes)}
               </div>
               <p className="mt-1 text-xs font-medium text-slate-500">
-                Chờ XL: {stats.pendingBoxes} • Hư hỏng: {stats.damagedBoxes} hộp
+                Chờ xử lý: {stats.pendingBoxes} • Hư hỏng: {stats.damagedBoxes}
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
               <AlertOutlined className="text-lg" />
             </div>
           </div>
@@ -154,16 +154,16 @@ export const InventoryKpiStrip: FC<InventoryKpiStripProps> = ({
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
                 Tỷ lệ hàng sẵn sàng
               </p>
-              <div className="mt-2 text-2xl font-bold text-brand-primary">
+              <div className="mt-2 text-2xl font-bold text-slate-900">
                 {stats.totalBoxes > 0
                   ? `${((stats.availableBoxes / stats.totalBoxes) * 100).toFixed(0)}%`
                   : '0%'}
               </div>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-500">
                 {stats.availableBoxes} / {stats.totalBoxes} hộp
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-brand-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
               <PieChartOutlined className="text-lg" />
             </div>
           </div>
