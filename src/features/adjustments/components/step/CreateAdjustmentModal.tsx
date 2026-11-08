@@ -1,6 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  AuditOutlined,
   CloseOutlined,
   PlusCircleOutlined,
 } from '@ant-design/icons';
@@ -55,6 +54,7 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
   const [newItemBookQty, setNewItemBookQty] = useState('50');
   const [newItemActualQty, setNewItemActualQty] = useState('46');
   const [newItemReason, setNewItemReason] = useState('Vỡ góc 4 hộp do va chạm xe nâng khi xếp dỡ');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open || !prefill) return;
@@ -79,9 +79,29 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
   }, [open, prefill]);
 
   const handleSubmit = () => {
+    const newErrors: Record<string, string> = {};
+    if (!createWarehouse.trim()) {
+      newErrors.warehouse = 'Vui lòng chọn kho hàng phát sinh.';
+    }
+    const bQty = parseInt(newItemBookQty, 10);
+    const aQty = parseInt(newItemActualQty, 10);
+    if (isNaN(bQty) || bQty < 0) {
+      newErrors.bookQty = 'Số lượng tồn sổ sách phải là số nguyên ≥ 0.';
+    }
+    if (isNaN(aQty) || aQty < 0) {
+      newErrors.actualQty = 'Số lượng thực tế kiểm đếm phải là số nguyên ≥ 0.';
+    }
+    if (!isNaN(bQty) && !isNaN(aQty) && bQty !== aQty && !newItemReason.trim()) {
+      newErrors.reason = 'Vui lòng nhập lý do chi tiết cho phần chênh lệch.';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+    setErrors({});
+
     const selProd = products.find((p) => p.sku === newItemSku) || products[0];
-    const bQty = parseInt(newItemBookQty, 10) || 0;
-    const aQty = parseInt(newItemActualQty, 10) || 0;
     const dQty = aQty - bQty;
     const sqmPerBox = selProd?.packaging?.[0]?.sqm || 1.44;
     const diffSqm = Math.round(dQty * sqmPerBox * 100) / 100;
@@ -144,7 +164,7 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
       title={
         <span className="flex items-center gap-2">
           <PlusCircleOutlined className="text-brand" />
-          Lập phiếu điều chỉnh tồn kho mới (Manual Adjustment)
+          Lập phiếu điều chỉnh tồn kho mới
         </span>
       }
       width={680}
@@ -160,24 +180,22 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
       }
     >
       <div className="space-y-4 py-2 text-xs max-h-[75vh] overflow-y-auto pr-1">
-        <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3 space-y-1">
-          <div className="font-bold text-xs text-brand flex items-center gap-1.5">
-            <AuditOutlined /> Quy trình lập phiếu điều chỉnh tồn kho
-          </div>
-          <p className="text-[11px] text-text-secondary leading-relaxed">
-            Phiếu sau khi lập sẽ ở trạng thái Chờ duyệt. Store Owner cần xem xét và chỉ định tài khoản hạch toán chi phí (TK 632 / TK 811) trước khi ghi thẻ kho.
-          </p>
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block font-semibold text-text-main mb-1">Kho hàng phát sinh *:</label>
             <Select
+              status={errors.warehouse ? 'error' : undefined}
               value={createWarehouse}
-              onChange={(v) => setCreateWarehouse(v as string)}
+              onChange={(v) => {
+                setCreateWarehouse(v as string);
+                if (errors.warehouse) setErrors((prev) => ({ ...prev, warehouse: '' }));
+              }}
               options={warehouses.map((w) => ({ value: w.name, label: w.name }))}
               className="w-full"
             />
+            {errors.warehouse && (
+              <span className="mt-1 block text-xs text-status-error">{errors.warehouse}</span>
+            )}
           </div>
           <div>
             <label className="block font-semibold text-text-main mb-1">Phân khu kệ kho:</label>
@@ -196,10 +214,10 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
               value={createSourceType}
               onChange={(v) => setCreateSourceType(v as StockAdjustment['sourceDocType'])}
               options={[
-                { value: 'defect_note', label: 'Biên bản hàng vỡ tại kho (Defect Note)' },
-                { value: 'stocktake', label: 'Đợt kiểm kê phát sinh (Stocktake)' },
-                { value: 'transfer_discrepancy', label: 'Biên bản lệch chuyển kho (Transfer Discrepancy)' },
-                { value: 'manual', label: 'Điều chỉnh kiểm đếm đột xuất (Manual)' },
+                { value: 'defect_note', label: 'Biên bản hàng hỏng tại kho' },
+                { value: 'stocktake', label: 'Kiểm kê kho' },
+                { value: 'transfer_discrepancy', label: 'Chênh lệch chuyển kho' },
+                { value: 'manual', label: 'Điều chỉnh kiểm đếm đột xuất' },
               ]}
               className="w-full"
             />
@@ -308,27 +326,48 @@ export const CreateAdjustmentModal: React.FC<CreateAdjustmentModalProps> = ({
               <label className="block font-semibold text-text-muted mb-1">Tồn sổ sách (hộp):</label>
               <Input
                 type="number"
+                status={errors.bookQty ? 'error' : undefined}
                 value={newItemBookQty}
-                onChange={(e) => setNewItemBookQty(e.target.value)}
+                onChange={(e) => {
+                  setNewItemBookQty(e.target.value);
+                  if (errors.bookQty) setErrors((prev) => ({ ...prev, bookQty: '' }));
+                }}
               />
+              {errors.bookQty && (
+                <span className="mt-1 block text-xs text-status-error">{errors.bookQty}</span>
+              )}
             </div>
             <div>
               <label className="block font-semibold text-text-muted mb-1">Tồn thực tế kiểm đếm (hộp):</label>
               <Input
                 type="number"
+                status={errors.actualQty ? 'error' : undefined}
                 value={newItemActualQty}
-                onChange={(e) => setNewItemActualQty(e.target.value)}
+                onChange={(e) => {
+                  setNewItemActualQty(e.target.value);
+                  if (errors.actualQty) setErrors((prev) => ({ ...prev, actualQty: '' }));
+                }}
               />
+              {errors.actualQty && (
+                <span className="mt-1 block text-xs text-status-error">{errors.actualQty}</span>
+              )}
             </div>
           </div>
 
           <div>
             <label className="block font-semibold text-text-muted mb-1">Lý do chi tiết dòng hàng:</label>
             <Input
+              status={errors.reason ? 'error' : undefined}
               value={newItemReason}
-              onChange={(e) => setNewItemReason(e.target.value)}
+              onChange={(e) => {
+                setNewItemReason(e.target.value);
+                if (errors.reason) setErrors((prev) => ({ ...prev, reason: '' }));
+              }}
               placeholder="VD: Vỡ 4 hộp do va chạm góc kệ khi nâng hàng"
             />
+            {errors.reason && (
+              <span className="mt-1 block text-xs text-status-error">{errors.reason}</span>
+            )}
           </div>
         </div>
 

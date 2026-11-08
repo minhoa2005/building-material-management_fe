@@ -45,6 +45,7 @@ export const CreateAccountPage: React.FC = () => {
   const [selectedRoles, setSelectedRoles] = useState<StaffRole[]>(['sales']);
   const [assignedWarehouses, setAssignedWarehouses] = useState<string[]>(['Kho Tổng Long Biên']);
   const [initialStatus, setInitialStatus] = useState<AccountStatus>('active');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Form dirty flag
   const isDirty = Boolean(
@@ -109,89 +110,68 @@ export const CreateAccountPage: React.FC = () => {
 
   const validateForm = (): boolean => {
     const existing = getStoredAccounts();
+    const newErrors: Record<string, string> = {};
 
     // Mã nhân viên
     const trimmedCode = staffCode.trim().toUpperCase();
     if (!trimmedCode) {
-      message.error('Vui lòng nhập hoặc tự sinh Mã nhân viên.');
-      return false;
-    }
-    if (!/^[A-Za-z0-9]{3,20}$/.test(trimmedCode)) {
-      message.error('Mã nhân viên chỉ gồm chữ và số, độ dài 3–20 ký tự.');
-      return false;
-    }
-    if (existing.some((a) => a.id.toUpperCase() === trimmedCode)) {
-      message.error(`Mã nhân viên ${trimmedCode} đã tồn tại trong hệ thống.`);
-      return false;
+      newErrors.staffCode = 'Vui lòng nhập hoặc tự sinh Mã nhân viên.';
+    } else if (!/^[A-Za-z0-9]{3,20}$/.test(trimmedCode)) {
+      newErrors.staffCode = 'Mã nhân viên chỉ gồm chữ và số, độ dài 3–20 ký tự.';
+    } else if (existing.some((a) => a.id.toUpperCase() === trimmedCode)) {
+      newErrors.staffCode = `Mã nhân viên ${trimmedCode} đã tồn tại trong hệ thống.`;
     }
 
     // Họ và tên
     const trimmedName = fullName.trim();
     if (trimmedName.length < 2 || trimmedName.length > 100) {
-      message.error('Họ và tên bắt buộc từ 2 đến 100 ký tự.');
-      return false;
+      newErrors.fullName = 'Họ và tên bắt buộc từ 2 đến 100 ký tự.';
     }
 
     // Email
     const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail) {
-      message.error('Vui lòng nhập Email công vụ.');
-      return false;
-    }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      message.error('Định dạng email không hợp lệ.');
-      return false;
-    }
-    if (existing.some((a) => a.email.toLowerCase() === trimmedEmail)) {
-      message.error(`Email ${trimmedEmail} đã được sử dụng.`);
-      return false;
+    if (!trimmedEmail) {
+      newErrors.email = 'Vui lòng nhập Email công vụ.';
+    } else if (!emailRegex.test(trimmedEmail)) {
+      newErrors.email = 'Định dạng email không hợp lệ.';
+    } else if (existing.some((a) => a.email.toLowerCase() === trimmedEmail)) {
+      newErrors.email = `Email ${trimmedEmail} đã được sử dụng.`;
     }
 
     // Số điện thoại
     if (phone.trim()) {
       const phoneClean = phone.replace(/\s+/g, '');
       if (!/^0\d{9}$/.test(phoneClean)) {
-        message.error('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.');
-        return false;
+        newErrors.phone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.';
       }
     }
 
     // Ngày sinh
     if (dob && dob > maxDobDate) {
-      message.error('Nhân viên phải từ đủ 18 tuổi trở lên.');
-      return false;
+      newErrors.dob = 'Nhân viên phải từ đủ 18 tuổi trở lên.';
     }
 
     // Địa chỉ
     if (address.length > 255) {
-      message.error('Địa chỉ không được vượt quá 255 ký tự.');
-      return false;
+      newErrors.address = 'Địa chỉ không được vượt quá 255 ký tự.';
     }
 
     // Tên đăng nhập
     const trimmedUser = username.trim().toLowerCase();
     if (!trimmedUser) {
-      message.error('Vui lòng nhập Tên đăng nhập.');
-      return false;
-    }
-    if (!/^[a-z0-9._-]+$/.test(trimmedUser)) {
-      message.error('Tên đăng nhập không dấu, không chứa khoảng trắng.');
-      return false;
-    }
-    if (existing.some((a) => a.username.toLowerCase() === trimmedUser)) {
-      message.error(`Tên đăng nhập @${trimmedUser} đã tồn tại.`);
-      return false;
+      newErrors.username = 'Vui lòng nhập Tên đăng nhập.';
+    } else if (!/^[a-z0-9._-]+$/.test(trimmedUser)) {
+      newErrors.username = 'Tên đăng nhập không dấu, không chứa khoảng trắng.';
+    } else if (existing.some((a) => a.username.toLowerCase() === trimmedUser)) {
+      newErrors.username = `Tên đăng nhập @${trimmedUser} đã tồn tại.`;
     }
 
     // Mật khẩu tạm
     if (!tempPassword || tempPassword.length < 8) {
-      message.error('Mật khẩu tạm phải từ 8 ký tự trở lên.');
-      return false;
-    }
-    if (!/[A-Z]/.test(tempPassword) || !/[0-9]/.test(tempPassword)) {
-      message.error('Mật khẩu tạm phải chứa ít nhất 1 chữ hoa và 1 chữ số.');
-      return false;
+      newErrors.tempPassword = 'Mật khẩu tạm phải từ 8 ký tự trở lên.';
+    } else if (!/[A-Z]/.test(tempPassword) || !/[0-9]/.test(tempPassword)) {
+      newErrors.tempPassword = 'Mật khẩu tạm phải chứa ít nhất 1 chữ hoa và 1 chữ số.';
     }
 
     // Vai trò
@@ -206,6 +186,13 @@ export const CreateAccountPage: React.FC = () => {
       return false;
     }
 
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      message.error('Vui lòng kiểm tra và sửa các thông tin chưa hợp lệ bên dưới.');
+      return false;
+    }
+
+    setErrors({});
     return true;
   };
 
@@ -297,7 +284,10 @@ export const CreateAccountPage: React.FC = () => {
                 <Button
                   variant="link"
                   size="sm"
-                  onClick={generateStaffCode}
+                  onClick={() => {
+                    generateStaffCode();
+                    if (errors.staffCode) setErrors((prev) => ({ ...prev, staffCode: '' }));
+                  }}
                   className="h-auto! min-h-0! p-0! text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <ReloadOutlined className="text-[10px]" /> Tự sinh mã
@@ -306,9 +296,18 @@ export const CreateAccountPage: React.FC = () => {
               <Input
                 placeholder="Ví dụ: NV007 (3–20 ký tự chữ và số)"
                 value={staffCode}
-                onChange={(e) => setStaffCode(e.target.value.toUpperCase())}
+                status={errors.staffCode ? 'error' : undefined}
+                onChange={(e) => {
+                  setStaffCode(e.target.value.toUpperCase());
+                  if (errors.staffCode) setErrors((prev) => ({ ...prev, staffCode: '' }));
+                }}
                 className="h-10! uppercase"
               />
+              {errors.staffCode && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.staffCode}
+                </span>
+              )}
             </div>
 
             {/* Họ và tên */}
@@ -319,9 +318,18 @@ export const CreateAccountPage: React.FC = () => {
               <Input
                 placeholder="Ví dụ: Nguyễn Văn Hùng (2–100 ký tự)"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                status={errors.fullName ? 'error' : undefined}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.fullName && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.fullName}
+                </span>
+              )}
             </div>
 
             {/* Email */}
@@ -333,9 +341,11 @@ export const CreateAccountPage: React.FC = () => {
                 placeholder="Ví dụ: hung.nguyen@ceratile.vn"
                 type="email"
                 value={email}
+                status={errors.email ? 'error' : undefined}
                 onChange={(e) => {
                   const val = e.target.value;
                   setEmail(val);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
                   // Auto-suggest username if empty
                   if (!username && val.includes('@')) {
                     setUsername(val.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, ''));
@@ -343,6 +353,11 @@ export const CreateAccountPage: React.FC = () => {
                 }}
                 className="h-10!"
               />
+              {errors.email && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.email}
+                </span>
+              )}
             </div>
 
             {/* Số điện thoại */}
@@ -353,9 +368,18 @@ export const CreateAccountPage: React.FC = () => {
               <Input
                 placeholder="10 số, bắt đầu bằng 0 (Ví dụ: 0988123456)"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                status={errors.phone ? 'error' : undefined}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.phone && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.phone}
+                </span>
+              )}
             </div>
 
             {/* Ngày sinh */}
@@ -367,9 +391,18 @@ export const CreateAccountPage: React.FC = () => {
                 type="date"
                 max={maxDobDate}
                 value={dob}
-                onChange={(e) => setDob(e.target.value)}
+                status={errors.dob ? 'error' : undefined}
+                onChange={(e) => {
+                  setDob(e.target.value);
+                  if (errors.dob) setErrors((prev) => ({ ...prev, dob: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.dob && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.dob}
+                </span>
+              )}
             </div>
 
             {/* Địa chỉ */}
@@ -380,9 +413,18 @@ export const CreateAccountPage: React.FC = () => {
               <Input
                 placeholder="Tối đa 255 ký tự (Ví dụ: Số 24 Long Biên, Hà Nội)"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                status={errors.address ? 'error' : undefined}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  if (errors.address) setErrors((prev) => ({ ...prev, address: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.address && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.address}
+                </span>
+              )}
             </div>
           </div>
         </Card>
@@ -409,9 +451,18 @@ export const CreateAccountPage: React.FC = () => {
                 prefix={<span className="text-text-muted text-xs">@</span>}
                 placeholder="Không dấu, không khoảng trắng (Ví dụ: hung.nguyen)"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                status={errors.username ? 'error' : undefined}
+                onChange={(e) => {
+                  setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
+                  if (errors.username) setErrors((prev) => ({ ...prev, username: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.username && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.username}
+                </span>
+              )}
             </div>
 
             {/* Mật khẩu tạm */}
@@ -423,7 +474,10 @@ export const CreateAccountPage: React.FC = () => {
                 <Button
                   variant="link"
                   size="sm"
-                  onClick={generatePassword}
+                  onClick={() => {
+                    generatePassword();
+                    if (errors.tempPassword) setErrors((prev) => ({ ...prev, tempPassword: '' }));
+                  }}
                   className="h-auto! min-h-0! p-0! text-xs text-brand font-medium hover:underline flex items-center gap-1"
                 >
                   <KeyOutlined className="text-[10px]" /> Tạo ngẫu nhiên
@@ -433,9 +487,18 @@ export const CreateAccountPage: React.FC = () => {
                 type="text"
                 placeholder="≥ 8 ký tự, gồm chữ hoa và số"
                 value={tempPassword}
-                onChange={(e) => setTempPassword(e.target.value)}
+                status={errors.tempPassword ? 'error' : undefined}
+                onChange={(e) => {
+                  setTempPassword(e.target.value);
+                  if (errors.tempPassword) setErrors((prev) => ({ ...prev, tempPassword: '' }));
+                }}
                 className="h-10!"
               />
+              {errors.tempPassword && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {errors.tempPassword}
+                </span>
+              )}
             </div>
           </div>
 
