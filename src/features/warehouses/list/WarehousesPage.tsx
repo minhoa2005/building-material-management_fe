@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
@@ -73,6 +73,7 @@ export const WarehousesPage: React.FC = () => {
   const [locWarehouseId, setLocWarehouseId] = useState('wh-01');
   const [locZone, setLocZone] = useState('Khu K1 (Gạch lát nền)');
   const [locCode, setLocCode] = useState('');
+  const [locCodeError, setLocCodeError] = useState('');
   const [locType, setLocType] = useState<WarehouseLocation['type']>('pallet_rack');
   const [locCapacityPallets, setLocCapacityPallets] = useState<number | ''>(8);
   const [locMaxWeightKg, setLocMaxWeightKg] = useState<number | ''>(16000);
@@ -183,6 +184,7 @@ export const WarehousesPage: React.FC = () => {
     setLocWarehouseId(warehouses[0]?.id || 'wh-01');
     setLocZone(warehouses[0]?.zones[0] || 'Khu K1 (Gạch lát nền)');
     setLocCode('K1-A-01-05');
+    setLocCodeError('');
     setLocType('pallet_rack');
     setLocCapacityPallets(8);
     setLocMaxWeightKg(16000);
@@ -197,6 +199,7 @@ export const WarehousesPage: React.FC = () => {
     setLocWarehouseId(loc.warehouseId);
     setLocZone(loc.zone);
     setLocCode(loc.code);
+    setLocCodeError('');
     setLocType(loc.type);
     setLocCapacityPallets(loc.capacityPallets);
     setLocMaxWeightKg(loc.maxWeightKg);
@@ -206,7 +209,6 @@ export const WarehousesPage: React.FC = () => {
     setLocationModalOpen(true);
   }, []);
 
-  // Rule UC-45: Không cho ngừng dùng vị trí đang còn tồn > 0
   const handleToggleLocationStatus = useCallback((loc: WarehouseLocation) => {
     if (loc.status === 'active' && loc.currentBoxes > 0) {
       message.error(
@@ -226,9 +228,11 @@ export const WarehousesPage: React.FC = () => {
 
   const handleSaveLocation = useCallback(() => {
     if (!locCode.trim()) {
+      setLocCodeError('Mã vị trí không được để trống');
       message.error('Mã vị trí không được để trống!');
       return;
     }
+    setLocCodeError('');
 
     const wh = warehouses.find((w) => w.id === locWarehouseId);
     const newLoc: WarehouseLocation = {
@@ -758,7 +762,7 @@ export const WarehousesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal Tạo/Sửa Vị Trí (UC-43, UC-44) */}
+      {/* Modal Tạo/Sửa Vị Trí */}
       <Dialog
         open={locationModalOpen}
         onClose={() => setLocationModalOpen(false)}
@@ -804,9 +808,16 @@ export const WarehousesPage: React.FC = () => {
             </label>
             <Input
               value={locCode}
-              onChange={(e) => setLocCode(e.target.value)}
+              status={locCodeError ? 'error' : undefined}
+              onChange={(e) => {
+                setLocCode(e.target.value);
+                if (locCodeError) setLocCodeError('');
+              }}
               placeholder="VD: K1-A-01-05"
             />
+            {locCodeError && (
+              <span className="text-red-500 text-xs mt-1 block">{locCodeError}</span>
+            )}
           </div>
 
           <div>

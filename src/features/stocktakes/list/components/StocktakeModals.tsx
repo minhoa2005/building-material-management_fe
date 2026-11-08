@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightOutlined,
@@ -81,10 +81,20 @@ export const StocktakeModals: React.FC<StocktakeModalsProps> = React.memo(({
   setRevealed,
 }) => {
   const navigate = useNavigate();
+  const [titleError, setTitleError] = React.useState('');
+
+  const handleConfirm = () => {
+    if (!title.trim()) {
+      setTitleError('Tên đợt kiểm kê không được để trống');
+      return;
+    }
+    setTitleError('');
+    onConfirmCreate();
+  };
 
   return (
     <>
-      {/* 1. Modal Tạo đợt kiểm kê (UC-72) */}
+      {/* 1. Modal Tạo đợt kiểm kê */}
       <Dialog
         open={createModalOpen}
         onClose={onCloseCreateModal}
@@ -95,7 +105,7 @@ export const StocktakeModals: React.FC<StocktakeModalsProps> = React.memo(({
             <Button variant="outline" onClick={onCloseCreateModal}>
               Huỷ
             </Button>
-            <Button variant="primary" onClick={onConfirmCreate}>
+            <Button variant="primary" onClick={handleConfirm}>
               Tạo đợt kiểm kê
             </Button>
           </div>
@@ -106,7 +116,17 @@ export const StocktakeModals: React.FC<StocktakeModalsProps> = React.memo(({
             <label className="block font-semibold text-text-main mb-1">
               Tên đợt kiểm kê <span className="text-status-error">*</span>:
             </label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input
+              value={title}
+              status={titleError ? 'error' : undefined}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (titleError) setTitleError('');
+              }}
+            />
+            {titleError && (
+              <span className="text-status-error text-xs mt-1 block">{titleError}</span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -162,8 +182,8 @@ export const StocktakeModals: React.FC<StocktakeModalsProps> = React.memo(({
                 <span className="font-semibold text-text-main block">
                   Đếm mù (Ẩn số lượng sổ sách)
                 </span>
-                <span className="text-[11px] text-brand font-medium">
-                  Mặc định BẬT: Nhân viên đếm không nhìn thấy số tồn sổ sách để tránh gian lận
+                <span className="text-[11px] text-text-secondary font-medium">
+                  Mặc định BẬT: Ẩn số tồn sổ sách để đảm bảo tính khách quan khi đếm
                 </span>
               </div>
               <Switch checked={blindCount} onChange={(c) => setBlindCount(c)} />
@@ -241,7 +261,7 @@ export const StocktakeModals: React.FC<StocktakeModalsProps> = React.memo(({
           </div>
 
           {/* Product Header Card */}
-          <div className="p-3.5 bg-brand-light/30 rounded-xl border border-border-brand space-y-1">
+          <div className="p-3.5 bg-bg-neutral/40 rounded-xl border border-border-divider space-y-1">
             <p className="font-bold text-text-main text-sm">
               {simulatorSku === 'prime'
                 ? 'Gạch Lát Nền Prime 800×800 Khắc Kim Bóng Kiếng'

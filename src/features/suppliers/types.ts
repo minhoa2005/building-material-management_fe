@@ -1,20 +1,62 @@
+export type SupplierStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
+
 export interface SupplierPartner {
   id: string;
   code: string;
   name: string;
-  categories: string;
-  phone: string;
-  email: string;
+  categories?: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  contactName?: string | null;
+  contactPerson?: string | null; // compat alias
+  taxCode?: string | null;
+  notes?: string | null;
+  status: SupplierStatus | 'active' | 'suspended';
+  statusReason?: string | null;
   defectRate90d: number;
-  status: 'active' | 'suspended';
-  statusReason?: string;
   openPoCount?: number;
   paymentTerms?: string;
-  taxCode?: string;
-  address?: string;
-  contactPerson?: string;
   leadTimeDays?: number;
-  notes?: string;
   createdAt?: string;
   updatedAt?: string;
+  expectedUpdatedAt?: string;
+}
+
+export interface SupplierNameItem {
+  _id: string;
+  id?: string;
+  code: string;
+  name: string;
+  status?: SupplierStatus;
+}
+
+export interface CreateSupplierDto {
+  code: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  contactName?: string | null;
+  taxCode?: string | null;
+  notes?: string | null;
+  paymentTerms?: string | null;
+}
+
+export interface UpdateSupplierDto {
+  expectedUpdatedAt: string;
+  name?: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  contactName?: string | null;
+  taxCode?: string | null;
+  notes?: string | null;
+  paymentTerms?: string | null;
+}
+
+export interface ChangeSupplierStatusDto {
+  expectedUpdatedAt: string;
+  status: SupplierStatus;
+  reason?: string;
 }
