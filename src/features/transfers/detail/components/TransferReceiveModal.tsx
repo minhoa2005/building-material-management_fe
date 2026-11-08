@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   AlertOutlined,
   CheckCircleOutlined,
@@ -29,8 +29,10 @@ export const TransferReceiveModal: React.FC<TransferReceiveModalProps> = React.m
   formatVND: _formatVND,
 }) => {
   const [receiverName, setReceiverName] = useState('Phạm Quốc Hưng (Thủ kho nhận)');
+  const [receiverNameError, setReceiverNameError] = useState('');
   const [lines, setLines] = useState<ReceiveLineInput[]>([]);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
   const [proposal, setProposal] = useState('Đề xuất ghi nhận vỡ do vận chuyển chuyển sang kho hàng hỏng');
   const [faultParty, setFaultParty] = useState<'transporter' | 'source_warehouse' | 'dest_warehouse'>('transporter');
 
@@ -48,6 +50,8 @@ export const TransferReceiveModal: React.FC<TransferReceiveModalProps> = React.m
         setReason(transfer.discrepancy.reason || '');
         setProposal(transfer.discrepancy.proposal || '');
       }
+      setReceiverNameError('');
+      setReasonError('');
     }
   }, [open, transfer]);
 
@@ -72,10 +76,20 @@ export const TransferReceiveModal: React.FC<TransferReceiveModalProps> = React.m
   }, [lines, transfer.items]);
 
   const handleSave = () => {
-    if (hasDiscrepancy && !reason.trim()) {
-      alert('Vui lòng nhập nguyên nhân chênh lệch để Store Owner phê duyệt!');
-      return;
+    let hasErr = false;
+    if (!receiverName.trim()) {
+      setReceiverNameError('Vui lòng nhập tên người kiểm nhận');
+      hasErr = true;
     }
+    if (hasDiscrepancy && !reason.trim()) {
+      setReasonError('Vui lòng nhập nguyên nhân chênh lệch để Store Owner phê duyệt');
+      hasErr = true;
+    }
+
+    if (hasErr) return;
+
+    setReceiverNameError('');
+    setReasonError('');
 
     const discrepancyInfo: DiscrepancyInput | undefined = hasDiscrepancy
       ? { reason: reason.trim(), proposal: proposal.trim(), faultParty }
@@ -143,9 +157,18 @@ export const TransferReceiveModal: React.FC<TransferReceiveModalProps> = React.m
           </label>
           <Input
             value={receiverName}
-            onChange={(e) => setReceiverName(e.target.value)}
+            status={receiverNameError ? 'error' : undefined}
+            onChange={(e) => {
+              setReceiverName(e.target.value);
+              if (receiverNameError) setReceiverNameError('');
+            }}
             placeholder="Nhập tên người nhận..."
           />
+          {receiverNameError && (
+            <span className="text-status-error text-xs mt-1 block">
+              {receiverNameError}
+            </span>
+          )}
         </div>
 
         {/* Lines */}
@@ -230,10 +253,19 @@ export const TransferReceiveModal: React.FC<TransferReceiveModalProps> = React.m
               </label>
               <Input.TextArea
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                status={reasonError ? 'error' : undefined}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  if (reasonError) setReasonError('');
+                }}
                 placeholder="VD: Xe tải phanh gấp làm đổ vỡ 4 hộp tại sàn xe..."
                 rows={2}
               />
+              {reasonError && (
+                <span className="text-status-error text-xs mt-1 block">
+                  {reasonError}
+                </span>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
