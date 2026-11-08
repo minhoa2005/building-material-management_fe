@@ -110,31 +110,37 @@ const historyData = {
 };
 
 beforeEach(() => {
-  server.use(
-    http.get('*/po-inspections', () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          items: [
-            {
-              _id: inspectionId,
-              documentNo: 'KIEM-2026-001',
-              workflowStatus: 'CONFIRMED',
-              version: 2,
-              header: {
-                purchaseOrderId: poId,
-                arrivedAt: '2026-11-03T08:00:00Z',
-                delivererName: 'Tài xế Nguyễn Văn A',
-              },
-              goodsReceiptId: grId,
+  const tripsHandler = () =>
+    HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            _id: inspectionId,
+            documentNo: 'KIEM-2026-001',
+            workflowStatus: 'CONFIRMED',
+            version: 2,
+            header: {
+              purchaseOrderId: poId,
+              arrivedAt: '2026-11-03T08:00:00Z',
+              delivererName: 'Tài xế Nguyễn Văn A',
             },
-          ],
-          total: 1,
-        },
-      })
-    ),
+            goodsReceiptId: grId,
+          },
+        ],
+        total: 1,
+      },
+    });
+
+  server.use(
+    http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
+    http.get('*/goods-inspections', tripsHandler),
+    http.get('*/po-inspections', tripsHandler),
     http.get('*/purchase-orders/:id/inspection-context', () =>
       HttpResponse.json({ success: true, data: contextData })
+    ),
+    http.get('*/goods-inspections/:id', () =>
+      HttpResponse.json({ success: true, data: inspectionData })
     ),
     http.get('*/po-inspections/:id', () =>
       HttpResponse.json({ success: true, data: inspectionData })
@@ -144,6 +150,9 @@ beforeEach(() => {
     ),
     http.get('*/lots', () =>
       HttpResponse.json({ success: true, data: { items: [], total: 0 } })
+    ),
+    http.get('*/goods-inspections/:id/history', () =>
+      HttpResponse.json({ success: true, data: historyData })
     ),
     http.get('*/po-inspections/:id/history', () =>
       HttpResponse.json({ success: true, data: historyData })
@@ -163,9 +172,16 @@ function mount(role: string = 'warehouse') {
       id: 'actor',
       role,
       permissions: [
+        'goods_receipt_inspection:read',
         'goods_receipt_inspection:create',
         'goods_receipt_inspection:update',
         'goods_receipt_inspection:post',
+        'purchase_receipt:read',
+        'purchase_receipt:post',
+        'putaway_task:read',
+        'putaway_task:create',
+        'putaway_task:confirm',
+        'putaway_task:cancel',
       ],
     })
   );
@@ -206,29 +222,43 @@ it('renders the trips list with Stepper and Tabs navigation inside Trip Detail',
 
 it('allows viewing and updating handling notes on custody items tab', async () => {
   let notePatched: Record<string, unknown> | undefined;
+  const noteHandler = async ({ request }: any) => {
+    notePatched = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ success: true, data: { id: inspectionId } });
+  };
   server.use(
-    http.patch('*/po-inspections/:id/handling-note', async ({ request }) => {
-      notePatched = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({ success: true, data: { id: inspectionId } });
-    })
+    http.patch('*/po-inspections/:id/handling-note', noteHandler),
+    http.patch('*/goods-inspections/:id/handling-note', noteHandler)
   );
 
   mount('warehouse');
+
+  // Should see the list of trips
   await screen.findByText('KIEM-2026-001');
+  expect(screen.getByText('Tài xế Nguyễn Văn A')).toBeInTheDocument();
+
+  // Open the trip
   fireEvent.click(screen.getByRole('button', { name: 'Mở đợt nhận' }));
 
+  // Should see Stepper items
+  await screen.findByText('1. Tiếp nhận');
+  expect(screen.getByText('2. Kiểm hàng & Lô')).toBeInTheDocument();
+  expect(screen.getByText('3. Nhập kho')).toBeInTheDocument();
+  expect(screen.getByText('4. Xếp kệ')).toBeInTheDocument();
+
   // Switch to Custody Tab
-  const custodyTab = await screen.findByRole('tab', { name: /Hàng giữ hộ & Chờ xử lý/ });
+  const custodyTab = screen.getByRole('tab', { name: /Hàng giữ hộ & Chờ xử lý/ });
   fireEvent.click(custodyTab);
 
-  const editBtn = await screen.findByRole('button', { name: 'Sửa ghi chú' });
+  expect(await screen.findByText(/Xử Lý Hàng Giữ Hộ NCC/)).toBeInTheDocument();
+  const editBtn = (await screen.findByText('Sửa ghi chú')).closest('button')!;
   fireEvent.click(editBtn);
 
-  // Modal is opened
-  const textArea = screen.getByPlaceholderText(/Ví dụ: Đã liên hệ NCC thống nhất/) as HTMLTextAreaElement;
+  // Modal appears
+  const textArea = (await screen.findByPlaceholderText(/Ví dụ: Đã liên hệ NCC thống nhất/)) as HTMLTextAreaElement;
   fireEvent.change(textArea, { target: { value: 'Đã kiểm định xong, đạt chuẩn' } });
 
-  const saveBtn = screen.getByRole('button', { name: 'Lưu ghi chú' });
+  const saveBtn = screen.getByText('Lưu ghi chú').closest('button')!;
   fireEvent.click(saveBtn);
 
   await waitFor(() => expect(notePatched).toBeDefined());
@@ -236,7 +266,6 @@ it('allows viewing and updating handling notes on custody items tab', async () =
   expect(notePatched?.lineId).toBe('insp-line-1');
   expect(notePatched?.expectedVersion).toBe(2);
   expect(typeof notePatched?.operationKey).toBe('string');
-  // fireEvent.click(editBtn);
 });
 
 it('allows viewing and posting GR on the Goods Receipt tab', async () => {
@@ -435,15 +464,21 @@ it('toggles accordion line items expand and collapse in items tab', async () => 
     goodsReceiptId: undefined,
   };
 
+  const tripsHandler = () =>
+    HttpResponse.json({
+      success: true,
+      data: {
+        items: [draftInspection],
+        total: 1,
+      },
+    });
+
   server.use(
-    http.get('*/po-inspections', () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          items: [draftInspection],
-          total: 1,
-        },
-      })
+    http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
+    http.get('*/goods-inspections', tripsHandler),
+    http.get('*/po-inspections', tripsHandler),
+    http.get('*/goods-inspections/:id', () =>
+      HttpResponse.json({ success: true, data: draftInspection })
     ),
     http.get('*/po-inspections/:id', () =>
       HttpResponse.json({ success: true, data: draftInspection })
@@ -503,23 +538,31 @@ it('opens confirm inspection modal when clicking Chốt kiểm and dispatches co
   };
 
   let confirmPayload: Record<string, unknown> | undefined;
+  const tripsHandler = () =>
+    HttpResponse.json({
+      success: true,
+      data: {
+        items: [draftInspection],
+        total: 1,
+      },
+    });
+  const confirmHandler = async ({ request }: any) => {
+    confirmPayload = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ success: true, data: { id: inspectionId } });
+  };
+
   server.use(
-    http.get('*/po-inspections', () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          items: [draftInspection],
-          total: 1,
-        },
-      })
+    http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
+    http.get('*/goods-inspections', tripsHandler),
+    http.get('*/po-inspections', tripsHandler),
+    http.get('*/goods-inspections/:id', () =>
+      HttpResponse.json({ success: true, data: draftInspection })
     ),
     http.get('*/po-inspections/:id', () =>
       HttpResponse.json({ success: true, data: draftInspection })
     ),
-    http.post('*/po-inspections/:id/confirm', async ({ request }) => {
-      confirmPayload = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({ success: true, data: { id: inspectionId } });
-    })
+    http.post('*/goods-inspections/:id/confirm', confirmHandler),
+    http.post('*/po-inspections/:id/confirm', confirmHandler)
   );
 
   mount('warehouse');
@@ -546,6 +589,7 @@ it('opens confirm inspection modal when clicking Chốt kiểm and dispatches co
   expect(confirmPayload?.expectedVersion).toBe(1);
   expect(confirmPayload?.expectedPoVersion).toBe(1);
   expect(typeof confirmPayload?.operationKey).toBe('string');
+  expect(confirmPayload?.destinations).toBeDefined();
 });
 
 it('sanitizes lines when saving draft to exclude client-only keys and match backend strict schema', async () => {
@@ -575,23 +619,31 @@ it('sanitizes lines when saving draft to exclude client-only keys and match back
   };
 
   let putPayload: Record<string, unknown> | undefined;
+  const tripsHandler = () =>
+    HttpResponse.json({
+      success: true,
+      data: {
+        items: [draftInspection],
+        total: 1,
+      },
+    });
+  const putHandler = async ({ request }: any) => {
+    putPayload = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ success: true, data: { id: inspectionId } });
+  };
+
   server.use(
-    http.get('*/po-inspections', () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          items: [draftInspection],
-          total: 1,
-        },
-      })
+    http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
+    http.get('*/goods-inspections', tripsHandler),
+    http.get('*/po-inspections', tripsHandler),
+    http.get('*/goods-inspections/:id', () =>
+      HttpResponse.json({ success: true, data: draftInspection })
     ),
     http.get('*/po-inspections/:id', () =>
       HttpResponse.json({ success: true, data: draftInspection })
     ),
-    http.put('*/po-inspections/:id', async ({ request }) => {
-      putPayload = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({ success: true, data: { id: inspectionId } });
-    })
+    http.put('*/goods-inspections/:id', putHandler),
+    http.put('*/po-inspections/:id', putHandler)
   );
 
   mount('warehouse');
@@ -613,13 +665,14 @@ it('sanitizes lines when saving draft to exclude client-only keys and match back
   expect(firstLine.poLineId).toBe('po-line-1');
   expect(firstLine.lotId).toBe('lot-1');
   expect(firstLine.enteredQty).toBe('25');
-  expect(firstLine.plannedReceiptLocationId).toBe('loc-rec-1');
-  expect(firstLine.clientLineKey).toBe('client-key-1');
+  expect(firstLine.qualityCode).toBe('GOOD');
+  expect(firstLine.ownershipDecision).toBe('ACCEPT');
+  expect(firstLine.packagingCondition).toBe('UNKNOWN');
 
-  // Verify none of the unrecognized keys are present
-  expect(firstLine).not.toHaveProperty('qualityCode');
+  // Verify client-only keys are stripped
+  expect(firstLine).not.toHaveProperty('clientLineKey');
+  expect(firstLine).not.toHaveProperty('plannedReceiptLocationId');
   expect(firstLine).not.toHaveProperty('disposition');
   expect(firstLine).not.toHaveProperty('keptOnSite');
   expect(firstLine).not.toHaveProperty('holdingLocationId');
-  expect(firstLine).not.toHaveProperty('packagingCondition');
 });

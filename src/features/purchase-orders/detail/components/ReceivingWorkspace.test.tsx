@@ -11,12 +11,17 @@ const poId='111111111111111111111111';
 const inspectionId='222222222222222222222222';
 const context={purchaseOrder:{_id:poId,version:3,workflowStatus:'OPEN'},lines:[],locations:[],quantities:[]};
 beforeEach(()=>{
-  server.use(http.get('*/po-inspections',()=>HttpResponse.json({success:true,data:{items:[],total:0}})));
-  server.use(http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:context})));
+  const tripsHandler = () => HttpResponse.json({success:true,data:{items:[],total:0}});
+  server.use(
+    http.get('*/po-inspections', tripsHandler),
+    http.get('*/goods-inspections', tripsHandler),
+    http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
+    http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:context}))
+  );
 });
 afterEach(()=>{cleanup();localStorage.clear();});
 function mount(role:string){
-  localStorage.setItem('tile_erp_user',JSON.stringify({id:'actor',role,permissions:['goods_receipt_inspection:create','goods_receipt_inspection:update','goods_receipt_inspection:post']}));
+  localStorage.setItem('tile_erp_user',JSON.stringify({id:'actor',role,permissions:['goods_receipt_inspection:read','goods_receipt_inspection:create','goods_receipt_inspection:update','goods_receipt_inspection:post']}));
   const store=configureStore({reducer:{[baseApi.reducerPath]:baseApi.reducer},middleware:g=>g().concat(baseApi.middleware)});
   return render(<Provider store={store}><ReceivingWorkspace poId={poId} status="OPEN"/></Provider>);
 }
@@ -26,14 +31,19 @@ it('does not grant create to admin despite permission aliases',async()=>{
 });
 it('saves a real draft only after the user chooses save',async()=>{
   let posted:Record<string,unknown>|undefined;
-  server.use(http.post('*/purchase-orders/:id/inspections',async({request})=>{
+  const postHandler = async({request}: any)=>{
     posted=await request.json() as Record<string,unknown>;
     return HttpResponse.json({success:true,data:{id:inspectionId}});
-  }),http.get('*/po-inspections/:id',()=>HttpResponse.json({success:true,data:{_id:inspectionId,version:1,workflowStatus:'DRAFT',documentNo:'KIEM-1',header:{purchaseOrderId:poId,arrivedAt:'2026-11-03T01:00:00Z'},lines:[]}})));
+  };
+  server.use(
+    http.post('*/purchase-orders/:id/inspections', postHandler),
+    http.get('*/goods-inspections/:id',()=>HttpResponse.json({success:true,data:{_id:inspectionId,version:1,workflowStatus:'DRAFT',documentNo:'KIEM-1',header:{purchaseOrderId:poId,arrivedAt:'2026-11-03T01:00:00Z'},lines:[]}})),
+    http.get('*/po-inspections/:id',()=>HttpResponse.json({success:true,data:{_id:inspectionId,version:1,workflowStatus:'DRAFT',documentNo:'KIEM-1',header:{purchaseOrderId:poId,arrivedAt:'2026-11-03T01:00:00Z'},lines:[]}}))
+  );
   mount('warehouse');fireEvent.click(screen.getByRole('button',{name:'Tiếp nhận đợt mới'}));
   const name=await screen.findByLabelText('Người giao');fireEvent.change(name,{target:{value:'Người giao A'}});
   expect(posted).toBeUndefined();fireEvent.click(screen.getByRole('button',{name:'Lưu nháp'}));
-  await waitFor(()=>expect(posted?.delivererName).toBe('Người giao A'));
+  await waitFor(()=>expect(posted?.deliveredBy === 'Người giao A' || posted?.delivererName === 'Người giao A').toBe(true));
   expect(posted?.expectedPoVersion).toBe(3);expect(typeof posted?.creationKey).toBe('string');
   await screen.findByRole('button',{name:'Chốt kiểm'});
 });

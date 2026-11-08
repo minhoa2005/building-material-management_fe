@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PurchaseCoverageReview, purchaseCoverageConflict, type PurchaseCoverageEvaluation } from './PurchaseCoverageReview';
+import { useRetryableCommand } from '@shared/hooks';
 import {
   CalendarOutlined,
   FileTextOutlined,
@@ -68,6 +70,9 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   const [expectedOn, setExpectedOn] = useState<string>('');
   const [lineRows, setLineRows] = useState<LineRowState[]>([]);
   const [formError, setFormError] = useState<string>('');
+  const [coverageRows,setCoverageRows]=useState<PurchaseCoverageEvaluation[]>([]);
+  const [coverageAcknowledgments,setCoverageAcknowledgments]=useState<Array<{lineId:string;evaluationKey:string}>>([]);
+  const {run:runStableCommand,uncertain}=useRetryableCommand();
 
   // Suppliers list
   const { data: suppliersRes, isLoading: isLoadingSuppliers } = useGetSupplierNamesQuery(undefined, {
@@ -273,7 +278,8 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
 
     try {
       const creationKey = `po-${activeReplenishment.id}-${selectedSupplierId}-${Date.now()}`;
-      const res = await createPurchaseOrder({
+      const res = await runStableCommand('create-po', {
+        ...(coverageAcknowledgments.length && {evaluations:coverageAcknowledgments}),
         warehouseId,
         supplierId: selectedSupplierId,
         expectedOn: expectedOn ? new Date(`${expectedOn}T00:00:00.000Z`).toISOString() : undefined,
@@ -283,12 +289,13 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
           approvalId,
           enteredQty: l.enteredQty.trim(),
         })),
-      }).unwrap();
+      }, value=>createPurchaseOrder(value).unwrap()) as {message?:string;data:{id:string}};
 
       message.success(res.message || 'Lập đơn mua hàng thành công!');
       onSuccess?.(res.data.id);
       onClose();
     } catch (err: unknown) {
+      setCoverageRows(purchaseCoverageConflict(err));
       const errorMsg =
         (err as { data?: { message?: string } })?.data?.message ||
         (err as { message?: string })?.message ||
@@ -431,7 +438,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={()=>{if(!uncertain)onClose();}}
       title="Tạo đơn mua hàng"
       icon={<ShoppingCartOutlined className="text-brand text-lg" />}
       width={940}
@@ -469,6 +476,8 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       }
     >
       <div className="space-y-5 py-2">
+        <PurchaseCoverageReview rows={coverageRows} onConfirm={rows=>{setCoverageAcknowledgments(rows);setCoverageRows([]);setFormError('');}}/>
+        {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả lần tạo PO. Thử lại để nhận đúng kết quả lần gửi trước."/>}
         {formError && (
           <Alert
             type="error"

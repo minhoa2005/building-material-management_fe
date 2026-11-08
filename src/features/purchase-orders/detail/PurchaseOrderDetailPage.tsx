@@ -1,5 +1,6 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
+import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Card, PageHeader, Result, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useGetPurchaseOrderQuery, type PurchaseOrderLinePreview } from '../api/purchaseOrdersApi';
@@ -18,7 +19,9 @@ const columns: ColumnsType<PurchaseOrderLinePreview> = [
 
 export const PurchaseOrderDetailPage: React.FC = () => {
   const { id } = useParams();
-  const { data, error, isLoading, refetch } = useGetPurchaseOrderQuery(id ?? '', { skip: !id });
+  const canRead = useHasPermission('purchase_order:read') || useHasPermission('purchase_order:update');
+  const { data, error, isLoading, refetch } = useGetPurchaseOrderQuery(id ?? '', { skip: !id || !canRead });
+  if (!canRead) return <Result status="403" title="Bạn không có quyền xem đơn mua hàng này" />;
   if (isLoading) return <div className="p-6">Đang tải đơn mua hàng...</div>;
   if (error || !data?.data) {
     const status = error && 'status' in error ? error.status : undefined;

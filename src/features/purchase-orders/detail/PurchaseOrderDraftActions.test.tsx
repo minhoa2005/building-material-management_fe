@@ -39,7 +39,7 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-function mount(role = 'accountant', permissions = ['purchase_order:update']) {
+function mount(role = 'accountant', permissions = ['purchase_order:update', 'supplier:read', 'purchase_order:read']) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions }));
   const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
   return render(<Provider store={store}><MemoryRouter initialEntries={[`/purchase-orders/${poId}`]}><Routes>
@@ -80,7 +80,7 @@ describe('API-backed PO draft actions', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument());
     expect(await screen.findByText('OPEN')).toBeInTheDocument();
     cleanup();
-    mount('warehouse', ['goods_receipt_inspection:create']);
+    mount('warehouse', ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create']);
     expect(await screen.findByRole('button', { name: 'Tiếp nhận đợt mới' })).toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe('API-backed PO draft actions', () => {
   });
 
   it('hides actions without update permission or server draft access', async () => {
-    mount('accountant', []);
+    mount('accountant', ['purchase_order:read']);
     await screen.findByText('DRAFT');
     expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
     cleanup();
