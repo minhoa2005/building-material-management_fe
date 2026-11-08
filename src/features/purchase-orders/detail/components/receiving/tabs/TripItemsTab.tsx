@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Input, Select, Tag } from '@shared/ui';
-import { useGetLotsQuery } from '@features/lots/api/lotsApi';
+import { Button, Input, Select, Tag } from '@shared/ui';
 import type { IntakeLine, ReceivingContext } from '../../../../api/receivingApi';
 
 export interface IntakeLineErrors {
@@ -71,10 +70,6 @@ const LineAccordionItem: React.FC<LineAccordionItemProps> = ({
   const source = context.lines.find((row) => row._id === line.poLineId);
   const qtyInfo = context.quantities.find((q) => q.lineId === line.poLineId);
 
-  const lotsQuery = useGetLotsQuery(
-    { productId: source?.productId, limit: 100 },
-    { skip: !source?.productId }
-  );
 
   const change = (patch: Partial<IntakeLine>) => {
     onUpdate({ ...line, ...patch });
@@ -94,21 +89,13 @@ const LineAccordionItem: React.FC<LineAccordionItemProps> = ({
     }));
   };
 
-  const lotsItems = lotsQuery.data?.data?.items ?? [];
+  const lotsItems = context.batches?.filter(lot => lot.productId === source?.productId) ?? [];
   const selectedLot = lotsItems.find((l) => l.id === line.lotId);
 
-  const lotsOptions = lotsItems.map((lot) => {
-    const statusLabel =
-      lot.identificationStatus === 'VERIFIED'
-        ? 'Đã kiểm định'
-        : (lot.identificationStatus || 'Đã kiểm');
-    return {
-      value: lot.id,
-      label: `${lot.manufacturerLot || lot.id} · Màu: ${lot.tone || '—'} · Cỡ: ${
-        lot.calibre || '—'
-      } · ${statusLabel}`,
-    };
-  });
+  const lotsOptions = lotsItems.map(lot => ({
+    value: lot.id,
+    label: `${lot.manufacturerLot} · ${lot.piecesPerCarton} viên/thùng`,
+  }));
 
   const hasLineErrors = Boolean(errors && Object.keys(errors).length > 0);
 
@@ -217,7 +204,6 @@ const LineAccordionItem: React.FC<LineAccordionItemProps> = ({
                 status={errors?.lotId ? 'error' : undefined}
                 className="w-full"
                 disabled={disabled}
-                loading={lotsQuery.isFetching}
                 placeholder="Chọn lô hàng..."
                 value={line.lotId || undefined}
                 onChange={(val: string) => change({ lotId: val })}
@@ -386,15 +372,6 @@ const LineAccordionItem: React.FC<LineAccordionItemProps> = ({
             </div>
           </div>
 
-          {lotsQuery.error && (
-            <div className="mt-2">
-              <Alert
-                type="error"
-                showIcon
-                message="Không thể tải danh sách lô cho sản phẩm này."
-              />
-            </div>
-          )}
         </div>
       )}
     </div>

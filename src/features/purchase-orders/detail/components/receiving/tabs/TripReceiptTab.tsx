@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Alert, Button, Card, Table, Tag } from '@shared/ui';
+import { useHasPermission } from '@shared/hooks';
 import type { ColumnsType } from '@shared/ui/Table';
 import {
   useReceivingDocumentQuery,
@@ -8,6 +9,7 @@ import {
   type ReceivingDocumentLine,
 } from '../../../../api/receivingApi';
 import { CancelDraftModal } from '../modals/CancelDraftModal';
+import { PurchaseReceiptReverseModal } from '../modals/PurchaseReceiptReverseModal';
 import { ReceiptPutawayWorkspace } from '@features/receipts/components/ReceiptPutawayWorkspace';
 
 interface TripReceiptTabProps {
@@ -39,6 +41,9 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
 }) => {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [reverseModalOpen, setReverseModalOpen] = useState(false);
+  const hasReverse = useHasPermission('goods_receipt_inspection:reverse');
+  const canViewPutaway = useHasPermission('putaway_task:read');
 
   const receiptQuery = useReceivingDocumentQuery(
     { id: goodsReceiptId ?? '', kind: 'receipt' },
@@ -75,11 +80,14 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
   }
 
   const doc = receiptQuery.data?.data;
+  const canReverse = hasReverse && canPost && doc?.capabilities?.reversePreflight !== false;
+  const canPostReceipt = canPost && doc?.capabilities?.post !== false;
   if (!doc) {
     return <p className="text-sm text-slate-500">Đang tải thông tin Phiếu nhập kho...</p>;
   }
 
   const handlePostReceipt = async () => {
+    if (!canPostReceipt) return;
     if (!context?.purchaseOrder) return;
 
     pendingPayload.current ??= {
@@ -193,9 +201,18 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {doc.workflowStatus === 'POSTED' && onOpenPutaway && (
+            {doc.workflowStatus === 'POSTED' && canViewPutaway && onOpenPutaway && (
               <Button size="small" type="primary" onClick={onOpenPutaway}>
                 Mở tab Xếp kệ
+              </Button>
+            )}
+            {doc.workflowStatus === 'POSTED' && canReverse && (
+              <Button
+                danger
+                size="small"
+                onClick={() => setReverseModalOpen(true)}
+              >
+                Đảo phiếu nhập kho
               </Button>
             )}
             {doc.workflowStatus === 'DRAFT' && canWrite && (
@@ -242,7 +259,7 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
               </div>
             )}
 
-            {canPost ? (
+            {canPostReceipt ? (
               <div>
                 {!reviewOpen ? (
                   <Button
@@ -310,8 +327,21 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
         <ReceiptPutawayWorkspace
           receiptId={doc._id}
           receiptNo={doc.documentNo}
-          canManage={canPost || canWrite}
           onChanged={() => {
+            onRefresh();
+            void receiptQuery.refetch();
+          }}
+        />
+      )}
+
+      {canReverse && reverseModalOpen && (
+        <PurchaseReceiptReverseModal
+          open={reverseModalOpen}
+          receipt={doc}
+          poVersion={context?.purchaseOrder?.version}
+          onClose={() => setReverseModalOpen(false)}
+          onReversed={() => {
+            setReverseModalOpen(false);
             onRefresh();
             void receiptQuery.refetch();
           }}
