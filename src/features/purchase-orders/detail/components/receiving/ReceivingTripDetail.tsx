@@ -95,9 +95,9 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
       plannedReceiptLocationId: l.details.plannedReceiptLocationId,
       handlingNote: l.details.handlingNote,
       qualityCode: (l.details.qualityCode as IntakeLine['qualityCode']) || 'GOOD',
-      disposition: 'ACCEPT',
+      disposition: l.details.disposition ?? 'ACCEPT',
       keptOnSite: true,
-      packagingCondition: 'SEALED',
+      packagingCondition: l.details.packagingCondition ?? 'UNKNOWN',
     })) ?? []
   );
 
@@ -131,6 +131,9 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
 
   const ctx = contextQuery.data?.data;
   const isEditable = canWrite && (!document || document.workflowStatus === 'DRAFT');
+  const defaultReceiving =
+    ctx?.locations?.find((loc) => loc.kind === 'RECEIVING')?._id ??
+    ctx?.locations?.[0]?._id;
 
   // Leave guard for unsaved changes or uncertain network state
   useEffect(() => {
@@ -222,22 +225,24 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
     }
 
     // Sanitize lines: strictly conform to backend Zod schema
-    // Recognized keys: clientLineKey, poLineId, lotId, enteredQty, plannedReceiptLocationId, handlingNote
-    const sanitizedLines = lines.map((l) => {
-      const locId = l.plannedReceiptLocationId || defaultReceiving || '';
+    const sanitizedLines = lines.map((l: any) => {
       const item: {
-        clientLineKey: string;
+        id?: string;
         poLineId: string;
         lotId: string;
         enteredQty: string;
-        plannedReceiptLocationId: string;
+        qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
+        ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
+        packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
         handlingNote?: string;
       } = {
-        clientLineKey: l.clientLineKey || crypto.randomUUID(),
+        ...(l.id || l._id ? { id: l.id || l._id } : {}),
         poLineId: l.poLineId,
         lotId: l.lotId,
         enteredQty: l.enteredQty.trim(),
-        plannedReceiptLocationId: locId,
+        qualityCode: l.qualityCode || 'GOOD',
+        ownershipDecision: l.ownershipDecision || (l.disposition === 'REJECT' ? 'REJECT' : (l.disposition === 'PENDING' ? 'CUSTODY' : 'ACCEPT')),
+        packagingCondition: l.packagingCondition || 'SEALED',
       };
 
       if (l.handlingNote && l.handlingNote.trim()) {
@@ -247,18 +252,18 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
       return item;
     });
 
+    const deliveredBy = [delivererName.trim(), delivererContact.trim()].filter(Boolean).join(' - ') || undefined;
     const body = {
       expectedPoVersion: ctx.purchaseOrder.version,
       arrivedAt: new Date(arrivedAt).toISOString(),
-      ...(delivererName.trim() ? { delivererName: delivererName.trim() } : {}),
-      ...(delivererContact.trim() ? { delivererContact: delivererContact.trim() } : {}),
+      ...(deliveredBy ? { deliveredBy } : {}),
       ...(deliveryReference.trim() ? { deliveryReference: deliveryReference.trim() } : {}),
       lines: sanitizedLines,
     };
 
     if (document) {
       void executeCommand({
-        url: `/po-inspections/${document._id}`,
+        url: `/goods-inspections/${document._id}`,
         method: 'PUT',
         body: {
           ...body,
@@ -280,13 +285,21 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
 
   const handleConfirmInspection = () => {
     if (!document || !ctx) return;
+    const destinations = (document.lines || [])
+      .map((l) => ({
+        inspectionItemId: l._id,
+        locationId: l.details?.receivingLocationId || l.details?.plannedReceiptLocationId || defaultReceiving || '',
+      }))
+      .filter((d) => Boolean(d.locationId));
+
     void executeCommand({
-      url: `/po-inspections/${document._id}/confirm`,
+      url: `/goods-inspections/${document._id}/confirm`,
       method: 'POST',
       body: {
         expectedVersion: document.version,
         expectedPoVersion: ctx.purchaseOrder.version,
         operationKey: crypto.randomUUID(),
+        destinations,
       },
     });
   };
@@ -348,7 +361,6 @@ export const ReceivingTripDetail: React.FC<ReceivingTripDetailProps> = ({
           <ReceiptPutawayWorkspace
             receiptId={document.goodsReceiptId}
             receiptNo={receiptDoc.documentNo}
-            canManage={canPost || canWrite}
             onChanged={() => {
               if (document) onSaved(document._id);
               void receiptQuery.refetch();

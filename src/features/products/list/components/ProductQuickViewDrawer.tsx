@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { Button, Dialog } from '@shared/ui';
@@ -27,7 +27,7 @@ export const ProductQuickViewDrawer: React.FC<ProductQuickViewDrawerProps> = Rea
                 {product.sku}
               </span>
               <span className="text-sm font-bold text-text-main truncate max-w-sm">
-                {product.name}
+                {product.name || product.sku}
               </span>
             </div>
           ) : (
