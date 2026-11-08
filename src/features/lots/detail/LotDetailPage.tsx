@@ -1,150 +1,447 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Breadcrumb, Button, Empty } from '@shared/ui';
-import { getCurrentUser } from '@shared/hooks';
-import { inventoryStore } from '@features/inventory/inventoryStore';
-import { movementStore } from '@features/inventory/movementStore';
-import { ownerStore } from '@shared/lib';
-import type { TileLot } from '@features/lots/types';
 import {
-  LotAllocationTable,
-  LotDetailHeader,
-  LotEditModal,
-  LotInfoOverviewCard,
-  LotMovementTable,
-} from './components';
+  ArrowLeftOutlined,
+  EditOutlined,
+  ReloadOutlined,
+  LockOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import {
+  Alert,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Form,
+  Input,
+  Result,
+  Table,
+  Tabs,
+  Tag,
+  message,
+} from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import { useHasPermission } from '@shared/hooks';
+import {
+  useGetLotByIdQuery,
+  useGetLotMovementsQuery,
+  useUpdateLotMutation,
+  type LotMovementItem,
+} from '@features/lots/api/lotsApi';
 
 export const LotDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const canUpdate = useHasPermission('product_lot:update');
+  const canReadMovements = useHasPermission('stock_movement:read');
 
-  const currentUser = getCurrentUser();
-  const isOwner = currentUser?.role === 'owner';
-
+  const [activeTab, setActiveTab] = useState<'info' | 'movements'>('info');
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [updatedLotOverride, setUpdatedLotOverride] = useState<{
-    id: string;
-    lot: TileLot;
-  } | null>(null);
+  const [editForm] = Form.useForm();
+  const [editErrorMsg, setEditErrorMsg] = useState('');
 
-  // Synchronously derive lot data without cascading useEffect
-  const lot = useMemo(() => {
-    if (updatedLotOverride && updatedLotOverride.id === id) {
-      return updatedLotOverride.lot;
-    }
-    if (!id) return null;
-    const allLots = ownerStore.getLots();
+  const {
+    data: lotRes,
+    isLoading: isLoadingLot,
+    error: lotError,
+    refetch: refetchLot,
+  } = useGetLotByIdQuery(id || '', { skip: !id });
+
+  const lot = lotRes?.data;
+
+  const {
+    data: movementsRes,
+    isLoading: isLoadingMovements,
+    refetch: refetchMovements,
+  } = useGetLotMovementsQuery(
+    { lotId: id || '', limit: 50 },
+    { skip: !id || !canReadMovements }
+  );
+
+  const [updateLot, { isLoading: isUpdating }] = useUpdateLotMutation();
+
+  const movements = movementsRes?.data?.items || [];
+
+  if (isLoadingLot) {
+    return <div className="p-6 text-text-muted">Đang tải thông tin định danh lô hàng...</div>;
+  }
+
+  if (lotError || !lot) {
     return (
-      allLots.find(
-        (l) =>
-          l.id === id ||
-          l.lotNumber.toLowerCase().trim() === id.toLowerCase().trim(),
-      ) || null
-    );
-  }, [id, updatedLotOverride]);
-
-  // Lot balances from inventoryStore
-  const balances = useMemo(() => {
-    if (!lot) return [];
-    return inventoryStore
-      .getBalances()
-      .filter(
-        (b) =>
-          b.lotId === lot.id ||
-          b.lotNumber.toLowerCase().trim() ===
-            lot.lotNumber.toLowerCase().trim(),
-      );
-  }, [lot]);
-
-  // Lot movements from movementStore
-  const movements = useMemo(() => {
-    if (!lot) return [];
-    return movementStore
-      .getMovements()
-      .filter(
-        (m) =>
-          m.lotId === lot.id ||
-          m.lotNumber.toLowerCase().trim() ===
-            lot.lotNumber.toLowerCase().trim(),
-      );
-  }, [lot]);
-
-  // Handle lot update from edit modal
-  const handleLotUpdated = (updatedLot: TileLot) => {
-    setUpdatedLotOverride({ id: updatedLot.id, lot: updatedLot });
-  };
-
-  // Not found state
-  if (!lot) {
-    return (
-      <div className='w-full min-w-0 space-y-6 p-6'>
-        <Breadcrumb
-          items={[
-            { title: 'Trang chủ', href: '/' },
-            { title: 'Lô Hàng', href: '/lots' },
-            { title: 'Không tìm thấy' },
-          ]}
+      <div className="p-6">
+        <Result
+          status="404"
+          title="Không tìm thấy lô hàng"
+          subTitle="Lô hàng này không tồn tại hoặc đã bị gỡ bỏ khỏi hệ thống."
+          extra={<Button onClick={() => navigate('/lots')}>Về danh sách lô</Button>}
         />
-
-        <div className='rounded-xl border border-gray-200 bg-white p-12 text-center shadow-2xs'>
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={
-              <div className='space-y-1.5'>
-                <div className='text-base font-bold text-gray-900'>
-                  Không tìm thấy lô hàng
-                </div>
-                <div className='text-xs text-gray-500'>
-                  Lô hàng với mã hoặc ID "{id}" không tồn tại hoặc đã bị gỡ bỏ
-                  khỏi hệ thống.
-                </div>
-              </div>
-            }
-          >
-            <Button
-              type='primary'
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate('/lots')}
-              className='mt-4 border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
-            >
-              Quay lại danh sách lô
-            </Button>
-          </Empty>
-        </div>
       </div>
     );
   }
 
+  const handleOpenEdit = () => {
+    setEditErrorMsg('');
+    editForm.setFieldsValue({
+      manufacturerLot: lot.manufacturerLot,
+      tone: lot.tone,
+      calibre: lot.calibre,
+      identificationStatus: lot.identificationStatus,
+      manufacturedOn: lot.manufacturedOn ? lot.manufacturedOn.slice(0, 10) : undefined,
+      verificationReference: lot.verificationReference || '',
+      notes: lot.notes || '',
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleSaveEdit = async () => {
+    setEditErrorMsg('');
+    try {
+      const values = await editForm.validateFields();
+
+      await updateLot({
+        id: lot.id,
+        expectedVersion: lot.version,
+        manufacturerLot: values.manufacturerLot?.trim(),
+        tone: values.tone?.trim(),
+        calibre: values.calibre?.trim(),
+        identificationStatus: values.identificationStatus,
+        manufacturedOn: values.manufacturedOn || null,
+        verificationReference: values.verificationReference?.trim() || null,
+        notes: values.notes?.trim() || null,
+      }).unwrap();
+
+      message.success('Đã cập nhật thông tin định danh lô.');
+      setEditModalOpen(false);
+      refetchLot();
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string } };
+      if (apiErr?.data?.message) {
+        setEditErrorMsg(apiErr.data.message);
+      } else if (err instanceof Error) {
+        setEditErrorMsg(err.message);
+      } else {
+        setEditErrorMsg('Đã xảy ra lỗi khi cập nhật lô hàng.');
+      }
+    }
+  };
+
+  const movementColumns: ColumnsType<LotMovementItem> = [
+    {
+      title: 'Thời điểm',
+      dataIndex: 'occurredAt',
+      key: 'time',
+      width: 170,
+      render: (d: string) => (
+        <span className="text-xs text-text-main font-medium">
+          {new Date(d).toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      title: 'Loại biến động',
+      dataIndex: 'movementType',
+      key: 'type',
+      width: 150,
+      render: (t: string) => <Tag color="blue">{t}</Tag>,
+    },
+    {
+      title: 'Kho / Vị trí',
+      key: 'location',
+      width: 200,
+      render: (_, m) => (
+        <div className="text-xs">
+          <div className="font-semibold text-text-main">{m.warehouse?.name}</div>
+          {m.location && (
+            <div className="text-text-muted text-[11px]">Vị trí: {m.location.code}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: 'Thay đổi (Đơn vị gốc)',
+      dataIndex: 'changeQtyBase',
+      key: 'change',
+      width: 160,
+      align: 'right',
+      render: (val: string) => {
+        const isPos = Number(val) > 0;
+        return (
+          <span
+            className={`font-mono text-xs font-bold ${
+              isPos ? 'text-status-success' : 'text-status-error'
+            }`}
+          >
+            {isPos ? `+${val}` : val}
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Số dư sau biến động',
+      dataIndex: 'resultingBalanceQtyBase',
+      key: 'balance',
+      width: 160,
+      align: 'right',
+      render: (val: string) => (
+        <span className="font-mono text-xs font-semibold">{val}</span>
+      ),
+    },
+    {
+      title: 'Chứng từ liên quan',
+      key: 'doc',
+      render: (_, m) => {
+        if (!m.document || m.document.access === 'UNAVAILABLE') {
+          return <span className="text-text-muted text-xs italic">Không thể truy cập</span>;
+        }
+        return (
+          <span className="font-mono text-xs text-brand font-medium">
+            {m.document.documentNo} ({m.document.documentKind})
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
-    <div className='w-full min-w-0 space-y-6 p-6'>
-      {/* 1. Header with Breadcrumbs & Actions */}
-      <LotDetailHeader
-        lot={lot}
-        isOwner={isOwner}
-        onOpenEditModal={() => setEditModalOpen(true)}
-      />
+    <div className="w-full min-w-0 space-y-6 p-6">
+      <div className="flex items-center justify-between">
+        <Button
+          variant="ghost"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/lots')}
+        >
+          Quay lại danh sách lô
+        </Button>
 
-      {/* 2. Overview KPI Cards & Technical Specs */}
-      <LotInfoOverviewCard lot={lot} />
+        <div className="flex items-center gap-2">
+          {canReadMovements && <Button
+            icon={<SearchOutlined />}
+            onClick={() => navigate(`/lots/${lot.id}/trace`)}
+          >
+            Truy xuất nguồn gốc
+          </Button>}
 
-      {/* 3. Allocation Table (Vị trí lưu kho & Phân bổ) */}
-      <LotAllocationTable lot={lot} balances={balances} />
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              refetchLot();
+              if (canReadMovements) refetchMovements();
+            }}
+          >
+            Làm mới
+          </Button>
 
-      {/* 4. Movement Table (Biến động xuất nhập của lô) */}
-      <LotMovementTable lot={lot} movements={movements} />
+          {canUpdate && (
+            <Button
+              type="primary"
+              icon={<EditOutlined />}
+              onClick={handleOpenEdit}
+            >
+              Chỉnh sửa thông tin lô
+            </Button>
+          )}
+        </div>
+      </div>
 
-      {/* 5. Owner UC-17 Edit Modal */}
-      {isOwner && (
-        <LotEditModal
-          open={editModalOpen}
-          onClose={() => setEditModalOpen(false)}
-          lot={lot}
-          onSuccess={handleLotUpdated}
+      {/* Header Info */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
+                Lô NSX: {lot.manufacturerLot}
+              </span>
+              <Tag color="blue">Phiên bản v{lot.version}</Tag>
+              <Tag color={lot.identificationStatus === 'VERIFIED' ? 'green' : 'orange'}>
+                {lot.identificationStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN'}
+              </Tag>
+              {lot.identityLocked && (
+                <Tag color="red" icon={<LockOutlined />}>
+                  Định danh đã khóa
+                </Tag>
+              )}
+            </div>
+            <h1 className="text-xl font-bold text-text-main mt-1.5">
+              {lot.product?.name || lot.product?.sku || (lot as any).productId || 'Lô hàng'}
+              {lot.product?.sku && lot.product?.name ? ` (${lot.product.sku})` : ''}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-4 text-xs">
+            <div>
+              <span className="text-text-muted">Tone màu:</span>
+              <div className="font-mono font-bold text-sm text-text-main mt-0.5">
+                {lot.tone || '—'}
+              </div>
+            </div>
+            <div className="h-8 w-px bg-border-divider" />
+            <div>
+              <span className="text-text-muted">Cỡ (Calibre):</span>
+              <div className="font-mono font-bold text-sm text-text-main mt-0.5">
+                {lot.calibre || '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Verification facts & References */}
+        <div className="pt-4 border-t border-border-divider grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <span className="text-text-muted">Ngày sản xuất:</span>
+            <div className="font-medium text-text-main mt-0.5">
+              {lot.manufacturedOn ? new Date(lot.manufacturedOn).toLocaleDateString('vi-VN') : '—'}
+            </div>
+          </div>
+          <div>
+            <span className="text-text-muted">Người / Thời điểm xác minh:</span>
+            <div className="font-medium text-text-main mt-0.5">
+              {lot.verifiedBy?.fullName ? `${lot.verifiedBy.fullName} (${lot.verifiedAt ? new Date(lot.verifiedAt).toLocaleDateString('vi-VN') : ''})` : 'Chưa ghi nhận'}
+            </div>
+          </div>
+          <div>
+            <span className="text-text-muted">Căn cứ văn bản xác minh:</span>
+            <div className="font-medium text-text-main mt-0.5">
+              {lot.verificationReference || 'Chưa ghi nhận'}
+            </div>
+          </div>
+        </div>
+
+        {lot.notes && (
+          <div className="pt-3 border-t border-border-divider/50 text-xs text-text-secondary">
+            <span className="font-medium text-text-main">Ghi chú: </span>
+            {lot.notes}
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <Card className="p-4 space-y-4">
+        <Tabs
+          activeKey={canReadMovements ? activeTab : 'info'}
+          onChange={(k) => setActiveTab(k as 'info' | 'movements')}
+          items={[
+            {
+              key: 'info',
+              label: 'Số dư tồn kho theo quyền hạn',
+            },
+            ...(canReadMovements ? [{
+              key: 'movements',
+              label: `Lịch sử biến động kho (${movements.length})`,
+            }] : []),
+          ]}
         />
-      )}
+
+        {activeTab === 'info' || !canReadMovements ? (
+          <div className="space-y-4">
+            {lot.stock && lot.stock.length > 0 ? (
+              <Table
+                dataSource={lot.stock}
+                rowKey={(r) => `${r.warehouse.id}-${r.location?.id || ''}-${r.quality}`}
+                pagination={false}
+                columns={[
+                  {
+                    title: 'Kho lưu trữ',
+                    key: 'warehouse',
+                    render: (_, s) => <strong>{s.warehouse.name} ({s.warehouse.code})</strong>,
+                  },
+                  {
+                    title: 'Vị trí kệ',
+                    key: 'location',
+                    render: (_, s) => s.location?.name || s.location?.code || '—',
+                  },
+                  {
+                    title: 'Phân loại chất lượng',
+                    dataIndex: 'quality',
+                    key: 'quality',
+                  },
+                  {
+                    title: 'Số lượng tồn (Đơn vị gốc)',
+                    dataIndex: 'quantityBase',
+                    key: 'qty',
+                    align: 'right',
+                    render: (q: string) => <span className="font-mono font-bold text-brand">{q}</span>,
+                  },
+                ]}
+              />
+            ) : (
+              <EmptyState description="Không có số dư tồn kho nào trong các kho được phân công" />
+            )}
+          </div>
+        ) : (
+          <Table
+            columns={movementColumns}
+            dataSource={movements}
+            rowKey="id"
+            loading={isLoadingMovements}
+            pagination={{ pageSize: 10 }}
+            locale={{ emptyText: <EmptyState description="Chưa có dữ liệu biến động kho nào cho lô này" /> }}
+          />
+        )}
+      </Card>
+
+      {/* Edit Modal (Owner only) */}
+      <Dialog
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        title={`Chỉnh sửa định danh lô: ${lot.manufacturerLot} (v${lot.version})`}
+        className="max-w-md"
+      >
+        <Form form={editForm} layout="vertical" className="space-y-4 p-4">
+          {editErrorMsg && <Alert type="error" message={editErrorMsg} showIcon />}
+
+          {lot.identityLocked && (
+            <Alert
+              type="warning"
+              message="Định danh lô đã bị khóa (đã phát sinh giao dịch/tồn kho). Không thể thay đổi Số lô NSX, Tone màu và Cỡ kích thước."
+              showIcon
+            />
+          )}
+
+          <Form.Item
+            name="manufacturerLot"
+            label="Số lô NSX (*)"
+            rules={[{ required: true, message: 'Nhập số lô NSX.' }]}
+          >
+            <Input disabled={lot.identityLocked} className="font-mono uppercase" />
+          </Form.Item>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item name="tone" label="Tone màu">
+              <Input disabled={lot.identityLocked} className="font-mono" />
+            </Form.Item>
+            <Form.Item name="calibre" label="Cỡ kích thước (Calibre)">
+              <Input disabled={lot.identityLocked} className="font-mono" />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="manufacturedOn" label="Ngày sản xuất">
+            <Input type="date" />
+          </Form.Item>
+
+          <Form.Item
+            name="verificationReference"
+            label="Căn cứ xác minh văn bản"
+          >
+            <Input.TextArea rows={2} placeholder="Số tem nhãn, biên bản kiểm hàng thực tế..." />
+          </Form.Item>
+
+          <Form.Item name="notes" label="Ghi chú">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setEditModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button loading={isUpdating} onClick={handleSaveEdit}>
+              Lưu thay đổi
+            </Button>
+          </div>
+        </Form>
+      </Dialog>
     </div>
   );
 };
 
-
+export default LotDetailPage;
