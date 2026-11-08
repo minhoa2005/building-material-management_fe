@@ -4,6 +4,7 @@ import { store } from '@app/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePurchaseOrderModal } from './CreatePurchaseOrderModal';
 import { mockApprovedReplenishmentDetail } from '@test/msw/handlers';
+import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
 
 function renderModal(props: React.ComponentProps<typeof CreatePurchaseOrderModal>) {
   return render(
@@ -51,7 +52,7 @@ describe('CreatePurchaseOrderModal', () => {
       open: true,
       onClose: vi.fn(),
       replenishmentId: mockApprovedReplenishmentDetail.id,
-      initialReplenishment: mockApprovedReplenishmentDetail as any,
+      initialReplenishment: mockApprovedReplenishmentDetail as unknown as ReplenishmentDetail,
     });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -73,7 +74,7 @@ describe('CreatePurchaseOrderModal', () => {
       open: true,
       onClose: vi.fn(),
       replenishmentId: mockApprovedReplenishmentDetail.id,
-      initialReplenishment: mockApprovedReplenishmentDetail as any,
+      initialReplenishment: mockApprovedReplenishmentDetail as unknown as ReplenishmentDetail,
     });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -92,7 +93,7 @@ describe('CreatePurchaseOrderModal', () => {
       onClose,
       onSuccess,
       replenishmentId: mockApprovedReplenishmentDetail.id,
-      initialReplenishment: mockApprovedReplenishmentDetail as any,
+      initialReplenishment: mockApprovedReplenishmentDetail as unknown as ReplenishmentDetail,
     });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();

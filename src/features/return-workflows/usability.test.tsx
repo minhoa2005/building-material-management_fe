@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider } from '@shared/ui';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RecordPicker } from './RecordPicker';

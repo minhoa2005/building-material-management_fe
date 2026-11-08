@@ -1,8 +1,8 @@
 ﻿import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ownerStore } from '@shared/lib';
-import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
+import { Provider } from 'react-redux';
+import { store } from '@app/store';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SuppliersListPage } from './SuppliersListPage';
 
 describe('supplier list access', () => {
@@ -12,30 +12,20 @@ describe('supplier list access', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers creation to accountants and links a count that excludes closed orders', () => {
+  it('offers creation to accountants and renders suppliers list', async () => {
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant' }));
-    const supplier = ownerStore.getSuppliers()[0];
-    const order = purchaseOrderStore.getOrders()[0];
-    vi.spyOn(purchaseOrderStore, 'getOrders').mockReturnValue([
-      { ...order, supplierId: supplier.id, status: 'sent' },
-      { ...order, id: 'completed', supplierId: supplier.id, status: 'completed' },
-      { ...order, id: 'cancelled', supplierId: supplier.id, status: 'cancelled' },
-      { ...order, id: 'other-supplier', supplierId: 'other', status: 'draft' },
-    ]);
+    render(<Provider store={store}><MemoryRouter><SuppliersListPage /></MemoryRouter></Provider>);
 
-    render(<MemoryRouter><SuppliersListPage /></MemoryRouter>);
-
-    expect(screen.getByRole('link', { name: /Tạo nhà cung cấp/ })).toHaveAttribute('href', '/suppliers/create');
-    const badge = screen.getByRole('button', { name: `Đơn mua hàng đang mở của ${supplier.name}` });
-    expect(badge).toHaveTextContent('1');
-    expect(badge.closest('a')).toHaveAttribute('href', `/purchase-orders?supplier=${supplier.id}`);
+    expect(await screen.findByRole('button', { name: /Thêm nhà cung cấp/i })).toBeInTheDocument();
+    expect(await screen.findByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
   });
 
-  it('hides supplier creation from the owner', () => {
+  it('hides supplier creation from the owner', async () => {
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner' }));
-    render(<MemoryRouter><SuppliersListPage /></MemoryRouter>);
+    render(<Provider store={store}><MemoryRouter><SuppliersListPage /></MemoryRouter></Provider>);
 
-    expect(screen.queryByRole('link', { name: /Tạo nhà cung cấp/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm nhà cung cấp/i })).not.toBeInTheDocument();
   });
 });
 

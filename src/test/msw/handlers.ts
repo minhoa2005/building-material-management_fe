@@ -340,4 +340,169 @@ export const handlers: HttpHandler[] = [
       },
     });
   }),
+  http.get('*/products/:id', ({ params }) => {
+    const { id } = params;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: String(id),
+        sku: 'TILE-PRIM-80',
+        name: 'Gạch Prime Khắc Kim 80x80',
+        version: 1,
+        isActive: true,
+        baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+        wholeBaseUnits: false,
+        nominalSize: '800x800',
+        lengthMm: 800,
+        widthMm: 800,
+        thicknessMm: 10,
+        category: 'Gạch lát nền',
+        brand: 'Prime',
+        material: 'Porcelain',
+        surface: 'Bóng kiếng',
+        origin: 'Việt Nam',
+        description: 'Gạch lát nền cao cấp Prime',
+        createdAt: '2026-10-20T00:00:00.000Z',
+        currentConversions: [
+          {
+            id: 'conv-1',
+            version: 1,
+            uom: { id: 'uom-1', code: 'BOX', name: 'Thùng' },
+            factor: '1.44',
+            isCurrent: true,
+          },
+        ],
+      },
+    });
+  }),
+  http.get('*/products', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'prod-01',
+            sku: 'TILE-PRIM-80',
+            name: 'Gạch Prime Khắc Kim 80x80',
+            version: 1,
+            isActive: true,
+            baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+            wholeBaseUnits: false,
+            nominalSize: '800x800',
+            lengthMm: 800,
+            widthMm: 800,
+            thicknessMm: 10,
+            category: 'Gạch lát nền',
+            brand: 'Prime',
+            material: 'Porcelain',
+            surface: 'Bóng kiếng',
+            origin: 'Việt Nam',
+            description: 'Gạch lát nền cao cấp Prime',
+            createdAt: '2026-10-20T00:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/suppliers/:id', ({ params }) => {
+    const { id } = params;
+    if (id === 'sup-not-exist') {
+      return HttpResponse.json({ success: false, message: 'Supplier not found' }, { status: 404 });
+    }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: String(id),
+        code: 'SUP-01',
+        name: 'Công ty Cổ phần Prime Group',
+        phone: '0243123456',
+        email: 'contact@prime.vn',
+        taxCode: '0101234567',
+        contactPerson: 'Nguyễn Văn Prime',
+        cooperationStatus: 'ACTIVE',
+        isActive: true,
+        version: 1,
+        address: 'Hà Nội',
+        notes: 'Nhà cung cấp uy tín',
+        createdAt: '2026-10-20T00:00:00.000Z',
+      },
+    });
+  }),
+  http.get('*/suppliers', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'sup-01',
+            code: 'SUP-01',
+            name: 'Công ty Cổ phần Prime Group',
+            phone: '0243123456',
+            email: 'contact@prime.vn',
+            taxCode: '0101234567',
+            contactPerson: 'Nguyễn Văn Prime',
+            cooperationStatus: 'ACTIVE',
+            isActive: true,
+            version: 1,
+            createdAt: '2026-10-20T00:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.post('*/suppliers', async ({ request }) => {
+    const body = (await request.json()) as Record<string, string | undefined>;
+    if (body.code === 'SUP-EXIST' || body.code === 'NCC-0001') {
+      return HttpResponse.json(
+        { success: false, message: 'Mã nhà cung cấp đã tồn tại' },
+        { status: 400 },
+      );
+    }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'sup-new',
+        code: body.code || 'SUP-NEW',
+        name: body.name || 'New Supplier',
+        version: 1,
+        isActive: true,
+        cooperationStatus: 'ACTIVE',
+        createdAt: new Date().toISOString(),
+      },
+    });
+  }),
+  http.put('*/suppliers/:id', async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: String(params.id),
+        ...body,
+        version: (Number(body.expectedVersion) || 1) + 1,
+      },
+    });
+  }),
+  http.patch('*/suppliers/:id/status', async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: String(params.id),
+        cooperationStatus: body.cooperationStatus || 'SUSPENDED',
+        version: (Number(body.expectedVersion) || 1) + 1,
+      },
+    });
+  }),
+  http.get('*/suppliers/:id/history', () => {
+    return HttpResponse.json({ success: true, data: [] });
+  }),
+  http.get('*/suppliers/:id/documents', () => {
+    return HttpResponse.json({ success: true, data: [] });
+  }),
 ];

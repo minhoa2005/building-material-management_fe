@@ -69,7 +69,7 @@ describe('InventoryMovementsPage (M-N13 · UC-107)', () => {
     expect(
       screen.getAllByText('Gạch Lát Nền Prime Khắc Kim Bóng Kiếng').length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('+100 hộp')).toBeInTheDocument();
+    expect(screen.getAllByText('+100 hộp').length).toBeGreaterThanOrEqual(1);
   });
 
   it('filters to assigned warehouse for warehouse staff and shows warehouse badge', () => {

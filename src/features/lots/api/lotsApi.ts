@@ -28,13 +28,6 @@ export interface LotListItem {
 }
 
 export type LotOption = LotListItem;
-  calibre: string;
-  identificationStatus: 'VERIFIED' | 'UNKNOWN';
-  hasScopedStock?: boolean;
-  manufacturedOn?: string | null;
-  version: number;
-  createdAt: string;
-}
 
 export interface LotStockDetail {
   warehouse: {

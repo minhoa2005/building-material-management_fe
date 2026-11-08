@@ -21,7 +21,7 @@ import {
 } from '@features/products/api/productsApi';
 
 const validateDimension = (label: string, pairFieldName?: string, pairLabel?: string) => {
-  return ({ getFieldValue }: { getFieldValue: (name: string) => any }) => ({
+  return ({ getFieldValue }: { getFieldValue: (name: string) => unknown }) => ({
     validator(_: unknown, value: unknown) {
       const hasValue = value !== undefined && value !== null && String(value).trim() !== '';
 
