@@ -30,5 +30,6 @@ scripts/
 .vercel
 .env*
 deploy-erd/
+.vitest/
 
 !.env.example
