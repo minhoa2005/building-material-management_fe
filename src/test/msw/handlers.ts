@@ -293,6 +293,173 @@ export const handlers: HttpHandler[] = [
       },
     });
   }),
+  http.get('*/products', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: '671e00000000000000000041',
+            sku: 'TILE-PRIM-80',
+            name: 'Gạch Prime Khắc Kim 80x80',
+            category: 'FLOOR',
+            brand: 'PRIME',
+            material: 'PORCELAIN',
+            surface: 'GLOSSY',
+            lengthMm: 800,
+            widthMm: 800,
+            thicknessMm: 9,
+            isActive: true,
+            version: 1,
+            baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/products/:id', ({ params }) => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: String(params.id),
+        sku: 'TILE-PRIM-80',
+        name: 'Gạch Prime Khắc Kim 80x80',
+        category: 'FLOOR',
+        brand: 'PRIME',
+        material: 'PORCELAIN',
+        surface: 'GLOSSY',
+        lengthMm: 800,
+        widthMm: 800,
+        thicknessMm: 9,
+        origin: 'VIETNAM',
+        description: 'Gạch lát sàn cao cấp',
+        isActive: true,
+        version: 1,
+        baseUom: { id: 'uom-2', code: 'M2', name: 'Mét vuông' },
+        currentConversion: {
+          id: 'conv-1',
+          version: 1,
+          uom: { id: 'uom-1', code: 'BOX', name: 'Thùng' },
+          factor: '1.44',
+          effectiveFrom: '2026-01-01T00:00:00.000Z',
+        },
+        policies: [],
+      },
+    });
+  }),
+  http.get('*/products/:id/conversions', () => {
+    return HttpResponse.json({
+      success: true,
+      data: [
+        {
+          id: 'conv-1',
+          version: 1,
+          uom: { id: 'uom-1', code: 'BOX', name: 'Thùng' },
+          factor: '1.44',
+          effectiveFrom: '2026-01-01T00:00:00.000Z',
+          effectiveTo: null,
+          isCurrent: true,
+          verificationRef: 'REF-VERIFY-01',
+        },
+      ],
+    });
+  }),
+  http.get('*/products/:id/warehouse-policies', () => {
+    return HttpResponse.json({
+      success: true,
+      data: [
+        {
+          id: 'pol-1',
+          warehouseId: '671e00000000000000000011',
+          warehouse: { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội' },
+          minimumStockBase: '50',
+          targetStockBase: '100',
+          version: 1,
+          updatedAt: '2026-10-27T10:00:00.000Z',
+        },
+      ],
+    });
+  }),
+  http.get('*/lots', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'lot-01',
+            lotNumber: 'LOT-202610-001',
+            supplierLotNumber: 'SUP-LOT-99',
+            productId: '671e00000000000000000041',
+            product: { id: '671e00000000000000000041', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80x80' },
+            colorTone: 'TONE-01',
+            calibre: 'CAL-A',
+            verificationStatus: 'VERIFIED',
+            version: 1,
+            createdAt: '2026-10-27T10:00:00.000Z',
+            hasStockInAssignedWarehouse: true,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/lots/:id/movements', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'mov-01',
+            occurredAt: '2026-10-27T10:00:00.000Z',
+            documentType: 'RECEIPT',
+            documentNo: 'PN-202610-001',
+            quantity: 50,
+            warehouseName: 'Kho Tổng',
+            notes: 'Nhập kho đợt 1',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 50,
+      },
+    });
+  }),
+  http.get('*/lots/:id', ({ params }) => {
+    if (params.id === 'non-existent-lot-999') {
+      return new HttpResponse(
+        JSON.stringify({ success: false, message: 'Không tìm thấy lô hàng' }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: params.id || 'lot-01',
+        lotNumber: 'LOT-202610-001',
+        manufacturerLot: 'L2611-A01',
+        tone: 'TONE-01',
+        calibre: 'CAL-A',
+        identificationStatus: 'VERIFIED',
+        version: 1,
+        identityLocked: false,
+        product: {
+          id: '671e00000000000000000041',
+          sku: 'TILE-PRIM-80',
+          name: 'Gạch Prime 80x80',
+        },
+        manufacturedOn: '2026-10-01T00:00:00.000Z',
+        verifiedBy: { fullName: 'Nguyễn Kiểm Định' },
+        verifiedAt: '2026-10-02T00:00:00.000Z',
+        verificationReference: 'BB-KCS-01',
+        notes: 'Lô đạt chuẩn mẻ nung',
+      },
+    });
+  }),
   http.get('*/suppliers/names', () => {
     return HttpResponse.json({
       success: true,
@@ -301,6 +468,169 @@ export const handlers: HttpHandler[] = [
         { id: 'sup-02', name: 'Công ty Viglacera' },
         { id: 'sup-03', name: 'Công ty Taicera Enterprise Việt Nam' },
       ],
+    });
+  }),
+  http.get('*/suppliers', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'sup-01',
+            code: 'SUP-PRIME',
+            name: 'Công ty Cổ phần Prime Group',
+            cooperationStatus: 'ACTIVE',
+            isActive: true,
+            version: 1,
+            phone: '02431234567',
+            email: 'contact@prime.vn',
+            address: 'Vĩnh Phúc, Việt Nam',
+            taxCode: '2500123456',
+            contactPerson: 'Trần Đại Diện',
+            notes: 'Đối tác chiến lược',
+            statusReason: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/suppliers/:id/documents', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'doc-01',
+            documentNo: 'PO-202610-001',
+            documentKind: 'PO',
+            date: '2026-10-20T00:00:00.000Z',
+            status: 'SUBMITTED',
+            warehouse: { id: 'wh-01', code: 'WH-HN', name: 'Kho Hà Nội' },
+            lineCount: 3,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/suppliers/:id/history', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'hist-01',
+            action: 'CREATE_SUPPLIER',
+            actor: { id: 'usr-01', fullName: 'Kế toán viên' },
+            occurredAt: '2026-01-01T10:00:00.000Z',
+            details: { code: 'SUP-PRIME' },
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      },
+    });
+  }),
+  http.get('*/suppliers/:id', ({ params }) => {
+    if (params.id === 'sup-not-exist') {
+      return new HttpResponse(
+        JSON.stringify({ success: false, message: 'Không tìm thấy nhà cung cấp' }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: params.id || 'sup-01',
+        code: 'SUP-PRIME',
+        name: 'Công ty Cổ phần Prime Group',
+        cooperationStatus: 'ACTIVE',
+        isActive: true,
+        version: 1,
+        phone: '02431234567',
+        email: 'contact@prime.vn',
+        address: 'Vĩnh Phúc, Việt Nam',
+        taxCode: '2500123456',
+        contactPerson: 'Trần Đại Diện',
+        notes: 'Đối tác chiến lược',
+        statusReason: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+  }),
+  http.post('*/suppliers', async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    if (body?.code === 'SUP-DUPLICATE') {
+      return new HttpResponse(
+        JSON.stringify({
+          success: false,
+          code: 'ERR-CORE-409-002',
+          message: 'Mã nhà cung cấp đã tồn tại',
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'sup-new',
+        code: (body.code as string) || 'SUP-NEW',
+        name: (body.name as string) || 'Nhà Cung Cấp Mới',
+        cooperationStatus: 'ACTIVE',
+        isActive: true,
+        version: 1,
+        phone: body.phone as string | undefined,
+        email: body.email as string | undefined,
+        address: body.address as string | undefined,
+        taxCode: body.taxCode as string | undefined,
+        contactPerson: body.contactPerson as string | undefined,
+        notes: body.notes as string | undefined,
+        createdAt: '2026-11-03T10:00:00.000Z',
+      },
+    });
+  }),
+  http.put('*/suppliers/:id', async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: params.id,
+        code: 'SUP-PRIME',
+        name: (body.name as string) || 'Công ty Cổ phần Prime Group',
+        cooperationStatus: 'ACTIVE',
+        isActive: true,
+        version: 2,
+        phone: body.phone as string | undefined,
+        email: body.email as string | undefined,
+        address: body.address as string | undefined,
+        taxCode: body.taxCode as string | undefined,
+        contactPerson: body.contactPerson as string | undefined,
+        notes: body.notes as string | undefined,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+  }),
+  http.patch('*/suppliers/:id/status', async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: params.id,
+        code: 'SUP-PRIME',
+        name: 'Công ty Cổ phần Prime Group',
+        cooperationStatus: body.cooperationStatus || 'SUSPENDED',
+        isActive: body.cooperationStatus === 'ACTIVE',
+        version: 2,
+        statusReason: body.reason,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
     });
   }),
   http.get('*/purchase-orders', () => {

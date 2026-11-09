@@ -1,9 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getCurrentUser, useCurrentRole } from './useCurrentRole';
+import { getCurrentUser, hasPermission, useCurrentRole } from './useCurrentRole';
 
 describe('useCurrentRole', () => {
   beforeEach(() => localStorage.clear());
+
+  it('checks individual grants without a special Admin bypass', () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['access_control:read'] }));
+    expect(hasPermission('access_control:read')).toBe(true);
+    expect(hasPermission('product_lot:read')).toBe(false);
+  });
 
   it.each(['null', '{}', 'broken', '{"role":"unknown"}'])('grants no role for invalid session %s', (value) => {
     localStorage.setItem('tile_erp_user', value);

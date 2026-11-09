@@ -34,21 +34,50 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
   const [truckPlate, setTruckPlate] = useState('29C-882.14');
   const [deliveryPhases, setDeliveryPhases] = useState('Đợt 1 / 2');
   const [notes, setNotes] = useState('Giao tận chân công trình. Kiểm tra lô hàng trước khi bốc dỡ.');
+  const [errors, setErrors] = useState<{
+    customerName?: string;
+    phone?: string;
+    productName?: string;
+    itemsCount?: string;
+    totalAmount?: string;
+  }>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const newErrors: {
+      customerName?: string;
+      phone?: string;
+      productName?: string;
+      itemsCount?: string;
+      totalAmount?: string;
+    } = {};
+
     if (!customerName.trim()) {
-      message.error('Vui lòng nhập họ tên khách hàng!');
-      return;
+      newErrors.customerName = 'Vui lòng nhập họ tên khách hàng';
     }
+    const phoneRegex = /^[0-9]{10,11}$/;
     if (!phone.trim()) {
-      message.error('Vui lòng nhập số điện thoại khách hàng!');
-      return;
+      newErrors.phone = 'Vui lòng nhập số điện thoại khách hàng';
+    } else if (!phoneRegex.test(phone.trim().replace(/\s/g, ''))) {
+      newErrors.phone = 'Số điện thoại phải từ 10 đến 11 chữ số';
+    }
+    if (!productName.trim()) {
+      newErrors.productName = 'Vui lòng nhập tên mặt hàng gạch';
+    }
+    if (!itemsCount || itemsCount <= 0) {
+      newErrors.itemsCount = 'Khối lượng phải lớn hơn 0';
     }
     if (!totalAmount || totalAmount <= 0) {
-      message.error('Vui lòng nhập tổng giá trị đơn hàng!');
+      newErrors.totalAmount = 'Tổng giá trị đơn hàng phải lớn hơn 0';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      message.error('Vui lòng kiểm tra và sửa các thông tin chưa hợp lệ bên dưới.');
       return;
     }
+
+    setErrors({});
 
     try {
       await onSubmit({
@@ -117,10 +146,18 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               <Input
                 placeholder="VD: Cty Xây Dựng Nam Thành"
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                status={errors.customerName ? 'error' : undefined}
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: undefined }));
+                }}
                 className="h-9!"
-                required
               />
+              {errors.customerName && (
+                <span className="text-status-danger text-xs mt-1 block">
+                  {errors.customerName}
+                </span>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1">
@@ -129,10 +166,18 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               <Input
                 placeholder="VD: 0912 888 999"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                status={errors.phone ? 'error' : undefined}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                }}
                 className="h-9!"
-                required
               />
+              {errors.phone && (
+                <span className="text-status-danger text-xs mt-1 block">
+                  {errors.phone}
+                </span>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1">
@@ -162,10 +207,18 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               <Input
                 placeholder="Tên sản phẩm"
                 value={productName}
-                onChange={(e) => setProductName(e.target.value)}
+                status={errors.productName ? 'error' : undefined}
+                onChange={(e) => {
+                  setProductName(e.target.value);
+                  if (errors.productName) setErrors((prev) => ({ ...prev, productName: undefined }));
+                }}
                 className="h-9!"
-                required
               />
+              {errors.productName && (
+                <span className="text-status-danger text-xs mt-1 block">
+                  {errors.productName}
+                </span>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1">
@@ -174,11 +227,19 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               <Input
                 type="number"
                 placeholder="Khối lượng m²"
-                value={itemsCount}
-                onChange={(e) => setItemsCount(Number(e.target.value))}
+                value={itemsCount || ''}
+                status={errors.itemsCount ? 'error' : undefined}
+                onChange={(e) => {
+                  setItemsCount(Number(e.target.value));
+                  if (errors.itemsCount) setErrors((prev) => ({ ...prev, itemsCount: undefined }));
+                }}
                 className="h-9!"
-                required
               />
+              {errors.itemsCount && (
+                <span className="text-status-danger text-xs mt-1 block">
+                  {errors.itemsCount}
+                </span>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1">
@@ -219,11 +280,19 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               <Input
                 type="number"
                 placeholder="VD: 35000000"
-                value={totalAmount}
-                onChange={(e) => setTotalAmount(Number(e.target.value))}
+                value={totalAmount || ''}
+                status={errors.totalAmount ? 'error' : undefined}
+                onChange={(e) => {
+                  setTotalAmount(Number(e.target.value));
+                  if (errors.totalAmount) setErrors((prev) => ({ ...prev, totalAmount: undefined }));
+                }}
                 className="h-9! font-mono"
-                required
               />
+              {errors.totalAmount && (
+                <span className="text-status-danger text-xs mt-1 block">
+                  {errors.totalAmount}
+                </span>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1">

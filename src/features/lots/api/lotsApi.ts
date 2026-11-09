@@ -100,22 +100,31 @@ export interface ListLotsResponse {
 export interface CreateLotInput {
   productId: string;
   manufacturerLot: string;
-  tone: string;
-  calibre: string;
+  tone?: string;
+  calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN';
-  manufacturedOn?: string;
+  manufacturedOn?: string | null;
+  piecesPerCarton?: number;
+  cartonLengthMm?: string;
+  cartonWidthMm?: string;
+  cartonHeightMm?: string;
   verificationReference?: string;
   notes?: string;
 }
 
 export interface UpdateLotInput {
   id: string;
-  expectedVersion: number;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
   manufacturerLot?: string;
   tone?: string;
   calibre?: string;
   identificationStatus?: 'VERIFIED' | 'UNKNOWN';
   manufacturedOn?: string | null;
+  piecesPerCarton?: number;
+  cartonLengthMm?: string;
+  cartonWidthMm?: string;
+  cartonHeightMm?: string;
   verificationReference?: string | null;
   notes?: string | null;
 }
@@ -123,10 +132,19 @@ export interface UpdateLotInput {
 export const lotsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getLots: builder.query<ApiResponse<ListLotsResponse>, ListLotsParams | void>({
-      query: (params) => ({
-        url: '/lots',
-        params: params || {},
-      }),
+      query: (params) => {
+        const queryParams: Record<string, any> = {};
+        if (params?.page) queryParams.page = params.page;
+        if (params?.limit) queryParams.limit = params.limit;
+        if (params?.productId) queryParams.productId = params.productId;
+        if (params?.manufacturerLot?.trim()) queryParams.manufacturerLot = params.manufacturerLot.trim();
+        if (params?.identificationStatus) queryParams.identificationStatus = params.identificationStatus;
+        if (params?.warehouseId) queryParams.warehouseId = params.warehouseId;
+        return {
+          url: '/lots',
+          params: queryParams,
+        };
+      },
       providesTags: (result) =>
         result?.data?.items
           ? [
@@ -142,20 +160,44 @@ export const lotsApi = baseApi.injectEndpoints({
     }),
 
     createLot: builder.mutation<ApiResponse<LotListItem>, CreateLotInput>({
-      query: (body) => ({
-        url: '/lots',
-        method: 'POST',
-        body,
-      }),
+      query: (raw: any) => {
+        const body: Record<string, any> = {
+          productId: raw.productId,
+          manufacturerLot: raw.manufacturerLot,
+          identificationStatus: raw.identificationStatus || 'UNKNOWN',
+          piecesPerCarton: Number(raw.piecesPerCarton) || 1,
+          cartonLengthMm: String(raw.cartonLengthMm || '100'),
+          cartonWidthMm: String(raw.cartonWidthMm || '100'),
+          cartonHeightMm: String(raw.cartonHeightMm || '100'),
+        };
+        if (raw.manufacturedOn) body.manufacturedOn = raw.manufacturedOn;
+        return {
+          url: '/lots',
+          method: 'POST',
+          body,
+        };
+      },
       invalidatesTags: [{ type: 'Lots', id: 'LIST' }],
     }),
 
     updateLot: builder.mutation<ApiResponse<LotDetailItem>, UpdateLotInput>({
-      query: ({ id, ...body }) => ({
-        url: `/lots/${id}`,
-        method: 'PUT',
-        body,
-      }),
+      query: ({ id, ...raw }: any) => {
+        const body: Record<string, any> = {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+        };
+        if (raw.manufacturerLot) body.manufacturerLot = raw.manufacturerLot;
+        if (raw.identificationStatus) body.identificationStatus = raw.identificationStatus;
+        if (raw.manufacturedOn !== undefined) body.manufacturedOn = raw.manufacturedOn;
+        if (raw.piecesPerCarton) body.piecesPerCarton = Number(raw.piecesPerCarton);
+        if (raw.cartonLengthMm) body.cartonLengthMm = String(raw.cartonLengthMm);
+        if (raw.cartonWidthMm) body.cartonWidthMm = String(raw.cartonWidthMm);
+        if (raw.cartonHeightMm) body.cartonHeightMm = String(raw.cartonHeightMm);
+        return {
+          url: `/lots/${id}`,
+          method: 'PUT',
+          body,
+        };
+      },
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Lots', id },
         { type: 'Lots', id: 'LIST' },

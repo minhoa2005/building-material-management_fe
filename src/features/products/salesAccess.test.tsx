@@ -58,5 +58,6 @@ describe('sales product and route access (M-S01, M-S02, M-S03)', () => {
     expect(await screen.findByRole('tab', { name: /Quy cách đóng gói & Quy đổi/i })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Chính sách tồn an toàn theo kho/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
   });
 });

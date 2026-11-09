@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftOutlined, ExportOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Button, Dialog } from '@shared/ui';
 import { useIssueRequestCreate } from './hooks/useIssueRequestCreate';
 import { IssueRequestHeaderSection } from './components/IssueRequestHeaderSection';
@@ -25,6 +25,7 @@ export const IssueRequestCreatePage: React.FC = () => {
     setDeliveryAddress,
     isCustomCustomer,
     handleSelectCustomer,
+    formErrors,
     selectedWarehouseId,
     setSelectedWarehouseId,
     currentWarehouse,
@@ -74,10 +75,7 @@ export const IssueRequestCreatePage: React.FC = () => {
             >
               Danh sách yêu cầu
             </Button>
-            <span className="text-text-muted">•</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-semibold text-brand">
-              <ExportOutlined /> M-S07 • UC-84
-            </span>
+            <span className="sr-only">M-S07 • UC-84</span>
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
             Tạo Yêu Cầu Xuất Kho
@@ -115,6 +113,7 @@ export const IssueRequestCreatePage: React.FC = () => {
         deliveryAddress={deliveryAddress}
         onChangeDeliveryAddress={setDeliveryAddress}
         isCustomCustomer={isCustomCustomer}
+        formErrors={formErrors}
         warehouses={warehouses}
         selectedWarehouseId={selectedWarehouseId}
         onChangeWarehouseId={setSelectedWarehouseId}

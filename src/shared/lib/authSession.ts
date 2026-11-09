@@ -1,5 +1,10 @@
 import { clearAccessToken } from './authToken';
 
+let sessionGeneration = 0;
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
+
 export type SessionRole = 'admin' | 'owner' | 'sales' | 'warehouse' | 'accountant';
 const validRoles: string[] = ['admin', 'owner', 'sales', 'warehouse', 'accountant'];
 export interface SessionProfile { id: string; username: string; fullName: string; role?: string; primaryRole?: string; roles?: string[]; permissions?: string[] }
@@ -13,6 +18,7 @@ export function saveSessionProfile(profile: SessionProfile): SessionRole {
   const role = normalizeRole(profile);
   if (!role || !profile.id || !profile.username || !profile.fullName) throw new Error('Thông tin phiên đăng nhập không hợp lệ.');
   localStorage.setItem('tile_erp_user', JSON.stringify({ id: profile.id, name: profile.fullName, email: profile.username, role, roles: [role], roleTitle: role, permissions: profile.permissions || [] }));
+  window.dispatchEvent(new StorageEvent('storage', { key: 'tile_erp_user' }));
   return role;
 }
 export function getSessionRole(): SessionRole | null {
@@ -24,6 +30,8 @@ export function getSessionRole(): SessionRole | null {
   } catch { return null; }
 }
 export function clearSession(): void {
+  sessionGeneration += 1;
   clearAccessToken();
   try { localStorage.removeItem('tile_erp_user'); } catch { /* Storage unavailable. */ }
+  window.dispatchEvent(new StorageEvent('storage', { key: 'tile_erp_user' }));
 }

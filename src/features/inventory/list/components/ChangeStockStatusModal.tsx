@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CameraOutlined,
   DeleteOutlined,
@@ -42,7 +42,7 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
   const [targetLocationCode, setTargetLocationCode] = useState<string>('');
   const [evidencePhotos, setEvidencePhotos] = useState<string[]>([]);
   const [notes, setNotes] = useState<string>('');
-  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [fieldErrors, setFieldErrors] = useState<{ quantityBoxes?: string; notes?: string }>({});
 
   useEffect(() => {
     if (balance) {
@@ -62,7 +62,7 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
       setTargetLocationCode(balance.locationCode);
       setEvidencePhotos([]);
       setNotes('');
-      setErrorMsg('');
+      setFieldErrors({});
     }
   }, [balance, open]);
 
@@ -94,20 +94,23 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
   };
 
   const handleSubmit = () => {
+    const newErrors: { quantityBoxes?: string; notes?: string } = {};
+
     if (quantityBoxes <= 0 || quantityBoxes > balance.boxes) {
-      setErrorMsg(`Số lượng hộp phải từ 1 đến ${balance.boxes} hộp.`);
-      return;
+      newErrors.quantityBoxes = `Số lượng hộp phải từ 1 đến ${balance.boxes} hộp`;
     }
     if (!notes.trim()) {
-      setErrorMsg('Vui lòng nhập ghi chú / biên bản giải trình chi tiết.');
-      return;
+      newErrors.notes = 'Vui lòng nhập ghi chú / biên bản giải trình';
+    } else if (notes.length > 500) {
+      newErrors.notes = 'Ghi chú không được vượt quá 500 ký tự';
     }
-    if (notes.length > 500) {
-      setErrorMsg('Ghi chú không được vượt quá 500 ký tự.');
+
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
       return;
     }
 
-    setErrorMsg('');
+    setFieldErrors({});
     onConfirm({
       balanceId: balance.id,
       sourceStatus: balance.status,
@@ -134,7 +137,7 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
           <span className="text-xs text-text-muted">
             {targetStatus === 'damaged' && (
               <span className="text-color-error font-medium flex items-center gap-1">
-                <ExclamationCircleOutlined /> Sẽ tự động tạo biên bản hàng lỗi M-N11
+                <ExclamationCircleOutlined /> Sẽ tự động tạo biên bản xử lý hàng lỗi
               </span>
             )}
           </span>
@@ -174,13 +177,6 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
           </div>
         </div>
 
-        {errorMsg && (
-          <div className="p-2.5 rounded bg-fill-quaternary border border-color-error text-color-error text-xs flex items-center gap-1.5">
-            <ExclamationCircleOutlined />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
         {/* Trạng thái đích */}
         <div>
           <label className="block mb-1 text-xs font-semibold text-text-muted">
@@ -219,9 +215,18 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10);
                 setQuantityBoxes(isNaN(val) ? 0 : val);
+                if (fieldErrors.quantityBoxes) {
+                  setFieldErrors((prev) => ({ ...prev, quantityBoxes: undefined }));
+                }
               }}
+              status={fieldErrors.quantityBoxes ? 'error' : undefined}
               className="w-full"
             />
+            {fieldErrors.quantityBoxes && (
+              <span className="text-color-error text-xs mt-1 block">
+                {fieldErrors.quantityBoxes}
+              </span>
+            )}
           </div>
           <div>
             <label className="block mb-1 text-xs font-semibold text-text-muted">
@@ -327,10 +332,21 @@ export const ChangeStockStatusModal: React.FC<ChangeStockStatusModalProps> = Rea
             rows={3}
             maxLength={500}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              if (fieldErrors.notes) {
+                setFieldErrors((prev) => ({ ...prev, notes: undefined }));
+              }
+            }}
+            status={fieldErrors.notes ? 'error' : undefined}
             placeholder="Nhập chi tiết biên bản kiểm tra, hiện trạng gạch hoặc lý do điều chuyển..."
             className="w-full"
           />
+          {fieldErrors.notes && (
+            <span className="text-color-error text-xs mt-1 block">
+              {fieldErrors.notes}
+            </span>
+          )}
         </div>
       </div>
     </Dialog>

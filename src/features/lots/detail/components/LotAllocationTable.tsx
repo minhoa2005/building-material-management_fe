@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
@@ -188,7 +188,7 @@ export const LotAllocationTable: React.FC<LotAllocationTableProps> = ({
           <div className='flex items-center gap-2'>
             <AppstoreOutlined className='text-indigo-700' />
             <span className='text-sm font-bold text-gray-800'>
-              Bảng Phân Bổ Tồn Kho Theo Vị Trí (UC-15)
+              Bảng Phân Bổ Tồn Kho Theo Vị Trí
             </span>
           </div>
           <span className='text-xs text-gray-500'>

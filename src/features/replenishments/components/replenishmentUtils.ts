@@ -16,12 +16,14 @@ export const replenishmentStatusLabels: Record<string, string> = {
   APPROVED: 'Đã duyệt',
   REJECTED: 'Từ chối',
   REVISION_REQUIRED: 'Yêu cầu sửa',
+  CANCELLED: 'Đã hủy',
 };
 
 export const workflowStatusMeta: Record<
   ReplenishmentWorkflowStatus,
   { label: string; color: string; bgClass: string; textClass: string; borderClass: string }
 > = {
+  CANCELLED: { label: 'Đã hủy', color: 'default', bgClass: 'bg-bg-neutral', textClass: 'text-text-secondary', borderClass: 'border-border-divider' },
   DRAFT: {
     label: 'Bản nháp',
     color: 'default',
@@ -74,6 +76,7 @@ export const triggerTypeMeta: Record<
   { label: string; tagColor: string }
 > = {
   SALES_SHORTAGE: { label: 'Thiếu hàng đơn bán (SO)', tagColor: 'cyan' },
+  STOCK_THRESHOLD: { label: 'Bổ sung theo ngưỡng tồn', tagColor: 'default' },
   STOCKTAKE_LOW_STOCK: { label: 'Dưới định mức kiểm kê', tagColor: 'purple' },
   MANUAL_OTHER: { label: 'Nhu cầu phát sinh khác', tagColor: 'geekblue' },
 };
@@ -126,4 +129,24 @@ export function formatDecimalNumber(value?: string | number | null): string {
   return num.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 }
 
+
+export function replenishmentDateInput(value: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? '' : new Date(instant.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+export function approvedBaseQuantity(quantity: string, factor: string): string {
+  const parse = (value: string) => {
+    if (!/^\d+(?:\.\d+)?$/.test(value)) throw new Error('Lượng duyệt không hợp lệ.');
+    const [whole, fraction = ''] = value.split('.');
+    return { units: BigInt(whole + fraction), scale: fraction.length };
+  };
+  const left = parse(quantity), right = parse(factor);
+  let units = left.units * right.units, scale = left.scale + right.scale;
+  while (scale > 0 && units % 10n === 0n) { units /= 10n; scale--; }
+  if (scale > 6) throw new Error('Lượng duyệt theo đơn vị gốc vượt 6 số lẻ; hãy điều chỉnh lượng nhập.');
+  const digits = units.toString().padStart(scale + 1, '0');
+  return scale ? digits.slice(0, -scale) + '.' + digits.slice(-scale) : digits;
+}
 

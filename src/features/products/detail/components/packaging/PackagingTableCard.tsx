@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   CheckCircleOutlined,
   DeleteOutlined,
@@ -143,7 +143,7 @@ export const PackagingTableCard: React.FC<PackagingTableCardProps> = React.memo(
       <Card className="border-border-divider bg-bg-neutral-pill/50">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs">
           <div>
-            <p className="font-bold text-text-main text-sm">{product.name}</p>
+            <p className="font-bold text-text-main text-sm">{product.name || product.sku}</p>
             <p className="text-text-muted mt-0.5">
               Kích thước: {product.dimensions.length}×{product.dimensions.width} mm &bull; Hệ số gốc:{' '}
               <strong className="text-brand">{sqmPerPiece} m²/viên</strong>
