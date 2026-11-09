@@ -17,8 +17,8 @@ import {
 import { Button, Card, Checkbox, Dialog, Input, Select, Table, Tabs, message, type ColumnsType } from '@shared/ui';
 import {
   ADMIN_MODULE_SPECS,
-  getStoredRoleMatrices,
-} from '@features/accounts/mockData';
+  MODULE_ACTION_TO_BACKEND_PERMS,
+} from '@features/accounts/permissionMapping';
 import {
   useGetUserByIdQuery,
   useUpdateUserMutation,
@@ -93,21 +93,16 @@ export const AccountDetailPage: React.FC = () => {
 
   // Compute effective permissions matrix from assigned roles + overrides (unconditional hook)
   const effectiveMatrix = useMemo(() => {
-    const roleMatrices = getStoredRoleMatrices();
+    const permSet = new Set(account?.permissions || []);
     const result: Record<string, Partial<Record<PermissionAction, { enabled: boolean; isOverridden: boolean }>>> = {};
-    const roles = account?.roles || [];
 
     ADMIN_MODULE_SPECS.forEach((mod) => {
       result[mod.moduleId] = {};
+      const moduleMappings = MODULE_ACTION_TO_BACKEND_PERMS[mod.moduleId] || {};
+
       mod.supportedActions.forEach((action) => {
-        let roleHas = false;
-        for (const r of roles) {
-          const m = roleMatrices[r];
-          if (m?.actions?.[mod.moduleId]?.[action]) {
-            roleHas = true;
-            break;
-          }
-        }
+        const neededPerms = moduleMappings[action] || [];
+        const roleHas = neededPerms.length > 0 && neededPerms.some((code) => permSet.has(code));
 
         const overrideKey = `${mod.moduleId}.${action}`;
         const hasOverride = overrideKey in permissionOverrides;
@@ -121,7 +116,7 @@ export const AccountDetailPage: React.FC = () => {
     });
 
     return result;
-  }, [account?.roles, permissionOverrides]);
+  }, [account?.permissions, permissionOverrides]);
 
   // Filtered Activity Logs (unconditional hook)
   const filteredLogs = useMemo(() => {

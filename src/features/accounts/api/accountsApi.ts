@@ -38,6 +38,9 @@ export interface UpdateUserPayload {
 export interface RolePermissionItem {
   id: string;
   code: string;
+  name?: string;
+  description?: string;
+  isSystemRole?: boolean;
   roleKey: StaffRole;
   userCount: number;
   permissions: string[];
