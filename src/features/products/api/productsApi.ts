@@ -118,6 +118,19 @@ export interface CreateProductInput {
   surface?: string;
   origin?: string;
   description?: string;
+  imageUrls?: string[];
+  images?: File[];
+  conversions?: Array<{
+    uomId: string;
+    basePerUnit: string;
+    validFrom?: string;
+    verificationReference?: string;
+  }>;
+  stockThresholds?: Array<{
+    warehouseId: string;
+    minimumQty: string;
+    targetQty?: string;
+  }>;
 }
 
 export interface UpdateProductInput {
@@ -255,7 +268,7 @@ export const productsApi = baseApi.injectEndpoints({
 
     createProduct: builder.mutation<ApiResponse<ProductListItem>, CreateProductInput>({
       query: (raw) => {
-        const body = {
+        const body: Record<string, any> = {
           sku: raw.sku,
           name: raw.name,
           manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
@@ -270,7 +283,27 @@ export const productsApi = baseApi.injectEndpoints({
           surface: raw.surface || undefined,
           origin: raw.origin || undefined,
           description: raw.description || undefined,
+          imageUrls: raw.imageUrls && raw.imageUrls.length > 0 ? raw.imageUrls : undefined,
+          conversions: raw.conversions && raw.conversions.length > 0 ? raw.conversions : undefined,
+          stockThresholds:
+            raw.stockThresholds && raw.stockThresholds.length > 0
+              ? raw.stockThresholds
+              : undefined,
         };
+
+        if (Array.isArray(raw.images) && raw.images.length > 0) {
+          const formData = new FormData();
+          raw.images.forEach((file) => {
+            formData.append('images', file);
+          });
+          formData.append('payload', JSON.stringify(body));
+          return {
+            url: '/products',
+            method: 'POST',
+            body: formData,
+          };
+        }
+
         return {
           url: '/products',
           method: 'POST',

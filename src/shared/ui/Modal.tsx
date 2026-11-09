@@ -1,6 +1,6 @@
-import { Modal as AntModal, type ModalProps as AntModalProps } from 'antd';
-import clsx from 'clsx';
-import type { FC } from 'react';
+import { Modal as AntModal, type ModalProps as AntModalProps } from "antd";
+import clsx from "clsx";
+import type { FC } from "react";
 
 /**
  * Props của component Modal (thừa hưởng từ Ant Design ModalProps).

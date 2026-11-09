@@ -35,7 +35,7 @@ export const ProductDetailPage: React.FC = () => {
   const role = useCurrentRole();
   const isOwner = role === 'owner';
 
-  const [activeTab, setActiveTab] = useState<'conversions' | 'policies'>('conversions');
+  const [activeTab, setActiveTab] = useState<'conversions' | 'conversionHistory' | 'policies'>('conversions');
   const [conversionModalOpen, setConversionModalOpen] = useState(false);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<WarehousePolicyItem | null>(null);
@@ -46,7 +46,7 @@ export const ProductDetailPage: React.FC = () => {
     isLoading: isLoadingProduct,
     error: productError,
     refetch: refetchProduct,
-  } = useGetProductByIdQuery(id || '', { skip: !id });
+  } = useGetProductByIdQuery(id || '', { skip: !id, refetchOnMountOrArgChange: true });
 
   const product = productRes?.data;
 
@@ -72,10 +72,8 @@ export const ProductDetailPage: React.FC = () => {
   const { data: optionsRes } = useGetProductOptionsQuery();
 
   const rawConversions = conversionsRes?.data;
-  const conversions =
-    (Array.isArray(rawConversions) ? rawConversions : rawConversions?.items) ||
-    product?.currentConversions ||
-    [];
+  const conversionHistory = (Array.isArray(rawConversions) ? rawConversions : rawConversions?.items) || [];
+  const currentConversions = product?.currentConversions ?? [];
   const rawPolicies = policiesRes?.data;
   const policies =
     (Array.isArray(rawPolicies) ? rawPolicies : (rawPolicies as any)?.items) || [];
@@ -344,11 +342,15 @@ export const ProductDetailPage: React.FC = () => {
       <Card className="p-4 space-y-4">
         <Tabs
           activeKey={activeTab}
-          onChange={(k) => setActiveTab(k as 'conversions' | 'policies')}
+          onChange={(key) => setActiveTab(key as typeof activeTab)}
           items={[
             {
               key: 'conversions',
-              label: `Quy cách đóng gói & Quy đổi (${conversions.length})`,
+              label: `Quy cách đóng gói & Quy đổi (${currentConversions.length})`,
+            },
+            {
+              key: 'conversionHistory',
+              label: 'Lịch sử quy đổi',
             },
             ...(isOwner
               ? [
@@ -361,12 +363,12 @@ export const ProductDetailPage: React.FC = () => {
           ]}
         />
 
-        {activeTab === 'conversions' ? (
+        {activeTab !== 'policies' ? (
           <Table
             columns={conversionColumns}
-            dataSource={conversions}
+            dataSource={activeTab === 'conversionHistory' ? conversionHistory : currentConversions}
             rowKey="id"
-            loading={isLoadingConversions}
+            loading={activeTab === 'conversionHistory' && isLoadingConversions}
             pagination={false}
             locale={{
               emptyText: <EmptyState description="Chưa có quy cách quy đổi bổ sung nào" />,

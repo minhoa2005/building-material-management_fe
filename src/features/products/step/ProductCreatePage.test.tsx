@@ -10,16 +10,24 @@ const createMockProductMutation = vi.fn();
 const mockUoms = [
   { id: 'uom-01', code: 'VIEN', name: 'Viên' },
   { id: 'uom-02', code: 'M2', name: 'Mét vuông' },
+  { id: 'uom-03', code: 'BOX', name: 'Thùng' },
 ];
 const categoryId = '67ad50400123456789abcdef';
 const mockCategories = [{ id: categoryId, code: 'GACH-LAT-NEN', name: 'Gạch lát nền' }];
+const mockWarehouses = [{ id: 'wh-01', code: 'KHO-CHINH', name: 'Kho Tổng Hà Nội' }];
 
 vi.mock('@features/products/api/productsApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/products/api/productsApi')>();
   return {
     ...actual,
     useGetProductOptionsQuery: vi.fn(() => ({
-      data: { data: { uoms: mockUoms, categories: mockCategories } },
+      data: {
+        data: {
+          uoms: mockUoms,
+          categories: mockCategories,
+          warehouses: mockWarehouses,
+        },
+      },
       isLoading: false,
     })),
     useCreateProductMutation: vi.fn(() => [
@@ -68,6 +76,16 @@ describe('ProductCreatePage validation and submission', () => {
     vi.restoreAllMocks();
   });
 
+  it('renders all four sections according to wireframe', () => {
+    renderComponent();
+
+    expect(screen.getByText('Thông tin chung')).toBeInTheDocument();
+    expect(screen.getByText('Thuộc tính')).toBeInTheDocument();
+    expect(screen.getByText('Đơn vị tính')).toBeInTheDocument();
+    expect(screen.getByText('Định mức tồn kho (tùy chọn)')).toBeInTheDocument();
+    expect(screen.getByText('Thêm ảnh chính')).toBeInTheDocument();
+  });
+
   it('shows validation errors directly beneath required fields when empty', async () => {
     renderComponent();
 
@@ -76,7 +94,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     expect(await screen.findByText('Vui lòng nhập mã SKU sản phẩm.')).toBeInTheDocument();
     expect(await screen.findByText('Vui lòng nhập tên sản phẩm.')).toBeInTheDocument();
-    expect(await screen.findByText('Vui lòng chọn đơn vị tính gốc.')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng chọn đơn vị tính cơ bản.')).toBeInTheDocument();
     expect(await screen.findByText('Vui lòng chọn danh mục sản phẩm.')).toBeInTheDocument();
     expect(createMockProductMutation).not.toHaveBeenCalled();
   });
@@ -93,8 +111,8 @@ describe('ProductCreatePage validation and submission', () => {
     const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByText('Chiều dài phải là số dương lớn hơn 0.')).toBeInTheDocument();
-    expect(await screen.findByText('Độ dày phải là số dương lớn hơn 0.')).toBeInTheDocument();
+    expect(await screen.findByText('Dài phải là số dương lớn hơn 0.')).toBeInTheDocument();
+    expect(await screen.findByText('Cao / Dày phải là số dương lớn hơn 0.')).toBeInTheDocument();
   });
 
   it('validates paired dimensions between length and width', async () => {
@@ -107,7 +125,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.click(submitBtn);
 
     expect(
-      await screen.findByText('Vui lòng nhập chiều rộng khi đã nhập chiều dài.')
+      await screen.findByText('Vui lòng nhập rộng khi đã nhập dài.')
     ).toBeInTheDocument();
   });
 
@@ -148,8 +166,12 @@ describe('ProductCreatePage validation and submission', () => {
         brand: undefined,
         material: undefined,
         surface: undefined,
+        color: 'Mặc định',
         origin: undefined,
         description: undefined,
+        conversions: undefined,
+        stockThresholds: undefined,
+        images: undefined,
       });
     });
   });
@@ -210,5 +232,67 @@ describe('ProductCreatePage validation and submission', () => {
     expect(
       await screen.findByText('ObjectId không hợp lệ')
     ).toBeInTheDocument();
+  });
+
+  it('submits with conversions, stock thresholds and images if provided', async () => {
+    createMockProductMutation.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ data: { id: 'prod-new-456' } }),
+    });
+
+    const { container } = renderComponent();
+
+    const skuInput = container.querySelector('#sku') as HTMLInputElement;
+    const nameInput = container.querySelector('#name') as HTMLInputElement;
+
+    fireEvent.change(skuInput, { target: { value: 'GAC-CONV-01' } });
+    fireEvent.change(nameInput, { target: { value: 'Gạch Thùng 60x60' } });
+
+    await selectCatalogueOptions(container);
+
+    // Add conversion unit
+    const addConvBtn = screen.getByRole('button', { name: /Thêm đơn vị chuyển đổi/i });
+    fireEvent.click(addConvBtn);
+
+    const convFactorInput = await screen.findByPlaceholderText('Hệ số');
+    expect(convFactorInput).toBeInTheDocument();
+
+    const convPlaceholder = await screen.findByText('Đơn vị');
+    fireEvent.mouseDown(convPlaceholder);
+    const boxOptions = await screen.findAllByText('Thùng (BOX)');
+    fireEvent.click(boxOptions[boxOptions.length - 1]);
+
+    fireEvent.change(convFactorInput, { target: { value: '4' } });
+
+    // Fill stock threshold
+    const minQtyInput = container.querySelector('#thresholdMinQty') as HTMLInputElement;
+    const targetQtyInput = container.querySelector('#thresholdTargetQty') as HTMLInputElement;
+    fireEvent.change(minQtyInput, { target: { value: '20' } });
+    fireEvent.change(targetQtyInput, { target: { value: '100' } });
+
+    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(createMockProductMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sku: 'GAC-CONV-01',
+          name: 'Gạch Thùng 60x60',
+          baseUnit: 'VIEN',
+          conversions: [
+            {
+              uomId: 'uom-03',
+              basePerUnit: '4',
+            },
+          ],
+          stockThresholds: [
+            {
+              warehouseId: 'wh-01',
+              minimumQty: '20',
+              targetQty: '100',
+            },
+          ],
+        })
+      );
+    });
   });
 });

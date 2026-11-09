@@ -48,6 +48,12 @@ export default defineConfig({
     setupFiles: './test/setup.ts',
     testTimeout: 15000,
     css: false,
+    coverage: {
+      provider: 'v8',
+      reporter: ['lcov', 'text'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}', 'src/**/*.d.ts'],
+    },
     env: {
       VITE_API_URL: 'http://localhost:8080/api/v1',
     },

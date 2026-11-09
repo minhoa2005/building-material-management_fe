@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "ui:check": "bash scripts/ui-check.sh",
     "ui:cleanup": "bash scripts/ui-cleanup.sh"
   },
@@ -35,6 +36,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "@vitest/coverage-v8": "5.0.1",
     "autoprefixer": "^10.6.1",
     "eslint": "^10.10.0",
     "eslint-plugin-react-hooks": "^7.1.1",
