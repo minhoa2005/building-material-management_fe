@@ -25,11 +25,24 @@ dist-ssr
 .env
 .agent
 docs/
+!docs/
+docs/*
+!docs/ai-disclosure.md
+!docs/ai-log.md
+!docs/data-handling.md
+!docs/definition-of-done.md
+!docs/release-checklist.md
+!docs/repo-settings.md
+!docs/rtm.md
+!docs/sdlc-quality-gates.md
+!docs/test-plan.md
+!docs/threat-model.md
 .agents
 scripts/
 .vercel
 .env*
 deploy-erd/
 .vitest/
+coverage/
 
 !.env.example

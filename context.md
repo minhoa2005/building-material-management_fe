@@ -1,5 +1,7 @@
 # WMSD — Agent context FE
 
+> **Quy đổi trên chi tiết sản phẩm — 09/11/2026.** Tab **Quy cách đóng gói & Quy đổi** hiển thị `currentConversions` của lô đã xác minh được tạo gần nhất, hoặc cấu hình cấp sản phẩm theo điều kiện dự phòng của BE. Tab **Lịch sử quy đổi** hiển thị danh sách phiên bản riêng. Xem [hợp đồng Conversion](../be/git_doc/docs/08_api/CONVERSIONS.md).
+
 > **Phân quyền RR và nhận mua — 07/11/2026.** Form RR lấy lô từ `/replenishments/options/lots` theo sản phẩm, kho và RR đang sửa. Bộ lọc NCC dùng `/purchase-orders/supplier-options`. Tab kiểm nhận dùng `batches` từ `inspection-context`. Route và sidebar RR, PO, phiếu nhập và UOM kiểm permission thực tế trong phiên. Các thao tác giữ hộ, đảo nhập và put-away kiểm từng quyền và dữ liệu phạm vi BE cung cấp. Chi tiết ở [hợp đồng RR](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md) và [Iteration 1 native](../be/git_doc/docs/08_api/ITERATION1_NATIVE_2026-11-06.md).
 
 > **RR coverage — 07/11/2026:** [Hợp đồng native](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md): nguồn SO/WIR/ngưỡng/kiểm kê, evaluate chỉ đọc, decimal strings enteredUnit/lotId; RR thủ công tương tự cần xác nhận nhu cầu độc lập và giải trình. Form/PO giữ input khi409 và giữ nguyên key/payload khi retry chưa rõ kết quả. Nguồn response có định danh server suy ra; input chỉ gửi trường source contract. Ngày cần dùng Asia/Saigon.
