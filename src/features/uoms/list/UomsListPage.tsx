@@ -1,0 +1,240 @@
+import React, { useState } from 'react';
+import {
+  Button,
+  Card,
+  Input,
+  Select,
+  Table,
+  Tag,
+  Alert,
+} from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import { useHasPermission } from '@shared/hooks';
+import { PlusOutlined, ReloadOutlined, EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { useGetUomsQuery } from '../api/uomsApi';
+import { UomFormModal } from '../components/UomFormModal';
+import { UomStatusToggleModal } from '../components/UomStatusToggleModal';
+import type { Uom } from '../types';
+
+export const UomsListPage: React.FC = () => {
+  const canRead = useHasPermission('uom:read');
+  const canCreate = useHasPermission('uom:create');
+  const canUpdate = useHasPermission('uom:update');
+  const canActivate = useHasPermission('uom:activate');
+
+  const [page, setPage] = useState(1);
+  const [limit] = useState(20);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'true' | 'false'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Modals state
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingUom, setEditingUom] = useState<Uom | null>(null);
+  const [toggleModalOpen, setToggleModalOpen] = useState(false);
+  const [togglingUom, setTogglingUom] = useState<Uom | null>(null);
+
+  const { data, isLoading, error, refetch, isFetching } = useGetUomsQuery({
+    page,
+    limit,
+    isActive: statusFilter === 'all' ? undefined : statusFilter,
+  }, { skip: !canRead });
+
+  const uoms = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
+
+  // Client search by code or name
+  const filteredUoms = uoms.filter((u) => {
+    if (!searchTerm.trim()) return true;
+    const term = searchTerm.toLowerCase();
+    return u.code.toLowerCase().includes(term) || u.name.toLowerCase().includes(term);
+  });
+
+  const columns: ColumnsType<Uom> = [
+    {
+      title: 'Mã đơn vị',
+      dataIndex: 'code',
+      key: 'code',
+      width: 140,
+      render: (code: string) => (
+        <span className="font-mono font-bold text-slate-900 tracking-wider">
+          {code}
+        </span>
+      ),
+    },
+    {
+      title: 'Tên đơn vị tính',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => (
+        <span className="font-medium text-slate-800">{name}</span>
+      ),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      width: 160,
+      render: (isActive: boolean) => (
+        <Tag color={isActive ? 'green' : 'default'}>
+          {isActive ? 'Đang sử dụng' : 'Ngừng dùng'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Ngày cập nhật',
+      dataIndex: 'updatedAt',
+      key: 'updatedAt',
+      width: 180,
+      render: (dateStr: string) => (
+        <span className="text-xs text-slate-500 tabular-nums">
+          {dateStr ? new Date(dateStr).toLocaleString('vi-VN') : '—'}
+        </span>
+      ),
+    },
+    ...(canUpdate || canActivate
+      ? [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 160,
+            align: 'right' as const,
+            render: (_: unknown, record: Uom) => (
+              <div className="flex items-center justify-end gap-1.5">
+                {canUpdate && <Button
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditingUom(record);
+                    setFormModalOpen(true);
+                  }}
+                >
+                  Sửa
+                </Button>}
+                {canActivate && <Button
+                  size="small"
+                  danger={record.isActive}
+                  icon={record.isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+                  onClick={() => {
+                    setTogglingUom(record);
+                    setToggleModalOpen(true);
+                  }}
+                >
+                  {record.isActive ? 'Khóa' : 'Bật'}
+                </Button>}
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem danh mục đơn vị tính." />;
+
+  return (
+    <div className="space-y-4 p-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Danh Mục Đơn Vị Tính (UOM)</h1>
+          <p className="text-sm text-slate-500">
+            Quản lý danh mục đơn vị chuẩn của hệ thống (Viên, Thùng, m², Pallet...)
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => void refetch()}
+            loading={isFetching}
+          >
+            Làm mới
+          </Button>
+          {canCreate && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditingUom(null);
+                setFormModalOpen(true);
+              }}
+            >
+              Thêm đơn vị mới
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message="Không thể tải danh sách đơn vị tính. Vui lòng thử lại."
+          action={<Button size="small" onClick={() => void refetch()}>Thử lại</Button>}
+        />
+      )}
+
+      {/* Filter bar */}
+      <Card className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-72">
+            <Input
+              placeholder="Tìm theo mã hoặc tên đơn vị..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              allowClear
+            />
+          </div>
+          <div className="w-48">
+            <Select
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val as 'all' | 'true' | 'false');
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'true', label: 'Đang sử dụng' },
+                { value: 'false', label: 'Ngừng sử dụng' },
+              ]}
+            />
+          </div>
+        </div>
+      </Card>
+
+      {/* Data Table */}
+      <Card className="rounded-lg border border-slate-200 bg-white p-0 shadow-2xs overflow-hidden">
+        <Table
+          columns={columns}
+          dataSource={filteredUoms}
+          rowKey="_id"
+          loading={isLoading}
+          pagination={{
+            current: page,
+            pageSize: limit,
+            total,
+            onChange: (p) => setPage(p),
+            showTotal: (t) => `Tổng cộng ${t} đơn vị`,
+          }}
+        />
+      </Card>
+
+      {/* Modals */}
+      <UomFormModal
+        open={formModalOpen && (editingUom ? canUpdate : canCreate)}
+        onClose={() => {
+          setFormModalOpen(false);
+          setEditingUom(null);
+        }}
+        editingUom={editingUom}
+      />
+
+      <UomStatusToggleModal
+        open={toggleModalOpen && canActivate}
+        onClose={() => {
+          setToggleModalOpen(false);
+          setTogglingUom(null);
+        }}
+        uom={togglingUom}
+      />
+    </div>
+  );
+};

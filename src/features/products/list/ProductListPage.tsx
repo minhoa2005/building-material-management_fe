@@ -85,11 +85,11 @@ export const ProductListPage: React.FC = () => {
             </Tag>
           </button>
           <span className="text-xs text-text-main font-medium mt-0.5">
-            {product.name}
+            {product.name || product.sku}
           </span>
-          {product.brand && (
+          {(product.brand || (product as any).manufacturerCode) && (
             <span className="text-[11px] text-text-muted">
-              Hiệu: {product.brand}
+              Hiệu: {product.brand || (product as any).manufacturerCode}
             </span>
           )}
         </div>
@@ -129,7 +129,7 @@ export const ProductListPage: React.FC = () => {
       width: 130,
       render: (_, p) => (
         <div className="text-xs">
-          <div className="font-semibold text-text-main">{p.baseUom?.name}</div>
+          <div className="font-semibold text-text-main">{p.baseUom?.name || (p as any).baseUnit || '—'}</div>
           <div className="text-[10px] text-text-muted">
             {p.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'}
           </div>

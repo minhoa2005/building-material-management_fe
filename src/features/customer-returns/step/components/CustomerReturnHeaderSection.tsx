@@ -35,7 +35,7 @@ export const CustomerReturnHeaderSection: React.FC = React.memo(() => {
           {
             title: (
               <span className="text-xs font-semibold text-text-main">
-                Ghi Nhận Hàng Khách Trả (M-S08)
+                Ghi Nhận Hàng Khách Trả
               </span>
             ),
           },

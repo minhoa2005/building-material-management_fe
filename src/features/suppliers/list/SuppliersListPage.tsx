@@ -105,11 +105,10 @@ export const SuppliersListPage: React.FC = () => {
     },
     {
       title: 'Người liên hệ',
-      dataIndex: 'contactPerson',
       key: 'contactPerson',
       width: 170,
-      render: (cp?: string) => (
-        <span className="text-xs text-text-main">{cp || '—'}</span>
+      render: (_, s) => (
+        <span className="text-xs text-text-main">{s.contactName || s.contactPerson || '—'}</span>
       ),
     },
     {
@@ -162,7 +161,7 @@ export const SuppliersListPage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
-        title="Danh sách nhà cung cấp (Suppliers)"
+        title="Danh sách nhà cung cấp"
         icon={<ShopOutlined />}
         subtitle="Quản lý hồ sơ pháp lý, thông tin liên hệ và trạng thái quan hệ hợp tác cung ứng."
         extra={

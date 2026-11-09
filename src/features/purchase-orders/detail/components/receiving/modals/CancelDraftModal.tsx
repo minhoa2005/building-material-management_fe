@@ -55,7 +55,7 @@ export const CancelDraftModal: React.FC<CancelDraftModalProps> = ({
 
     try {
       await cancel({
-        url: `/${kind === 'receipt' ? 'purchase-receipts' : 'po-inspections'}/${id}/cancel`,
+        url: `/${kind === 'receipt' ? 'purchase-receipts' : 'goods-inspections'}/${id}/cancel`,
         method: 'POST',
         body: pendingPayload.current,
       }).unwrap();

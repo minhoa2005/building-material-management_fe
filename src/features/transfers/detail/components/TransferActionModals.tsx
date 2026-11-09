@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   CameraOutlined,
   CheckCircleOutlined,
@@ -71,6 +71,26 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
   const [senderName, setSenderName] = useState(
     transfer.senderName || 'Trần Văn Mạnh (Thủ kho xuất)',
   );
+  const [senderNameError, setSenderNameError] = useState('');
+  const [rejectReasonError, setRejectReasonError] = useState('');
+
+  const handleExport = () => {
+    if (!senderName.trim()) {
+      setSenderNameError('Vui lòng nhập tên thủ kho xuất');
+      return;
+    }
+    setSenderNameError('');
+    onConfirmExport(senderName);
+  };
+
+  const handleReject = () => {
+    if (!rejectReason.trim()) {
+      setRejectReasonError('Vui lòng nhập lý do yêu cầu đếm lại');
+      return;
+    }
+    setRejectReasonError('');
+    onConfirmReject();
+  };
 
   return (
     <>
@@ -88,7 +108,7 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
             <Button
               variant="primary"
               leftIcon={<ExportOutlined />}
-              onClick={() => onConfirmExport(senderName)}
+              onClick={handleExport}
               className="font-bold shadow-sm"
             >
               Xác nhận xuất kho
@@ -130,14 +150,21 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
             </label>
             <Input
               value={senderName}
-              onChange={(e) => setSenderName(e.target.value)}
+              status={senderNameError ? 'error' : undefined}
+              onChange={(e) => {
+                setSenderName(e.target.value);
+                if (senderNameError) setSenderNameError('');
+              }}
               placeholder="Nhập tên thủ kho..."
             />
+            {senderNameError && (
+              <span className="text-status-error text-xs mt-1 block">{senderNameError}</span>
+            )}
           </div>
         </div>
       </Dialog>
 
-      {/* 2. Approve Discrepancy Modal (UC-69) */}
+      {/* 2. Approve Discrepancy Modal */}
       <Dialog
         open={approveModalOpen}
         onClose={onCloseApproveModal}
@@ -169,9 +196,6 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
                 {Math.abs(transfer.discrepancy?.diffQty || 0)} hộp gạch • Lý do: {transfer.discrepancy?.reason}
               </span>
             </div>
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white text-status-error border border-status-error/20">
-              UC-69
-            </span>
           </div>
 
           <div>
@@ -242,8 +266,7 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
             <Button
               variant="danger"
               leftIcon={<CloseCircleOutlined />}
-              onClick={onConfirmReject}
-              disabled={!rejectReason.trim()}
+              onClick={handleReject}
             >
               Xác nhận yêu cầu đếm lại
             </Button>
@@ -265,7 +288,10 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
               ].map((r) => (
                 <Tag
                   key={r}
-                  onClick={() => setRejectReason(r)}
+                  onClick={() => {
+                    setRejectReason(r);
+                    if (rejectReasonError) setRejectReasonError('');
+                  }}
                   className="cursor-pointer px-2 py-0.5 rounded bg-bg-neutral hover:bg-brand-light text-[11px] text-text-secondary border border-border-divider hover:text-brand hover:border-brand"
                 >
                   {r}
@@ -280,10 +306,19 @@ export const TransferActionModals: React.FC<TransferActionModalsProps> = React.m
             </label>
             <Input.TextArea
               value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
+              status={rejectReasonError ? 'error' : undefined}
+              onChange={(e) => {
+                setRejectReason(e.target.value);
+                if (rejectReasonError) setRejectReasonError('');
+              }}
               placeholder="Nhập lý do chi tiết..."
               rows={3}
             />
+            {rejectReasonError && (
+              <span className="text-status-error text-xs mt-1 block">
+                {rejectReasonError}
+              </span>
+            )}
           </div>
         </div>
       </Dialog>

@@ -53,6 +53,15 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   version: number;
   outstandingStatus: 'YES' | 'NO' | 'UNKNOWN';
   lines: PurchaseOrderLinePreview[];
+  draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
+}
+
+export interface PurchaseOrderDraftLine {
+  id: string;
+  rrLineId: string | null;
+  approvalId: string | null;
+  enteredQty: string;
+  enteredUomCode: string | null;
 }
 
 export interface ListPurchaseOrdersParams {
@@ -74,19 +83,160 @@ export interface ListPurchaseOrdersResponse {
   limit: number;
 }
 
+export interface CreatePurchaseOrderLineInput {
+  id?: string;
+  rrLineId: string;
+  approvalId: string;
+  enteredQty: string;
+  unitPurchasePrice?: string;
+}
+
+export interface CreatePurchaseOrderInput {
+  evaluations?: Array<{lineId:string;evaluationKey:string}>;
+  warehouseId: string;
+  supplierId: string;
+  currency?: string;
+  expectedOn?: string;
+  creationKey: string;
+  lines: CreatePurchaseOrderLineInput[];
+}
+
+export interface CreatePurchaseOrderResult {
+  id: string;
+  version: number;
+  workflowStatus: string;
+  operationId: string;
+  replayed: boolean;
+}
+
+export interface PurchaseOrderCommandInput {
+  evaluations?: Array<{lineId:string;evaluationKey:string}>;
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+}
+
+export interface UpdatePurchaseOrderInput extends PurchaseOrderCommandInput {
+  warehouseId: string;
+  supplierId: string;
+  currency?: string;
+  expectedOn?: string;
+  lines: CreatePurchaseOrderLineInput[];
+}
+
+type NativeOrderFields = {
+  header?: {
+    supplierId?: string;
+    supplierSnapshot?: { code: string; name: string };
+    expectedOn?: string;
+  };
+  items?: Array<{
+    _id: string; lineNo: number; productId: string; productNameSnapshot?: string;
+    baseUnitSnapshot?: string; qtyBase: string;
+  }>;
+  quantities?: Array<{
+    lineId: string; receivedQtyBase: string; outstandingQtyBase: string;
+    quantityState: PurchaseOrderLinePreview['quantityState'];
+  }>;
+};
+
+function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] {
+  const quantities = new Map(order.quantities?.map(quantity => [quantity.lineId, quantity]));
+  return (order.items ?? []).map(item => {
+    const quantity = quantities.get(item._id);
+    return {
+      lineId: item._id, lineNo: item.lineNo,
+      product: { id: item.productId, name: item.productNameSnapshot ?? null, sku: null },
+      baseUom: item.baseUnitSnapshot ? { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: null } : null,
+      orderedQtyBase: item.qtyBase, confirmedQtyBase: null,
+      receivedQtyBase: quantity?.receivedQtyBase ?? null, outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
+      quantityState: quantity?.quantityState ?? 'INCOMPLETE',
+    };
+  });
+}
+
+function nativeOrderHeader(order: NativeOrderFields & Pick<PurchaseOrderListItem, 'supplier' | 'expectedOn'>) {
+  const { supplierId, supplierSnapshot, expectedOn } = order.header ?? {};
+  return {
+    supplier: order.supplier ?? (supplierId && supplierSnapshot ? { id: supplierId, ...supplierSnapshot } : null),
+    expectedOn: order.expectedOn ?? expectedOn ?? null,
+  };
+}
+
 export const purchaseOrdersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    updatePurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, UpdatePurchaseOrderInput>({
+      query: ({ id, ...rawBody }: any) => {
+        const body = {
+          ...rawBody,
+          currency: rawBody.currency || 'VND',
+          lines: (rawBody.lines || []).map((line: any) => ({
+            ...(line.id ? { id: line.id } : {}),
+            rrLineId: line.rrLineId,
+            approvalId: line.approvalId,
+            enteredQty: String(line.enteredQty),
+            unitPurchasePrice: String(line.unitPurchasePrice || '0'),
+          })),
+        };
+        return { url: `/purchase-orders/${encodeURIComponent(id)}`, method: 'PUT', body };
+      },
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
+    confirmPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, PurchaseOrderCommandInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/confirm`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
     getPurchaseOrder: builder.query<ApiResponse<PurchaseOrderDetail>, string>({
       query: (id) => `/purchase-orders/${encodeURIComponent(id)}`,
+      transformResponse: (response: ApiResponse<PurchaseOrderDetail & NativeOrderFields>) => ({
+        ...response,
+        data: {
+          ...response.data,
+          ...nativeOrderHeader(response.data),
+          lines: response.data.lines ?? nativeOrderLines(response.data),
+        },
+      }),
       providesTags: (_result, _error, id) => [{ type: 'PurchaseOrders', id }],
+    }),
+    getPurchaseOrderSupplierOptions: builder.query<ApiResponse<Array<{ id: string; code: string; name: string }>>, void>({
+      query: () => '/purchase-orders/supplier-options',
+      providesTags: ['PurchaseOrders'],
     }),
     getPurchaseOrders: builder.query<
       ApiResponse<ListPurchaseOrdersResponse>,
       ListPurchaseOrdersParams | void
     >({
-      query: (params) => ({
-        url: '/purchase-orders',
-        params: params || {},
+      query: (params) => {
+        const cleanParams: Record<string, any> = {};
+        if (params) {
+          if (params.page) cleanParams.page = params.page;
+          if (params.limit) cleanParams.limit = params.limit;
+          if (params.search?.trim()) cleanParams.search = params.search.trim();
+          if (params.supplierId) cleanParams.supplierId = params.supplierId;
+          if (params.warehouseId) cleanParams.warehouseId = params.warehouseId;
+          if (params.status && params.status !== 'ALL') cleanParams.status = params.status;
+          if (params.createdFrom) cleanParams.createdFrom = params.createdFrom;
+          if (params.createdTo) cleanParams.createdTo = params.createdTo;
+          if (params.outstanding && (params.outstanding as any) !== 'ALL') cleanParams.outstanding = params.outstanding;
+        }
+        return {
+          url: '/purchase-orders',
+          params: cleanParams,
+        };
+      },
+      transformResponse: (response: ApiResponse<Omit<ListPurchaseOrdersResponse, 'items'> & {
+        items: Array<PurchaseOrderListItem & NativeOrderFields>;
+      }>) => ({
+        ...response,
+        data: {
+          ...response.data,
+          items: response.data.items.map(order => ({
+            ...order,
+            ...nativeOrderHeader(order),
+            lineCount: order.lineCount ?? order.items?.length ?? 0,
+            linePreview: order.linePreview ?? nativeOrderLines(order).slice(0, 2),
+          })),
+        },
       }),
       providesTags: (result) =>
         result?.data?.items
@@ -96,8 +246,42 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
             ]
           : [{ type: 'PurchaseOrders' as const, id: 'LIST' }],
     }),
+    createPurchaseOrder: builder.mutation<
+      ApiResponse<CreatePurchaseOrderResult>,
+      CreatePurchaseOrderInput
+    >({
+      query: (rawBody: any) => {
+        const body = {
+          ...rawBody,
+          currency: rawBody.currency || 'VND',
+          lines: (rawBody.lines || []).map((line: any) => ({
+            ...(line.id ? { id: line.id } : {}),
+            rrLineId: line.rrLineId,
+            approvalId: line.approvalId,
+            enteredQty: String(line.enteredQty),
+            unitPurchasePrice: String(line.unitPurchasePrice || '0'),
+          })),
+        };
+        return {
+          url: '/purchase-orders',
+          method: 'POST',
+          body,
+        };
+      },
+      invalidatesTags: [
+        { type: 'PurchaseOrders' as const, id: 'LIST' },
+        { type: 'Replenishments' as const, id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
 
-export const { useGetPurchaseOrdersQuery, useGetPurchaseOrderQuery } = purchaseOrdersApi;
+export const {
+  useGetPurchaseOrdersQuery,
+  useGetPurchaseOrderQuery,
+  useGetPurchaseOrderSupplierOptionsQuery,
+  useCreatePurchaseOrderMutation,
+  useUpdatePurchaseOrderMutation,
+  useConfirmPurchaseOrderMutation,
+} = purchaseOrdersApi;

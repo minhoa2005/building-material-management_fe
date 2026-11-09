@@ -71,10 +71,10 @@ export const ConfirmInspectionModal: React.FC<ConfirmInspectionModalProps> = ({
               Kết quả kiểm đếm sẽ được <strong>khóa cố định</strong> và không thể chỉnh sửa đè.
             </li>
             <li>
-              Hệ thống sẽ <strong>tự động tạo Phiếu nhập kho nháp</strong> cho các mặt hàng đạt chuẩn nhập kho.
+              Hệ thống sẽ <strong>tự động tạo Phiếu nhập kho nháp (DRAFT)</strong> cho phần nhận mua và Phiếu giữ hộ cho phần lưu tạm.
             </li>
             <li>
-              Toàn bộ hàng lưu tại kho thuộc diện giữ hộ sẽ được lưu tại <strong>kho giữ hộ Nhà cung cấp</strong>.
+              Thao tác này <strong>CHƯA ghi tăng tồn kho sở hữu</strong> cho đến khi Thủ kho thực hiện Ghi nhận nhập kho (Post GR) ở bước tiếp theo.
             </li>
           </ul>
         </div>

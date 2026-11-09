@@ -8,9 +8,14 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock('../api/purchaseOrdersApi', () => ({ useGetPurchaseOrderQuery: query }));
+vi.mock('../api/purchaseOrdersApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../api/purchaseOrdersApi')>(),
+  useGetPurchaseOrderQuery: query,
+}));
 function renderPage() {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant', permissions: ['purchase_order:read'] }));
   server.use(http.get('*/po-inspections',()=>HttpResponse.json({success:true,data:{items:[],total:0}})));
+  server.use(http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:{lines:[],quantities:[],locations:[]}})));
   return render(<Provider store={store}><MemoryRouter initialEntries={['/purchase-orders/abc']}><Routes>
     <Route path="/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
   </Routes></MemoryRouter></Provider>);

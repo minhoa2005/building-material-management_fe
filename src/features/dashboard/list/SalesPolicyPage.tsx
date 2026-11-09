@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   CalculatorOutlined,
   CheckCircleOutlined,
@@ -21,6 +21,12 @@ export const SalesPolicyPage: React.FC = () => {
   const [defaultOddLotThreshold, setDefaultOddLotThreshold] = useState(policy.defaultOddLotThreshold);
   const [returnDaysWindow, setReturnDaysWindow] = useState(policy.returnDaysWindow);
   const [agingThreshold, setAgingThreshold] = useState(policy.agingInventoryThresholdDays);
+  const [errors, setErrors] = useState<{
+    suggestedLossRate?: string;
+    defaultOddLotThreshold?: string;
+    returnDaysWindow?: string;
+    agingThreshold?: string;
+  }>({});
 
   // Simulation test input
   const [simTestSqm, setSimTestSqm] = useState(120);
@@ -38,6 +44,40 @@ export const SalesPolicyPage: React.FC = () => {
   }, [simTestSqm, suggestedLossRate, defaultOddLotThreshold, lots]);
 
   const handleSave = () => {
+    const newErrors: {
+      suggestedLossRate?: string;
+      defaultOddLotThreshold?: string;
+      returnDaysWindow?: string;
+      agingThreshold?: string;
+    } = {};
+
+    const lossRateNum = Number(suggestedLossRate);
+    if (isNaN(lossRateNum) || lossRateNum < 0 || lossRateNum > 50) {
+      newErrors.suggestedLossRate = 'Tỷ lệ hao hụt phải từ 0% đến 50%';
+    }
+
+    const oddLotNum = Number(defaultOddLotThreshold);
+    if (isNaN(oddLotNum) || oddLotNum < 0) {
+      newErrors.defaultOddLotThreshold = 'Ngưỡng lô lẻ không được âm';
+    }
+
+    const returnDaysNum = Number(returnDaysWindow);
+    if (isNaN(returnDaysNum) || returnDaysNum <= 0) {
+      newErrors.returnDaysWindow = 'Thời hạn nhận trả phải lớn hơn 0 ngày';
+    }
+
+    const agingNum = Number(agingThreshold);
+    if (isNaN(agingNum) || agingNum <= 0) {
+      newErrors.agingThreshold = 'Ngưỡng tồn lâu phải lớn hơn 0 ngày';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      message.error('Vui lòng kiểm tra và sửa các tham số chưa hợp lệ bên dưới.');
+      return;
+    }
+
+    setErrors({});
     const logs = [...policy.changeLog];
 
     const addLog = (
@@ -210,87 +250,131 @@ export const SalesPolicyPage: React.FC = () => {
         </div>
 
         {/* 2. % hao hụt gợi ý */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
-          <div>
-            <span className="font-semibold text-text-main text-xs block">
-              2. % Hao hụt gợi ý cho công trình cắt gạch (0–15%)
-            </span>
-            <span className="text-[11px] text-text-muted">
-              Đơn bán hàng: Giá trị mặc định gợi ý khách mua thêm để trừ hao khi thi công cắt góc
-            </span>
+        <div className="flex flex-col gap-1 p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-semibold text-text-main text-xs block">
+                2. % Hao hụt gợi ý cho công trình cắt gạch (0–15%)
+              </span>
+              <span className="text-[11px] text-text-muted">
+                Đơn bán hàng: Giá trị mặc định gợi ý khách mua thêm để trừ hao khi thi công cắt góc
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                value={suggestedLossRate}
+                status={errors.suggestedLossRate ? 'error' : undefined}
+                onChange={(e) => {
+                  setSuggestedLossRate(Number(e.target.value));
+                  if (errors.suggestedLossRate) setErrors((prev) => ({ ...prev, suggestedLossRate: undefined }));
+                }}
+                className="w-20 font-bold"
+              />
+              <span className="text-xs font-bold text-text-muted">%</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              value={suggestedLossRate}
-              onChange={(e) => setSuggestedLossRate(Number(e.target.value))}
-              className="w-20 font-bold"
-            />
-            <span className="text-xs font-bold text-text-muted">%</span>
-          </div>
+          {errors.suggestedLossRate && (
+            <span className="text-status-error text-xs block text-right">
+              {errors.suggestedLossRate}
+            </span>
+          )}
         </div>
 
         {/* 3. Ngưỡng lô lẻ mặc định */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
-          <div>
-            <span className="font-semibold text-text-main text-xs block">
-              3. Ngưỡng tồn lô lẻ mặc định (m²)
-            </span>
-            <span className="text-[11px] text-text-muted">
-              Lô hàng dưới ngưỡng này sẽ tự động gắn tag "Lô lẻ" để ưu tiên xả
-            </span>
+        <div className="flex flex-col gap-1 p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-semibold text-text-main text-xs block">
+                3. Ngưỡng tồn lô lẻ mặc định (m²)
+              </span>
+              <span className="text-[11px] text-text-muted">
+                Lô hàng dưới ngưỡng này sẽ tự động gắn tag "Lô lẻ" để ưu tiên xả
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                value={defaultOddLotThreshold}
+                status={errors.defaultOddLotThreshold ? 'error' : undefined}
+                onChange={(e) => {
+                  setDefaultOddLotThreshold(Number(e.target.value));
+                  if (errors.defaultOddLotThreshold) setErrors((prev) => ({ ...prev, defaultOddLotThreshold: undefined }));
+                }}
+                className="w-24 font-bold"
+              />
+              <span className="text-xs font-bold text-text-muted">m²</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              value={defaultOddLotThreshold}
-              onChange={(e) => setDefaultOddLotThreshold(Number(e.target.value))}
-              className="w-24 font-bold"
-            />
-            <span className="text-xs font-bold text-text-muted">m²</span>
-          </div>
+          {errors.defaultOddLotThreshold && (
+            <span className="text-status-error text-xs block text-right">
+              {errors.defaultOddLotThreshold}
+            </span>
+          )}
         </div>
 
         {/* 4. Thời hạn nhận hàng trả */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
-          <div>
-            <span className="font-semibold text-text-main text-xs block">
-              4. Thời hạn nhận hàng trả lại từ khách hàng (ngày)
-            </span>
-            <span className="text-[11px] text-text-muted">
-              Quá số ngày kể từ ngày xuất kho sẽ bị hệ thống cảnh báo hoặc chặn nhận trả
-            </span>
+        <div className="flex flex-col gap-1 p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-semibold text-text-main text-xs block">
+                4. Thời hạn nhận hàng trả lại từ khách hàng (ngày)
+              </span>
+              <span className="text-[11px] text-text-muted">
+                Quá số ngày kể từ ngày xuất kho sẽ bị hệ thống cảnh báo hoặc chặn nhận trả
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                value={returnDaysWindow}
+                status={errors.returnDaysWindow ? 'error' : undefined}
+                onChange={(e) => {
+                  setReturnDaysWindow(Number(e.target.value));
+                  if (errors.returnDaysWindow) setErrors((prev) => ({ ...prev, returnDaysWindow: undefined }));
+                }}
+                className="w-24 font-bold"
+              />
+              <span className="text-xs font-bold text-text-muted">ngày</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              value={returnDaysWindow}
-              onChange={(e) => setReturnDaysWindow(Number(e.target.value))}
-              className="w-24 font-bold"
-            />
-            <span className="text-xs font-bold text-text-muted">ngày</span>
-          </div>
+          {errors.returnDaysWindow && (
+            <span className="text-status-error text-xs block text-right">
+              {errors.returnDaysWindow}
+            </span>
+          )}
         </div>
 
         {/* 5. Ngưỡng tồn lâu */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
-          <div>
-            <span className="font-semibold text-text-main text-xs block">
-              5. Ngưỡng phân loại hàng tồn lâu (ngày)
-            </span>
-            <span className="text-[11px] text-text-muted">
-              Lô hàng lưu kho quá ngưỡng này sẽ được liệt kê vào mục cảnh báo tồn lâu
-            </span>
+        <div className="flex flex-col gap-1 p-3 rounded-lg bg-bg-neutral-pill/50 border border-border-divider">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-semibold text-text-main text-xs block">
+                5. Ngưỡng phân loại hàng tồn lâu (ngày)
+              </span>
+              <span className="text-[11px] text-text-muted">
+                Cảnh báo khi lô hàng lưu kho vượt quá số ngày quy định
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                value={agingThreshold}
+                status={errors.agingThreshold ? 'error' : undefined}
+                onChange={(e) => {
+                  setAgingThreshold(Number(e.target.value));
+                  if (errors.agingThreshold) setErrors((prev) => ({ ...prev, agingThreshold: undefined }));
+                }}
+                className="w-24 font-bold"
+              />
+              <span className="text-xs font-bold text-text-muted">ngày</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              value={agingThreshold}
-              onChange={(e) => setAgingThreshold(Number(e.target.value))}
-              className="w-24 font-bold"
-            />
-            <span className="text-xs font-bold text-text-muted">ngày</span>
-          </div>
+          {errors.agingThreshold && (
+            <span className="text-status-error text-xs block text-right">
+              {errors.agingThreshold}
+            </span>
+          )}
         </div>
       </Card>
 

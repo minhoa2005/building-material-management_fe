@@ -1,20 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
+import clsx from 'clsx';
+import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+  EnvironmentOutlined,
+  FileTextOutlined,
+  ReloadOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
 import { Alert, Button, Input, Select, Table, Tag } from '@shared/ui';
-import { getCurrentUser, type CurrentUser } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import {
   usePutawayContextQuery,
   usePutawayTaskQuery,
   useReceivingCommandMutation,
   type PutawayContextLine,
   type PutawayTaskLine,
-  type PutawayTaskSummary,
 } from '@features/purchase-orders/api/receivingApi';
 
 export interface ReceiptPutawayWorkspaceProps {
   receiptId: string;
   receiptNo?: string;
-  canManage?: boolean;
   onChanged?: () => void;
 }
 
@@ -25,11 +32,6 @@ interface DraftAllocationRow {
   qtyBase: string;
 }
 
-interface RootStateWithOptionalAuth {
-  auth?: {
-    user?: CurrentUser | null;
-  };
-}
 
 function getLinePutawayStatus(line: PutawayContextLine): {
   label: string;
@@ -59,37 +61,31 @@ function getLinePutawayStatus(line: PutawayContextLine): {
 function getTaskStatusTag(status: string): {
   label: string;
   color: 'success' | 'processing' | 'warning' | 'default' | 'error';
+  icon: React.ReactNode;
 } {
   switch (status) {
     case 'OPEN':
-      return { label: 'Chờ xếp kệ', color: 'processing' };
+      return { label: 'Chờ xếp kệ', color: 'processing', icon: <ClockCircleOutlined /> };
     case 'PARTIAL':
-      return { label: 'Đang xếp dở', color: 'warning' };
+      return { label: 'Đang xếp dở', color: 'warning', icon: <ClockCircleOutlined /> };
     case 'CONFIRMED':
-      return { label: 'Hoàn tất xếp kệ', color: 'success' };
+      return { label: 'Hoàn tất xếp kệ', color: 'success', icon: <CheckCircleOutlined /> };
     case 'CANCELLED':
-      return { label: 'Đã hủy', color: 'error' };
+      return { label: 'Đã hủy', color: 'error', icon: <CloseCircleOutlined /> };
     default:
-      return { label: status, color: 'default' };
+      return { label: status, color: 'default', icon: null };
   }
 }
 
 export function ReceiptPutawayWorkspace({
   receiptId,
   receiptNo,
-  canManage,
   onChanged,
 }: ReceiptPutawayWorkspaceProps) {
-  const reduxUser = useSelector((state: RootStateWithOptionalAuth) => state.auth?.user);
-  const currentUser = reduxUser ?? getCurrentUser();
-
-  const canViewPutaway =
-    canManage !== undefined
-      ? true
-      : !currentUser || currentUser.role === 'warehouse' || currentUser.role === 'owner';
-
-  const effectiveCanManage =
-    canManage !== undefined ? canManage : currentUser?.role === 'warehouse';
+  const canViewPutaway = useHasPermission('putaway_task:read');
+  const canCreate = useHasPermission('putaway_task:create');
+  const canConfirm = useHasPermission('putaway_task:confirm');
+  const canCancel = useHasPermission('putaway_task:cancel');
 
   const {
     data: contextRes,
@@ -160,6 +156,7 @@ export function ReceiptPutawayWorkspace({
   // Keep draft rows synchronized when plannable lines change
   useEffect(() => {
     if (plannableLines.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDraftRows([]);
       return;
     }
@@ -208,11 +205,40 @@ export function ReceiptPutawayWorkspace({
       const rem = Number(line.remainingQtyBase ?? 0);
       next[line._id] = rem > 0 ? String(line.remainingQtyBase) : '0';
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActualQtyByLine(next);
     setTaskActionError(null);
     setUncertainTaskAction(null);
     taskOpKeyRef.current = null;
-  }, [selectedTask?._id, selectedTask?.version]);
+  }, [selectedTask?._id, selectedTask?.version, selectedTask?.lines]);
+
+  // Compute summary metrics for the selected task directly
+  const selectedTaskSummary = (() => {
+    if (!selectedTask?.lines) return { totalQty: 0, actualQty: 0, remainingQty: 0, percent: 0 };
+    let total = 0;
+    let actual = 0;
+    let remaining = 0;
+    for (const line of selectedTask.lines) {
+      total += Number(line.qtyBase ?? 0);
+      actual += Number(line.actualQtyBase ?? 0);
+      remaining += Number(line.remainingQtyBase ?? 0);
+    }
+    const percent = total > 0 ? Math.min(100, Math.round((actual / total) * 100)) : 0;
+    return { totalQty: total, actualQty: actual, remainingQty: remaining, percent };
+  })();
+
+  const handleFillAllRemaining = () => {
+    if (!selectedTask?.lines) return;
+    const next: Record<string, string> = { ...actualQtyByLine };
+    for (const line of selectedTask.lines) {
+      const rem = Number(line.remainingQtyBase ?? 0);
+      if (rem > 0) {
+        next[line._id] = String(rem);
+      }
+    }
+    setActualQtyByLine(next);
+    setTaskActionError(null);
+  };
 
   if (!canViewPutaway) {
     return null;
@@ -220,7 +246,7 @@ export function ReceiptPutawayWorkspace({
 
   if (isLoadingContext) {
     return (
-      <div className="border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <div className="border border-border-divider bg-white p-6 text-sm text-text-secondary">
         Đang tải dữ liệu phân bổ vị trí kệ...
       </div>
     );
@@ -303,6 +329,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleCreatePutawayTask = async () => {
+    if (!canCreate) return;
     setFormError(null);
     if (draftRows.length === 0) {
       setFormError('Vui lòng chọn ít nhất một dòng hàng cần xếp kệ.');
@@ -403,7 +430,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleConfirmPutawayTask = async () => {
-    if (!selectedTask) return;
+    if (!canConfirm || !selectedTask) return;
     setTaskActionError(null);
 
     const linesToConfirm: Array<{ taskLineId: string; actualQtyBase: string }> = [];
@@ -472,7 +499,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleCancelRemainder = async () => {
-    if (!selectedTask) return;
+    if (!canCancel || !selectedTask) return;
     if (!cancelReason.trim()) {
       setTaskActionError('Vui lòng nhập lý do hủy phần chưa xếp.');
       return;
@@ -526,16 +553,24 @@ export function ReceiptPutawayWorkspace({
       title: 'Mặt hàng',
       key: 'product',
       render: (_: unknown, record: PutawayContextLine) => (
-        <span className="font-medium text-slate-900">
-          {record.productNameSnapshot || record.productId || record._id}
-        </span>
+        <div>
+          <span className="font-semibold text-text-main">
+            {record.productNameSnapshot || record.productId || record._id}
+          </span>
+          {record.productNameSnapshot && record.productId && (
+            <div className="text-[11px] font-mono text-text-muted">{record.productId}</div>
+          )}
+        </div>
       ),
     },
     {
       title: 'Mã lô',
       key: 'lot',
       render: (_: unknown, record: PutawayContextLine) => (
-        <span className="font-mono text-slate-700">
+        <span
+          className="inline-flex items-center font-mono text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200"
+          title={record.lotId}
+        >
           {record.lotLabelSnapshot || record.lotId || '—'}
         </span>
       ),
@@ -551,14 +586,33 @@ export function ReceiptPutawayWorkspace({
       ),
     },
     {
-      title: 'Đã xếp lên kệ',
-      key: 'placedQtyBase',
-      align: 'right' as const,
-      render: (_: unknown, record: PutawayContextLine) => (
-        <span className="tabular-nums font-semibold text-emerald-700">
-          {record.placedQtyBase ?? '0'}
-        </span>
-      ),
+      title: 'Tiến độ cất kệ',
+      key: 'putawayProgress',
+      align: 'center' as const,
+      render: (_: unknown, record: PutawayContextLine) => {
+        const received = Number(record.receivedQtyBase ?? record.qtyBase ?? 0);
+        const placed = Number(record.placedQtyBase ?? 0);
+        const pct = received > 0 ? Math.min(100, Math.round((placed / received) * 100)) : 0;
+        return (
+          <div className="w-36 mx-auto space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-text-secondary">
+              <span className="font-semibold text-emerald-700 tabular-nums">{placed}</span>
+              <span className="text-text-muted">/</span>
+              <span className="tabular-nums">{received}</span>
+              <span className="font-medium text-slate-600">({pct}%)</span>
+            </div>
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+              <div
+                className={clsx(
+                  'h-full transition-all duration-300 rounded-full',
+                  pct === 100 ? 'bg-emerald-500' : pct > 0 ? 'bg-brand' : 'bg-transparent'
+                )}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: 'Đang chờ cất',
@@ -588,75 +642,43 @@ export function ReceiptPutawayWorkspace({
     },
   ];
 
-  const taskSummaryColumns = [
-    {
-      title: 'Mã phiếu xếp kệ',
-      key: 'documentNo',
-      render: (_: unknown, record: PutawayTaskSummary) => (
-        <span className="font-mono font-semibold text-slate-900">{record.documentNo}</span>
-      ),
-    },
-    {
-      title: 'Phiên bản',
-      key: 'version',
-      align: 'right' as const,
-      render: (_: unknown, record: PutawayTaskSummary) => (
-        <span className="tabular-nums text-slate-700">{record.version}</span>
-      ),
-    },
-    {
-      title: 'Trạng thái',
-      key: 'workflowStatus',
-      render: (_: unknown, record: PutawayTaskSummary) => {
-        const st = getTaskStatusTag(record.workflowStatus);
-        return <Tag color={st.color}>{st.label}</Tag>;
-      },
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      align: 'right' as const,
-      render: (_: unknown, record: PutawayTaskSummary) => {
-        const isSelected = record._id === effectiveTaskId;
-        return (
-          <Button
-            size="small"
-            type={isSelected ? 'primary' : 'default'}
-            onClick={() => setSelectedTaskId(record._id)}
-          >
-            {isSelected ? 'Đang mở' : 'Xem phiếu xếp kệ'}
-          </Button>
-        );
-      },
-    },
-  ];
-
-  const isSelectedTaskEditable =
-    effectiveCanManage &&
-    (selectedTask?.workflowStatus === 'OPEN' || selectedTask?.workflowStatus === 'PARTIAL');
+  const isTaskOpen = selectedTask?.workflowStatus === 'OPEN' || selectedTask?.workflowStatus === 'PARTIAL';
+  const canConfirmSelectedTask = canConfirm && isTaskOpen;
+  const canCancelSelectedTask = canCancel && isTaskOpen;
 
   const taskDetailColumns = [
     {
       title: 'Mặt hàng',
       key: 'productNameSnapshot',
       render: (_: unknown, record: PutawayTaskLine) => (
-        <span className="font-medium text-slate-900">
-          {record.productNameSnapshot || record.productId}
-        </span>
+        <div>
+          <div className="font-medium text-text-main">
+            {record.productNameSnapshot || record.productId}
+          </div>
+          {record.productNameSnapshot && record.productId && (
+            <div className="text-[11px] font-mono text-text-muted">{record.productId}</div>
+          )}
+        </div>
       ),
     },
     {
       title: 'Mã lô',
       key: 'lotId',
       render: (_: unknown, record: PutawayTaskLine) => (
-        <span className="font-mono text-slate-700">{record.lotId || '—'}</span>
+        <span
+          className="inline-flex items-center font-mono text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200"
+          title={record.lotId}
+        >
+          {record.lotId || '—'}
+        </span>
       ),
     },
     {
       title: 'Vị trí kệ đích',
       key: 'toLocationId',
       render: (_: unknown, record: PutawayTaskLine) => (
-        <span className="font-medium text-slate-900">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50/80 border border-amber-200 px-2 py-1 rounded">
+          <EnvironmentOutlined className="text-amber-600" />
           {locationLabelMap.get(record.details.toLocationId) || record.details.toLocationId}
         </span>
       ),
@@ -666,7 +688,7 @@ export function ReceiptPutawayWorkspace({
       key: 'qtyBase',
       align: 'right' as const,
       render: (_: unknown, record: PutawayTaskLine) => (
-        <span className="tabular-nums text-slate-800">{record.qtyBase}</span>
+        <span className="tabular-nums font-medium text-text-main">{record.qtyBase}</span>
       ),
     },
     {
@@ -681,13 +703,21 @@ export function ReceiptPutawayWorkspace({
       title: 'Còn lại',
       key: 'remainingQtyBase',
       align: 'right' as const,
-      render: (_: unknown, record: PutawayTaskLine) => (
-        <span className="tabular-nums font-semibold text-amber-700">
-          {record.remainingQtyBase}
-        </span>
-      ),
+      render: (_: unknown, record: PutawayTaskLine) => {
+        const rem = Number(record.remainingQtyBase ?? 0);
+        return (
+          <span
+            className={clsx(
+              'tabular-nums font-semibold',
+              rem > 0 ? 'text-amber-700' : 'text-slate-400'
+            )}
+          >
+            {record.remainingQtyBase}
+          </span>
+        );
+      },
     },
-    ...(isSelectedTaskEditable
+    ...(canConfirmSelectedTask
       ? [
           {
             title: 'Số lượng thực cất',
@@ -699,8 +729,9 @@ export function ReceiptPutawayWorkspace({
                 return <Tag color="success">Đã đủ</Tag>;
               }
               return (
-                <div className="ml-auto w-28">
+                <div className="ml-auto flex items-center justify-end gap-1.5 w-32">
                   <Input
+                    className="text-right"
                     aria-label={`Thực cất dòng ${index + 1}`}
                     value={actualQtyByLine[record._id] ?? String(record.remainingQtyBase ?? '')}
                     disabled={isMutating || uncertainTaskAction !== null}
@@ -713,6 +744,21 @@ export function ReceiptPutawayWorkspace({
                       }));
                     }}
                   />
+                  <Button
+                    size="small"
+                    title="Điền số lượng còn lại"
+                    disabled={isMutating || uncertainTaskAction !== null}
+                    onClick={() => {
+                      taskOpKeyRef.current = null;
+                      setTaskActionError(null);
+                      setActualQtyByLine((prev) => ({
+                        ...prev,
+                        [record._id]: String(record.remainingQtyBase ?? '0'),
+                      }));
+                    }}
+                  >
+                    Đủ
+                  </Button>
                 </div>
               );
             },
@@ -724,16 +770,17 @@ export function ReceiptPutawayWorkspace({
   return (
     <div className="space-y-6">
       {/* Section 1: Tiến độ phân bổ vị trí kệ theo dòng hàng */}
-      <div className="border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+      <div className="border border-border-divider bg-bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider px-5 py-3.5 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-text-main">
               Tiến độ xếp kệ theo dòng hàng
             </h3>
             {receiptNo && <Tag color="blue">{receiptNo}</Tag>}
           </div>
           <Button
             size="small"
+            icon={<ReloadOutlined />}
             onClick={() => {
               void refetchContext();
               if (effectiveTaskId) void refetchTask();
@@ -753,10 +800,15 @@ export function ReceiptPutawayWorkspace({
       </div>
 
       {/* Section 2: Lập phiếu xếp kệ cho lượng hàng chưa phân bổ */}
-      {effectiveCanManage && plannableLines.length > 0 && (
-        <div className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-base font-semibold text-slate-900">Lập phiếu xếp kệ</h3>
+      {canCreate && plannableLines.length > 0 && (
+        <div className="border border-border-divider bg-bg-card shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider px-5 py-3.5 bg-slate-50/50">
+            <div>
+              <h3 className="text-base font-semibold text-text-main">Lập phiếu xếp kệ</h3>
+              <p className="text-xs text-text-secondary mt-0.5">
+                Phân bổ {plannableLines.length} mặt hàng còn tại khu tiếp nhận lên các ô kệ lưu kho
+              </p>
+            </div>
             <div className="flex items-center gap-2">
               {draftRows.length === 0 && (
                 <Button size="small" onClick={handleResetDraftRows}>
@@ -800,10 +852,10 @@ export function ReceiptPutawayWorkspace({
               />
             )}
 
-            <div className="overflow-x-auto border border-slate-200">
+            <div className="overflow-x-auto border border-border-divider rounded-sm">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+                  <tr className="border-b border-border-divider bg-slate-50 text-xs font-semibold uppercase text-text-secondary">
                     <th className="px-4 py-2.5">Mặt hàng</th>
                     <th className="px-4 py-2.5">Mã lô</th>
                     <th className="px-4 py-2.5 text-right">Chưa phân bổ</th>
@@ -812,11 +864,11 @@ export function ReceiptPutawayWorkspace({
                     <th className="px-4 py-2.5 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-border-divider">
                   {draftRows.map((row, idx) => {
                     const srcLine = plannableLineMap.get(row.receiptLineId);
                     return (
-                      <tr key={row.rowKey} className="hover:bg-slate-50/70">
+                      <tr key={row.rowKey} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-2.5">
                           <Select
                             aria-label={`Mặt hàng phân bổ ${idx + 1}`}
@@ -831,10 +883,12 @@ export function ReceiptPutawayWorkspace({
                             }))}
                           />
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-slate-700">
-                          {srcLine?.lotLabelSnapshot || srcLine?.lotId || '—'}
+                        <td className="px-4 py-2.5 font-mono text-xs text-text-secondary">
+                          <span className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                            {srcLine?.lotLabelSnapshot || srcLine?.lotId || '—'}
+                          </span>
                         </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-medium text-slate-700">
+                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-text-main">
                           {srcLine?.unplannedQtyBase ?? '0'}
                         </td>
                         <td className="px-4 py-2.5">
@@ -894,118 +948,295 @@ export function ReceiptPutawayWorkspace({
         </div>
       )}
 
-      {/* Section 3: Danh sách phiếu xếp kệ & Xác nhận thực cất */}
-      <div className="border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h3 className="text-base font-semibold text-slate-900">Danh sách phiếu xếp kệ</h3>
-          <span className="text-sm font-medium text-slate-600 tabular-nums">
-            Tổng số: {context.tasks.length} phiếu
+      {/* Section 3: Danh sách phiếu xếp kệ & Chi tiết thực cất (Master-Detail Workspace) */}
+      <div className="border border-border-divider bg-bg-card shadow-xs">
+        {/* Workspace Section Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider px-5 py-3.5 bg-slate-50/60">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-50 text-brand">
+              <FileTextOutlined className="text-base" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-semibold text-text-main">
+                  Danh sách phiếu xếp kệ
+                </h3>
+                <Tag color="blue" className="font-medium">
+                  Tổng số: {context.tasks.length} phiếu
+                </Tag>
+              </div>
+              <p className="text-xs text-text-secondary mt-0.5">
+                Quản lý các đợt cất hàng lên kệ lưu trữ và cập nhật số lượng thực tế
+              </p>
+            </div>
+          </div>
+          <span className="text-xs text-text-muted">
+            Chọn phiếu ở danh sách bên dưới để xem chi tiết và xác nhận cất hàng
           </span>
         </div>
 
         {context.tasks.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-text-muted">
             Chưa có phiếu xếp kệ nào được lập cho phiếu nhập kho này.
           </div>
         ) : (
-          <Table
-            dataSource={context.tasks}
-            columns={taskSummaryColumns}
-            rowKey="_id"
-            pagination={false}
-            size="middle"
-          />
-        )}
+          <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border-divider">
+            {/* Cột trái: Master Task Queue (5 / 12) */}
+            <div className="lg:col-span-5 p-4 space-y-2.5 bg-slate-50/40">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                  Hàng đợi phiếu ({context.tasks.length})
+                </span>
+                <span className="text-xs text-text-muted">Bấm thẻ để mở chi tiết</span>
+              </div>
 
-        {effectiveTaskId && (
-          <div className="border-t border-slate-200 bg-slate-50/50 p-5 space-y-4">
-            {isFetchingTask && !selectedTask ? (
-              <div className="text-sm text-slate-600">Đang tải chi tiết phiếu xếp kệ...</div>
-            ) : selectedTask ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <h4 className="text-sm font-semibold text-slate-900">
-                      Chi tiết phiếu xếp kệ: {selectedTask.documentNo}
-                    </h4>
-                    <Tag color={getTaskStatusTag(selectedTask.workflowStatus).color}>
-                      {getTaskStatusTag(selectedTask.workflowStatus).label}
-                    </Tag>
+              <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
+                {context.tasks.map((task) => {
+                  const isSelected = task._id === effectiveTaskId;
+                  const st = getTaskStatusTag(task.workflowStatus);
+
+                  return (
+                    <div
+                      key={task._id}
+                      onClick={() => setSelectedTaskId(task._id)}
+                      className={clsx(
+                        'cursor-pointer rounded-md border p-3.5 transition-all text-left',
+                        isSelected
+                          ? 'border-brand bg-white shadow-xs border-l-4'
+                          : 'border-border-divider bg-white hover:border-slate-300 hover:bg-slate-50/80'
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="font-mono text-sm font-bold text-text-main truncate"
+                              title={task.documentNo}
+                            >
+                              {task.documentNo}
+                            </span>
+                            <span className="text-[10px] text-text-muted bg-slate-100 px-1 rounded border border-slate-200">
+                              v{task.version}
+                            </span>
+                          </div>
+                        </div>
+                        <Tag color={st.color} icon={st.icon} className="mr-0 text-xs shrink-0">
+                          {st.label}
+                        </Tag>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-slate-100">
+                        <span className="text-xs text-text-muted">
+                          {isSelected ? (
+                            <span className="font-medium text-brand flex items-center gap-1.5">
+                              <span className="h-1.5 w-1.5 rounded-full bg-brand inline-block" />
+                              Đang mở chi tiết
+                            </span>
+                          ) : (
+                            'Bấm để xem'
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cột phải: Detail Work Area (7 / 12) */}
+            <div className="lg:col-span-7 p-5 bg-white">
+              {isFetchingTask && !selectedTask ? (
+                <div className="flex items-center justify-center p-12 text-sm text-text-secondary">
+                  Đang tải chi tiết phiếu xếp kệ...
+                </div>
+              ) : selectedTask ? (
+                <div className="space-y-4">
+                  {/* Task Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-divider">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-base font-semibold text-text-main">
+                          Chi tiết phiếu xếp kệ: {selectedTask.documentNo}
+                        </h4>
+                        <Tag
+                          color={getTaskStatusTag(selectedTask.workflowStatus).color}
+                          icon={getTaskStatusTag(selectedTask.workflowStatus).icon}
+                        >
+                          {getTaskStatusTag(selectedTask.workflowStatus).label}
+                        </Tag>
+                        <span className="text-xs text-text-muted font-mono bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                          v{selectedTask.version}
+                        </span>
+                      </div>
+                      <p className="text-xs text-text-secondary">
+                        Đích lưu kho:{' '}
+                        {Array.from(
+                          new Set(
+                            selectedTask.lines.map(
+                              (l) =>
+                                locationLabelMap.get(l.details.toLocationId) ||
+                                l.details.toLocationId
+                            )
+                          )
+                        ).join(', ')}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {canConfirmSelectedTask && (
+                        <>
+                          {selectedTaskSummary.remainingQty > 0 && (
+                            <Button
+                              size="small"
+                              icon={<ThunderboltOutlined />}
+                              onClick={handleFillAllRemaining}
+                              title="Điền tự động số lượng còn lại vào tất cả các dòng"
+                            >
+                              Điền đủ tất cả
+                            </Button>
+                          )}
+                          <Button
+                            type="primary"
+                            loading={isMutating && activeMutation === 'confirm'}
+                            disabled={isMutating && activeMutation !== 'confirm'}
+                            onClick={() => void handleConfirmPutawayTask()}
+                          >
+                            Xác nhận cất hàng
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  {isSelectedTaskEditable && (
-                    <Button
-                      type="primary"
-                      loading={isMutating && activeMutation === 'confirm'}
-                      disabled={isMutating && activeMutation !== 'confirm'}
-                      onClick={() => void handleConfirmPutawayTask()}
+                  {/* Task KPI Mini Strip */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-md border border-border-divider bg-slate-50/70 p-3">
+                      <div className="text-xs text-text-secondary font-medium">Kế hoạch xếp</div>
+                      <div className="mt-1 text-lg font-bold text-text-main tabular-nums">
+                        {selectedTaskSummary.totalQty}{' '}
+                        <span className="text-xs font-normal text-text-muted">sp</span>
+                      </div>
+                    </div>
+                    <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3">
+                      <div className="text-xs text-emerald-800 font-medium">Đã cất lên kệ</div>
+                      <div className="mt-1 text-lg font-bold text-emerald-700 tabular-nums">
+                        {selectedTaskSummary.actualQty}{' '}
+                        <span className="text-xs font-normal text-emerald-600">sp</span>
+                      </div>
+                    </div>
+                    <div
+                      className={clsx(
+                        'rounded-md border p-3',
+                        selectedTaskSummary.remainingQty > 0
+                          ? 'border-amber-200 bg-amber-50/60'
+                          : 'border-slate-200 bg-slate-50/40'
+                      )}
                     >
-                      Xác nhận cất hàng
-                    </Button>
-                  )}
-                </div>
+                      <div
+                        className={clsx(
+                          'text-xs font-medium',
+                          selectedTaskSummary.remainingQty > 0
+                            ? 'text-amber-800'
+                            : 'text-text-muted'
+                        )}
+                      >
+                        Còn lại cần cất
+                      </div>
+                      <div
+                        className={clsx(
+                          'mt-1 text-lg font-bold tabular-nums',
+                          selectedTaskSummary.remainingQty > 0
+                            ? 'text-amber-700'
+                            : 'text-slate-500'
+                        )}
+                      >
+                        {selectedTaskSummary.remainingQty}{' '}
+                        <span className="text-xs font-normal">sp</span>
+                      </div>
+                    </div>
+                  </div>
 
-                {taskActionError && (
-                  <Alert
-                    type={uncertainTaskAction ? 'warning' : 'error'}
-                    title={taskActionError}
-                    action={
-                      uncertainTaskAction === 'confirm' ? (
+                  {/* Errors */}
+                  {taskActionError && (
+                    <Alert
+                      type={uncertainTaskAction ? 'warning' : 'error'}
+                      title={taskActionError}
+                      action={
+                        uncertainTaskAction === 'confirm' ? (
+                          <Button
+                            size="small"
+                            disabled={isMutating}
+                            onClick={() => void handleConfirmPutawayTask()}
+                          >
+                            Thử lại xác nhận
+                          </Button>
+                        ) : uncertainTaskAction === 'cancel' ? (
+                          <Button
+                            size="small"
+                            disabled={isMutating}
+                            onClick={() => void handleCancelRemainder()}
+                          >
+                            Thử lại hủy
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  )}
+
+                  {/* Task Lines Table */}
+                  <div className="border border-border-divider bg-white rounded-sm overflow-hidden">
+                    <Table
+                      dataSource={selectedTask.lines}
+                      columns={taskDetailColumns}
+                      rowKey="_id"
+                      pagination={false}
+                      size="middle"
+                    />
+                  </div>
+
+                  {/* Cancel Remainder Section */}
+                  {canCancelSelectedTask && selectedTaskSummary.remainingQty > 0 && (
+                    <div className="rounded-md border border-rose-100 bg-rose-50/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <span className="text-xs font-semibold text-rose-900 block">
+                          Hủy phần chưa xếp ({selectedTaskSummary.remainingQty} sp)
+                        </span>
+                        <span className="text-[11px] text-rose-700">
+                          Nếu hàng thực tế thiếu hụt hoặc hư hỏng không thể xếp tiếp lên kệ
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-56">
+                          <Input
+                            placeholder="Lý do hủy phần chưa xếp..."
+                            size="small"
+                            value={cancelReason}
+                            disabled={isMutating || uncertainTaskAction !== null}
+                            onChange={(e) => {
+                              taskOpKeyRef.current = null;
+                              setTaskActionError(null);
+                              setCancelReason(e.target.value);
+                            }}
+                          />
+                        </div>
                         <Button
                           size="small"
-                          disabled={isMutating}
-                          onClick={() => void handleConfirmPutawayTask()}
-                        >
-                          Thử lại xác nhận
-                        </Button>
-                      ) : uncertainTaskAction === 'cancel' ? (
-                        <Button
-                          size="small"
-                          disabled={isMutating}
+                          danger
+                          disabled={isMutating || !cancelReason.trim()}
                           onClick={() => void handleCancelRemainder()}
                         >
-                          Thử lại hủy
+                          Hủy phần chưa xếp
                         </Button>
-                      ) : undefined
-                    }
-                  />
-                )}
-
-                <div className="border border-slate-200 bg-white">
-                  <Table
-                    dataSource={selectedTask.lines}
-                    columns={taskDetailColumns}
-                    rowKey="_id"
-                    pagination={false}
-                    size="middle"
-                  />
-                </div>
-
-                {isSelectedTaskEditable && (
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
-                    <div className="w-64">
-                      <Input
-                        placeholder="Lý do hủy phần chưa xếp..."
-                        value={cancelReason}
-                        disabled={isMutating || uncertainTaskAction !== null}
-                        onChange={(e) => {
-                          taskOpKeyRef.current = null;
-                          setTaskActionError(null);
-                          setCancelReason(e.target.value);
-                        }}
-                      />
+                      </div>
                     </div>
-                    <Button
-                      danger
-                      disabled={isMutating}
-                      onClick={() => void handleCancelRemainder()}
-                    >
-                      Hủy phần chưa xếp
-                    </Button>
-                  </div>
-                )}
-              </>
-            ) : null}
+                  )}
+                </div>
+              ) : (
+                <div className="p-8 text-center text-sm text-text-muted">
+                  Vui lòng chọn một phiếu xếp kệ từ danh sách bên trái để xem chi tiết.
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

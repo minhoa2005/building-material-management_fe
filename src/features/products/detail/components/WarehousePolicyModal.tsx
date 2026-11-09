@@ -28,6 +28,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
   const [configurePolicy, { isLoading }] = useConfigureWarehousePolicyMutation();
 
   const warehouses = optionsData?.data?.warehouses || [];
+  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
 
   const handleSubmit = async () => {
     setErrorMsg('');
@@ -70,7 +71,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
 
       await configurePolicy({
         productId: product.id,
-        warehouseId: values.warehouseId || existingPolicy?.warehouse?.id || '',
+        warehouseId: values.warehouseId || existingPolicy?.warehouse?.id || (existingPolicy as any)?.warehouseId || '',
         expectedVersion: existingPolicy ? existingPolicy.version : 0,
         minimumQtyBase: String(minNum),
         targetQtyBase: String(targetNum),
@@ -96,16 +97,16 @@ export const WarehousePolicyModal: React.FC<Props> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Cấu hình chính sách tồn kho: ${product.name}`}
+      title={`Cấu hình chính sách tồn kho: ${product.name || product.sku}`}
       className="max-w-md"
     >
       <Form
         form={form}
         layout="vertical"
         initialValues={{
-          warehouseId: existingPolicy?.warehouse?.id,
-          minimumQtyBase: existingPolicy?.minimumQtyBase || '0',
-          targetQtyBase: existingPolicy?.targetQtyBase || '0',
+          warehouseId: existingPolicy?.warehouse?.id || (existingPolicy as any)?.warehouseId,
+          minimumQtyBase: existingPolicy?.minimumQtyBase || existingPolicy?.minimumQty || '0',
+          targetQtyBase: existingPolicy?.targetQtyBase || existingPolicy?.targetQty || '0',
         }}
         className="space-y-4 p-4"
       >
@@ -125,7 +126,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
 
         <Form.Item
           name="minimumQtyBase"
-          label={`Tồn tối thiểu (${product.baseUom.name}) (*)`}
+          label={`Tồn tối thiểu (${baseUomName}) (*)`}
           rules={[{ required: true, message: 'Nhập tồn tối thiểu.' }]}
         >
           <Input type="number" min="0" step="any" className="font-mono" />
@@ -133,7 +134,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
 
         <Form.Item
           name="targetQtyBase"
-          label={`Tồn mục tiêu (${product.baseUom.name})`}
+          label={`Tồn mục tiêu (${baseUomName})`}
         >
           <Input type="number" min="0" step="any" placeholder="Mặc định bằng tồn tối thiểu" className="font-mono" />
         </Form.Item>

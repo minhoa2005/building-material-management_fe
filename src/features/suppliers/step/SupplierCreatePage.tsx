@@ -59,12 +59,15 @@ export const SupplierCreatePage: React.FC = () => {
       navigate(`/suppliers/${res.data.id}`);
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string; code?: string } };
-      if (apiErr?.data?.message) {
-        setErrorMsg(
-          apiErr.data.code === 'ERR-CORE-409-002'
-            ? 'Mã nhà cung cấp này đã tồn tại trong hệ thống. Vui lòng chọn mã khác.'
-            : apiErr.data.message
-        );
+      if (apiErr?.data?.code === 'ERR-CORE-409-002') {
+        form.setFields([
+          {
+            name: 'code',
+            errors: ['Mã nhà cung cấp này đã tồn tại trong hệ thống. Vui lòng chọn mã khác.'],
+          },
+        ]);
+      } else if (apiErr?.data?.message) {
+        setErrorMsg(apiErr.data.message);
       } else if (err instanceof Error) {
         setErrorMsg(err.message);
       } else {
@@ -86,10 +89,10 @@ export const SupplierCreatePage: React.FC = () => {
       </div>
 
       <PageHeader
-        title="Tạo Nhà Cung Cấp Mới"
+        title="Thêm nhà cung cấp"
         icon={<ShopOutlined />}
         breadcrumbItems={[
-          { title: 'Nhà Cung Cấp', path: '/suppliers' },
+          { title: 'Nhà cung cấp', path: '/suppliers' },
           'Tạo mới',
         ]}
       />
@@ -110,7 +113,6 @@ export const SupplierCreatePage: React.FC = () => {
                 { required: true, whitespace: true, message: 'Nhập mã nhà cung cấp.' },
                 { max: 30, message: 'Tối đa 30 ký tự.' },
               ]}
-              extra="Tự động chuẩn hóa viết hoa, không khoảng trắng (Ví dụ: SUP-VIG01)."
             >
               <Input placeholder="SUP-VIG01" className="font-mono uppercase" />
             </Form.Item>
@@ -171,7 +173,7 @@ export const SupplierCreatePage: React.FC = () => {
             Hủy bỏ
           </Button>
           <Button type="primary" loading={isLoading} onClick={handleSubmit}>
-            Lưu nhà cung cấp (Version 1)
+            Lưu nhà cung cấp
           </Button>
         </div>
       </Form>

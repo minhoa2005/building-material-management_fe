@@ -11,13 +11,15 @@ const mockUoms = [
   { id: 'uom-01', code: 'VIEN', name: 'Viên' },
   { id: 'uom-02', code: 'M2', name: 'Mét vuông' },
 ];
+const categoryId = '67ad50400123456789abcdef';
+const mockCategories = [{ id: categoryId, code: 'GACH-LAT-NEN', name: 'Gạch lát nền' }];
 
 vi.mock('@features/products/api/productsApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/products/api/productsApi')>();
   return {
     ...actual,
     useGetProductOptionsQuery: vi.fn(() => ({
-      data: { data: { uoms: mockUoms } },
+      data: { data: { uoms: mockUoms, categories: mockCategories } },
       isLoading: false,
     })),
     useCreateProductMutation: vi.fn(() => [
@@ -48,6 +50,13 @@ const renderComponent = () => {
   );
 };
 
+const selectCatalogueOptions = async (container: HTMLElement) => {
+  fireEvent.mouseDown(container.querySelector('#baseUnit') as HTMLElement);
+  fireEvent.click(await screen.findByText('Viên (VIEN)'));
+  fireEvent.mouseDown(container.querySelector('#categoryId') as HTMLElement);
+  fireEvent.click(await screen.findByText('Gạch lát nền'));
+};
+
 describe('ProductCreatePage validation and submission', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -68,6 +77,7 @@ describe('ProductCreatePage validation and submission', () => {
     expect(await screen.findByText('Vui lòng nhập mã SKU sản phẩm.')).toBeInTheDocument();
     expect(await screen.findByText('Vui lòng nhập tên sản phẩm.')).toBeInTheDocument();
     expect(await screen.findByText('Vui lòng chọn đơn vị tính gốc.')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng chọn danh mục sản phẩm.')).toBeInTheDocument();
     expect(createMockProductMutation).not.toHaveBeenCalled();
   });
 
@@ -101,7 +111,7 @@ describe('ProductCreatePage validation and submission', () => {
     ).toBeInTheDocument();
   });
 
-  it('sends dimension values as strings in the API payload', async () => {
+  it('sends the selected category ID, UOM code and decimal strings', async () => {
     createMockProductMutation.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ data: { id: 'prod-new-123' } }),
     });
@@ -120,10 +130,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(widthInput, { target: { value: '600' } });
     fireEvent.change(thicknessInput, { target: { value: '9.5' } });
 
-    const select = container.querySelector('#baseUomId') as HTMLElement;
-    fireEvent.mouseDown(select);
-    const option = await screen.findByText('Viên (VIEN)');
-    fireEvent.click(option);
+    await selectCatalogueOptions(container);
 
     const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
     fireEvent.click(submitBtn);
@@ -132,12 +139,12 @@ describe('ProductCreatePage validation and submission', () => {
       expect(createMockProductMutation).toHaveBeenCalledWith({
         sku: 'GAC-TEST-01',
         name: 'Gạch Test 60x60',
-        baseUomId: 'uom-01',
+        baseUnit: 'VIEN',
         wholeBaseUnits: true,
         lengthMm: '600',
         widthMm: '600',
         thicknessMm: '9.5',
-        category: undefined,
+        categoryId,
         brand: undefined,
         material: undefined,
         surface: undefined,
@@ -165,10 +172,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(skuInput, { target: { value: 'GAC-DUP-01' } });
     fireEvent.change(nameInput, { target: { value: 'Gạch Men' } });
 
-    const select = container.querySelector('#baseUomId') as HTMLElement;
-    fireEvent.mouseDown(select);
-    const option = await screen.findByText('Viên (VIEN)');
-    fireEvent.click(option);
+    await selectCatalogueOptions(container);
 
     const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
     fireEvent.click(submitBtn);
@@ -184,7 +188,7 @@ describe('ProductCreatePage validation and submission', () => {
         data: {
           code: 'ERR-CORE-400-001',
           fieldErrors: [
-            { path: 'body.thicknessMm', message: 'Kích thước phải là chuỗi số thập phân không âm' },
+            { path: 'body.categoryId', message: 'ObjectId không hợp lệ' },
           ],
         },
       }),
@@ -198,16 +202,13 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(skuInput, { target: { value: 'GAC-NEW-01' } });
     fireEvent.change(nameInput, { target: { value: 'Gạch Men' } });
 
-    const select = container.querySelector('#baseUomId') as HTMLElement;
-    fireEvent.mouseDown(select);
-    const option = await screen.findByText('Viên (VIEN)');
-    fireEvent.click(option);
+    await selectCatalogueOptions(container);
 
     const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(
-      await screen.findByText('Kích thước phải là chuỗi số thập phân không âm')
+      await screen.findByText('ObjectId không hợp lệ')
     ).toBeInTheDocument();
   });
 });

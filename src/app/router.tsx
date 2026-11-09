@@ -12,6 +12,7 @@ import {
 import { Button, Loader } from '@shared/ui';
 import { getAccessToken } from '@shared/lib/authToken';
 import { getSessionRole } from '@shared/lib/authSession';
+import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { getFirstSidebarRouteForRole, routesConfig, type AppRouteItem } from './routes.config';
@@ -50,6 +51,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 }) => {
   const origin = React.useContext(NavigationOriginContext);
   const isAuth = Boolean(getAccessToken());
+  const permissions = useSessionPermissions();
 
   if (requiresAuth && !isAuth) {
     return <Navigate to="/login" replace />;
@@ -57,10 +59,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  if (requiredPermission && !getCurrentUser()?.permissions?.includes(requiredPermission)) return <Navigate to="/forbidden" replace />;
-  if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
+  const hasRoutePerm = !requiredPermission || permissions.includes(requiredPermission) || (getCurrentUser()?.permissions?.includes(requiredPermission) ?? false);
+  if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) || !hasRoutePerm) {
     const target = origin === 'history' && role
-      ? getFirstSidebarRouteForRole(role, [role])
+      ? getFirstSidebarRouteForRole(role, [role], permissions)
       : '/forbidden';
     return <Navigate to={target} replace />;
   }

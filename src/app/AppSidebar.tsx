@@ -38,6 +38,7 @@ export interface AppSidebarProps {
   userName?: string;
   userEmail?: string;
   onLogout?: () => void;
+  isLoggingOut?: boolean;
 }
 
 const AVATAR_STYLE = {
@@ -83,6 +84,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   userName,
   userEmail,
   onLogout,
+  isLoggingOut = false,
 }) => {
   const location = useLocation();
   const role = useCurrentRole();
@@ -123,11 +125,12 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         key: 'logout',
         icon: <LogoutOutlined />,
         danger: true,
-        label: 'Đăng xuất khỏi hệ thống',
+        label: isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất khỏi hệ thống',
+        disabled: isLoggingOut,
         onClick: onLogout,
       },
     ],
-    [onLogout],
+    [onLogout, isLoggingOut],
   );
 
   return (

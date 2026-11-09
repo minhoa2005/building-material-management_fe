@@ -19,6 +19,7 @@ import type { ColumnsType } from '@shared/ui/Table';
 import { useCurrentRole } from '@shared/hooks';
 import {
   useGetProductByIdQuery,
+  useGetProductOptionsQuery,
   useGetProductConversionsQuery,
   useGetWarehousePoliciesQuery,
   type ProductConversionItem,
@@ -68,8 +69,16 @@ export const ProductDetailPage: React.FC = () => {
     skip: !id || !isOwner,
   });
 
-  const conversions = conversionsRes?.data?.items || product?.currentConversions || [];
-  const policies = policiesRes?.data || [];
+  const { data: optionsRes } = useGetProductOptionsQuery();
+
+  const rawConversions = conversionsRes?.data;
+  const conversions =
+    (Array.isArray(rawConversions) ? rawConversions : rawConversions?.items) ||
+    product?.currentConversions ||
+    [];
+  const rawPolicies = policiesRes?.data;
+  const policies =
+    (Array.isArray(rawPolicies) ? rawPolicies : (rawPolicies as any)?.items) || [];
 
   if (isLoadingProduct) {
     return <div className="p-6 text-text-muted">Đang tải thông tin sản phẩm...</div>;
@@ -88,6 +97,16 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
+  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
+  const categoryName =
+    optionsRes?.data?.categories?.find(
+      (c) => c.id === product.categoryId || c.code === product.category
+    )?.name ||
+    product.category ||
+    '—';
+  const brandName = product.brand || (product as any).manufacturerCode || '—';
+  const thicknessValue = product.thicknessMm ?? (product as any).heightMm;
+
   const conversionColumns: ColumnsType<ProductConversionItem> = [
     {
       title: 'Đơn vị quy đổi',
@@ -95,19 +114,19 @@ export const ProductDetailPage: React.FC = () => {
       width: 180,
       render: (_, item) => (
         <div className="font-semibold text-text-main text-xs">
-          {item.uom?.name || item.uom?.code}
+          {item.uom?.name || item.uom?.code || '—'}
         </div>
       ),
     },
     {
-      title: `Hệ số quy đổi (${product.baseUom.name})`,
+      title: `Hệ số quy đổi (${baseUomName})`,
       dataIndex: 'basePerUnit',
       key: 'basePerUnit',
       width: 200,
       align: 'right',
       render: (factor: string) => (
         <span className="font-mono text-xs font-bold text-brand">
-          {factor} {product.baseUom.name}
+          {factor} {baseUomName}
         </span>
       ),
     },
@@ -155,7 +174,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: `Tồn tối thiểu (${product.baseUom.name})`,
+      title: `Tồn tối thiểu (${baseUomName})`,
       dataIndex: 'minimumQtyBase',
       key: 'minimumQtyBase',
       width: 180,
@@ -163,7 +182,7 @@ export const ProductDetailPage: React.FC = () => {
       render: (val: string) => <span className="font-mono font-bold text-xs">{val}</span>,
     },
     {
-      title: `Tồn mục tiêu (${product.baseUom.name})`,
+      title: `Tồn mục tiêu (${baseUomName})`,
       dataIndex: 'targetQtyBase',
       key: 'targetQtyBase',
       width: 180,
@@ -261,19 +280,21 @@ export const ProductDetailPage: React.FC = () => {
               <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
                 {product.sku}
               </span>
-              <Tag color="blue">Phiên bản v{product.version}</Tag>
+              <Tag color="blue">Phiên bản v{product.version || 1}</Tag>
               <Tag color={product.isActive ? 'green' : 'default'}>
                 {product.isActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
               </Tag>
             </div>
-            <h1 className="text-xl font-bold text-text-main mt-1.5">{product.name}</h1>
+            <h1 className="text-xl font-bold text-text-main mt-1.5">
+              {product.name || product.sku}
+            </h1>
           </div>
 
           <div className="flex items-center gap-6 border-t sm:border-t-0 sm:border-l border-border-divider sm:pl-6 pt-3 sm:pt-0">
             <div>
               <div className="text-xs text-text-muted">Đơn vị tính gốc</div>
               <div className="text-base font-bold text-brand mt-0.5">
-                {product.baseUom.name} ({product.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'})
+                {baseUomName} ({product.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'})
               </div>
             </div>
           </div>
@@ -285,7 +306,7 @@ export const ProductDetailPage: React.FC = () => {
             <span className="text-text-muted">Kích thước (D x R x C):</span>
             <div className="font-mono font-semibold text-text-main mt-0.5">
               {product.lengthMm && product.widthMm
-                ? `${product.lengthMm} × ${product.widthMm} ${product.thicknessMm ? `× ${product.thicknessMm}` : ''} mm`
+                ? `${product.lengthMm} × ${product.widthMm} ${thicknessValue ? `× ${thicknessValue}` : ''} mm`
                 : product.nominalSize
                   ? `${product.nominalSize.replace(/x/i, ' × ')} mm`
                   : '—'}
@@ -294,7 +315,7 @@ export const ProductDetailPage: React.FC = () => {
           <div>
             <span className="text-text-muted">Phân loại / Danh mục:</span>
             <div className="font-semibold text-text-main mt-0.5">
-              {product.category || '—'}
+              {categoryName}
             </div>
           </div>
           <div>
@@ -306,7 +327,7 @@ export const ProductDetailPage: React.FC = () => {
           <div>
             <span className="text-text-muted">Thương hiệu / Xuất xứ:</span>
             <div className="font-semibold text-text-main mt-0.5">
-              {product.brand || '—'} · {product.origin || '—'}
+              {brandName} · {product.origin || '—'}
             </div>
           </div>
         </div>
@@ -355,7 +376,7 @@ export const ProductDetailPage: React.FC = () => {
           <Table
             columns={policyColumns}
             dataSource={policies}
-            rowKey={(r) => r.warehouse.id}
+            rowKey={(r) => r.warehouse?.id || r.id || ''}
             loading={isLoadingPolicies}
             pagination={false}
             locale={{

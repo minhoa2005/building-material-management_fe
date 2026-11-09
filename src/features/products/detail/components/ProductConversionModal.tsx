@@ -25,8 +25,14 @@ export const ProductConversionModal: React.FC<Props> = ({
   const [createConversion, { isLoading }] = useCreateProductConversionMutation();
 
   const uoms = optionsData?.data?.uoms || [];
+  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
+  const baseUomId = product.baseUom?.id;
+  const baseUnitCode = (product as any).baseUnit || product.baseUom?.code;
+
   // Exclude base unit
-  const eligibleUoms = uoms.filter((u) => u.id !== product.baseUom.id);
+  const eligibleUoms = uoms.filter(
+    (u) => u.id !== baseUomId && u.code !== baseUnitCode && u.name !== baseUomName
+  );
 
   const handleSubmit = async () => {
     setErrorMsg('');
@@ -85,7 +91,7 @@ export const ProductConversionModal: React.FC<Props> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Thêm phiên bản quy cách đóng gói: ${product.name} (v${product.version})`}
+      title={`Thêm phiên bản quy cách đóng gói: ${product.name || product.sku} (v${product.version || 1})`}
       className="max-w-md"
     >
       <Form
@@ -111,7 +117,7 @@ export const ProductConversionModal: React.FC<Props> = ({
 
         <Form.Item
           name="basePerUnit"
-          label={`Hệ số quy đổi ra ${product.baseUom.name} (*)`}
+          label={`Hệ số quy đổi ra ${baseUomName} (*)`}
           rules={[{ required: true, message: 'Nhập hệ số quy đổi.' }]}
         >
           <Input type="number" step="any" min="0.000001" placeholder="Ví dụ: 4 (1 Hộp = 4 Viên)" className="font-mono" />

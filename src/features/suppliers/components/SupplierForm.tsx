@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   BankOutlined,
   CloseOutlined,
@@ -79,7 +79,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
       name: initialValues?.name || '',
       taxCode: initialValues?.taxCode || '',
       address: initialValues?.address || '',
-      contactPerson: initialValues?.contactPerson || '',
+      contactPerson: initialValues?.contactName || initialValues?.contactPerson || '',
       phone: initialValues?.phone || '',
       email: initialValues?.email || '',
       paymentTerms: isPresetTerms
@@ -255,6 +255,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
       taxCode: formData.taxCode.trim() || undefined,
       address: formData.address.trim(),
       contactPerson: formData.contactPerson.trim(),
+      contactName: formData.contactPerson.trim(),
       phone: formData.phone.trim(),
       email: formData.email.trim(),
       paymentTerms: finalTerms,
@@ -335,6 +336,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
                 onChange={(e) => updateField('code', e.target.value.toUpperCase())}
                 placeholder="VD: NCC-PRIME"
                 disabled={isEditMode}
+                status={errors.code ? 'error' : undefined}
                 className="w-full font-mono text-xs font-bold uppercase"
               />
               {!isEditMode && (
@@ -352,9 +354,6 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
             {errors.code && (
               <span className="text-[11px] text-status-error block mt-1">{errors.code}</span>
             )}
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              Từ 3 đến 20 ký tự, viết hoa không dấu
-            </span>
           </div>
 
           {/* Tên nhà cung cấp */}
@@ -366,6 +365,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.name}
               onChange={(e) => updateField('name', e.target.value)}
               placeholder="VD: Công ty Cổ phần Prime Group"
+              status={errors.name ? 'error' : undefined}
               className="w-full text-xs font-medium"
             />
             {errors.name && (
@@ -382,6 +382,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.taxCode}
               onChange={(e) => updateField('taxCode', e.target.value)}
               placeholder="VD: 0101567890 (10 hoặc 13 số)"
+              status={errors.taxCode ? 'error' : undefined}
               className="w-full font-mono text-xs"
             />
             {errors.taxCode && (
@@ -402,9 +403,6 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               placeholder="Chọn các chủng loại gạch cung ứng..."
               className="w-full text-xs"
             />
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              Cho phép chọn nhiều phân loại sản phẩm
-            </span>
           </div>
         </div>
       </Card>
@@ -435,6 +433,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.contactPerson}
               onChange={(e) => updateField('contactPerson', e.target.value)}
               placeholder="VD: Nguyễn Văn Hùng"
+              status={errors.contactPerson ? 'error' : undefined}
               className="w-full text-xs"
             />
             {errors.contactPerson && (
@@ -453,6 +452,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.phone}
               onChange={(e) => updateField('phone', e.target.value)}
               placeholder="VD: 02438558899 hoặc 0987654321"
+              status={errors.phone ? 'error' : undefined}
               className="w-full font-mono text-xs"
             />
             {errors.phone && (
@@ -470,14 +470,12 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.email}
               onChange={(e) => updateField('email', e.target.value)}
               placeholder="VD: contact@prime.vn"
+              status={errors.email ? 'error' : undefined}
               className="w-full text-xs"
             />
             {errors.email && (
               <span className="text-[11px] text-status-error block mt-1">{errors.email}</span>
             )}
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              Dùng để gửi thư đặt hàng PO qua SMTP
-            </span>
           </div>
 
           {/* Địa chỉ trụ sở / nhà máy */}
@@ -490,14 +488,12 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               onChange={(e) => updateField('address', e.target.value)}
               rows={2}
               placeholder="VD: KCN Bình Xuyên, Huyện Bình Xuyên, Tỉnh Vĩnh Phúc"
+              status={errors.address ? 'error' : undefined}
               className="w-full text-xs"
             />
             {errors.address && (
               <span className="text-[11px] text-status-error block mt-1">{errors.address}</span>
             )}
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              Tối đa 255 ký tự
-            </span>
           </div>
         </div>
       </Card>
@@ -528,6 +524,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               value={formData.paymentTerms}
               onChange={(val) => updateField('paymentTerms', String(val))}
               options={PAYMENT_TERMS_PRESETS}
+              status={errors.paymentTerms ? 'error' : undefined}
               className="w-full text-xs"
             />
             {formData.paymentTerms === 'Khác' && (
@@ -536,6 +533,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
                   value={formData.customPaymentTerms}
                   onChange={(e) => updateField('customPaymentTerms', e.target.value)}
                   placeholder="Nhập điều khoản (VD: Gối đầu 60 ngày)..."
+                  status={errors.paymentTerms ? 'error' : undefined}
                   className="w-full text-xs"
                 />
               </div>
@@ -558,6 +556,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               onChange={(e) => updateField('leadTimeDays', parseInt(e.target.value, 10) || 0)}
               min={0}
               placeholder="VD: 7"
+              status={errors.leadTimeDays ? 'error' : undefined}
               className="w-full text-xs font-mono"
             />
             {errors.leadTimeDays && (
@@ -565,9 +564,6 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
                 {errors.leadTimeDays}
               </span>
             )}
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              Số ngày kể từ khi NCC xác nhận đơn PO
-            </span>
           </div>
 
           {/* Ghi chú */}
@@ -580,6 +576,7 @@ export const SupplierForm: React.FC<SupplierFormProps> = ({
               onChange={(e) => updateField('notes', e.target.value)}
               rows={3}
               placeholder="Nhập ghi chú thêm về chính sách chiết khấu, người phụ trách kho nhận, lịch giao định kỳ..."
+              status={errors.notes ? 'error' : undefined}
               className="w-full text-xs"
             />
             {errors.notes && (

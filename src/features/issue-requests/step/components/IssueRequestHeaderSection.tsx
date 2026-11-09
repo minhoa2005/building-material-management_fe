@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   BankOutlined,
   CalendarOutlined,
@@ -38,6 +38,12 @@ export interface IssueRequestHeaderSectionProps {
   onChangeDeliveryMethod: (m: 'delivery' | 'pickup') => void;
   generalNotes: string;
   onChangeGeneralNotes: (val: string) => void;
+  formErrors?: {
+    customerName?: string;
+    customerPhone?: string;
+    deliveryAddress?: string;
+    deliveryDate?: string;
+  };
 }
 
 export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps> = React.memo(
@@ -63,6 +69,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
     onChangeDeliveryMethod,
     generalNotes,
     onChangeGeneralNotes,
+    formErrors,
   }) => {
     const todayStr = new Date().toISOString().split('T')[0];
 
@@ -124,11 +131,17 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
             </label>
             <Input
               value={customerName}
+              status={formErrors?.customerName ? 'error' : undefined}
               onChange={(e) => onChangeCustomerName(e.target.value)}
               placeholder="Họ tên khách hàng hoặc tên công trình"
               disabled={!isCustomCustomer && selectedCustomerId !== 'new'}
               maxLength={100}
             />
+            {formErrors?.customerName && (
+              <span className="text-status-error text-xs mt-1 block">
+                {formErrors.customerName}
+              </span>
+            )}
           </div>
 
           {/* Số điện thoại */}
@@ -139,10 +152,16 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
             </label>
             <Input
               value={customerPhone}
+              status={formErrors?.customerPhone ? 'error' : undefined}
               onChange={(e) => onChangeCustomerPhone(e.target.value)}
               placeholder="10 - 11 chữ số (VD: 0912345678)"
               maxLength={11}
             />
+            {formErrors?.customerPhone && (
+              <span className="text-status-error text-xs mt-1 block">
+                {formErrors.customerPhone}
+              </span>
+            )}
           </div>
 
           {/* Địa chỉ giao hàng / công trình */}
@@ -156,11 +175,17 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
             </label>
             <Input.TextArea
               value={deliveryAddress}
+              status={formErrors?.deliveryAddress ? 'error' : undefined}
               onChange={(e) => onChangeDeliveryAddress(e.target.value)}
               placeholder="Địa chỉ cụ thể, số nhà, tầng, cổng vào công trường..."
               rows={2}
               maxLength={255}
             />
+            {formErrors?.deliveryAddress && (
+              <span className="text-status-error text-xs mt-1 block">
+                {formErrors.deliveryAddress}
+              </span>
+            )}
           </div>
 
           {/* Kho xuất hàng */}
@@ -202,9 +227,15 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
             <Input
               type="date"
               value={deliveryDate}
+              status={formErrors?.deliveryDate ? 'error' : undefined}
               min={todayStr}
               onChange={(e) => onChangeDeliveryDate(e.target.value)}
             />
+            {formErrors?.deliveryDate && (
+              <span className="text-status-error text-xs mt-1 block">
+                {formErrors.deliveryDate}
+              </span>
+            )}
           </div>
 
           {/* Mức ưu tiên & Hình thức giao */}

@@ -1,0 +1,74 @@
+import { baseApi } from '@shared/lib';
+import type {
+  Uom,
+  UomPaginationResult,
+  CreateUomDto,
+  UpdateUomDto,
+  ToggleUomStatusDto,
+  GetUomsParams,
+} from '../types';
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+export const uomsApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getUoms: builder.query<ApiResponse<UomPaginationResult>, GetUomsParams | void>({
+      query: (params) => ({
+        url: '/uoms',
+        params: params || {},
+      }),
+      providesTags: ['Uom'],
+    }),
+    getActiveUoms: builder.query<ApiResponse<UomPaginationResult>, void>({
+      query: () => ({
+        url: '/uoms',
+        params: { isActive: 'true', limit: 100 },
+      }),
+      providesTags: ['Uom'],
+    }),
+    getUomById: builder.query<ApiResponse<Uom>, string>({
+      query: (id) => `/uoms/${id}`,
+      providesTags: (_res, _err, id) => [{ type: 'Uom', id }],
+    }),
+    createUom: builder.mutation<ApiResponse<Uom>, CreateUomDto>({
+      query: (body) => ({
+        url: '/uoms',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Uom'],
+    }),
+    updateUom: builder.mutation<ApiResponse<Uom>, { id: string; body: UpdateUomDto }>({
+      query: ({ id, body }) => ({
+        url: `/uoms/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (_res, _err, { id }) => ['Uom', { type: 'Uom', id }],
+    }),
+    toggleUomStatus: builder.mutation<
+      ApiResponse<Uom>,
+      { id: string; body: ToggleUomStatusDto }
+    >({
+      query: ({ id, body }) => ({
+        url: `/uoms/${id}/status`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (_res, _err, { id }) => ['Uom', { type: 'Uom', id }],
+    }),
+  }),
+});
+
+export const {
+  useGetUomsQuery,
+  useGetActiveUomsQuery,
+  useGetUomByIdQuery,
+  useCreateUomMutation,
+  useUpdateUomMutation,
+  useToggleUomStatusMutation,
+} = uomsApi;

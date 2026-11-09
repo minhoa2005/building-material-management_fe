@@ -36,6 +36,9 @@ export interface PurchaseOrder {
   paymentTerms: string;
   status: 'draft' | 'sent' | 'confirmed' | 'partially_received' | 'completed' | 'cancelled';
   items: PurchaseOrderItem[];
+  totalAmount?: number | null;
+  currency?: string;
+  version?: number;
   vatRate?: number;
   discountAmount?: number;
   notes?: string;

@@ -24,21 +24,27 @@ export interface TileProductDetail {
   sku: string;
   name: string;
   barcode?: string;
+  categoryId?: string;
   category: TileCategory;
   description?: string;
   images?: string[];
   dimensions: {
     length: number; // mm
     width: number; // mm
-    thickness?: number; // mm
+    heightMm?: number; // mm (chiều cao / độ dày)
+    thickness?: number; // compat alias
   };
-  surface: TileSurface;
+  surface?: string;
   material: TileMaterial;
   grade: TileGrade;
   usageLocation?: string[];
-  brand: string;
+  manufacturerCode?: string;
+  brand: string; // compat alias
   origin?: string;
-  baseUnit: 'Viên';
+  color?: string;
+  baseUnit: string; // Mã Uom (VD: 'VIEN', 'BOX', 'M2')
+  wholeBaseUnits?: boolean;
+  nominalSize?: string; // Read-only computed string '600 × 600 mm'
   sqmPerPiece: number; // mm * mm / 1,000,000
   isLotManaged: boolean;
   oddLotThreshold: number; // m²
@@ -47,10 +53,13 @@ export interface TileProductDetail {
   refPrice: number; // đ/m²
   defaultSupplier: string;
   status: 'active' | 'inactive';
+  isActive?: boolean;
   packaging: PackagingLevel[];
   currentStockSqm: number;
   currentBoxes: number;
   createdAt: string;
+  updatedAt?: string;
+  expectedUpdatedAt?: string;
   priceHistory?: { date: string; oldPrice: number; newPrice: number; changedBy: string }[];
 }
 
@@ -79,4 +88,14 @@ export interface TileProduct {
   totalBoxes?: number;
   importDocNumber?: string;
   notes?: string;
+}
+
+export function computeNominalSize(lengthMm?: number | string, widthMm?: number | string): string {
+  if (lengthMm === undefined || lengthMm === null || widthMm === undefined || widthMm === null) {
+    return '—';
+  }
+  const l = String(lengthMm).trim();
+  const w = String(widthMm).trim();
+  if (!l || !w) return '—';
+  return `${l} × ${w} mm`;
 }

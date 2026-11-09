@@ -18,10 +18,12 @@ export interface SupplierListItem {
   phone?: string | null;
   email?: string | null;
   taxCode?: string | null;
+  contactName?: string | null;
   contactPerson?: string | null;
   cooperationStatus: SupplierCooperationStatus;
   isActive: boolean;
-  version: number;
+  version?: number;
+  expectedUpdatedAt?: string;
   createdAt: string;
 }
 
@@ -36,7 +38,8 @@ export interface ListSuppliersParams {
   page?: number;
   limit?: number;
   search?: string;
-  cooperationStatus?: SupplierCooperationStatus;
+  status?: SupplierCooperationStatus | 'ALL';
+  cooperationStatus?: SupplierCooperationStatus | 'ALL';
 }
 
 export interface ListSuppliersResponse {
@@ -53,26 +56,31 @@ export interface CreateSupplierInput {
   email?: string;
   address?: string;
   taxCode?: string;
+  contactName?: string;
   contactPerson?: string;
   notes?: string;
 }
 
 export interface UpdateSupplierInput {
   id: string;
-  expectedVersion: number;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
   name: string;
   phone?: string;
   email?: string;
   address?: string;
   taxCode?: string;
+  contactName?: string;
   contactPerson?: string;
   notes?: string;
 }
 
 export interface ChangeSupplierStatusInput {
   id: string;
-  expectedVersion: number;
-  cooperationStatus: SupplierCooperationStatus;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
+  status?: SupplierCooperationStatus;
+  cooperationStatus?: SupplierCooperationStatus;
   reason: string;
 }
 
@@ -94,14 +102,42 @@ export interface SupplierDocumentItem {
   lineCount?: number;
 }
 
+export interface SupplierNameItem {
+  id: string;
+  _id?: string;
+  name: string;
+}
+
 export const suppliersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getSupplierNames: builder.query<ApiResponse<{ id: string; _id: string; name: string }[]>, void>({ query: () => "/suppliers/names", transformResponse: (r: ApiResponse<{ _id: string; name: string }[]>) => ({ ...r, data: r.data.map(s => ({ ...s, id: s._id })) }), providesTags: ["Suppliers"] }),
-    getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
-      query: (params) => ({
-        url: '/suppliers',
-        params: params || {},
+    getSupplierNames: builder.query<ApiResponse<SupplierNameItem[]>, void>({
+      query: () => '/suppliers/names',
+      transformResponse: (response: ApiResponse<Array<{ _id?: string; id?: string; name: string }>>) => ({
+        ...response,
+        data: (response.data || []).map((item) => ({
+          id: item.id || item._id || '',
+          _id: item._id || item.id || '',
+          name: item.name,
+        })),
       }),
+      providesTags: ['Suppliers', { type: 'Suppliers' as const, id: 'NAMES' }],
+    }),
+
+    getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
+      query: (params) => {
+        const queryParams: Record<string, any> = {};
+        if (params?.page) queryParams.page = params.page;
+        if (params?.limit) queryParams.limit = params.limit;
+        if (params?.search?.trim()) queryParams.search = params.search.trim();
+        const status = params?.status || params?.cooperationStatus;
+        if (status && status !== 'ALL') {
+          queryParams.status = status;
+        }
+        return {
+          url: '/suppliers',
+          params: queryParams,
+        };
+      },
       providesTags: (result) =>
         result?.data?.items
           ? [
@@ -117,20 +153,46 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
 
     createSupplier: builder.mutation<ApiResponse<SupplierDetailItem>, CreateSupplierInput>({
-      query: (body) => ({
-        url: '/suppliers',
-        method: 'POST',
-        body,
-      }),
+      query: (raw: any) => {
+        const body: Record<string, any> = {
+          code: raw.code,
+          name: raw.name,
+        };
+        const contactName = raw.contactName || raw.contactPerson;
+        if (contactName) body.contactName = contactName;
+        if (raw.phone) body.phone = raw.phone;
+        if (raw.email) body.email = raw.email;
+        if (raw.address) body.address = raw.address;
+        if (raw.taxCode) body.taxCode = raw.taxCode;
+        if (raw.notes) body.notes = raw.notes;
+        return {
+          url: '/suppliers',
+          method: 'POST',
+          body,
+        };
+      },
       invalidatesTags: [{ type: 'Suppliers', id: 'LIST' }],
     }),
 
     updateSupplier: builder.mutation<ApiResponse<SupplierDetailItem>, UpdateSupplierInput>({
-      query: ({ id, ...body }) => ({
-        url: `/suppliers/${id}`,
-        method: 'PUT',
-        body,
-      }),
+      query: ({ id, ...raw }: any) => {
+        const body: Record<string, any> = {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+          name: raw.name,
+        };
+        const contactName = raw.contactName || raw.contactPerson;
+        if (contactName) body.contactName = contactName;
+        if (raw.phone !== undefined) body.phone = raw.phone;
+        if (raw.email !== undefined) body.email = raw.email;
+        if (raw.address !== undefined) body.address = raw.address;
+        if (raw.taxCode !== undefined) body.taxCode = raw.taxCode;
+        if (raw.notes !== undefined) body.notes = raw.notes;
+        return {
+          url: `/suppliers/${id}`,
+          method: 'PUT',
+          body,
+        };
+      },
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Suppliers', id },
         { type: 'Suppliers', id: 'LIST' },
@@ -138,10 +200,14 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
 
     changeSupplierStatus: builder.mutation<ApiResponse<SupplierDetailItem>, ChangeSupplierStatusInput>({
-      query: ({ id, ...body }) => ({
+      query: ({ id, ...raw }: any) => ({
         url: `/suppliers/${id}/status`,
         method: 'PATCH',
-        body,
+        body: {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+          status: raw.status || raw.cooperationStatus,
+          reason: raw.reason,
+        },
       }),
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Suppliers', id },

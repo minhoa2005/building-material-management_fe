@@ -71,7 +71,7 @@ export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> =
         <div className="text-sm text-text-main space-y-2">
           <p>
             Bạn đang thao tác thay đổi trạng thái sản phẩm{' '}
-            <strong>{product.name}</strong> ({product.sku}) sang{' '}
+            <strong>{product.name || product.sku}</strong> ({product.sku}) sang{' '}
             <strong className={targetActive ? 'text-status-success' : 'text-status-error'}>
               {targetActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
             </strong>.
