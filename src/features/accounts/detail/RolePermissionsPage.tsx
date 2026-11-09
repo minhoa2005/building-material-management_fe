@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -19,6 +19,123 @@ import type { ModulePermissionSpec, PermissionAction, RolePermissionMatrix, Staf
 
 const ROLE_KEYS: StaffRole[] = ['admin', 'owner', 'sales', 'warehouse', 'accountant'];
 
+/**
+ * Ánh xạ giữa module + action trên giao diện với các permission code thực tế trong database MongoDB
+ */
+const MODULE_ACTION_TO_BACKEND_PERMS: Record<string, Partial<Record<PermissionAction, string[]>>> = {
+  products: {
+    view: ['product:read', 'customer:read', 'supplier:read'],
+    create: ['product:create', 'customer:create', 'supplier:create'],
+    edit: ['product:update', 'customer:update', 'supplier:update', 'supplier:activate'],
+  },
+  lots: {
+    view: ['product_lot:read', 'warehouse_location:read'],
+    create: ['product_lot:create', 'warehouse_location:create'],
+    edit: ['product_lot:update', 'warehouse_location:update'],
+  },
+  inventory: {
+    view: ['inventory:read', 'stock_movement:read'],
+  },
+  adjustments: {
+    view: ['stock_adjustment:read'],
+    create: ['stock_adjustment:create'],
+    edit: ['stock_adjustment:update'],
+    approve: ['stock_adjustment:approve', 'stock_adjustment:post'],
+  },
+  replenishments: {
+    view: ['replenishment_request:read'],
+    create: ['replenishment_request:create'],
+    edit: ['replenishment_request:update'],
+    approve: ['replenishment_request:approve'],
+  },
+  purchase_orders: {
+    view: ['purchase_order:read', 'goods_receipt_inspection:read', 'putaway_task:read', 'external_reference:read'],
+    create: ['purchase_order:create', 'goods_receipt_inspection:create', 'putaway_task:create', 'external_reference:create'],
+    edit: ['purchase_order:update', 'goods_receipt_inspection:update', 'goods_receipt_inspection:post', 'putaway_task:confirm'],
+  },
+  issue_requests: {
+    view: ['sales_order:read', 'issue_request:read', 'outbound_delivery:read', 'picking_task:read', 'goods_issue:read', 'fulfilment_option:read', 'delivery_confirmation:read', 'payment_confirmation:read'],
+    create: ['sales_order:create', 'issue_request:create', 'outbound_delivery:create', 'picking_task:create', 'goods_issue:create'],
+    edit: ['sales_order:update', 'issue_request:update', 'outbound_delivery:update', 'picking_task:confirm', 'goods_issue:post', 'fulfilment_option:select', 'delivery_confirmation:confirm', 'payment_confirmation:confirm'],
+  },
+  location_moves: {
+    view: ['stock_relocation:read', 'stock_transfer:read'],
+    create: ['stock_relocation:create', 'stock_transfer:create'],
+    edit: ['stock_relocation:confirm', 'stock_transfer:update', 'stock_transfer:dispatch', 'stock_transfer:receive'],
+    approve: ['stock_transfer:approve', 'stock_transfer:approve_variance'],
+  },
+  supplier_returns: {
+    view: ['supplier_return:read'],
+    create: ['supplier_return:create'],
+    edit: ['supplier_return:update', 'supplier_return:dispatch', 'supplier_return:record_agreement', 'supplier_return:close'],
+  },
+  customer_returns: {
+    view: ['customer_return:read'],
+    create: ['customer_return:create'],
+    edit: ['customer_return:inspect', 'customer_return:post', 'customer_return:accept'],
+    approve: ['customer_return:approve_exception'],
+  },
+  defective_goods: {
+    view: ['defect:read'],
+    create: ['defect:create'],
+    edit: ['defect:execute'],
+    approve: ['defect:approve'],
+  },
+  stocktakes: {
+    view: ['stocktake:read'],
+    create: ['stocktake:create'],
+    edit: ['stocktake:update', 'stocktake:reconcile', 'stocktake:export'],
+  },
+  reports: {
+    view: ['report:read'],
+  },
+  access_control: {
+    view: ['user:read', 'access_control:read'],
+    create: ['user:create', 'access_control:create'],
+    edit: ['user:update', 'access_control:update'],
+  },
+};
+
+/**
+ * Chuyển danh sách permissions từ backend thành ma trận actions cho UI
+ */
+function convertBackendPermissionsToActions(permissionCodes: string[]): Record<string, Partial<Record<PermissionAction, boolean>>> {
+  const permSet = new Set(permissionCodes);
+  const actions: Record<string, Partial<Record<PermissionAction, boolean>>> = {};
+
+  ADMIN_MODULE_SPECS.forEach((mod) => {
+    actions[mod.moduleId] = {};
+    const moduleMappings = MODULE_ACTION_TO_BACKEND_PERMS[mod.moduleId] || {};
+
+    mod.supportedActions.forEach((act) => {
+      const neededPerms = moduleMappings[act] || [];
+      // Nếu có ít nhất 1 quyền thuộc nhóm action này trong DB thì tick
+      actions[mod.moduleId][act] = neededPerms.length > 0 && neededPerms.some((code) => permSet.has(code));
+    });
+  });
+
+  return actions;
+}
+
+/**
+ * Chuyển ma trận actions trên UI thành danh sách permission code gửi lên Backend
+ */
+function convertActionsToBackendPermissions(actions: Record<string, Partial<Record<PermissionAction, boolean>>>): string[] {
+  const result = new Set<string>();
+
+  Object.entries(actions).forEach(([moduleId, actMap]) => {
+    const moduleMappings = MODULE_ACTION_TO_BACKEND_PERMS[moduleId] || {};
+    Object.entries(actMap || {}).forEach(([act, isChecked]) => {
+      if (isChecked) {
+        const codes = moduleMappings[act as PermissionAction] || [];
+        codes.forEach((code) => result.add(code));
+      }
+    });
+  });
+
+  return Array.from(result);
+}
+
 export const RolePermissionsPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeRoleKey, setActiveRoleKey] = useState<StaffRole>('admin');
@@ -34,6 +151,39 @@ export const RolePermissionsPage: React.FC = () => {
   const [savedMatrices, setSavedMatrices] = useState<Record<StaffRole, RolePermissionMatrix>>(() =>
     getStoredRoleMatrices(),
   );
+
+  // Khi có dữ liệu roles từ backend, đồng bộ ma trận thực tế từ DB vào state
+  useEffect(() => {
+    if (!rolesResponse?.data) return;
+
+    setRoleMatrices((prev) => {
+      const next = { ...prev };
+      rolesResponse.data.forEach((r) => {
+        const rKey = r.roleKey as StaffRole;
+        if (next[rKey]) {
+          next[rKey] = {
+            ...next[rKey],
+            actions: convertBackendPermissionsToActions(r.permissions || []),
+          };
+        }
+      });
+      return next;
+    });
+
+    setSavedMatrices((prev) => {
+      const next = { ...prev };
+      rolesResponse.data.forEach((r) => {
+        const rKey = r.roleKey as StaffRole;
+        if (next[rKey]) {
+          next[rKey] = {
+            ...next[rKey],
+            actions: convertBackendPermissionsToActions(r.permissions || []),
+          };
+        }
+      });
+      return next;
+    });
+  }, [rolesResponse]);
 
   // Compute number of accounts assigned to each role from backend roles response
   const roleAccountCounts = useMemo(() => {
@@ -56,7 +206,7 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Check if current role has unsaved changes
   const isDirty = useMemo(() => {
-    return JSON.stringify(roleMatrices[activeRoleKey]) !== JSON.stringify(savedMatrices[activeRoleKey]);
+    return JSON.stringify(roleMatrices[activeRoleKey]?.actions) !== JSON.stringify(savedMatrices[activeRoleKey]?.actions);
   }, [roleMatrices, savedMatrices, activeRoleKey]);
 
   // Toggle single action checkbox
@@ -115,17 +265,8 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Save changes
   const handleSave = () => {
-    // Collect checked permission keys: e.g. "inventory.view", "orders.create"
     const currentActions = currentRoleMatrix.actions || {};
-    const permissionCodes: string[] = [];
-
-    Object.entries(currentActions).forEach(([moduleId, actMap]) => {
-      Object.entries(actMap || {}).forEach(([actionName, enabled]) => {
-        if (enabled) {
-          permissionCodes.push(`${moduleId}.${actionName}`);
-        }
-      });
-    });
+    const permissionCodes = convertActionsToBackendPermissions(currentActions);
 
     updatePermissionsMutation({
       roleCode: activeRoleKey.toUpperCase(),
@@ -133,7 +274,13 @@ export const RolePermissionsPage: React.FC = () => {
     })
       .unwrap()
       .then(() => {
-        setSavedMatrices(roleMatrices);
+        setSavedMatrices((prev) => ({
+          ...prev,
+          [activeRoleKey]: {
+            ...prev[activeRoleKey],
+            actions: currentRoleMatrix.actions,
+          },
+        }));
         message.success(
           `Đã lưu cấu hình ma trận phân quyền cho vai trò ${currentRoleMatrix.roleName} vào cơ sở dữ liệu!`,
         );
