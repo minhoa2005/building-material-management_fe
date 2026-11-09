@@ -1,5 +1,20 @@
 # WMSD — Agent context FE
 
+> **Phân quyền RR và nhận mua — 07/11/2026.** Form RR lấy lô từ `/replenishments/options/lots` theo sản phẩm, kho và RR đang sửa. Bộ lọc NCC dùng `/purchase-orders/supplier-options`. Tab kiểm nhận dùng `batches` từ `inspection-context`. Route và sidebar RR, PO, phiếu nhập và UOM kiểm permission thực tế trong phiên. Các thao tác giữ hộ, đảo nhập và put-away kiểm từng quyền và dữ liệu phạm vi BE cung cấp. Chi tiết ở [hợp đồng RR](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md) và [Iteration 1 native](../be/git_doc/docs/08_api/ITERATION1_NATIVE_2026-11-06.md).
+
+> **RR coverage — 07/11/2026:** [Hợp đồng native](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md): nguồn SO/WIR/ngưỡng/kiểm kê, evaluate chỉ đọc, decimal strings enteredUnit/lotId; RR thủ công tương tự cần xác nhận nhu cầu độc lập và giải trình. Form/PO giữ input khi409 và giữ nguyên key/payload khi retry chưa rõ kết quả. Nguồn response có định danh server suy ra; input chỉ gửi trường source contract. Ngày cần dùng Asia/Saigon.
+
+
+> **PO draft actions — 05/11/2026:** PO detail offers Edit draft and Confirm PO to Accountants with `purchase_order:update` when the server supplies scoped `draftEdit` data. Editing preserves saved line IDs, RR/approval references and entered decimal strings; supplier and expected date are editable, receiving warehouse stays fixed. PUT saves DRAFT; POST /confirm opens the PO for Warehouse receiving. Both use expectedVersion/operationKey, refresh purchase/replenishment queries on success, preserve input on errors and reuse the exact pending request on uncertain network outcomes. Other roles and non-DRAFT POs have no draft actions.
+
+> **Quyết định phân quyền nhận mua — 05/11/2026:** Owner và Accountant xem toàn bộ PO, kiểm nhận, GR và put-away mua ở mọi kho. Trang chi tiết GR và tab xếp kệ trong PO hiển thị tiến độ, vị trí và chi tiết task cho hai vai trò ở chế độ xem; các nút tạo/xác nhận/hủy put-away và post GR chỉ dành cho Warehouse. Backend vẫn kiểm role + permission, phạm vi mua cho read và kho được giao cho command. Cấp bổ sung quyền cho tài khoản có sẵn bằng `npm run seed:purchase-read-permissions` ở BE; không dùng đồng bộ toàn bộ role để ghi đè quyền khác. Quyết định này thay giới hạn đọc put-away Accountant trong các thẻ baseline phía dưới.
+
+> Quyết định 03/11/2026: bỏ hoàn toàn ARRIVAL và traversal nhận mua cũ. Nhận mua chỉ PO → PO_INSPECTION → GR_PURCHASE; GR bắt buộc PO/inspection/supplier refs. INSPECTION chung chỉ giữ cho CR/FD. Receipt list/detail FE đọc API mới, đã xóa stores/forms nhập mua localStorage. DB local sep490 được tạo lại; ghi chú legacy bên dưới là lịch sử đã bị quyết định này thay thế.
+
+> Tiến độ 03/11/2026: PO detail có ReceivingWorkspace dùng API thật cho list/create/update/confirm inspection, review/post GR và cancel draft; chọn lotId thật, quantity chuỗi, clientLineKey/đích GR được lưu, retry lỗi mạng giữ key/payload trong phiên. Header-only draft được phép. Chưa có UI custody resolution/put-away mua, receipt standalone vẫn là demo; xem BE docs/po-receiving-proposal/IMPLEMENTATION.md để biết giới hạn chính xác.
+
+> Contract BE nhận mua mới 02/11/2026: form PO_INSPECTION theo từng chuyến; confirm ghi custody NCC và sinh tối đa một GR draft, post GR riêng chuyển lượng ACCEPT sang STORE. Direct PO/inspection/supplier refs và deliverer snapshots; API `/api/po-inspections`, `/api/purchase-receipts`, `/api/purchase-orders/:id/inspection-context` và `/:id/inspections`. Warehouse assigned write, Owner/Accountant scoped read. FE chưa nối UI trong gói này; khi nối dùng ID/version/key thật, giữ input khi lỗi, nhận decimal strings và không tự coi confirm inspection đã tăng owned/available. Contract tại [IMPLEMENTATION.md](../be/docs/po-receiving-proposal/IMPLEMENTATION.md). Quyết định này thay chain ARRIVAL/INSPECTION mua mới trong các ghi chú lịch sử phía dưới; CR/FD và put-away không đổi trong gói nhận mua.
+
 > Phạm vi file: frontend React tại src/fe. Dùng để code UC theo baseline 3.3.0, không phải tài liệu dịch ngược code thành SRS. **Không tự commit.**
 
 Đọc cùng [BE context](../be/context.md) khi thay API/permission/quantity/source contract. Hai file có phần nghiệp vụ chung để mỗi agent đọc độc lập, phần thiết kế triển khai và thẻ UC khác nhau theo vai trò.
@@ -12,7 +27,7 @@ WMSD (SEP490_G56) phục vụ cửa hàng gạch ốp lát Tân Thương: quản
 
 Đây là context để agent **thực hiện chức năng**: đọc phần quy tắc chung, phần kiến trúc của repo này và thẻ UC cần làm; lần theo UC liên quan để không phá chuỗi nguồn. Không coi tài liệu này là bằng chứng chức năng đã chạy. Mỗi thẻ UC gồm quyền, đầu vào, xử lý, hiệu ứng và hướng dẫn triển khai riêng cho repo.
 
-Baseline nghiệp vụ **3.3.0 (quyết định 27/10/2026)**; quy trình và thiết kế được đồng bộ theo đề xuất bổ sung hàng/Notification/form1.4.0. Giữ 8 BF, 9 nhóm FE-01–09, 5 role, **111 UC = 97 ACTIVE + 14 RETIRED**, BR-01–33, SC-01–31 =28 active/3 retired. Lịch sử A1/B1/C2 của3.1.0 vẫn áp dụng.
+Baseline nghiệp vụ **3.3.0 (quyết định 27/10/2026)**; quy trình và thiết kế được đồng bộ theo đề xuất bổ sung hàng/Notification/form1.4.0. Giữ 8 BF, 9 nhóm FE-01–09, 5 role, **130 UC ACTIVE**, BR-01–33, SC-01–31 =28 active/3 retired. Lịch sử A1/B1/C2 của3.1.0 vẫn áp dụng.
 
 ### Nguồn và cách giải quyết mâu thuẫn
 
@@ -21,7 +36,7 @@ Baseline nghiệp vụ **3.3.0 (quyết định 27/10/2026)**; quy trình và th
 | [Quy trình VI](../be/git_doc/docs/02_nghiep_vu/de_xuat_quy_trinh_2_VI.md) | mục 3–4 quyền/luồng, mục 8 BR, mục 11 nghiệm thu, mục 15 chứng từ/trạng thái, mục 17 A1/B1/C2 |
 | [Quy trình EN (đã đọc và đối chiếu)](../be/git_doc/docs/02_nghiep_vu/de_xuat_quy_trinh_2_EN.md) | mục 3–4 Eight To-be processes và EX-01–05, mục 6 permissions, mục 8 BR, mục 11 acceptance, mục 15/17 |
 | [Report 3](../be/git_doc/docs/01_bao_cao/WMSD_Report3_Fix.docx.txt) | I.4.4 ma trận quyền; II đặc tả từng UC; III SC; IV NFR; V BR/MSG |
-| [Thiết kế chi tiết](../be/git_doc/docs/03_thiet_ke/WMSD_Thiet_ke_he_thong_chi_tiet.md) | mục 5–8 model/trạng thái/transaction/API; mục 11 R-01–26; mục 14 nghiệm thu; phụ lục 111 UC |
+| [Thiết kế chi tiết](../be/git_doc/docs/03_thiet_ke/WMSD_Thiet_ke_he_thong_chi_tiet.md) | mục 5–8 model/trạng thái/transaction/API; mục 11 R-01–26; mục 14 nghiệm thu; phụ lục 130 UC |
 | [Thiết kế dữ liệu VI](../be/git_doc/docs/03_thiet_ke/de_xuat_database_design_VI.md) | mục 2 MongoDB; mục 3.4/3.6 A1/B1/C2; mục 4 ràng buộc; mục 6 T01–T56 |
 | [DDL tham chiếu](../be/git_doc/docs/03_thiet_ke/WMSD_SQL_schema.sql) | 84 bảng/2 view để đối chiếu; không chạy như migration MongoDB |
 | [Report 1](../be/git_doc/docs/01_bao_cao/WMSD_Report1_Fix.docx.txt) | bối cảnh, phạm vi, FE và giới hạn |
@@ -36,23 +51,23 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 ### Ranh giới sản phẩm
 
 - SO là bản sao của đơn MISA/giấy tờ/nguồn ngoài đã xác minh; không có live MISA hay API đồng bộ bán hàng.
-- WMSD không tính giá bán/chiết khấu, báo giá, hóa đơn nội bộ/thuế, thu/chuyển tiền, công nợ, hoàn tiền hay kế toán. UC-108 chỉ tham chiếu kết quả ngoài; UC-111 chỉ Sales xác nhận đã nhận đủ tiền bên ngoài.
+- WMSD không tính giá bán/chiết khấu, báo giá, hóa đơn nội bộ/thuế, thu/chuyển tiền, công nợ, hoàn tiền hay kế toán. UC-122 chỉ tham chiếu kết quả ngoài; UC-130 chỉ Sales xác nhận đã nhận đủ tiền bên ngoài.
 - Không tự thêm vai trò mua hàng/tài xế/khách/NCC, portal đối tác, ủy quyền động, tài khoản chung, route optimization, native/offline app, AI dự báo hoặc tự đặt PO.
 - Chỉ cấu hình hữu hạn như quy đổi/ngưỡng tối thiểu; không mở rộng thành general policy editor. Không mặc định thời hạn trả 7/15/30 ngày, hệ số SKU hay calibre thực tế chưa có chứng cứ.
-- Không triển khai UC retired: 23–25, 42, 59–62, 74–78, 106. Giữ ID và lịch sử; không thêm action/permission/API/navigation mới cho chúng.
+- Chỉ triển khai 130 UC trong catalogue hiện hành. Không thêm chức năng giá bán, hóa đơn nội bộ, hoàn tiền hoặc Owner duyệt trả NCC; mã được đánh lại liên tục theo catalogue hiện hành.
 
 ### Tám quy trình khi thực hiện chức năng
 
 | BF | Chuỗi thực hiện và UC chính |
 |---|---|
-| BF-01 | RR UC-03 → Owner UC-04 → Accountant PO UC-07 → Warehouse arrival/GR UC-10/26 → put-away UC-32/33; partial/mismatch vẫn giữ nguồn. |
-| BF-02 | Warehouse defect/hold UC-65 → Owner disposition UC-66 → Warehouse execute UC-67 ngoài freeze; SR đi BF-08; B1 chỉ UC-92/93. |
-| BF-03 | Warehouse TO-RELOCATE UC-36/37 giữa hai vị trí cùng kho; không Owner/TR. |
-| BF-04 | Quyết định 30/10: Warehouse TR → Owner duyệt/từ chối có lý do → TD nháp tham chiếu TR → internal requirement tự sinh PICK TO → confirm TO đồng thời thực xuất → MWTR tại kho đích → internal requirement tự sinh PUTAWAY TO → confirm → đủ điều kiện toàn TR mới đóng. Hàng lỗi nhận vào QUARANTINE trong kho đích. |
-| BF-05 | Owner plan UC-86 → Warehouse freeze/snapshot/count/sheet UC-87/105 → reconcile/recount UC-88 → plan/execution UC-91 → Owner approval UC-92/clear UC-93; B1 giữ khóa tới commit. |
-| BF-06 | Sales SO UC-47/48 → WIR UC-109 → OD UC-51 → Warehouse GI draft/picking/PGI UC-54/55/58 → photo POD UC-110 → Sales PAY-CFM UC-111. |
-| BF-07 | CR từ khách đã nhận: Sales UC-70 → Warehouse custody/inspection UC-72 → Sales ordinary hoặc Owner exception UC-71 → Warehouse GR-CR UC-73. FD chưa POD: Warehouse UC-72/73 GR-FD → tái mở ròng cùng commit → Sales chọn chờ/giao lại/hủy phần đủ điều kiện. |
-| BF-08 | Warehouse SR UC-81 → Accountant agreement UC-107 → Warehouse actual GI-SR UC-82 → Accountant ACK/reconcile UC-107/close UC-83 → external reference UC-108; không Owner/UC-106. |
+| BF-01 | RR UC-03 → Owner UC-06 → Accountant PO UC-09 → Warehouse arrival/GR UC-16/37 → put-away UC-45/46; partial/mismatch vẫn giữ nguồn. |
+| BF-02 | Warehouse defect/hold UC-75 → Owner disposition UC-77 → Warehouse execute UC-78 ngoài freeze; SR đi BF-08; B1 chỉ UC-104/105. |
+| BF-03 | Warehouse TO-RELOCATE UC-49/50 giữa hai vị trí cùng kho; không Owner/TR. |
+| BF-04 | Warehouse TR UC-53 → Owner UC-54 → TD draft/picking/handover UC-55 → receiver độc lập MWTR UC-120 → put-away/Owner variance UC-56 → đủ điều kiện toàn TR mới đóng. |
+| BF-05 | Owner plan UC-95 → Warehouse freeze/snapshot/count/sheet UC-96/121 → reconcile/recount UC-98 → plan/execution UC-102 → Owner approval UC-104/clear UC-105; B1 giữ khóa tới commit. |
+| BF-06 | Sales SO UC-59/60 → WIR UC-124 → OD UC-64 → Warehouse GI draft/picking/PGI UC-67/68/71 → photo POD UC-129 → Sales PAY-CFM UC-130. |
+| BF-07 | CR từ khách đã nhận: Sales UC-81 → Warehouse custody/inspection UC-84 → Sales ordinary hoặc Owner exception UC-82 → Warehouse GR-CR UC-86. FD chưa POD: Warehouse UC-84/86 GR-FD → tái mở ròng cùng commit → Sales chọn chờ/giao lại/hủy phần đủ điều kiện. |
+| BF-08 | Warehouse SR UC-90 → Accountant agreement  → Warehouse actual GI-SR UC-91 → Accountant ACK/reconcile /close UC-92 → external reference UC-122; không Owner. |
 
 ## 2. Ngôn ngữ nghiệp vụ và quyền
 
@@ -79,14 +94,14 @@ Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong 
 | OWNER | Duyệt RR/TR, xử lý lỗi tại chỗ ngoài freeze, CR ngoại lệ đủ điều kiện, lập/duyệt/chốt kiểm kê. Không duyệt CR thường hoặc SR. |
 | SALES | Sao SO, quản lý WIR/OD, quyết định ca CR thường sau Warehouse kiểm, xác nhận đủ tiền ngoài. Không kiểm chất lượng thay Warehouse hay post tồn. |
 | WAREHOUSE | Thực hiện vật lý, GR/PGI/TD/MWTR/put-away/picking/kiểm kê/GR-CR/GR-FD và POD tại kho được giao. |
-| ACCOUNTANT | PO sau RR duyệt; xác minh thỏa thuận/ACK/đối chiếu/đóng SR; xác minh tham chiếu ngoài. Không post tồn hoặc thay Sales xác nhận UC-111. |
+| ACCOUNTANT | PO sau RR duyệt; xác minh thỏa thuận/ACK/đối chiếu/đóng SR; xác minh tham chiếu ngoài. Không post tồn hoặc thay Sales xác nhận UC-130. |
 | ADMIN | Quản trị tài khoản/role/operation/kho; không tự có quyền kinh doanh hoặc sửa audit. |
 
 Kiểm quyền = active user + role + operation/sub-operation + warehouse/record/evidence scope + state/version + danh tính thực. Quyền View không suy ra mutate; URL trực tiếp/export/download áp cùng scope. Owner/Accountant hỗ trợ kiểm thực tế không kế thừa quyền GR. Mỗi thao tác lưu actual userId từ session.
 
 Mỗi user có đúng một role; người duyệt Owner khác người đề xuất kể cả sau khi đổi role; người nhận điều chuyển khác dispatcher. Ngoại lệ duy nhất đã chọn C2: Sales được STANDARD_ACCEPTANCE cho chính CR thường mình lập, sau Warehouse inspection. Không dùng quy tắc cấm tự duyệt để vô hiệu C2, cũng không mở C2 sang Owner EXCEPTION_APPROVAL.
 
-Master data: UC-13 Owner; UC-16 Owner create/update, Warehouse create only; UC-19 Accountant create/update, Owner activate/deactivate; UC-22 Sales; UC-29 Owner. UC-99 giới hạn theo nhóm báo cáo, không chỉ một cờ report:read.
+Master data: UC-19 Owner; UC-26 Owner/Warehouse create, UC-27 chỉ Owner update; UC-30/31 Accountant create/update, UC-32 chỉ Owner activate/deactivate; UC-35 Sales; UC-40 Owner. UC-113 giới hạn theo nhóm báo cáo, không chỉ một cờ report:read.
 
 ## 3. Bất biến cần bảo vệ
 
@@ -159,17 +174,17 @@ Blank count = chưa đếm; count0 phải có attempt thật. Recount append att
 
 Phát hiện lỗi dưới freeze ghi DefectHold/evidence ngay, chặn availability nhưng không đổi balance/quality/location. Đủ căn cứ có thể giải trình/lập plan trực tiếp; thiếu căn cứ hoặc chọn recount thì Start Recount → Enter Recount → compare lại, không bắt buộc mọi lệch phải recount.
 
-Warehouse lập ST_RESOLUTION theo current count/plan version, tách DELTA khác0 khỏi RECLASS/RELOCATE bảo toàn tổng. Owner UC-92 duyệt; Warehouse xác nhận actual execution/evidence theo plan đã duyệt; Owner UC-93 post một closure batch. Đổi plan sau duyệt phải review lại, không tận dụng approval cũ.
+Warehouse lập ST_RESOLUTION theo current count/plan version, tách DELTA khác0 khỏi RECLASS/RELOCATE bảo toàn tổng. Owner UC-104 duyệt; Warehouse xác nhận actual execution/evidence theo plan đã duyệt; Owner UC-105 post một closure batch. Đổi plan sau duyệt phải review lại, không tận dụng approval cũ.
 
 Book50GOOD/count48GOOD+2broken → RECLASS2, tổng50, không shortage-2 hoặc ADJ0. Count46GOOD+2broken → delta-2 + RECLASS2, tổng48, không shortage-4 rồi hủy thêm2.
 
-Chỉ unlock/resolve hold khi toàn bộ task/line/variance đã xử lý và batch commit thành công. Lỗi rollback giữ freeze; unknown commit tra key trước retry. No-variance closure chỉ khi không lệch quantity/quality/location và không open hold/task. Quality-only vẫn UC-92/93 và RECLASS, không tạo ADJ=0. Không UC-67 ordinary posting xuyên freeze. Không trộn với phương án đếm nhưng vẫn cho giao dịch đồng thời.
+Chỉ unlock/resolve hold khi toàn bộ task/line/variance đã xử lý và batch commit thành công. Lỗi rollback giữ freeze; unknown commit tra key trước retry. No-variance closure chỉ khi không lệch quantity/quality/location và không open hold/task. Quality-only vẫn UC-104/105 và RECLASS, không tạo ADJ=0. Không UC-78 ordinary posting xuyên freeze. Không trộn với phương án đếm nhưng vẫn cho giao dịch đồng thời.
 
 ### 3.6 BF-08 và điều kiện đóng toàn phần
 
-SR: Warehouse đề xuất đúng nguồn, block defects/reserve GOOD → Accountant xác minh agreement source/qty/version/evidence → Warehouse GI-SR/custody release thực tế → Accountant ACK/reconcile → Accountant UC-83 đóng phần kho. Không Owner dispatch/variance/closure, không UC-106, không lấy BF-02 approval lịch sử làm gate.
+SR: Warehouse đề xuất đúng nguồn, block defects/reserve GOOD → Accountant xác minh agreement source/qty/version/evidence → Warehouse GI-SR/custody release thực tế → Accountant ACK/reconcile → Accountant UC-92 đóng phần kho. Không Owner dispatch/variance/closure, không lấy BF-02 approval lịch sử làm gate.
 
-ACK khác agreement trước xuất; ACK không sửa GI đã post. Dispute/missing/refused còn mở; hàng trả về chỉ tăng bằng actual receipt/inspection. Invoice/Credit Note UC-108 theo type/number/date/source line/reconciledQty/evidence/status; NOT_RECORDED/PENDING_EXTERNAL/RECORDED_EXTERNAL độc lập hoàn tất kho. Tiền/thỏa thuận thay hàng không tạo stock.
+ACK khác agreement trước xuất; ACK không sửa GI đã post. Dispute/missing/refused còn mở; hàng trả về chỉ tăng bằng actual receipt/inspection. Invoice/Credit Note UC-122 theo type/number/date/source line/reconciledQty/evidence/status; NOT_RECORDED/PENDING_EXTERNAL/RECORDED_EXTERNAL độc lập hoàn tất kho. Tiền/thỏa thuận thay hàng không tạo stock.
 
 TR chỉ đóng khi nhu cầu chưa xuất đã fulfil/hủy hợp lệ, toàn dispatched quantity được giải trình, transit/variance hết và TO xác nhận hoặc hủy phần chưa thực hiện có truy vết. TR100/TD60 nhận đủ60 vẫn còn unissued40, không tự đóng. TD100/MWTR95GOOD+3DAMAGED → đích98 và transit2, không nhận95 rồi coi thiếu5.
 
@@ -179,43 +194,43 @@ Trích bảng hiện hành ở quy trình VI mục 8.1; phần giải thích tri
 
 | BR | Quy tắc chuẩn | Truy vết |
 |---|---|---|
-| BR-01 | Lot identity phải phân biệt product/lot/tone/calibre; không gộp hàng khác tone để đủ lượng. | DR-01, UC-13/16/26/30/54/55/72 |
+| BR-01 | Lot identity phải phân biệt product/lot/tone/calibre; không gộp hàng khác tone để đủ lượng. | DR-01, UC-19/26/37/43/67/68/84 |
 | BR-02 | Quy đổi theo sản phẩm và phiên bản đóng gói; chốt hệ số ở dòng chứng từ. Với gạch nguyên viên, không tạo số viên phân số. Dùng diện tích theo quy cách sản phẩm; calibre là thuộc tính tương thích, không tự thay hệ số m². | DR-02, GB-03 |
-| BR-03 | Sau lưu SO/chốt kiểm kê, hệ thống đánh giá nguồn và hỏi/cảnh báo nếu còn thiếu. User mở form điền sẵn; chỉ Lưu nháp/Gửi duyệt hợp lệ mới ghi RR có source/snapshot/lý do. Owner khác người gửi duyệt; không tự tạo PO. | UC-03/04/13/47/48/93/103 |
+| BR-03 | Sau lưu SO/chốt kiểm kê, hệ thống đánh giá nguồn và hỏi/cảnh báo nếu còn thiếu. User mở form điền sẵn; chỉ Lưu nháp/Gửi duyệt hợp lệ mới ghi RR có source/snapshot/lý do. Owner khác người gửi duyệt; không tự tạo PO. | UC-03/06/19/59/60/105/117 |
 | BR-04 | Không tính trùng nhu cầu đã có PO/điều chuyển/phân bổ; lượng dự kiến về chưa phải khả dụng hiện tại. | BF-01/04/06 |
-| BR-05 | Cấm tự duyệt RR/TR, ngoại lệ CR, hủy/đổi phẩm cấp và phương án kiểm kê theo userId. Sales được chấp nhận CR thông thường mình lập sau Warehouse kiểm, theo C2; không tự duyệt ngoại lệ hoặc cấp quyền Owner. BF-08 không có approval Owner. | UC-04/41/66/71/92 |
+| BR-05 | Cấm tự duyệt RR/TR, ngoại lệ CR, hủy/đổi phẩm cấp và phương án kiểm kê theo userId. Sales được chấp nhận CR thông thường mình lập sau Warehouse kiểm, theo C2; không tự duyệt ngoại lệ hoặc cấp quyền Owner. BF-08 không có approval Owner. | UC-06/54/77/82/104 |
 | BR-06 | Receipt/issue/return/adjustment chỉ post một lần, nguyên tử cùng ledger và balance. Không âm tồn khả dụng; retry trả lại kết quả cũ. | DR-09/10/13, GB-09/10/13 |
-| BR-07 | Nhận hàng phân tách thực giao, nhận vào tồn, giữ hộ, từ chối; chưa kiểm hoặc chưa sẵn sàng vị trí thì không khả dụng. | DR-04, GB-04, UC-26/33/73 |
-| BR-08 | PO nhận nhiều đợt; phần đã ghi nhận bất biến. Chốt thiếu hoặc sửa vượt duyệt có lý do và quyết định phù hợp. | DR-03, GB-05, UC-07/10/26 |
-| BR-09 | Chuyển vị trí cùng kho không đổi tổng, lot, chất lượng; không cần Owner duyệt. Bảo toàn liên kết giữ hàng. | DR-06, GB-06, UC-36/37 |
-| BR-10 | TR duyệt → TD nháp trước Picking → xác nhận thực hiện → post TD/HO khi bàn giao → MWTR → xác nhận TO put-away. Không thêm Owner duyệt TO hoặc GI thứ hai cho cùng TD. | UC-41/43/104 |
-| BR-11 | Tổng TD đã post không vượt TR được duyệt sau hủy. Đã xuất = nhận hợp lệ + transit/chưa giải quyết + kết quả khác có chứng từ. TR chỉ đóng khi yêu cầu hết phần còn phải làm, mọi lượng xuất đã đối chiếu và TO liên quan đã xử lý; khớp một đợt chưa đủ. | UC-43/44/104 |
-| BR-12 | Người kho nhận xác nhận độc lập người xuất theo phương án nhân sự đã chốt; không một confirm cập nhật cả hai đầu. | UC-43/104, permissions |
-| BR-13 | Chọn nguồn theo tương thích lot/tone/calibre trước, FIFO trong tập hợp đó sau. Ghi lý do/chấp thuận khi ngoại lệ; không dùng LIFO làm mặc định nếu chưa khảo sát. | UC-54/55/103 |
-| BR-14 | SO/WIR/GI nháp không đổi tồn; TO Picking chỉ đổi vị trí; PGI giảm thực bàn giao một lần. GR-FD tăng lượng thực nhận và tái mở ròng đúng nguồn; POD/PAY-CFM không đổi tồn. Không sửa ledger để giấu giao lại. | UC-47/109/55/58/73/110/111 |
+| BR-07 | Nhận hàng phân tách thực giao, nhận vào tồn, giữ hộ, từ chối; chưa kiểm hoặc chưa sẵn sàng vị trí thì không khả dụng. | DR-04, GB-04, UC-37/46/86 |
+| BR-08 | PO nhận nhiều đợt; phần đã ghi nhận bất biến. Chốt thiếu hoặc sửa vượt duyệt có lý do và quyết định phù hợp. | DR-03, GB-05, UC-09/16/37 |
+| BR-09 | Chuyển vị trí cùng kho không đổi tổng, lot, chất lượng; không cần Owner duyệt. Bảo toàn liên kết giữ hàng. | DR-06, GB-06, UC-49/50 |
+| BR-10 | TR duyệt → TD nháp trước Picking → xác nhận thực hiện → post TD/HO khi bàn giao → MWTR → xác nhận TO put-away. Không thêm Owner duyệt TO hoặc GI thứ hai cho cùng TD. | UC-54/55/120 |
+| BR-11 | Tổng TD đã post không vượt TR được duyệt sau hủy. Đã xuất = nhận hợp lệ + transit/chưa giải quyết + kết quả khác có chứng từ. TR chỉ đóng khi yêu cầu hết phần còn phải làm, mọi lượng xuất đã đối chiếu và TO liên quan đã xử lý; khớp một đợt chưa đủ. | UC-55/56/120 |
+| BR-12 | Người kho nhận xác nhận độc lập người xuất theo phương án nhân sự đã chốt; không một confirm cập nhật cả hai đầu. | UC-55/120, permissions |
+| BR-13 | Chọn nguồn theo tương thích lot/tone/calibre trước, FIFO trong tập hợp đó sau. Ghi lý do/chấp thuận khi ngoại lệ; không dùng LIFO làm mặc định nếu chưa khảo sát. | UC-67/68/117 |
+| BR-14 | SO/WIR/GI nháp không đổi tồn; TO Picking chỉ đổi vị trí; PGI giảm thực bàn giao một lần. GR-FD tăng lượng thực nhận và tái mở ròng đúng nguồn; POD/PAY-CFM không đổi tồn. Không sửa ledger để giấu giao lại. | UC-59/124/68/71/86/129/130 |
 | BR-15 | Thiếu/hỏng khi soạn phải chặn lượng ảnh hưởng, ghi bằng chứng, phân bổ lại hoặc chờ; không tự chỉnh balance. | BF-02/05/06 |
-| BR-16 | CR thông thường lấy trần khách đã nhận (POD/nguồn lịch sử xác minh) trừ lượng trả/đang giữ chỗ; FD dùng phần PGI chưa POD, chưa GR-FD hoặc giữ chỗ FD. Kiểm trần nguyên tử chung nguồn; một lượng không thuộc cả hai nhánh. | UC-70/72/73/108/110 |
-| BR-17 | Sales chấp nhận/từ chối CR thông thường sau Warehouse kiểm, có thể là người lập; Owner chỉ duyệt ngoại lệ đủ điều kiện. Warehouse post GR-CR theo quyết định đúng loại/version. FD không cần chấp nhận thương mại hoặc Owner approval. | UC-70–73 |
-| BR-18 | CR phân từng lượng: đạt/cách ly/custody-từ chối; giữ POD/GI/hóa đơn gốc. FD theo GI và bằng chứng thất bại, không ghi custody khách, không tự hoàn tiền; chỉ post GR-FD một lần và mở lại ròng cùng commit. | UC-73/108/109 |
-| BR-19 | Chặn lượng lỗi ngay; ngoài kiểm kê hủy/đổi phẩm cấp/giải phóng cần Owner. B1 giữ hold đến batch UC-93. Trả NCC theo BF-08 không Owner approval, chỉ GI-SR giảm tồn; không giảm tại BF-02 rồi giảm lại. | UC-65/66/67/82/93 |
-| BR-20 | Trả NCC cần thỏa thuận đúng nguồn/lượng do Accountant xác minh, Warehouse xác nhận thực xuất; không Owner approval, UC-106 retired. Accountant đối chiếu/đóng UC-83/107 khi mọi lượng có kết quả; tài chính UC-108 độc lập. Custody không giảm owned. | UC-82/83/107/108 |
-| BR-21 | Snapshot bất biến tại kích hoạt; xuất danh sách kiểm kê; lưu thời gian và phạm vi. Không lấy tồn hiện tại để thay số snapshot. | DR-08, GB-08, UC-87/105 |
-| BR-22 | Khóa giao dịch thường trong kiểm kê; defect hold/evidence không đổi balance được ghi ngay. B1 chỉ batch chốt đã duyệt post delta/RECLASS/vị trí; giữ khóa/hold đến hoàn tất. Chưa đếm khác 0; lưu recount. | UC-87/88/92/93 |
-| BR-23 | Chênh đủ căn cứ có thể lập phương án trực tiếp hoặc recount nếu chưa rõ. Warehouse đề xuất, Owner duyệt/post đúng version. Batch delta thực tế + RECLASS bảo toàn tổng không ghi giảm hai lần; quality-only không ADJ=0. | UC-88/91/92/93 |
-| BR-24 | Chứng từ đã post không sửa/xóa để xóa dấu vết. Sai sót cần đảo/điều chỉnh liên kết có thẩm quyền. Master inactive giữ nguyên lịch sử. | DR-14, GB-02/13, UC-97/100–102 |
-| BR-25 | Outbox sau commit sinh Notification đúng recipient/scope; đọc không đóng cảnh báo, mở tính lại; retry không post tồn hoặc tự tạo RR. | UC-03/47/48/93/103 |
-| BR-26 | Không suy ra tình trạng đã giao khách (DELIVERED) chỉ từ PGI/bàn giao cho nhà vận chuyển, và không suy ra hoàn thành đơn bán (COMPLETED) chỉ từ đã giao hàng; không suy ra hoàn tiền từ phiếu nhập trả; không suy ra tăng tồn từ NCC đồng ý đổi hàng. | BF-06/07/08, UC-58/110/111 |
+| BR-16 | CR thông thường lấy trần khách đã nhận (POD/nguồn lịch sử xác minh) trừ lượng trả/đang giữ chỗ; FD dùng phần PGI chưa POD, chưa GR-FD hoặc giữ chỗ FD. Kiểm trần nguyên tử chung nguồn; một lượng không thuộc cả hai nhánh. | UC-81/84/86/122/129 |
+| BR-17 | Sales chấp nhận/từ chối CR thông thường sau Warehouse kiểm, có thể là người lập; Owner chỉ duyệt ngoại lệ đủ điều kiện. Warehouse post GR-CR theo quyết định đúng loại/version. FD không cần chấp nhận thương mại hoặc Owner approval. | UC-81–86 |
+| BR-18 | CR phân từng lượng: đạt/cách ly/custody-từ chối; giữ POD/GI/hóa đơn gốc. FD theo GI và bằng chứng thất bại, không ghi custody khách, không tự hoàn tiền; chỉ post GR-FD một lần và mở lại ròng cùng commit. | UC-86/122/124 |
+| BR-19 | Chặn lượng lỗi ngay; ngoài kiểm kê hủy/đổi phẩm cấp/giải phóng cần Owner. B1 giữ hold đến batch UC-105. Trả NCC theo BF-08 không Owner approval, chỉ GI-SR giảm tồn; không giảm tại BF-02 rồi giảm lại. | UC-75/77/78/91/105 |
+| BR-20 | Trả NCC cần thỏa thuận đúng nguồn/lượng do Accountant xác minh, Warehouse xác nhận thực xuất; không Owner approval. Accountant đối chiếu/đóng UC-92 khi mọi lượng có kết quả; tài chính UC-122 độc lập. Custody không giảm owned. | UC-91/UC-92/UC-122 |
+| BR-21 | Snapshot bất biến tại kích hoạt; xuất danh sách kiểm kê; lưu thời gian và phạm vi. Không lấy tồn hiện tại để thay số snapshot. | DR-08, GB-08, UC-96/121 |
+| BR-22 | Khóa giao dịch thường trong kiểm kê; defect hold/evidence không đổi balance được ghi ngay. B1 chỉ batch chốt đã duyệt post delta/RECLASS/vị trí; giữ khóa/hold đến hoàn tất. Chưa đếm khác 0; lưu recount. | UC-96/98/104/105 |
+| BR-23 | Chênh đủ căn cứ có thể lập phương án trực tiếp hoặc recount nếu chưa rõ. Warehouse đề xuất, Owner duyệt/post đúng version. Batch delta thực tế + RECLASS bảo toàn tổng không ghi giảm hai lần; quality-only không ADJ=0. | UC-98/102/104/105 |
+| BR-24 | Chứng từ đã post không sửa/xóa để xóa dấu vết. Sai sót cần đảo/điều chỉnh liên kết có thẩm quyền. Master inactive giữ nguyên lịch sử. | DR-14, GB-02/13, UC-109/114–116 |
+| BR-25 | Outbox sau commit sinh Notification đúng recipient/scope; đọc không đóng cảnh báo, mở tính lại; retry không post tồn hoặc tự tạo RR. | UC-03/59/60/105/117 |
+| BR-26 | Không suy ra tình trạng đã giao khách (DELIVERED) chỉ từ PGI/bàn giao cho nhà vận chuyển, và không suy ra hoàn thành đơn bán (COMPLETED) chỉ từ đã giao hàng; không suy ra hoàn tiền từ phiếu nhập trả; không suy ra tăng tồn từ NCC đồng ý đổi hàng. | BF-06/07/08, UC-71/129/130 |
 | BR-27 | Chỉ các vai trò được phép xem chứng cứ mới lấy được tệp; URL không mặc định công khai. | API-02 lưu chứng cứ, GB-NEW-02 |
-| BR-28 | Có source system, source document/line, version và correlation ID để chống nhập/ghi nhận trùng giữa WMS và hồ sơ MISA trên SO, WIR, OD, GI-S, `CR` và `EXT-REF`. | UC-47/109/51/58/70/108 |
-| BR-29 | CR: nguyên thùng/viên chưa dùng xét từng ca; không nhận đã thi công/hỏng do khách/quá hạn xác minh, chưa rõ thì chờ. C2 Sales quyết định ca đạt thông thường; Owner chỉ ngoại lệ đủ căn cứ, không vượt điều cấm. D6 không áp cho FD chưa khách nhận. | BF-07, UC-70–73 |
-| BR-30 | Bao bì rách/thùng mở không tự đồng nghĩa gạch hỏng. Ghi số viên thực tế; phân loại chất lượng sau kiểm tra. Hệ số thùng/viên/m² theo sản phẩm và phiên bản, không suy từ calibre. | D7, BF-01/05/06/07, UC-13/26/55/72/87 |
-| BR-31 | SO nguồn xác minh, WIR/OD liên kết dòng; cam kết không vượt SO sau hủy. Trần thực hiện dùng PGI hợp lệ trừ GR-FD đã post; giao lại dùng phần tái mở trên SO/WIR cũ, không cộng OD thay thế thành nhu cầu mới. | UC-45–48/51/58/73/109 |
-| BR-32 | POD cần GI-S POSTED, người/thời điểm/lượng/ảnh. POD hiệu lực + GR-FD đã post + FD giữ chỗ ≤ PGI hợp lệ mỗi dòng. Chỉ DELIVERED nếu phần active > 0 đã giao đủ; hủy toàn bộ giao 0 → CANCELLED. | UC-58/73/110 |
-| BR-33 | Chỉ Sales xác nhận nhận đủ tiền ngoài hệ thống sau DELIVERED để chuyển SO sang COMPLETED. Chưa đủ tiền hoặc trả trước khi chưa giao đủ không làm hoàn thành đơn. POD/PAY-CFM không đổi tồn; đính chính phải giữ lịch sử và tính lại tiến độ đơn. | BF-06, UC-48/110/111/108 |
+| BR-28 | Có source system, source document/line, version và correlation ID để chống nhập/ghi nhận trùng giữa WMS và hồ sơ MISA trên SO, WIR, OD, GI-S, `CR` và `EXT-REF`. | UC-59/124/64/71/81/122 |
+| BR-29 | CR: nguyên thùng/viên chưa dùng xét từng ca; không nhận đã thi công/hỏng do khách/quá hạn xác minh, chưa rõ thì chờ. C2 Sales quyết định ca đạt thông thường; Owner chỉ ngoại lệ đủ căn cứ, không vượt điều cấm. D6 không áp cho FD chưa khách nhận. | BF-07, UC-81–86 |
+| BR-30 | Bao bì rách/thùng mở không tự đồng nghĩa gạch hỏng. Ghi số viên thực tế; phân loại chất lượng sau kiểm tra. Hệ số thùng/viên/m² theo sản phẩm và phiên bản, không suy từ calibre. | D7, BF-01/05/06/07, UC-19/37/68/84/96 |
+| BR-31 | SO nguồn xác minh, WIR/OD liên kết dòng; cam kết không vượt SO sau hủy. Trần thực hiện dùng PGI hợp lệ trừ GR-FD đã post; giao lại dùng phần tái mở trên SO/WIR cũ, không cộng OD thay thế thành nhu cầu mới. | UC-57–60/64/71/86/124 |
+| BR-32 | POD cần GI-S POSTED, người/thời điểm/lượng/ảnh. POD hiệu lực + GR-FD đã post + FD giữ chỗ ≤ PGI hợp lệ mỗi dòng. Chỉ DELIVERED nếu phần active > 0 đã giao đủ; hủy toàn bộ giao 0 → CANCELLED. | UC-71/86/129 |
+| BR-33 | Chỉ Sales xác nhận nhận đủ tiền ngoài hệ thống sau DELIVERED để chuyển SO sang COMPLETED. Chưa đủ tiền hoặc trả trước khi chưa giao đủ không làm hoàn thành đơn. POD/PAY-CFM không đổi tồn; đính chính phải giữ lịch sử và tính lại tiến độ đơn. | BF-06, UC-60/129/130/122 |
 
 ### 3.6 Bổ sung hàng và Notification — quyết định 3.3.0 (27/10/2026)
 
-Nguồn quyết định đã được người dùng yêu cầu áp dụng: [đề xuất 1.4.0](../be/git_doc/docs/03_thiet_ke/De_xuat_bo_sung_hang_theo_nguon_2026-10-27.md). Các quy tắc mới thay phần thiếu nguồn SO trực tiếp/thông báo của baseline 3.1.0; giữ 8 BF, 5 role, 111 UC (97 active/14 retired). Model/seed đã hỗ trợ cấu trúc mới; chưa có route/consumer/UI thật cho luồng này.
+Nguồn quyết định đã được người dùng yêu cầu áp dụng: [đề xuất 1.4.0](../be/git_doc/docs/03_thiet_ke/De_xuat_bo_sung_hang_theo_nguon_2026-10-27.md). Các quy tắc mới thay phần thiếu nguồn SO trực tiếp/thông báo của baseline 3.1.0; giữ 8 BF, 5 role, 130 UC active. Model/seed đã hỗ trợ cấu trúc mới; chưa có route/consumer/UI thật cho luồng này.
 
 - Sau lưu SO hoặc chốt kiểm kê đã commit/unlock, tính coverage và cảnh báo. Thiếu bán dùng SO line đã lưu, WIR chỉ tùy chọn; kiểm stock các kho/PO đúng product/tone/calibre và hạn, chưa dành cho nhu cầu khác. Resolve allocation WIR về cùng SO line, không đếm hai lần.
 - User bấm Tạo yêu cầu để mở form điền sẵn; được chỉnh lượng/ngày/lý do, thêm dòng có nguồn hoặc lý do riêng, rồi Lưu nháp/Gửi duyệt. Mở/hủy form hoặc Để sau chưa tạo RR. Owner chốt chỉ kích hoạt đánh giá; Sales/Warehouse tạo/gửi, Owner khác người gửi duyệt.
@@ -225,7 +240,7 @@ Nguồn quyết định đã được người dùng yêu cầu áp dụng: [đ�
 - Outbox STOCKTAKE_CLOSED/SALES_ORDER_SAVED lưu documentVersion cùng transaction nguồn; consumer sau commit đánh giá và lưu Notification, không tạo RR. Notification có recipient/type/title/message/warehouse/sourceDocumentId/sourceDocumentVersion/eventKey/evaluatedAt/readAt/dedupKey; retry không tạo trùng hay reset readAt. Warehouse active đúng kho nhận thông báo tổng hợp; SO chỉ báo người có quyền nguồn.
 - List, unread count và mở nguồn đều kiểm recipient + quyền nguồn/kho hiện hành. Đã đọc không phải đã giải quyết thiếu hàng; khi mở cảnh báo/tạo RR tính lại dữ liệu. Để sau không tạo pending coverage/ẩn cảnh báo. MVP không có StockAlert; chưa hỗ trợ assignment/snooze/dismissal lifecycle.
 - Contract [TK]: POST /api/replenishments/evaluate, POST /api/replenishments, GET /api/notifications, GET /api/notifications/unread-count, POST /api/notifications/:id/read. Envelope theo data hiện có, ObjectId/decimal strings/UTC ISO. Quyền evaluate + notification:read/mark_read chỉ OWNER/WAREHOUSE/SALES theo scope; Owner không được create RR chỉ vì có evaluate, ADMIN không bypass.
-- Seed có39 collections/35 document kinds/19 line kinds; có RR lưu từ form kiểm kê, RR SO chưa WIR có thêm dòng dự trữ riêng, SO chưa có nguồn đúng tone chưa tạo RR và hai recipient readAt độc lập. DB đã có dữ liệu không bị seed lại; SQL tham chiếu84 bảng/2 view.
+- Seed có40 collections/35 document kinds/19 line kinds; có RR lưu từ form kiểm kê, RR SO chưa WIR có thêm dòng dự trữ riêng, SO chưa có nguồn đúng tone chưa tạo RR và hai recipient readAt độc lập. DB đã có dữ liệu không bị seed lại; SQL tham chiếu84 bảng/2 view.
 
 
 **Form tạo RR thống nhất (đề xuất 1.4.0 được chấp thuận, baseline 3.3.0):** Người dùng chọn dòng cảnh báo và bấm Tạo yêu cầu, hoặc mở từ menu rồi chọn nguồn/nhu cầu khác. Form điền sẵn sản phẩm, kho, lượng gợi ý, lý do và refs có căn cứ. Sửa lượng/ngày cần/lý do; dòng nguồn giữ sản phẩm/kho/refs. Đổi ngữ cảnh phải chọn lại và tính lại. Một RR một kho/ngày cần; khác nhóm tạo phiếu riêng sau review.
@@ -303,7 +318,7 @@ Aliases giữ đúng tsconfig và vite: @app, @features, @shared, @config, @test
 
 ### 5.2 Syntax, component, state và UI
 
-- .tsx cho component, .ts cho type/hook/API/pure logic; PascalCase component/page/interface, camelCase biến/hàm, useX cho hooks; screen *Page.tsx, hook use<Resource><Action>, test colocated *.test.tsx/*.test.ts theo repo.
+- .tsx cho component.ts cho type/hook/API/pure logic; PascalCase component/page/interface, camelCase biến/hàm, useX cho hooks; screen *Page.tsx, hook use<Resource><Action>, test colocated *.test.tsx/*.test.ts theo repo.
 - TypeScript strict/noUnusedLocals/noUnusedParameters/noFallthrough; dùng import type khi chỉ cần type, unknown và narrowing cho lỗi; không any/as ép kiểu để bỏ validation. 2 spaces và semicolon phổ biến; quote theo file hiện tại vì repo trộn single/double, không format lại phần ngoài task.
 - Hooks chạy theo rules-of-hooks và dependency thực. Không copy eslint-disable exhaustive-deps/reloadKey của local store vào API mới; không gọi setState để giả load dữ liệu API trong render.
 - Page/container/hook điều phối query/mutation; component table/card/modal nhận props/callback; pure calculation/mapping đưa lib hoặc hook, không trộn post tồn vào onClick UI.
@@ -317,11 +332,11 @@ Aliases giữ đúng tsconfig và vite: @app, @features, @shared, @config, @test
 
 baseApi tại src/shared/lib/apiClient.ts; injectEndpoints như features/accounts/api/accountsApi.ts, cache tags theo id/LIST và invalidate đúng chuỗi bị tác động. Endpoint mới không hardcode host, dùng env.apiUrl. Vite dev3334 proxy /api → localhost3333; BE fallback port trong code là3000 nếu không PORT, nên đồng bộ cấu hình local (không đọc/copy secret).
 
-API đang có prefix **/api**, không phải /api/v1 trong thiết kế. Login POST /auth/login → {success,message,data:{accessToken,user}}, GET /auth/me, POST /auth/refresh đọc HttpOnly refresh_token cookie. Fetch credentials include và Bearer access token qua baseApi. Accounts dùng /users, /roles. Các endpoint kho mới phải thống nhất với BE trước nối; không tự giả đã tồn tại.
+API đang có prefix **/api**, không phải /api/v1 trong thiết kế. Login POST /auth/login → {success,message,data:{accessToken,user}}, GET /auth/me, POST /auth/refresh đọc HttpOnly refresh_token cookie. POST /auth/logout → {success,message}, xóa refresh_token và cookie claim_access_token kể cả khi access token thiếu/hết hạn. Fetch credentials include và Bearer access token qua baseApi. Accounts dùng /users, /roles. Các endpoint kho mới phải thống nhất với BE trước nối; không tự giả đã tồn tại.
 
 Success envelope thực {success,message,data?,meta?}; users list data={items,total,page,limit}. unwrapResult là helper legacy cho result, không tự áp cho envelope data. DTO camelCase/ObjectId string theo BE; snake_case ordersApi chỉ là demo cũ cần adapter/migration riêng.
 
-Reauth hiện có async-mutex chống refresh song song; login/refresh loại khỏi retry401. Khi triển khai mutation có tác động, giữ key/payload ổn định qua retry401/timeout. Không tự đổi key sau mạng lỗi, không retry blind POST. Version conflict refresh/review; payload đã đổi sau conflict là lần thực hiện mới, tra kết quả cũ trước.
+Reauth hiện có async-mutex chống refresh song song; login/refresh/logout đi trực tiếp, không chờ mutex hoặc retry401. Chỉ tự refresh request bắt đầu khi có access token và vẫn thuộc cùng session generation. clearSession tăng generation trước xóa token/profile; đăng nhập thành công bắt đầu generation mới, phản hồi phiên cũ không ghi đè phiên mới. Đăng xuất khóa nút, ẩn nội dung bảo vệ, gọi API timeout 5 giây, luôn reset cache và về /login dù mạng/API lỗi. Khi triển khai mutation có tác động, giữ key/payload ổn định qua retry401/timeout. Không tự đổi key sau mạng lỗi, không retry blind POST. Version conflict refresh/review; payload đã đổi sau conflict là lần thực hiện mới, tra kết quả cũ trước.
 
 Session hiện localStorage claim_access_token và tile_erp_user. Role catalogue và roleCode đầu vào dùng UPPERCASE; login/refresh/me/users trả role lowercase thống nhất. roles=[role] và primaryRole=role là alias tương thích FE, chỉ permissions của roleId hiện tại có hiệu lực. Kho phải lấy warehouseIds thật từ session/API, không wh-01 hoặc so tên kho.
 
@@ -329,8 +344,8 @@ Session hiện localStorage claim_access_token và tile_erp_user. Role catalogue
 
 1. useCurrentRole.hasPermission mặc định admin có tất cả quyền, trái baseline Admin chỉ kỹ thuật; không tái sử dụng hành vi này cho business action. Các route allowedRoles và localStorage chỉ bảo vệ UX; BE bắt buộc kiểm thật.
 2. Permission keys chuẩn seed BE là resource:action. Hook hiện chấp nhận dấu chấm cũ; code mới dùng catalogue chuẩn, không invent orders.approve/customerReturn.approve chung. Một UC gộp có nhiều quyền và actor khác nhau.
-3. apiClient refresh ghi roles/primaryRole lowercase trực tiếp từ BE và wh-01 demo; getCurrentUser chỉ nhận role lowercase. Phải normalize/resync khi tích hợp; không cấp quyền fallback admin khi dữ liệu lỗi.
-4. authToken.ts comment có thông tin lịch sử chưa đúng runtime (refresh rotation/reuse detection/thiếu cookie); BE hiện có cookie refresh nhưng chưa thấy rotation/reuse detection. Không coi comment là chức năng đã triển khai.
+3. apiClient refresh dùng saveSessionProfile để kiểm/normalize role hiện tại; không gán kho demo. Không cấp quyền fallback admin khi dữ liệu lỗi.
+4. BE set cookie refresh khi login và xóa cookie khi logout; JWT vẫn stateless, chưa có rotation/reuse detection hoặc thu hồi token đã sao chép phía server. authToken.ts ghi đúng giới hạn này.
 5. FE có helper đọc X-CSRF-Token nhưng chưa chứng minh BE cưỡng chế CSRF; header có mặt chưa xác nhận bảo vệ xong.
 
 ### 5.4 Nguồn dữ liệu hiện tại và cách thay mock
@@ -339,7 +354,7 @@ authApi/accountsApi đã gọi HTTP thật; BE permission lỗi có thể làm u
 
 Chuyển từng UC: thống nhất DTO/command với BE → thêm typed API → hook lấy query/server state → render loading/empty/error/read-only → mutation.unwrap → invalidate/reload authoritative result → cập nhật MSW/test. Không âm thầm fallback mock khi API lỗi. Mock dùng cho test/demo phải tách rõ với kết quả thật.
 
-Các UI đã có nhưng không là chuẩn nghiệp vụ: SalesPolicyPage/ownerStore có returnDaysWindow30; orders mẫu có tiền cọc/công nợ/giá; sidebar SR còn “Duyệt Trả NCC”, approval modal cũ; mô tả role login còn bán/thu tiền/Owner duyệt SR; useReceiptDetail có comment UC-36 cho split lot sai catalogue. Không đưa các chi tiết đó vào chức năng baseline; sửa phần liên quan khi thực hiện UC, tránh thay cả app ngoài scope.
+Các UI đã có nhưng không là chuẩn nghiệp vụ: SalesPolicyPage/ownerStore có returnDaysWindow30; orders mẫu có tiền cọc/công nợ/giá; sidebar SR còn “Duyệt Trả NCC”, approval modal cũ; mô tả role login còn bán/thu tiền/Owner duyệt SR; useReceiptDetail có comment UC-49 cho split lot sai catalogue. Không đưa các chi tiết đó vào chức năng baseline; sửa phần liên quan khi thực hiện UC, tránh thay cả app ngoài scope.
 
 ### 5.5 Map UI hiện có → nghiệp vụ cần hoàn thiện
 
@@ -353,9 +368,9 @@ Các UI đã có nhưng không là chuẩn nghiệp vụ: SalesPolicyPage/ownerS
 | SC-13 | owner/screens/transfers | TR/TD/MWTR/TO/variance/whole-TR closure, độc lập user nguồn/đích. |
 | SC-14/15 | owner/screens/stocktakes, adjustments | Cần snapshot/freeze/count attempts/ST_RESOLUTION/RECLASS, không chỉ local delta boxes. |
 | SC-16 | features/orders và /orders hiện là demo | Cần SO nguồn xác minh + status chuẩn; không dùng amount/deposit để complete. |
-| SC-17/22/23/29 | owner/screens/issue-requests hiện gộp nhiều bước | UC-109 WIR khác OD/GI/picking. Tách action/contract dù tái dùng shell UI. |
+| SC-17/22/23/29 | owner/screens/issue-requests hiện gộp nhiều bước | UC-124 WIR khác OD/GI/picking. Tách action/contract dù tái dùng shell UI. |
 | SC-18 | owner/screens/customer-returns, route /returns | CR và FD hai mode; latest assessment/decision/reopening riêng. |
-| SC-19 | owner/screens/supplier-returns | Agreement/dispatch/ACK/closure, bỏ gate Owner/UC-106 trong phần được sửa. |
+| SC-19 | owner/screens/supplier-returns | Agreement/dispatch/ACK/closure, bỏ gate Owner trong phần được sửa. |
 | SC-20/21 | owner/screens/reports, inventory movements, lots/detail/LotTracePage | Scoped read-only, đối soát stock, không revenue/profit. |
 | SC-01/02 | auth, accounts | HTTP thật; roles/permissions/kho phải enforce theo baseline. |
 | SC-24/28/30/31 | Chưa thấy dedicated route/screen trong routes.config.ts | Customer reference/EXT-REF/POD/PAY-CFM cần thiết kế màn hình hoặc action trong chuỗi; không tuyên bố đã có. |
@@ -375,7 +390,7 @@ pnpm dev, pnpm typecheck, pnpm lint, pnpm test, pnpm build là scripts thực. V
 1. Trước sửa: chạy git status --short, xem branch/remote/diff trong đúng repo; giữ nguyên thay đổi người dùng. Không reset --hard, clean -fd, force push hoặc ghi đè file không liên quan.
 2. Theo Report 2, main ổn định; team có integration branch nhưng **chưa xác minh tên**, không tự giả định develop. Công việc code trên feature/fix branch có phạm vi UC; nếu cần tạo nhánh dùng codex/uc-<id>-<mo-ta> theo mặc định môi trường. Không tự đổi branch khi người dùng đang làm việc trên đó.
 3. Khi nhiệm vụ cần đồng bộ: kiểm working tree, fetch origin rồi so divergence với đúng upstream. Ưu tiên git pull --ff-only cho nhánh sạch có upstream; diverged thì xem lịch sử, không tự merge/rebase thay đổi người dùng. Dirty tree không tự stash/discard. Không cần pull để chỉ viết tài liệu context này.
-4. Commit chỉ khi được yêu cầu rõ ràng ở lượt sau. Quy ước đề xuất dựa trên lịch sử feat/fix/refactor/docs/chore/test, ví dụ feat(returns): implement GR-FD source guards (UC-73). Mỗi commit một thay đổi logic, có UC/task; fix liên kết defect nếu có. Không stage toàn bộ repo một cách mù quáng; không commit .env/token/log/build/node_modules.
+4. Commit chỉ khi được yêu cầu rõ ràng ở lượt sau. Quy ước đề xuất dựa trên lịch sử feat/fix/refactor/docs/chore/test, ví dụ feat(returns): implement GR-FD source guards (UC-86). Mỗi commit một thay đổi logic, có UC/task; fix liên kết defect nếu có. Không stage toàn bộ repo một cách mù quáng; không commit .env/token/log/build/node_modules.
 5. Trước pull request/merge: build/runtime checks và tests phù hợp; review role/scope/UOM/stock/source/evidence/version. API/model/permission thay đổi cần người phụ trách FE/BE cùng review. PR nêu vấn đề, UC/BR, hành vi mới, contract/migration và checks đã chạy + phần chưa kiểm. Một thành viên khác review trước tích hợp theo Report 2.
 6. “Pull code” và “pull request” là hai việc riêng. Không tự push, mở/merge PR hoặc commit chỉ vì đã hoàn tất task. Khi được giao tạo PR, chuẩn bị diff và kết quả kiểm chứng cụ thể.
 7. Bàn giao chỉ nói phần thực sự đã sửa/đã kiểm. Schema validate hoặc MSW test không chứng minh MongoDB concurrency/transaction hay full end-to-end đã đúng.
@@ -384,7 +399,7 @@ Quy tắc indentation/naming/branch chi tiết không có trong Report 2 đượ
 
 ## 7. Chi tiết triển khai từng UC
 
-Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng mã. Mô tả quyền lấy từ đặc tả từng UC, không lấy actor association rộng làm quyền mutate. Mã seed là mapping **hiện có**, không chứng minh middleware/API đã chạy; role và scope chuẩn ở dòng quyền nghiệp vụ luôn phải được giữ. UC combined có nhiều operation, không cấp toàn bộ chỉ vì có một mã quyền. Source Report 3 phần II giữ tên tiếng Anh chuẩn để truy vết; logic triển khai được diễn giải tiếng Việt dưới đây.
+Mỗi ID xuất hiện một thẻ, dùng mã UC-01–UC-130 để tìm kiếm. Mô tả quyền lấy từ đặc tả từng UC, không lấy actor association rộng làm quyền mutate. Mã seed là mapping **hiện có**, không chứng minh middleware/API đã chạy; role và scope chuẩn ở dòng quyền nghiệp vụ luôn phải được giữ. UC combined có nhiều operation, không cấp toàn bộ chỉ vì có một mã quyền. Source Report 3 phần II giữ tên tiếng Anh chuẩn để truy vết; logic triển khai được diễn giải tiếng Việt dưới đây.
 
 ### UC-01 — View replenishment request list
 
@@ -396,7 +411,7 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Thiết kế FE:** Table/filter/query theo URL; empty không giả lỗi; không auto-submit RR khi mở trang.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-01 (dòng 887 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-01. Áp dụng BR chung và EX-01–05 khi liên quan.
 
 ### UC-02 — View replenishment request details
 
@@ -408,13 +423,20 @@ Mỗi ID xuất hiện một thẻ, giữ thứ tự 01–111 để tìm bằng 
 - **Thiết kế FE:** Tách `evaluationSnapshot` có evaluatedAt khỏi `currentStock` có computedAt; nếu hiển thị covered/uncovered lịch sử phải ghi rõ thời điểm, không trình bày là đánh giá thiếu hiện tại. Source links theo quyền.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-02 (dòng 904 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-02. Áp dụng BR chung và EX-01–05 khi liên quan.
 
 **Contract UC-01/02 Backend đã triển khai, FE chưa nối:** [replenishment read API](../be/src/modules/replenishments/README.md). `GET /api/replenishments` → data={items,total,page,limit}, mỗi item có lineCount/linePreview tối đa ba dòng/latestDecision. Filter `page/limit/search/warehouseId/createdBy/status/approvalDecision/createdFrom/createdTo`; ngày YYYY-MM-DD theo Asia/Saigon. `GET /api/replenishments/:id` → header/lines/approvalHistory/reservations/allocations/source links/purchase references. Dùng decimal strings, ObjectId strings, UTC ISO; trạng thái chuẩn uppercase, không map PO links thành PO_CREATED. Ref thiếu/ngoài quyền có `access=UNAVAILABLE`; không tạo link mở hoặc tải evidence từ ref này. Dữ liệu null lịch sử giữ null, approvedQtyBase="0" là quyết định hợp lệ. Không fallback localStorage khi API lỗi.
 
+**Iteration 1 backend contract (UC-01–07, UC-17–32):** BE đã triển khai ngày 30/10/2026, FE chưa nối. Chi tiết request/response/error: [API reference](../be/docs/api/iteration-1/README.md). Command RR: `POST /api/replenishments` (`action=SAVE_DRAFT|SUBMIT`, `creationKey`), `PUT /:id`, `POST /:id/submit`, `POST /:id/review` với `expectedVersion` + `operationKey`; giữ nguyên key khi retry cùng payload, đổi payload sau conflict phải dùng key mới. Đọc thêm `GET /api/replenishments/options?mode=CREATE|FILTER`, `GET /:id/submissions` và `/:id/submissions/:version`. Master: `/api/products`, `/api/products/:id/conversions`, `/api/products/:id/warehouse-policies`, `/api/lots`, `/api/lots/:id/movements`, `/api/suppliers`, `/api/suppliers/:id/history|documents`, `GET /api/purchase-orders`. Dùng đúng ID/permission/status từ API; null không phải zero; snapshot lịch sử thiếu phải hiển thị unavailable và không fallback demo.
+
 Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/checkPermission; Owner xem/lọc RR mọi kho, các role khác theo warehouseIds và phạm vi người tạo tương ứng. Khi nối FE, bộ lọc kho của Owner cần cung cấp đủ kho, không dựa vào warehouseIds. Không cộng hoặc chọn phạm vi từ nhiều role/alias roles của payload. Metadata chứng từ SO/PO/stocktake trong UC-02 vẫn kiểm permission riêng; không suy ra quyền download hoặc quyền thao tác của UC khác.
 
-### UC-03 — Create replenishment request
+### Implementation family UC-03 — UC-03, UC-04, UC-05
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-03 Create Replenishment Draft** — Warehouse Staff, Sales Staff: Open the common form and save DRAFT with warehouse/date and typed source lines. MANUAL_OTHER requires its own reason without invented source refs.
+- **UC-04 Update Replenishment Draft or Returned Request** — Warehouse Staff, Sales Staff: Select saved DRAFT or returned version and edit permitted lines with current source/coverage checks. Preserve IDs and entered fields on conflict.
+- **UC-05 Submit Replenishment Request** — Warehouse Staff, Sales Staff: Submit a new or saved valid request atomically as SUBMITTED with actual sender/time and source snapshots. Different Owner reviews in UC-06. Opening or Later persists nothing.
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-06.**
 - **Quyền theo Report 3:** Warehouse Staff — Create; Sales Staff — Create.
@@ -424,10 +446,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Form cho thấy coverage và remainder, giữ draft khi thiếu dữ liệu; Accountant không có create.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Nguồn đã covered không tạo RR trùng; Accountant không tạo.
-- **Truy vết:** Report 3 phần II, UC-03 (dòng 921 tại snapshot đọc); nhánh BF-01-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-03; nhánh BF-01-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Một form điền sẵn từ nguồn; chọn/thêm dòng có căn cứ riêng, Lưu nháp/Gửi duyệt mới tạo RR. Giữ lý do và source refs; recheck phiên bản/coverage, trả dữ liệu mới để review mà giữ form.
 
-### UC-04 — Approve or reject replenishment request
+### UC-06 — Approve or reject replenishment request
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-06.**
 - **Quyền theo Report 3:** Store Owner — Approve / reject / return; not requester.
@@ -437,10 +459,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Ba action rõ, reason khi reject/return, review từng lượng; stale refresh trước duyệt lại.
 - **Điểm đặt FE:** `src/features/owner/screens/replenishments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Requester đổi sang Owner vẫn không tự duyệt; approval stale chặn PO.
-- **Truy vết:** Report 3 phần II, UC-04 (dòng 936 tại snapshot đọc); nhánh BF-01-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-06; nhánh BF-01-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Review cả source refs, suggestedQty, lượng thực đề nghị và giải trình; Owner khác submittedBy/requester. Đọc Notification không là approval.
 
-### UC-05 — View purchase order list
+### UC-07 — View purchase order list
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Receiving scope only.
@@ -450,9 +472,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Tách read-only Warehouse và PO edit Accountant; loading/empty/pagination.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-05 (dòng 951 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-07. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-06 — View purchase order details
+### UC-08 — View purchase order details
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — Receiving scope only.
@@ -462,9 +484,16 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Timeline partial receiving, quantity columns không gộp confirmed với accepted.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-06 (dòng 969 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-08. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-07 — Manage Purchase Order and Supplier Confirmation
+### Implementation family UC-09 — UC-09, UC-10, UC-11, UC-12, UC-13
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-09 Create Purchase Order** — Accountant: Select approved RR lines with remaining allowance and supplier/warehouse. Save PO without inventory or payment posting.
+- **UC-10 Update Unreceived PO Remainder** — Accountant: Select current PO version and unreceived quantities. Changes beyond approved authority require renewed approval and never overwrite receipts.
+- **UC-11 Record Supplier Order Confirmation** — Accountant: Record supplier confirmed quantities/dates/evidence against saved PO lines. Preserve earlier confirmations and actual receipts.
+- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason and appropriate authority after resolving linked commitments. Preserve received history.
+- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure needs appropriate authorization. Keep unresolved quantities open.
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Accountant — Perform.
@@ -474,9 +503,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Editor theo remaining approved qty; confirmation history không overwrite; không nút thu/chuyển tiền.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PO100 nhận60 còn40; không xóa GR đã post khi cancel remainder.
-- **Truy vết:** Report 3 phần II, UC-07 (dòng 987 tại snapshot đọc); nhánh BF-01-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-09; nhánh BF-01-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-08 — View goods receipt list
+### UC-14 — View goods receipt list
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-08.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — View.
@@ -486,9 +515,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Badge draft/inspection/posted, không đổi balance khi list load.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-08 (dòng 1003 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-14. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-09 — View goods receipt details
+### UC-15 — View goods receipt details
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-08.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — View.
@@ -498,9 +527,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Chi tiết split quantity/quality/ownership; mở history không trigger completion.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-09 (dòng 1020 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-15. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-10 — Create goods receipt from purchase order
+### UC-16 — Create goods receipt from purchase order
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-08.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -510,9 +539,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Create draft từ PO line còn lượng, actual pieces cho thùng mở, không hoàn tất khi Save.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-10 (dòng 1037 tại snapshot đọc); nhánh BF-01-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-16; nhánh BF-01-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-11 — View product list
+### UC-17 — View product list
 
 - **ACTIVE · FE-02 — Master data · SC-03.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — View; Sales Staff — View.
@@ -522,9 +551,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Tái dùng products/list; hạn chế field/action theo quyền, query server.
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-11 (dòng 1053 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-17. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-12 — View product details
+### UC-18 — View product details
 
 - **ACTIVE · FE-02 — Master data · SC-03.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View; Warehouse Staff — View; Sales Staff — View.
@@ -534,9 +563,16 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Render conversion version/base UOM rõ, inactive history vẫn đọc.
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-12 (dòng 1070 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-18. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-13 — Maintain Product and Packaging
+### Implementation family UC-19 — UC-19, UC-20, UC-21, UC-22, UC-23
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-19 Create Product** — Store Owner: Validate unique SKU and verified nominal specifications and save product identity. Do not create stock or assume valid conversion factors.
+- **UC-20 Update Product Information** — Store Owner: Update permitted product name/material/nominal attributes on existing version. Preserve transacted identity and snapshots and exclude activation/conversion/policy fields.
+- **UC-21 Change Product Status** — Store Owner: Activate or deactivate an existing product under eligibility checks. Preserve history and prevent inactive product from supplying new allocations.
+- **UC-22 Define Packaging Conversion Version** — Store Owner: Save positive verified BOX/PIECE/m2 conversion version. Used versions are immutable and transaction snapshots unchanged. Whole pieces cannot be fractional and calibre is not a conversion factor.
+- **UC-23 Configure Warehouse Stock Policy** — Store Owner: Select product/warehouse and save versioned minimumQty/targetQty with target >= minimum >= 0 and default target=minimum and actual updatedBy. No automatic RR/PO or inventory movement.
 
 - **ACTIVE · FE-02 — Master data · SC-03.**
 - **Quyền theo Report 3:** Store Owner — Perform.
@@ -546,10 +582,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Product form/packaging editor phân biệt new version và edit metadata; cấm nhập factor thiếu/âm.
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Đổi conversion version không đổi qtyBase lịch sử; fractional PIECE bị chặn.
-- **Truy vết:** Report 3 phần II, UC-13 (dòng 1087 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-19. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Policy theo sản phẩm/kho có minimumQty/targetQty/version/updatedBy; target mặc định minimum, target >= minimum; không thêm autoCreateAfterStocktake.
 
-### UC-14 — View lot list
+### UC-24 — View lot list
 
 - **ACTIVE · FE-02 — Master data · SC-04.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -559,9 +595,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Filter tone/calibre riêng size, hiển thị UNKNOWN không gắn VERIFIED.
 - **Điểm đặt FE:** `src/features/owner/screens/lots` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-14 (dòng 1101 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-24. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-15 — View lot details
+### UC-25 — View lot details
 
 - **ACTIVE · FE-02 — Master data · SC-04.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -571,9 +607,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail/trace links từ source; các quality balance riêng.
 - **Điểm đặt FE:** `src/features/owner/screens/lots` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-15 (dòng 1118 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-25. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-16 — Maintain Product Lot
+### Implementation family UC-26 — UC-26, UC-27
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-26 Create Product Lot** — Store Owner, Warehouse Staff: Create unique product/manufacturer lot/tone/calibre identity with evidence or explicit UNKNOWN. UNKNOWN is not allocatable.
+- **UC-27 Update Product Lot Information** — Store Owner: Update permitted existing lot metadata with evidence/history. Never overwrite transacted identity to conceal shortages or change quantity/quality.
 
 - **ACTIVE · FE-02 — Master data · SC-04.**
 - **Quyền theo Report 3:** Store Owner — Create / Update; Warehouse Staff — Create only.
@@ -583,9 +623,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Form tạo khác edit, nút update không cấp Warehouse; evidence xác minh calibre.
 - **Điểm đặt FE:** `src/features/owner/screens/lots` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Warehouse không edit lot cũ; UNKNOWN không được allocate.
-- **Truy vết:** Report 3 phần II, UC-16 (dòng 1135 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-26. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-17 — View supplier list
+### UC-28 — View supplier list
 
 - **ACTIVE · FE-02 — Master data · SC-05.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View.
@@ -595,9 +635,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Suppliers table có active state; create và activation quyền khác nhau.
 - **Điểm đặt FE:** `src/features/owner/screens/suppliers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-17 (dòng 1149 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-28. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-18 — View supplier details
+### UC-29 — View supplier details
 
 - **ACTIVE · FE-02 — Master data · SC-05.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — View.
@@ -607,9 +647,14 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail lịch sử chứng từ, evidence phải đúng quyền.
 - **Điểm đặt FE:** `src/features/owner/screens/suppliers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-18 (dòng 1166 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-29. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-19 — Maintain Supplier
+### Implementation family UC-30 — UC-30, UC-31, UC-32
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-30 Create Supplier** — Accountant: Validate unique supplier identity/contact and save new supplier. Creation does not grant Accountant activation rights and does not introduce an approval workflow.
+- **UC-31 Update Supplier Information** — Accountant: Update existing supplier identity/contact only with audit and preserved PO/GR/SR references. Exclude cooperation status.
+- **UC-32 Change Supplier Cooperation Status** — Store Owner: Activate/deactivate existing supplier with audit. Inactive suppliers cannot receive new POs and historical documents remain readable. Owner does not gain identity-edit permission.
 
 - **ACTIVE · FE-02 — Master data · SC-05.**
 - **Quyền theo Report 3:** Store Owner — Activate / Deactivate; Accountant — Create / Update.
@@ -619,9 +664,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Editor contact chỉ Accountant; toggle active chỉ Owner.
 - **Điểm đặt FE:** `src/features/owner/screens/suppliers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Accountant không activate, Owner không edit identity/contact.
-- **Truy vết:** Report 3 phần II, UC-19 (dòng 1183 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-30. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-20 — View Customer List
+### UC-33 — View Customer List
 
 - **ACTIVE · FE-02 — Master data · SC-24.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reference scope; Warehouse Staff — Delivery scope; Sales Staff — View.
@@ -631,9 +676,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Cần dedicated customer reference UI; không tái dùng order amount/deposit làm hồ sơ khách.
 - **Điểm đặt FE:** `src/features/customers` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-20 (dòng 1197 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-33. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-21 — View Customer Details
+### UC-34 — View Customer Details
 
 - **ACTIVE · FE-02 — Master data · SC-24.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reference scope; Warehouse Staff — Delivery scope; Sales Staff — View.
@@ -643,9 +688,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail điều hướng related records, chỉ show dữ liệu cần giao cho Warehouse.
 - **Điểm đặt FE:** `src/features/customers` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-21 (dòng 1211 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-34. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-22 — Maintain Customer
+### Implementation family UC-35 — UC-35, UC-36
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-35 Create Customer Delivery Reference** — Sales Staff: Create unique customer contact/delivery/external identifier reference without CRM/commercial account data.
+- **UC-36 Update Customer Delivery Reference** — Sales Staff: Update existing delivery/contact/external matching fields with source history. Do not delete referenced records or change pricing/debt/stock.
 
 - **ACTIVE · FE-02 — Master data · SC-24.**
 - **Quyền theo Report 3:** Sales Staff — Maintain contact / delivery reference.
@@ -655,24 +704,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Form contact đơn giản, duplicate match trước tạo, không nút credit limit/công nợ.
 - **Điểm đặt FE:** `src/features/customers` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-22 (dòng 1225 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-35. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-23 — View Selling Price List
-
-- **RETIRED.** Giá bán xử lý bên ngoài.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-24 — View Selling Price Details
-
-- **RETIRED.** Giá bán xử lý bên ngoài.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-25 — Maintain Selling Price
-
-- **RETIRED.** Giá bán xử lý bên ngoài.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-26 — Inspect and Post Goods Receipt
+### UC-37 — Inspect and Post Goods Receipt
 
 - **ACTIVE · FE-03 — Kiểm nhận và post GR · SC-08.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -682,9 +716,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Inspection splits actual/accepted GOOD/DAMAGED/pending/reject; post khác lưu kiểm; Owner/Accountant read-only.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** accepted0 giữ ARR/INS/custody, không GR0; TORN intact không tự DAMAGED. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-26 (dòng 1258 tại snapshot đọc); nhánh BF-01-A3, BF-01-E1, BF-01-E2, BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-37; nhánh BF-01-A3, BF-01-E1, BF-01-E2, BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-27 — View warehouse and location list
+### UC-38 — View warehouse and location list
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-09.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -694,9 +728,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Warehouses tree/table hiển thị location kind, không tự tạo kho theo receiving/quarantine.
 - **Điểm đặt FE:** `src/features/owner/screens/warehouses` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-27 (dòng 1276 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-38. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-28 — View storage location details
+### UC-39 — View storage location details
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-09.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -706,9 +740,14 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show physical/available/reserved/quarantine riêng; maintenance riêng Owner.
 - **Điểm đặt FE:** `src/features/owner/screens/warehouses` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-28 (dòng 1293 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-39. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-29 — Maintain Storage Location
+### Implementation family UC-40 — UC-40, UC-41, UC-42
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-40 Create Storage Location** — Store Owner: Create unique location code/kind within existing warehouse. Only STORAGE can be allocatable.
+- **UC-41 Update Storage Location Information** — Store Owner: Update permitted existing location metadata and eligibility without moving stock or bypassing freeze.
+- **UC-42 Change Storage Location Status** — Store Owner: Change active status after checking actual stock/open references. A nonempty location cannot deactivate. Preserve historical references.
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-09.**
 - **Quyền theo Report 3:** Store Owner — Perform.
@@ -718,9 +757,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Location form chặn activation sai loại và báo open stock/tasks; giữ draft lỗi.
 - **Điểm đặt FE:** `src/features/owner/screens/warehouses` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-29 (dòng 1310 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-40. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-30 — View stock by lot, location, and quality status
+### UC-43 — View stock by lot, location, and quality status
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-10.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Available / related demand only.
@@ -730,9 +769,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Inventory columns/filter không nhầm transit là quality; no edit balance.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-30 (dòng 1324 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-43. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-31 — View inventory balance details
+### UC-44 — View inventory balance details
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-10.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Available / related demand only.
@@ -742,9 +781,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Drill-down immutable source và quantity reconciliation; không nút manual balance save.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-31 (dòng 1342 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-44. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-32 — Create Put-away Task
+### UC-45 — Create Put-away Task
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-08.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -754,9 +793,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Task form lượng remainder và location suitability; tạo TO chưa hiển thị đã cất.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-32 (dòng 1360 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-45. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-33 — Confirm Put-away Task
+### UC-46 — Confirm Put-away Task
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-08.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -766,9 +805,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Confirm actual qty/location, hiện remainder; không gọi GR post lại.
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Confirm retry không nhận tồn lần hai; partial giữ remainder. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-33 (dòng 1374 tại snapshot đọc); nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-46; nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-34 — View location movement list
+### UC-47 — View location movement list
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-12.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -778,9 +817,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Location move list read-only, tách plan và actual.
 - **Điểm đặt FE:** `src/features/location-moves/live` — `/location-moves` dùng GET `/api/location-movements` với phạm vi kho do BE kiểm.
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-34 (dòng 1389 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-47. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-35 — View location movement details
+### UC-48 — View location movement details
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-12.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -790,9 +829,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail timeline từng confirm partial, không coi planned đã move.
 - **Điểm đặt FE:** `src/features/location-moves/live` — chi tiết dùng GET `/api/location-movements/:id`, hiển thị kế hoạch/thực chuyển/lịch sử post.
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-35 (dòng 1406 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-48. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-36 — Create location movement
+### UC-49 — Create location movement
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-12.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -802,9 +841,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Chọn đích chỉ cùng kho, báo reserved/frozen; không Owner approve action.
 - **Điểm đặt FE:** `src/features/location-moves/live` — form lấy kho, vị trí, tồn và quy đổi từ GET `/options`, POST tạo TO-RELOCATE bằng decimal string.
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-36 (dòng 1423 tại snapshot đọc); nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-49; nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-37 — Confirm actual location movement
+### UC-50 — Confirm actual location movement
 
 - **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-12.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
@@ -814,9 +853,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Confirm actual không tự confirm full; không giải phóng reserved stock cho đơn khác.
 - **Điểm đặt FE:** `src/features/location-moves/live` — người tạo xác nhận thực chuyển bằng POST `/:id/confirm`; sửa lệnh OPEN bằng PATCH và hủy phần chưa thực hiện bằng POST `/:id/cancel`. BE kiểm quyền, kho và phiên bản.
 - **Điểm kiểm chứng:** Chuyển stock reserved không tạo available mới; khác kho không dùng relocate. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-37 (dòng 1438 tại snapshot đọc); nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-50; nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-38 — View warehouse transfer list
+### UC-51 — View warehouse transfer list
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouses; Sales Staff — Related demand progress.
@@ -826,9 +865,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** List TR, dispatched/received/transit khác unissued remainder.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-38 (dòng 1454 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-51. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-39 — View warehouse transfer details
+### UC-52 — View warehouse transfer details
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouses; Sales Staff — Related demand progress.
@@ -838,21 +877,21 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail từng release, không badge completed chỉ vì một MWTR matched.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-39 (dòng 1472 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-52. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-40 — Create Transfer Request
+### UC-53 — Create Transfer Request
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Warehouse Staff — Create.
 - **Mã quyền trong seed hiện tại:** `stock_transfer:create`→WAREHOUSE; `stock_transfer:update`→WAREHOUSE.
 - **Đầu vào/điều kiện:** Need physical transfer, distinct source/dest, product/lot/qty/date/reason.
-- **Logic/kết quả:** Warehouse xem UC-103; direct dispatch dùng BF-06, same kho dùng BF-03; submit TR version chưa post.
+- **Logic/kết quả:** Warehouse xem UC-117; direct dispatch dùng BF-06, same kho dùng BF-03; submit TR version chưa post.
 - **Thiết kế FE:** TR create có shortage/source choice, không mặc định chuyển qua kho chính.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-40 (dòng 1490 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-53. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-41 — Review Transfer Request
+### UC-54 — Review Transfer Request
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Store Owner — Approve / reject / return; not requester.
@@ -862,14 +901,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Review version/stock/freeze và receiver responsibility; không thêm Owner TO approval.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** TR creator có Owner role vẫn không approve chính mình.
-- **Truy vết:** Report 3 phần II, UC-41 (dòng 1504 tại snapshot đọc); nhánh BF-04-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-54; nhánh BF-04-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-42 — Create Warehouse Transfer Order
-
-- **RETIRED.** TR đã duyệt thực hiện UC-43/104, không thêm transfer-order layer.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-43 — Record Transfer Dispatch
+### UC-55 — Record Transfer Dispatch
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Warehouse Staff — Draft TD before picking; confirm TO execution; post actual handover.
@@ -879,9 +913,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Tách Save TD / Confirm picking / Post handover; hiển thị transit remainder và independent receipt.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** TD draft không giảm tồn; post source→transit, không thêm GI và không credit destination. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-43 (dòng 1525 tại snapshot đọc); nhánh BF-04-E1, BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-55; nhánh BF-04-E1, BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-44 — Review Transfer Difference Resolution
+### UC-56 — Review Transfer Difference Resolution
 
 - **ACTIVE · FE-05 — Điều chuyển liên kho · SC-13.**
 - **Quyền theo Report 3:** Store Owner — Review transfer variance.
@@ -891,9 +925,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Resolution theo từng dòng/quality, thiếu căn cứ giữ open, không edit TD/MWTR gốc.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Đã nhận3DAMAGED không lại ghi loss3 transit.
-- **Truy vết:** Report 3 phần II, UC-44 (dòng 1541 tại snapshot đọc); nhánh BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-56; nhánh BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-45 — View Copied Sales Order List
+### UC-57 — View Copied Sales Order List
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-16.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Related execution; Sales Staff — Own / assigned demand.
@@ -903,9 +937,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Thay orders demo columns amount bằng nguồn và tiến độ; nhiều milestones riêng.
 - **Điểm đặt FE:** `src/features/orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-45 (dòng 1573 tại snapshot đọc); nhánh BF-06-A1, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-57; nhánh BF-06-A1, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-46 — View Copied Sales Order Details
+### UC-58 — View Copied Sales Order Details
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-16.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Related execution; Sales Staff — Own / assigned demand.
@@ -915,9 +949,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Source-chain timeline, gross vs net dispatch, errors/evidence by record scope.
 - **Điểm đặt FE:** `src/features/orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-46 (dòng 1588 tại snapshot đọc); nhánh BF-06-A1, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-58; nhánh BF-06-A1, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-47 — Create Copied Sales Order
+### UC-59 — Create Copied Sales Order
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-16.**
 - **Quyền theo Report 3:** Sales Staff — create copied SO.
@@ -927,10 +961,14 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Create copied order form có source verification, duplicate dẫn existing/conflict; không báo giá/đặt cọc.
 - **Điểm đặt FE:** `src/features/orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-47 (dòng 1603 tại snapshot đọc); nhánh BF-06-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-59; nhánh BF-06-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Sau lưu SO thành công, đánh giá nguồn và hỏi tạo RR nếu còn thiếu; chỉ mở form khi user chọn. Ghi sự kiện SALES_ORDER_SAVED có version để đánh giá thiếu và Notification theo scope; RR có thể dùng SO-line trước khi có WIR.
 
-### UC-48 — Update or Cancel Unissued Sales Order Remainder
+### Implementation family UC-60 — UC-60, UC-61
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-60 Update Eligible Sales Order Remainder** — Sales Staff: Update only unexecuted or GR-FD-received-back not-redelivered quantities after resolving current dependent tasks/commitments. Preserve verified source/gross ledger and recompute version.
+- **UC-61 Cancel Eligible Sales Order Remainder** — Sales Staff: Cancel only eligible remainder after resolving OD/WIR tasks/holds and append cancellation history. Off-site unresolved stock cannot cancel. Recompute SO/version and invalidate stale PAY-CFM authority.
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-16.**
 - **Quyền theo Report 3:** Sales Staff — Edit/cancel unexecuted or GR-FD-received-back, not-redelivered quantity.
@@ -940,10 +978,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show cancellableQty từ server; stale không dùng totalOrdered-issuedGross tự tính.
 - **Điểm đặt FE:** `src/features/orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Hàng PGI chưa về không được cancel; GR-FD về chưa redeliver mới đủ điều kiện.
-- **Truy vết:** Report 3 phần II, UC-48 (dòng 1618 tại snapshot đọc); nhánh BF-06-A1, BF-06-A2, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-60; nhánh BF-06-A1, BF-06-A2, BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** SO thay lượng/nguồn/ngày cần phải đánh giá lại nhu cầu và pending coverage; mở Notification cũ không dùng snapshot cũ để tạo RR.
 
-### UC-49 — View Outbound Delivery List
+### UC-62 — View Outbound Delivery List
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-22.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Related execution; Sales Staff — Own / assigned demand.
@@ -953,9 +991,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** OD view tách WIR; labels planned/issued/net reopened.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-49 (dòng 1633 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-62. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-50 — View Outbound Delivery Details
+### UC-63 — View Outbound Delivery Details
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-22.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Related execution; Sales Staff — Own / assigned demand.
@@ -965,9 +1003,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show warehouse-specific release, transferred commitment và remaining, links theo quyền.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-50 (dòng 1647 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-63. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-51 — Create Outbound Delivery
+### UC-64 — Create Outbound Delivery
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-22.**
 - **Quyền theo Report 3:** Sales Staff — Plan OD/reuse or transfer reopened commitment without duplicate demand.
@@ -977,9 +1015,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Release editor dùng net allowance server, source OD replacement link; no auto-new SO/WIR.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Replacement OD chỉ chuyển reopened commitment, không nhân WIR/SO demand.
-- **Truy vết:** Report 3 phần II, UC-51 (dòng 1661 tại snapshot đọc); nhánh BF-04-A1, BF-06-E1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-64; nhánh BF-04-A1, BF-06-E1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-52 — View Picking Task List
+### UC-65 — View Picking Task List
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-23.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Related progress.
@@ -989,9 +1027,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Task list có status/remainder/reservation, không Owner approval button.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests/step` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-52 (dòng 1677 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-65. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-53 — View Picking Task Details
+### UC-66 — View Picking Task Details
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-23.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Related progress.
@@ -1001,9 +1039,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail requested vs actual, FIFO suggestion không override compatibility.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests/step` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-53 (dòng 1691 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-66. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-54 — Create Picking Task
+### UC-67 — Create Picking Task
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-23.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform; PGI only on actual handover.
@@ -1013,9 +1051,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Pick planner chỉ lot verified/quality/location đúng; create task khác confirm.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests/step` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-54 (dòng 1705 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-67. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-55 — Confirm Picking Task
+### UC-68 — Confirm Picking Task
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-23.**
 - **Quyền theo Report 3:** Warehouse Staff — Perform; PGI only on actual handover.
@@ -1025,9 +1063,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Actual input và defect/shortage reason, giữ remainder; không silent balance edit.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests/step` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Pick20 bàn giao18 chỉ PGI18; 2 staged/unpick giữ trace. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-55 (dòng 1719 tại snapshot đọc); nhánh BF-06-E2, BF-06-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-68; nhánh BF-06-E2, BF-06-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-56 — View goods issue list
+### UC-69 — View goods issue list
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-17.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Related progress.
@@ -1037,9 +1075,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** GI list riêng hoặc tab source chain, lượng planned khác actual.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-56 (dòng 1735 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-69. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-57 — View goods issue details
+### UC-70 — View goods issue details
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-17.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Assigned warehouse; Sales Staff — Related progress.
@@ -1049,9 +1087,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show draft/post/handovers; print committed state không tác động tồn.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-57 (dòng 1753 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-70. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-58 — Post Goods Issue
+### Implementation family UC-71 — UC-71, UC-72
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-71 Post Actual Goods Issue** — Warehouse Staff: Require draft GI-S/OD and confirmed picking/actual handover evidence. Recheck net allowance/version/reservation/freeze and commit PGI ledger/balance/progress once. Print committed snapshot. PGI is not POD or completion.
+- **UC-72 Prepare Goods Issue Draft** — Warehouse Staff: Create/update GI-S DRAFT from current OD before picking. Save without stock deduction and route picking to UC-67/68. Do not post on draft save.
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-17.**
 - **Quyền theo Report 3:** Warehouse Staff — Draft GI-S before picking; post actual handover once.
@@ -1061,29 +1103,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Tách draft/confirm pick/post/print, timeout tra operation cùng key; thiếu ảnh sau PGI chỉ về POD.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Retry/print/email fail không PGI lần hai; PGI không tự DELIVERED/COMPLETED. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-58 (dòng 1771 tại snapshot đọc); nhánh BF-06-A2, BF-06-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-71; nhánh BF-06-A2, BF-06-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-59 — View Internal Invoice List
-
-- **RETIRED.** Hóa đơn bên ngoài; in phiếu kho theo UC-58.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-60 — View Internal Invoice Details
-
-- **RETIRED.** Hóa đơn bên ngoài; in phiếu kho theo UC-58.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-61 — Create Internal Invoice
-
-- **RETIRED.** Hóa đơn bên ngoài; in phiếu kho theo UC-58.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-62 — Issue Internal Invoice and Produce PDF
-
-- **RETIRED.** Hóa đơn bên ngoài; in phiếu kho theo UC-58.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-63 — View defective goods list
+### UC-73 — View defective goods list
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-11.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1093,9 +1115,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show isolation/hold vs executed outcome, tránh icon damaged=đã hủy.
 - **Điểm đặt FE:** `src/features/owner/screens/defective-goods` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-63 (dòng 1875 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-73. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-64 — View defective goods details
+### UC-74 — View defective goods details
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-11.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1105,9 +1127,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Timeline actual outcomes, separate quarantine/supplier return/scrap.
 - **Điểm đặt FE:** `src/features/owner/screens/defective-goods` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-64 (dòng 1892 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-74. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-65 — Inspect Defective Goods and Submit Disposition
+### Implementation family UC-75 — UC-75, UC-76
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-75 Record Defect Inspection and Immediate Hold** — Warehouse Staff: Record affected lot/location/owner/quantity and evidence and immediately block allocation. Under B1 freeze save balance-neutral hold without quality/location/quantity changes.
+- **UC-76 Submit Defective Goods Disposition Proposal** — Warehouse Staff: Use recorded inspection/hold to submit outside-freeze disposition to UC-77 or stocktake plan to UC-102. Supplier return routes BF-08 without Owner. Keep hold until authorized execution/closure.
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-11.**
 - **Quyền theo Report 3:** Warehouse Staff — Inspect / isolate / propose.
@@ -1117,33 +1143,33 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Mode frozen rõ, show hold active và “chờ chốt kiểm kê”; thông báo Sales/replan.
 - **Điểm đặt FE:** `src/features/owner/screens/defective-goods` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Defect dưới freeze ghi hold ngay nhưng không đổi balance/snapshot.
-- **Truy vết:** Report 3 phần II, UC-65 (dòng 1909 tại snapshot đọc); nhánh BF-02-E1, BF-02-A1, BF-06-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-75; nhánh BF-02-E1, BF-02-A1, BF-06-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-66 — Approve or reject defective goods disposition
+### UC-77 — Approve or reject defective goods disposition
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-11.**
 - **Quyền theo Report 3:** Store Owner — Approve on-site scrap/regrade/release outside ST; not requester.
 - **Mã quyền trong seed hiện tại:** `defect:approve`→OWNER.
 - **Đầu vào/điều kiện:** Owner: outside-freeze disposition version/action/qty/evidence, khác requester.
-- **Logic/kết quả:** Approve/reject/return scrap/regrade/release; SR không cần, B1 qua UC-92. Decision không deduct.
+- **Logic/kết quả:** Approve/reject/return scrap/regrade/release; SR không cần, B1 qua UC-104. Decision không deduct.
 - **Thiết kế FE:** Review chính xác action+quantity, route B1 plan thay duplicate approval.
 - **Điểm đặt FE:** `src/features/owner/screens/defective-goods` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** SR không bị yêu cầu UC-66/Owner approval; B1 chỉ UC-92.
-- **Truy vết:** Report 3 phần II, UC-66 (dòng 1924 tại snapshot đọc); nhánh BF-02-A2, BF-08-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Điểm kiểm chứng:** SR không bị yêu cầu UC-77/Owner approval; B1 chỉ UC-104.
+- **Truy vết:** Report 3 phần II, UC-77; nhánh BF-02-A2, BF-08-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-67 — Record approved defective goods disposition
+### UC-78 — Record approved defective goods disposition
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-11.**
-- **Quyền theo Report 3:** Warehouse Staff — Execute approved on-site action outside freeze; B1 through UC-93.
+- **Quyền theo Report 3:** Warehouse Staff — Execute approved on-site action outside freeze; B1 through UC-105.
 - **Mã quyền trong seed hiện tại:** `defect:execute`→WAREHOUSE.
 - **Đầu vào/điều kiện:** Warehouse: approved outside-freeze action và actual execution/evidence.
-- **Logic/kết quả:** Scrap actual giảm một lần, regrade/release total-preserving; SR chỉ UC-82 trừ, B1 UC-93 post.
-- **Thiết kế FE:** Execution form actual qty/evidence, không áp UC-67 dưới freeze.
+- **Logic/kết quả:** Scrap actual giảm một lần, regrade/release total-preserving; SR chỉ UC-91 trừ, B1 UC-105 post.
+- **Thiết kế FE:** Execution form actual qty/evidence, không áp UC-78 dưới freeze.
 - **Điểm đặt FE:** `src/features/owner/screens/defective-goods` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Không vừa BF-02 deduct rồi GI-SR deduct cùng lượng; ordinary post bị freeze chặn. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-67 (dòng 1939 tại snapshot đọc); nhánh BF-02-A2, BF-02-E2, BF-08-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-78; nhánh BF-02-A2, BF-02-E2, BF-08-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-68 — View customer return list
+### UC-79 — View customer return list
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — External follow-up; Warehouse Staff — Inspection / receipt scope; Sales Staff — Own / assigned returns.
@@ -1153,9 +1179,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Mode badge và filter thật, không gộp mọi receipt vào accepted CR.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-68 (dòng 1954 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-79. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-69 — View customer return details
+### UC-80 — View customer return details
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — External follow-up; Warehouse Staff — Inspection / receipt scope; Sales Staff — Own / assigned returns.
@@ -1165,9 +1191,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Hai detail modes, không Owner approve/D6 cho FD, latest vs history rõ.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-69 (dòng 1973 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-80. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-70 — Create Customer Return Request
+### UC-81 — Create Customer Return Request
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Sales Staff — Create / check source and conditions.
@@ -1177,9 +1203,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Return source chọn phần đã khách nhận; lịch sử cần verification Accountant, không dùng mọi PGI.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** CR dùng received POD cap, không gross PGI; historical source chưa verified phải chờ.
-- **Truy vết:** Report 3 phần II, UC-70 (dòng 1992 tại snapshot đọc); nhánh BF-06-E3, BF-07-A1, BF-07-E2, BF-07-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-81; nhánh BF-06-E3, BF-07-A1, BF-07-E2, BF-07-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-71 — Decide Customer Return Acceptance
+### Implementation family UC-82 — UC-82, UC-83
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-82 Decide Ordinary Customer Return Acceptance** — Sales Staff: Require latest Warehouse inspection and verified ordinary GOOD/UNUSED terms/deadline/source cap. Sales may accept/reject own ordinary CR. Save STANDARD_ACCEPTANCE by line/version without stock posting.
+- **UC-83 Review Eligible Customer Return Exception** — Store Owner: Require latest inspection/assessment and eligible exception not excluded by D6. Owner differs from requester. Record EXCEPTION_APPROVAL accept/reject/return by exact version. Never override installed/customer-damaged/verified-overdue exclusions.
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Store Owner — Eligible EXCEPTION_APPROVAL only; not requester; Sales Staff — STANDARD_ACCEPTANCE after inspection; own ordinary CR allowed.
@@ -1189,9 +1219,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Nút riêng ordinary/exception theo role/assessment; decision từng quantity; không generic Owner approve all.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sales own ordinary inspected CR được phép; Owner không override installed/customer-damaged/overdue.
-- **Truy vết:** Report 3 phần II, UC-71 (dòng 2007 tại snapshot đọc); nhánh BF-07-E1, BF-07-A2, BF-07-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-82; nhánh BF-07-E1, BF-07-A2, BF-07-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-72 — Inspect Return or Failed-Delivery Intake
+### Implementation family UC-84 — UC-84, UC-85
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-84 Inspect Customer Return** — Warehouse Staff: Require actual CR goods and eligible customer-received source. Record customer custody and append D6 assessment/evidence by quantity. UNKNOWN waits and decision follows proper UC-82 family. No owned receipt.
+- **UC-85 Inspect Failed-Delivery Intake** — Warehouse Staff: Require posted undelivered GI-S line and failure/actual arrival evidence. Record ARR/INS and quality with shared POD+GR-FD+OPEN-FD cap. No customer custody/D6/Owner acceptance and no demand reopening before posting.
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Warehouse Staff — Inspect CR/custody/D6 or GI-linked FD without customer custody.
@@ -1201,9 +1235,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Mode-specific input packaging/use/deadline chỉ CR; FD trip/source/actual quality; upload states rõ.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** FD không D6/custody khách/POD giả; CR unknown deadline vẫn PENDING.
-- **Truy vết:** Report 3 phần II, UC-72 (dòng 2022 tại snapshot đọc); nhánh BF-07-E1, BF-07-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-84; nhánh BF-07-E1, BF-07-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-73 — Post Customer Return or Failed-Delivery Receipt
+### Implementation family UC-86 — UC-86, UC-87
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-86 Post Customer Return Receipt** — Warehouse Staff: Require latest CR inspection and decision matching kind/actor/version. Post accepted GR-CR once and convert matching customer custody without double physical arrival. Rejected goods remain custody. Do not reopen demand.
+- **UC-87 Post Failed-Delivery Receipt** — Warehouse Staff: Require actual GI-linked FD inspection/failure evidence and source allowance. Atomically post GR-FD and consume claim and reopen exact original SO/WIR/OD net quantity/version. Do not create duplicate demand or separate reopening command.
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-18.**
 - **Quyền theo Report 3:** Warehouse Staff — Post GR-CR under proper decision or GR-FD with atomic net reopening.
@@ -1213,34 +1251,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Hai command modes/preview effects rõ, same-key retry; FD kết quả cho Sales wait/redeliver/cancel.
 - **Điểm đặt FE:** `src/features/owner/screens/customer-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PGI10/POD7 chỉ FD3; rollback receipt cũng rollback reopening; GR-CR không reopen. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-73 (dòng 2038 tại snapshot đọc); nhánh BF-06-E3, BF-07-E1, BF-07-A2, BF-07-E2, BF-07-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-86; nhánh BF-06-E3, BF-07-E1, BF-07-A2, BF-07-E2, BF-07-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-74 — View Refund Request List
-
-- **RETIRED.** Hoàn tiền bên ngoài, chỉ tham chiếu UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-75 — View Refund Request Details
-
-- **RETIRED.** Hoàn tiền bên ngoài, chỉ tham chiếu UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-76 — Create Customer Return Refund Request
-
-- **RETIRED.** Hoàn tiền bên ngoài, chỉ tham chiếu UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-77 — Review Customer Return Refund Request
-
-- **RETIRED.** Hoàn tiền bên ngoài, chỉ tham chiếu UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-78 — Record Refund Completion
-
-- **RETIRED.** Hoàn tiền bên ngoài, chỉ tham chiếu UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-79 — View supplier return request list
+### UC-88 — View supplier return request list
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Agreement / reconciliation scope; Warehouse Staff — Assigned warehouse.
@@ -1250,9 +1263,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Label thỏa thuận/chờ xuất/ACK/đối chiếu, bỏ approve-SR path trong UC.
 - **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-79 (dòng 2085 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-88. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-80 — View supplier return request details
+### UC-89 — View supplier return request details
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Agreement / reconciliation scope; Warehouse Staff — Assigned warehouse.
@@ -1262,21 +1275,21 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Timeline agreement trước dispatch khác ACK sau dispatch; Owner read-only.
 - **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-80 (dòng 2102 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-89. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-81 — Create Supplier Return Request
+### UC-90 — Create Supplier Return Request
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
 - **Quyền theo Report 3:** Warehouse Staff — Propose/isolate; Accountant agreement, no Owner.
 - **Mã quyền trong seed hiện tại:** `supplier_return:create`→WAREHOUSE; `supplier_return:update`→WAREHOUSE.
 - **Đầu vào/điều kiện:** Warehouse: NCC/PO-GR/source lot/location/owner/qty/reason/evidence.
-- **Logic/kết quả:** Create SR và block defect/reserve GOOD; request Accountant agreement, chưa giảm stock; không UC-106/BF-02 gate.
+- **Logic/kết quả:** Create SR và block defect/reserve GOOD; request Accountant agreement, chưa giảm stock; không dùng BF-02 approval làm gate.
 - **Thiết kế FE:** SR editor source lines và owned/custody phân biệt; no Owner approval modal.
 - **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** SR không route UC-106; proposal không trừ stock, GOOD được reserve/defect block.
-- **Truy vết:** Report 3 phần II, UC-81 (dòng 2119 tại snapshot đọc); nhánh BF-08-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Điểm kiểm chứng:** SR không có route Owner approval; proposal không trừ stock, GOOD được reserve/defect block.
+- **Truy vết:** Report 3 phần II, UC-90; nhánh BF-08-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-82 — Confirm Supplier Return Dispatch
+### UC-91 — Confirm Supplier Return Dispatch
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
 - **Quyền theo Report 3:** Warehouse Staff — Post actual agreed GI-SR/custody release; no Owner.
@@ -1286,9 +1299,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Confirm actual quantity/handover theo agreed allowance; show no ACK yet không phải fail dispatch.
 - **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** NCC lấy4 custody chưa owned chỉ giảm custody; ACK không trừ thêm. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-82 (dòng 2134 tại snapshot đọc); nhánh BF-02-E2, BF-08-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-91; nhánh BF-02-E2, BF-08-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-83 — Review Supplier Return Closure
+### UC-92 — Review Supplier Return Closure
 
 - **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconcile and close accounted warehouse quantities.
@@ -1298,9 +1311,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Closure summary accounted/unresolved + separate finance badge, không nút Owner duyệt.
 - **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Dispute chưa resolve chặn close; finance pending không bắt phần kho chờ nếu đã accounted.
-- **Truy vết:** Report 3 phần II, UC-83 (dòng 2149 tại snapshot đọc); nhánh BF-08-E2, BF-08-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-92; nhánh BF-08-E2, BF-08-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-84 — View stocktake list
+### UC-93 — View stocktake list
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1310,9 +1323,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Show scheduled vs activated/cutoff, freeze badge.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-84 (dòng 2187 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-93. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-85 — View stocktake details
+### UC-94 — View stocktake details
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1322,9 +1335,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail blind count/selected attempt/history rõ; blank khác0.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-85 (dòng 2204 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-94. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-86 — Create Stocktake Session
+### UC-95 — Create Stocktake Session
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Store Owner — Plan session.
@@ -1334,9 +1347,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Create session form chọn kho thực và counter assignment; activation riêng.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-86 (dòng 2221 tại snapshot đọc); nhánh BF-05-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-95; nhánh BF-05-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-87 — Perform Stocktake Count and Record Results
+### Implementation family UC-96 — UC-96, UC-97
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-96 Activate Stocktake Session** — Warehouse Staff: Require Owner-planned scope and resolved open tasks/no overlap. Atomically freeze and save immutable snapshot. Export snapshot sheet through UC-121. Do not post stock.
+- **UC-97 Record Stocktake Count Attempt** — Warehouse Staff: Require activated locked scope. Append actual count/recount with BOX/PIECE/quality/owner and actor/time. Blank differs from zero. Add found rows without rewriting snapshot and record immediate B1 holds. No balance posting.
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Warehouse Staff — Count / reconcile / propose within locked scope.
@@ -1346,9 +1363,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Count inputs nullable string, explicit zero; retain attempts/new-found rows; no auto-unlock on reload/error.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Blank không thành zero; activation race với posting không lọt freeze; count attempts không overwrite.
-- **Truy vết:** Report 3 phần II, UC-87 (dòng 2236 tại snapshot đọc); nhánh BF-05-E1, BF-05-A1, BF-05-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-96; nhánh BF-05-E1, BF-05-A1, BF-05-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-88 — Reconcile Stocktake
+### Implementation family UC-98 — UC-98, UC-99
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-98 Reconcile Stocktake Results** — Warehouse Staff: Compare selected count attempts to immutable snapshot by total/quality/location and substantiate causes. Direct substantiated plan or recount via count UC. Do not unlock in reconciliation.
+- **UC-99 Close Stocktake Without Variance** — Warehouse Staff: Require zero quantity/quality/location variance and no unresolved hold/task in locked scope. Atomically close eligible scope/unlock without ADJ0 or inventory posting. Quality-only mismatch must use resolution approval/closure.
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Warehouse Staff — Count / reconcile / propose within locked scope.
@@ -1358,10 +1379,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Không bắt recount cứng; explain quality-only resolution; blank blocks completion.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Có bằng chứng cho shortage2 được plan trực tiếp, chưa rõ mới recount; quality variance không giả shortage.
-- **Truy vết:** Report 3 phần II, UC-88 (dòng 2252 tại snapshot đọc); nhánh BF-05-A1, BF-05-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-98; nhánh BF-05-A1, BF-05-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Kết quả đang đếm/đối chiếu chưa là nguồn cảnh báo tồn thấp sau chốt. Hoàn tất nhánh không lệch cũng phát STOCKTAKE_CLOSED chỉ sau commit/unlock hợp lệ.
 
-### UC-89 — View inventory adjustment request list
+### UC-100 — View inventory adjustment request list
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-15.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1371,9 +1392,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Không lọc bỏ plan delta0 có RECLASS, không biểu diễn như zero ADJ.
 - **Điểm đặt FE:** `src/features/owner/screens/adjustments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-89 (dòng 2268 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-100. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-90 — View inventory adjustment request details
+### UC-101 — View inventory adjustment request details
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-15.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View.
@@ -1383,9 +1404,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Tách quantity delta, reclass, relocation; view history immutable.
 - **Điểm đặt FE:** `src/features/owner/screens/adjustments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-90 (dòng 2285 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-101. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-91 — Create Inventory Adjustment Request
+### Implementation family UC-102 — UC-102, UC-103
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-102 Propose Stocktake Resolution** — Warehouse Staff: Save versioned ST_RESOLUTION from selected count/hold evidence. Separate nonzero DELTA from total-preserving RECLASS/location and submit to distinct Owner UC-104. No ordinary balance posting.
+- **UC-103 Confirm Stocktake Resolution Execution** — Warehouse Staff: Require current UC-104-approved plan and actual Warehouse execution/evidence matching exact actions/quantities. Save execution confirmation and retain freeze/hold until UC-105 batch. Changed plan requires fresh review.
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-15.**
 - **Quyền theo Report 3:** Warehouse Staff — Propose B1 delta/RECLASS/location and confirm execution.
@@ -1395,46 +1420,46 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Plan builder hiển thị book50/count48good+2broken=>reclass2; execution theo version đã duyệt.
 - **Điểm đặt FE:** `src/features/owner/screens/adjustments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Book50/count48GOOD+2broken => RECLASS2, không shortage2/ADJ0.
-- **Truy vết:** Report 3 phần II, UC-91 (dòng 2302 tại snapshot đọc); nhánh BF-05-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-102; nhánh BF-05-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-92 — Approve Stocktake Resolution
+### UC-104 — Approve Stocktake Resolution
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-15.**
 - **Quyền theo Report 3:** Store Owner — Approve/return current B1 resolution; not requester.
 - **Mã quyền trong seed hiện tại:** `stock_adjustment:approve`→OWNER.
 - **Đầu vào/điều kiện:** Owner khác proposer: latest count/plan/version/hold/evidence.
-- **Logic/kết quả:** Review approve/reject/return exact action/qty/version, quality-only vẫn approval; không post/unlock. Require Warehouse execution và UC-93.
+- **Logic/kết quả:** Review approve/reject/return exact action/qty/version, quality-only vẫn approval; không post/unlock. Require Warehouse execution và UC-105.
 - **Thiết kế FE:** Review plan diff từ version trước, reason return/recount; không nút approve-and-unlock.
 - **Điểm đặt FE:** `src/features/owner/screens/adjustments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Approve không unlock; plan đổi version cần duyệt mới, Owner khác proposer.
-- **Truy vết:** Report 3 phần II, UC-92 (dòng 2317 tại snapshot đọc); nhánh BF-05-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-104; nhánh BF-05-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-93 — Clear Stocktake Difference
+### UC-105 — Clear Stocktake Difference
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-15.**
 - **Quyền theo Report 3:** Store Owner — Post approved B1 batch after Warehouse execution; unlock resolved scope.
 - **Mã quyền trong seed hiện tại:** `stock_adjustment:post`→OWNER.
-- **Đầu vào/điều kiện:** Owner: UC-92 current approval/count/plan, Warehouse actual execution/evidence, resolvable tasks/holds.
+- **Đầu vào/điều kiện:** Owner: UC-104 current approval/count/plan, Warehouse actual execution/evidence, resolvable tasks/holds.
 - **Logic/kết quả:** One batch actual DELTA khác0 nếu có + RECLASS/location; only committed complete closure unlock/resolve holds. Lỗi rollback giữ freeze.
 - **Thiết kế FE:** Preview actual total vs quality, pending tasks block; unknown commit lookup; no ADJ0 path.
 - **Điểm đặt FE:** `src/features/owner/screens/adjustments` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Book50/count46GOOD+2broken => delta-2+RECLASS2; lỗi giữ freeze/hold và rollback tất cả. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-93 (dòng 2332 tại snapshot đọc); nhánh BF-05-A3, BF-05-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-105; nhánh BF-05-A3, BF-05-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Ghi STOCKTAKE_CLOSED + documentVersion cùng transaction chốt/unlock. Consumer sau commit báo Warehouse đúng kho, Owner không tự tạo RR; lỗi thông báo retry riêng.
 
-### UC-94 — Sign in to the system
+### UC-106 — Sign in to the system
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-01.**
 - **Quyền theo Report 3:** Store Owner — Use; Accountant — Use; Warehouse Staff — Use; Sales Staff — Use; Administrator — Use.
-- **Mã quyền trong seed hiện tại:** UC-94 dùng authenticated session; login chưa yêu cầu business permission..
+- **Mã quyền trong seed hiện tại:** UC-106 dùng authenticated session; login chưa yêu cầu business permission..
 - **Đầu vào/điều kiện:** Active personal username/password.
 - **Logic/kết quả:** Verify hash/active server; session giữ role/permissions/warehouse scope, không default Admin rights; không log credential.
 - **Thiết kế FE:** Use authApi + centralized reauth, normalize role casing, preserve failed input safely, no demo role selection as identity.
 - **Điểm đặt FE:** `src/features/auth` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-94 (dòng 2363 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-106. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-95 — View account list
+### UC-107 — View account list
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-02.**
 - **Quyền theo Report 3:** Administrator — View.
@@ -1444,9 +1469,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** accounts/list API thật, route+permission admin, loading/empty/error.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-95 (dòng 2377 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-107. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-96 — View account details
+### UC-108 — View account details
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-02.**
 - **Quyền theo Report 3:** Administrator — View.
@@ -1456,21 +1481,26 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** accounts/detail show permitted operations, không show password/hash.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-96 (dòng 2394 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-108. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-97 — Maintain Staff Account
+### Implementation family UC-109 — UC-109, UC-110, UC-111
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-109 Create Staff Account** — Administrator: Create unique staff identity/protected credentials with exactly one existing role including inactive accounts. Role/operation/warehouse assignment remains UC-112.
+- **UC-110 Update Staff Account Information** — Administrator: Update permitted account profile/credentials with audit and historical actor references. Exclude status and access assignment UC-112.
+- **UC-111 Change Staff Account Status** — Administrator: Activate/deactivate existing account with audit. Inactive cannot sign in and historical actors remain unchanged. This grants no business posting rights.
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-02.**
 - **Quyền theo Report 3:** Administrator — Perform.
 - **Mã quyền trong seed hiện tại:** `user:create`→ADMIN; `user:update`→ADMIN.
 - **Đầu vào/điều kiện:** Admin: unique username/fullName/contact/password/active.
-- **Logic/kết quả:** Maintain account/lock, protect credential hash/audit/actor history; role/warehouse assignments belong UC-98. Không default business approval.
+- **Logic/kết quả:** Maintain account/lock, protect credential hash/audit/actor history; role/warehouse assignments belong UC-112. Không default business approval.
 - **Thiết kế FE:** Form typed create/update, không hardcoded demo password as business requirement, permissions actions riêng.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-97 (dòng 2411 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-109. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-98 — Assign roles and operation permissions
+### UC-112 — Assign roles and operation permissions
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-02.**
 - **Quyền theo Report 3:** Administrator — Maintain existing role / operation / warehouse scope.
@@ -1480,9 +1510,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Permission matrix chuẩn resource:action, operation-specific; warehouse IDs thật, no admin bypass for business.
 - **Điểm đặt FE:** `src/features/accounts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Từ chối quyền retired/arbitrary, gán nhiều role và đổi role để lách SoD.
-- **Truy vết:** Report 3 phần II, UC-98 (dòng 2425 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-112. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-99 — View Operational Reports
+### UC-113 — View Operational Reports
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-20.**
 - **Quyền theo Report 3:** Store Owner — All report groups; Accountant — Movement; purchase/receipt; Warehouse Staff — Movement; stock; transfer; stocktake.
@@ -1492,9 +1522,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Chỉ tab/group được cấp, export cùng scope, stock/finance không trộn.
 - **Điểm đặt FE:** `src/features/owner/screens/reports` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Accountant không đọc stocktake report chỉ vì có report:read; export giữ scope.
-- **Truy vết:** Report 3 phần II, UC-99 (dòng 2439 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-113. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-100 — View stock movement log
+### UC-114 — View stock movement log
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-21.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Purchase / supplier scope; Warehouse Staff — View.
@@ -1504,9 +1534,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Movement table stable source links, distinguish paired transfer legs.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-100 (dòng 2453 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-114. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-101 — View stock movement details
+### UC-115 — View stock movement details
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-21.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Purchase / supplier scope; Warehouse Staff — View.
@@ -1516,9 +1546,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Detail bao gồm related legs/reversal, no “sửa số dư”.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-101 (dòng 2471 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-115. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-102 — Trace a product lot through source documents
+### UC-116 — Trace a product lot through source documents
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-21.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Purchase / supplier scope; Warehouse Staff — View.
@@ -1528,9 +1558,14 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** LotTrace graph/timeline quantity/source labels, unavailable link giữ identity.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
-- **Truy vết:** Report 3 phần II, UC-102 (dòng 2489 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-116. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-103 — View and Select Shortage Fulfilment Options
+### Implementation family UC-117 — UC-117, UC-118, UC-119
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-117 Compare Shortage Fulfilment Options** — Store Owner, Warehouse Staff, Sales Staff: Compare compatible current available stock/holds/timely allocated incoming and pending RR by authorized shortage context. Reevaluate stale Notifications and source versions. Owner is read-only.
+- **UC-118 Select Warehouse Supply Option** — Warehouse Staff: Select feasible stock/direct-dispatch/transfer/replenishment option within assigned warehouse responsibilities and save choice/source link. Create actual TR/RR only through authorized UC and do not auto-post.
+- **UC-119 Confirm Customer Fulfilment Choice** — Sales Staff: Record customer fulfilment choice based on feasible options/current source versions. Save choice without automatic purchase/transfer/stock posting and route actual RR/OD to its UC.
 
 - **ACTIVE · FE-06 — Nhu cầu và xác nhận · SC-10, SC-16.**
 - **Quyền theo Report 3:** Store Owner — View; Warehouse Staff — View / select stock option; Sales Staff — View / confirm customer fulfilment.
@@ -1540,22 +1575,22 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Source option panel show available/reserved/planned supply, consent if substitute, action đúng downstream UC.
 - **Điểm đặt FE:** `src/features/owner/screens/inventory` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Need80 main30 other50 compatible => đề xuất direct/transfer, không tự tạo PO50.
-- **Truy vết:** Report 3 phần II, UC-103 (dòng 1811 tại snapshot đọc); nhánh BF-01-A1, BF-02-E1, BF-04-A1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-117; nhánh BF-01-A1, BF-02-E1, BF-04-A1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** Hiển thị nguồn/coverage và nút Tạo yêu cầu mở form điền sẵn. SO vừa lưu còn thiếu mới thì hỏi tạo RR, kể cả thiếu một phần; chưa rõ đánh giá không coi là nguồn0. Refresh/retry không tự lặp hộp thoại.
 
-### UC-104 — Inspect and Post Transfer Receipt
+### UC-120 — Inspect and Post Transfer Receipt
 
 - **ACTIVE · FE-05 — Nhận điều chuyển · SC-13.**
 - **Quyền theo Report 3:** Warehouse Staff — Destination receive/post; independent from dispatcher.
 - **Mã quyền trong seed hiện tại:** `stock_transfer:receive`→WAREHOUSE.
 - **Đầu vào/điều kiện:** Independent destination Warehouse: TD/TR/source lines/remaining transit, actual qty/quality/evidence.
-- **Logic/kết quả:** Post actual MWTR transit→destination; quality split, allocation preserved; wrong/excess unresolved; put-away/UC-44 tiếp.
+- **Logic/kết quả:** Post actual MWTR transit→destination; quality split, allocation preserved; wrong/excess unresolved; put-away/UC-56 tiếp.
 - **Thiết kế FE:** Receive form actual GOOD/DAMAGED, cap transit, independent user; partial remains open.
 - **Điểm đặt FE:** `src/features/owner/screens/transfers` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** TD100 nhận95GOOD+3DAMAGED => đích98/transit2; dispatcher không được nhận. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-104 (dòng 1556 tại snapshot đọc); nhánh BF-04-E1, BF-04-E2, BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-120; nhánh BF-04-E1, BF-04-E2, BF-04-E3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-105 — Export or Print Stocktake Count Sheet
+### UC-121 — Export or Print Stocktake Count Sheet
 
 - **ACTIVE · FE-08 — Kiểm kê/B1 · SC-14.**
 - **Quyền theo Report 3:** Store Owner — Export / print; Warehouse Staff — Export / print assigned scope.
@@ -1565,26 +1600,13 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Print/download retry riêng, không export current balance như snapshot; blank spaces rõ.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Print retry không snapshot/activate lại hoặc ghi count0 vào ô trống.
-- **Truy vết:** Report 3 phần II, UC-105 (dòng 2348 tại snapshot đọc). Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-121. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-106 — Approve Supplier Return and Variance Resolution
+### Implementation family UC-122 — UC-122, UC-123
 
-- **RETIRED.** BF-08 không Owner approval: Warehouse UC-82, Accountant UC-107/83, EXT-REF UC-108.
-- Không tạo route/menu/form/button/query nghiệp vụ active; giữ lịch sử/ID khi truy vết.
-
-### UC-107 — Record Supplier Agreement and Receipt Acknowledgement
-
-- **ACTIVE · FE-07 — Hàng lỗi/CR/FD/SR · SC-19.**
-- **Quyền theo Report 3:** Accountant — Record / verify external evidence.
-- **Mã quyền trong seed hiện tại:** `supplier_return:record_agreement`→ACCOUNTANT.
-- **Đầu vào/điều kiện:** Accountant: authentic pre-dispatch agreement/refusal hoặc later actual ACK source/qty/version/evidence.
-- **Logic/kết quả:** Lưu hai stage riêng, reconcile mismatch/resolution; disputes open, actual stock do Warehouse; UC-83 close, UC-108 finance riêng.
-- **Thiết kế FE:** Forms stage-sensitive: agreement trước dispatch, ACK sau; no Owner gate/debt-adjustment assertion.
-- **Điểm đặt FE:** `src/features/owner/screens/supplier-returns` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** Agreement trước dispatch không giả ACK; ACK mismatch không rewrite GI.
-- **Truy vết:** Report 3 phần II, UC-107 (dòng 2170 tại snapshot đọc); nhánh BF-08-A1, BF-08-E2. Áp dụng BR chung và EX-01–05 khi liên quan.
-
-### UC-108 — Record External Document References
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-122 Verify Historical Customer Delivery Source** — Accountant: Verify authentic historical delivered document/line/quantity/evidence for customer-return source cap. Unknown source waits. Do not fabricate POD/provider revision/return deadline.
+- **UC-123 Record External Document Reference** — Accountant: Record verified external kind/number/date/line/source/matched quantity/evidence and NOT_RECORDED/PENDING_EXTERNAL/RECORDED_EXTERNAL status. Financial follow-up is independent of warehouse closure and does not execute payment/refund or replace UC-130.
 
 - **ACTIVE · FE-09 — Quản trị/báo cáo/truy vết · SC-28.**
 - **Quyền theo Report 3:** Accountant — Record / verify external evidence.
@@ -1594,9 +1616,16 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Reference editor with verification/PENDING_EXTERNAL; không gọi “hoàn tiền” như thanh toán trong app.
 - **Điểm đặt FE:** `src/features/external-references` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** External refund/reference không thu tiền hoặc hoàn thành SO thay Sales.
-- **Truy vết:** Report 3 phần II, UC-108 (dòng 2507 tại snapshot đọc); nhánh BF-06-E1, BF-07-A1, BF-07-A3, BF-08-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-122; nhánh BF-06-E1, BF-07-A1, BF-07-A3, BF-08-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-109 — Manage Linked Warehouse Issue Request
+### Implementation family UC-124 — UC-124, UC-125, UC-126, UC-127, UC-128
+
+Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+- **UC-124 View WIR List** — Store Owner, Accountant, Warehouse Staff, Sales Staff: List saved WIR within existing role/warehouse/related-demand scope with filters/status. No mutations.
+- **UC-125 View WIR Details** — Store Owner, Accountant, Warehouse Staff, Sales Staff: Require selected scoped WIR and display SO-line/OD/net commitment/reopening history with scoped evidence. No mutations.
+- **UC-126 Create Linked WIR** — Sales Staff: Create WIR with saved verified original SO/line and current source version. Cumulative effective WIR commitments cannot exceed SO after valid cancellation. No physical stock posting.
+- **UC-127 Update Linked WIR** — Sales Staff: Update permitted WIR commitment with current SO/WIR versions and eligible net quantity. GR-FD alone reopens demand atomically and replacement OD commitment transfer belongs UC-64. Never duplicate original demand.
+- **UC-128 Cancel Eligible WIR Remainder** — Sales Staff: Cancel only unexecuted or received-back not-redelivered WIR remainder after dependent OD/task/hold resolution. Preserve history and forbid cancelling unresolved off-site quantities. No stock movement.
 
 - **ACTIVE · FE-06 — Nhu cầu và xác nhận · SC-29.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Related execution view; Sales Staff — Manage net WIR/reopened demand; cancel eligible remainder.
@@ -1606,10 +1635,10 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** issue-requests source picker phải chọn saved SO; show original source+net reopened+eligible cancel qty.
 - **Điểm đặt FE:** `src/features/owner/screens/issue-requests` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Không WIR thiếu saved SO, không duplicate releaseKey; FD claim chưa post không reopen.
-- **Truy vết:** Report 3 phần II, UC-109 (dòng 1826 tại snapshot đọc); nhánh BF-06-E1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-124; nhánh BF-06-E1, BF-06-A1. Áp dụng BR chung và EX-01–05 khi liên quan.
 - **Bổ sung 3.3.0:** WIR là release của SO gốc; RR đã tạo trực tiếp từ SO phải được tính khi kiểm thiếu từ WIR, không cộng SO/WIR allocations hoặc RR trùng lượng.
 
-### UC-110 — Confirm Customer Delivery with Photo Evidence
+### UC-129 — Confirm Customer Delivery with Photo Evidence
 
 - **ACTIVE · FE-06 — Nhu cầu và xác nhận · SC-30.**
 - **Quyền theo Report 3:** Store Owner — View; Accountant — Reconciliation scope; Warehouse Staff — Confirm / correct POD in assigned warehouse; Sales Staff — Related progress view.
@@ -1619,9 +1648,9 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Upload-progress/failure retains POD draft; missing photo loops POD only, no PGI retry; no arbitrary URL accepted.
 - **Điểm đặt FE:** `src/features/customer-deliveries` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** Ảnh upload fail/khác POD không confirm; POD và FD cạnh tranh cùng cap GI; không repick/re-PGI.
-- **Truy vết:** Report 3 phần II, UC-110 (dòng 1842 tại snapshot đọc); nhánh BF-06-E3, BF-06-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-129; nhánh BF-06-E3, BF-06-A2. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-111 — Confirm Full External Payment Receipt
+### UC-130 — Confirm Full External Payment Receipt
 
 - **ACTIVE · FE-06 — Nhu cầu và xác nhận · SC-31.**
 - **Quyền theo Report 3:** Sales Staff — confirm/correct full external receipt after DELIVERED; Store Owner — view; Accountant — reconciliation scope, no confirmation; Warehouse Staff — related progress view, no confirmation. Administrator has no right.
@@ -1631,7 +1660,7 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 - **Thiết kế FE:** Button Sales only after actual DELIVERED; no amount/deposit math; note may suffice, photo not mandatory like POD.
 - **Điểm đặt FE:** `src/features/external-payment-confirmations` [đề xuất; chưa có dedicated screen], xem điểm tích hợp ở mục 5.5.
 - **Điểm kiểm chứng:** Warehouse/Accountant/Owner không confirm thay Sales; prepayment/partial không complete; version cũ vô hiệu.
-- **Truy vết:** Report 3 phần II, UC-111 (dòng 1858 tại snapshot đọc); nhánh BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
+- **Truy vết:** Report 3 phần II, UC-130; nhánh BF-06-A3. Áp dụng BR chung và EX-01–05 khi liên quan.
 
 ## 8. Checklist triển khai theo một UC
 
@@ -1647,7 +1676,7 @@ Các ví dụ/T01–T56 là tiêu chí thiết kế, không phải lịch sử t
 
 ## 9. Duy trì context
 
-Khi UC/BR/quyền/trạng thái/contract đổi theo quyết định được chấp thuận, cập nhật đúng context FE và BE cùng nguồn chuẩn liên quan, giữ IDs/retired history; ghi rõ decision mới thay baseline nào. Khi checkout thay, đọc lại code/test/config thay vì tin snapshot này vĩnh viễn. Không dùng context để tự mở rộng scope hoặc tự cấp quyền triển khai/commit.
+Khi UC/BR/quyền/trạng thái/contract đổi theo quyết định được chấp thuận, cập nhật đúng context FE và BE cùng nguồn chuẩn liên quan, giữ nguyên mã UC hiện hành; ghi rõ decision mới thay baseline nào. Khi checkout thay, đọc lại code/test/config thay vì tin snapshot này vĩnh viễn. Không dùng context để tự mở rộng scope hoặc tự cấp quyền triển khai/commit.
 
 ### Dấu vết nguồn tại lúc tạo — snapshot 26/10 (SHA-256 rút gọn)
 
@@ -1670,4 +1699,20 @@ Các hash dùng nhận biết nguồn đã đổi, không thay kiểm thử. Fil
 
 ### Đồng bộ phân quyền 28/10/2026
 
-Model/BE dùng roleId đơn; API role lowercase và aliases roles=[role], primaryRole=role. Payload gán nhiều role bị từ chối. FE còn màn hình chọn nhiều role và cần sửa riêng; aliases chỉ tương thích đăng nhập/đọc. Chuẩn bị migration mặc định dry-run, ánh xạ userId→roleCode cho ca mơ hồ, backup và transaction trước apply; chưa chạy trên database đang dùng. Duy trì 84 bảng SQL tham chiếu, 39 collections Mongo, năm role và nguyên IDs UC/BR. Không tự commit.
+Model/BE dùng roleId đơn; API role lowercase và aliases roles=[role], primaryRole=role. Payload gán nhiều role bị từ chối. FE còn màn hình chọn nhiều role và cần sửa riêng; aliases chỉ tương thích đăng nhập/đọc. Chuẩn bị migration mặc định dry-run, ánh xạ userId→roleCode cho ca mơ hồ, backup và transaction trước apply; chưa chạy trên database đang dùng. Duy trì 84 bảng SQL tham chiếu, 40 collections Mongo, năm role và nguyên IDs UC/BR. Không tự commit.
+
+Danh mục UC theo tài liệu 3.3.2: [crosswalk 30/10/2026](../be/git_doc/docs/07_ra_soat/CR-2026-10-30-UC-SPLIT.md). Giữ nguyên API và permission keys runtime; không suy ra tính năng đã triển khai từ việc tách tài liệu.
+
+## Native returns contract — 7 November 2026
+
+Trungph's three-iteration defects/CR/FD/SR/trace/external-reference routes now consume the backend native model contract in `building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md` (locate the paired checkout on each machine). Storage uses dedicated collections with stable embedded items, typed ownership, item conversion/packaging snapshots and attachments. UI adapters preserve display rows without restoring old collections. Actions and the owned routes/sidebar use current operation permissions, including server-defined custom roles; backend scope/version/identity checks remain authoritative. Commands carry stable idempotencyKey and parent expectedVersion, recipient/packaging facts where required, and parse native id/version/replayed receipts. The user confirmed Accountant historical customer-delivery verification with uploaded evidence; broader new-SO source gates are not changed. No localStorage demo fallback is used by these routed screens. No Atlas write or connection change was performed.
+
+
+## Trung workflow UX — 7 November 2026
+
+The routed return-workflow UI uses compact bootstrap options and scoped server-paginated record pickers instead of downloading catalogs into dropdowns. Lookups expose advisory quantities and readable product/lot/location context; every command still revalidates permissions, scope, exact quantities and source caps on the backend. Parent changes clear dependent source/quantity fields. Detection may create a hold without a disposal proposal. Actual quantities/quality/ACK outcomes are deliberately entered and stock/decision effects are reviewed before submission. Command forms retain entered work through evidence/version refreshes; closure submits only the close contract. External references refresh their current authorized source version after upload. Lot trace loads one bounded section at a time. Phone navigation collapses and overlays rather than squeezing the form. The paired backend contract and UX review are maintained in git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md and RETURN_WORKFLOWS_UX_REVIEW_2026-11-07.md. No additional role or commercial/payment behavior is introduced.
+
+
+### Tutor terminology and line-entry update — 7 November 2026
+
+User requested replacing modal record selection with typing and searchable dropdowns, retaining scoped server search/pagination. CR/SR use “đề nghị khách trả hàng” / “đề nghị trả hàng NCC”; defects use “báo cáo hàng lỗi”, FD uses “ghi nhận giao thất bại”. Creation of CR/SR/FD now stages each validated source line from one entry form into a table below before submitting the complete document. Unadded draft input blocks submission. No API, permissions or stock-posting rules changed. This supersedes the record-table selection interaction above.

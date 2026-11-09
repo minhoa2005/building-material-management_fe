@@ -45,16 +45,17 @@ export const useCustomerReturnCreate = () => {
 
   const today = useMemo(() => new Date().toISOString().substring(0, 10), []);
 
-  // Master policy and warehouses
-  const salesPolicy = useMemo(() => ownerStore.getSalesPolicy(), []);
-  const returnDaysWindow = salesPolicy?.returnDaysWindow || 30;
+  // Receiving warehouses
   const warehouses = useMemo(() => ownerStore.getWarehouses(), []);
 
-  // All eligible source issue requests (only dispatched or delivered)
+  // Only customer-confirmed deliveries with a recorded handover event can source a return.
   const allEligibleRequests = useMemo(() => {
     return issueRequestStore
       .getIssueRequests()
-      .filter((r) => r.status === 'dispatched' || r.status === 'delivered');
+      .filter((r) => r.status === 'delivered' && (r.history || []).some((entry) =>
+        /Xác nhận khách( hàng)? đã nhận hàng/.test(entry.action)
+        || (entry.action === 'Xác nhận giao hàng thành công' && /biên bản giao nhận hàng/.test(entry.note || '')),
+      ));
   }, []);
 
   // Distinct customer list from eligible requests or preset
@@ -218,16 +219,8 @@ export const useCustomerReturnCreate = () => {
     });
   };
 
-  // Return date validation constraints
+  // Return date is a recorded event; eligibility deadlines are assessed from verified terms during inspection.
   const sourceDate = currentSourceRequest?.createdAt.substring(0, 10) || today;
-  const maxAllowedPolicyDate = useMemo(() => {
-    if (!sourceDate) return today;
-    const d = new Date(sourceDate);
-    d.setDate(d.getDate() + returnDaysWindow);
-    return d.toISOString().substring(0, 10);
-  }, [sourceDate, returnDaysWindow, today]);
-
-  const isReturnDateOverdue = returnDate > maxAllowedPolicyDate;
   const isReturnDateBeforeSource = returnDate < sourceDate;
 
   // Photo handlers
@@ -290,8 +283,6 @@ export const useCustomerReturnCreate = () => {
       errs.returnDate = `Ngày trả không thể trước ngày xuất kho (${sourceDate}).`;
     } else if (returnDate > today) {
       errs.returnDate = 'Ngày trả không thể ở tương lai.';
-    } else if (returnDate > maxAllowedPolicyDate) {
-      errs.returnDate = `Đã vượt quá thời hạn trả hàng (${returnDaysWindow} ngày) theo chính sách bán hàng.`;
     }
 
     if (!warehouseId) {
@@ -414,8 +405,6 @@ export const useCustomerReturnCreate = () => {
 
   return {
     today,
-    salesPolicy,
-    returnDaysWindow,
     warehouses,
     allEligibleRequests,
     eligibleCustomers,
@@ -429,8 +418,6 @@ export const useCustomerReturnCreate = () => {
     returnDate,
     setReturnDate,
     sourceDate,
-    maxAllowedPolicyDate,
-    isReturnDateOverdue,
     isReturnDateBeforeSource,
     warehouseId,
     setWarehouseId,

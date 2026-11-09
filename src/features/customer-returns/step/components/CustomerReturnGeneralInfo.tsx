@@ -25,10 +25,7 @@ interface CustomerReturnGeneralInfoProps {
   returnDate: string;
   setReturnDate: (d: string) => void;
   sourceDate: string;
-  maxAllowedPolicyDate: string;
-  isReturnDateOverdue: boolean;
   isReturnDateBeforeSource: boolean;
-  returnDaysWindow: number;
   warehouses: Warehouse[];
   warehouseId: string;
   setWarehouseId: (id: string) => void;
@@ -53,10 +50,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
   returnDate,
   setReturnDate,
   sourceDate,
-  maxAllowedPolicyDate,
-  isReturnDateOverdue,
   isReturnDateBeforeSource,
-  returnDaysWindow,
   warehouses,
   warehouseId,
   setWarehouseId,
@@ -183,16 +177,11 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
             value={returnDate}
             onChange={(e) => setReturnDate(e.target.value)}
             className={`w-full h-9! text-xs ${
-              isReturnDateOverdue || isReturnDateBeforeSource ? '!border-amber-500' : ''
+              isReturnDateBeforeSource ? '!border-amber-500' : ''
             }`}
           />
           {errors.returnDate ? (
             <p className="mt-1 text-xs text-status-danger">{errors.returnDate}</p>
-          ) : isReturnDateOverdue ? (
-            <p className="mt-1 text-[11px] text-amber-700 font-medium flex items-center gap-1">
-              <ExclamationCircleOutlined />
-              Quá hạn trả ({returnDaysWindow} ngày) theo chính sách bán hàng (Hạn chót: {maxAllowedPolicyDate})
-            </p>
           ) : isReturnDateBeforeSource ? (
             <p className="mt-1 text-[11px] text-amber-700 font-medium flex items-center gap-1">
               <ExclamationCircleOutlined />
@@ -201,7 +190,7 @@ export const CustomerReturnGeneralInfo: React.FC<CustomerReturnGeneralInfoProps>
           ) : (
             <p className="mt-1 text-[11px] text-text-muted flex items-center gap-1">
               <CalendarOutlined />
-              Hạn nhận trả tối đa đến ngày: <strong className="text-text-main">{maxAllowedPolicyDate}</strong>
+              Thời hạn đổi trả sẽ được xác minh theo chứng từ và điều khoản áp dụng khi kiểm tra.
             </p>
           )}
         </div>

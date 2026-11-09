@@ -38,134 +38,109 @@ export const AdjustmentKpiCards: React.FC<AdjustmentKpiCardsProps> = ({
         {/* Card 1: Pending Count */}
         <div
           onClick={() => onSelectTab('pending')}
-          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
             activeTab === 'pending'
-              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              ? 'border-brand ring-1 ring-brand bg-slate-50/60'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-brand uppercase tracking-wider">
-              Chờ Duyệt Cân Đối
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              Chờ Duyệt Điều Chỉnh
             </span>
-            <span className="rounded-full bg-brand-light p-2 text-brand">
-              <ClockCircleOutlined className="text-sm" />
-            </span>
+            <ClockCircleOutlined className="text-brand text-sm" />
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.pendingCount}</span>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-text-main">{stats.pendingCount}</span>
             <span className="text-xs text-text-muted">phiếu phát sinh</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
-            Cần Store Owner chọn TK chi phí
           </div>
         </div>
 
         {/* Card 2: Pending Loss Value */}
         <div
           onClick={() => onSelectTab('loss_only')}
-          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-status-error ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
             activeTab === 'loss_only'
-              ? 'border-status-error bg-status-error/5 ring-1 ring-status-error'
-              : 'border-border-divider bg-white'
+              ? 'border-status-error ring-1 ring-status-error bg-slate-50/60'
+              : 'border-border-divider bg-white hover:border-status-error/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-status-error uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
               Giảm Tồn Chờ Duyệt
             </span>
-            <span className="rounded-full bg-status-error/10 p-2 text-status-error">
-              <WarningOutlined className="text-sm" />
-            </span>
+            <WarningOutlined className="text-status-error text-sm" />
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-lg sm:text-xl font-black text-status-error font-mono">
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-lg sm:text-xl font-bold text-status-error font-mono">
               {formatVND(stats.pendingLossValue)}
             </span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-status-error truncate font-medium">
-            Ảnh hưởng trực tiếp kết quả KD
           </div>
         </div>
 
         {/* Card 3: Net Area Impact */}
         <div
           onClick={() => onSelectTab('all')}
-          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
             activeTab === 'all'
-              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              ? 'border-brand ring-1 ring-brand bg-slate-50/60'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-              Tác Động m² Ròng
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              Chênh Lệch Diện Tích (m²)
             </span>
-            <span className="rounded-full bg-brand-light p-2 text-brand">
-              <SwapOutlined className="text-sm" />
-            </span>
+            <SwapOutlined className="text-text-muted text-sm" />
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-text-main font-mono">
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-text-main font-mono">
               {stats.pendingNetSqm > 0 ? `+${stats.pendingNetSqm.toFixed(2)}` : stats.pendingNetSqm.toFixed(2)}
             </span>
             <span className="text-xs text-text-muted">m² quy đổi</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
-            Quy chuẩn theo diện tích lát nền
           </div>
         </div>
 
         {/* Card 4: Applied Count */}
         <div
           onClick={() => onSelectTab('applied')}
-          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
             activeTab === 'applied'
-              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              ? 'border-brand ring-1 ring-brand bg-slate-50/60'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-              Đã Vào Thẻ Kho
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+              Đã Ghi Thẻ Kho
             </span>
-            <span className="rounded-full bg-brand-light p-2 text-brand">
-              <CheckCircleOutlined className="text-sm" />
-            </span>
+            <CheckCircleOutlined className="text-status-success text-sm" />
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.appliedCount}</span>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-text-main">{stats.appliedCount}</span>
             <span className="text-xs text-text-muted">phiếu hoàn tất</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
-            Đã đồng bộ sang sổ cái kế toán
           </div>
         </div>
 
         {/* Card 5: Sources Breakdown */}
         <div
           onClick={() => onSelectTab('stocktake_source')}
-          className={`cursor-pointer rounded-xl border p-4 shadow-2xs transition-all hover:border-brand ${
+          className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
             activeTab === 'stocktake_source' || activeTab === 'transfer_source'
-              ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-              : 'border-border-divider bg-white'
+              ? 'border-brand ring-1 ring-brand bg-slate-50/60'
+              : 'border-border-divider bg-white hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
               Nguồn Phát Sinh
             </span>
-            <span className="rounded-full bg-brand-light p-2 text-brand">
-              <AuditOutlined className="text-sm" />
-            </span>
+            <AuditOutlined className="text-text-muted text-sm" />
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-lg sm:text-xl font-black text-text-main">
-              {stats.stocktakeSourceCount} <span className="text-xs font-normal text-text-muted">KK</span> • {stats.transferSourceCount} <span className="text-xs font-normal text-text-muted">CK</span>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-lg sm:text-xl font-bold text-text-main">
+              {stats.stocktakeSourceCount} <span className="text-xs font-normal text-text-muted">Kiểm kê</span> • {stats.transferSourceCount} <span className="text-xs font-normal text-text-muted">Chuyển kho</span>
             </span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-border-divider/60 text-[11px] text-text-muted truncate">
-            Từ đợt kiểm kê & chuyển kho
           </div>
         </div>
       </div>

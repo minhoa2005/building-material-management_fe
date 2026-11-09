@@ -3,7 +3,8 @@ export type ReplenishmentWorkflowStatus =
   | 'SUBMITTED'
   | 'APPROVED'
   | 'REJECTED'
-  | 'REVISION_REQUIRED';
+  | 'REVISION_REQUIRED'
+  | 'CANCELLED';
 
 export type ReplenishmentApprovalDecision =
   | 'APPROVE'
@@ -13,6 +14,7 @@ export type ReplenishmentApprovalDecision =
 
 export type ReplenishmentTriggerType =
   | 'SALES_SHORTAGE'
+  | 'STOCK_THRESHOLD'
   | 'STOCKTAKE_LOW_STOCK'
   | 'MANUAL_OTHER';
 
@@ -82,6 +84,8 @@ export interface ReplenishmentListItem {
   lineCount: number;
   linePreview: ReplenishmentLinePreviewDTO[];
   latestDecision: ReplenishmentApprovalDTO | null;
+  hasPurchaseOrder?: boolean;
+  poCreated?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -92,6 +96,8 @@ export interface ListReplenishmentsParams {
   createdBy?: string;
   status?: ReplenishmentWorkflowStatus;
   approvalDecision?: ReplenishmentApprovalDecision;
+  hasPurchaseOrder?: boolean;
+  poCreated?: boolean;
   createdFrom?: string;
   createdTo?: string;
 }
@@ -146,6 +152,9 @@ export interface ReplenishmentCurrentStock {
 }
 
 export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
+  enteredUnit?: string;
+  lotId?: string;
+  sourceInput?: ReplenishmentSourceInput;
   approvedQtyBase: string | null;
   reasonNote: string | null;
   quantityAdjustmentReason: string | null;
@@ -248,4 +257,170 @@ export interface ReplenishmentDetail {
       version?: number;
     } | null;
   }>;
+  submissionHistoryAvailable?: boolean;
+  submissionCount?: number;
+}
+
+export interface ReplenishmentSourceInput {
+  triggerType: ReplenishmentTriggerType;
+  documentType?: 'sales_orders' | 'warehouse_issue_requests' | 'stocktakes';
+  documentId?: string;
+  itemId?: string;
+  version?: number;
+}
+
+export interface ReplenishmentEvaluation {
+  lineNo: number;
+  canonicalKey: string;
+  source: ReplenishmentSourceInput;
+  evaluationKey: string;
+  evaluatedAt: string;
+  availableQtyBase: string;
+  incomingCoverageQtyBase: string;
+  pendingRequestCoverageQtyBase: string;
+  suggestedQtyBase: string;
+  warningRequired: boolean;
+  otherWarehouseAvailableQtyBase?: string;
+  restrictedOtherWarehouseQtyBase?: string;
+  supplyStatus?: string;
+  relatedRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+}
+
+export interface EvaluationAcknowledgment {
+  lineId: string;
+  evaluationKey: string;
+  independentNeedConfirmed?: boolean;
+  independentNeedReason?: string;
+  quantityAdjustmentReason?: string;
+}
+
+export interface CreateReplenishmentLineInput {
+  productId: string;
+  enteredUnit: string;
+  lotId?: string;
+  source?: ReplenishmentSourceInput;
+  evaluationKey?: string;
+  independentNeedConfirmed?: boolean;
+  independentNeedReason?: string;
+  quantityAdjustmentReason?: string;
+  enteredQty: string;
+  reasonNote: string;
+}
+
+export interface CreateReplenishmentInput {
+  action: 'SAVE_DRAFT' | 'SUBMIT';
+  creationKey: string;
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: CreateReplenishmentLineInput[];
+}
+
+export interface UpdateReplenishmentLineInput extends CreateReplenishmentLineInput {
+  id?: string;
+}
+
+export interface UpdateReplenishmentInput {
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: UpdateReplenishmentLineInput[];
+}
+
+export interface SubmitReplenishmentInput {
+  evaluations?: EvaluationAcknowledgment[];
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+}
+
+export interface ReviewReplenishmentLineInput {
+  lineId: string;
+  approvedQtyBase: string;
+  reason?: string;
+}
+
+export interface ReviewReplenishmentInput {
+  evaluations?: EvaluationAcknowledgment[];
+  id: string;
+  expectedVersion: number;
+  operationKey: string;
+  decision: 'APPROVE' | 'REJECT' | 'REVISE';
+  reason: string;
+  lines?: ReviewReplenishmentLineInput[];
+}
+
+export interface ReplenishmentOptionWarehouse {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface ReplenishmentSourceOption {
+  documentType: 'sales_orders' | 'warehouse_issue_requests' | 'stocktakes';
+  id: string;
+  documentNo?: string;
+  version: number;
+  items: Array<{ id: string; productId: string; label: string }>;
+}
+
+export interface ReplenishmentOptionsResponse {
+  sources?: ReplenishmentSourceOption[];
+  products?: Array<{ id: string; sku: string; name: string; baseUnit: string }>;
+  warehouses: ReplenishmentOptionWarehouse[];
+}
+
+export interface SubmissionSnapshotLine {
+  lineId: string;
+  lineNo: number;
+  productId: string;
+  productSku: string;
+  productName: string;
+  conversionId: string;
+  conversionFactor: string;
+  enteredQty: string;
+  enteredUomName: string;
+  qtyBase: string;
+  baseUomName: string;
+  reasonNote: string;
+}
+
+export interface SubmissionSnapshot {
+  version: number;
+  submittedAt: string;
+  submittedBy: {
+    id: string;
+    fullName: string;
+  };
+  warehouse: {
+    id: string;
+    code: string;
+    name: string;
+  };
+  neededOn: string;
+  triggerReason: string;
+  lines: SubmissionSnapshotLine[];
+}
+
+export interface SubmissionItemDTO {
+  version: number;
+  submittedAt: string;
+  submittedBy: {
+    id: string;
+    fullName: string;
+  };
+  approval?: ReplenishmentApprovalDTO | null;
+}
+
+export interface SubmissionDetailDTO {
+  available: boolean;
+  availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
+  snapshot: SubmissionSnapshot | null;
+  approval: ReplenishmentApprovalDTO | null;
 }

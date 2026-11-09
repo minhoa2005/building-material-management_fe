@@ -166,10 +166,10 @@ describe('DefectiveGoodDetailPage (M-N12 · UC-52, 109)', () => {
     const submitBtn = screen.getByRole('button', { name: /Lập phiếu & Gửi phê duyệt/i });
     fireEvent.click(submitBtn);
 
-    // Timeline or resolution status should reflect adjustment_writeoff
+    // A proposal remains pending until the Owner decides it.
     await waitFor(() => {
       expect(
-        screen.getByText(/Đã lập phiếu đề xuất điều chỉnh tồn kho \/ xuất huỷ hao hụt/i),
+        screen.getByText(/Đã lập phiếu đề xuất điều chỉnh tồn kho \/ xuất huỷ hao hụt; chờ Owner phê duyệt\. Chưa ghi nhận biến động tồn kho\./i),
       ).toBeInTheDocument();
     });
   });

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -113,14 +113,23 @@ export const RejectModal: React.FC<RejectModalProps> = ({
   onConfirm,
 }) => {
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
 
   if (!adjustment) return null;
 
+  const handleClose = () => {
+    setReason('');
+    setReasonError('');
+    onClose();
+  };
+
   const handleConfirm = () => {
     if (!reason.trim()) {
+      setReasonError('Vui lòng nhập lý do từ chối phiếu điều chỉnh');
       message.error('Vui lòng nhập lý do từ chối phiếu điều chỉnh!');
       return;
     }
+    setReasonError('');
     onConfirm(adjustment, reason.trim());
     setReason('');
   };
@@ -128,7 +137,7 @@ export const RejectModal: React.FC<RejectModalProps> = ({
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title={
         <span className="flex items-center gap-2">
           <CloseCircleOutlined className="text-status-error" />
@@ -138,7 +147,7 @@ export const RejectModal: React.FC<RejectModalProps> = ({
       width={480}
       footer={
         <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-          <Button variant="outline" size="sm" onClick={onClose} leftIcon={<CloseOutlined />}>
+          <Button variant="outline" size="sm" onClick={handleClose} leftIcon={<CloseOutlined />}>
             Huỷ
           </Button>
           <Button variant="danger" size="sm" onClick={handleConfirm} leftIcon={<CloseCircleOutlined />}>
@@ -158,10 +167,21 @@ export const RejectModal: React.FC<RejectModalProps> = ({
           </label>
           <Input.TextArea
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (reasonError && e.target.value.trim()) {
+                setReasonError('');
+              }
+            }}
+            status={reasonError ? 'error' : undefined}
             placeholder="VD: Số lượng hao hụt vượt dung sai, yêu cầu kiểm đếm lại pallet tầng 2..."
             rows={3}
           />
+          {reasonError && (
+            <span className="text-status-error text-xs mt-1 block">
+              {reasonError}
+            </span>
+          )}
         </div>
       </div>
     </Dialog>
@@ -212,7 +232,7 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
       }
     >
       <div className="space-y-3 py-2 text-xs">
-        <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3 space-y-1">
+        <div className="rounded-xl border border-border-divider bg-bg-neutral/40 p-3 space-y-1">
           <div className="font-bold text-xs text-brand flex items-center gap-1.5">
             <AuditOutlined /> Xác nhận phê duyệt {selectedCount} phiếu điều chỉnh
           </div>

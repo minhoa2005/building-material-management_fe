@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -35,7 +35,7 @@ export const PurchaseOrderSummaryCards: React.FC<PurchaseOrderSummaryCardsProps>
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {/* 1. Tổng đặt */}
-      <Card className="border-border-divider p-4 shadow-xs">
+      <Card className="border-border-divider p-4 shadow-xs bg-white">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted uppercase">Tổng Đặt Hàng</span>
           <InboxOutlined className="text-brand text-base" />
@@ -45,19 +45,16 @@ export const PurchaseOrderSummaryCards: React.FC<PurchaseOrderSummaryCardsProps>
             {orderedBoxes.toLocaleString('vi-VN')} <span className="text-xs font-normal text-text-secondary">hộp</span>
           </span>
           <div className="text-xs text-text-secondary font-medium mt-0.5">
-            ≈ {orderedSqm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m²
+            ≈ {orderedSqm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m² ({order.items.length} mặt hàng)
           </div>
-        </div>
-        <div className="text-[11px] text-text-muted mt-2 border-t border-border-divider/50 pt-1.5 truncate">
-          {order.items.length} mặt hàng gạch ốp lát
         </div>
       </Card>
 
       {/* 2. Đã nhận */}
-      <Card className="border-border-divider p-4 shadow-xs">
+      <Card className="border-border-divider p-4 shadow-xs bg-white">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-status-success uppercase flex items-center gap-1">
-            <CheckCircleOutlined /> Đã Nhận Thực Tế
+          <span className="text-xs font-semibold text-text-muted uppercase flex items-center gap-1">
+            <CheckCircleOutlined className="text-status-success" /> Đã Nhận Thực Tế
           </span>
           <span className="text-xs font-bold text-status-success bg-status-success/10 px-2 py-0.5 rounded-full">
             {receivePercent}%
@@ -71,15 +68,12 @@ export const PurchaseOrderSummaryCards: React.FC<PurchaseOrderSummaryCardsProps>
             ≈ {receivedSqm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m²
           </div>
         </div>
-        <div className="text-[11px] text-text-muted mt-2 border-t border-border-divider/50 pt-1.5 truncate">
-          {receivedBoxes >= orderedBoxes ? 'Đã giao đủ 100%' : `Còn thiếu ${(100 - receivePercent)}%`}
-        </div>
       </Card>
 
-      {/* 3. Còn lại (UC-32) */}
-      <Card className="border-border-divider p-4 shadow-xs bg-bg-neutral/20">
+      {/* 3. Còn lại */}
+      <Card className="border-border-divider p-4 shadow-xs bg-white">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-text-main uppercase">Còn Phải Nhận (UC-32)</span>
+          <span className="text-xs font-semibold text-text-muted uppercase">Còn Phải Nhận</span>
           <span className="w-2 h-2 rounded-full bg-brand"></span>
         </div>
         <div className="mt-2">
@@ -90,28 +84,22 @@ export const PurchaseOrderSummaryCards: React.FC<PurchaseOrderSummaryCardsProps>
             ≈ {remainingSqm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m²
           </div>
         </div>
-        <div className="text-[11px] text-text-muted mt-2 border-t border-border-divider/50 pt-1.5 truncate">
-          {remainingBoxes === 0 ? 'Đã hoàn tất nhập kho' : 'Chờ các đợt giao tiếp theo'}
-        </div>
       </Card>
 
       {/* 4. Số ngày quá hạn */}
-      <Card className={`p-4 shadow-xs border ${isOverdue ? 'border-status-error/40 bg-status-error/5' : 'border-border-divider'}`}>
+      <Card className="border-border-divider p-4 shadow-xs bg-white">
         <div className="flex items-center justify-between">
           <span className={`text-xs font-semibold uppercase flex items-center gap-1 ${isOverdue ? 'text-status-error' : 'text-text-muted'}`}>
             {isOverdue ? <WarningOutlined /> : <ClockCircleOutlined />} Số Ngày Quá Hạn
           </span>
         </div>
         <div className="mt-2">
-          <span className={`text-xl font-black tracking-tight ${isOverdue ? 'text-status-error' : 'text-brand'}`}>
+          <span className={`text-xl font-black tracking-tight ${isOverdue ? 'text-status-error' : 'text-text-main'}`}>
             {isOverdue ? `Trễ ${overdueDays} ngày` : '0 ngày'}
           </span>
           <div className="text-xs text-text-secondary font-medium mt-0.5">
-            Hạn cam kết: {targetDate.split('-').reverse().join('/')}
+            Hạn cam kết: {targetDate ? targetDate.split('-').reverse().join('/') : '—'}
           </div>
-        </div>
-        <div className="text-[11px] text-text-muted mt-2 border-t border-border-divider/50 pt-1.5 truncate">
-          {isOverdue ? 'Cần đốc thúc nhà máy giao hàng' : 'Tiến độ giao hàng đang đảm bảo'}
         </div>
       </Card>
     </div>

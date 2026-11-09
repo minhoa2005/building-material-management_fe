@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ExclamationCircleOutlined,
   LockOutlined,
@@ -68,6 +68,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
     lot.quarantineReason || '',
   );
   const [notes, setNotes] = useState(lot.notes || '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   // Check if lot code is locked
@@ -115,40 +116,34 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
     if (e) e.preventDefault();
 
     const trimmedTone = tone.trim();
-    if (!trimmedTone) {
-      message.error('Vui lòng nhập Tone màu gạch.');
-      return;
-    }
-
     const trimmedCalibre = calibre.trim();
+    const newErrors: Record<string, string> = {};
+
+    if (!trimmedTone) {
+      newErrors.tone = 'Tone màu không được để trống.';
+    }
     if (!trimmedCalibre) {
-      message.error('Vui lòng nhập Cỡ gạch (Calibre).');
-      return;
+      newErrors.calibre = 'Cỡ kích thước không được để trống.';
     }
-
-    // Require reason if tone or calibre changed
     if (isToneOrCalibreChanged && !toneChangeReason.trim()) {
-      message.error(
-        'Bắt buộc nhập lý do điều chỉnh khi thay đổi Tone màu hoặc Cỡ gạch.',
-      );
-      return;
+      newErrors.toneChangeReason = 'Bắt buộc nhập lý do điều chỉnh khi thay đổi Tone màu hoặc Cỡ gạch.';
     }
-
-    // Require reason if qualityStatus is quarantine
     if (qualityStatus === 'quarantine' && !quarantineReason.trim()) {
-      message.error('Bắt buộc nhập lý do phong toả lô hàng.');
-      return;
+      newErrors.quarantineReason = 'Bắt buộc nhập lý do phong toả lô hàng.';
     }
-
     if (manufactureDateYmd && manufactureDateYmd > todayYmd) {
-      message.error('Ngày sản xuất không được vượt quá ngày hôm nay.');
-      return;
+      newErrors.manufactureDate = 'Ngày sản xuất không được vượt quá ngày hôm nay.';
+    }
+    if (notes.trim().length > 500) {
+      newErrors.notes = 'Ghi chú không được vượt quá 500 ký tự.';
     }
 
-    if (notes.trim().length > 500) {
-      message.error('Ghi chú không được vượt quá 500 ký tự.');
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      message.error('Vui lòng kiểm tra và sửa các thông tin chưa hợp lệ bên dưới.');
       return;
     }
+    setErrors({});
 
     try {
       setSubmitting(true);
@@ -223,7 +218,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
       title={
         <div className='flex items-center gap-2'>
           <span className='font-bold text-gray-900'>
-            Cập Nhật Thông Tin Lô Hàng (UC-17)
+            Cập nhật thông tin lô hàng
           </span>
           <Tag color='geekblue' className='font-mono'>
             {lot.lotNumber}
@@ -291,11 +286,18 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
             >
               <Input
                 value={tone}
-                onChange={(e) => setTone(e.target.value)}
+                onChange={(e) => {
+                  setTone(e.target.value);
+                  if (errors.tone) setErrors((prev) => ({ ...prev, tone: '' }));
+                }}
+                status={errors.tone ? 'error' : undefined}
                 maxLength={20}
                 placeholder='VD: B08, Tone A2...'
               />
             </Form.Item>
+            {errors.tone && (
+              <span className='mt-1 block text-xs text-status-error'>{errors.tone}</span>
+            )}
           </div>
 
           <div>
@@ -309,11 +311,18 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
             >
               <Input
                 value={calibre}
-                onChange={(e) => setCalibre(e.target.value)}
+                onChange={(e) => {
+                  setCalibre(e.target.value);
+                  if (errors.calibre) setErrors((prev) => ({ ...prev, calibre: '' }));
+                }}
+                status={errors.calibre ? 'error' : undefined}
                 maxLength={20}
                 placeholder='VD: C2, Cỡ 01...'
               />
             </Form.Item>
+            {errors.calibre && (
+              <span className='mt-1 block text-xs text-status-error'>{errors.calibre}</span>
+            )}
           </div>
         </div>
 
@@ -326,7 +335,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 showIcon
                 icon={<WarningOutlined />}
                 title='Cảnh báo: Lô đã từng xuất bán'
-                description='Lô này đã xuất hàng cho khách. Việc đính chính Tone/Cỡ có thể ảnh hưởng đến các đơn đặt bổ sung cùng lô (M-S06).'
+                description='Lô này đã xuất hàng cho khách. Việc đính chính Tone/Cỡ có thể ảnh hưởng đến các đơn đặt bổ sung cùng lô.'
                 className='border-amber-200 bg-amber-50/70 text-xs'
               />
             )}
@@ -343,10 +352,17 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 <Input.TextArea
                   rows={2}
                   value={toneChangeReason}
-                  onChange={(e) => setToneChangeReason(e.target.value)}
+                  onChange={(e) => {
+                    setToneChangeReason(e.target.value);
+                    if (errors.toneChangeReason) setErrors((prev) => ({ ...prev, toneChangeReason: '' }));
+                  }}
+                  status={errors.toneChangeReason ? 'error' : undefined}
                   placeholder='VD: Đính chính sai sót tem nhãn vỏ hộp từ nhà máy, nghiệm thu thực tế chuẩn tone B08...'
                 />
               </Form.Item>
+              {errors.toneChangeReason && (
+                <span className='mt-1 block text-xs text-status-error'>{errors.toneChangeReason}</span>
+              )}
             </div>
           </div>
         )}
@@ -366,9 +382,16 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                 type='date'
                 max={todayYmd}
                 value={manufactureDateYmd}
-                onChange={(e) => setManufactureDateYmd(e.target.value)}
+                onChange={(e) => {
+                  setManufactureDateYmd(e.target.value);
+                  if (errors.manufactureDate) setErrors((prev) => ({ ...prev, manufactureDate: '' }));
+                }}
+                status={errors.manufactureDate ? 'error' : undefined}
               />
             </Form.Item>
+            {errors.manufactureDate && (
+              <span className='mt-1 block text-xs text-status-error'>{errors.manufactureDate}</span>
+            )}
           </div>
 
           <div>
@@ -470,10 +493,17 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
                   <Input.TextArea
                     rows={2}
                     value={quarantineReason}
-                    onChange={(e) => setQuarantineReason(e.target.value)}
+                    onChange={(e) => {
+                      setQuarantineReason(e.target.value);
+                      if (errors.quarantineReason) setErrors((prev) => ({ ...prev, quarantineReason: '' }));
+                    }}
+                    status={errors.quarantineReason ? 'error' : undefined}
                     placeholder='VD: Phát hiện lỗi rạn men hàng loạt khi kiểm tra định kỳ; đang khiếu nại NCC...'
                   />
                 </Form.Item>
+                {errors.quarantineReason && (
+                  <span className='mt-1 block text-xs text-status-error'>{errors.quarantineReason}</span>
+                )}
               </div>
             </div>
           )}
@@ -494,10 +524,17 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
               maxLength={500}
               showCount
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (errors.notes) setErrors((prev) => ({ ...prev, notes: '' }));
+              }}
+              status={errors.notes ? 'error' : undefined}
               placeholder='Ghi chú bổ sung về lô hàng...'
             />
           </Form.Item>
+          {errors.notes && (
+            <span className='mt-1 block text-xs text-status-error'>{errors.notes}</span>
+          )}
         </div>
 
         {/* Footer actions */}
@@ -512,7 +549,7 @@ export const LotEditModal: React.FC<LotEditModalProps> = ({
             icon={<SaveOutlined />}
             className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
-            Lưu thay đổi (UC-17)
+            Lưu thay đổi
           </Button>
         </div>
       </form>

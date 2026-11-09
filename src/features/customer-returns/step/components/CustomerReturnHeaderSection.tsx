@@ -1,15 +1,9 @@
 import React from 'react';
 import { Breadcrumb, Tag } from '@shared/ui';
-import { UndoOutlined, HomeOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { UndoOutlined, HomeOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 
-interface CustomerReturnHeaderSectionProps {
-  returnDaysWindow: number;
-}
-
-export const CustomerReturnHeaderSection: React.FC<CustomerReturnHeaderSectionProps> = React.memo(({
-  returnDaysWindow,
-}) => {
+export const CustomerReturnHeaderSection: React.FC = React.memo(() => {
   const navigate = useNavigate();
 
   return (
@@ -41,7 +35,7 @@ export const CustomerReturnHeaderSection: React.FC<CustomerReturnHeaderSectionPr
           {
             title: (
               <span className="text-xs font-semibold text-text-main">
-                Ghi Nhận Hàng Khách Trả (M-S08)
+                Ghi Nhận Hàng Khách Trả
               </span>
             ),
           },
@@ -60,22 +54,15 @@ export const CustomerReturnHeaderSection: React.FC<CustomerReturnHeaderSectionPr
                 Ghi Nhận Hàng Khách Trả
               </h1>
               <Tag className="border-0 bg-brand/10 font-mono text-xs font-semibold text-brand">
-                M-S08 · UC-92
+                UC-70
               </Tag>
             </div>
             <p className="text-xs text-text-muted sm:text-sm">
-              Lập biên bản trả hàng từ đơn xuất kho thực tế, chuyển giao thủ kho kiểm đếm và phân bổ nhập kho
+              Tạo yêu cầu từ lượng khách đã xác nhận nhận; Warehouse kiểm tra và Sales quyết định
             </p>
           </div>
         </div>
 
-        {/* Policy Notice Badge */}
-        <div className="flex items-center gap-1.5 self-start rounded-lg border border-border-divider bg-bg-card px-3 py-1.5 text-xs text-text-secondary sm:self-center">
-          <InfoCircleOutlined className="text-brand" />
-          <span>
-            Hạn nhận trả theo chính sách: <strong className="text-text-main">{returnDaysWindow} ngày</strong>
-          </span>
-        </div>
       </div>
     </div>
   );

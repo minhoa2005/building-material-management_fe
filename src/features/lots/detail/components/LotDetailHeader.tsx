@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -124,7 +124,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
             onClick={() => navigate(`/lots/${lot.id}/trace`)}
             className='border-indigo-300! text-indigo-800! hover:border-indigo-600!'
           >
-            Truy xuất nguồn gốc (UC-109)
+            Truy xuất nguồn gốc
           </Button>
 
           {isOwner && (
@@ -134,7 +134,7 @@ export const LotDetailHeader: React.FC<LotDetailHeaderProps> = ({
               onClick={onOpenEditModal}
               className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
             >
-              Sửa thông tin lô (UC-17)
+              Sửa thông tin lô
             </Button>
           )}
         </Space>

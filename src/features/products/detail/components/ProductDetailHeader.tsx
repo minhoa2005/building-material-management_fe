@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   ArrowLeftOutlined,
   CloseOutlined,
@@ -176,7 +176,7 @@ export const ProductDetailHeader: React.FC<ProductDetailHeaderProps> = React.mem
             </div>
 
             <h1 className="mt-2 text-xl font-black text-text-main truncate">
-              {isEditing ? editName || product.name : product.name}
+              {isEditing ? editName || product.name || product.sku : product.name || product.sku}
             </h1>
 
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">

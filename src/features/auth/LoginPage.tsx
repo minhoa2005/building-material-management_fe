@@ -114,7 +114,7 @@ export const LoginPage: React.FC = () => {
     triggerGetMe().unwrap().then((res) => {
       if (!isMounted) return;
       const role = saveSessionProfile(res.data);
-      navigate(getFirstSidebarRouteForRole(role, [role]), { replace: true });
+      navigate(getFirstSidebarRouteForRole(role, [role], res.data.permissions ?? []), { replace: true });
     }).catch((error: unknown) => {
       if (!isMounted) return;
       const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
@@ -181,7 +181,7 @@ export const LoginPage: React.FC = () => {
         dispatch(baseApi.util.resetApiState());
         const role = saveSessionProfile(loggedUser);
         setAccessToken(token);
-        const targetRoute = getFirstSidebarRouteForRole(role, [role]);
+        const targetRoute = getFirstSidebarRouteForRole(role, [role], loggedUser.permissions ?? []);
 
         message.success(`Đăng nhập thành công! Chào mừng ${loggedUser.fullName}`);
         setLoading(false);

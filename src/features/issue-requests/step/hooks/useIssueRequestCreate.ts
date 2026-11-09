@@ -1,4 +1,4 @@
-﻿import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { message } from '@shared/ui';
 import { ownerStore } from '@shared/lib';
@@ -222,6 +222,12 @@ export const useIssueRequestCreate = () => {
   const [items, setItems] = useState<IssueRequestLineItem[]>(() => initialData.initItems);
   const [barcodeInput, setBarcodeInput] = useState<string>('');
   const [isDirty, setIsDirty] = useState<boolean>(false);
+  const [formErrors, setFormErrors] = useState<{
+    customerName?: string;
+    customerPhone?: string;
+    deliveryAddress?: string;
+    deliveryDate?: string;
+  }>({});
 
   // Selected warehouse object
   const currentWarehouse = useMemo(
@@ -483,26 +489,42 @@ export const useIssueRequestCreate = () => {
   // Validation
   const validateForm = useCallback(
     (isSubmitting: boolean) => {
+      const newErrors: {
+        customerName?: string;
+        customerPhone?: string;
+        deliveryAddress?: string;
+        deliveryDate?: string;
+      } = {};
+
       if (!customerName.trim()) {
-        message.error('Vui lòng nhập tên khách hàng hoặc chọn khách hàng có sẵn!');
-        return false;
+        newErrors.customerName = 'Vui lòng nhập tên khách hàng';
       }
 
       const phoneRegex = /^[0-9]{10,11}$/;
       if (!phoneRegex.test(customerPhone.trim().replace(/\s/g, ''))) {
-        message.error('Số điện thoại khách hàng phải gồm 10 đến 11 chữ số!');
-        return false;
+        newErrors.customerPhone = 'Số điện thoại khách hàng phải gồm 10 đến 11 chữ số';
       }
 
       if (!deliveryAddress.trim()) {
-        message.error('Vui lòng nhập địa chỉ giao hàng hoặc công trình!');
+        newErrors.deliveryAddress = 'Vui lòng nhập địa chỉ giao hàng hoặc công trình';
+      } else if (deliveryAddress.trim().length > 255) {
+        newErrors.deliveryAddress = 'Địa chỉ giao hàng không được vượt quá 255 ký tự';
+      }
+
+      if (isSubmitting) {
+        const today = getTodayString();
+        if (deliveryDate < today) {
+          newErrors.deliveryDate = 'Ngày giao mong muốn không được trước ngày hôm nay';
+        }
+      }
+
+      if (Object.keys(newErrors).length > 0) {
+        setFormErrors(newErrors);
+        message.error('Vui lòng kiểm tra và sửa các thông tin chưa hợp lệ bên dưới.');
         return false;
       }
 
-      if (deliveryAddress.trim().length > 255) {
-        message.error('Địa chỉ giao hàng không được vượt quá 255 ký tự!');
-        return false;
-      }
+      setFormErrors({});
 
       if (items.length === 0) {
         message.error('Vui lòng thêm ít nhất 1 dòng sản phẩm vào yêu cầu xuất kho!');
@@ -518,12 +540,6 @@ export const useIssueRequestCreate = () => {
       }
 
       if (isSubmitting) {
-        const today = getTodayString();
-        if (deliveryDate < today) {
-          message.error('Ngày giao mong muốn không được trước ngày hôm nay!');
-          return false;
-        }
-
         // Check stock rules on submit
         for (let idx = 0; idx < items.length; idx++) {
           const item = items[idx];
@@ -648,20 +664,33 @@ export const useIssueRequestCreate = () => {
     // Customer
     selectedCustomerId,
     customerName,
-    setCustomerName,
+    setCustomerName: (v: string) => {
+      setCustomerName(v);
+      if (formErrors.customerName) setFormErrors((prev) => ({ ...prev, customerName: undefined }));
+    },
     customerPhone,
-    setCustomerPhone,
+    setCustomerPhone: (v: string) => {
+      setCustomerPhone(v);
+      if (formErrors.customerPhone) setFormErrors((prev) => ({ ...prev, customerPhone: undefined }));
+    },
     deliveryAddress,
-    setDeliveryAddress,
+    setDeliveryAddress: (v: string) => {
+      setDeliveryAddress(v);
+      if (formErrors.deliveryAddress) setFormErrors((prev) => ({ ...prev, deliveryAddress: undefined }));
+    },
     isCustomCustomer,
     handleSelectCustomer,
+    formErrors,
     // Warehouse & delivery
     selectedWarehouseId,
     setSelectedWarehouseId,
     currentWarehouse,
     suggestedWarehouse,
     deliveryDate,
-    setDeliveryDate,
+    setDeliveryDate: (v: string) => {
+      setDeliveryDate(v);
+      if (formErrors.deliveryDate) setFormErrors((prev) => ({ ...prev, deliveryDate: undefined }));
+    },
     priority,
     setPriority,
     deliveryMethod,

@@ -45,6 +45,13 @@ export const authApi = baseApi.injectEndpoints({
         body: credentials,
       }),
     }),
+    logout: builder.mutation<{ success: boolean; message: string }, void>({
+      query: () => ({
+        url: '/auth/logout',
+        method: 'POST',
+        timeout: 5000,
+      }),
+    }),
     getMe: builder.query<ApiResponse<CurrentUserProfile>, void>({
       query: () => '/auth/me',
     }),
@@ -54,6 +61,7 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useLogoutMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
 } = authApi;

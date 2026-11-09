@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { ExclamationCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
@@ -130,7 +130,7 @@ export const SupplierDeactivateModal: React.FC<SupplierDeactivateModalProps> = (
         <div className="space-y-4 py-2">
           <Alert
             type="error"
-            message="Chặn thao tác (Quy tắc nghiệp vụ UC-22)"
+            message="Không thể tạm dừng hợp tác"
             description={
               <span>
                 Nhà cung cấp <strong>{supplier.name}</strong> hiện còn{' '}
@@ -195,10 +195,11 @@ export const SupplierDeactivateModal: React.FC<SupplierDeactivateModalProps> = (
               setReason(e.target.value);
               if (error) setError('');
             }}
+            status={error ? 'error' : undefined}
             placeholder="VD: Tỉ lệ mẻ cạnh khi giao hàng cao, tạm dừng nhập tháng 10 để đánh giá lại chất lượng..."
             className="w-full text-xs"
           />
-          {error && <span className="text-[11px] text-status-error block mt-1">{error}</span>}
+          {error && <span className="text-xs text-status-error block mt-1">{error}</span>}
         </div>
       </div>
     </Dialog>

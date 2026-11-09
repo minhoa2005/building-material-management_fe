@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 
@@ -50,24 +50,37 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     if (role !== 'accountant' || saving || createdOrders.length > 0) return;
     setError('');
     if (selectedLines.length === 0) {
-      setError('Chọn ít nhất một dòng hàng đã duyệt, chưa tạo PO.');
+      setError('Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.');
       return;
     }
     try {
       const values = await form.validateFields();
-      const lines = selectedLines.map((line) => ({
-        lineId: line.id,
-        supplierId: values.lines[line.id].supplierId || '',
-        unitPrice: Number(values.lines[line.id].unitPrice),
-      }));
-      if (lines.some((line) => !line.supplierId || !Number.isFinite(line.unitPrice) || line.unitPrice <= 0)) {
-        setError('Mỗi dòng được chọn cần nhà cung cấp và đơn giá lớn hơn 0.');
+      let hasLineError = false;
+      const lines = selectedLines.map((line) => {
+        const val = values.lines?.[line.id];
+        const supplierId = val?.supplierId || '';
+        const unitPrice = Number(val?.unitPrice);
+        if (!supplierId) {
+          form.setFields([{ name: ['lines', line.id, 'supplierId'], errors: ['Vui lòng chọn nhà cung cấp.'] }]);
+          hasLineError = true;
+        }
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+          form.setFields([{ name: ['lines', line.id, 'unitPrice'], errors: ['Đơn giá phải lớn hơn 0.'] }]);
+          hasLineError = true;
+        }
+        return {
+          lineId: line.id,
+          supplierId,
+          unitPrice,
+        };
+      });
+      if (hasLineError) {
         return;
       }
       const groups = Array.from(new Set(lines.map((line) => line.supplierId))).map((supplierId) => ({
         supplierId,
-        expectedDeliveryDate: values.groups[supplierId]?.expectedDeliveryDate || '',
-        paymentTerms: values.groups[supplierId]?.paymentTerms || '',
+        expectedDeliveryDate: values.groups?.[supplierId]?.expectedDeliveryDate || '',
+        paymentTerms: values.groups?.[supplierId]?.paymentTerms || '',
       }));
       setSaving(true);
       const results = purchaseOrderStore.createFromReplenishment(order.id, lines, groups);
@@ -91,12 +104,12 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     <Dialog open onClose={onClose} title="Tạo đơn mua hàng" icon={<ShoppingCartOutlined />} width={960} footer={createdOrders.length ? <Button onClick={onClose}>Đóng</Button> : <div className="flex flex-wrap justify-end gap-4"><Button variant="outline" onClick={onClose}>Huỷ</Button><Button onClick={() => void handleConfirm()} loading={saving}>Xác nhận tạo</Button></div>}>
       {createdOrders.length > 0 ? (
         <div className="space-y-6 py-4">
-          <p>Đã tạo {createdOrders.length} đơn mua hàng ở trạng thái Nháp. Các dòng đã chọn được liên kết với PO và không thể tạo lại.</p>
+          <p>Đã tạo {createdOrders.length} đơn mua hàng ở trạng thái Nháp. Các mặt hàng đã chọn đã được liên kết với đơn mua hàng và không thể lập lại.</p>
           <div className="flex flex-wrap gap-4">{createdOrders.map((purchaseOrder) => <Button key={purchaseOrder.id} variant="outline" onClick={() => navigate(`/purchase-orders/${purchaseOrder.id}`)}>{purchaseOrder.code} · Nháp</Button>)}</div>
         </div>
       ) : (
         <Form form={form} layout="vertical" initialValues={{ lines: initialLines }} className="space-y-6 py-4">
-          <p className="text-text-secondary">Chọn các dòng chưa tạo PO. Mỗi nhà cung cấp nhận một đơn mua hàng riêng.</p>
+          <p className="text-text-secondary">Chọn các mặt hàng chưa lập đơn mua. Mỗi nhà cung cấp sẽ được lập một đơn mua hàng riêng.</p>
           {error && <Alert type="error" message={error} showIcon />}
           <div className="min-w-0 overflow-hidden">
             <Table columns={columns} dataSource={eligibleLines} rowKey="id" pagination={false} scroll={{ x: 860 }} rowSelection={{ selectedRowKeys: selectedIds, onChange: setSelectedIds }} />

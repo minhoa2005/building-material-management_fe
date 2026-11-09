@@ -4,7 +4,6 @@ import {
   ExclamationCircleOutlined,
   CheckCircleOutlined,
   WarningOutlined,
-  InboxOutlined,
 } from '@ant-design/icons';
 import {
   CUSTOMER_RETURN_REASON_LABELS,
@@ -12,36 +11,28 @@ import {
   PROPOSED_HANDLING_LABELS,
   type CustomerReturnCondition,
   type CustomerReturnLineItem,
-  type ProposedHandling,
 } from '@features/customer-returns/customerReturnTypes';
-import type { WarehouseLocation } from '@features/warehouses/types';
 import { formatCurrency } from '@shared/lib/format';
 
 export interface CustomerReturnLinesDetailTableProps {
   items: CustomerReturnLineItem[];
   isWarehouseEditMode: boolean;
-  availableLocations: WarehouseLocation[];
-  defectLocations: WarehouseLocation[];
   validationError?: string | null;
   onUpdateReceivedBoxes: (lineId: string, boxes: number) => void;
   onUpdateReceivedLoosePieces: (lineId: string, loose: number) => void;
   onUpdateCondition: (lineId: string, condition: CustomerReturnCondition) => void;
-  onUpdateFinalHandling: (lineId: string, handling: ProposedHandling) => void;
-  onUpdateLocation: (lineId: string, locationId: string, locationName: string) => void;
+  onUpdateAssessment: (lineId: string, updates: Partial<CustomerReturnLineItem>) => void;
   onUpdateWarehouseNotes: (lineId: string, notes: string) => void;
 }
 
 export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailTableProps> = React.memo(({
   items,
   isWarehouseEditMode,
-  availableLocations,
-  defectLocations,
   validationError,
   onUpdateReceivedBoxes,
   onUpdateReceivedLoosePieces,
   onUpdateCondition,
-  onUpdateFinalHandling,
-  onUpdateLocation,
+  onUpdateAssessment,
   onUpdateWarehouseNotes,
 }) => {
   // Compute totals
@@ -191,82 +182,82 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
           ),
         },
         {
-          title: (
-            <div>
-              <span>Hướng xử lý cuối</span>
-              <span className='text-[10px] text-gray-400 block font-normal'>Tuân thủ quy tắc M-S08</span>
-            </div>
-          ),
-          key: 'finalHandling',
-          width: 170,
-          render: (_: unknown, record: CustomerReturnLineItem) => {
-            const isDamaged = record.actualCondition === 'damaged';
-            const canRestock =
-              record.actualCondition === 'intact_unopened' &&
-              (record.receivedLoosePieces ?? 0) === 0;
-
-            return (
+          title: 'Điều kiện kiểm tra D6',
+          key: 'eligibility',
+          width: 310,
+          render: (_: unknown, record: CustomerReturnLineItem) => (
+            <div className='space-y-1.5'>
               <Select
-                value={record.finalHandling || 'scrap'}
-                onChange={(val) => onUpdateFinalHandling(record.id, val as ProposedHandling)}
+                value={record.installationStatus || 'UNKNOWN'}
+                onChange={(value) => onUpdateAssessment(record.id, { installationStatus: value as CustomerReturnLineItem['installationStatus'] })}
                 className='w-full text-xs'
+                aria-label={`Trạng thái thi công ${record.productSku}`}
                 options={[
-                  {
-                    value: 'restock',
-                    label: 'Nhập lại khả dụng',
-                    disabled: !canRestock,
-                  },
-                  {
-                    value: 'scrap',
-                    label: 'Chuyển hư hỏng',
-                  },
-                  {
-                    value: 'pending_inspection',
-                    label: 'Chờ xử lý',
-                    disabled: isDamaged,
-                  },
+                  { value: 'UNUSED', label: 'Chưa thi công' },
+                  { value: 'INSTALLED', label: 'Đã thi công' },
+                  { value: 'UNKNOWN', label: 'Chưa xác minh' },
                 ]}
               />
-            );
-          },
-        },
-        {
-          title: (
-            <div>
-              <span>Vị trí cất *</span>
-              <span className='text-[10px] text-gray-400 block font-normal'>Kho tiếp nhận</span>
+              <Select
+                value={record.damageCause || 'UNKNOWN'}
+                onChange={(value) => onUpdateAssessment(record.id, { damageCause: value as CustomerReturnLineItem['damageCause'] })}
+                className='w-full text-xs'
+                aria-label={`Nguyên nhân hư hỏng ${record.productSku}`}
+                options={[
+                  { value: 'NONE', label: 'Không hư hỏng' },
+                  { value: 'CUSTOMER', label: 'Do khách hàng' },
+                  { value: 'SUPPLIER', label: 'Do nhà cung cấp' },
+                  { value: 'OTHER', label: 'Nguyên nhân khác' },
+                  { value: 'UNKNOWN', label: 'Chưa xác minh' },
+                ]}
+              />
+              <Select
+                value={record.deadlineStatus || 'UNKNOWN'}
+                onChange={(value) => onUpdateAssessment(record.id, { deadlineStatus: value as CustomerReturnLineItem['deadlineStatus'] })}
+                className='w-full text-xs'
+                aria-label={`Thời hạn đổi trả ${record.productSku}`}
+                options={[
+                  { value: 'WITHIN', label: 'Trong thời hạn đã xác minh' },
+                  { value: 'EXCEEDED', label: 'Quá hạn đã xác minh' },
+                  { value: 'NOT_APPLICABLE', label: 'Không áp dụng' },
+                  { value: 'UNKNOWN', label: 'Chưa xác minh điều khoản' },
+                ]}
+              />
+              {record.deadlineStatus && record.deadlineStatus !== 'UNKNOWN' && (
+                <Input
+                  value={record.deadlineReference || ''}
+                  onChange={(event) => onUpdateAssessment(record.id, { deadlineReference: event.target.value })}
+                  placeholder='Dẫn chiếu điều khoản / chứng cứ'
+                  aria-label={`Dẫn chiếu thời hạn ${record.productSku}`}
+                  className='text-xs'
+                />
+              )}
+              <Input
+                value={record.assessmentReason || ''}
+                onChange={(event) => onUpdateAssessment(record.id, { assessmentReason: event.target.value })}
+                placeholder='Lý do và ghi nhận kiểm tra *'
+                aria-label={`Lý do kiểm tra ${record.productSku}`}
+                className='text-xs'
+              />
+              <Tag color={record.eligibilityStatus === 'INELIGIBLE' ? 'error' : record.eligibilityStatus === 'CASE_REVIEW' ? 'success' : 'warning'}>
+                {record.eligibilityStatus || 'PENDING'}
+              </Tag>
             </div>
           ),
+        },
+        {
+          title: 'Đề xuất Sales',
+          key: 'finalHandling',
+          width: 170,
+          render: (_: unknown, record: CustomerReturnLineItem) => (
+            <span className='text-xs'>{PROPOSED_HANDLING_LABELS[record.proposedHandling]}</span>
+          ),
+        },
+        {
+          title: 'Vị trí hàng',
           key: 'location',
           width: 200,
-          render: (_: unknown, record: CustomerReturnLineItem) => {
-            const isScrap = record.finalHandling === 'scrap';
-            const locList = isScrap ? defectLocations : availableLocations;
-
-            return (
-              <div className='space-y-1'>
-                <Select
-                  value={record.locationId || undefined}
-                  onChange={(val, opt) => {
-                    const label = Array.isArray(opt) ? '' : (opt as { label: string }).label;
-                    onUpdateLocation(record.id, val, label);
-                  }}
-                  placeholder={isScrap ? 'Chọn Khu hàng lỗi...' : 'Chọn vị trí kho...'}
-                  className='w-full text-xs'
-                  status={!record.locationId ? 'error' : ''}
-                  options={locList.map((loc) => ({
-                    value: loc.id,
-                    label: `${loc.code} (${loc.zone})`,
-                  }))}
-                />
-                {isScrap && (
-                  <span className='text-[10px] text-amber-700 block'>
-                    * Hàng hư hỏng chỉ cất tại Khu hàng lỗi
-                  </span>
-                )}
-              </div>
-            );
-          },
+          render: () => <span className='text-xs text-gray-500'>Chờ bước nhập kho có quyết định</span>,
         },
         {
           title: 'Thành tiền',
@@ -410,35 +401,12 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
           ),
         },
         {
-          title: 'Hướng xử lý cuối & Vị trí',
+          title: 'Đề xuất Sales',
           key: 'handling',
           width: 190,
           render: (_: unknown, record: CustomerReturnLineItem) => {
-            const handling = record.finalHandling || record.proposedHandling;
-            const tagColor =
-              handling === 'restock'
-                ? 'green'
-                : handling === 'scrap'
-                ? 'red'
-                : 'orange';
-
             return (
-              <div className='space-y-1 text-xs'>
-                <Tag color={tagColor} className='font-medium text-xs'>
-                  {PROPOSED_HANDLING_LABELS[handling] || handling}
-                </Tag>
-                {record.locationName && (
-                  <div className='text-[11px] text-gray-600 flex items-center gap-1'>
-                    <InboxOutlined className='text-gray-400' />
-                    <span>{record.locationName}</span>
-                  </div>
-                )}
-                {record.warehouseNotes && (
-                  <div className='text-[10px] text-gray-400 italic'>
-                    Ghi chú: {record.warehouseNotes}
-                  </div>
-                )}
-              </div>
+              <span className='text-xs'>{PROPOSED_HANDLING_LABELS[record.proposedHandling] || record.proposedHandling}</span>
             );
           },
         },
@@ -479,13 +447,13 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
             </h3>
             <p className='text-xs text-gray-500 mt-0.5'>
               {isWarehouseEditMode
-                ? 'Thủ kho kiểm đếm số lượng thực nhận, đánh giá tình trạng thực tế và chỉ định vị trí cất kho'
+                ? 'Thủ kho ghi nhận số lượng, tình trạng và điều kiện D6; tồn cửa hàng chưa thay đổi ở bước này'
                 : 'Thông tin chi tiết quy cách, số lượng, tình trạng và giá trị gạch khách trả'}
             </p>
           </div>
           {isWarehouseEditMode && (
             <span className='text-xs font-semibold px-2.5 py-1 bg-amber-50 text-amber-700 rounded-md border border-amber-200'>
-              Chế độ thủ kho xác nhận
+              Chế độ kiểm tra Warehouse
             </span>
           )}
         </div>
@@ -540,7 +508,7 @@ export const CustomerReturnLinesDetailTable: React.FC<CustomerReturnLinesDetailT
           </div>
 
           <div className='bg-white p-3 rounded border border-gray-200 flex flex-col justify-center'>
-            <span className='text-xs text-gray-500 block'>Giá trị hoàn trả / giảm doanh thu:</span>
+            <span className='text-xs text-gray-500 block'>Giá trị thực nhận (tham khảo):</span>
             <span className='text-base font-extrabold text-[#11025e]'>
               {formatCurrency(totalRecAmount)}
             </span>

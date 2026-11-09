@@ -43,8 +43,8 @@ export const DefectiveGoodDetailPage: React.FC = () => {
     if (id) {
       defectiveGoodStore.updateResolution(
         id,
-        'adjustment_writeoff',
-        'Đã lập phiếu đề xuất điều chỉnh tồn kho / xuất huỷ hao hụt.',
+        'pending_decision',
+        'Đã lập phiếu đề xuất điều chỉnh tồn kho / xuất huỷ hao hụt; chờ Owner phê duyệt. Chưa ghi nhận biến động tồn kho.',
         currentUser?.name || 'Thủ kho phụ trách',
         currentRole || 'warehouse',
       );

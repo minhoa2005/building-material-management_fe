@@ -75,9 +75,9 @@ describe('replenishment role actions', () => {
     expect(screen.getByRole('spinbutton')).toHaveValue(3);
   });
 
-  it('offers accountant draft editing and submission', async () => {
+  it('offers warehouse draft editing and submission', async () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'draft')!;
-    renderDetail('accountant', request);
+    renderDetail('warehouse', request);
     expect(await screen.findByRole('button', { name: /Sửa/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Gửi duyệt/ })).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe('replenishment role actions', () => {
     );
     const tab = await screen.findByRole('tab', { name: /Đã duyệt/ });
     expect(tab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('button', { name: /Tạo yêu cầu/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo yêu cầu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt hàng loạt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -187,6 +187,18 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(screen.getAllByText('Thiếu hàng đơn bán (SO)').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Lượng hệ thống gợi ý:')).toBeInTheDocument();
+  });
+
+  it('allows accountant to open create purchase order modal from approved API replenishment', async () => {
+    renderApiDetail('671e00000000000000000002', 'accountant');
+
+    const createPoBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
+    expect(createPoBtn).toBeInTheDocument();
+
+    fireEvent.click(createPoBtn);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getAllByText('RR-20261027-0002').length).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   AlertOutlined,
   AppstoreOutlined,
@@ -40,20 +40,20 @@ export const DefectiveGoodsKpiStrip: React.FC<DefectiveGoodsKpiStripProps> = ({
         onClick={() => onSelectTab('all')}
         className={`cursor-pointer rounded-xl border p-4 shadow-xs transition-all ${
           activeTab === 'all'
-            ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-            : 'border-border-divider bg-white hover:border-border-brand/40'
+            ? 'border-slate-800 bg-slate-50/60 ring-1 ring-slate-800'
+            : 'border-border-divider bg-white hover:border-slate-300'
         }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
             Tổng Số Lượng Lỗi
           </span>
-          <span className="rounded-full bg-status-error/10 p-1.5 text-status-error">
+          <span className="rounded-full bg-slate-100 p-1.5 text-slate-700">
             <AppstoreOutlined className="text-xs" />
           </span>
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-black text-status-error font-mono">
+          <span className="text-2xl font-black text-slate-900 font-mono">
             {stats.totalBoxes}
           </span>
           <span className="text-xs text-text-muted font-medium">hộp</span>
@@ -62,7 +62,7 @@ export const DefectiveGoodsKpiStrip: React.FC<DefectiveGoodsKpiStripProps> = ({
           </span>
         </div>
         <div className="text-[11px] text-text-muted mt-1">
-          Tổng cộng {stats.totalCount} vụ phát sinh lỗi
+          {stats.totalCount} vụ phát sinh
         </div>
       </div>
 
@@ -72,17 +72,14 @@ export const DefectiveGoodsKpiStrip: React.FC<DefectiveGoodsKpiStripProps> = ({
           <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
             Tổn Thất Ước Tính
           </span>
-          <span className="rounded-full bg-brand-light p-1.5 text-brand">
+          <span className="rounded-full bg-slate-100 p-1.5 text-slate-700">
             <DollarOutlined className="text-xs" />
           </span>
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-black text-brand font-mono">
+          <span className="text-2xl font-black text-slate-900 font-mono">
             {formatVND(stats.totalLossValue)}
           </span>
-        </div>
-        <div className="text-[11px] text-text-muted mt-1">
-          Theo đơn giá xuất nhập kho tham chiếu
         </div>
       </div>
 
@@ -91,20 +88,20 @@ export const DefectiveGoodsKpiStrip: React.FC<DefectiveGoodsKpiStripProps> = ({
         onClick={() => onSelectTab(stats.pendingCount > 0 ? 'pending' : 'processing')}
         className={`cursor-pointer rounded-xl border p-4 shadow-xs transition-all ${
           activeTab === 'pending' || activeTab === 'processing'
-            ? 'border-status-error bg-status-error/5 ring-1 ring-status-error'
-            : 'border-border-divider bg-white hover:border-status-error/40'
+            ? 'border-slate-800 bg-slate-50/60 ring-1 ring-slate-800'
+            : 'border-border-divider bg-white hover:border-slate-300'
         }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
             Số Vụ Chưa Xử Lý
           </span>
-          <span className="rounded-full bg-status-error/10 p-1.5 text-status-error">
+          <span className="rounded-full bg-slate-100 p-1.5 text-slate-700">
             <AlertOutlined className="text-xs" />
           </span>
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-black text-status-error font-mono">
+          <span className="text-2xl font-black text-slate-900 font-mono">
             {stats.unresolvedCount}
           </span>
           <span className="text-xs text-text-muted font-medium">vụ việc</span>
@@ -121,26 +118,23 @@ export const DefectiveGoodsKpiStrip: React.FC<DefectiveGoodsKpiStripProps> = ({
         onClick={() => onSelectTab('resolved')}
         className={`cursor-pointer rounded-xl border p-4 shadow-xs transition-all ${
           activeTab === 'resolved'
-            ? 'border-brand bg-brand-light/30 ring-1 ring-brand'
-            : 'border-border-divider bg-white hover:border-brand/40'
+            ? 'border-slate-800 bg-slate-50/60 ring-1 ring-slate-800'
+            : 'border-border-divider bg-white hover:border-slate-300'
         }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
             Đã Xử Lý Xong
           </span>
-          <span className="rounded-full bg-bg-neutral p-1.5 text-text-secondary">
+          <span className="rounded-full bg-slate-100 p-1.5 text-slate-700">
             <CheckCircleOutlined className="text-xs" />
           </span>
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-black text-text-main font-mono">
+          <span className="text-2xl font-black text-slate-900 font-mono">
             {stats.resolvedCount}
           </span>
           <span className="text-xs text-text-muted font-medium">hồ sơ</span>
-        </div>
-        <div className="text-[11px] text-text-muted mt-1">
-          Đã đổi trả NCC hoặc duyệt xuất huỷ
         </div>
       </div>
     </div>

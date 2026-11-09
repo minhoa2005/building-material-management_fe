@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDownOutlined,
@@ -215,7 +215,7 @@ export const LotMovementTable: React.FC<LotMovementTableProps> = ({
           <div className='flex items-center gap-2'>
             <HistoryOutlined className='text-indigo-700' />
             <span className='text-sm font-bold text-gray-800'>
-              Lịch Sử Biến Động Nhập / Xuất Của Lô (UC-15)
+              Lịch Sử Biến Động Nhập / Xuất Của Lô
             </span>
           </div>
           <span className='text-xs text-gray-500'>
