@@ -1,3 +1,4 @@
+import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { Profiler, Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
@@ -58,8 +59,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) ||
-    (requiredPermission && !permissions.includes(requiredPermission))) {
+  const hasRoutePerm = !requiredPermission || permissions.includes(requiredPermission) || (getCurrentUser()?.permissions?.includes(requiredPermission) ?? false);
+  if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) || !hasRoutePerm) {
     const target = origin === 'history' && role
       ? getFirstSidebarRouteForRole(role, [role], permissions)
       : '/forbidden';

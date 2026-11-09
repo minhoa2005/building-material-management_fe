@@ -104,6 +104,7 @@ export interface SupplierDocumentItem {
 
 export interface SupplierNameItem {
   id: string;
+  _id?: string;
   name: string;
 }
 
@@ -115,10 +116,11 @@ export const suppliersApi = baseApi.injectEndpoints({
         ...response,
         data: (response.data || []).map((item) => ({
           id: item.id || item._id || '',
+          _id: item._id || item.id || '',
           name: item.name,
         })),
       }),
-      providesTags: [{ type: 'Suppliers' as const, id: 'NAMES' }],
+      providesTags: ['Suppliers', { type: 'Suppliers' as const, id: 'NAMES' }],
     }),
 
     getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({

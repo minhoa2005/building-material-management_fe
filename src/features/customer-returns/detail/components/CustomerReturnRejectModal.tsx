@@ -27,7 +27,7 @@ export const CustomerReturnRejectModal: React.FC<CustomerReturnRejectModalProps>
       title={
         <div className='flex items-center gap-2 text-base font-bold text-red-600'>
           <CloseCircleOutlined />
-          <span>Từ Chối Tiếp Nhận Hàng Khách Trả</span>
+          <span>Từ Chối Yêu Cầu Trả Hàng</span>
         </div>
       }
       footer={[
@@ -41,7 +41,7 @@ export const CustomerReturnRejectModal: React.FC<CustomerReturnRejectModalProps>
           icon={<CloseCircleOutlined />}
           onClick={onConfirm}
         >
-          Xác nhận từ chối nhận
+          Xác nhận từ chối yêu cầu
         </Button>,
       ]}
     >
@@ -50,8 +50,8 @@ export const CustomerReturnRejectModal: React.FC<CustomerReturnRejectModalProps>
           type='warning'
           showIcon
           icon={<ExclamationCircleOutlined />}
-          message='Lưu ý khi từ chối nhận hàng'
-          description='Phiếu trả hàng sẽ chuyển sang trạng thái "Từ chối nhận". Tồn kho sẽ không bị thay đổi. Bắt buộc phải ghi rõ lý do để thông báo cho Sales Staff và Khách hàng.'
+          title='Sales từ chối yêu cầu sau khi Warehouse kiểm tra'
+          description='Hàng chưa được ghi vào tồn sở hữu của cửa hàng. Nếu đã nhận giữ tạm, cần xử lý bàn giao riêng. Bắt buộc ghi rõ lý do.'
         />
 
         <div className='bg-gray-50 p-2.5 rounded border border-gray-200'>
@@ -62,13 +62,13 @@ export const CustomerReturnRejectModal: React.FC<CustomerReturnRejectModalProps>
 
         <div>
           <span className='font-semibold text-gray-800 block mb-1'>
-            Lý do từ chối nhận hàng (bắt buộc) *:
+            Lý do từ chối yêu cầu trả hàng (bắt buộc) *:
           </span>
           <Input.TextArea
             rows={3}
             value={rejectReason}
             onChange={(e) => onRejectReasonChange(e.target.value)}
-            placeholder='Ví dụ: Không đúng số lô đã xuất, hàng bị vỡ nát do khách tự làm rơi, quá thời hạn 30 ngày theo chính sách...'
+            placeholder='Nêu căn cứ từ chối theo thông tin kiểm tra và điều kiện D6...'
             status={!rejectReason.trim() ? 'error' : ''}
           />
         </div>

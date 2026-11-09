@@ -1,13 +1,19 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomerReturnDetailPage } from './CustomerReturnDetailPage';
 import { customerReturnStore } from '@features/customer-returns/customerReturnStore';
 
 function renderComponent(returnId = 'ret-01', role = 'accountant') {
+  const names = {
+    accountant: 'Nguyễn Thị Lan (Kế toán)',
+    warehouse: 'Vũ Quốc Dũng (Thủ kho)',
+    sales: 'Trần Thị Thu Trang (Sales)',
+    owner: 'Chủ cửa hàng',
+  };
   localStorage.setItem(
     'tile_erp_user',
-    JSON.stringify({ role, name: 'Nguyễn Thị Lan (Kế toán)', warehouseId: 'wh-01' }),
+    JSON.stringify({ role, name: names[role as keyof typeof names] || 'Nhân viên', warehouseId: 'wh-01' }),
   );
   return render(
     <MemoryRouter initialEntries={[`/returns/${returnId}`]}>
@@ -21,7 +27,30 @@ function renderComponent(returnId = 'ret-01', role = 'accountant') {
   );
 }
 
-describe('CustomerReturnDetailPage (M-K16 · M-N36 · UC-91)', () => {
+function seedInspectedEligibleReturn() {
+  const current = customerReturnStore.getCustomerReturnById('ret-02');
+  if (!current) throw new Error('Expected seeded customer return ret-02');
+  customerReturnStore.updateCustomerReturn('ret-02', {
+    status: 'inspected',
+    items: current.items.map((item) => ({
+      ...item,
+      receivedBoxes: 2,
+      receivedLoosePieces: 0,
+      totalReceivedBoxes: 2,
+      totalReceivedSqm: 3.84,
+      actualTotalAmount: 940800,
+      actualCondition: 'damaged',
+      installationStatus: 'UNUSED',
+      damageCause: 'SUPPLIER',
+      deadlineStatus: 'WITHIN',
+      deadlineReference: 'Verified delivery terms, section 6',
+      assessmentReason: 'Damage was recorded on delivery before customer installation.',
+      eligibilityStatus: 'CASE_REVIEW',
+    })),
+  });
+}
+
+describe('CustomerReturnDetailPage', () => {
   beforeEach(() => {
     customerReturnStore.resetToDefaults();
     localStorage.clear();
@@ -43,135 +72,99 @@ describe('CustomerReturnDetailPage (M-K16 · M-N36 · UC-91)', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders read-only detail view for accountant on received return (ret-01, M-K16)', () => {
+  it('keeps accountant detail read-only without a simulated accounting action', () => {
     renderComponent('ret-01', 'accountant');
 
-    // Header & Code
     expect(screen.getByText(/Phiếu Trả Hàng PTH-2026-0001/i)).toBeInTheDocument();
     expect(screen.getByText('Đã nhận lại')).toBeInTheDocument();
-
-    // General information
     expect(screen.getByText('Anh Trần Hữu Tuấn (Biệt thự Ciputra)')).toBeInTheDocument();
     expect(screen.getByText('YCXK-2026-0122')).toBeInTheDocument();
-    expect(screen.getAllByText('Kho Hà Nội (Kho Tổng)').length).toBeGreaterThanOrEqual(1);
-
-    // Line items
-    expect(
-      screen.getByText('Gạch Lát Nền Viglacera Men Matt Chống Trơn'),
-    ).toBeInTheDocument();
     expect(screen.getAllByText(/LOT-VIG-202609-C12/i).length).toBeGreaterThanOrEqual(1);
-
-    // Accountant action: Hạch toán giảm doanh thu
-    const accountingBtn = screen.getByRole('button', {
-      name: /Hạch toán giảm doanh thu/i,
-    });
-    expect(accountingBtn).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hạch toán giảm doanh thu/i })).not.toBeInTheDocument();
   });
 
-  it('allows accountant to post revenue reduction entry (M-K16)', async () => {
-    renderComponent('ret-01', 'accountant');
-
-    const accountingBtn = screen.getByRole('button', {
-      name: /Hạch toán giảm doanh thu/i,
-    });
-    fireEvent.click(accountingBtn);
-
-    // Modal appears
-    expect(
-      screen.getByText(/Hạch Toán Giảm Doanh Thu & Công Nợ/i),
-    ).toBeInTheDocument();
-
-    const confirmBtn = screen.getByRole('button', {
-      name: /Xác nhận hạch toán/i,
-    });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Đã hạch toán giảm DT/i),
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('shows edit button for sales staff when return is draft (ret-03)', () => {
+  it('shows edit button for sales staff when return is draft', () => {
     renderComponent('ret-03', 'sales');
 
     expect(screen.getByText(/Phiếu Trả Hàng PTH-2026-0003/i)).toBeInTheDocument();
     expect(screen.getByText('Nháp')).toBeInTheDocument();
-
-    const editBtn = screen.getByRole('button', { name: /Sửa phiếu/i });
-    expect(editBtn).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sửa phiếu/i })).toBeInTheDocument();
   });
 
-  it('allows warehouse staff to review, edit received quantity and confirm return (ret-02, M-N36)', async () => {
+  it('records warehouse inspection without rejecting or posting store stock', async () => {
     renderComponent('ret-02', 'warehouse');
 
-    expect(screen.getByText(/Phiếu Trả Hàng PTH-2026-0002/i)).toBeInTheDocument();
     expect(screen.getByText('Chờ kho xác nhận')).toBeInTheDocument();
-
-    // Warehouse action buttons
-    const confirmBtn = screen.getByRole('button', {
-      name: /Xác nhận nhận lại/i,
+    const inspectButton = screen.getByRole('button', { name: /Ghi nhận kiểm tra/i });
+    expect(screen.queryByRole('button', { name: /Từ chối yêu cầu/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Thực nhận hộp PR-VIG-8080-M1/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Lý do kiểm tra PR-VIG-8080-M1/i), {
+      target: { value: 'Inspected and counted at receiving dock.' },
     });
-    const rejectBtn = screen.getByRole('button', {
-      name: /Từ chối nhận/i,
-    });
-    expect(confirmBtn).toBeInTheDocument();
-    expect(rejectBtn).toBeInTheDocument();
+    fireEvent.click(inspectButton);
 
-    // Warehouse edit inputs
-    const boxInput = screen.getByLabelText(/Thực nhận hộp PR-VIG-8080-M1/i);
-    expect(boxInput).toBeInTheDocument();
-
-    // Click confirm button
-    fireEvent.click(confirmBtn);
-
-    // Confirmation modal appears
-    expect(
-      screen.getByText(/Xác Nhận Nhập Hàng Khách Trả Vào Kho/i),
-    ).toBeInTheDocument();
-
-    const submitConfirmBtn = screen.getByRole('button', {
-      name: /Xác nhận tiếp nhận & Cập nhật tồn/i,
-    });
-    fireEvent.click(submitConfirmBtn);
+    expect(await screen.findByText(/Ghi Nhận Kiểm Tra Hàng Khách Trả/i)).toBeInTheDocument();
+    expect(screen.getByText(/tồn cửa hàng và kế toán chưa thay đổi/i)).toBeInTheDocument();
+    const submitButton = within(screen.getByRole('dialog')).getByRole('button', { name: /Ghi nhận kiểm tra$/i });
+    fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Đã nhận lại')).toBeInTheDocument();
+      expect(screen.getByText('Đã kiểm tra · chờ Sales')).toBeInTheDocument();
     });
+    expect(customerReturnStore.getCustomerReturnById('ret-02')?.status).toBe('inspected');
   });
 
-  it('allows warehouse staff to reject return with mandatory reason (M-N36)', async () => {
-    renderComponent('ret-02', 'warehouse');
+  it('lets Sales decide an inspected, D6 case-review return with a recorded reason', async () => {
+    seedInspectedEligibleReturn();
+    renderComponent('ret-02', 'sales');
 
-    const rejectBtn = screen.getByRole('button', {
-      name: /Từ chối nhận/i,
-    });
-    fireEvent.click(rejectBtn);
-
-    // Modal appears
-    expect(
-      screen.getByText(/Từ Chối Tiếp Nhận Hàng Khách Trả/i),
-    ).toBeInTheDocument();
-
-    const submitRejectBtn = screen.getByRole('button', {
-      name: /Xác nhận từ chối nhận/i,
-    });
-
-    // Submitting without reason shows validation error
-    fireEvent.click(submitRejectBtn);
-
-    // Type a reason
-    const textarea = screen.getByPlaceholderText(/Ví dụ: Không đúng số lô đã xuất/i);
-    fireEvent.change(textarea, {
-      target: { value: 'Gạch bị rơi vỡ nát tại công trình sau khi bàn giao' },
-    });
-
-    fireEvent.click(submitRejectBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Chấp nhận trả hàng/i }));
+    expect(screen.getByText(/Quyết Định Chấp Nhận Trả Hàng/i)).toBeInTheDocument();
+    const reason = screen.getByPlaceholderText(/Nêu căn cứ chấp nhận hoặc phê duyệt ngoại lệ/i);
+    fireEvent.change(reason, { target: { value: 'Delivery damage is in scope after evidence review.' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Chấp nhận trả hàng$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Từ chối nhận')).toBeInTheDocument();
+      expect(screen.getByText('Đã chấp nhận · chờ nhập kho')).toBeInTheDocument();
     });
+    expect(customerReturnStore.getCustomerReturnById('ret-02')?.status).toBe('accepted');
+  });
+
+  it('lets a different Owner approve an eligible exception with a recorded reason', async () => {
+    seedInspectedEligibleReturn();
+    renderComponent('ret-02', 'owner');
+
+    fireEvent.click(screen.getByRole('button', { name: /Phê duyệt ngoại lệ/i }));
+    expect(screen.getByText(/Phê Duyệt Ngoại Lệ Trả Hàng/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Nêu căn cứ chấp nhận hoặc phê duyệt ngoại lệ/i), {
+      target: { value: 'Owner reviewed the verified delivery evidence.' },
+    });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Phê duyệt ngoại lệ$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Đã chấp nhận · chờ nhập kho')).toBeInTheDocument();
+    });
+    expect(customerReturnStore.getCustomerReturnById('ret-02')?.status).toBe('accepted');
+  });
+
+  it('requires Sales to give a reason when rejecting an inspected return', async () => {
+    seedInspectedEligibleReturn();
+    renderComponent('ret-02', 'sales');
+
+    fireEvent.click(screen.getByRole('button', { name: /Từ chối yêu cầu/i }));
+    expect(screen.getAllByText(/Từ Chối Yêu Cầu Trả Hàng/i).length).toBeGreaterThan(0);
+    const submitButton = screen.getByRole('button', { name: /Xác nhận từ chối yêu cầu/i });
+    fireEvent.click(submitButton);
+    expect(customerReturnStore.getCustomerReturnById('ret-02')?.status).toBe('inspected');
+
+    fireEvent.change(screen.getByPlaceholderText(/Nêu căn cứ từ chối theo thông tin kiểm tra/i), {
+      target: { value: 'The request does not meet the verified return terms.' },
+    });
+    fireEvent.click(submitButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('Từ chối yêu cầu trả')).toBeInTheDocument();
+    });
+    expect(customerReturnStore.getPreviouslyReturnedBoxes('req-120', 'line-120-1')).toBe(2);
   });
 });
-

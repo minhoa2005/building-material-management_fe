@@ -1,6 +1,5 @@
 ﻿import { getCurrentUser } from '@shared/hooks';
 import type { CustomerReturn, CustomerReturnLineItem } from './customerReturnTypes';
-import { ownerStore } from '@shared/lib';
 
 const CUSTOMER_RETURNS_STORAGE_KEY = 'tile_erp_customer_returns_data';
 
@@ -136,14 +135,6 @@ const DEFAULT_CUSTOMER_RETURNS: CustomerReturn[] = [
         unitPrice: 245000,
         totalAmount: 940800,
         lineNotes: 'Vỡ cạnh hộp và nứt bề mặt men do va đập vận chuyển',
-        receivedBoxes: 2,
-        receivedLoosePieces: 0,
-        totalReceivedBoxes: 2,
-        totalReceivedSqm: 3.84,
-        actualCondition: 'damaged',
-        finalHandling: 'scrap',
-        locationId: 'loc-13',
-        locationName: 'KL-HN-01 (Khu hàng lỗi)',
       },
     ],
     totalBoxes: 2,
@@ -266,7 +257,9 @@ class CustomerReturnStore {
   // Calculate previously returned boxes for a given issue request and product/line
   getPreviouslyReturnedBoxes(issueRequestId: string, sourceLineId?: string): number {
     const list = this.getStoredReturns().filter(
-      (r) => r.sourceIssueRequestId === issueRequestId && r.status !== 'rejected',
+      (r) => r.sourceIssueRequestId === issueRequestId
+        && (['pending_confirmation', 'inspected', 'accepted', 'received'].includes(r.status)
+          || (r.status === 'rejected' && r.items.some((item) => (item.totalReceivedBoxes ?? item.receivedBoxes ?? 0) > 0))),
     );
     let total = 0;
     for (const ret of list) {
@@ -343,6 +336,13 @@ class CustomerReturnStore {
 
     const current = list[index];
     const user = getCurrentUser();
+    if (current.status !== 'pending_confirmation' || user?.role !== 'warehouse') return undefined;
+    if (data.items.some((item) => {
+      const received = (item.receivedBoxes ?? 0) + (item.receivedLoosePieces ?? 0) / (item.piecesPerBox || 1);
+      return received > item.totalReturnBoxes
+        || !item.assessmentReason?.trim()
+        || (item.deadlineStatus && item.deadlineStatus !== 'UNKNOWN' && !item.deadlineReference?.trim());
+    })) return undefined;
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
     const actorName = user?.name ? `${user.name} (Thủ kho)` : 'Vũ Quốc Dũng (Thủ kho)';
 
@@ -369,47 +369,19 @@ class CustomerReturnStore {
       totalRecSqm += totalSqm;
       totalRecAmount += amount;
 
-      if (it.finalHandling === 'restock' && it.lotId) {
-        try {
-          const lot = ownerStore.getLotById(it.lotId);
-          if (lot) {
-            lot.remainingBoxes = (lot.remainingBoxes || 0) + (it.receivedBoxes || 0);
-            lot.remainingSqm = Number((lot.remainingBoxes * (it.sqmPerBox || 1.44)).toFixed(2));
-            ownerStore.saveLot(lot);
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      if (it.locationId) {
-        try {
-          const locs = ownerStore.getLocations();
-          const targetLoc = locs.find((l) => l.id === it.locationId);
-          if (targetLoc) {
-            targetLoc.currentBoxes = (targetLoc.currentBoxes || 0) + (it.receivedBoxes || 0);
-            targetLoc.currentSqm = Number(
-              ((targetLoc.currentSqm || 0) + totalSqm).toFixed(2),
-            );
-            ownerStore.saveLocation(targetLoc);
-          }
-        } catch {
-          // ignore
-        }
-      }
-
       return {
         ...it,
         totalReceivedBoxes: totalRecBox,
         totalReceivedSqm: totalSqm,
         actualTotalAmount: amount,
         differenceBoxes: diff,
+        eligibilityStatus: getEligibilityStatus(it),
       };
     });
 
     const updated: CustomerReturn = {
       ...current,
-      status: 'received',
+      status: 'inspected',
       items: processedItems,
       totalReceivedBoxes: Number(totalRecBoxes.toFixed(2)),
       totalReceivedSqm: Number(totalRecSqm.toFixed(2)),
@@ -422,14 +394,14 @@ class CustomerReturnStore {
           id: `hist-${Date.now()}`,
           timestamp: now,
           actor: actorName,
-          action: 'Xác nhận kiểm đếm & nhập hàng khách trả',
+          action: 'Warehouse ghi nhận kiểm tra và số lượng thực nhận',
           fromStatus: current.status,
-          toStatus: 'received',
+          toStatus: 'inspected',
           note:
             data.warehouseNotes ||
             (discrepancyNotes.length > 0
               ? `Có chênh lệch: ${discrepancyNotes.join('; ')}`
-              : 'Đã nhận đủ hàng khách trả'),
+              : 'Ghi nhận kiểm tra; hàng vẫn thuộc quyền sở hữu của khách đến khi có quyết định Sales.'),
         },
       ],
     };
@@ -446,8 +418,9 @@ class CustomerReturnStore {
 
     const current = list[index];
     const user = getCurrentUser();
+    if (current.status !== 'inspected' || user?.role !== 'sales') return undefined;
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
-    const actorName = user?.name ? `${user.name} (Thủ kho)` : 'Vũ Quốc Dũng (Thủ kho)';
+    const actorName = user?.name || 'Nhân viên Sales';
 
     const updated: CustomerReturn = {
       ...current,
@@ -459,7 +432,7 @@ class CustomerReturnStore {
           id: `hist-${Date.now()}`,
           timestamp: now,
           actor: actorName,
-          action: 'Từ chối tiếp nhận hàng khách trả',
+          action: 'Sales từ chối yêu cầu trả hàng',
           fromStatus: current.status,
           toStatus: 'rejected',
           note: reason,
@@ -472,37 +445,64 @@ class CustomerReturnStore {
     return updated;
   }
 
-  postAccounting(id: string): CustomerReturn | undefined {
+  decideCustomerReturn(
+    id: string,
+    reason: string,
+    decisionKind: 'STANDARD_ACCEPTANCE' | 'EXCEPTION_APPROVAL',
+  ): CustomerReturn | undefined {
     const list = this.getStoredReturns();
     const index = list.findIndex((r) => r.id === id);
     if (index === -1) return undefined;
-
     const current = list[index];
     const user = getCurrentUser();
-    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
-    const actorName = user?.name ? `${user.name} (Kế toán)` : 'Nguyễn Thị Lan (Kế toán)';
+    if (current.status !== 'inspected' || !reason.trim()) return undefined;
+    if (decisionKind === 'STANDARD_ACCEPTANCE' && user?.role !== 'sales') return undefined;
+    const normalizedActorName = user?.name?.replace(/\s+\([^)]*\)$/, '');
+    const requesterName = current.createdBy.replace(/\s+\([^)]*\)$/, '');
+    if (decisionKind === 'EXCEPTION_APPROVAL'
+      && (user?.role !== 'owner' || !normalizedActorName || requesterName === normalizedActorName)) return undefined;
+    if (current.items.some((item) => getEligibilityStatus(item) !== 'CASE_REVIEW'
+      || (item.totalReceivedBoxes ?? 0) <= 0)) return undefined;
 
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const actorName = user?.name || (decisionKind === 'EXCEPTION_APPROVAL' ? 'Chủ cửa hàng' : 'Nhân viên Sales');
     const updated: CustomerReturn = {
       ...current,
-      accountingPosted: true,
-      accountingPostedAt: now,
-      accountingPostedBy: actorName,
+      status: 'accepted',
+      confirmedBy: actorName,
+      confirmedAt: now,
       history: [
         ...(current.history || []),
         {
           id: `hist-${Date.now()}`,
           timestamp: now,
           actor: actorName,
-          action: 'Hạch toán giảm doanh thu và công nợ',
-          note: `Đã ghi nhận giảm trừ doanh thu ${((current.totalReceivedAmount ?? current.totalAmount) || 0).toLocaleString('vi-VN')} đ`,
+          action: decisionKind === 'EXCEPTION_APPROVAL' ? 'Owner phê duyệt ngoại lệ trả hàng' : 'Sales chấp nhận yêu cầu trả hàng',
+          fromStatus: current.status,
+          toStatus: 'accepted',
+          note: reason.trim(),
         },
       ],
     };
-
     list[index] = updated;
     this.saveStoredReturns(list);
     return updated;
   }
+
+}
+
+function getEligibilityStatus(item: CustomerReturnLineItem): 'PENDING' | 'CASE_REVIEW' | 'INELIGIBLE' {
+  if (item.installationStatus === 'INSTALLED' || item.damageCause === 'CUSTOMER' || item.deadlineStatus === 'EXCEEDED') {
+    return 'INELIGIBLE';
+  }
+  if (!item.assessmentReason?.trim()
+    || (item.deadlineStatus && item.deadlineStatus !== 'UNKNOWN' && !item.deadlineReference?.trim())) return 'PENDING';
+  if ([item.installationStatus, item.damageCause, item.deadlineStatus, item.actualCondition].some((value) =>
+    value == null || value === 'UNKNOWN' || value === 'needs_inspection')) return 'PENDING';
+  if (item.installationStatus === 'UNUSED'
+    && ['NONE', 'SUPPLIER', 'OTHER'].includes(item.damageCause || '')
+    && ['WITHIN', 'NOT_APPLICABLE'].includes(item.deadlineStatus || '')) return 'CASE_REVIEW';
+  return 'PENDING';
 }
 
 export const customerReturnStore = new CustomerReturnStore();

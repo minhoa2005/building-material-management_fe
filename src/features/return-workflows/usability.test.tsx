@@ -1,0 +1,133 @@
+import { cleanup, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { ConfigProvider } from 'antd';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { RecordPicker } from './RecordPicker';
+import { WorkflowCreatePage } from './create';
+import { CommandForm } from './command';
+import { WorkflowTracePage } from './trace';
+import { quantityError } from './quantity';
+import type { LookupRow, WorkflowDocument, WorkflowOptions } from './api';
+
+const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], mutate: vi.fn(), rows: [] as LookupRow[] }));
+vi.mock('./api', () => ({
+  useWorkflowOptionsQuery: () => ({ data: { warehouses: [{ _id: 'w1', code: 'K01', name: 'Kho 1' }, { _id: 'w2', code: 'K02', name: 'Kho 2' }], permissions: ['customer_return:create', 'defect:create'], locations: [] }, refetch: vi.fn() }),
+  useWorkflowCommandMutation: () => [state.mutate, { isLoading: false }],
+  useLazyWorkflowTraceEvidenceQuery: () => [vi.fn()],
+  useWorkflowTraceRecordsQuery: (query: Record<string, unknown>) => { state.calls.push(query); return { data: { lot: { manufacturerLot: 'LOT-01' } }, currentData: { items: [{ _id: 'record', documentNo: 'DOC-01', quantityBase: '4' }], total: 21 }, refetch: vi.fn() }; },
+  useWorkflowLookupQuery: (query: Record<string, unknown>, options: { skip: boolean }) => {
+    if (!options.skip) state.calls.push(query);
+    const all = query.kind === 'sources' ? [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên' }] : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
+    const offset = (Number(query.page) - 1) * 10;
+    return { currentData: options.skip ? undefined : { items: all.slice(offset, offset + 10), total: all.length }, isFetching: false, refetch: vi.fn() };
+  },
+}));
+beforeEach(() => {
+  state.calls = []; state.rows = Array.from({ length: 21 }, (_, i) => ({ _id: `c${i}`, code: `KH-${String(i + 1).padStart(3, '0')}`, name: `Khách ${i + 1}` }));
+  state.mutate.mockReset().mockReturnValue({ unwrap: async () => ({ data: { id: 'new' } }) });
+});
+afterEach(cleanup);
+const render = (ui: ReactNode) => renderUi(ui, { wrapper: ({ children }) => <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider> });
+const user = () => ({ click: async (element: HTMLElement) => { fireEvent.click(element); }, type: async (element: HTMLElement, value: string) => { fireEvent.change(element, { target: { value } }); } });
+async function chooseFirst(title: string) {
+  await waitFor(() => expect(screen.getByRole('combobox', { name: new RegExp(title, 'i') })).toBeEnabled());
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
+  fireEvent.click(await screen.findByText(title.includes('khách') ? /^KH-001 · Khách 1$/ : /^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
+}
+it('searches and paginates in a dropdown without opening a selection modal', async () => {
+  const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
+  expect(state.calls).toHaveLength(0);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Khách hàng' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+  expect(state.calls.at(-1)?.page).toBe(2);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Khách hàng' }), { target: { value: 'KH-021' } });
+  await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'KH-021' }));
+  fireEvent.click(await screen.findByText('KH-021 · Khách 21'));
+  expect(onChange).toHaveBeenCalledWith('c20');
+});
+it('clears a selected source and entered quantity when the warehouse changes', async () => {
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  await user().click(await screen.findByText('K01 · Kho 1'));
+  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  const quantity = screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' });
+  await user().type(quantity, '4');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  await user().click(await screen.findByText('K02 · Kho 2'));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Số lượng đề nghị' })).toHaveValue(''));
+  expect(screen.getByRole('textbox', { name: 'Số lượng đề nghị' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeInTheDocument();
+});
+it('stages validated source items in a table before creating the return request', async () => {
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'Tạo đề nghị khách trả hàng' })).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01 · Gạch mẫu'));
+  expect(screen.getByRole('table')).toHaveTextContent('4 Viên');
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: 'Dòng chưa thêm' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  await screen.findByText('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  expect(state.mutate.mock.calls[0][0].body.lines).toEqual([{ salesIssueLineId: 'source', qtyBase: '4', reason: 'Khách trả hàng' }]);
+});
+it('does not silently propose scrapping or prefill an observed defect quantity', () => {
+  render(<MemoryRouter><WorkflowCreatePage resource="defects" /></MemoryRouter>);
+  expect(screen.queryByRole('combobox', { name: 'Hướng xử lý đề xuất' })).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Số lượng nghi lỗi' })).toHaveValue('');
+  expect(state.mutate).not.toHaveBeenCalled();
+});
+const doc: WorkflowDocument = { _id: 'return', documentNo: 'SR-01', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 1, header: { warehouseId: 'w1' }, lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '10', baseUnitSnapshot: 'Viên' }], evidence: [] };
+const options = { locations: [] } as unknown as WorkflowOptions;
+it('reviews supplier closure and submits only fields accepted by the close API', async () => {
+  render(<CommandForm resource="supplier-returns" doc={doc} action="close" o={options} onDone={vi.fn()} />);
+  await user().type(screen.getByRole('textbox', { name: 'Lý do / ghi chú' }), 'Đã đối chiếu đầy đủ');
+  await user().click(screen.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }));
+  expect(state.mutate).not.toHaveBeenCalled();
+  await user().click(await screen.findByRole('button', { name: 'Xác nhận thực hiện' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  const request = state.mutate.mock.calls[0][0];
+  expect(request.path).toBe('supplier-returns/return/close');
+  expect(request.body).toEqual({ expectedVersion: 1, idempotencyKey: expect.any(String), note: 'Đã đối chiếu đầy đủ' });
+});
+it('keeps actual quantities blank and preserves work when uploaded evidence refreshes the document', async () => {
+  const props = { resource: 'supplier-returns' as const, doc, action: 'dispatch' as const, o: options, onDone: vi.fn() };
+  const view = render(<CommandForm {...props} />);
+  const quantity = screen.getByRole('textbox', { name: 'Số lượng thực tế (Viên)' });
+  expect(quantity).toHaveValue(''); await user().type(quantity, '2');
+  view.rerender(<CommandForm {...props} doc={{ ...doc, version: 2, evidence: [{ _id: 'proof', mediaType: 'image/png' }] }} />);
+  expect(screen.getByRole('textbox', { name: 'Số lượng thực tế (Viên)' })).toHaveValue('2');
+});
+it('retains each line identity when a middle line is removed from a partial operation', async () => {
+  const lines = [1, 2, 3].map(i => ({ _id: `line${i}`, productId: `p${i}`, productNameSnapshot: `Sản phẩm ${i}`, qtyBase: '10' }));
+  render(<CommandForm resource="supplier-returns" doc={{ ...doc, lines }} action="dispatch" o={options} onDone={vi.fn()} />);
+  await user().click(screen.getAllByRole('button', { name: 'Bỏ dòng khỏi lần xử lý này' })[1]);
+  expect(screen.queryByText('Sản phẩm 2')).not.toBeInTheDocument();
+  expect(screen.getByText('Sản phẩm 3')).toBeInTheDocument();
+});
+it('validates decimal quantities without accepting unit text or rounding a large amount', () => {
+  expect(quantityError('2 viên')).toBeDefined(); expect(quantityError('-1')).toBeDefined();
+  expect(quantityError('0')).toBeDefined(); expect(quantityError('0', undefined, true)).toBeUndefined();
+  expect(quantityError('99999999999999.000002', '99999999999999.000001')).toBeDefined();
+  expect(quantityError('0.000001', '0.000001')).toBeUndefined();
+  expect(quantityError('0.5', '6', false, true)).toBeDefined();
+  expect(quantityError('0.5', '6', false, false)).toBeUndefined();
+});
+it('loads trace sections separately and resets pagination when changing section', async () => {
+  render(<MemoryRouter><WorkflowTracePage /></MemoryRouter>);
+  expect(state.calls.at(-1)).toMatchObject({ section: 'documents', page: 1 });
+  fireEvent.click(screen.getByTitle('2'));
+  expect(state.calls.at(-1)).toMatchObject({ section: 'documents', page: 2 });
+  fireEvent.click(screen.getByRole('tab', { name: 'Biến động thực tế' }));
+  expect(state.calls.at(-1)).toMatchObject({ section: 'movements', page: 1 });
+});

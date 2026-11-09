@@ -1,7 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-export type UserRole = 'owner' | 'warehouse' | 'sales' | 'accountant' | 'admin' | '';
-const ROLES = ['owner', 'warehouse', 'sales', 'accountant', 'admin'];
+export type UserRole = string;
 
 export interface CurrentUser {
   id?: string;
@@ -26,7 +25,7 @@ function parseUser(raw: string | null): CurrentUser | null {
   try {
     if (!raw) return null;
     const user = JSON.parse(raw) as CurrentUser | null;
-    return user && ROLES.includes(user.role) ? user : null;
+    return user && typeof user.role === 'string' && /^[a-z][a-z0-9_:-]{0,59}$/.test(user.role) && (['owner', 'warehouse', 'sales', 'accountant', 'admin'].includes(user.role) || Array.isArray(user.permissions) && user.permissions.length > 0 && user.permissions.every(p => typeof p === 'string')) ? user : null;
   } catch {
     return null;
   }

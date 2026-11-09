@@ -9,6 +9,14 @@ export interface ApiResponse<T> {
   details?: Record<string, unknown>;
 }
 
+export type LotOption = {
+  id: string;
+  manufacturerLot: string;
+  identificationStatus: string;
+  tone?: string;
+  calibre?: string;
+};
+
 export interface LotListItem {
   id: string;
   product: {
@@ -145,6 +153,16 @@ export const lotsApi = baseApi.injectEndpoints({
           params: queryParams,
         };
       },
+      transformResponse: (response: any) => ({
+        ...response,
+        data: {
+          ...response?.data,
+          items: (response?.data?.items || []).map((lot: any) => ({
+            ...lot,
+            id: lot.id || lot._id || '',
+          })),
+        },
+      }),
       providesTags: (result) =>
         result?.data?.items
           ? [
