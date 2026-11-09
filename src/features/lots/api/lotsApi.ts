@@ -33,9 +33,7 @@ export interface LotListItem {
   manufacturedOn?: string | null;
   version?: number;
   createdAt?: string;
-}
-
-export type LotOption = LotListItem;
+};
 
 export interface LotStockDetail {
   warehouse: {
@@ -156,16 +154,6 @@ export const lotsApi = baseApi.injectEndpoints({
           params: queryParams,
         };
       },
-      transformResponse: (response: any) => ({
-        ...response,
-        data: {
-          ...response?.data,
-          items: (response?.data?.items || []).map((lot: any) => ({
-            ...lot,
-            id: lot.id || lot._id || '',
-          })),
-        },
-      }),
       transformResponse: (response: ApiResponse<ListLotsResponse>) => {
         const items = (response?.data?.items || []).map((lot: LotListItem) => ({
           ...lot,
