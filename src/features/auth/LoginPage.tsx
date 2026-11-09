@@ -1,16 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AccountBookOutlined,
   AppstoreOutlined,
   ArrowRightOutlined,
-  CheckCircleOutlined,
-  CrownOutlined,
-  InfoCircleOutlined,
-  InboxOutlined,
   LockOutlined,
-  ShopOutlined,
-  ShoppingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { Alert, Button, Checkbox, Dialog, Input, Spin, message } from "@shared/ui";
@@ -27,60 +20,17 @@ export interface DemoRolePreset {
   roleTitle: string;
   email: string;
   password: string;
-  icon: React.ReactNode;
-  desc: string;
+  icon?: React.ReactNode;
+  desc?: string;
 }
 
 export const ROLE_ROUTE_MAP = roleLandingFirstOrder;
 export const getTargetRouteByRole = getFirstSidebarRouteForRole;
 
-export const DEMO_ROLES: DemoRolePreset[] = [
-  {
-    id: "admin",
-    roleName: "Quản trị viên",
-    roleTitle: "Quản trị hệ thống",
-    email: "admin@ceratile.vn",
-    password: "Admin@123",
-    icon: <CrownOutlined className="text-brand" />,
-    desc: "Quản lý tài khoản nhân viên, vai trò và quyền; không tham gia nghiệp vụ kho",
-  },
-  {
-    id: "owner",
-    roleName: "Chủ cửa hàng",
-    roleTitle: "Ban điều hành",
-    email: "owner@ceratile.vn",
-    password: "Owner@123",
-    icon: <ShopOutlined className="text-brand" />,
-    desc: "Cấu hình sản phẩm & lô, phê duyệt bổ sung / chuyển kho / điều chỉnh tồn / trả hàng NCC, xem báo cáo",
-  },
-  {
-    id: "sales",
-    roleName: "Nhân viên Bán hàng",
-    roleTitle: "Kinh doanh",
-    email: "sales@ceratile.vn",
-    password: "Sales@123",
-    icon: <ShoppingOutlined className="text-brand" />,
-    desc: "Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách",
-  },
-  {
-    id: "warehouse",
-    roleName: "Thủ kho & Điều phối",
-    roleTitle: "Kho vận",
-    email: "warehouse@ceratile.vn",
-    password: "Kho@12345678",
-    icon: <InboxOutlined className="text-brand" />,
-    desc: "Nhập - kiểm - cất hàng, chuyển vị trí / chuyển kho, kiểm kê, soạn hàng xuất kho",
-  },
-  {
-    id: "accountant",
-    roleName: "Kế toán công nợ",
-    roleTitle: "Kế toán",
-    email: "accountant@ceratile.vn",
-    password: "KeToan@123",
-    icon: <AccountBookOutlined className="text-brand" />,
-    desc: "Nhà cung cấp, yêu cầu bổ sung, đơn mua hàng, công nợ nhập và trả hàng NCC",
-  },
-];
+/**
+ * @deprecated Giữ lại export để tương thích ngược. Form login hiện tại tự động phân quyền theo tài khoản đăng nhập.
+ */
+export const DEMO_ROLES: DemoRolePreset[] = [];
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,10 +41,9 @@ export const LoginPage: React.FC = () => {
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() =>
     Boolean(getAccessToken()),
   );
-  const [username, setUsername] = useState("admin@ceratile.vn");
-  const [password, setPassword] = useState("Admin@123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
-  const [selectedRole, setSelectedRole] = useState<string>("admin");
   const [loading, setLoading] = useState(false);
   const [authRetry, setAuthRetry] = useState(0);
   const [authError, setAuthError] = useState(false);
@@ -127,13 +76,6 @@ export const LoginPage: React.FC = () => {
       isMounted = false;
     };
   }, [navigate, triggerGetMe, authRetry]);
-
-  const handleSelectRole = (role: DemoRolePreset) => {
-    setSelectedRole(role.id);
-    setUsername(role.email);
-    setPassword(role.password);
-    setErrorMessage(null);
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,7 +146,22 @@ export const LoginPage: React.FC = () => {
   };
 
   if (authError) {
-    return <div role="alert"><p>Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.</p><Button onClick={() => { setAuthError(false); setIsCheckingAuth(true); setAuthRetry((value) => value + 1); }}>Thử lại</Button></div>;
+    return (
+      <div role="alert" className="space-y-4 text-center">
+        <p className="text-sm text-status-danger">
+          Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.
+        </p>
+        <Button
+          onClick={() => {
+            setAuthError(false);
+            setIsCheckingAuth(true);
+            setAuthRetry((value) => value + 1);
+          }}
+        >
+          Thử lại
+        </Button>
+      </div>
+    );
   }
 
   if (isCheckingAuth) {
@@ -221,7 +178,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="w-full">
       {/* Brand Header with Ceramic Tile Motif */}
-      <div className="mb-6 flex flex-col items-center text-center">
+      <div className="mb-8 flex flex-col items-center text-center">
         <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
           <AppstoreOutlined className="text-2xl" />
           <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark ring-2 ring-white">
@@ -235,59 +192,6 @@ export const LoginPage: React.FC = () => {
         <p className="mt-1 text-xs text-text-secondary">
           Hệ thống Quản lý Kinh doanh &amp; Kho Gạch Ốp Lát
         </p>
-      </div>
-
-      {/* Role Switcher Demo Cards */}
-      <div className="mb-6 rounded-xl border border-border-divider bg-bg-app/70 p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold text-text-secondary">
-            Chọn nhanh vai trò mẫu (Demo):
-          </span>
-          <span className="text-[11px] text-text-muted">
-            Nhấn để điền tự động
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {DEMO_ROLES.map((role) => {
-            const isSelected = selectedRole === role.id;
-            return (
-              <Button
-                key={role.id}
-                variant="ghost"
-                onClick={() => handleSelectRole(role)}
-                className={`h-auto! flex! items-center! justify-start! gap-2! rounded-lg! border p-2! text-left transition-all last:col-span-2 ${
-                  isSelected
-                    ? "border-brand! bg-brand-light/60! shadow-xs"
-                    : "border-border-divider! bg-bg-card! hover:border-brand-hover/60! hover:bg-bg-app!"
-                }`}
-              >
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-app text-sm">
-                  {role.icon}
-                </div>
-                <div className="min-w-0 flex-1 text-left">
-                  <div className="truncate text-xs font-semibold text-text-main">
-                    {role.roleTitle}
-                  </div>
-                  <div className="truncate text-[10px] text-text-muted">
-                    {role.roleName}
-                  </div>
-                </div>
-                {isSelected && (
-                  <CheckCircleOutlined className="shrink-0 text-xs text-brand" />
-                )}
-              </Button>
-            );
-          })}
-        </div>
-
-        {/* Selected Role Capabilities Summary */}
-        <div className="mt-2.5 flex items-center gap-1.5 rounded-md bg-white/80 px-2.5 py-1.5 text-[11px] text-text-secondary border border-border-divider/70">
-          <InfoCircleOutlined className="shrink-0 text-brand" />
-          <span className="truncate">
-            {DEMO_ROLES.find((r) => r.id === selectedRole)?.desc}
-          </span>
-        </div>
       </div>
 
       {/* Error Alert */}
@@ -304,7 +208,7 @@ export const LoginPage: React.FC = () => {
       )}
 
       {/* Login Form */}
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div>
           <label
             htmlFor="username"
@@ -317,7 +221,7 @@ export const LoginPage: React.FC = () => {
             size="large"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="admin@ceratile.vn"
+            placeholder="Nhập email hoặc tên đăng nhập"
             prefix={<UserOutlined className="text-text-muted" />}
             autoComplete="username"
             allowClear
@@ -347,7 +251,7 @@ export const LoginPage: React.FC = () => {
             size="large"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
+            placeholder="Nhập mật khẩu"
             prefix={<LockOutlined className="text-text-muted" />}
             autoComplete="current-password"
             className="rounded-lg h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
@@ -380,8 +284,7 @@ export const LoginPage: React.FC = () => {
       {/* Footer Security Note */}
       <div className="mt-8 border-t border-border-divider pt-4 text-center">
         <p className="text-[11px] text-text-muted">
-          Hệ thống bảo mật kết nối nội bộ &bull; Kiểm soát truy cập phân quyền
-          chặt chẽ
+          Hệ thống bảo mật kết nối nội bộ &bull; Tự động phân quyền theo vai trò tài khoản
         </p>
       </div>
 
@@ -411,12 +314,7 @@ export const LoginPage: React.FC = () => {
             <ul className="list-disc pl-4 space-y-1 text-text-secondary">
               <li>Liên hệ Bộ phận IT / Ban Quản trị tại quầy văn phòng.</li>
               <li>
-                Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>
-                .
-              </li>
-              <li>
-                Bạn có thể sử dụng các tài khoản <strong>Demo</strong> bên trên
-                để thử nghiệm tính năng ngay lập tức.
+                Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>.
               </li>
             </ul>
           </div>
