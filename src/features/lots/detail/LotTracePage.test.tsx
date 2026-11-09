@@ -58,7 +58,7 @@ describe('LotTracePage (M-N23 · UC-109)', () => {
     renderTracePage(['/lots/lot-01/trace']);
 
     expect(
-      screen.getByText('Dòng Thời Gian Truy Xuất Chứng Từ Nguồn (UC-109)'),
+      screen.getByText('Dòng Thời Gian Truy Xuất Chứng Từ Nguồn'),
     ).toBeInTheDocument();
 
     // Milestone 1: Origin & Intake

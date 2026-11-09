@@ -32,6 +32,9 @@ export interface ProductListItem {
   name: string;
   version: number;
   baseUom: ProductUom;
+  baseUnit?: string;
+  manufacturerCode?: string;
+  categoryId?: string;
   wholeBaseUnits: boolean;
   isActive: boolean;
   category?: string | null;
@@ -42,6 +45,7 @@ export interface ProductListItem {
   lengthMm?: string | number | null;
   widthMm?: string | number | null;
   thicknessMm?: string | number | null;
+  heightMm?: string | number | null;
   origin?: string | null;
   description?: string | null;
   createdAt: string;
@@ -52,11 +56,39 @@ export interface ProductDetailItem extends ProductListItem {
   currentConversions: ProductConversionItem[];
 }
 
+function normalizeProductItem<T extends Record<string, any>>(raw: T): T & {
+  name: string;
+  brand: string | null;
+  baseUom: ProductUom;
+  baseUnit: string;
+  thicknessMm: string | number | null;
+} {
+  const baseUnit = raw.baseUnit || raw.baseUom?.code || raw.baseUom?.name || 'Viên';
+  const baseUom: ProductUom =
+    raw.baseUom && typeof raw.baseUom === 'object' && raw.baseUom.name
+      ? raw.baseUom
+      : {
+          id: raw.baseUomId || raw.baseUom?.id || baseUnit,
+          code: raw.baseUom?.code || baseUnit,
+          name: raw.baseUom?.name || baseUnit,
+        };
+
+  return {
+    ...raw,
+    name: raw.name || raw.sku || 'Sản phẩm',
+    brand: raw.brand || raw.manufacturerCode || null,
+    baseUom,
+    baseUnit,
+    thicknessMm: raw.thicknessMm ?? raw.heightMm ?? null,
+  };
+}
+
 export interface ListProductsParams {
   page?: number;
   limit?: number;
   search?: string;
   nominalSize?: string;
+  categoryId?: string;
   isActive?: boolean;
   sortBy?: 'createdAt' | 'sku' | 'name';
   sortOrder?: 'asc' | 'desc';
@@ -72,13 +104,16 @@ export interface ListProductsResponse {
 export interface CreateProductInput {
   sku: string;
   name: string;
-  baseUomId: string;
+  baseUnit: string;
   wholeBaseUnits?: boolean;
   lengthMm?: string;
   widthMm?: string;
   thicknessMm?: string;
-  category?: string;
+  heightMm?: string;
+  categoryId: string;
   brand?: string;
+  manufacturerCode?: string;
+  color?: string;
   material?: string;
   surface?: string;
   origin?: string;
@@ -87,13 +122,21 @@ export interface CreateProductInput {
 
 export interface UpdateProductInput {
   id: string;
-  expectedVersion: number;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
   name: string;
   lengthMm?: string;
   widthMm?: string;
   thicknessMm?: string;
+  heightMm?: string;
   category?: string;
+  categoryId?: string;
   brand?: string;
+  manufacturerCode?: string;
+  color?: string;
+  baseUnit?: string;
+  baseUomId?: string;
+  wholeBaseUnits?: boolean;
   material?: string;
   surface?: string;
   origin?: string;
@@ -102,14 +145,16 @@ export interface UpdateProductInput {
 
 export interface ChangeProductStatusInput {
   id: string;
-  expectedVersion: number;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
   isActive: boolean;
   reason: string;
 }
 
 export interface CreateConversionInput {
   productId: string;
-  expectedProductVersion: number;
+  expectedProductVersion?: number;
+  expectedUpdatedAt?: string;
   uomId: string;
   basePerUnit: string;
   validFrom: string;
@@ -123,9 +168,12 @@ export interface WarehousePolicyItem {
     code: string;
     name: string;
   };
-  minimumQtyBase: string;
-  targetQtyBase: string;
-  version: number;
+  minimumQtyBase?: string;
+  targetQtyBase?: string;
+  minimumQty?: string;
+  targetQty?: string;
+  version?: number;
+  expectedUpdatedAt?: string;
   updatedAt?: string;
   updatedBy?: { id: string; fullName: string };
 }
@@ -133,12 +181,16 @@ export interface WarehousePolicyItem {
 export interface ConfigurePolicyInput {
   productId: string;
   warehouseId: string;
-  expectedVersion: number;
-  minimumQtyBase: string;
+  expectedVersion?: number;
+  expectedUpdatedAt?: string;
+  minimumQtyBase?: string;
   targetQtyBase?: string;
+  minimumQty?: string;
+  targetQty?: string;
 }
 
 export interface ProductOptionsResponse {
+  categories: Array<{ id: string; code: string; name: string }>;
   uoms: ProductUom[];
   warehouses?: Array<{ id: string; code: string; name: string }>;
 }
@@ -146,10 +198,32 @@ export interface ProductOptionsResponse {
 export const productsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProducts: builder.query<ApiResponse<ListProductsResponse>, ListProductsParams | void>({
-      query: (params) => ({
-        url: '/products',
-        params: params || {},
-      }),
+      query: (params) => {
+        const queryParams: Record<string, string | number> = {};
+        if (params?.page) queryParams.page = params.page;
+        if (params?.limit) queryParams.limit = params.limit;
+        if (params?.search?.trim()) queryParams.search = params.search.trim();
+        if (params?.categoryId) queryParams.categoryId = params.categoryId;
+        if (typeof params?.isActive === 'boolean') {
+          queryParams.isActive = params.isActive ? 'true' : 'false';
+        }
+        if (params?.sortBy) queryParams.sortBy = params.sortBy;
+        if (params?.sortOrder) queryParams.sortOrder = params.sortOrder;
+        return {
+          url: '/products',
+          params: queryParams,
+        };
+      },
+      transformResponse: (response: ApiResponse<ListProductsResponse>) => {
+        if (!response?.data?.items) return response;
+        return {
+          ...response,
+          data: {
+            ...response.data,
+            items: response.data.items.map((item) => normalizeProductItem(item)),
+          },
+        };
+      },
       providesTags: (result) =>
         result?.data?.items
           ? [
@@ -161,6 +235,17 @@ export const productsApi = baseApi.injectEndpoints({
 
     getProductById: builder.query<ApiResponse<ProductDetailItem>, string>({
       query: (id) => `/products/${id}`,
+      transformResponse: (response: ApiResponse<ProductDetailItem>) => {
+        if (!response?.data) return response;
+        const normalized = normalizeProductItem(response.data as any);
+        return {
+          ...response,
+          data: {
+            ...normalized,
+            currentConversions: (response.data as any).currentConversions || [],
+          },
+        };
+      },
       providesTags: (_res, _err, id) => [{ type: 'Products', id }],
     }),
 
@@ -169,20 +254,70 @@ export const productsApi = baseApi.injectEndpoints({
     }),
 
     createProduct: builder.mutation<ApiResponse<ProductListItem>, CreateProductInput>({
-      query: (body) => ({
-        url: '/products',
-        method: 'POST',
-        body,
-      }),
+      query: (raw) => {
+        const body = {
+          sku: raw.sku,
+          name: raw.name,
+          manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
+          categoryId: raw.categoryId,
+          baseUnit: raw.baseUnit,
+          wholeBaseUnits: raw.wholeBaseUnits ?? true,
+          lengthMm: String(raw.lengthMm || '600'),
+          widthMm: String(raw.widthMm || '600'),
+          heightMm: String(raw.heightMm || raw.thicknessMm || '10'),
+          color: raw.color || 'Mặc định',
+          material: raw.material || undefined,
+          surface: raw.surface || undefined,
+          origin: raw.origin || undefined,
+          description: raw.description || undefined,
+        };
+        return {
+          url: '/products',
+          method: 'POST',
+          body,
+        };
+      },
+      transformResponse: (response: ApiResponse<ProductListItem>) => {
+        if (!response?.data) return response;
+        return {
+          ...response,
+          data: normalizeProductItem(response.data as any),
+        };
+      },
       invalidatesTags: [{ type: 'Products', id: 'LIST' }],
     }),
 
     updateProduct: builder.mutation<ApiResponse<ProductListItem>, UpdateProductInput>({
-      query: ({ id, ...body }) => ({
-        url: `/products/${id}`,
-        method: 'PUT',
-        body,
-      }),
+      query: ({ id, ...raw }: any) => {
+        const body: Record<string, any> = {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+          name: raw.name,
+          manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
+          categoryId: raw.categoryId || raw.category || '600000000000000000000001',
+          baseUnit: raw.baseUnit || raw.baseUomId || 'VIEN',
+          wholeBaseUnits: raw.wholeBaseUnits ?? true,
+          lengthMm: String(raw.lengthMm || '600'),
+          widthMm: String(raw.widthMm || '600'),
+          heightMm: String(raw.heightMm || raw.thicknessMm || '10'),
+          color: raw.color || 'Mặc định',
+        };
+        if (raw.material !== undefined) body.material = raw.material;
+        if (raw.surface !== undefined) body.surface = raw.surface;
+        if (raw.origin !== undefined) body.origin = raw.origin;
+        if (raw.description !== undefined) body.description = raw.description;
+        return {
+          url: `/products/${id}`,
+          method: 'PUT',
+          body,
+        };
+      },
+      transformResponse: (response: ApiResponse<ProductListItem>) => {
+        if (!response?.data) return response;
+        return {
+          ...response,
+          data: normalizeProductItem(response.data as any),
+        };
+      },
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Products', id },
         { type: 'Products', id: 'LIST' },
@@ -190,11 +325,22 @@ export const productsApi = baseApi.injectEndpoints({
     }),
 
     changeProductStatus: builder.mutation<ApiResponse<ProductListItem>, ChangeProductStatusInput>({
-      query: ({ id, ...body }) => ({
+      query: ({ id, ...raw }: any) => ({
         url: `/products/${id}/status`,
         method: 'PATCH',
-        body,
+        body: {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+          isActive: Boolean(raw.isActive),
+          reason: raw.reason,
+        },
       }),
+      transformResponse: (response: ApiResponse<ProductListItem>) => {
+        if (!response?.data) return response;
+        return {
+          ...response,
+          data: normalizeProductItem(response.data as any),
+        };
+      },
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Products', id },
         { type: 'Products', id: 'LIST' },
@@ -229,14 +375,26 @@ export const productsApi = baseApi.injectEndpoints({
 
     getWarehousePolicies: builder.query<ApiResponse<WarehousePolicyItem[]>, string>({
       query: (productId) => `/products/${productId}/warehouse-policies`,
+      transformResponse: (response: any) => {
+        if (!response?.data) return response;
+        const items = Array.isArray(response.data) ? response.data : response.data.items || [];
+        return {
+          ...response,
+          data: items,
+        };
+      },
       providesTags: (_res, _err, productId) => [{ type: 'Products', id: `POLICIES_${productId}` }],
     }),
 
     configureWarehousePolicy: builder.mutation<ApiResponse<WarehousePolicyItem>, ConfigurePolicyInput>({
-      query: ({ productId, warehouseId, ...body }) => ({
+      query: ({ productId, warehouseId, ...raw }: any) => ({
         url: `/products/${productId}/warehouse-policies/${warehouseId}`,
         method: 'PUT',
-        body,
+        body: {
+          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
+          minimumQty: String(raw.minimumQty ?? raw.minimumQtyBase ?? '0'),
+          targetQty: String(raw.targetQty ?? raw.targetQtyBase ?? '0'),
+        },
       }),
       invalidatesTags: (_res, _err, { productId }) => [
         { type: 'Products', id: productId },

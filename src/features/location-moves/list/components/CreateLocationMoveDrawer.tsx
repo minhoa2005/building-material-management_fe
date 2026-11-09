@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircleOutlined,
   DeleteOutlined,
@@ -109,6 +109,11 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
   const [assignedTo, setAssignedTo] = useState<string>('');
   const [generalNotes, setGeneralNotes] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState<{
+    warehouseId?: string;
+    reason?: string;
+    lineErrors?: Record<string, { balanceId?: string; quantityBoxes?: string; toLocationId?: string }>;
+  }>({});
 
   const [lines, setLines] = useState<MoveLineDraft[]>(() => {
     const defaultWh =
@@ -369,13 +374,17 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
   };
 
   const handleSubmit = () => {
+    const errors: {
+      warehouseId?: string;
+      reason?: string;
+      lineErrors: Record<string, { balanceId?: string; quantityBoxes?: string; toLocationId?: string }>;
+    } = { lineErrors: {} };
+
     if (!warehouseId) {
-      message.error('Vui lòng chọn kho thực hiện chuyển vị trí.');
-      return;
+      errors.warehouseId = 'Vui lòng chọn kho thực hiện chuyển vị trí';
     }
     if (!reason) {
-      message.error('Vui lòng chọn lý do chuyển vị trí.');
-      return;
+      errors.reason = 'Vui lòng chọn lý do chuyển vị trí';
     }
 
     if (lines.length === 0) {
@@ -383,36 +392,48 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
       return;
     }
 
+    let hasLineError = false;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      const lErr: { balanceId?: string; quantityBoxes?: string; toLocationId?: string } = {};
+
       if (!line.balanceId) {
-        message.error(`Dòng ${i + 1}: Vui lòng chọn sản phẩm / lô tại vị trí nguồn.`);
-        return;
+        lErr.balanceId = 'Vui lòng chọn sản phẩm / lô tại vị trí nguồn';
+        hasLineError = true;
       }
       if (line.quantityBoxes <= 0) {
-        message.error(`Dòng ${i + 1}: Số lượng chuyển phải lớn hơn 0.`);
-        return;
-      }
-      if (line.quantityBoxes > line.availableBoxes) {
-        message.error(
-          `Dòng ${i + 1}: Số lượng chuyển (${line.quantityBoxes} hộp) vượt quá tồn khả dụng tại nguồn (${line.availableBoxes} hộp).`,
-        );
-        return;
+        lErr.quantityBoxes = 'Số lượng chuyển phải lớn hơn 0';
+        hasLineError = true;
+      } else if (line.quantityBoxes > line.availableBoxes) {
+        lErr.quantityBoxes = `Vượt quá tồn khả dụng (${line.availableBoxes} hộp)`;
+        hasLineError = true;
       }
       if (!line.toLocationId) {
-        message.error(`Dòng ${i + 1}: Vui lòng chọn vị trí đích.`);
-        return;
-      }
-
-      const targetLoc = allLocations.find((l) => l.id === line.toLocationId);
-      if (targetLoc) {
-        const valRes = validateTargetLocation(line, targetLoc);
-        if (!valRes.valid) {
-          message.error(`Dòng ${i + 1}: Vị trí đích không hợp lệ (${valRes.reason}).`);
-          return;
+        lErr.toLocationId = 'Vui lòng chọn vị trí đích';
+        hasLineError = true;
+      } else {
+        const targetLoc = allLocations.find((l) => l.id === line.toLocationId);
+        if (targetLoc) {
+          const valRes = validateTargetLocation(line, targetLoc);
+          if (!valRes.valid) {
+            lErr.toLocationId = valRes.reason || 'Vị trí đích không hợp lệ';
+            hasLineError = true;
+          }
         }
       }
+
+      if (Object.keys(lErr).length > 0) {
+        errors.lineErrors[line.id] = lErr;
+      }
     }
+
+    if (errors.warehouseId || errors.reason || hasLineError) {
+      setFormErrors(errors);
+      message.error('Vui lòng kiểm tra và hoàn thiện các trường thông tin bị lỗi bên dưới.');
+      return;
+    }
+
+    setFormErrors({});
 
     try {
       setSubmitting(true);
@@ -476,13 +497,13 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
         type='info'
         showIcon
         icon={<InfoCircleOutlined />}
-        className='border-indigo-100 bg-indigo-50/60'
+        className='border-slate-200 bg-slate-50'
       />
 
       {/* 1. Header Information */}
       <Card
         title={<span className='text-sm font-bold text-gray-800'>1. Thông Tin Phiếu Chuyển</span>}
-        className='border-gray-100 shadow-2xs'
+        className='border-gray-200 shadow-2xs'
       >
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
           {/* Kho */}
@@ -492,7 +513,11 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           >
             <Select
               value={warehouseId}
-              onChange={handleWarehouseChange}
+              onChange={(val) => {
+                handleWarehouseChange(val);
+                if (formErrors.warehouseId) setFormErrors((prev) => ({ ...prev, warehouseId: undefined }));
+              }}
+              status={formErrors.warehouseId ? 'error' : undefined}
               disabled={
                 currentRole === 'warehouse' && Boolean(currentUser?.warehouseId)
               }
@@ -503,6 +528,9 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
               ]}
               className='w-full'
             />
+            {formErrors.warehouseId && (
+              <span className='text-xs text-red-500 mt-1 block'>{formErrors.warehouseId}</span>
+            )}
           </Form.Item>
 
           {/* Lý do chuyển */}
@@ -512,10 +540,17 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           >
             <Select
               value={reason}
-              onChange={(val) => setReason(val as LocationMoveReason)}
+              onChange={(val) => {
+                setReason(val as LocationMoveReason);
+                if (formErrors.reason) setFormErrors((prev) => ({ ...prev, reason: undefined }));
+              }}
+              status={formErrors.reason ? 'error' : undefined}
               options={REASONS.map((r) => ({ value: r, label: r }))}
               className='w-full'
             />
+            {formErrors.reason && (
+              <span className='text-xs text-red-500 mt-1 block'>{formErrors.reason}</span>
+            )}
           </Form.Item>
 
           {/* Người nhận việc */}
@@ -554,7 +589,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
             type='dashed'
             icon={<PlusOutlined />}
             onClick={handleAddLine}
-            className='border-indigo-300! text-indigo-700! hover:border-indigo-600!'
+            className='border-slate-300! text-slate-700! hover:border-slate-500!'
           >
             Thêm dòng hàng
           </Button>
@@ -567,14 +602,15 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
             const targetValidation = targetLocation
               ? validateTargetLocation(line, targetLocation)
               : null;
+            const lineErr = formErrors.lineErrors?.[line.id];
 
             return (
               <Card
                 key={line.id}
-                className='relative border border-indigo-100 bg-white shadow-2xs'
+                className='relative border border-slate-200 bg-white shadow-2xs'
                 title={
                   <div className='flex items-center justify-between text-xs'>
-                    <span className='font-bold text-indigo-900'>Dòng {idx + 1}</span>
+                    <span className='font-bold text-slate-900'>Dòng {idx + 1}</span>
                     {lines.length > 1 && (
                       <Button
                         type='text'
@@ -604,7 +640,19 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                         showSearch
                         placeholder='Chọn sản phẩm & vị trí nguồn đang có tồn...'
                         value={line.balanceId || undefined}
-                        onChange={(val) => handleSelectBalance(line.id, val)}
+                        status={lineErr?.balanceId ? 'error' : undefined}
+                        onChange={(val) => {
+                          handleSelectBalance(line.id, val);
+                          if (lineErr?.balanceId) {
+                            setFormErrors((prev) => {
+                              const nextLines = { ...(prev.lineErrors || {}) };
+                              if (nextLines[line.id]) {
+                                delete nextLines[line.id].balanceId;
+                              }
+                              return { ...prev, lineErrors: nextLines };
+                            });
+                          }
+                        }}
                         filterOption={(input, option) =>
                           String(option?.label || '')
                             .toLowerCase()
@@ -616,6 +664,9 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                         }))}
                         className='w-full'
                       />
+                      {lineErr?.balanceId && (
+                        <span className='text-xs text-red-500 mt-1 block'>{lineErr.balanceId}</span>
+                      )}
                     </Form.Item>
 
                     {selectedBal && (
@@ -626,7 +677,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                         <Tag color='purple'>Lô: {selectedBal.lotNumber}</Tag>
                         <Tag color='cyan'>Tone: {selectedBal.colorTone}</Tag>
                         <Tag color='blue'>Calibre: {selectedBal.calibre}</Tag>
-                        <span className='font-medium text-indigo-900'>
+                        <span className='font-medium text-slate-800'>
                           Tồn khả dụng: <span className='font-bold'>{selectedBal.boxes}</span>{' '}
                           hộp (~{selectedBal.sqm} m²)
                         </span>
@@ -651,21 +702,29 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                           min={1}
                           max={line.availableBoxes || 99999}
                           value={line.quantityBoxes || ''}
-                          onChange={(e) =>
-                            handleQuantityChange(line.id, Number(e.target.value))
-                          }
+                          status={lineErr?.quantityBoxes ? 'error' : undefined}
+                          onChange={(e) => {
+                            handleQuantityChange(line.id, Number(e.target.value));
+                            if (lineErr?.quantityBoxes) {
+                              setFormErrors((prev) => {
+                                const nextLines = { ...(prev.lineErrors || {}) };
+                                if (nextLines[line.id]) {
+                                  delete nextLines[line.id].quantityBoxes;
+                                }
+                                return { ...prev, lineErrors: nextLines };
+                              });
+                            }
+                          }}
                           placeholder='Nhập số hộp...'
                           className='w-full'
                         />
+                        {lineErr?.quantityBoxes && (
+                          <span className='text-xs text-red-500 mt-1 block'>{lineErr.quantityBoxes}</span>
+                        )}
                       </Form.Item>
-                      {line.quantityBoxes > 0 && (
-                        <div className='pt-1 text-xs font-medium text-indigo-700'>
+                      {line.quantityBoxes > 0 && !lineErr?.quantityBoxes && (
+                        <div className='pt-1 text-xs font-medium text-slate-600'>
                           Quy đổi: ~{line.quantitySqm} m² ({line.sqmPerBox} m²/hộp)
-                        </div>
-                      )}
-                      {line.quantityBoxes > line.availableBoxes && (
-                        <div className='pt-1 text-xs font-semibold text-red-500'>
-                          Vượt quá số lượng tồn khả dụng ({line.availableBoxes} hộp)!
                         </div>
                       )}
                     </div>
@@ -684,7 +743,19 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                           showSearch
                           placeholder='Chọn vị trí kệ đích...'
                           value={line.toLocationId || undefined}
-                          onChange={(val) => handleSelectToLocation(line.id, val)}
+                          status={lineErr?.toLocationId ? 'error' : undefined}
+                          onChange={(val) => {
+                            handleSelectToLocation(line.id, val);
+                            if (lineErr?.toLocationId) {
+                              setFormErrors((prev) => {
+                                const nextLines = { ...(prev.lineErrors || {}) };
+                                if (nextLines[line.id]) {
+                                  delete nextLines[line.id].toLocationId;
+                                }
+                                return { ...prev, lineErrors: nextLines };
+                              });
+                            }
+                          }}
                           filterOption={(input, option) =>
                             String(option?.label || '')
                               .toLowerCase()
@@ -702,9 +773,12 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
                             }))}
                           className='w-full'
                         />
+                        {lineErr?.toLocationId && (
+                          <span className='text-xs text-red-500 mt-1 block'>{lineErr.toLocationId}</span>
+                        )}
                       </Form.Item>
 
-                      {targetLocation && (
+                      {targetLocation && !lineErr?.toLocationId && (
                         <div className='pt-1'>
                           {targetValidation && !targetValidation.valid ? (
                             <div className='flex items-center gap-1 text-xs font-medium text-red-600'>
@@ -751,7 +825,7 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
       </div>
 
       {/* 3. Summary Card */}
-      <Card className='border-indigo-200 bg-indigo-50/50 shadow-2xs'>
+      <Card className='border-slate-200 bg-slate-50 shadow-2xs'>
         <div className='flex items-center justify-between'>
           <div className='space-y-0.5'>
             <Text strong className='text-gray-900'>
@@ -768,10 +842,10 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
           </div>
 
           <div className='text-right'>
-            <div className='text-lg font-bold text-indigo-950'>
+            <div className='text-lg font-bold text-slate-900'>
               {totalBoxes.toLocaleString('vi-VN')} hộp
             </div>
-            <div className='text-xs font-semibold text-indigo-700'>
+            <div className='text-xs font-semibold text-slate-600'>
               ~{totalSqm.toLocaleString('vi-VN')} m²
             </div>
           </div>
@@ -781,8 +855,8 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
       {/* Drawer Action Buttons Footer */}
       <div className='flex items-center justify-between border-t border-gray-100 pt-4'>
         <div className='text-xs text-gray-500'>
-          Tổng cộng: <span className='font-bold text-indigo-900'>{totalBoxes} hộp</span> (~
-          <span className='font-semibold text-indigo-700'>{totalSqm} m²</span>)
+          Tổng cộng: <span className='font-bold text-slate-900'>{totalBoxes} hộp</span> (~
+          <span className='font-semibold text-slate-700'>{totalSqm} m²</span>)
         </div>
         <Space>
           <Button onClick={onClose} disabled={submitting}>
@@ -792,7 +866,6 @@ const CreateLocationMoveForm: React.FC<CreateLocationMoveFormProps> = ({
             type='primary'
             loading={submitting}
             onClick={handleSubmit}
-            className='border-[#11025e]! bg-[#11025e]! text-white hover:bg-[#1c0880]!'
           >
             Tạo phiếu chuyển vị trí
           </Button>
@@ -815,7 +888,7 @@ export const CreateLocationMoveDrawer: React.FC<CreateLocationMoveDrawerProps> =
       width={760}
       title={
         <div className='flex items-center gap-2'>
-          <PlusOutlined className='text-indigo-700' />
+          <PlusOutlined className='text-slate-700' />
           <span className='font-bold text-gray-900'>
             Tạo Phiếu Chuyển Vị Trí Trong Kho (UC-57)
           </span>

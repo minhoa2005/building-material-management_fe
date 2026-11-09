@@ -42,6 +42,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
 export function getFirstSidebarRouteForRole(
   role?: string,
   roles?: string[],
+  permissions?: readonly string[],
 ): string {
   const normalizedRole = (role || '').toLowerCase().trim();
   const userRoles = (roles && roles.length > 0 ? roles : [normalizedRole])
@@ -50,10 +51,15 @@ export function getFirstSidebarRouteForRole(
 
   const primaryRole = userRoles[0] || normalizedRole || 'admin';
   const landingPath = roleLandingFirstOrder[primaryRole];
+  const hasRoutePermission = (route: AppRouteItem) => {
+    if (!route.meta?.requiredPermission) return true;
+    if (permissions) return permissions.includes(route.meta.requiredPermission);
+    return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
+  };
 
   const allowedSidebarRoutes = routesConfig.filter((route) => {
     if (!route.meta?.sidebar) return false;
-    if (route.meta?.requiredPermission) return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
+    if (!hasRoutePermission(route)) return false;
     if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
     return route.meta.allowedRoles.some((ar) =>
       userRoles.includes(ar.toLowerCase().trim()),
@@ -71,8 +77,8 @@ export function getFirstSidebarRouteForRole(
       ) {
         return false;
       }
-      if (route.meta?.requiredPermission) return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
-    if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
+      if (!hasRoutePermission(route)) return false;
+      if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
       return route.meta.allowedRoles.some((ar) =>
         userRoles.includes(ar.toLowerCase().trim()),
       );
@@ -174,6 +180,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Lô Hàng',
       requiresAuth: true,
+      requiredPermission: 'product_lot:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Lô Hàng Tone/Cỡ',
@@ -190,6 +197,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
+      requiredPermission: 'replenishment_request:read',
       allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
       sidebar: {
         label: 'Duyệt Bổ Sung',
@@ -207,6 +215,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Bổ Sung Hàng',
       requiresAuth: true,
+      requiredPermission: 'replenishment_request:read',
       allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
     },
   },
@@ -309,6 +318,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Danh Sách Nhà Cung Cấp',
       requiresAuth: true,
+      requiredPermission: 'supplier:read',
       allowedRoles: ['owner', 'accountant'],
       sidebar: {
         label: 'Nhà Cung Cấp',
@@ -357,6 +367,24 @@ export const routesConfig: AppRouteItem[] = [
         label: 'Chính Sách Bán Hàng',
         key: '/settings/sales-policy',
         order: 12,
+      },
+    },
+  },
+  {
+    path: '/settings/uoms',
+    lazyComponent: lazy(() =>
+      import('@features/uoms/list/UomsListPage').then((m) => ({ default: m.UomsListPage })),
+    ),
+    meta: {
+      title: 'Đơn Vị Tính (UOM)',
+      requiresAuth: true,
+      requiredPermission: 'uom:read',
+      allowedRoles: ['owner', 'accountant', 'warehouse', 'sales'],
+      sidebar: {
+        label: 'Đơn Vị Tính',
+        sectionTitle: 'CÀI ĐẶT & DANH MỤC',
+        key: '/settings/uoms',
+        order: 13,
       },
     },
   },
@@ -415,6 +443,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Phiếu Nhập Kho',
       requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
         label: 'Phiếu Nhập',
@@ -431,6 +460,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Phiếu Nhập',
       requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
@@ -442,6 +472,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Phiếu Nhập',
       requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
@@ -453,6 +484,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Lô Hàng',
       requiresAuth: true,
+      requiredPermission: 'product_lot:create',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -464,6 +496,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Lô Hàng',
       requiresAuth: true,
+      requiredPermission: 'product_lot:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -616,6 +649,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Đơn Mua Hàng',
       requiresAuth: true,
+      requiredPermission: 'purchase_order:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
         label: 'Đơn Mua Hàng',
@@ -632,6 +666,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Đơn Mua Hàng',
       requiresAuth: true,
+      requiredPermission: 'purchase_order:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
@@ -643,6 +678,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Nhà Cung Cấp',
       requiresAuth: true,
+      requiredPermission: 'supplier:create',
       allowedRoles: ['accountant'],
     },
   },
@@ -654,6 +690,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Nhà Cung Cấp',
       requiresAuth: true,
+      requiredPermission: 'supplier:read',
       allowedRoles: ['owner', 'accountant'],
     },
   },
@@ -665,6 +702,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo Yêu Cầu Bổ Sung Hàng',
       requiresAuth: true,
+      requiredPermission: 'replenishment_request:create',
       allowedRoles: ['warehouse', 'sales'],
     },
   },

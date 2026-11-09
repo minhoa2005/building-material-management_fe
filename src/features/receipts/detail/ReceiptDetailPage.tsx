@@ -1,13 +1,16 @@
 import { useParams } from 'react-router-dom';
 import { Alert, Button, PageHeader } from '@shared/ui';
+import { useHasPermission } from '@shared/hooks';
 import { useReceivingDocumentQuery } from '@features/purchase-orders/api/receivingApi';
 import { PurchaseReceiptReview } from './PurchaseReceiptReview';
 
 export function ReceiptDetailPage() {
   const { id } = useParams();
+  const canRead = useHasPermission('goods_receipt_inspection:read');
+  const canReadPO = useHasPermission('purchase_order:read');
   const query = useReceivingDocumentQuery(
     { id: id ?? '', kind: 'receipt' },
-    { skip: !id }
+    { skip: !id || !canRead }
   );
   const receipt = query.data?.data;
 
@@ -18,7 +21,7 @@ export function ReceiptDetailPage() {
         extra={
           <div className="flex items-center gap-2">
             <Button to="/receipts">Về danh sách phiếu nhập</Button>
-            {receipt?.header?.purchaseOrderId && (
+            {canReadPO && receipt?.header?.purchaseOrderId && (
               <Button type="primary" to={`/purchase-orders/${receipt.header.purchaseOrderId}`}>
                 Mở đơn mua hàng
               </Button>
@@ -27,7 +30,7 @@ export function ReceiptDetailPage() {
         }
       />
 
-      {query.error ? (
+      {!canRead ? <Alert type="warning" showIcon message="Bạn không có quyền xem phiếu nhập." /> : query.error ? (
         <Alert
           type="error"
           message="Không tìm thấy hoặc không có quyền xem phiếu nhập"

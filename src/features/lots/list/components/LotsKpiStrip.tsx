@@ -41,18 +41,18 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
         {/* Card 1: Tổng số Lô */}
         <div
           onClick={() => onSelectFilter('all')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-2xs transition-all ${
             quickFilter === 'all'
-              ? 'border-brand bg-white ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
+              ? 'border-brand bg-card-bg'
+              : 'border-border-divider bg-card-bg hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-text-muted uppercase">Tổng số Lô lưu kho</span>
-            <InboxOutlined className="text-brand text-sm" />
+            <InboxOutlined className="text-text-muted text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.totalLots}</span>
+            <span className="text-2xl font-black text-text-main">{stats.totalLots}</span>
             <span className="text-xs text-text-muted">lô</span>
           </div>
           <div className="mt-1 text-[11px] text-text-secondary">
@@ -63,89 +63,80 @@ export const LotsKpiStrip: React.FC<LotsKpiStripProps> = React.memo(({
         {/* Card 2: Lô khả dụng */}
         <div
           onClick={() => onSelectFilter('available')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-2xs transition-all ${
             quickFilter === 'available'
-              ? 'border-status-success bg-status-success/5 ring-2 ring-status-success/20'
-              : 'border-border-divider bg-white hover:border-status-success/40'
+              ? 'border-brand bg-card-bg'
+              : 'border-border-divider bg-card-bg hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-success uppercase">Khả dụng xuất bán</span>
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Khả dụng xuất bán</span>
             <CheckCircleOutlined className="text-status-success text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-status-success">{stats.availableLots}</span>
+            <span className="text-2xl font-black text-text-main">{stats.availableLots}</span>
             <span className="text-xs text-text-muted">lô</span>
           </div>
           <div className="mt-1 text-[11px] text-text-secondary">
-            Sẵn sàng: <strong className="text-status-success font-mono">{stats.availableSqm} m²</strong>
+            Sẵn sàng: <strong className="text-text-main font-mono">{stats.availableSqm} m²</strong>
           </div>
         </div>
 
         {/* Card 3: Lô lẻ cần xả */}
         <div
           onClick={() => onSelectFilter('odd')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-2xs transition-all ${
             quickFilter === 'odd'
-              ? 'border-brand bg-brand-light/30 ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
+              ? 'border-brand bg-card-bg'
+              : 'border-border-divider bg-card-bg hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-main uppercase">Lô lẻ cần xả</span>
-            <PercentageOutlined className="text-brand text-sm" />
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Lô lẻ cần xả</span>
+            <PercentageOutlined className="text-text-muted text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-brand">{stats.oddLotsCount}</span>
+            <span className="text-2xl font-black text-text-main">{stats.oddLotsCount}</span>
             <span className="text-xs text-text-muted">lô lẻ (&lt;{oddLotThreshold}m²)</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary font-medium">
-            Gợi ý giảm giá -15% đến -25%
           </div>
         </div>
 
         {/* Card 4: Lô lưu kho lâu > 90 ngày */}
         <div
           onClick={() => onSelectFilter('aging')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-2xs transition-all ${
             quickFilter === 'aging'
-              ? 'border-brand bg-brand-light/30 ring-2 ring-brand/20'
-              : 'border-border-divider bg-white hover:border-brand/40'
+              ? 'border-brand bg-card-bg'
+              : 'border-border-divider bg-card-bg hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-main uppercase">Tồn lâu &gt; 90 ngày</span>
-            <FieldTimeOutlined className="text-brand text-sm" />
+            <span className="text-[11px] font-semibold text-text-muted uppercase">Tồn lâu &gt; 90 ngày</span>
+            <FieldTimeOutlined className="text-text-muted text-sm" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-text-main">{stats.agingCount}</span>
             <span className="text-xs text-text-muted">lô</span>
-          </div>
-          <div className="mt-1 text-[11px] text-text-secondary">
-            Cần xả FIFO tránh lệch tone
           </div>
         </div>
 
         {/* Card 5: Lô phong toả KCS */}
         <div
           onClick={() => onSelectFilter('quarantine')}
-          className={`cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all ${
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-2xs transition-all ${
             quickFilter === 'quarantine'
-              ? 'border-status-error bg-status-error/5 ring-2 ring-status-error/20'
-              : 'border-border-divider bg-white hover:border-status-error/40'
+              ? 'border-brand bg-card-bg'
+              : 'border-border-divider bg-card-bg hover:border-brand/40'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-status-error uppercase flex items-center gap-1">
-              <ExclamationCircleOutlined /> Phong toả (KCS)
+            <span className="text-[11px] font-semibold text-text-muted uppercase flex items-center gap-1">
+              <ExclamationCircleOutlined className="text-status-error" /> Phong toả (KCS)
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-black text-status-error">{stats.quarantineCount}</span>
-            <span className="text-xs text-text-muted">lô chặn xuất</span>
-          </div>
-          <div className="mt-1 text-[11px] text-status-error font-medium">
-            Chờ xử lý nghiệm thu lại
+            <span className="text-xs text-text-muted">lô</span>
           </div>
         </div>
       </div>

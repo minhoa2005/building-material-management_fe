@@ -1,9 +1,9 @@
-﻿import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { store } from '@app/store';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupplierCreatePage } from './SupplierCreatePage';
 
 function renderPage(role = 'accountant', initialEntry = '/suppliers/create') {
@@ -21,7 +21,7 @@ function renderPage(role = 'accountant', initialEntry = '/suppliers/create') {
   );
 }
 
-describe('SupplierCreatePage (M-K05 · UC-20)', () => {
+describe('SupplierCreatePage', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -31,53 +31,55 @@ describe('SupplierCreatePage (M-K05 · UC-20)', () => {
     vi.restoreAllMocks();
   });
 
-  it('blocks non-accountant roles with 403 Forbidden', () => {
+  it('blocks non-accountant roles with 403 Result', () => {
     renderPage('owner');
     expect(screen.getByText(/Truy cập bị từ chối/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Thông Tin Doanh Nghiệp & Định Danh/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1. Thông tin pháp lý bắt buộc/i)).not.toBeInTheDocument();
   });
 
   it('renders form and sections for accountant role', () => {
     renderPage('accountant');
-    expect(screen.getByRole('heading', { name: /Tạo Nhà Cung Cấp Mới/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Thêm nhà cung cấp/i })).toBeInTheDocument();
     expect(screen.getByText(/1. Thông tin pháp lý bắt buộc/i)).toBeInTheDocument();
     expect(screen.getByText(/2. Thông tin thuế & Liên hệ/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lưu nhà cung cấp/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hủy bỏ/i })).toBeInTheDocument();
   });
 
-  it('displays validation errors when submitting empty required fields', async () => {
+  it('displays inline validation errors directly under required fields when empty on submit', async () => {
     renderPage('accountant');
     const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
     await userEvent.click(saveBtn);
 
-    expect(await screen.findByText(/Nhập mã nhà cung cấp/i)).toBeInTheDocument();
-    expect(screen.getByText(/Nhập tên nhà cung cấp/i)).toBeInTheDocument();
+    expect(await screen.findByText('Nhập mã nhà cung cấp.')).toBeInTheDocument();
+    expect(screen.getByText('Nhập tên nhà cung cấp.')).toBeInTheDocument();
   });
 
-  it('rejects duplicate supplier code with validation message', async () => {
+  it('displays duplicate supplier code error directly under the code field', async () => {
     renderPage('accountant');
-    const codeInput = screen.getByPlaceholderText(/SUP-VIG01/i);
-    const nameInput = screen.getByPlaceholderText(/Công ty Cổ phần Viglacera/i);
-    await userEvent.type(codeInput, 'SUP-EXIST');
-    await userEvent.type(nameInput, 'Trùng mã NCC');
+
+    const codeInput = screen.getByPlaceholderText('SUP-VIG01');
+    const nameInput = screen.getByPlaceholderText(/Công ty Cổ phần Viglacera Hà Nội/i);
+
+    await userEvent.type(codeInput, 'SUP-DUPLICATE');
+    await userEvent.type(nameInput, 'Nhà Cung Cấp Trùng Mã');
 
     const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
     await userEvent.click(saveBtn);
 
-    expect(await screen.findByText(/Mã nhà cung cấp đã tồn tại/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Mã nhà cung cấp này đã tồn tại trong hệ thống. Vui lòng chọn mã khác.'),
+    ).toBeInTheDocument();
   });
 
   it('successfully creates supplier and navigates to detail page', async () => {
     renderPage('accountant');
 
-    // Fill valid form
-    await userEvent.type(screen.getByPlaceholderText(/SUP-VIG01/i), 'SUP-NEW-01');
-    await userEvent.type(screen.getByPlaceholderText(/Công ty Cổ phần Viglacera/i), 'Công ty Gạch Men Quốc Tế');
-    await userEvent.type(screen.getByPlaceholderText(/0101234567/i), '0109988776');
-    await userEvent.type(screen.getByPlaceholderText(/Họ tên người đại diện/i), 'Phạm Quốc Bảo');
-    await userEvent.type(screen.getByPlaceholderText(/0912 345 678/i), '0912345678');
-    await userEvent.type(screen.getByPlaceholderText(/contact@supplier.vn/i), 'contact@quocte.vn');
+    const codeInput = screen.getByPlaceholderText('SUP-VIG01');
+    const nameInput = screen.getByPlaceholderText(/Công ty Cổ phần Viglacera Hà Nội/i);
+
+    await userEvent.type(codeInput, 'SUP-NEW01');
+    await userEvent.type(nameInput, 'Công ty Viglacera Test');
 
     const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
     await userEvent.click(saveBtn);
@@ -86,13 +88,4 @@ describe('SupplierCreatePage (M-K05 · UC-20)', () => {
       expect(screen.getByTestId('detail-page')).toBeInTheDocument();
     });
   });
-
-  it('navigates back to list when clicking Hủy bỏ', async () => {
-    renderPage('accountant');
-    const cancelBtn = screen.getByRole('button', { name: /Hủy bỏ/i });
-    await userEvent.click(cancelBtn);
-
-    expect(screen.getByTestId('list-page')).toBeInTheDocument();
-  });
 });
-

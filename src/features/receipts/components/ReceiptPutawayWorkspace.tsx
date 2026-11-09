@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import clsx from 'clsx';
 import {
   CheckCircleOutlined,
@@ -11,7 +10,7 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Input, Select, Table, Tag } from '@shared/ui';
-import { getCurrentUser, type CurrentUser } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import {
   usePutawayContextQuery,
   usePutawayTaskQuery,
@@ -23,7 +22,6 @@ import {
 export interface ReceiptPutawayWorkspaceProps {
   receiptId: string;
   receiptNo?: string;
-  canManage?: boolean;
   onChanged?: () => void;
 }
 
@@ -34,11 +32,6 @@ interface DraftAllocationRow {
   qtyBase: string;
 }
 
-interface RootStateWithOptionalAuth {
-  auth?: {
-    user?: CurrentUser | null;
-  };
-}
 
 function getLinePutawayStatus(line: PutawayContextLine): {
   label: string;
@@ -87,19 +80,12 @@ function getTaskStatusTag(status: string): {
 export function ReceiptPutawayWorkspace({
   receiptId,
   receiptNo,
-  canManage,
   onChanged,
 }: ReceiptPutawayWorkspaceProps) {
-  const reduxUser = useSelector((state: RootStateWithOptionalAuth) => state.auth?.user);
-  const currentUser = reduxUser ?? getCurrentUser();
-
-  const canViewPutaway =
-    canManage !== undefined
-      ? true
-      : !currentUser || ['warehouse', 'owner', 'accountant'].includes(currentUser.role);
-
-  const effectiveCanManage =
-    canManage !== undefined ? canManage : currentUser?.role === 'warehouse';
+  const canViewPutaway = useHasPermission('putaway_task:read');
+  const canCreate = useHasPermission('putaway_task:create');
+  const canConfirm = useHasPermission('putaway_task:confirm');
+  const canCancel = useHasPermission('putaway_task:cancel');
 
   const {
     data: contextRes,
@@ -343,6 +329,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleCreatePutawayTask = async () => {
+    if (!canCreate) return;
     setFormError(null);
     if (draftRows.length === 0) {
       setFormError('Vui lòng chọn ít nhất một dòng hàng cần xếp kệ.');
@@ -443,7 +430,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleConfirmPutawayTask = async () => {
-    if (!selectedTask) return;
+    if (!canConfirm || !selectedTask) return;
     setTaskActionError(null);
 
     const linesToConfirm: Array<{ taskLineId: string; actualQtyBase: string }> = [];
@@ -512,7 +499,7 @@ export function ReceiptPutawayWorkspace({
   };
 
   const handleCancelRemainder = async () => {
-    if (!selectedTask) return;
+    if (!canCancel || !selectedTask) return;
     if (!cancelReason.trim()) {
       setTaskActionError('Vui lòng nhập lý do hủy phần chưa xếp.');
       return;
@@ -655,9 +642,9 @@ export function ReceiptPutawayWorkspace({
     },
   ];
 
-  const isSelectedTaskEditable =
-    effectiveCanManage &&
-    (selectedTask?.workflowStatus === 'OPEN' || selectedTask?.workflowStatus === 'PARTIAL');
+  const isTaskOpen = selectedTask?.workflowStatus === 'OPEN' || selectedTask?.workflowStatus === 'PARTIAL';
+  const canConfirmSelectedTask = canConfirm && isTaskOpen;
+  const canCancelSelectedTask = canCancel && isTaskOpen;
 
   const taskDetailColumns = [
     {
@@ -730,7 +717,7 @@ export function ReceiptPutawayWorkspace({
         );
       },
     },
-    ...(isSelectedTaskEditable
+    ...(canConfirmSelectedTask
       ? [
           {
             title: 'Số lượng thực cất',
@@ -813,7 +800,7 @@ export function ReceiptPutawayWorkspace({
       </div>
 
       {/* Section 2: Lập phiếu xếp kệ cho lượng hàng chưa phân bổ */}
-      {effectiveCanManage && plannableLines.length > 0 && (
+      {canCreate && plannableLines.length > 0 && (
         <div className="border border-border-divider bg-bg-card shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider px-5 py-3.5 bg-slate-50/50">
             <div>
@@ -1096,7 +1083,7 @@ export function ReceiptPutawayWorkspace({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {isSelectedTaskEditable && (
+                      {canConfirmSelectedTask && (
                         <>
                           {selectedTaskSummary.remainingQty > 0 && (
                             <Button
@@ -1208,7 +1195,7 @@ export function ReceiptPutawayWorkspace({
                   </div>
 
                   {/* Cancel Remainder Section */}
-                  {isSelectedTaskEditable && selectedTaskSummary.remainingQty > 0 && (
+                  {canCancelSelectedTask && selectedTaskSummary.remainingQty > 0 && (
                     <div className="rounded-md border border-rose-100 bg-rose-50/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <span className="text-xs font-semibold text-rose-900 block">

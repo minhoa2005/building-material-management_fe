@@ -1,20 +1,14 @@
 import { useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { Alert, Button, Input, Table, Tag } from '@shared/ui';
-import { getCurrentUser, type CurrentUser } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
 import {
   useReceivingCommandMutation,
   type ReceivingDocument,
   type ReceivingDocumentLine,
 } from '@features/purchase-orders/api/receivingApi';
+import { PurchaseReceiptReverseModal } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal';
 import { ReceiptPutawayWorkspace } from '../components/ReceiptPutawayWorkspace';
-
-interface RootStateWithOptionalAuth {
-  auth?: {
-    user?: CurrentUser | null;
-  };
-}
 
 function getReceiptStatusTag(status: string): {
   label: string;
@@ -25,6 +19,8 @@ function getReceiptStatusTag(status: string): {
       return { label: 'Bản nháp', color: 'warning' };
     case 'POSTED':
       return { label: 'Đã nhập kho', color: 'success' };
+    case 'REVERSED':
+      return { label: 'Đã đảo nhập', color: 'error' };
     case 'CANCELLED':
       return { label: 'Đã hủy', color: 'error' };
     default:
@@ -57,18 +53,16 @@ export function PurchaseReceiptReview({
   receipt: ReceivingDocument;
   onReload: () => void;
 }) {
-  const reduxUser = useSelector((state: RootStateWithOptionalAuth) => state.auth?.user);
-  const user = reduxUser ?? getCurrentUser();
-
-  const canPost =
-    user?.role === 'warehouse' &&
-    Boolean(user.permissions?.includes('goods_receipt_inspection:post'));
-  const canCancel =
-    user?.role === 'warehouse' &&
-    Boolean(user.permissions?.includes('goods_receipt_inspection:update'));
+  const hasPost = useHasPermission('goods_receipt_inspection:post');
+  const hasUpdate = useHasPermission('goods_receipt_inspection:update');
+  const hasReverse = useHasPermission('goods_receipt_inspection:reverse');
+  const canReadPO = useHasPermission('purchase_order:read');
+  const canPost = hasPost && canReadPO && receipt.capabilities?.post !== false;
+  const canCancel = hasUpdate && canReadPO && receipt.capabilities?.cancel !== false;
+  const canReverse = hasPost && canReadPO && hasReverse && receipt.capabilities?.reversePreflight !== false;
 
   const source = useGetPurchaseOrderQuery(receipt.header.purchaseOrderId, {
-    skip: !canPost && !canCancel,
+    skip: receipt.workflowStatus === 'POSTED' ? !canReverse : !canPost && !canCancel,
   });
 
   const [command, state] = useReceivingCommandMutation();
@@ -76,10 +70,12 @@ export function PurchaseReceiptReview({
   const [reasonError, setReasonError] = useState('');
   const [review, setReview] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [reverseModalOpen, setReverseModalOpen] = useState(false);
 
   const pending = useRef<{ action: 'post' | 'cancel'; body: Record<string, unknown> } | null>(null);
 
   const run = async (action: 'post' | 'cancel') => {
+    if (action === 'post' ? !canPost : !canCancel) return;
     if (action === 'cancel' && !reason.trim()) {
       setReasonError('Vui lòng nhập lý do hủy phiếu nháp.');
       return;
@@ -178,7 +174,18 @@ export function PurchaseReceiptReview({
             <h2 className="font-mono text-base font-bold text-slate-900">{receipt.documentNo}</h2>
             <Tag color={statusTag.color}>{statusTag.label}</Tag>
           </div>
-          <span className="text-sm text-slate-600 tabular-nums">Phiên bản: {receipt.version}</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-slate-600 tabular-nums">Phiên bản: {receipt.version}</span>
+            {receipt.workflowStatus === 'POSTED' && canReverse && (
+              <Button
+                danger
+                size="small"
+                onClick={() => setReverseModalOpen(true)}
+              >
+                Đảo phiếu nhập kho
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4 border-b border-slate-200 bg-slate-50/50 px-5 py-3.5 text-sm md:grid-cols-4">
@@ -333,6 +340,20 @@ export function PurchaseReceiptReview({
           </div>
         )}
       </div>
+
+      {/* Reverse Modal */}
+      {canReverse && reverseModalOpen && (
+        <PurchaseReceiptReverseModal
+          open={reverseModalOpen}
+          receipt={receipt}
+          poVersion={source.data?.data?.version}
+          onClose={() => setReverseModalOpen(false)}
+          onReversed={() => {
+            setReverseModalOpen(false);
+            onReload();
+          }}
+        />
+      )}
 
       {/* Khu vực Xếp hàng lên kệ khi phiếu đã nhập kho */}
       {receipt.workflowStatus === 'POSTED' && (

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -60,10 +60,11 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
 
     // Document number
     expect(await screen.findByText('RR-20261027-0001')).toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /RR-20261027-0001/ });
     // Warehouse name
-    expect(screen.getAllByText('Kho Hà Nội (Kho Tổng)').length).toBeGreaterThanOrEqual(1);
+    expect(within(row).getByText('Kho Hà Nội (Kho Tổng)')).toBeInTheDocument();
     // Product in preview
-    expect(screen.getAllByText('Gạch Prime Khắc Kim 80x80').length).toBeGreaterThanOrEqual(1);
+    expect(within(row).getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
     // Status tag or tab
     expect(screen.getAllByText('Chờ duyệt').length).toBeGreaterThanOrEqual(1);
   });

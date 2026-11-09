@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Button } from '@shared/ui';
-import { getCurrentUser } from '@shared/hooks';
+import { useCurrentRole, useHasPermission } from '@shared/hooks';
 import { useReceivingDocumentQuery } from '../../../api/receivingApi';
 import { ReceivingTripList } from './ReceivingTripList';
 import { ReceivingTripDetail } from './ReceivingTripDetail';
@@ -12,22 +12,19 @@ interface ReceivingWorkspaceProps {
 
 export const ReceivingWorkspace: React.FC<ReceivingWorkspaceProps> = ({ poId, status }) => {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const role = useCurrentRole();
 
-  const user = getCurrentUser();
-  const canWrite =
-    user?.role === 'warehouse' &&
-    !!user.permissions?.includes('goods_receipt_inspection:update');
-  const canCreate =
-    user?.role === 'warehouse' &&
-    !!user.permissions?.includes('goods_receipt_inspection:create');
-  const canPost =
-    user?.role === 'warehouse' &&
-    !!user.permissions?.includes('goods_receipt_inspection:post');
+  const canRead = useHasPermission('goods_receipt_inspection:read');
+  const canWrite = useHasPermission('goods_receipt_inspection:update') && role !== 'admin';
+  const canCreate = useHasPermission('goods_receipt_inspection:create') && role !== 'admin';
+  const canPost = useHasPermission('goods_receipt_inspection:post') && role !== 'admin';
 
   const inspectionQuery = useReceivingDocumentQuery(
     { id: selectedTripId ?? '', kind: 'inspection' },
-    { skip: !selectedTripId || selectedTripId === 'new' }
+    { skip: !canRead || !selectedTripId || selectedTripId === 'new' }
   );
+
+  if (!canRead) return null;
 
   // If no trip selected, render trips list
   if (!selectedTripId) {

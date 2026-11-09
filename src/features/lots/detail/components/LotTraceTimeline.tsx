@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AuditOutlined,
@@ -224,7 +224,7 @@ export const LotTraceTimeline: React.FC<LotTraceTimelineProps> = ({
         id: `ms-defect-${d.id}`,
         category: 'status_change',
         categoryLabel: 'Lỗi & Đổi trạng thái',
-        title: `Phát hiện lỗi & Chuyển sang trạng thái ${d.status === 'resolved' ? 'Đã xử lý' : 'Hư hỏng'} (UC-49)`,
+        title: `Phát hiện lỗi & Chuyển sang trạng thái ${d.status === 'resolved' ? 'Đã xử lý' : 'Hư hỏng'}`,
         timestamp: d.detectedAt || '06/10/2026 10:15',
         docCode: d.code,
         docType: 'Biên bản hàng lỗi hỏng',
@@ -530,7 +530,7 @@ export const LotTraceTimeline: React.FC<LotTraceTimelineProps> = ({
           <div className='flex items-center gap-2'>
             <div className='h-4 w-1 rounded-full bg-[#11025e]' />
             <span className='text-base font-bold text-[#11025e]'>
-              Dòng Thời Gian Truy Xuất Chứng Từ Nguồn (UC-109)
+              Dòng Thời Gian Truy Xuất Chứng Từ Nguồn
             </span>
             <Tag color='blue' className='mr-0! font-mono'>
               {allMilestones.length} mốc chứng từ

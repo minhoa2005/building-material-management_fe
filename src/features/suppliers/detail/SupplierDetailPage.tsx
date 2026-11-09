@@ -22,7 +22,7 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useCurrentRole } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import {
   useGetSupplierByIdQuery,
   useGetSupplierDocumentsQuery,
@@ -37,13 +37,16 @@ import {
 export const SupplierDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const role = useCurrentRole();
-  const isOwner = role === 'owner';
-  const isAccountant = role === 'accountant';
-  const isAuthorized = isOwner || isAccountant;
+  const isAuthorized = useHasPermission('supplier:read');
+  const canUpdate = useHasPermission('supplier:update');
+  const canActivate = useHasPermission('supplier:activate');
+  const canReadPO = useHasPermission('purchase_order:read');
+  const canReadReceipts = useHasPermission('goods_receipt_inspection:read');
+  const canReadReturns = useHasPermission('supplier_return:read');
 
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'history'>('info');
   const [docKind, setDocKind] = useState<'PO' | 'GR_PURCHASE' | 'SUPPLIER_RETURN'>('PO');
+  const canReadDocuments = { PO: canReadPO, GR_PURCHASE: canReadReceipts, SUPPLIER_RETURN: canReadReturns }[docKind];
 
   // Modals state
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -71,7 +74,7 @@ export const SupplierDetailPage: React.FC = () => {
     refetch: refetchDocs,
   } = useGetSupplierDocumentsQuery(
     { supplierId: id || '', kind: docKind, limit: 50 },
-    { skip: !id || !isAuthorized }
+    { skip: !id || !isAuthorized || !canReadDocuments }
   );
 
   const {
@@ -274,14 +277,14 @@ export const SupplierDetailPage: React.FC = () => {
             icon={<ReloadOutlined />}
             onClick={() => {
               refetchSupplier();
-              refetchDocs();
+              if (canReadDocuments) refetchDocs();
               refetchHistory();
             }}
           >
             Làm mới
           </Button>
 
-          {isAccountant && (
+          {canUpdate && (
             <Button
               type="primary"
               icon={<EditOutlined />}
@@ -291,7 +294,7 @@ export const SupplierDetailPage: React.FC = () => {
             </Button>
           )}
 
-          {isOwner && (
+          {canActivate && (
             <Button
               variant="outline"
               icon={<SwapOutlined />}
@@ -413,20 +416,22 @@ export const SupplierDetailPage: React.FC = () => {
                 value={docKind}
                 onChange={setDocKind}
                 options={[
-                  { value: 'PO', label: 'Đơn mua hàng (PO)' },
-                  { value: 'GR_PURCHASE', label: 'Phiếu nhập kho mua hàng (GR)' },
-                  { value: 'SUPPLIER_RETURN', label: 'Phiếu trả hàng NCC' },
+                  { value: 'PO', label: 'Đơn mua hàng (PO)', disabled: !canReadPO },
+                  { value: 'GR_PURCHASE', label: 'Phiếu nhập kho mua hàng (GR)', disabled: !canReadReceipts },
+                  { value: 'SUPPLIER_RETURN', label: 'Phiếu trả hàng NCC', disabled: !canReadReturns },
                 ]}
               />
             </div>
 
             <Table
               columns={docColumns}
-              dataSource={documents}
+              dataSource={canReadDocuments ? documents : []}
               rowKey="id"
               loading={isLoadingDocs}
               pagination={{ pageSize: 10 }}
-              locale={{ emptyText: <EmptyState description="Không có chứng từ nào thuộc phạm vi kho được phân công" /> }}
+              locale={{ emptyText: <EmptyState description={canReadDocuments
+                ? 'Không có chứng từ nào thuộc phạm vi kho được phân công'
+                : 'Bạn không có quyền xem loại chứng từ này'} /> }}
             />
           </div>
         ) : (
@@ -443,7 +448,7 @@ export const SupplierDetailPage: React.FC = () => {
 
       {/* Edit Modal (Accountant only) */}
       <Dialog
-        open={editModalOpen}
+        open={editModalOpen && canUpdate}
         onClose={() => setEditModalOpen(false)}
         title={`Chỉnh sửa hồ sơ nhà cung cấp: ${supplier.name} (v${supplier.version})`}
         className="max-w-md"
@@ -498,7 +503,7 @@ export const SupplierDetailPage: React.FC = () => {
 
       {/* Status Modal (Owner only) */}
       <Dialog
-        open={statusModalOpen}
+        open={statusModalOpen && canActivate}
         onClose={() => setStatusModalOpen(false)}
         title={`Thay đổi trạng thái hợp tác: ${supplier.name} (v${supplier.version})`}
         className="max-w-md"

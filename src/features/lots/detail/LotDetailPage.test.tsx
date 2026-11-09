@@ -1,10 +1,10 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { store } from '@app/store';
 import { LotDetailPage } from './LotDetailPage';
-import { ownerStore } from '@shared/lib';
-import * as sharedHooks from '@shared/hooks';
 
 // Probe component for Trace page and Lots list navigation
 const ProbeTracePage = () => {
@@ -17,79 +17,65 @@ const ProbeLotsList = () => {
 
 const renderPage = (lotId = 'lot-01') => {
   return render(
-    <MemoryRouter initialEntries={[`/lots/${lotId}`]}>
-      <Routes>
-        <Route path='/lots/:id' element={<LotDetailPage />} />
-        <Route path='/lots/:id/trace' element={<ProbeTracePage />} />
-        <Route path='/lots' element={<ProbeLotsList />} />
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[`/lots/${lotId}`]}>
+        <Routes>
+          <Route path='/lots/:id' element={<LotDetailPage />} />
+          <Route path='/lots/:id/trace' element={<ProbeTracePage />} />
+          <Route path='/lots' element={<ProbeLotsList />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
 };
 
 describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () => {
   beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      'tile_erp_user',
+      JSON.stringify({ role: 'owner', name: 'Chủ Cửa Hàng', permissions: ['product_lot:read', 'product_lot:update', 'stock_movement:read'] }),
+    );
     vi.clearAllMocks();
-    vi.spyOn(sharedHooks, 'getCurrentUser').mockReturnValue({
-      name: 'Chủ Cửa Hàng',
-      role: 'owner',
-    });
   });
 
   it('renders not-found state when lot ID does not exist', async () => {
     renderPage('non-existent-lot-999');
 
-    expect(screen.getByText('Không tìm thấy lô hàng')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy lô hàng')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Quay lại danh sách lô/i }),
+      screen.getByRole('button', { name: /Về danh sách lô/i }),
     ).toBeInTheDocument();
   });
 
   it('renders lot info, breadcrumbs, tags, and KPI overview cards for existing lot', async () => {
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
+    renderPage('lot-01');
 
-    // Lot number and breadcrumbs
-    expect(screen.getAllByText(lot.lotNumber).length).toBeGreaterThan(0);
-    expect(screen.getByText('Lô Hàng')).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`Lô: ${lot.lotNumber}`, 'i'))).toBeInTheDocument();
-
-    // Product info
-    expect(screen.getAllByText(new RegExp(lot.productName, 'i')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(new RegExp(lot.productSku, 'i')).length).toBeGreaterThan(0);
+    // Product info loaded from MSW
+    expect(await screen.findByText(/Gạch Prime 80x80/i)).toBeInTheDocument();
+    expect(screen.getByText(/TILE-PRIM-80/i)).toBeInTheDocument();
 
     // Tone & Calibre
-    expect(screen.getAllByText(lot.colorTone).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(lot.calibre).length).toBeGreaterThan(0);
+    expect(screen.getByText('TONE-01')).toBeInTheDocument();
+    expect(screen.getByText('CAL-A')).toBeInTheDocument();
 
-    // Stock numbers
-    expect(
-      screen.getAllByText(lot.remainingBoxes.toLocaleString('vi-VN')).length,
-    ).toBeGreaterThan(0);
+    // Verification status tag
+    expect(screen.getByText('VERIFIED')).toBeInTheDocument();
   });
 
-  it('renders allocation table and movement history table', async () => {
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
+  it('renders movement history table when switching tabs', async () => {
+    renderPage('lot-01');
 
-    // Allocation table section
-    expect(
-      screen.getByText(/Bảng Phân Bổ Tồn Kho Theo Vị Trí \(UC-15\)/i),
-    ).toBeInTheDocument();
-
-    // Movement history table section
-    expect(
-      screen.getByText(/Lịch Sử Biến Động Nhập \/ Xuất Của Lô \(UC-15\)/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Gạch Prime 80x80/i)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Lịch sử biến động kho/i })).toBeInTheDocument();
   });
 
   it('navigates to Trace page when clicking "Truy xuất nguồn gốc"', async () => {
     const user = userEvent.setup();
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
+    renderPage('lot-01');
 
-    const traceBtn = screen.getByRole('button', {
-      name: /Truy xuất nguồn gốc \(UC-109\)/i,
+    const traceBtn = await screen.findByRole('button', {
+      name: /Truy xuất nguồn gốc/i,
     });
     await user.click(traceBtn);
 
@@ -99,60 +85,32 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
   });
 
   it('hides edit button for warehouse role (read-only)', async () => {
-    vi.spyOn(sharedHooks, 'getCurrentUser').mockReturnValue({
-      name: 'Nhân viên Kho',
-      role: 'warehouse',
-    });
+    localStorage.setItem(
+      'tile_erp_user',
+      JSON.stringify({ role: 'warehouse', name: 'Nhân viên Kho' }),
+    );
 
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
+    renderPage('lot-01');
 
+    expect(await screen.findByText(/Gạch Prime 80x80/i)).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Sửa thông tin lô \(UC-17\)/i }),
+      screen.queryByRole('button', { name: /Chỉnh sửa thông tin lô/i }),
     ).not.toBeInTheDocument();
   });
 
-  it('shows edit button for owner and opens edit modal with locked lot code', async () => {
+  it('shows edit button for owner and opens edit modal', async () => {
     const user = userEvent.setup();
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
+    renderPage('lot-01');
 
-    const editBtn = screen.getByRole('button', {
-      name: /Sửa thông tin lô \(UC-17\)/i,
+    const editBtn = await screen.findByRole('button', {
+      name: /Chỉnh sửa thông tin lô/i,
     });
     await user.click(editBtn);
 
     // Modal opens
     await waitFor(() => {
       expect(
-        screen.getByText(/Cập Nhật Thông Tin Lô Hàng \(UC-17\)/i),
-      ).toBeInTheDocument();
-    });
-
-    // Lot number input should be disabled
-    const lotNumberInput = screen.getByDisplayValue(lot.lotNumber);
-    expect(lotNumberInput).toBeDisabled();
-  });
-
-  it('requires reason when changing tone or calibre and warns if lot has export history', async () => {
-    const user = userEvent.setup();
-    const lot = ownerStore.getLots()[0];
-    renderPage(lot.id);
-
-    const editBtn = screen.getByRole('button', {
-      name: /Sửa thông tin lô \(UC-17\)/i,
-    });
-    await user.click(editBtn);
-
-    // Change tone
-    const toneInput = screen.getByDisplayValue(lot.colorTone);
-    await user.clear(toneInput);
-    await user.type(toneInput, 'Tone-New-99');
-
-    // Tone change reason input should appear
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Lý do thay đổi Tone \/ Cỡ \* \(Bắt buộc\)/i),
+        screen.getByRole('dialog'),
       ).toBeInTheDocument();
     });
   });

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -107,7 +107,7 @@ export const LotTraceHeader: React.FC<LotTraceHeaderProps> = ({
           </div>
 
           <p className='text-xs text-gray-500'>
-            Hồ sơ đối soát toàn trình từ Đơn mua hàng (PO) &rarr; Nhà cung cấp &rarr; Phiếu nhập & kiểm hàng &rarr; Vị trí lưu kho &rarr; Đổi trạng thái &rarr; Xuất giao khách hàng (UC-109)
+            Hồ sơ đối soát toàn trình từ Đơn mua hàng (PO) &rarr; Nhà cung cấp &rarr; Phiếu nhập & kiểm hàng &rarr; Vị trí lưu kho &rarr; Đổi trạng thái &rarr; Xuất giao khách hàng
           </p>
         </div>
 

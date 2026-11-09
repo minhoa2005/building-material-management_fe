@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingOutlined, ReloadOutlined, ClearOutlined, PlusOutlined } from '@ant-design/icons';
-import { useCurrentRole } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import {
   Alert,
   Button,
@@ -16,15 +16,17 @@ import {
 import type { ColumnsType } from '@shared/ui/Table';
 import {
   useGetPurchaseOrdersQuery,
+  useGetPurchaseOrderSupplierOptionsQuery,
   type PurchaseOrderListItem,
 } from '@features/purchase-orders/api/purchaseOrdersApi';
-import { useGetSupplierNamesQuery } from '@features/suppliers/api/suppliersApi';
 import { CreatePurchaseOrderModal } from '../components/CreatePurchaseOrderModal';
 
 export const PurchaseOrdersListPage: React.FC = () => {
   const navigate = useNavigate();
-  const role = useCurrentRole();
-  const isAccountant = role === 'accountant';
+  const canRead = useHasPermission('purchase_order:read');
+  const canCreate = useHasPermission('purchase_order:create');
+  const canReadSuppliers = useHasPermission('supplier:read');
+  const canReadRequests = useHasPermission('replenishment_request:read');
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -38,7 +40,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const [createdTo, setCreatedTo] = useState('');
 
   // Fetch Suppliers for filter
-  const { data: suppliersRes } = useGetSupplierNamesQuery();
+  const { data: suppliersRes } = useGetPurchaseOrderSupplierOptionsQuery(undefined, { skip: !canRead });
   const suppliers = suppliersRes?.data || [];
 
   // Fetch Purchase Orders
@@ -51,7 +53,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
     outstanding: outstandingFilter,
     createdFrom: createdFrom || undefined,
     createdTo: createdTo || undefined,
-  });
+  }, { skip: !canRead });
 
   const orders = data?.data?.items || [];
   const total = data?.data?.total || 0;
@@ -192,6 +194,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
     },
   ], [navigate]);
 
+  if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem đơn mua hàng." />;
+
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
@@ -199,7 +203,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         icon={<ShoppingOutlined />}
         subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng thực tế từ nhà cung cấp."
         extra={
-          isAccountant ? (
+          canCreate && canReadSuppliers && canReadRequests ? (
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -286,7 +290,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         />
       </Card>
 
-      {createModalOpen && (
+      {canCreate && canReadSuppliers && canReadRequests && createModalOpen && (
         <CreatePurchaseOrderModal
           open={createModalOpen}
           onClose={() => setCreateModalOpen(false)}

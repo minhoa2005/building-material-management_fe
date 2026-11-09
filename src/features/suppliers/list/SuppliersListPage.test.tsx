@@ -1,8 +1,8 @@
-﻿import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { store } from '@app/store';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuppliersListPage } from './SuppliersListPage';
 
 describe('supplier list access', () => {
@@ -12,20 +12,45 @@ describe('supplier list access', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers creation to accountants and renders suppliers list', async () => {
+  it('offers creation to accountants and renders supplier table', async () => {
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant' }));
-    render(<Provider store={store}><MemoryRouter><SuppliersListPage /></MemoryRouter></Provider>);
 
-    expect(await screen.findByRole('button', { name: /Thêm nhà cung cấp/i })).toBeInTheDocument();
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <SuppliersListPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    expect(screen.getByRole('button', { name: /Thêm nhà cung cấp/ })).toBeInTheDocument();
     expect(await screen.findByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
+    expect(screen.getByText('SUP-PRIME')).toBeInTheDocument();
   });
 
-  it('hides supplier creation from the owner', async () => {
+  it('hides supplier creation from the owner', () => {
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner' }));
-    render(<Provider store={store}><MemoryRouter><SuppliersListPage /></MemoryRouter></Provider>);
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <SuppliersListPage />
+        </MemoryRouter>
+      </Provider>,
+    );
 
-    expect(await screen.findByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Thêm nhà cung cấp/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm nhà cung cấp/ })).not.toBeInTheDocument();
+  });
+
+  it('blocks unauthorized roles', () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'sales' }));
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <SuppliersListPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    expect(screen.getByText(/Truy cập bị từ chối/i)).toBeInTheDocument();
   });
 });
-

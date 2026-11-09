@@ -13,6 +13,7 @@ vi.mock('../api/purchaseOrdersApi', async (importOriginal) => ({
   useGetPurchaseOrderQuery: query,
 }));
 function renderPage() {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant', permissions: ['purchase_order:read'] }));
   server.use(http.get('*/po-inspections',()=>HttpResponse.json({success:true,data:{items:[],total:0}})));
   server.use(http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:{lines:[],quantities:[],locations:[]}})));
   return render(<Provider store={store}><MemoryRouter initialEntries={['/purchase-orders/abc']}><Routes>

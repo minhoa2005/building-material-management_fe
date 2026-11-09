@@ -1,0 +1,135 @@
+import React, { useState, useEffect } from 'react';
+import { Modal, Input, Alert, Button } from '@shared/ui';
+import { useCreateUomMutation, useUpdateUomMutation } from '../api/uomsApi';
+import type { Uom } from '../types';
+
+interface UomFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  editingUom?: Uom | null;
+}
+
+export const UomFormModal: React.FC<UomFormModalProps> = ({
+  open,
+  onClose,
+  editingUom,
+}) => {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [formError, setFormError] = useState('');
+
+  const [createUom, { isLoading: isCreating }] = useCreateUomMutation();
+  const [updateUom, { isLoading: isUpdating }] = useUpdateUomMutation();
+
+  const isEdit = Boolean(editingUom);
+  const isLoading = isCreating || isUpdating;
+
+  useEffect(() => {
+    if (editingUom) {
+      setCode(editingUom.code);
+      setName(editingUom.name);
+    } else {
+      setCode('');
+      setName('');
+    }
+    setFormError('');
+  }, [editingUom, open]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    const trimmedCode = code.trim().toUpperCase();
+    const trimmedName = name.trim();
+
+    if (!isEdit && !trimmedCode) {
+      setFormError('Vui lòng nhập mã đơn vị tính.');
+      return;
+    }
+    if (!trimmedName) {
+      setFormError('Vui lòng nhập tên đơn vị tính.');
+      return;
+    }
+
+    try {
+      if (isEdit && editingUom) {
+        await updateUom({
+          id: editingUom._id,
+          body: {
+            name: trimmedName,
+            expectedUpdatedAt: editingUom.updatedAt,
+          },
+        }).unwrap();
+      } else {
+        await createUom({
+          code: trimmedCode,
+          name: trimmedName,
+        }).unwrap();
+      }
+      onClose();
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'data' in err) {
+        const errorData = (err as { data?: { message?: string } }).data;
+        setFormError(errorData?.message || 'Có lỗi xảy ra khi lưu đơn vị tính.');
+      } else {
+        setFormError('Có lỗi xảy ra khi lưu đơn vị tính. Vui lòng thử lại.');
+      }
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      title={isEdit ? 'Chỉnh sửa đơn vị tính' : 'Thêm đơn vị tính mới'}
+      footer={null}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        {formError && (
+          <Alert type="error" showIcon message={formError} />
+        )}
+
+        <div>
+          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+            Mã đơn vị {isEdit && <span className="text-slate-400 font-normal">(Không thể đổi)</span>}
+          </label>
+          <Input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            disabled={isEdit || isLoading}
+            placeholder="VD: VIEN, BOX, M2, MET, CUON"
+            className="font-mono uppercase"
+            maxLength={60}
+          />
+          {!isEdit && (
+            <p className="mt-1 text-xs text-slate-500">
+              Mã viết hoa, không dấu, duy nhất trên toàn hệ thống và không thể thay đổi sau khi tạo.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+            Tên đơn vị <span className="text-rose-500">*</span>
+          </label>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            disabled={isLoading}
+            placeholder="VD: Viên, Thùng, Mét vuông, Cuộn"
+            maxLength={160}
+          />
+        </div>
+
+        <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <Button onClick={onClose} disabled={isLoading}>
+            Hủy
+          </Button>
+          <Button type="primary" htmlType="submit" loading={isLoading}>
+            {isEdit ? 'Lưu thay đổi' : 'Tạo đơn vị'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};

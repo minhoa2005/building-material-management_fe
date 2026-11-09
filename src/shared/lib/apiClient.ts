@@ -3,13 +3,13 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { env } from "@app/env";
 
 import { getAccessToken, setAccessToken } from "./authToken";
-import { clearSession, saveSessionProfile, type SessionProfile } from "./authSession";
+import { clearSession, getSessionGeneration, saveSessionProfile, type SessionProfile } from "./authSession";
 import { getCsrfTokenFromCookie } from "./csrf";
 import { Mutex } from "async-mutex";
 import { BaseQueryFn, FetchArgs } from "@reduxjs/toolkit/query";
 import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
-const EXCLUDED_URLS = ["/auth/login", "/auth/refresh"];
+const EXCLUDED_URLS = ["/auth/login", "/auth/refresh", "/auth/logout"];
 
 const mutex = new Mutex();
 
@@ -34,9 +34,20 @@ const baseQueryWithReauth: BaseQueryFn<
   unknown,
   FetchBaseQueryError
 > = async (args, api, extraOptions) => {
+  // Logout must not wait for a slow refresh, or trigger refresh itself.
+  if (EXCLUDED_URLS.includes(typeof args === "string" ? args : args.url)) {
+    return rawBaseQuery(args, api, extraOptions);
+  }
+  const generation = getSessionGeneration();
+  const hadSession = Boolean(getAccessToken());
+  const isCurrentSession = () => generation === getSessionGeneration();
+  const sessionEnded = { error: { status: 401 as const, data: { message: "Phiên đăng nhập đã kết thúc." } } };
+
   await mutex.waitForUnlock();
+  if (!isCurrentSession()) return sessionEnded;
   let result = await rawBaseQuery(args, api, extraOptions);
-  if (!EXCLUDED_URLS.includes(typeof args === "string" ? args : args.url)) {
+  if (!isCurrentSession()) return sessionEnded;
+  if (hadSession && getAccessToken()) {
     if (result.error && result.error.status === 401) {
       if (!mutex.isLocked()) {
         const release = await mutex.acquire();
@@ -49,10 +60,14 @@ const baseQueryWithReauth: BaseQueryFn<
             api,
             extraOptions,
           );
+          if (!isCurrentSession()) return sessionEnded;
           if (refreshResult.data) {
             const newAccessToken = (
               refreshResult.data as { data: { accessToken: string } }
             ).data.accessToken;
+            if (typeof newAccessToken !== "string" || !newAccessToken) {
+              throw new Error("Thông tin phiên đăng nhập không hợp lệ.");
+            }
             const loggedUser = (refreshResult.data as { data: { user: SessionProfile } }).data.user;
             saveSessionProfile(loggedUser);
             setAccessToken(newAccessToken);
@@ -62,18 +77,19 @@ const baseQueryWithReauth: BaseQueryFn<
             result = { error: refreshResult.error! };
           }
         } catch (error) {
-          clearSession();
+          if (isCurrentSession()) clearSession();
           result = { error: { status: 401, data: error instanceof Error ? error.message : "Invalid session" } };
         } finally {
           release();
         }
       } else {
         await mutex.waitForUnlock();
+        if (!isCurrentSession()) return sessionEnded;
         result = await rawBaseQuery(args, api, extraOptions);
       }
     }
   }
-  return result;
+  return isCurrentSession() ? result : sessionEnded;
 };
 
 export const baseApi = createApi({
@@ -85,11 +101,12 @@ export const baseApi = createApi({
     "Roles",
     "Replenishments",
     "Products",
-    "Lots",
     "Suppliers",
     "PurchaseOrders",
+    "Lots",
     "ReturnWorkflows",
     "Transfers",
+    "Uom",
   ],
   endpoints: () => ({}),
 });

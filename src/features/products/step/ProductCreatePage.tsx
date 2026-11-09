@@ -74,6 +74,7 @@ export const ProductCreatePage: React.FC = () => {
   const [createProduct, { isLoading }] = useCreateProductMutation();
 
   const uoms = optionsData?.data?.uoms || [];
+  const categories = optionsData?.data?.categories || [];
 
   if (!isOwner) {
     return (
@@ -93,12 +94,12 @@ export const ProductCreatePage: React.FC = () => {
       const payload: CreateProductInput = {
         sku: values.sku.trim().toUpperCase(),
         name: values.name.trim(),
-        baseUomId: values.baseUomId,
+        baseUnit: values.baseUnit,
         wholeBaseUnits: Boolean(values.wholeBaseUnits),
         lengthMm: formatDimensionString(values.lengthMm),
         widthMm: formatDimensionString(values.widthMm),
         thicknessMm: formatDimensionString(values.thicknessMm),
-        category: values.category?.trim() || undefined,
+        categoryId: values.categoryId,
         brand: values.brand?.trim() || undefined,
         material: values.material?.trim() || undefined,
         surface: values.surface?.trim() || undefined,
@@ -170,10 +171,10 @@ export const ProductCreatePage: React.FC = () => {
       }
 
       // 3. Base UOM error
-      if (apiErr?.data?.message && /đơn vị tính/i.test(apiErr.data.message)) {
+      if (apiErr?.data?.message && /đơn vị (tính|gốc)/i.test(apiErr.data.message)) {
         form.setFields([
           {
-            name: 'baseUomId',
+            name: 'baseUnit',
             errors: [apiErr.data.message],
           },
         ]);
@@ -253,7 +254,7 @@ export const ProductCreatePage: React.FC = () => {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Form.Item
-              name="baseUomId"
+              name="baseUnit"
               label="Đơn vị tính gốc (*)"
               rules={[{ required: true, message: 'Vui lòng chọn đơn vị tính gốc.' }]}
             >
@@ -261,7 +262,7 @@ export const ProductCreatePage: React.FC = () => {
                 placeholder="Chọn đơn vị gốc (Viên, Mét vuông...)"
                 loading={isLoadingOptions}
                 options={uoms.map((u) => ({
-                  value: u.id,
+                  value: u.code,
                   label: `${u.name} (${u.code})`,
                 }))}
               />
@@ -311,16 +312,16 @@ export const ProductCreatePage: React.FC = () => {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Form.Item name="category" label="Phân loại gạch">
+            <Form.Item
+              name="categoryId"
+              label="Phân loại gạch (*)"
+              rules={[{ required: true, message: 'Vui lòng chọn danh mục sản phẩm.' }]}
+            >
               <Select
-                allowClear
                 placeholder="Chọn danh mục"
-                options={[
-                  { value: 'Gạch lát nền', label: 'Gạch lát nền' },
-                  { value: 'Gạch ốp tường', label: 'Gạch ốp tường' },
-                  { value: 'Gạch trang trí', label: 'Gạch trang trí' },
-                  { value: 'Gạch ngoại thất', label: 'Gạch ngoại thất' },
-                ]}
+                loading={isLoadingOptions}
+                notFoundContent="Không có danh mục đang hoạt động"
+                options={categories.map(({ id, name }) => ({ value: id, label: name }))}
               />
             </Form.Item>
 

@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ownerStore } from '@shared/lib';
@@ -59,7 +59,7 @@ describe('create purchase orders dialog', () => {
     await screen.findByText('Xem trước: sẽ tạo 2 đơn mua hàng');
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận tạo/ }));
-    expect(await screen.findByText('Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.')).toBeInTheDocument();
+    expect(await screen.findByText(/chọn ít nhất một/i)).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
   });
 });

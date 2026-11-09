@@ -34,36 +34,36 @@ export const CustomerReturnsKpiStrip: React.FC<CustomerReturnsKpiStripProps> = R
       key: 'all',
       title: 'Tổng số phiếu',
       value: stats.total,
-      icon: <FileTextOutlined className='text-purple-600' />,
-      bg: 'bg-purple-50',
+      icon: <FileTextOutlined className='text-slate-700' />,
+      bg: 'bg-slate-100',
     },
     {
       key: 'pending_confirmation',
       title: 'Chờ kho xác nhận',
       value: stats.pendingConfirmation,
-      icon: <ClockCircleOutlined className='text-amber-600' />,
-      bg: 'bg-amber-50',
+      icon: <ClockCircleOutlined className='text-slate-700' />,
+      bg: 'bg-slate-100',
     },
     {
       key: 'received',
       title: 'Đã nhận lại',
       value: stats.received,
-      icon: <CheckCircleOutlined className='text-green-600' />,
-      bg: 'bg-green-50',
+      icon: <CheckCircleOutlined className='text-slate-700' />,
+      bg: 'bg-slate-100',
     },
     {
       key: 'rejected',
       title: 'Từ chối nhận',
       value: stats.rejected,
-      icon: <CloseCircleOutlined className='text-red-600' />,
-      bg: 'bg-red-50',
+      icon: <CloseCircleOutlined className='text-slate-700' />,
+      bg: 'bg-slate-100',
     },
     {
       key: 'amount',
       title: 'Tổng giá trị hàng trả',
       value: formatCurrency(stats.totalAmount),
-      icon: <DollarOutlined className='text-blue-600' />,
-      bg: 'bg-blue-50',
+      icon: <DollarOutlined className='text-slate-700' />,
+      bg: 'bg-slate-100',
       isText: true,
     },
   ];
@@ -78,15 +78,15 @@ export const CustomerReturnsKpiStrip: React.FC<CustomerReturnsKpiStripProps> = R
             size='small'
             onClick={() => !c.isText && onSelectTab(c.key)}
             className={`border rounded-lg transition-all ${
-              !c.isText ? 'cursor-pointer hover:border-[#11025e]' : ''
-            } ${isSelected ? '!border-[#11025e] ring-1 ring-[#11025e] bg-purple-50/20' : 'border-gray-200'}`}
+              !c.isText ? 'cursor-pointer hover:border-slate-400' : ''
+            } ${isSelected ? '!border-slate-800 ring-1 ring-slate-800 bg-slate-50/50' : 'border-gray-200'}`}
           >
             <div className='flex items-center justify-between'>
               <div>
                 <Text type='secondary' className='text-xs block'>
                   {c.title}
                 </Text>
-                <span className={`font-bold block mt-0.5 ${c.isText ? 'text-sm text-[#11025e]' : 'text-lg text-gray-900'}`}>
+                <span className={`font-bold block mt-0.5 ${c.isText ? 'text-sm text-slate-900' : 'text-lg text-slate-900'}`}>
                   {c.value}
                 </span>
               </div>

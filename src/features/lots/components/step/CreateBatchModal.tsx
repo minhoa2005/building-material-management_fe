@@ -117,6 +117,12 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
   const [qualityGrade, setQualityGrade] = useState('Loại 1 (AA - Đạt chuẩn)');
   const [importDocNumber, setImportDocNumber] = useState('PNK-2026-168');
   const [notes, setNotes] = useState('');
+  const [errors, setErrors] = useState<{
+    productName?: string;
+    batchNumber?: string;
+    colorTone?: string;
+    areaM2?: string;
+  }>({});
 
   // Selected preset helper
   const currentPreset = DIMENSION_PRESETS[dimensionPresetIndex] || DIMENSION_PRESETS[0];
@@ -193,22 +199,33 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
   };
 
   const handleSubmit = () => {
+    const newErrors: {
+      productName?: string;
+      batchNumber?: string;
+      colorTone?: string;
+      areaM2?: string;
+    } = {};
+
     if (!productName.trim()) {
-      message.error('Vui lòng nhập tên mặt hàng gạch!');
-      return;
+      newErrors.productName = 'Vui lòng nhập tên mặt hàng gạch';
     }
     if (!batchNumber.trim()) {
-      message.error('Vui lòng nhập số lô hàng (Batch Number)!');
-      return;
+      newErrors.batchNumber = 'Vui lòng nhập số lô hàng (Batch Number)';
     }
     if (!colorTone.trim()) {
-      message.error('Vui lòng nhập mã màu / tone sắc độ cho lô gạch!');
-      return;
+      newErrors.colorTone = 'Vui lòng nhập mã màu / tone sắc độ cho lô gạch';
     }
     if (areaM2 <= 0) {
-      message.error('Số lượng nhập kho phải lớn hơn 0 m²!');
+      newErrors.areaM2 = 'Số lượng nhập kho phải lớn hơn 0 m²';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      message.error('Vui lòng điền đầy đủ các thông tin bắt buộc.');
       return;
     }
+
+    setErrors({});
 
     const generatedSku =
       mode === 'new_product'
@@ -274,13 +291,13 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
     >
       <div className="space-y-4 py-2 text-xs">
         {/* Info Notification */}
-        <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
-          <div className="font-bold text-brand flex items-center gap-1.5">
-            <AuditOutlined />
-            Quy tắc kiểm soát Số Lô & Mã Màu (Tone Shade) của ngành gạch ốp lát
+        <div className="rounded-xl border border-border-divider bg-bg-app p-3 space-y-1 text-xs">
+          <div className="font-bold text-text-main flex items-center gap-1.5">
+            <AuditOutlined className="text-brand" />
+            Kiểm soát Số Lô &amp; Mã Màu (Tone Shade)
           </div>
           <p className="text-text-secondary leading-relaxed text-[11px]">
-            Mỗi mẻ nung gạch tại nhà máy luôn có sự sai lệch nhẹ về sắc độ (A1, A2, W1...) và kích thước vi sai (Calibre). Việc nhập kho chuẩn theo số lô giúp ngăn chặn tuyệt đối tình trạng xuất giao lẫn lộn lô gây lệch màu sàn nhà khách.
+            Quản lý chặt chẽ mã màu và kích thước vi sai (Calibre) theo từng lô nhập, ngăn chặn rủi ro lệch màu khi xuất bán.
           </p>
         </div>
 
@@ -302,7 +319,6 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               <AppstoreAddOutlined className="text-base text-brand shrink-0" />
               <div className="text-left">
                 <div className="font-bold text-text-main">Nhập thêm Lô mới cho mẫu gạch đã có</div>
-                <div className="text-[11px] text-text-muted">Chọn mã gạch có sẵn và khai báo số lô/tone mới</div>
               </div>
             </Button>
 
@@ -324,7 +340,6 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               <ShopOutlined className="text-base text-brand shrink-0" />
               <div className="text-left">
                 <div className="font-bold text-text-main">Khai báo mẫu gạch mới &amp; Tạo lô đầu</div>
-                <div className="text-[11px] text-text-muted">Nhập sản phẩm mới chưa từng có trong danh mục</div>
               </div>
             </Button>
           </div>
@@ -334,12 +349,12 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
             <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-[10px] font-bold">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
                 1
               </span>
               Thông Tin Mẫu Gạch &amp; Quy Cách Đóng Gói
             </span>
-            <Tag className="bg-brand-light text-brand border-border-brand/30 font-medium">{brand}</Tag>
+            <Tag className="bg-slate-100 text-slate-700 border-border-divider font-medium">{brand}</Tag>
           </div>
 
           {mode === 'existing_product' ? (
@@ -365,9 +380,16 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 </label>
                 <Input
                   value={productName}
-                  onChange={(e) => setProductName(e.target.value)}
+                  status={errors.productName ? 'error' : undefined}
+                  onChange={(e) => {
+                    setProductName(e.target.value);
+                    if (errors.productName) setErrors((prev) => ({ ...prev, productName: undefined }));
+                  }}
                   placeholder="VD: Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80"
                 />
+                {errors.productName && (
+                  <span className="text-red-500 text-xs mt-1 block">{errors.productName}</span>
+                )}
               </div>
 
               <div>
@@ -454,10 +476,17 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               </div>
               <Input
                 value={batchNumber}
-                onChange={(e) => setBatchNumber(e.target.value)}
+                status={errors.batchNumber ? 'error' : undefined}
+                onChange={(e) => {
+                  setBatchNumber(e.target.value);
+                  if (errors.batchNumber) setErrors((prev) => ({ ...prev, batchNumber: undefined }));
+                }}
                 placeholder="VD: Lô B10"
                 prefix={<NumberOutlined className="text-text-muted" />}
               />
+              {errors.batchNumber && (
+                <span className="text-red-500 text-xs mt-1 block">{errors.batchNumber}</span>
+              )}
             </div>
 
             <div>
@@ -466,9 +495,16 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               </label>
               <Input
                 value={colorTone}
-                onChange={(e) => setColorTone(e.target.value)}
+                status={errors.colorTone ? 'error' : undefined}
+                onChange={(e) => {
+                  setColorTone(e.target.value);
+                  if (errors.colorTone) setErrors((prev) => ({ ...prev, colorTone: undefined }));
+                }}
                 placeholder="VD: Tone Vàng Kem (A2)"
               />
+              {errors.colorTone && (
+                <span className="text-red-500 text-xs mt-1 block">{errors.colorTone}</span>
+              )}
             </div>
 
             <div>
@@ -578,10 +614,17 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               <Input
                 type="number"
                 value={areaM2}
-                onChange={(e) => handleAreaChange(e.target.value)}
+                status={errors.areaM2 ? 'error' : undefined}
+                onChange={(e) => {
+                  handleAreaChange(e.target.value);
+                  if (errors.areaM2) setErrors((prev) => ({ ...prev, areaM2: undefined }));
+                }}
                 suffix="m²"
                 className="text-base font-bold text-brand-dark"
               />
+              {errors.areaM2 && (
+                <span className="text-red-500 text-xs mt-1 block">{errors.areaM2}</span>
+              )}
               <span className="mt-1 block text-[11px] text-text-muted">
                 Tồn thực tế &amp; tồn khả dụng khởi tạo sẽ là {areaM2.toLocaleString('vi-VN')} m²
               </span>
@@ -593,7 +636,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
             <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-[10px] font-bold">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
                 4
               </span>
               Vị Trí Kệ Kho, Giá Vốn Bình Quân &amp; Chứng Từ Nhập
@@ -682,10 +725,10 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Summary Metric Ribbon */}
-        <div className="rounded-lg bg-brand-light/40 border border-brand/30 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-lg bg-bg-app border border-border-divider p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
             <span className="text-text-muted">Tổng diện tích lô nhập:</span>
-            <div className="font-extrabold text-brand-dark text-sm">
+            <div className="font-extrabold text-text-main text-sm">
               {areaM2.toLocaleString('vi-VN')} m² ({boxesQty.toLocaleString('vi-VN')} thùng)
             </div>
           </div>
