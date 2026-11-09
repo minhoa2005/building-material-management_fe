@@ -12,8 +12,7 @@ import {
 
 
 import { Button, Card, Checkbox, Dialog, Input, message, PageHeader, Radio, Switch } from '@shared/ui';
-import { CERATILE_FACILITIES, getStoredAccounts } from '@features/accounts/mockData';
-import { useCreateUserMutation } from '@features/accounts/api/accountsApi';
+import { useCreateUserMutation, useGetUserOptionsQuery } from '@features/accounts/api/accountsApi';
 import type { AccountStatus, StaffRole } from '@features/accounts/types';
 
 const ROLE_OPTIONS: Array<{ value: StaffRole; label: string; desc: string }> = [
@@ -27,6 +26,9 @@ const ROLE_OPTIONS: Array<{ value: StaffRole; label: string; desc: string }> = [
 export const CreateAccountPage: React.FC = () => {
   const navigate = useNavigate();
   const [createUserMutation] = useCreateUserMutation();
+  const { data: userOptionsRes } = useGetUserOptionsQuery();
+  const availableWarehouses = userOptionsRes?.data?.warehouses || [];
+
   const [loading, setLoading] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
@@ -43,7 +45,7 @@ export const CreateAccountPage: React.FC = () => {
   const [tempPassword, setTempPassword] = useState('');
   const [mustChangePassword, setMustChangePassword] = useState(true);
   const [selectedRoles, setSelectedRoles] = useState<StaffRole[]>(['sales']);
-  const [assignedWarehouses, setAssignedWarehouses] = useState<string[]>(['Kho Tổng Long Biên']);
+  const [assignedWarehouseIds, setAssignedWarehouseIds] = useState<string[]>([]);
   const [initialStatus, setInitialStatus] = useState<AccountStatus>('active');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -60,15 +62,8 @@ export const CreateAccountPage: React.FC = () => {
   })();
 
   const generateStaffCode = () => {
-    const existing = getStoredAccounts();
-    let code = '';
-    let exists = true;
-    while (exists) {
-      const num = Math.floor(1000 + Math.random() * 9000);
-      code = `NV${num}`;
-      exists = existing.some((a) => a.id.toUpperCase() === code);
-    }
-    setStaffCode(code);
+    const num = Math.floor(1000 + Math.random() * 9000);
+    setStaffCode(`NV${num}`);
   };
 
   const generatePassword = () => {
@@ -100,16 +95,15 @@ export const CreateAccountPage: React.FC = () => {
     }
   };
 
-  const toggleWarehouse = (w: string) => {
-    if (assignedWarehouses.includes(w)) {
-      setAssignedWarehouses(assignedWarehouses.filter((item) => item !== w));
+  const toggleWarehouse = (id: string) => {
+    if (assignedWarehouseIds.includes(id)) {
+      setAssignedWarehouseIds(assignedWarehouseIds.filter((item) => item !== id));
     } else {
-      setAssignedWarehouses([...assignedWarehouses, w]);
+      setAssignedWarehouseIds([...assignedWarehouseIds, id]);
     }
   };
 
   const validateForm = (): boolean => {
-    const existing = getStoredAccounts();
     const newErrors: Record<string, string> = {};
 
     // Mã nhân viên
@@ -118,8 +112,6 @@ export const CreateAccountPage: React.FC = () => {
       newErrors.staffCode = 'Vui lòng nhập hoặc tự sinh Mã nhân viên.';
     } else if (!/^[A-Za-z0-9]{3,20}$/.test(trimmedCode)) {
       newErrors.staffCode = 'Mã nhân viên chỉ gồm chữ và số, độ dài 3–20 ký tự.';
-    } else if (existing.some((a) => a.id.toUpperCase() === trimmedCode)) {
-      newErrors.staffCode = `Mã nhân viên ${trimmedCode} đã tồn tại trong hệ thống.`;
     }
 
     // Họ và tên
@@ -135,8 +127,6 @@ export const CreateAccountPage: React.FC = () => {
       newErrors.email = 'Vui lòng nhập Email công vụ.';
     } else if (!emailRegex.test(trimmedEmail)) {
       newErrors.email = 'Định dạng email không hợp lệ.';
-    } else if (existing.some((a) => a.email.toLowerCase() === trimmedEmail)) {
-      newErrors.email = `Email ${trimmedEmail} đã được sử dụng.`;
     }
 
     // Số điện thoại
@@ -163,8 +153,6 @@ export const CreateAccountPage: React.FC = () => {
       newErrors.username = 'Vui lòng nhập Tên đăng nhập.';
     } else if (!/^[a-z0-9._-]+$/.test(trimmedUser)) {
       newErrors.username = 'Tên đăng nhập không dấu, không chứa khoảng trắng.';
-    } else if (existing.some((a) => a.username.toLowerCase() === trimmedUser)) {
-      newErrors.username = `Tên đăng nhập @${trimmedUser} đã tồn tại.`;
     }
 
     // Mật khẩu tạm
@@ -181,7 +169,7 @@ export const CreateAccountPage: React.FC = () => {
     }
 
     // Kho phụ trách nếu có vai trò warehouse
-    if (selectedRoles.includes('warehouse') && assignedWarehouses.length === 0) {
+    if (selectedRoles.includes('warehouse') && assignedWarehouseIds.length === 0) {
       message.error('Vai trò Thủ kho (Inventory Staff) bắt buộc phải chọn ít nhất 1 kho phụ trách.');
       return false;
     }
@@ -210,6 +198,7 @@ export const CreateAccountPage: React.FC = () => {
       password: tempPassword || 'Admin@123',
       roleCode: selectedRoles[0].toUpperCase(),
       phone: cleanPhone || undefined,
+      warehouseIds: assignedWarehouseIds,
       isActive: initialStatus === 'active',
     })
       .unwrap()
@@ -229,7 +218,7 @@ export const CreateAccountPage: React.FC = () => {
           setTempPassword('');
           setMustChangePassword(true);
           setSelectedRoles(['sales']);
-          setAssignedWarehouses(['Kho Tổng Long Biên']);
+          setAssignedWarehouseIds([]);
           setInitialStatus('active');
         } else {
           navigate('/accounts');
@@ -563,33 +552,30 @@ export const CreateAccountPage: React.FC = () => {
               :
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-              {CERATILE_FACILITIES.filter((f) => f.type === 'warehouse' || f.type === 'showroom').map(
-                (f) => {
-                  const isChecked = assignedWarehouses.includes(f.value);
-                  return (
-                    <div
-                      key={f.value}
-                      onClick={() => toggleWarehouse(f.value)}
-                      className={`cursor-pointer rounded-lg border p-3 transition-colors ${
-                        isChecked
-                          ? 'border-brand bg-brand-light/40 text-brand'
-                          : 'border-border-divider bg-white text-text-main hover:bg-bg-app'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          checked={isChecked}
-                          onChange={() => {}}
-                          aria-label={f.label}
-                          className="pointer-events-none"
-                        />
-                        <span className="text-xs font-semibold">{f.label}</span>
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-0.5 pl-5">{f.typeLabel}</p>
+              {availableWarehouses.map((wh) => {
+                const isChecked = assignedWarehouseIds.includes(wh.id);
+                return (
+                  <div
+                    key={wh.id}
+                    onClick={() => toggleWarehouse(wh.id)}
+                    className={`cursor-pointer rounded-lg border p-3 transition-colors ${
+                      isChecked
+                        ? 'border-brand bg-brand-light/40 text-brand'
+                        : 'border-border-divider bg-white text-text-main hover:bg-bg-app'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        checked={isChecked}
+                        onChange={() => {}}
+                        aria-label={wh.name}
+                        className="pointer-events-none"
+                      />
+                      <span className="text-xs font-semibold">{wh.name} ({wh.code})</span>
                     </div>
-                  );
-                },
-              )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
