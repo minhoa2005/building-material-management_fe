@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:demo": "vitest run src/features/return-workflows/demo-flows.test.tsx",
     "test:coverage": "vitest run --coverage",
     "ui:check": "bash scripts/ui-check.sh",
     "ui:cleanup": "bash scripts/ui-cleanup.sh"
