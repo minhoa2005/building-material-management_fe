@@ -30,6 +30,37 @@ export interface ReplenishmentLotOption {
   piecesPerCarton: number;
 }
 
+export interface GetReplenishmentSourceOptionsParams {
+  type: 'stocktakes' | 'saleorders';
+  productId?: string;
+  warehouseId?: string;
+  requestId?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ReplenishmentSourceDocItem {
+  id?: string;
+  productId: string;
+  label: string;
+}
+
+export interface ReplenishmentSourceDocument {
+  id: string;
+  documentNo: string;
+  documentType: 'stocktakes' | 'sales_orders';
+  version: number;
+  warehouseId?: string;
+  items: ReplenishmentSourceDocItem[];
+}
+
+export interface ReplenishmentSourceOptionsResponse {
+  items: ReplenishmentSourceDocument[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export const replenishmentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     evaluateReplenishment: builder.mutation<ApiResponse<ReplenishmentEvaluation[]>, {
@@ -78,6 +109,15 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         params: params || {},
       }),
     }),
+    getReplenishmentSourceOptions: builder.query<
+      ApiResponse<ReplenishmentSourceOptionsResponse>,
+      GetReplenishmentSourceOptionsParams
+    >({
+      query: (params) => ({
+        url: '/replenishments/options/sources',
+        params,
+      }),
+    }),
     getReplenishmentLotOptions: builder.infiniteQuery<
       ApiResponse<{ items: ReplenishmentLotOption[]; total: number; page: number; limit: number }>,
       { productId: string; warehouseId: string; requestId?: string },
@@ -89,7 +129,13 @@ export const replenishmentsApi = baseApi.injectEndpoints({
       },
       query: ({ queryArg, pageParam }) => ({
         url: '/replenishments/options/lots',
-        params: { ...queryArg, page: pageParam, limit: 100 },
+        params: {
+          productId: queryArg.productId,
+          warehouseId: queryArg.warehouseId,
+          ...(queryArg.requestId ? { requestId: queryArg.requestId } : {}),
+          page: pageParam,
+          limit: 100,
+        },
       }),
       providesTags: ['Lots'],
     }),
@@ -203,6 +249,8 @@ export const {
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
+  useGetReplenishmentSourceOptionsQuery,
+  useLazyGetReplenishmentSourceOptionsQuery,
   useGetReplenishmentLotOptionsInfiniteQuery,
   useCreateReplenishmentMutation,
   useUpdateReplenishmentMutation,

@@ -304,7 +304,7 @@ export interface CreateReplenishmentLineInput {
   independentNeedReason?: string;
   quantityAdjustmentReason?: string;
   enteredQty: string;
-  reasonNote: string;
+  reasonNote?: string;
 }
 
 export interface CreateReplenishmentInput {
@@ -370,9 +370,27 @@ export interface ReplenishmentSourceOption {
   items: Array<{ id: string; productId: string; label: string }>;
 }
 
+export interface ReplenishmentOptionUnit {
+  id: string;
+  code: string;
+  name: string;
+  basePerUnit: string;
+}
+
+export interface ReplenishmentOptionProduct {
+  id: string;
+  sku: string;
+  name: string;
+  baseUnit: string;
+  lengthMm?: string;
+  widthMm?: string;
+  imageUrls?: string[];
+  units?: ReplenishmentOptionUnit[];
+}
+
 export interface ReplenishmentOptionsResponse {
   sources?: ReplenishmentSourceOption[];
-  products?: Array<{ id: string; sku: string; name: string; baseUnit: string }>;
+  products?: ReplenishmentOptionProduct[];
   warehouses: ReplenishmentOptionWarehouse[];
 }
 

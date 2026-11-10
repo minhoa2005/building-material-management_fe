@@ -32,7 +32,7 @@ export const Dialog: FC<DialogProps> = ({
   title,
   icon,
   width = 480,
-  footer,
+  footer = null,
   destroyOnHidden,
   className,
   children,

@@ -68,7 +68,7 @@ export const ProductConversionModal: React.FC<Props> = ({
         uomId: values.uomId,
         basePerUnit: String(values.basePerUnit),
         validFrom: new Date(values.validFrom).toISOString(),
-        verificationReference: values.verificationReference.trim(),
+        verificationReference: values.verificationReference?.trim() || undefined,
       }).unwrap();
 
       message.success('Đã thêm phiên bản quy đổi đóng gói mới.');
@@ -93,6 +93,7 @@ export const ProductConversionModal: React.FC<Props> = ({
       onClose={onClose}
       title={`Thêm phiên bản quy cách đóng gói: ${product.name || product.sku} (v${product.version || 1})`}
       className="max-w-md"
+      footer={null}
     >
       <Form
         form={form}
@@ -133,15 +134,14 @@ export const ProductConversionModal: React.FC<Props> = ({
 
         <Form.Item
           name="verificationReference"
-          label="Căn cứ xác minh quy cách (*)"
+          label="Căn cứ xác minh quy cách"
           rules={[
-            { required: true, whitespace: true, message: 'Bắt buộc nhập căn cứ xác minh.' },
             { max: 500, message: 'Tối đa 500 ký tự.' },
           ]}
         >
           <Input.TextArea
             rows={2}
-            placeholder="Số công văn, tiêu chuẩn bao bì nhà máy, catalogue NSX..."
+            placeholder="Số công văn, tiêu chuẩn bao bì nhà máy, catalogue NSX... (Không bắt buộc)"
           />
         </Form.Item>
 

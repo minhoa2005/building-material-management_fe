@@ -1,215 +1,847 @@
-import { useRef, useState } from 'react';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { useEffect, useRef, useState } from 'react';
+import { InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
-import { Alert, Button, Checkbox, Form, Input, Select, message } from '@shared/ui';
+import { Alert, Button, Card, Checkbox, Dialog, Form, Input, message, Tag } from '@shared/ui';
 import {
-  useGetReplenishmentOptionsQuery, useCreateReplenishmentMutation,
-  useUpdateReplenishmentMutation, useEvaluateReplenishmentMutation, useGetReplenishmentLotOptionsInfiniteQuery,
+  useCreateReplenishmentMutation,
+  useEvaluateReplenishmentMutation,
+  useGetReplenishmentLotOptionsInfiniteQuery,
+  useGetReplenishmentOptionsQuery,
+  useUpdateReplenishmentMutation,
 } from '../api/replenishmentsApi';
-import type { CreateReplenishmentInput, CreateReplenishmentLineInput, ReplenishmentEvaluation, ReplenishmentSourceInput, UpdateReplenishmentInput } from '../replenishmentTypes';
+import type {
+  CreateReplenishmentInput,
+  CreateReplenishmentLineInput,
+  ReplenishmentEvaluation,
+  ReplenishmentOptionProduct,
+  ReplenishmentSourceInput,
+  UpdateReplenishmentInput,
+} from '../replenishmentTypes';
 import { replenishmentDateInput } from './replenishmentUtils';
+import { ReplenishmentProductSearch } from './ReplenishmentProductSearch';
+import { ReplenishmentProductTable } from './ReplenishmentProductTable';
+import { ReplenishmentSidebarInfo } from './ReplenishmentSidebarInfo';
 
-interface DraftLine extends CreateReplenishmentLineInput { id?: string; sourceChoice?: string }
-interface DraftValues { warehouseId: string; neededOn: string; triggerReason: string; note?: string; lines: DraftLine[] }
+interface DraftLine extends CreateReplenishmentLineInput {
+  id?: string;
+  sourceChoice?: string;
+}
+
+interface DraftValues {
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: DraftLine[];
+}
+
 interface Props {
   initialData?: DraftValues & { id: string; version: number };
   onSaved: (result: { id: string; status: string }) => void;
   onCancel: () => void;
 }
-interface PendingSave { payload: CreateReplenishmentInput | UpdateReplenishmentInput; update: boolean }
-interface RequestError { status?: number | string; data?: { message?: string; code?: string; details?: { latestEvaluations?: ReplenishmentEvaluation[] } } }
-const localDate = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const sourceChoice = (source?: ReplenishmentSourceInput) => source?.documentId
-  ? `${source.documentType || 'stocktakes'}:${source.documentId}:${source.itemId || ''}`
-  : source?.triggerType || 'MANUAL_OTHER';
 
-function ReplenishmentLotSelect({ productId, warehouseId, requestId, allowed, ...field }: {
-  productId?: string;
-  warehouseId?: string;
-  requestId?: string;
-  allowed: boolean;
-  value?: string;
-  onChange?: (value?: string) => void;
-  id?: string;
-}) {
-  const skip = !allowed || !productId || !warehouseId;
-  const lots = useGetReplenishmentLotOptionsInfiniteQuery(
-    { productId: productId ?? '', warehouseId: warehouseId ?? '', requestId },
-    { skip },
-  );
-  const options = lots.currentData?.pages.flatMap(({ data }) => data.items.map(lot => ({
-    value: lot.id, label: lot.manufacturerLot,
-  }))) ?? [];
-  return <Select {...field} allowClear disabled={skip} loading={lots.isFetching}
-    options={options} status={lots.isError ? 'error' : undefined}
-    notFoundContent={lots.isError ? 'Không thể tải lô trong phạm vi đã chọn' : undefined}
-    onPopupScroll={({ currentTarget }) => {
-      if (lots.hasNextPage && !lots.isFetching && currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32) {
-        void lots.fetchNextPage();
-      }
-    }} />;
+interface PendingSave {
+  payload: CreateReplenishmentInput | UpdateReplenishmentInput;
+  update: boolean;
 }
 
+interface RequestError {
+  status?: number | string;
+  data?: {
+    message?: string;
+    code?: string;
+    details?: { latestEvaluations?: ReplenishmentEvaluation[] };
+  };
+}
+
+export interface EvaluationWarningItem {
+  lineIndex: number;
+  productName: string;
+  sku: string;
+  openRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+  warningRequired: boolean;
+  independentNeedConfirmed?: boolean;
+  independentNeedReason?: string;
+  availableQtyBase: string;
+  incomingCoverageQtyBase: string;
+  otherWarehouseAvailableQtyBase?: string;
+  suggestedQtyBase: string;
+  supplyStatus?: string;
+  hasOpenRequests: boolean;
+  hasAvailableSource: boolean;
+}
+
+const checkEvaluationWarnings = (
+  currentLines: DraftLine[],
+  currentEvaluations: ReplenishmentEvaluation[],
+  productList: ReplenishmentOptionProduct[],
+): EvaluationWarningItem[] => {
+  const warnings: EvaluationWarningItem[] = [];
+
+  currentEvaluations.forEach((evalItem, index) => {
+    const line = currentLines[index];
+    if (!line) return;
+    const product = productList.find((p) => p.id === line.productId);
+
+    // Có yêu cầu mở trước đó:
+    const hasOpenRequests =
+      Boolean(evalItem.relatedRequests?.length) ||
+      Number(evalItem.pendingRequestCoverageQtyBase || 0) > 0 ||
+      Boolean(evalItem.warningRequired);
+
+    // Nguồn vẫn còn theo logic API:
+    const hasAvailableSource =
+      Number(evalItem.availableQtyBase || 0) > 0 ||
+      Number(evalItem.incomingCoverageQtyBase || 0) > 0 ||
+      Number(evalItem.otherWarehouseAvailableQtyBase || 0) > 0 ||
+      evalItem.supplyStatus === 'OPTIONS_AVAILABLE' ||
+      evalItem.supplyStatus === 'COVERED';
+
+    if (hasOpenRequests || hasAvailableSource) {
+      warnings.push({
+        lineIndex: index,
+        productName: product?.name || `Sản phẩm ${index + 1}`,
+        sku: product?.sku || '---',
+        openRequests: evalItem.relatedRequests || [],
+        warningRequired: Boolean(evalItem.warningRequired),
+        independentNeedConfirmed: line.independentNeedConfirmed || false,
+        independentNeedReason: line.independentNeedReason || '',
+        availableQtyBase: evalItem.availableQtyBase,
+        incomingCoverageQtyBase: evalItem.incomingCoverageQtyBase,
+        otherWarehouseAvailableQtyBase: evalItem.otherWarehouseAvailableQtyBase,
+        suggestedQtyBase: evalItem.suggestedQtyBase,
+        supplyStatus: evalItem.supplyStatus,
+        hasOpenRequests,
+        hasAvailableSource,
+      });
+    }
+  });
+
+  return warnings;
+};
+
+const localDate = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const sourceChoice = (source?: ReplenishmentSourceInput) =>
+  source?.documentId
+    ? `${source.documentType || 'stocktakes'}:${source.documentId}:${source.itemId || ''}`
+    : source?.triggerType || 'MANUAL_OTHER';
+
 export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Props) {
-  const authorized = useHasPermission(initialData ? 'replenishment_request:update' : 'replenishment_request:create');
+  const authorized = useHasPermission(
+    initialData ? 'replenishment_request:update' : 'replenishment_request:create',
+  );
   const canRead = useHasPermission('replenishment_request:read');
   const canEvaluate = authorized && (!initialData || canRead);
+
   const [form] = Form.useForm<DraftValues>();
   const [error, setError] = useState('');
   const [evaluations, setEvaluations] = useState<ReplenishmentEvaluation[]>([]);
-  const [reviewNeeded, setReviewNeeded] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [submitWarnings, setSubmitWarnings] = useState<EvaluationWarningItem[]>([]);
+  const [pendingSubmitData, setPendingSubmitData] = useState<{
+    values: DraftValues;
+    evaluations: ReplenishmentEvaluation[];
+    submit: boolean;
+  } | null>(null);
+  const [dialogError, setDialogError] = useState('');
   const pending = useRef<PendingSave | null>(null);
   const busy = useRef(false);
-  const { data: options, isLoading: loadingOptions } = useGetReplenishmentOptionsQuery(
-    { mode: 'CREATE', requestId: initialData?.id }, { skip: !authorized },
+  const evaluationSeq = useRef(0);
+
+  // Pre-query for lot options to ensure hook subscription and skip initial state
+  useGetReplenishmentLotOptionsInfiniteQuery(
+    { productId: '', warehouseId: '', requestId: initialData?.id },
+    { skip: true },
   );
+
+  const { data: options, isLoading: loadingOptions } = useGetReplenishmentOptionsQuery(
+    { mode: 'CREATE', requestId: initialData?.id },
+    { skip: !authorized },
+  );
+
   const [create, { isLoading: creating }] = useCreateReplenishmentMutation();
   const [update, { isLoading: updating }] = useUpdateReplenishmentMutation();
   const [evaluate, { isLoading: evaluating }] = useEvaluateReplenishmentMutation();
   const saving = creating || updating;
+
   const products = options?.data?.products || [];
   const sources = options?.data?.sources || [];
+  const warehouses = options?.data?.warehouses || [];
+
+  // Tự động gán kho đầu tiên nếu đang tạo mới và chưa chọn kho
+  useEffect(() => {
+    if (!initialData && warehouses.length > 0 && !form.getFieldValue('warehouseId')) {
+      form.setFieldsValue({ warehouseId: warehouses[0].id });
+    }
+  }, [warehouses, form, initialData]);
+
   const lines: DraftLine[] = Form.useWatch('lines', form) || [];
   const warehouseId = Form.useWatch('warehouseId', form);
+  const neededOn = Form.useWatch('neededOn', form);
+  const effectiveWarehouseId = warehouseId || form.getFieldValue('warehouseId');
 
-  const invalidateEvaluation = () => { setEvaluations([]); setReviewNeeded(false); };
-  const sourceFor = (line: DraftLine): ReplenishmentSourceInput => {
-    if (line.source && (line.sourceChoice === undefined || line.sourceChoice === sourceChoice(line.source))) {
-      const {triggerType, documentType, documentId, itemId, version} = line.source;
-      return {triggerType, ...(documentType && {documentType}), ...(documentId && {documentId}), ...(itemId && {itemId}), ...(version && {version})};
-    }
-    if (line.sourceChoice === 'MANUAL_OTHER') return { triggerType: 'MANUAL_OTHER' };
-    if (line.sourceChoice === 'STOCK_THRESHOLD') return { triggerType: 'STOCK_THRESHOLD' };
-    const selected = sources.flatMap(doc => doc.items.map(item => ({ doc, item }))).find(({doc, item}) => `${doc.documentType}:${doc.id}:${doc.documentType === 'stocktakes' ? '' : item.id}` === line.sourceChoice);
-    if (!selected) throw new Error('Nguồn đã chọn không còn khả dụng. Chọn lại nguồn và kiểm tra trước khi lưu.');
-    const {doc, item} = selected;
-    return { triggerType: doc.documentType === 'stocktakes' ? 'STOCKTAKE_LOW_STOCK' : 'SALES_SHORTAGE',
-      documentType: doc.documentType, documentId: doc.id,
-      ...(doc.documentType !== 'stocktakes' && { itemId: item.id }), version: doc.version };
+  const invalidateEvaluation = () => {
+    setEvaluations([]);
   };
+
+  const sourceFor = (line: DraftLine): ReplenishmentSourceInput => {
+    if (
+      line.source &&
+      line.source.triggerType &&
+      (line.sourceChoice === undefined ||
+        line.sourceChoice === sourceChoice(line.source) ||
+        (line.source.documentId && line.sourceChoice.includes(line.source.documentId)))
+    ) {
+      const { triggerType, documentType, documentId, itemId, version } = line.source;
+      return {
+        triggerType,
+        ...(documentType && { documentType }),
+        ...(documentId && { documentId }),
+        ...(itemId && { itemId }),
+        ...(version && { version }),
+      };
+    }
+    if (line.sourceChoice === 'MANUAL_OTHER' || !line.sourceChoice) return { triggerType: 'MANUAL_OTHER' };
+    if (line.sourceChoice === 'STOCK_THRESHOLD') return { triggerType: 'STOCK_THRESHOLD' };
+
+    const selected = sources
+      .flatMap((doc) => doc.items.map((item) => ({ doc, item })))
+      .find(
+        ({ doc, item }) =>
+          `${doc.documentType}:${doc.id}:${doc.documentType === 'stocktakes' ? '' : item.id}` ===
+          line.sourceChoice,
+      );
+
+    if (!selected) {
+      return { triggerType: 'MANUAL_OTHER' };
+    }
+
+    const { doc, item } = selected;
+    return {
+      triggerType: doc.documentType === 'stocktakes' ? 'STOCKTAKE_LOW_STOCK' : 'SALES_SHORTAGE',
+      documentType: doc.documentType,
+      documentId: doc.id,
+      ...(doc.documentType !== 'stocktakes' && { itemId: item.id }),
+      version: doc.version,
+    };
+  };
+
   const captureError = (cause: unknown) => {
     const failure = cause as RequestError;
     setError(failure.data?.message || 'Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.');
     const latest = failure.data?.details?.latestEvaluations;
     if (failure.data?.code === 'ERR-RR-409-004' && latest?.length) {
-      setEvaluations(latest); setReviewNeeded(true);
+      setEvaluations(latest);
     }
     return failure;
   };
-  const handleEvaluate = async () => {
-    if (!canEvaluate || busy.current || uncertain) return;
-    busy.current = true; setError('');
-    try {
-      const values = await form.validateFields(['warehouseId', 'neededOn']);
-      const current = form.getFieldValue('lines') as DraftLine[];
-      if (!current?.length || current.some(line => !line.productId)) { setError('Chọn sản phẩm và nguồn cho từng dòng trước khi kiểm tra.'); return; }
-      const response = await evaluate({ warehouseId: values.warehouseId, neededOn: values.neededOn,
-        ...(initialData && { requestId: initialData.id }), lines: current.map(line => ({ productId: line.productId, source: sourceFor(line) })) }).unwrap();
-      setEvaluations(response.data); setReviewNeeded(true);
-    } catch (cause) { captureError(cause); }
-    finally { busy.current = false; }
+
+  // Tự động kích hoạt API đánh giá nguồn khi có đủ các dữ liệu yêu cầu:
+  // warehouseId, neededOn, và từng dòng sản phẩm có productId
+  const linesEvalKey = (lines || [])
+    .map((l) => `${l?.productId || ''}:${l?.sourceChoice || ''}`)
+    .join('|');
+
+  useEffect(() => {
+    if (!canEvaluate || uncertain) return;
+    const currentWarehouse = form.getFieldValue('warehouseId') || warehouseId;
+    const currentNeededOn = form.getFieldValue('neededOn') || neededOn;
+    const currentLines: DraftLine[] = form.getFieldValue('lines') || lines || [];
+
+    if (
+      !currentWarehouse ||
+      !currentNeededOn ||
+      !currentLines.length ||
+      currentLines.some((l) => !l?.productId)
+    ) {
+      if (evaluations.length > 0) {
+        setEvaluations([]);
+      }
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      const evalId = ++evaluationSeq.current;
+      try {
+        const response = await evaluate({
+          warehouseId: currentWarehouse,
+          neededOn: currentNeededOn,
+          ...(initialData && { requestId: initialData.id }),
+          lines: currentLines.map((line) => ({
+            productId: line.productId,
+            source: sourceFor(line),
+          })),
+        }).unwrap();
+        if (evalId === evaluationSeq.current) {
+          setEvaluations(response.data);
+          setError('');
+        }
+      } catch (cause) {
+        if (evalId === evaluationSeq.current) {
+          captureError(cause);
+        }
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [warehouseId, neededOn, linesEvalKey, canEvaluate, uncertain]);
+
+  const executeSave = async (
+    values: DraftValues,
+    submit: boolean,
+    activeEvaluations: ReplenishmentEvaluation[],
+  ) => {
+    const payloadLines = values.lines.map((line, index) => {
+      const evaluation = activeEvaluations[index];
+      if (
+        evaluation?.warningRequired &&
+        (!line.independentNeedConfirmed || !line.independentNeedReason?.trim())
+      ) {
+        throw new Error(`Dòng ${index + 1}: cần xác nhận nhu cầu độc lập và giải trình.`);
+      }
+      return {
+        ...(line.id && { id: line.id }),
+        productId: line.productId,
+        enteredUnit: line.enteredUnit,
+        ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
+        enteredQty: String(line.enteredQty),
+        ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
+        source: sourceFor(line),
+        ...(evaluation?.evaluationKey ? { evaluationKey: evaluation.evaluationKey } : {}),
+        ...(line.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
+        ...(line.independentNeedReason?.trim()
+          ? {
+              independentNeedReason: line.independentNeedReason.trim(),
+            }
+          : {}),
+        ...(line.quantityAdjustmentReason?.trim()
+          ? {
+              quantityAdjustmentReason: line.quantityAdjustmentReason.trim(),
+            }
+          : {}),
+      };
+    });
+
+    const common = {
+      warehouseId: values.warehouseId,
+      neededOn: values.neededOn,
+      triggerReason: values.triggerReason.trim(),
+      ...(values.note?.trim() ? { note: values.note.trim() } : {}),
+      lines: payloadLines,
+    };
+
+    pending.current = initialData
+      ? {
+          update: true,
+          payload: {
+            ...common,
+            id: initialData.id,
+            expectedVersion: initialData.version,
+            operationKey: crypto.randomUUID(),
+          },
+        }
+      : {
+          update: false,
+          payload: {
+            ...common,
+            creationKey: crypto.randomUUID(),
+            action: submit ? 'SUBMIT' : 'SAVE_DRAFT',
+          },
+        };
+
+    const request = pending.current;
+    const response = request.update
+      ? await update(request.payload as UpdateReplenishmentInput).unwrap()
+      : await create(request.payload as CreateReplenishmentInput).unwrap();
+
+    pending.current = null;
+    setUncertain(false);
+    message.success(submit ? 'Đã gửi duyệt yêu cầu bổ sung.' : 'Đã lưu yêu cầu bổ sung.');
+    onSaved({ id: response.data.id, status: response.data.workflowStatus });
   };
+
   const handleSave = async (submit: boolean) => {
     if (!canEvaluate || busy.current) return;
-    busy.current = true; setError('');
+    busy.current = true;
+    setError('');
+    setDialogError('');
     try {
       if (!pending.current) {
         const values = await form.validateFields();
-        if (reviewNeeded || evaluations.length !== values.lines.length) { setError('Kiểm tra nguồn và xác nhận kết quả đánh giá trước khi lưu.'); return; }
-        const payloadLines = values.lines.map((line, index) => {
-          const evaluation = evaluations[index];
-          if (evaluation.warningRequired && (!line.independentNeedConfirmed || !line.independentNeedReason?.trim())) throw new Error(`Dòng ${index + 1}: cần xác nhận nhu cầu độc lập và giải trình.`);
-          return { ...(line.id && { id: line.id }), productId: line.productId, enteredUnit: line.enteredUnit,
-            ...(line.lotId && { lotId: line.lotId }), enteredQty: String(line.enteredQty), reasonNote: line.reasonNote.trim(),
-            source: sourceFor(line), evaluationKey: evaluation.evaluationKey,
-            ...(line.independentNeedConfirmed && { independentNeedConfirmed: true }),
-            ...(line.independentNeedReason?.trim() && { independentNeedReason: line.independentNeedReason.trim() }),
-            ...(line.quantityAdjustmentReason?.trim() && { quantityAdjustmentReason: line.quantityAdjustmentReason.trim() }) };
-        });
-        const common = { warehouseId: values.warehouseId, neededOn: values.neededOn, triggerReason: values.triggerReason.trim(), note: values.note?.trim(), lines: payloadLines };
-        pending.current = initialData ? { update: true, payload: { ...common, id: initialData.id, expectedVersion: initialData.version, operationKey: crypto.randomUUID() } }
-          : { update: false, payload: { ...common, creationKey: crypto.randomUUID(), action: submit ? 'SUBMIT' : 'SAVE_DRAFT' } };
+        if (!values.lines?.length) {
+          setError('Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu.');
+          return;
+        }
+
+        // Tự động đảm bảo kết quả đánh giá mới nhất trước khi lưu/gửi duyệt
+        let activeEvaluations = evaluations;
+        if (activeEvaluations.length !== values.lines.length) {
+          const response = await evaluate({
+            warehouseId: values.warehouseId,
+            neededOn: values.neededOn,
+            ...(initialData && { requestId: initialData.id }),
+            lines: values.lines.map((line) => ({
+              productId: line.productId,
+              source: sourceFor(line),
+            })),
+          }).unwrap();
+          activeEvaluations = response.data;
+          setEvaluations(activeEvaluations);
+        }
+
+        // Khi người dùng gửi hoặc lưu, nếu có yêu cầu mở trước đó hay nguồn vẫn còn theo logic API
+        // thì hiển thị Dialog thông báo, yêu cầu xác nhận mới gửi hoặc lưu đi được.
+        const warnings = checkEvaluationWarnings(values.lines, activeEvaluations, products);
+        if (warnings.length > 0) {
+          setSubmitWarnings(warnings);
+          setPendingSubmitData({ values, evaluations: activeEvaluations, submit });
+          setConfirmSubmitOpen(true);
+          return;
+        }
+
+        // Nếu không có cảnh báo nào, kiểm tra giải trình độc lập (nếu có warningRequired)
+        for (let i = 0; i < values.lines.length; i++) {
+          const line = values.lines[i];
+          const evaluation = activeEvaluations[i];
+          if (
+            evaluation?.warningRequired &&
+            (!line.independentNeedConfirmed || !line.independentNeedReason?.trim())
+          ) {
+            throw new Error(`Dòng ${i + 1}: cần xác nhận nhu cầu độc lập và giải trình.`);
+          }
+        }
+
+        await executeSave(values, submit, activeEvaluations);
+      } else {
+        const request = pending.current;
+        const response = request.update
+          ? await update(request.payload as UpdateReplenishmentInput).unwrap()
+          : await create(request.payload as CreateReplenishmentInput).unwrap();
+
+        pending.current = null;
+        setUncertain(false);
+        message.success('Đã lưu yêu cầu bổ sung.');
+        onSaved({ id: response.data.id, status: response.data.workflowStatus });
       }
-      const request = pending.current;
-      const response = request.update ? await update(request.payload as UpdateReplenishmentInput).unwrap()
-        : await create(request.payload as CreateReplenishmentInput).unwrap();
-      pending.current = null; setUncertain(false);
-      message.success('Đã lưu yêu cầu bổ sung.');
-      onSaved({ id: response.data.id, status: response.data.workflowStatus });
     } catch (cause) {
-      if (cause instanceof Error) setError(cause.message);
-      else {
+      if (cause instanceof Error) {
+        setError(cause.message);
+      } else {
         const failure = captureError(cause);
-        const unknownOutcome = !failure.status || typeof failure.status === 'string' || failure.status >= 500;
+        const unknownOutcome =
+          !failure.status || typeof failure.status === 'string' || failure.status >= 500;
         setUncertain(unknownOutcome && pending.current !== null);
         if (!unknownOutcome) pending.current = null;
       }
-    } finally { busy.current = false; }
+    } finally {
+      busy.current = false;
+    }
   };
 
-  if (!canEvaluate) return <Alert type="warning" showIcon message="Bạn không có đủ quyền để lập hoặc sửa yêu cầu bổ sung." />;
+  const handleUpdateIndependentNeed = (
+    lineIndex: number,
+    confirmed: boolean,
+    reason: string,
+  ) => {
+    setSubmitWarnings((prev) =>
+      prev.map((item) =>
+        item.lineIndex === lineIndex
+          ? { ...item, independentNeedConfirmed: confirmed, independentNeedReason: reason }
+          : item,
+      ),
+    );
 
-  return <Form form={form} layout="vertical" disabled={saving || uncertain} onValuesChange={changed => {
-    const changedLines = changed.lines || [];
-    if ('warehouseId' in changed || 'neededOn' in changed || changedLines.some(line => line && ['productId', 'sourceChoice', 'enteredUnit', 'lotId'].some(key => key in line))) invalidateEvaluation();
-  }} initialValues={initialData ? { ...initialData, neededOn: replenishmentDateInput(initialData.neededOn), lines: initialData.lines.map(line => ({ ...line, sourceChoice: sourceChoice(line.source) })) }
-    : { neededOn: localDate(), lines: [{ sourceChoice: 'MANUAL_OTHER' }] }} className="space-y-6">
-    {error && <Alert type="error" message={error} showIcon />}
-    {uncertain && <Alert type="warning" message="Chưa xác định được kết quả lần lưu. Giữ nguyên biểu mẫu và thử lại đúng lần gửi này." showIcon />}
-    <section className="space-y-4">
-      <h3 className="text-base font-semibold text-text-main">Thông tin yêu cầu</h3>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Form.Item name="warehouseId" label="Kho nhận hàng" rules={[{ required: true, message: 'Chọn kho nhận hàng.' }]}>
-          <Select loading={loadingOptions} options={(options?.data?.warehouses || []).map(w => ({ value: w.id, label: `${w.name} (${w.code})` }))} />
-        </Form.Item>
-        <Form.Item name="neededOn" label="Ngày cần hàng" rules={[{ required: true, message: 'Chọn ngày cần hàng.' }]}><Input type="date" /></Form.Item>
-      </div>
-      <Form.Item name="triggerReason" label="Lý do bổ sung chung" rules={[{ required: true, whitespace: true, message: 'Nhập lý do bổ sung.' }, { max: 200 }]}><Input.TextArea rows={2} maxLength={200} /></Form.Item>
-      <Form.Item name="note" label="Ghi chú nội bộ"><Input.TextArea rows={2} maxLength={2000} /></Form.Item>
-    </section>
-    <section className="space-y-4">
-      <h3 className="text-base font-semibold text-text-main">Mặt hàng và nguồn nhu cầu</h3>
-      <p className="text-sm text-text-secondary">Chọn nguồn cho từng dòng. Kiểm tra chỉ đọc dữ liệu; yêu cầu chỉ được tạo khi lưu.</p>
-      <Form.List name="lines">{(fields, { add, remove }) => <div className="space-y-6">{fields.map((field, index) => {
-        const line = lines[index];
-        const product = products.find(p => p.id === line?.productId);
-        const assessment = evaluations[index];
-        const sourceOptions = [...new Map(sources.flatMap(doc => doc.items.filter(item => item.productId === line?.productId).map(item => ({ value: `${doc.documentType}:${doc.id}:${doc.documentType === 'stocktakes' ? '' : item.id}`, label: `${doc.documentNo || doc.id} · ${item.label}` }))).map(option => [option.value, option])).values()];
-        return <section key={field.key} className="space-y-4 border-t border-border-divider pt-4">
-          <div className="flex items-center justify-between gap-4"><h4 className="font-semibold">Mặt hàng {index + 1}</h4>{fields.length > 1 && <Button variant="ghost" aria-label={`Xóa mặt hàng ${index + 1}`} leftIcon={<DeleteOutlined />} onClick={() => { remove(field.name); invalidateEvaluation(); }}>Xóa dòng</Button>}</div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Form.Item name={[field.name, 'productId']} label="Sản phẩm" rules={[{ required: true, message: 'Chọn sản phẩm.' }]}><Select showSearch optionFilterProp="label" loading={loadingOptions}
-              onChange={() => { form.setFieldValue(['lines', field.name, 'enteredUnit'], undefined); form.setFieldValue(['lines', field.name, 'lotId'], undefined); form.setFieldValue(['lines', field.name, 'sourceChoice'], 'MANUAL_OTHER'); }}
-              options={products.map(p => ({ value: p.id, label: `${p.sku} · ${p.name}` }))} /></Form.Item>
-            <Form.Item name={[field.name, 'sourceChoice']} label="Nguồn nhu cầu" rules={[{ required: true, message: 'Chọn nguồn nhu cầu.' }]}><Select disabled={!line?.productId} options={[{ value: 'MANUAL_OTHER', label: 'Nhu cầu khác có giải trình' }, { value: 'STOCK_THRESHOLD', label: 'Bổ sung theo ngưỡng tồn' }, ...sourceOptions]} /></Form.Item>
-            <Form.Item name={[field.name, 'enteredUnit']} label="Đơn vị nhập" rules={[{ required: true, message: 'Chọn đơn vị.' }]}><Select options={[...new Set([product?.baseUnit, 'BOX', 'M2'].filter((v): v is string => Boolean(v)))].map(value => ({ value, label: value }))} /></Form.Item>
-            <Form.Item name={[field.name, 'lotId']} label="Lô và quy cách thùng" rules={line?.enteredUnit === 'BOX' ? [{ required: true, message: 'Chọn lô để xác định số viên mỗi thùng.' }] : []}>
-              <ReplenishmentLotSelect productId={line?.productId} warehouseId={warehouseId} requestId={initialData?.id} allowed={authorized} />
-            </Form.Item>
-            <Form.Item name={[field.name, 'enteredQty']} label="Số lượng yêu cầu" rules={[{ required: true, message: 'Nhập số lượng.' }, { pattern: /^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/, message: 'Nhập số dương, tối đa 6 số lẻ.' }, { validator: (_, value) => /^0(?:\.0+)?$/.test(String(value)) ? Promise.reject(new Error('Số lượng phải lớn hơn 0.')) : Promise.resolve() }]}><Input inputMode="decimal" /></Form.Item>
+    if (pendingSubmitData) {
+      const updatedLines = [...pendingSubmitData.values.lines];
+      if (updatedLines[lineIndex]) {
+        updatedLines[lineIndex] = {
+          ...updatedLines[lineIndex],
+          independentNeedConfirmed: confirmed,
+          independentNeedReason: reason,
+        };
+      }
+      setPendingSubmitData({
+        ...pendingSubmitData,
+        values: {
+          ...pendingSubmitData.values,
+          lines: updatedLines,
+        },
+      });
+    }
+
+    form.setFieldValue(['lines', lineIndex, 'independentNeedConfirmed'], confirmed);
+    form.setFieldValue(['lines', lineIndex, 'independentNeedReason'], reason);
+  };
+
+  const handleConfirmSubmitFromDialog = async () => {
+    if (!pendingSubmitData || busy.current) return;
+    setDialogError('');
+
+    // Kiểm tra các dòng yêu cầu giải trình nhu cầu độc lập
+    for (const item of submitWarnings) {
+      if (item.warningRequired) {
+        if (!item.independentNeedConfirmed || !item.independentNeedReason?.trim()) {
+          setDialogError(
+            `Dòng ${item.lineIndex + 1} (${item.productName}): Vui lòng xác nhận nhu cầu độc lập và nhập lý do giải trình.`,
+          );
+          return;
+        }
+      }
+    }
+
+    busy.current = true;
+    setError('');
+    try {
+      await executeSave(
+        pendingSubmitData.values,
+        pendingSubmitData.submit,
+        pendingSubmitData.evaluations,
+      );
+      setConfirmSubmitOpen(false);
+      setPendingSubmitData(null);
+      setDialogError('');
+    } catch (cause) {
+      if (cause instanceof Error) {
+        setError(cause.message);
+        setDialogError(cause.message);
+      } else {
+        captureError(cause);
+      }
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const handleCancelSubmitDialog = () => {
+    setConfirmSubmitOpen(false);
+    setPendingSubmitData(null);
+    setDialogError('');
+  };
+
+  const handleAddProduct = (product: ReplenishmentOptionProduct) => {
+    const currentLines: DraftLine[] = form.getFieldValue('lines') || [];
+    // If the only line in the table is an unassigned empty placeholder, replace it
+    const isSingleEmptyLine = currentLines.length === 1 && !currentLines[0]?.productId;
+
+    const defaultUnit = product.units?.[0]?.code || product.baseUnit || 'PIECE';
+
+    const newLine: DraftLine = {
+      productId: product.id,
+      enteredUnit: defaultUnit,
+      sourceChoice: 'MANUAL_OTHER',
+      enteredQty: '',
+      reasonNote: '',
+    };
+
+    if (isSingleEmptyLine) {
+      form.setFieldsValue({ lines: [newLine] });
+    } else {
+      form.setFieldsValue({ lines: [...currentLines, newLine] });
+    }
+    if (!form.getFieldValue('warehouseId') && warehouses.length > 0) {
+      form.setFieldsValue({ warehouseId: warehouses[0].id });
+    }
+  };
+
+  if (!canEvaluate) {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        message="Bạn không có đủ quyền để lập hoặc sửa yêu cầu bổ sung."
+      />
+    );
+  }
+
+  return (
+    <>
+      <Form
+        form={form}
+        layout="vertical"
+        disabled={saving || uncertain}
+        initialValues={
+          initialData
+            ? {
+                ...initialData,
+                neededOn: replenishmentDateInput(initialData.neededOn),
+                lines: initialData.lines.map((line) => {
+                  const docNo =
+                    (line.source as any)?.references?.[0]?.document?.documentNo ||
+                    (line.source as any)?.documentNo ||
+                    (line.source?.documentId ? `CT-${line.source.documentId.slice(-6)}` : undefined);
+                  const docType =
+                    line.source?.documentType ||
+                    (line.source?.triggerType === 'SALES_SHORTAGE' ? 'sales_orders' : 'stocktakes');
+                  return {
+                    ...line,
+                    sourceChoice: sourceChoice(line.source),
+                    sourceDocInfo: docNo
+                      ? {
+                          documentNo: docNo,
+                          documentType: docType,
+                        }
+                      : undefined,
+                  };
+                }),
+              }
+            : {
+                warehouseId: warehouses[0]?.id,
+                neededOn: localDate(),
+                lines: [],
+              }
+        }
+        className="space-y-6"
+      >
+        {error && <Alert type="error" message={error} showIcon />}
+        {uncertain && (
+          <Alert
+            type="warning"
+            message="Chưa xác định được kết quả lần lưu. Giữ nguyên biểu mẫu và thử lại đúng lần gửi này."
+            showIcon
+          />
+        )}
+
+        {/* Responsive 2-column layout: Left (Search + Table) vs Right (Thông tin yêu cầu) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Cột chính bên trái: Tìm kiếm sản phẩm + Bảng danh sách */}
+          <section className="xl:col-span-8 2xl:col-span-9 min-w-0">
+            <Card className="bg-white shadow-2xs border-border-divider">
+              <div className="border-b border-border-divider pb-3 mb-4">
+                <h3 className="text-base font-semibold text-text-main">Danh sách sản phẩm</h3>
+              </div>
+
+              <div className="space-y-4">
+                {/* Thanh tìm kiếm sản phẩm phía trên */}
+                <ReplenishmentProductSearch
+                  products={products}
+                  loading={loadingOptions}
+                  disabled={saving || uncertain}
+                  onSelectProduct={handleAddProduct}
+                />
+
+                {/* Bảng sản phẩm với Double Scroll (cuộn ngang kép) và cuộn dọc */}
+                <Form.List name="lines">
+                  {(fields, { remove }) => (
+                    <ReplenishmentProductTable
+                      fields={fields}
+                      remove={remove}
+                      form={form}
+                      lines={lines}
+                      products={products}
+                      sources={sources}
+                      evaluations={evaluations}
+                      warehouseId={effectiveWarehouseId}
+                      requestId={initialData?.id}
+                      authorized={authorized}
+                      onInvalidate={invalidateEvaluation}
+                    />
+                  )}
+                </Form.List>
+              </div>
+            </Card>
+          </section>
+
+          {/* Cột phụ bên phải: Thông tin yêu cầu & Thao tác */}
+          <aside className="xl:col-span-4 2xl:col-span-3 min-w-0">
+            <ReplenishmentSidebarInfo
+              warehouses={warehouses}
+              loadingOptions={loadingOptions}
+              evaluating={evaluating}
+              saving={saving}
+              uncertain={uncertain}
+              isInitialData={Boolean(initialData)}
+              onSave={(submit) => void handleSave(submit)}
+              onCancel={onCancel}
+            />
+          </aside>
+        </div>
+      </Form>
+
+      {/* Dialog xác nhận khi gửi hoặc lưu nếu có yêu cầu mở trước đó hoặc nguồn vẫn còn */}
+      <Dialog
+        open={confirmSubmitOpen}
+        onClose={handleCancelSubmitDialog}
+        title={
+          <div className="flex items-center gap-2 text-warning font-bold">
+            <WarningOutlined className="text-warning text-lg" />
+            <span>
+              {pendingSubmitData?.submit
+                ? 'Cảnh báo nguồn hàng & Xác nhận gửi duyệt'
+                : 'Cảnh báo nguồn hàng & Xác nhận lưu'}
+            </span>
           </div>
-          <Form.Item name={[field.name, 'reasonNote']} label="Lý do cho dòng này" rules={[{ required: true, whitespace: true, message: 'Nhập lý do cho dòng.' }, { max: 2000 }]}><Input.TextArea rows={2} maxLength={2000} /></Form.Item>
-          <Form.Item name={[field.name, 'quantityAdjustmentReason']} label="Giải trình nếu lượng đề nghị khác lượng gợi ý"><Input.TextArea rows={2} maxLength={2000} /></Form.Item>
-          {assessment && <div className="space-y-3 bg-bg-neutral p-4" aria-live="polite">
-            <p className="text-sm">Khả dụng: <strong>{assessment.availableQtyBase}</strong> · Nguồn sắp về: <strong>{assessment.incomingCoverageQtyBase}</strong> · Đang đề nghị: <strong>{assessment.pendingRequestCoverageQtyBase}</strong> · Còn thiếu: <strong>{assessment.suggestedQtyBase}</strong> đơn vị gốc.</p>
-            {assessment.supplyStatus === 'OPTIONS_AVAILABLE' && <Alert type="info" showIcon message={`Kho khác có ${assessment.otherWarehouseAvailableQtyBase || '0'} đơn vị gốc có thể xem xét điều chuyển. Xác nhận phương án mua bổ sung sau khi đã đối chiếu nguồn này.`} />}
-            {assessment.relatedRequests.map(rr => <p key={`${rr.id}-${rr.qtyBase}`} className="text-sm">{rr.documentNo}: {rr.qtyBase} đơn vị gốc ({rr.workflowStatus})</p>)}
-            {assessment.warningRequired && <><Alert type="warning" showIcon message="Đã có yêu cầu đang mở cùng kho và sản phẩm. Chỉ tiếp tục nếu đây là nhu cầu độc lập." />
-              <Form.Item name={[field.name, 'independentNeedConfirmed']} valuePropName="checked"><Checkbox>Tôi xác nhận đây là nhu cầu độc lập</Checkbox></Form.Item>
-              <Form.Item name={[field.name, 'independentNeedReason']} label="Giải trình nhu cầu độc lập"><Input.TextArea rows={2} maxLength={2000} /></Form.Item></>}
-          </div>}
-        </section>;
-      })}<Button variant="outline" leftIcon={<PlusOutlined />} onClick={() => { add({ sourceChoice: 'MANUAL_OTHER' }); invalidateEvaluation(); }}>Thêm mặt hàng</Button></div>}</Form.List>
-    </section>
-    <div className="space-y-3">
-      <Button variant="outline" loading={evaluating} onClick={() => void handleEvaluate()}>Kiểm tra nguồn và yêu cầu đang mở</Button>
-      {reviewNeeded && <Alert type="info" message="Xem lại số liệu mới, giữ hoặc điều chỉnh lượng đã nhập, rồi xác nhận kết quả đánh giá." action={<Button variant="outline" onClick={() => { setReviewNeeded(false); setError(''); }}>Xác nhận đã xem</Button>} />}
-    </div>
-    <div className="flex flex-col justify-end gap-3 sm:flex-row">
-      <Button variant="outline" disabled={saving || uncertain} onClick={onCancel}>Hủy bỏ</Button>
-      <Button variant="outline" disabled={evaluating} loading={saving} onClick={() => void handleSave(false)}>{uncertain ? 'Thử lại lần lưu trước' : initialData ? 'Lưu thay đổi' : 'Lưu nháp'}</Button>
-      {!initialData && !uncertain && <Button disabled={evaluating} loading={saving} onClick={() => void handleSave(true)}>Gửi duyệt ngay</Button>}
-    </div>
-  </Form>;
+        }
+        width={720}
+        footer={
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-divider">
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={handleCancelSubmitDialog}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              className="bg-brand-primary text-white hover:bg-brand-primary/90"
+              loading={saving}
+              onClick={() => void handleConfirmSubmitFromDialog()}
+            >
+              {pendingSubmitData?.submit
+                ? 'Xác nhận gửi duyệt'
+                : initialData
+                ? 'Xác nhận lưu thay đổi'
+                : 'Xác nhận lưu nháp'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-2">
+          <Alert
+            type="warning"
+            showIcon
+            message={
+              pendingSubmitData?.submit
+                ? 'Phát hiện yêu cầu bổ sung đang mở hoặc nguồn hàng vẫn còn khả dụng'
+                : 'Phát hiện yêu cầu bổ sung đang mở hoặc nguồn hàng vẫn còn khả dụng trước khi lưu'
+            }
+            description={
+              pendingSubmitData?.submit
+                ? 'Hệ thống nhận thấy một số mặt hàng trong danh sách có yêu cầu bổ sung chưa hoàn thành hoặc vẫn còn nguồn hàng khả dụng. Vui lòng xem kỹ thông tin bên dưới trước khi quyết định gửi duyệt.'
+                : 'Hệ thống nhận thấy một số mặt hàng trong danh sách có yêu cầu bổ sung chưa hoàn thành hoặc vẫn còn nguồn hàng khả dụng. Vui lòng xem kỹ thông tin bên dưới trước khi quyết định lưu.'
+            }
+          />
+
+          {dialogError && <Alert type="error" message={dialogError} showIcon />}
+
+          <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
+            {submitWarnings.map((item) => (
+              <div
+                key={item.lineIndex}
+                className="p-3 rounded-lg border border-border-divider bg-[#f8f9fc] space-y-2 text-sm"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
+                  <div className="font-semibold text-text-main">
+                    Dòng {item.lineIndex + 1}: {item.productName}
+                  </div>
+                  <Tag className="font-mono text-xs">{item.sku}</Tag>
+                </div>
+
+                {item.hasOpenRequests && (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-warning-text font-medium text-xs">
+                      <WarningOutlined />
+                      <span>Có yêu cầu bổ sung đang mở trước đó:</span>
+                    </div>
+                    {item.openRequests.length > 0 ? (
+                      <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
+                        {item.openRequests.map((rr) => (
+                          <li key={`${rr.id}-${rr.qtyBase}`}>
+                            Mã phiếu: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng:{' '}
+                            <strong>{rr.qtyBase}</strong> đơn vị gốc ({rr.workflowStatus})
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-text-secondary pl-2">
+                        Đã có phiếu đang đề nghị bổ sung cùng kho & sản phẩm.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {item.hasAvailableSource && (
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-center gap-1.5 text-brand-primary font-medium text-xs">
+                      <InfoCircleOutlined className="text-brand-primary" />
+                      <span>Nguồn hàng vẫn còn theo dữ liệu hiện tại:</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs pl-2">
+                      <div className="p-2 rounded bg-white border border-border-divider">
+                        <span className="text-text-secondary block">Tồn kho khả dụng:</span>
+                        <strong className="text-text-main text-sm">{item.availableQtyBase}</strong>
+                      </div>
+                      <div className="p-2 rounded bg-white border border-border-divider">
+                        <span className="text-text-secondary block">Nguồn sắp về:</span>
+                        <strong className="text-text-main text-sm">{item.incomingCoverageQtyBase}</strong>
+                      </div>
+                      {Number(item.otherWarehouseAvailableQtyBase || 0) > 0 && (
+                        <div className="p-2 rounded bg-white border border-border-divider col-span-2 sm:col-span-1">
+                          <span className="text-text-secondary block">Kho khác có sẵn:</span>
+                          <strong className="text-brand-primary text-sm">{item.otherWarehouseAvailableQtyBase}</strong>
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-xs text-text-secondary pl-2 pt-0.5">
+                      Lượng thiếu tính toán sau khi bù trừ: <strong className="text-brand-primary">{item.suggestedQtyBase}</strong> đơn vị gốc.
+                    </div>
+                  </div>
+                )}
+
+                {item.warningRequired && (
+                  <div className="rounded-lg border border-warning-border bg-warning-bg/40 p-3 space-y-2 mt-2">
+                    <div className="flex items-center gap-2 text-warning-text font-medium text-xs">
+                      <WarningOutlined />
+                      <span>
+                        Đã có yêu cầu đang mở cùng kho và sản phẩm. Chỉ tiếp tục nếu đây là nhu cầu độc lập.
+                      </span>
+                    </div>
+                    <div className="pt-1">
+                      <Checkbox
+                        checked={Boolean(item.independentNeedConfirmed)}
+                        onChange={(e) =>
+                          handleUpdateIndependentNeed(
+                            item.lineIndex,
+                            e.target.checked,
+                            item.independentNeedReason || '',
+                          )
+                        }
+                      >
+                        <span className="text-xs font-medium">Tôi xác nhận đây là nhu cầu độc lập</span>
+                      </Checkbox>
+                    </div>
+                    <div>
+                      <label className="text-xs text-text-secondary block mb-1">
+                        Giải trình nhu cầu độc lập <span className="text-text-error">*</span>:
+                      </label>
+                      <Input.TextArea
+                        rows={2}
+                        maxLength={2000}
+                        value={item.independentNeedReason || ''}
+                        onChange={(e) =>
+                          handleUpdateIndependentNeed(
+                            item.lineIndex,
+                            Boolean(item.independentNeedConfirmed),
+                            e.target.value,
+                          )
+                        }
+                        placeholder="Nhập lý do giải trình nhu cầu độc lập..."
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <p className="text-xs text-text-tertiary text-center pt-1">
+            Nhấn{' '}
+            <strong>
+              {pendingSubmitData?.submit
+                ? 'Xác nhận gửi duyệt'
+                : initialData
+                ? 'Xác nhận lưu thay đổi'
+                : 'Xác nhận lưu nháp'}
+            </strong>{' '}
+            để tiếp tục.
+          </p>
+        </div>
+      </Dialog>
+    </>
+  );
 }
+
+export default ReplenishmentDraftEditor;

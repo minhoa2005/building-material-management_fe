@@ -21,9 +21,9 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | UC-01 | View replenishment request list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-02 | View replenishment request details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-03 | Create Replenishment Draft | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-04 | Update Replenishment Draft or Returned Request | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-05 | Submit Replenishment Request | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-03 | Create Replenishment Draft | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductSearch.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx`, `useDoubleScroll.test.ts` | Redesigned creation UI: Split 2-column layout (white cards, top-aligned), product search with 300ms debounce, thumbnail and auto-add on hover/click, dedicated table with Double Scrollbar (top & bottom overflow-x), separate Lô/Quy cách column with default unassigned lot, and clean top alignment with sidebar request info. Source document selection modal with role-based single tab (warehouse -> Stocktakes, sales -> Sales Orders), instant 1-click select without modal footer, dashed/solid button state toggle displaying doc code, and 1-click red delete button to reset to manual need. |
+| UC-04 | Update Replenishment Draft or Returned Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Supported editing draft or returned request with Saigon timezone preservation, conflict evaluation (409 acknowledgment), uncertain outcome retry, lot selection, and source document switching or clearing. |
+| UC-05 | Submit Replenishment Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Direct submission and draft submission with validation, evaluation key attachment, source document mapping (sourceType, sourceDocId, sourceDocNo), and independent need reason handling. |
 | UC-06 | Approve or reject replenishment request | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-07 | View purchase order list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-08 | View purchase order details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -36,11 +36,11 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-15 | View goods receipt details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-16 | Create goods receipt from purchase order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-17 | View product list | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-18 | View product details | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-18 | View product details | FE-02 | ACTIVE | Implemented | Passed | `accountantAccess.test.tsx`, `salesAccess.test.tsx`, `warehouseAccess.test.tsx` | Redesigned with master-detail layout, 1:1 image gallery with lightbox zoom, 1-click SKU copy, ERP specs matrix, scaled-up typography, NSX highlight metric placement, and removed version badge |
 | UC-19 | Create Product | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-20 | Update Product Information | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-21 | Change Product Status | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-22 | Define Packaging Conversion Version | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-22 | Define Packaging Conversion Version | FE-02 | ACTIVE | Implemented | Passed | `accountantAccess.test.tsx`, `warehouseAccess.test.tsx` | ProductConversionModal dialog fixed (footer=null default), optional verificationReference without mandatory blocking rule, and realtime conversion creation mutation |
 | UC-23 | Configure Warehouse Stock Policy | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-24 | View lot list | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-25 | View lot details | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
