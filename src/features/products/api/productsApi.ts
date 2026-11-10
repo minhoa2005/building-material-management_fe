@@ -47,6 +47,8 @@ export interface ProductListItem {
   thicknessMm?: string | number | null;
   heightMm?: string | number | null;
   origin?: string | null;
+  color?: string | null;
+  imageUrls?: string[];
   description?: string | null;
   createdAt: string;
   updatedAt?: string | null;

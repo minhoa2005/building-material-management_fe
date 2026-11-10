@@ -99,6 +99,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
       onClose={onClose}
       title={`Cấu hình chính sách tồn kho: ${product.name || product.sku}`}
       className="max-w-md"
+      footer={null}
     >
       <Form
         form={form}
