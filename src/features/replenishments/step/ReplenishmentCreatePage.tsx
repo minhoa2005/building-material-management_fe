@@ -1,20 +1,20 @@
 import { useNavigate } from 'react-router-dom';
 import { CheckSquareOutlined } from '@ant-design/icons';
-import { useCurrentRole } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import { PageHeader, Result } from '@shared/ui';
 import { ReplenishmentDraftEditor } from '../components/ReplenishmentDraftEditor';
 
-export const ReplenishmentCreatePage = () => {
-  const role = useCurrentRole();
+export const ReplenishmentCreatePage: React.FC = () => {
+  const canCreate = useHasPermission('replenishment_request:create');
   const navigate = useNavigate();
-  const canCreate = role === 'warehouse' || role === 'sales';
+
 
   if (!canCreate) {
     return (
       <Result
         status="403"
         title="Truy cập bị từ chối"
-        subTitle="Chỉ nhân viên Kho (Warehouse) hoặc Kinh doanh (Sales) mới có quyền tạo yêu cầu bổ sung hàng."
+        subTitle="Bạn chưa được cấp quyền tạo yêu cầu bổ sung hàng."
       />
     );
   }

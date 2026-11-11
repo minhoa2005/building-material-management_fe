@@ -150,7 +150,7 @@ describe('session navigation', () => {
 
   it('recognizes Back to the initial key even when the session role changes', async () => {
     localStorage.setItem('claim_access_token', 'token');
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin' }));
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read'] }));
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/accounts'] });
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
     await router.navigate('/warehouse');

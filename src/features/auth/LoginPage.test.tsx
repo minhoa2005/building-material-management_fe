@@ -37,6 +37,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
   describe('getFirstSidebarRouteForRole mapping', () => {
     it('maps correctly to the first route in sidebar for each role', () => {
+      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'purchase_order:read'] }));
       // Admin: mục đầu tiên trong sidebar là Quản lý tài khoản
       expect(getFirstSidebarRouteForRole('admin')).toBe('/accounts');
       expect(getFirstSidebarRouteForRole('ADMIN')).toBe('/accounts');
@@ -56,6 +57,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
     });
 
     it('getTargetRouteByRole alias behaves identically', () => {
+      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read'] }));
       expect(getTargetRouteByRole('warehouse')).toBe('/warehouse');
       expect(getTargetRouteByRole('sales')).toBe('/issue-requests');
       expect(getTargetRouteByRole('admin')).toBe('/accounts');

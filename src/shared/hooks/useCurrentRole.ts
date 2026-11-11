@@ -9,6 +9,8 @@ export interface CurrentUser {
   roles?: string[];
   email?: string;
   roleTitle?: string;
+  warehouseIds?: string[];
+  /** Only used by unported demo screens; live APIs use warehouseIds. */
   warehouseId?: string;
   permissions?: string[];
 }
@@ -127,7 +129,8 @@ export function useSessionPermissions(): readonly string[] {
 export function hasPermission(permissionKey: string): boolean {
   const user = getCurrentUser();
   if (!user) return false;
-  const perms = user.permissions !== undefined ? user.permissions : (ROLE_DEFAULT_PERMISSIONS[user.role] || []);
+
+  const perms = user.permissions || [];
   // Supports matching both "module.action" and "module:action"
   const normalizedKey = permissionKey.replace('.', ':');
   return perms.some((p) => p === permissionKey || p.replace('.', ':') === normalizedKey);

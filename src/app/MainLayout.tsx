@@ -1,3 +1,4 @@
+import { canOpenRoute } from './routeAccess';
 import { Suspense, useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
@@ -187,7 +188,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)) &&
+          canOpenRoute(route.path, route.meta?.allowedRoles, currentUserRole) &&
           (!route.meta?.requiredPermission || permissions.includes(route.meta.requiredPermission) || (getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false)),
       )
       .sort((a, b) => {

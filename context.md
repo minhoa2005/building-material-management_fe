@@ -1,3 +1,5 @@
+> 10/11/2026: [Hợp đồng 18 UC HieuDT, ba iteration](../../BE/building-material-management/git_doc/docs/08_api/HIEUDT_ITERATIONS_NATIVE.md) là nguồn hiện hành cho các màn /orders, /outbound-deliveries, /picking-tasks, /location-moves, /transfers, /stocktakes và báo cáo vận hành. Các màn này gọi API native; dùng permissions thật, version và idempotency khi ghi. Nhánh HieuDT đã gộp main và khôi phục công việc đang sửa. Build/component tests không thay thế browser E2E; dữ liệu đầu vào phương án kiểm kê và cấu hình upload vẫn phải sẵn sàng.
+
 # WMSD — Agent context FE
 
 > **Quy đổi trên chi tiết sản phẩm — 09/11/2026.** Tab **Quy cách đóng gói & Quy đổi** hiển thị `currentConversions` của lô đã xác minh được tạo gần nhất, hoặc cấu hình cấp sản phẩm theo điều kiện dự phòng của BE. Tab **Lịch sử quy đổi** hiển thị danh sách phiên bản riêng. Xem [hợp đồng Conversion](../be/git_doc/docs/08_api/CONVERSIONS.md).
@@ -16,6 +18,15 @@
 > Tiến độ 03/11/2026: PO detail có ReceivingWorkspace dùng API thật cho list/create/update/confirm inspection, review/post GR và cancel draft; chọn lotId thật, quantity chuỗi, clientLineKey/đích GR được lưu, retry lỗi mạng giữ key/payload trong phiên. Header-only draft được phép. Chưa có UI custody resolution/put-away mua, receipt standalone vẫn là demo; xem BE docs/po-receiving-proposal/IMPLEMENTATION.md để biết giới hạn chính xác.
 
 > Contract BE nhận mua mới 02/11/2026: form PO_INSPECTION theo từng chuyến; confirm ghi custody NCC và sinh tối đa một GR draft, post GR riêng chuyển lượng ACCEPT sang STORE. Direct PO/inspection/supplier refs và deliverer snapshots; API `/api/po-inspections`, `/api/purchase-receipts`, `/api/purchase-orders/:id/inspection-context` và `/:id/inspections`. Warehouse assigned write, Owner/Accountant scoped read. FE chưa nối UI trong gói này; khi nối dùng ID/version/key thật, giữ input khi lỗi, nhận decimal strings và không tự coi confirm inspection đã tăng owned/available. Contract tại [IMPLEMENTATION.md](../be/docs/po-receiving-proposal/IMPLEMENTATION.md). Quyết định này thay chain ARRIVAL/INSPECTION mua mới trong các ghi chú lịch sử phía dưới; CR/FD và put-away không đổi trong gói nhận mua.
+
+Contract native BF03/BF04 cập nhật 07/11/2026: xem
+[BF03](../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md)
+và [BF04](../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md).
+BF03 chỉ OPEN/CONFIRMED/CANCELLED, creator confirm trọn lệnh một lần. BF04 UI
+đã dùng form chọn kho/tồn/staging/nhận/putaway và quyền permission + kho;
+`options.sourceWarehouseIds` giới hạn kho thao tác, danh mục warehouses cho chọn
+kho đích. Payload dùng enteredUnit và decimal string, bỏ conversionId cũ.
+Các mô tả baseline bên dưới cần đối chiếu hợp đồng này khi có khác biệt.
 
 > Phạm vi file: frontend React tại src/fe. Dùng để code UC theo baseline 3.3.0, không phải tài liệu dịch ngược code thành SRS. **Không tự commit.**
 

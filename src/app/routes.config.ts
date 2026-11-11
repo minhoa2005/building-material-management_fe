@@ -1,3 +1,4 @@
+import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
 
@@ -59,9 +60,9 @@ export function getFirstSidebarRouteForRole(
 
   const allowedSidebarRoutes = routesConfig.filter((route) => {
     if (!route.meta?.sidebar) return false;
-    if (permissions && !hasRoutePermission(route)) return false;
-    if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
-    return route.meta.allowedRoles.some((ar) =>
+    if (!hasRoutePermission(route)) return false;
+    if (canOpenRoute(route.path, route.meta?.allowedRoles, primaryRole)) return true;
+    return route.meta?.allowedRoles?.some((ar) =>
       userRoles.includes(ar.toLowerCase().trim()),
     );
   });
@@ -78,8 +79,8 @@ export function getFirstSidebarRouteForRole(
         return false;
       }
       if (!hasRoutePermission(route)) return false;
-      if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
-      return route.meta.allowedRoles.some((ar) =>
+      if (canOpenRoute(route.path, route.meta?.allowedRoles, primaryRole)) return true;
+      return route.meta?.allowedRoles?.some((ar) =>
         userRoles.includes(ar.toLowerCase().trim()),
       );
     });
@@ -183,7 +184,7 @@ export const routesConfig: AppRouteItem[] = [
       requiredPermission: 'product_lot:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
-        label: 'Lô Hàng Tone/Cỡ',
+        label: 'Lô Hàng & Quy Cách',
         key: '/lots',
         order: 3,
       },
@@ -254,7 +255,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/stocktakes',
     lazyComponent: lazy(() =>
-      import('@features/stocktakes/list/StocktakesPage').then((m) => ({ default: m.StocktakesPage })),
+      import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakesPage })),
     ),
     meta: {
       title: 'Đợt Kiểm Kê Kho',
@@ -330,7 +331,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/stock-balance',
     lazyComponent: lazy(() =>
-      import('@features/reports/list/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+      import('@features/operational-reports/live').then((m) => ({ default: m.OperationalReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Nhập Xuất Tồn',
@@ -346,7 +347,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/transfer',
     lazyComponent: lazy(() =>
-      import('@features/reports/list/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+      import('@features/operational-reports/live').then((m) => ({ default: m.OperationalReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Chuyển Kho',
@@ -590,7 +591,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/stocktakes/:id',
     lazyComponent: lazy(() =>
-      import('@features/stocktakes/detail/StocktakeDetailPage').then((m) => ({ default: m.StocktakeDetailPage })),
+      import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakePage })),
     ),
     meta: {
       title: 'Chi Tiết Đợt Kiểm Kê',
@@ -601,7 +602,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/inventory-by-lot-location',
     lazyComponent: lazy(() =>
-      import('@features/reports/list/InventoryByLotLocationReportPage').then((m) => ({ default: m.InventoryByLotLocationReportPage })),
+      import('@features/operational-reports/live').then((m) => ({ default: m.OperationalReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Tồn Theo Lô & Vị Trí',
@@ -617,7 +618,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/stocktake-adjustment',
     lazyComponent: lazy(() =>
-      import('@features/reports/list/StocktakeAdjustmentReportPage').then((m) => ({ default: m.StocktakeAdjustmentReportPage })),
+      import('@features/operational-reports/live').then((m) => ({ default: m.OperationalReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Kiểm Kê & Điều Chỉnh',
@@ -731,7 +732,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/reports/purchase-receipt',
     lazyComponent: lazy(() =>
-      import('@features/reports/list/PurchaseReceiptReportPage').then((m) => ({ default: m.PurchaseReceiptReportPage })),
+      import('@features/operational-reports/live').then((m) => ({ default: m.OperationalReportsPage })),
     ),
     meta: {
       title: 'Báo Cáo Mua Hàng & Nhập Hàng',
@@ -880,10 +881,16 @@ export const routesConfig: AppRouteItem[] = [
       },
     },
   },
+  { path: '/orders/create', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.CreateSalesOrderPage}))), meta: {title:'Tạo đơn bán',requiresAuth:true,requiredPermission:'sales_order:create'} },
+  { path: '/orders/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.SalesOrderPage}))), meta: {title:'Chi tiết đơn bán',requiresAuth:true,requiredPermission:'sales_order:read'} },
+  { path: '/outbound-deliveries', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.OutboundOrdersPage}))), meta: {title:'Lệnh giao hàng',requiresAuth:true,requiredPermission:'outbound_delivery:read',sidebar:{label:'Lệnh giao hàng',key:'/outbound-deliveries',order:36}} },
+  { path: '/outbound-deliveries/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.OutboundOrderPage}))), meta: {title:'Chi tiết lệnh giao',requiresAuth:true,requiredPermission:'outbound_delivery:read'} },
+  { path: '/picking-tasks', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.PickingTasksPage}))), meta: {title:'Nhiệm vụ soạn hàng',requiresAuth:true,requiredPermission:'picking_task:read',sidebar:{label:'Nhiệm vụ soạn hàng',key:'/picking-tasks',order:38}} },
+  { path: '/picking-tasks/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.PickingTaskPage}))), meta: {title:'Chi tiết nhiệm vụ soạn',requiresAuth:true,requiredPermission:'picking_task:read'} },
   {
     path: '/orders',
     lazyComponent: lazy(() =>
-      import('@features/orders').then((m) => ({ default: m.OrderPage })),
+      import('@features/sales-execution').then((m) => ({ default: m.SalesOrdersPage })),
     ),
     meta: {
       title: 'Đơn Hàng & Giao Nhận',
@@ -935,19 +942,19 @@ export const routesConfig: AppRouteItem[] = [
   },
   {
     path: '/warehouse/outbound-deliveries',
-    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseOutboundListPage }))),
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrdersPage }))),
     meta: { title: 'Phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'], sidebar: {
       label: 'Phiếu xuất kho', sectionTitle: 'PHÂN HỆ KHO VẬN', key: '/warehouse/outbound-deliveries', order: 33,
     } },
   },
   {
     path: '/warehouse/outbound-deliveries/:id',
-    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseOutboundDetailPage }))),
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrderPage }))),
     meta: { title: 'Chi tiết phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'] },
   },
   {
     path: '/warehouse/sales-orders/:id',
-    lazyComponent: lazy(() => import('@features/warehouse-outbound/pages').then((m) => ({ default: m.WarehouseSalesOrderDetailPage }))),
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrderPage }))),
     meta: { title: 'Đơn bán liên quan', requiresAuth: true, allowedRoles: ['warehouse'] },
   },
   {
@@ -992,4 +999,3 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
 ];
-
