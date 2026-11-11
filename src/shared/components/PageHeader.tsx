@@ -54,11 +54,11 @@ export const PageHeader: FC<PageHeaderProps> = ({
   return (
     <div
       className={clsx(
-        'flex flex-wrap items-center justify-between gap-3 border-b border-border-divider pb-2',
+        'page-heading flex flex-wrap items-center justify-between gap-4 border-b border-border-divider pb-5',
         className,
       )}
     >
-      <div className="flex flex-col gap-0.5">
+      <div className="min-w-0 flex flex-col gap-1.5">
         <Title
           level={2}
           className="mb-0! flex items-center gap-2.5 text-[25px]! font-bold! tracking-tight text-text-main"
@@ -74,7 +74,7 @@ export const PageHeader: FC<PageHeaderProps> = ({
           />
         ) : null}
       </div>
-      {extra ? <div className="flex items-center gap-2.5">{extra}</div> : null}
+      {extra ? <div className="page-heading-actions flex flex-wrap items-center gap-2.5">{extra}</div> : null}
     </div>
   );
 };

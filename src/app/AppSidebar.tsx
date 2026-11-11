@@ -1,7 +1,6 @@
 import {
   DownOutlined,
   LogoutOutlined,
-  RightOutlined,
   SettingOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -10,8 +9,9 @@ import { useMemo, useState, type CSSProperties, type FC, type ReactNode } from '
 import { Link, useLocation } from 'react-router-dom';
 
 import { COLORS } from '@config/colors';
-import { Avatar, Button, Dropdown, type MenuProps } from '@shared/ui';
+import { Avatar, Dropdown, type MenuProps } from '@shared/ui';
 import { useCurrentRole } from '@shared/hooks';
+import { navigationCaption } from './roleNavigation';
 
 export interface MenuItem {
   key: string;
@@ -62,22 +62,6 @@ const CLOSED_STYLE: CSSProperties = {
   minWidth: '0px',
 };
 
-const SUBITEM_ACTIVE_STYLE: CSSProperties = {
-  backgroundColor: COLORS.sidebar.subitemActiveBg,
-  color: COLORS.sidebar.subitemActiveText,
-  boxShadow: `inset 3px 0 0 ${COLORS.sidebar.subitemActiveBorder}`,
-  fontWeight: 500,
-};
-const SUBITEM_INACTIVE_STYLE: CSSProperties = {
-  backgroundColor: 'transparent',
-  color: COLORS.sidebar.subitemText,
-  fontWeight: 400,
-};
-const SUBMENU_CONTAINER_STYLE: CSSProperties = {
-  backgroundColor: COLORS.sidebar.submenuContainerBg,
-  borderBottom: `1px solid ${COLORS.sidebar.submenuDivider}`,
-};
-
 export const AppSidebar: FC<AppSidebarProps> = ({
   groups,
   isOpen,
@@ -88,11 +72,15 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 }) => {
   const location = useLocation();
   const role = useCurrentRole();
-  const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
-
-  const toggleGroup = (key: string): void => {
-    setOpenGroupKey((prev) => (prev === key ? null : key));
-  };
+  const links = groups.flatMap(group => group.items ?? (group.path ? [{ key: group.key, path: group.path }] : []));
+  const activePath = links.filter(item => location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
+    .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  const activeGroup = groups.find(group => group.items?.some(item => item.path === activePath))?.key ?? null;
+  const [expanded, setExpanded] = useState<{ pathname: string; role: string; key: string | null } | null>(null);
+  const expandedForPage = expanded?.pathname === location.pathname && expanded.role === role ? expanded : null;
+  const openGroupKey = expandedForPage && (expandedForPage.key === null || groups.some(group => group.key === expandedForPage.key))
+    ? expandedForPage.key : activeGroup;
+  const toggleGroup = (key: string) => setExpanded({ pathname: location.pathname, role, key: openGroupKey === key ? null : key });
 
   const displayName = userName?.trim() || 'Quản trị hệ thống';
 
@@ -118,7 +106,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       {
         key: 'settings',
         icon: <SettingOutlined />,
-        label: 'Cài đặt hệ thống WMSD',
+        label: 'Cài đặt hệ thống Tân Thương',
       },
       { type: 'divider' },
       {
@@ -135,137 +123,40 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
   return (
     <aside
-      className="flex h-full flex-col overflow-hidden transition-all duration-300"
+      id="app-navigation" aria-label="Điều hướng chính" className="app-sidebar flex h-full flex-col overflow-hidden transition-all duration-300"
       style={isOpen ? OPEN_STYLE : CLOSED_STYLE}
     >
-      {/* Navigation List */}
-      <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden py-2">
-        {groups.map((group) => {
+      <nav aria-label="Menu nghiệp vụ" className="sidebar-navigation flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
+        <div className="sidebar-caption">{navigationCaption(role)}</div>
+        {groups.map(group => {
           const hasItems = !!group.items?.length;
           const isGroupOpen = openGroupKey === group.key;
-          const isDirectActive = !!group.path && location.pathname === group.path;
-
-          return (
-            <div key={group.key} className="flex flex-col">
-              {/* Section Header if provided */}
-              {group.sectionTitle ? (
-                <div className="mx-3 mt-3 mb-1.5 flex items-center justify-between border-t border-border-divider/60 pt-2.5 text-[10.5px] font-extrabold uppercase tracking-wider text-text-muted first:mt-0 first:border-t-0 first:pt-1">
-                  <span>{group.sectionTitle}</span>
-                </div>
-              ) : null}
-
-              {!hasItems && group.path ? (
-                <Link
-                  to={group.path}
-                  className={clsx(
-                    'mx-2.5 my-0.5 flex h-10 items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium transition-all duration-150',
-                    isDirectActive
-                      ? 'bg-brand text-white shadow-xs font-semibold'
-                      : 'text-text-main hover:bg-bg-neutral-pill hover:text-brand',
-                  )}
-                >
-                  {group.icon ? (
-                    <span
-                      className={clsx(
-                        'shrink-0 text-[15px]',
-                        isDirectActive ? 'text-white' : 'text-text-secondary',
-                      )}
-                    >
-                      {group.icon}
-                    </span>
-                  ) : null}
-                  <span className="flex-1 truncate">{group.label}</span>
-                  {group.badge ? (
-                    <span
-                      className={clsx(
-                        'rounded-full px-2 py-0.5 text-[10.5px] font-bold leading-none',
-                        isDirectActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-brand-light text-brand',
-                      )}
-                    >
-                      {group.badge}
-                    </span>
-                  ) : null}
-                </Link>
-              ) : (
-                <div className="flex flex-col">
-                  <Button
-                    variant="ghost"
-                    onClick={() => toggleGroup(group.key)}
-                    className="mx-2.5! my-0.5! flex! h-10! w-[calc(100%-20px)]! items-center! justify-start! gap-2.5! rounded-lg! px-3! text-[13.5px]! font-medium! text-text-main! hover:bg-bg-neutral-pill! hover:text-brand! border-0! shadow-none!"
-                  >
-                    {group.icon ? (
-                      <span className="shrink-0 text-[15px] text-text-secondary">
-                        {group.icon}
-                      </span>
-                    ) : null}
-                    <span className="flex-1 truncate text-left">{group.label}</span>
-                    <span
-                      className="text-[10px] leading-none"
-                      style={{ color: COLORS.sidebar.caretColor }}
-                    >
-                      {isGroupOpen ? <DownOutlined /> : <RightOutlined />}
-                    </span>
-                  </Button>
-                  {isGroupOpen && group.items ? (
-                    <div className="my-0.5 flex flex-col py-1" style={SUBMENU_CONTAINER_STYLE}>
-                      {group.items.map((item) => {
-                        const isActive = location.pathname === item.path;
-                        return (
-                          <Link
-                            key={item.key}
-                            to={item.path}
-                            className={clsx(
-                              'mx-3 my-0.5 flex h-9 items-center rounded-md pl-8 pr-3 text-[13px] transition-colors duration-150',
-                              !isActive && 'text-text-secondary hover:bg-bg-neutral-pill hover:text-brand',
-                            )}
-                            style={isActive ? SUBITEM_ACTIVE_STYLE : SUBITEM_INACTIVE_STYLE}
-                          >
-                            <span className="flex-1 truncate">{item.label}</span>
-                            {item.badge ? (
-                              <span className="rounded-full bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand">
-                                {item.badge}
-                              </span>
-                            ) : null}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          );
+          const isGroupActive = group.items?.some(item => item.path === activePath);
+          return <div key={group.key} className="sidebar-group">
+            {group.sectionTitle && <div className="sidebar-caption">{group.sectionTitle}</div>}
+            {!hasItems && group.path ? <Link to={group.path} aria-current={group.path === activePath ? 'page' : undefined}
+              className={clsx('sidebar-top-link', group.path === activePath && 'is-active')}>
+              <span aria-hidden="true" className="sidebar-group-icon">{group.icon}</span><span className="sidebar-label">{group.label}</span>
+              {group.badge != null && <span className="sidebar-badge">{group.badge}</span>}
+            </Link> : <>
+              <button type="button" className={clsx('sidebar-group-toggle', isGroupActive && 'has-active', isGroupOpen && 'is-expanded')}
+                aria-expanded={isGroupOpen} aria-controls={'sidebar-panel-' + group.key} onClick={() => toggleGroup(group.key)}>
+                <span aria-hidden="true" className="sidebar-group-icon">{group.icon}</span><span className="sidebar-label">{group.label}</span>
+                <DownOutlined aria-hidden="true" className="sidebar-chevron" />
+              </button>
+              <div id={'sidebar-panel-' + group.key} hidden={!isGroupOpen} className="sidebar-submenu">
+                {group.items?.map(item => <Link key={item.key} to={item.path} aria-current={item.path === activePath ? 'page' : undefined}
+                  className={clsx('sidebar-sub-link', item.path === activePath && 'is-active')}>
+                  <span className="sidebar-sub-dot" aria-hidden="true" /><span className="sidebar-label">{item.label}</span>
+                  {item.badge != null && <span className="sidebar-badge">{item.badge}</span>}
+                </Link>)}
+              </div>
+            </>}
+          </div>;
         })}
       </nav>
 
-      {/* WMSD System Status & Quick Info Widget */}
-      <div className="mx-3 mb-2 rounded-xl border border-border-divider bg-bg-app/90 p-3 shadow-2xs">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-success opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-status-success" />
-            </span>
-            <span className="text-[11.5px] font-bold text-text-main">Hệ Thống WMSD</span>
-          </div>
-          <span className="inline-flex items-center rounded bg-status-success-light px-1.5 py-0.5 text-[10px] font-bold text-status-success">
-            Trực tuyến
-          </span>
-        </div>
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-text-muted">
-          <span>Cơ sở dữ liệu</span>
-          <span className="font-semibold text-text-main">Thời gian thực</span>
-        </div>
-        <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
-          <span>Phiên đăng nhập</span>
-        </div>
-        <div className="mt-2 flex items-center justify-between border-t border-border-divider/70 pt-1.5 text-[10.5px] text-text-secondary">
-          <span>Quyền hạn:</span>
-          <span className="font-bold text-brand">{{ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' }[role]}</span>
-        </div>
-      </div>
+      <div className="mx-5 mb-3 text-[11px] text-text-muted">{{ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' }[role] ?? 'Vai trò tùy chỉnh'}</div>
 
       {/* User profile dropdown at the bottom of the sidebar */}
       <div className="border-t border-border-divider p-3">

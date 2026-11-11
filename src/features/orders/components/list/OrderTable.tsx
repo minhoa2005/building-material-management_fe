@@ -82,7 +82,7 @@ export const OrderTable: React.FC<OrderTableProps> = ({
       render: (_, record) => (
         <div>
           <div className="font-medium text-text-main text-[13px] line-clamp-1">
-            {record.productName || 'Gạch lát cao cấp Ceratile'}
+            {record.productName || 'Gạch lát cao cấp Tân Thương'}
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className="inline-block rounded bg-bg-app px-1.5 py-0.5 text-[10.5px] font-semibold text-text-secondary border border-border-divider">

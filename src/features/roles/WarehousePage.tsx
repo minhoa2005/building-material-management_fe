@@ -260,7 +260,7 @@ export const WarehousePage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand-dark">
               <span className="h-2 w-2 rounded-full bg-brand animate-pulse" />
-              CERATILE ERP &bull; Phân Hệ Kho Vận &amp; Điều Phối Lô Gạch
+              Tân Thương &bull; Phân Hệ Kho Vận &amp; Điều Phối Lô Gạch
             </span>
             <span className="text-xs text-text-muted">Kho Tổng Miền Bắc</span>
           </div>

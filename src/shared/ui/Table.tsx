@@ -29,10 +29,11 @@ function InternalTable<T extends object = Record<string, unknown>>({
   className,
   size = 'small',
   bordered = true,
+  scroll,
   ...props
 }: TableProps<T>) {
   return (
-    <AntTable<T> size={size} bordered={bordered} className={clsx('w-full', className)} {...props} />
+    <AntTable<T> size={size} bordered={bordered} className={clsx('w-full', className)} scroll={{ x: 'max-content', ...scroll }} {...props} />
   );
 }
 

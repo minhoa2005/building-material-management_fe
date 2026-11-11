@@ -37,7 +37,7 @@ export const AuthLayout: FC = () => (
           <div className="inline-flex items-center gap-2 rounded-full border border-brand/40 bg-black/40 px-3.5 py-1.5 backdrop-blur-md">
             <span className="flex h-2 w-2 rounded-full bg-brand-light animate-pulse" />
             <span className="text-xs font-semibold uppercase tracking-wider text-brand-light">
-              CERATILE ERP • PHÂN HỆ GẠCH & VLXD
+              Tân Thương • PHÂN HỆ GẠCH & VLXD
             </span>
           </div>
 

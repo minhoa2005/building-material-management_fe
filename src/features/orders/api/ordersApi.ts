@@ -240,7 +240,7 @@ export const ordersApi = baseApi.injectEndpoints({
         const dto: BackendOrderDto = {
           id: nextId,
           order_number: orderNumber,
-          customer_name: newOrder.customerName || 'Khách hàng Ceratile',
+          customer_name: newOrder.customerName || 'Khách hàng Tân Thương',
           customer_email: newOrder.customerEmail || '',
           phone: newOrder.phone || '',
           total_amount: newOrder.totalAmount || 0,
@@ -250,7 +250,7 @@ export const ordersApi = baseApi.injectEndpoints({
           created_at: new Date().toISOString(),
           items_count: newOrder.itemsCount || 100,
           notes: newOrder.notes || null,
-          product_name: newOrder.productName || 'Gạch lát cao cấp Ceratile',
+          product_name: newOrder.productName || 'Gạch lát cao cấp Tân Thương',
           batch_allocated: newOrder.batchAllocated || 'Lô kho chính',
           delivery_phases: newOrder.deliveryPhases || 'Đợt 1 / 1',
           driver_name: newOrder.driverName || 'Chưa điều xe',

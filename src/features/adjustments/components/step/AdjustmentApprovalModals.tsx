@@ -332,10 +332,10 @@ export const PrintAdjustmentModal: React.FC<PrintAdjustmentModalProps> = ({
         <div className="flex justify-between items-start pb-4 border-b border-border-divider">
           <div>
             <div className="font-bold text-sm tracking-wide text-brand uppercase">
-              CÔNG TY CỔ PHẦN GẠCH MEN & VLXD CERATILE
+              Tân Thương
             </div>
             <div className="text-[11px] text-text-muted mt-0.5">
-              Hệ thống Quản lý Kho Thông minh (Ceratile WMS)
+              Hệ thống Quản lý Kho Thông minh (Tân Thương)
             </div>
             <div className="text-[11px] text-text-secondary mt-0.5">
               Kho: {adjustment.warehouseName} ({adjustment.warehouseZone || 'Toàn kho'})
