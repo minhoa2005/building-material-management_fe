@@ -1,70 +1,27 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Provider } from 'react-redux';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import { store } from '@app/store';
 import { RolePermissionsPage } from './RolePermissionsPage';
-
-const MOCK_ROLES_RESPONSE = {
-  success: true,
-  data: [
-    {
-      id: 'r-admin',
-      code: 'ADMIN',
-      roleKey: 'admin' as const,
-      userCount: 1,
-      permissions: [
-        'access_control:read',
-        'access_control:create',
-        'access_control:update',
-        'user:read',
-        'user:create',
-        'user:update',
-      ],
-    },
-    {
-      id: 'r-owner',
-      code: 'OWNER',
-      roleKey: 'owner' as const,
-      userCount: 1,
-      permissions: ['product:read', 'product:create', 'product:update'],
-    },
-  ],
-};
-
-vi.mock('@features/accounts/api/accountsApi', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('@features/accounts/api/accountsApi');
-  return {
-    ...actual,
-    useGetRolesQuery: () => ({
-      data: MOCK_ROLES_RESPONSE,
-      isLoading: false,
-    }),
-    useUpdateRolePermissionsMutation: () => [vi.fn().mockReturnValue({ unwrap: () => Promise.resolve() })],
-  };
-});
-
-describe('RolePermissionsPage', () => {
-  beforeEach(() => {
-    localStorage.clear();
+const mocks = vi.hoisted(() => ({ save: vi.fn(), create: vi.fn(), allowed: true }));
+vi.mock('@shared/hooks/useCurrentRole', () => ({ useHasPermission: () => mocks.allowed }));
+vi.mock('../api/accountsApi', () => ({
+  useGetRolesQuery: () => ({ data: { data: [{ id: 'custom', code: 'CUSTOM_PICKER', name: 'Nhân viên soạn riêng', userCount: 2, permissions: ['picking_task:read'] }] } }),
+  usePermissionsQuery: () => ({ data: { data: [{ id: 'read', code: 'picking_task:read', name: 'Xem nhiệm vụ soạn' }, { id: 'confirm', code: 'picking_task:confirm', name: 'Xác nhận soạn' }] } }),
+  useUpdateRolePermissionsMutation: () => [mocks.save, { isLoading: false }],
+  useCreateRoleMutation: () => [mocks.create, { isLoading: false }],
+}));
+beforeEach(() => { vi.clearAllMocks(); mocks.allowed = true; mocks.save.mockReturnValue({ unwrap: () => Promise.resolve({}) }); });
+describe('native role permissions', () => {
+  it('shows custom server roles and saves exactly their granted permissions', async () => {
+    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
+    expect(screen.getByText('Nhân viên soạn riêng · 2 tài khoản')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read'] }));
   });
-
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-  });
-
-  it('renders roles and module matrix correctly', async () => {
-    render(
-      <Provider store={store}>
-        <MemoryRouter>
-          <RolePermissionsPage />
-        </MemoryRouter>
-      </Provider>,
-    );
-
-    expect(screen.getAllByText('Vai Trò & Phân Quyền').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Quản lý Sản phẩm & Danh mục')).toBeInTheDocument();
-    expect(screen.getByText('Phân quyền & Tài khoản')).toBeInTheDocument();
+  it('does not offer mutations when the session lacks write permissions', () => {
+    mocks.allowed = false;
+    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Lưu quyền' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Tạo vai trò')).not.toBeInTheDocument();
   });
 });

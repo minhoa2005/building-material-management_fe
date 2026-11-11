@@ -1,4 +1,4 @@
-export type StaffRole = 'owner' | 'admin' | 'sales' | 'warehouse' | 'accountant';
+export type StaffRole = string;
 export type AccountStatus = 'active' | 'inactive';
 
 export interface ActivityLogItem {
@@ -21,7 +21,7 @@ export interface StaffAccount {
   address?: string;
   role: StaffRole; // primary role
   roles: StaffRole[]; // assigned roles list
-  facility?: string;
+  facility: string;
   warehouseIds?: string[];
   assignedWarehouses?: string[]; // required if role includes warehouse
   department?: string;
@@ -75,4 +75,3 @@ export interface RolePermissionConfig {
   badgeColor: string;
   permissions: PermissionCategory[];
 }
-

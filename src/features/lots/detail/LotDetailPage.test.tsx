@@ -115,4 +115,3 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
     });
   });
 });
-

@@ -1,3 +1,4 @@
+import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { Profiler, Suspense, lazy } from 'react';
 import {
@@ -39,6 +40,7 @@ const NavigationOriginProvider: React.FC = () => {
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiresAuth?: boolean;
+  path: string;
   allowedRoles?: string[];
   requiredPermission?: string;
 }
@@ -46,6 +48,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiresAuth,
+  path,
   allowedRoles,
   requiredPermission,
 }) => {
@@ -60,7 +63,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
   const hasRoutePerm = !requiredPermission || permissions.includes(requiredPermission) || (getCurrentUser()?.permissions?.includes(requiredPermission) ?? false);
-  if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) || !hasRoutePerm) {
+  if (!canOpenRoute(path, allowedRoles, role || undefined) || !hasRoutePerm) {
     const target = origin === 'history' && role
       ? getFirstSidebarRouteForRole(role, [role], permissions)
       : '/forbidden';
@@ -101,6 +104,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
     path: item.path === '/' ? '' : item.path,
     element: (
       <ProtectedRoute
+        path={item.path}
         requiresAuth={item.meta?.requiresAuth}
         allowedRoles={item.meta?.allowedRoles}
         requiredPermission={item.meta?.requiredPermission}
