@@ -1,10 +1,11 @@
 import { PurchaseCoverageReview, purchaseCoverageConflict, type PurchaseCoverageEvaluation } from '../../components/PurchaseCoverageReview';
 import { useRef, useState } from 'react';
-import { CheckOutlined, EditOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckOutlined, EditOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
 import { useConfirmPurchaseOrderMutation, type PurchaseOrderCommandInput, type PurchaseOrderDetail } from '../../api/purchaseOrdersApi';
 import { EditPurchaseOrderDraftModal } from './EditPurchaseOrderDraftModal';
+import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
@@ -13,6 +14,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const canReadSuppliers = useHasPermission('supplier:read');
   const [editing, setEditing] = useState<PurchaseOrderDetail | null>(null);
   const [confirming, setConfirming] = useState<PurchaseOrderDetail | null>(null);
+  const [rescheduling, setRescheduling] = useState<boolean>(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
   const [error, setError] = useState('');
   const [coverageRows,setCoverageRows]=useState<PurchaseCoverageEvaluation[]>([]);
@@ -21,7 +23,8 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
   const submitting = useRef(false);
   const canManage = role === 'accountant' && hasUpdate && order.workflowStatus === 'DRAFT'
-    && !!order.draftEdit && !!order.warehouse && !!order.supplier;
+    && !!order.warehouse && !!order.supplier;
+  const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
 
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
@@ -46,10 +49,28 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
 
   return <>
     {canManage && <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
-      {canReadSuppliers && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa PO nháp</Button>}
+      {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa PO nháp</Button>}
       <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={() => { setError(''); setConfirming(order); }}>Xác nhận PO</Button>
     </div>}
+    {canReschedule && (
+      <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+        <Button
+          className="w-full md:w-auto"
+          variant="outline"
+          leftIcon={<CalendarOutlined aria-hidden />}
+          onClick={() => setRescheduling(true)}
+        >
+          Đổi ngày dự kiến
+        </Button>
+      </div>
+    )}
     {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
+    {hasUpdate && rescheduling && (
+      <RescheduleExpectedOnModal
+        order={order}
+        onClose={() => setRescheduling(false)}
+      />
+    )}
     {hasUpdate && confirming && <Dialog open title={`Xác nhận PO ${confirming.documentNo}`}
       onClose={() => { if (!submitting.current && !uncertain) setConfirming(null); }}
       footer={<div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

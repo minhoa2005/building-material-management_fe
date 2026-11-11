@@ -28,6 +28,14 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
   const { product, source, evaluationSnapshot, enteredQty, enteredUom, qtyBase, baseUom } = line;
   const trigger = source?.triggerType ? triggerTypeMeta[source.triggerType] : null;
+  const hasEvaluation = Boolean(
+    evaluationSnapshot && (
+      evaluationSnapshot.evaluatedAt ||
+      evaluationSnapshot.evaluationKey ||
+      evaluationSnapshot.suggestedQtyBase != null ||
+      evaluationSnapshot.availableQtyBase != null
+    )
+  );
 
   return (
     <Modal
@@ -46,20 +54,34 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
     >
       <div className="space-y-6 pt-3">
         {/* Product summary banner */}
-        <div className="p-4 bg-bg-app rounded-xl border border-border-divider flex flex-wrap justify-between items-center gap-3">
-          <div>
-            <div className="font-bold text-text-main text-lg">
-              {product.name || 'Sản phẩm không rõ'}
-            </div>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-sm font-bold text-brand font-mono">
-                SKU: {product.sku || 'N/A'}
-              </span>
-              {product.isActive === false && (
-                <Tag color="error" className="text-xs">
-                  Ngưng kinh doanh
-                </Tag>
-              )}
+        <div className="p-4 bg-bg-app rounded-xl border border-border-divider flex flex-wrap justify-between items-center gap-4">
+          <div className="flex items-center gap-3.5">
+            {product.imageUrl ? (
+              <img
+                src={product.imageUrl}
+                alt={product.name || 'Sản phẩm'}
+                className="w-14 h-14 rounded-xl object-cover border border-border-divider shrink-0 bg-white shadow-2xs"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-xl border border-border-divider bg-white flex flex-col items-center justify-center text-text-muted shrink-0 text-xs font-mono font-bold shadow-2xs">
+                <ApartmentOutlined className="text-base text-brand/60 mb-0.5" />
+                <span>{product.sku ? product.sku.slice(0, 4) : 'SP'}</span>
+              </div>
+            )}
+            <div>
+              <div className="font-bold text-text-main text-lg leading-tight">
+                {product.name || 'Sản phẩm không rõ'}
+              </div>
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className="text-sm font-bold text-brand font-mono bg-brand/5 px-2 py-0.5 rounded border border-brand/15">
+                  SKU: {product.sku || 'N/A'}
+                </span>
+                {product.isActive === false && (
+                  <Tag color="error" className="text-xs">
+                    Ngưng kinh doanh
+                  </Tag>
+                )}
+              </div>
             </div>
           </div>
           <div className="text-right">
@@ -154,28 +176,28 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
         </div>
 
         {/* Evaluation snapshot section */}
-        {evaluationSnapshot && (
-          <div>
-            <h4 className="text-base font-bold text-text-main flex items-center justify-between mb-3">
-              <span className="flex items-center gap-2">
-                <InfoCircleOutlined className="text-brand" />
-                Ảnh chụp đánh giá hệ thống tại thời điểm lập
+        <div>
+          <h4 className="text-base font-bold text-text-main flex items-center justify-between mb-3">
+            <span className="flex items-center gap-2">
+              <InfoCircleOutlined className="text-brand" />
+              Ảnh chụp đánh giá hệ thống tại thời điểm lập
+            </span>
+            {evaluationSnapshot?.evaluatedAt && (
+              <span className="text-xs text-text-muted font-normal flex items-center gap-1">
+                <CalendarOutlined />
+                {formatDateTime(evaluationSnapshot.evaluatedAt)}
               </span>
-              {evaluationSnapshot.evaluatedAt && (
-                <span className="text-xs text-text-muted font-normal flex items-center gap-1">
-                  <CalendarOutlined />
-                  {formatDateTime(evaluationSnapshot.evaluatedAt)}
-                </span>
-              )}
-            </h4>
+            )}
+          </h4>
 
+          {hasEvaluation ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="p-3.5 bg-brand/5 border border-brand/20 rounded-xl">
                 <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Lượng hệ thống gợi ý:
                 </div>
                 <div className="text-xl font-black text-brand mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.suggestedQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.suggestedQtyBase ?? (evaluationSnapshot.evaluatedAt ? '0' : null))}
                   <span className="text-xs font-normal text-text-muted ml-1">
                     {baseUom?.name || baseUom?.code || 'ĐV chuẩn'}
                   </span>
@@ -187,7 +209,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Tồn khả dụng lúc đánh giá:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.availableQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.availableQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -196,7 +219,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Kho khác có thể chi viện:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.otherWarehouseCoverageQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.otherWarehouseCoverageQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -205,7 +229,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Nhu cầu còn thiếu:
                 </div>
                 <div className="text-base font-bold text-amber-700 mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.remainingDemandQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.remainingDemandQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-amber-600">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -214,7 +239,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Lượng đã giữ chỗ:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.reservedForDemandQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.reservedForDemandQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -223,7 +249,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Hàng đang về (Incoming PO):
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.incomingCoverageQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.incomingCoverageQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -232,7 +259,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Yêu cầu khác chờ duyệt:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.pendingRequestCoverageQtyBase)}
+                  {formatDecimalNumber(evaluationSnapshot.pendingRequestCoverageQtyBase ?? '0')}{' '}
+                  <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
                 </div>
               </div>
 
@@ -241,7 +269,14 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Định mức tồn tối thiểu:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.minimumQtyBase)}
+                  {evaluationSnapshot.minimumQtyBase != null ? (
+                    <>
+                      {formatDecimalNumber(evaluationSnapshot.minimumQtyBase)}{' '}
+                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                    </>
+                  ) : (
+                    <span className="text-xs font-medium text-text-muted italic">Chưa thiết lập</span>
+                  )}
                 </div>
               </div>
 
@@ -250,12 +285,23 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                   Định mức tồn mục tiêu:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
-                  {formatDecimalNumber(evaluationSnapshot.targetQtyBase)}
+                  {evaluationSnapshot.targetQtyBase != null ? (
+                    <>
+                      {formatDecimalNumber(evaluationSnapshot.targetQtyBase)}{' '}
+                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                    </>
+                  ) : (
+                    <span className="text-xs font-medium text-text-muted italic">Chưa thiết lập</span>
+                  )}
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="p-4 bg-bg-app rounded-xl border border-border-divider text-text-muted text-sm italic">
+              Không có ảnh chụp đánh giá hệ thống cho dòng này (Nhu cầu phát sinh thủ công).
+            </div>
+          )}
+        </div>
       </div>
     </Modal>
   );

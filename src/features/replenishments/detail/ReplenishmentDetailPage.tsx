@@ -60,6 +60,7 @@ import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbo
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
 import {
   useGetReplenishmentByIdQuery,
+  useGetReplenishmentOptionsQuery,
   useSubmitReplenishmentMutation,
   useReviewReplenishmentMutation,
   useCancelReplenishmentMutation,
@@ -131,6 +132,11 @@ const ReplenishmentDetailContent: React.FC<{
     skip: !id || isMockStoreId,
   });
 
+  const { data: optionsRes } = useGetReplenishmentOptionsQuery(
+    { mode: 'FILTER' },
+    { skip: !id || isMockStoreId },
+  );
+
   const reloadOrder = () => {
     if (id) {
       setStoreOrder(ownerStore.getReplenishmentById(id));
@@ -140,6 +146,22 @@ const ReplenishmentDetailContent: React.FC<{
 
   // Active replenishment data (prefer real API, fallback to storeOrder)
   const detailData: ReplenishmentDetail | null = apiResponse?.data || null;
+
+  const matchedWarehouse = optionsRes?.data?.warehouses?.find(
+    (w) => w.id === detailData?.warehouse?.id,
+  );
+
+  const productLookupMap = useMemo(() => {
+    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string }>();
+    (optionsRes?.data?.products || []).forEach((p) => {
+      map.set(p.id, {
+        sku: p.sku,
+        name: p.name,
+        imageUrl: p.imageUrls?.[0],
+      });
+    });
+    return map;
+  }, [optionsRes?.data?.products]);
 
   // Derive unified presentation fields
   const documentNo = detailData?.documentNo || storeOrder?.code || '';
@@ -156,8 +178,13 @@ const ReplenishmentDetailContent: React.FC<{
   }, [rawStatus]);
 
   const warehouseName =
-    detailData ? detailData.warehouse.name || detailData.warehouse.id : storeOrder?.warehouseName || 'Chưa xác định kho';
-  const warehouseCode = detailData?.warehouse?.code || '';
+    detailData?.warehouse?.name ||
+    matchedWarehouse?.name ||
+    (detailData ? detailData.warehouse.id : storeOrder?.warehouseName || 'Chưa xác định kho');
+  const warehouseCode =
+    detailData?.warehouse?.code ||
+    matchedWarehouse?.code ||
+    '';
 
   const [submitReplenishmentMutation, { isLoading: isSubmittingApi }] =
     useSubmitReplenishmentMutation();
@@ -357,7 +384,16 @@ const ReplenishmentDetailContent: React.FC<{
 
   // Handle line selection for source & snapshot modal
   const handleOpenSourceModal = (line: ReplenishmentLineDetail) => {
-    setSelectedModalLine(line);
+    const fallbackProd = productLookupMap.get(line.product.id);
+    setSelectedModalLine({
+      ...line,
+      product: {
+        ...line.product,
+        sku: line.product.sku || fallbackProd?.sku || null,
+        name: line.product.name || fallbackProd?.name || null,
+        imageUrl: line.product.imageUrl || fallbackProd?.imageUrl || null,
+      },
+    });
     setSourceModalOpen(true);
   };
 
@@ -413,22 +449,41 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Sản phẩm',
       key: 'product',
-      width: 260,
-      render: (_, line) => (
-        <div className="space-y-1 py-1 min-w-0">
-          <div className="font-bold text-brand font-mono text-sm tracking-wide break-all">
-            {line.product.sku || 'SKU N/A'}
+      width: 280,
+      render: (_, line) => {
+        const fallbackProd = productLookupMap.get(line.product.id);
+        const sku = line.product.sku || fallbackProd?.sku;
+        const name = line.product.name || fallbackProd?.name || 'Sản phẩm không rõ';
+        const imageUrl = line.product.imageUrl || fallbackProd?.imageUrl;
+        return (
+          <div className="flex items-center gap-3 py-1 min-w-0">
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={name}
+                className="w-10 h-10 rounded-lg object-cover border border-border-divider shrink-0 bg-white shadow-2xs"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-lg border border-border-divider bg-bg-app flex items-center justify-center text-text-muted shrink-0 text-xs font-mono font-bold">
+                {sku ? sku.slice(0, 3) : 'SP'}
+              </div>
+            )}
+            <div className="space-y-0.5 min-w-0">
+              <div className="font-bold text-brand font-mono text-sm tracking-wide break-all">
+                {sku || 'SKU N/A'}
+              </div>
+              <div className="font-semibold text-text-main text-sm break-words line-clamp-2">
+                {name}
+              </div>
+              {line.product.isActive === false && (
+                <Tag color="error" className="text-xs">
+                  Ngưng kinh doanh
+                </Tag>
+              )}
+            </div>
           </div>
-          <div className="font-semibold text-text-main text-sm break-words">
-            {line.product.name}
-          </div>
-          {line.product.isActive === false && (
-            <Tag color="error" className="text-xs">
-              Ngưng kinh doanh
-            </Tag>
-          )}
-        </div>
-      ),
+        );
+      },
     },
     {
       title: 'Lượng yêu cầu',
@@ -475,7 +530,7 @@ const ReplenishmentDetailContent: React.FC<{
                   type="number"
                   min={0}
                   step={1}
-                  aria-label={`Số lượng duyệt ${line.product.sku}`}
+                  aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
                   value={currentVal}
                   onChange={(e) => {
                     const val = Number(e.target.value);
@@ -802,7 +857,7 @@ const ReplenishmentDetailContent: React.FC<{
         {/* Status Pipeline Ribbon */}
         <div className="lg:border-l lg:border-border-divider/70 lg:pl-6 shrink-0">
           <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-            Tiến trình luồng duyệt (Workflow Lifecycle)
+            Trạng thái
           </div>
           <ReplenishmentStatusRibbon
             status={normalizedStatus}
@@ -830,7 +885,7 @@ const ReplenishmentDetailContent: React.FC<{
               <HomeOutlined /> Kho Tiếp Nhận
             </div>
             <div className="font-bold text-text-main text-sm break-words">
-              {warehouseName} ({warehouseCode})
+              {warehouseCode ? `${warehouseName} (${warehouseCode})` : warehouseName}
             </div>
           </div>
 
@@ -855,7 +910,7 @@ const ReplenishmentDetailContent: React.FC<{
             <div className="font-bold text-text-main text-sm break-words">
               {detailData?.createdBy?.fullName || storeOrder?.createdBy || 'Hệ thống'}
             </div>
-            {detailData?.submittedBy && (
+            {detailData?.submittedBy?.fullName && (
               <div className="text-[11px] text-text-muted break-words">
                 Gửi duyệt: {detailData.submittedBy.fullName}
               </div>
@@ -1102,16 +1157,22 @@ const ReplenishmentDetailContent: React.FC<{
                                   Chi tiết lượng duyệt từng dòng:
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                  {approval.lines.map((l) => (
-                                    <Tag
-                                      key={l.lineId}
-                                      color={l.outcome === 'APPROVE' ? 'green' : 'red'}
-                                      className="text-xs font-semibold px-2 py-0.5"
-                                    >
-                                      Dòng {l.lineId.slice(-4)}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
-                                      ({l.outcome})
-                                    </Tag>
-                                  ))}
+                                  {approval.lines.map((l, index) => {
+                                    const matchingLine = detailData?.lines?.find((line) => line.id === l.lineId);
+                                    const lineDisplay = matchingLine
+                                      ? `#${matchingLine.lineNo}`
+                                      : (l.lineId ? l.lineId.slice(-4) : `#${index + 1}`);
+                                    return (
+                                      <Tag
+                                        key={l.lineId || index}
+                                        color={l.outcome === 'APPROVE' ? 'green' : 'red'}
+                                        className="text-xs font-semibold px-2 py-0.5"
+                                      >
+                                        Dòng {lineDisplay}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
+                                        ({l.outcome})
+                                      </Tag>
+                                    );
+                                  })}
                                 </div>
                               </div>
                             )}

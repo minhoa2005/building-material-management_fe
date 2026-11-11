@@ -8,6 +8,10 @@ export interface PurchaseOrderHistoryTabProps {
   order: PurchaseOrder;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  RESCHEDULE_PO_EXPECTED_ON: 'Đổi ngày dự kiến giao hàng',
+};
+
 export const PurchaseOrderHistoryTab: React.FC<PurchaseOrderHistoryTabProps> = ({ order }) => {
   const historyList = order.history || [];
 
@@ -35,7 +39,9 @@ export const PurchaseOrderHistoryTab: React.FC<PurchaseOrderHistoryTabProps> = (
       dataIndex: 'action',
       key: 'action',
       width: 220,
-      render: (action) => <span className="font-medium text-text-main text-xs">{action}</span>,
+      render: (action) => (
+        <span className="font-medium text-text-main text-xs">{ACTION_LABELS[action] || action}</span>
+      ),
     },
     {
       title: 'Thay Đổi Trạng Thái',

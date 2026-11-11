@@ -40,6 +40,7 @@ export interface ProductReference {
   sku: string | null;
   name: string | null;
   isActive: boolean | null;
+  imageUrl?: string | null;
 }
 
 export interface ReplenishmentApprovalDTO {

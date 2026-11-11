@@ -1,29 +1,49 @@
 import type { ReplenishmentDetail, ReplenishmentLineDetail, ReplenishmentListItem, ReplenishmentSourceInput, ReplenishmentWorkflowStatus } from '../replenishmentTypes';
 interface NativeItem {
   _id: string; productId: string; productNameSnapshot?: string; productSkuSnapshot?: string;
+  productIsActive?: boolean; productImageUrl?: string;
   enteredUnit: string; enteredQty: string; qtyBase: string; baseUnitSnapshot: string;
   baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; lineNo: number;
   details?: { triggerType?: ReplenishmentSourceInput['triggerType']; reasonNote?: string; quantityAdjustmentReason?: string;
-    source?: ReplenishmentSourceInput & {salesOrderItemId?: string}; evaluationKey?: string; evaluatedAt?: string;
+    source?: ReplenishmentSourceInput & {salesOrderItemId?: string; documentNo?: string; workflowStatus?: string; version?: number};
+    evaluationKey?: string; evaluatedAt?: string;
     availableQtySnapshot?: string; incomingCoverageQtySnapshot?: string; pendingRequestCoverageQtySnapshot?: string; suggestedQty?: string;
     otherWarehouseCoverageQtySnapshot?: string; remainingDemandQtySnapshot?: string; reservedForDemandQtySnapshot?: string;
     onHandCoverageQtySnapshot?: string; minimumQtySnapshot?: string; targetQtySnapshot?: string };
 }
 interface NativeRequest {
   _id: string; id?: string; documentNo: string; workflowStatus: ReplenishmentWorkflowStatus; version: number;
-  createdBy: string; createdAt: string; updatedAt?: string; note?: string;
-  header: { warehouseId: string; neededOn: string; triggerReason: string; submittedBy?: string; submittedAt?: string; latestDecisionId?: string };
-  items: NativeItem[]; approvals?: Array<{_id: string; subjectRevision: number; decision: 'APPROVE'|'REJECT'|'REVISE'; requestedBy: string; decidedBy: string; decidedAt: string; reason: string}>;
+  createdBy: string | { id?: string; fullName?: string | null }; createdAt: string; updatedAt?: string; note?: string;
+  createdByUser?: { id?: string; fullName?: string };
+  warehouse?: { id?: string; code?: string; name?: string };
+  header: { warehouseId: string; neededOn: string; triggerReason: string; submittedBy?: string | { id?: string; fullName?: string | null }; submittedAt?: string; latestDecisionId?: string };
+  submittedByUser?: { id?: string; fullName?: string };
+  items: NativeItem[]; approvals?: Array<{
+    _id: string; subjectRevision: number; decision: 'APPROVE'|'REJECT'|'REVISE';
+    requestedBy: string | { id?: string; fullName?: string | null };
+    decidedBy: string | { id?: string; fullName?: string | null };
+    decidedAt: string; reason: string;
+    requestedByUser?: { id?: string; fullName?: string };
+    decidedByUser?: { id?: string; fullName?: string };
+    itemDecisions?: Array<{ itemId?: string; lineId?: string; approvedQtyBase?: string; approvedQty?: string; reason?: string; outcome: string }>;
+    lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string }>;
+  }>;
   purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string}>;
   submissions?: unknown[];
 }
 function isNative(value: unknown): value is NativeRequest {
-  return Boolean(value && typeof value === 'object' && 'items' in value && 'header' in value && Array.isArray(value.items));
+  return Boolean(value && typeof value === 'object' && 'items' in value && 'header' in value && Array.isArray((value as any).items));
 }
 function nativeLine(item: NativeItem): ReplenishmentLineDetail {
   const details = item.details;
   return { id: item._id, lineNo: item.lineNo,
-    product: { id: item.productId, name: item.productNameSnapshot || null, sku: item.productSkuSnapshot || null, isActive: null },
+    product: {
+      id: item.productId,
+      name: item.productNameSnapshot || null,
+      sku: item.productSkuSnapshot || null,
+      isActive: item.productIsActive ?? null,
+      imageUrl: item.productImageUrl || null,
+    },
     enteredQty: item.enteredQty, enteredUnit: item.enteredUnit, lotId: item.lotId,
     enteredUom: { id: item.enteredUnit, code: item.enteredUnit, name: item.enteredUnit },
     conversionId: '', conversionVersion: null, conversionSnapshot: item.baseUnitsPerUnit, qtyBase: item.qtyBase,
@@ -35,27 +55,99 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
       sourceSalesOrderLineId: details?.source?.salesOrderItemId ?? (details?.source?.documentType === 'sales_orders' ? details.source.itemId : null),
       sourceIssueRequestLineId: details?.source?.documentType === 'warehouse_issue_requests' ? details.source.itemId : null,
       sourceStocktakeId: details?.source?.documentType === 'stocktakes' ? details.source.documentId : null,
-      references: details?.source?.documentId ? [{ id: details.source.documentId, lineId: details.source.itemId,
-        documentKind: details.source.documentType === 'stocktakes' ? 'STOCKTAKE' : details.source.documentType === 'warehouse_issue_requests' ? 'ISSUE_REQUEST' : 'SALES_ORDER', access: 'UNAVAILABLE' }] : [] },
-    evaluationSnapshot: { evaluationKey: details?.evaluationKey || null, evaluatedAt: details?.evaluatedAt || null,
-      suggestedQtyBase: details?.suggestedQty || null, availableQtyBase: details?.availableQtySnapshot || null,
-      incomingCoverageQtyBase: details?.incomingCoverageQtySnapshot || null, pendingRequestCoverageQtyBase: details?.pendingRequestCoverageQtySnapshot || null,
-      otherWarehouseCoverageQtyBase: details?.otherWarehouseCoverageQtySnapshot ?? null, remainingDemandQtyBase: details?.remainingDemandQtySnapshot ?? null, reservedForDemandQtyBase: details?.reservedForDemandQtySnapshot ?? null,
-      onHandCoverageQtyBase: details?.onHandCoverageQtySnapshot ?? null, minimumQtyBase: details?.minimumQtySnapshot ?? null, targetQtyBase: details?.targetQtySnapshot ?? null },
-    currentStock: {warehouseId:'',productId:item.productId,scope:'PRODUCT_WAREHOUSE',baseUom:null,availableQtyBase:null,computedAt:null} };
+      references: details?.source?.documentId ? [{
+        id: details.source.documentId,
+        lineId: details.source.itemId,
+        documentKind: details.source.documentType === 'stocktakes' ? 'STOCKTAKE' : details.source.documentType === 'warehouse_issue_requests' ? 'ISSUE_REQUEST' : 'SALES_ORDER',
+        documentNo: details.source.documentNo,
+        workflowStatus: details.source.workflowStatus,
+        version: details.source.version,
+        document: details.source.documentNo ? {
+          id: details.source.documentId,
+          documentKind: details.source.documentType === 'stocktakes' ? 'STOCKTAKE' : details.source.documentType === 'warehouse_issue_requests' ? 'ISSUE_REQUEST' : 'SALES_ORDER',
+          documentNo: details.source.documentNo,
+          workflowStatus: details.source.workflowStatus,
+          version: details.source.version,
+          access: 'READABLE',
+        } : undefined,
+        access: 'UNAVAILABLE',
+      }] : [] },
+    evaluationSnapshot: {
+      evaluationKey: details?.evaluationKey || null,
+      evaluatedAt: details?.evaluatedAt || null,
+      suggestedQtyBase: details?.suggestedQty ?? (details?.evaluatedAt ? '0' : null),
+      availableQtyBase: details?.availableQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      incomingCoverageQtyBase: details?.incomingCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      pendingRequestCoverageQtyBase: details?.pendingRequestCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      otherWarehouseCoverageQtyBase: details?.otherWarehouseCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      remainingDemandQtyBase: details?.remainingDemandQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      reservedForDemandQtyBase: details?.reservedForDemandQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      onHandCoverageQtyBase: details?.onHandCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      minimumQtyBase: details?.minimumQtySnapshot ?? null,
+      targetQtyBase: details?.targetQtySnapshot ?? null
+    },
+    currentStock: {
+      warehouseId: '',
+      productId: item.productId,
+      scope: 'PRODUCT_WAREHOUSE',
+      baseUom: { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: item.baseUnitSnapshot },
+      availableQtyBase: details?.availableQtySnapshot ?? null,
+      computedAt: details?.evaluatedAt ?? null,
+    } };
 }
 export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
   if (!isNative(value)) return value as ReplenishmentDetail;
-  const history = (value.approvals || []).map(approval => ({ id: approval._id, documentVersion: approval.subjectRevision,
-    isForCurrentVersion: value.header.latestDecisionId === approval._id || approval.subjectRevision === value.version, decisionKind:'REPLENISHMENT_APPROVAL',decision:approval.decision,
-    requestedBy:{id:approval.requestedBy,fullName:null},decidedBy:{id:approval.decidedBy,fullName:null},decidedAt:approval.decidedAt,reason:approval.reason }));
-  return { id:value.id || value._id, documentNo:value.documentNo,workflowStatus:value.workflowStatus,version:value.version,
-    warehouse:{id:value.header.warehouseId,code:null,name:null},createdBy:{id:value.createdBy,fullName:null},createdAt:value.createdAt,
-    neededOn:value.header.neededOn,updatedAt:value.updatedAt || null,submittedBy:value.header.submittedBy ? {id:value.header.submittedBy,fullName:null} : null,
-    submittedAt:value.header.submittedAt || null,triggerReason:value.header.triggerReason,note:value.note || null,
-    lines:value.items.map(nativeLine),latestDecision:history[0] || null,approvalHistory:history,reservations:[],allocations:[],
-    purchaseReferences:(value.purchaseOrders || []).map(po=>({id:po._id,documentKind:'PO',access:'READABLE',documentNo:po.documentNo,workflowStatus:po.workflowStatus})),
-    sourceLineLinks:[],purchaseLineLinks:[],sourceDocumentLinks:[],submissionHistoryAvailable:Boolean(value.submissions?.length),submissionCount:value.submissions?.length || 0 };
+  const history = (value.approvals || []).map(approval => {
+    const req = approval.requestedByUser || (typeof approval.requestedBy === 'object' && approval.requestedBy ? approval.requestedBy : null);
+    const dec = approval.decidedByUser || (typeof approval.decidedBy === 'object' && approval.decidedBy ? approval.decidedBy : null);
+    const rawLines = approval.lines || approval.itemDecisions || [];
+    const lines = rawLines.map((d: any) => ({
+      lineId: d.lineId || d.itemId || '',
+      approvedQtyBase: d.approvedQtyBase ?? d.approvedQty ?? null,
+      outcome: d.outcome,
+    }));
+    return {
+      id: approval._id,
+      documentVersion: approval.subjectRevision,
+      isForCurrentVersion: value.header.latestDecisionId === approval._id || approval.subjectRevision === value.version,
+      decisionKind: 'REPLENISHMENT_APPROVAL',
+      decision: approval.decision,
+      requestedBy: req ? { id: req.id || String(approval.requestedBy), fullName: req.fullName || null } : (approval.requestedBy ? { id: String(approval.requestedBy), fullName: null } : null),
+      decidedBy: dec ? { id: dec.id || String(approval.decidedBy), fullName: dec.fullName || null } : (approval.decidedBy ? { id: String(approval.decidedBy), fullName: null } : null),
+      decidedAt: approval.decidedAt,
+      reason: approval.reason,
+      ...(lines.length > 0 && { lines }),
+    };
+  });
+
+  const rawWarehouse = value.warehouse;
+  const warehouse = {
+    id: rawWarehouse?.id || value.header.warehouseId,
+    code: rawWarehouse?.code || null,
+    name: rawWarehouse?.name || null,
+  };
+
+  const createdBy = value.createdByUser
+    ? { id: value.createdByUser.id || String(value.createdBy), fullName: value.createdByUser.fullName || null }
+    : typeof value.createdBy === 'object' && value.createdBy
+    ? { id: value.createdBy.id || '', fullName: value.createdBy.fullName || null }
+    : { id: String(value.createdBy), fullName: null };
+
+  const submittedBy = value.submittedByUser
+    ? { id: value.submittedByUser.id || String(value.header.submittedBy), fullName: value.submittedByUser.fullName || null }
+    : typeof value.header.submittedBy === 'object' && value.header.submittedBy
+    ? { id: value.header.submittedBy.id || '', fullName: value.header.submittedBy.fullName || null }
+    : value.header.submittedBy
+    ? { id: String(value.header.submittedBy), fullName: null }
+    : null;
+
+  return { id: value.id || value._id, documentNo: value.documentNo, workflowStatus: value.workflowStatus, version: value.version,
+    warehouse, createdBy, createdAt: value.createdAt,
+    neededOn: value.header.neededOn, updatedAt: value.updatedAt || null, submittedBy,
+    submittedAt: value.header.submittedAt || null, triggerReason: value.header.triggerReason, note: value.note || null,
+    lines: value.items.map(nativeLine), latestDecision: history[0] || null, approvalHistory: history, reservations: [], allocations: [],
+    purchaseReferences: (value.purchaseOrders || []).map(po => ({ id: po._id, documentKind: 'PO', access: 'READABLE', documentNo: po.documentNo, workflowStatus: po.workflowStatus })),
+    sourceLineLinks: [], purchaseLineLinks: [], sourceDocumentLinks: [], submissionHistoryAvailable: Boolean(value.submissions?.length), submissionCount: value.submissions?.length || 0 };
 }
 export function adaptReplenishmentListItem(value: unknown): ReplenishmentListItem {
   if (!isNative(value)) return value as ReplenishmentListItem;

@@ -2,15 +2,30 @@ import React, { useState } from 'react';
 import { Alert, Button } from '@shared/ui';
 import { useCurrentRole, useHasPermission } from '@shared/hooks';
 import { useReceivingDocumentQuery } from '../../../api/receivingApi';
+import {
+  useGetPurchaseOrderReceivingSummaryQuery,
+  type ReceivingSummaryDocument,
+  type ReceivingSummaryQuantity,
+} from '../../../api/purchaseOrdersApi';
+import { PurchaseOrderDocumentsTable } from '../PurchaseOrderDocumentsTable';
 import { ReceivingTripList } from './ReceivingTripList';
 import { ReceivingTripDetail } from './ReceivingTripDetail';
 
-interface ReceivingWorkspaceProps {
+export interface ReceivingWorkspaceProps {
   poId: string;
   status: string;
+  documents?: ReceivingSummaryDocument[];
+  quantities?: ReceivingSummaryQuantity[];
+  isSummaryLoading?: boolean;
 }
 
-export const ReceivingWorkspace: React.FC<ReceivingWorkspaceProps> = ({ poId, status }) => {
+export const ReceivingWorkspace: React.FC<ReceivingWorkspaceProps> = ({
+  poId,
+  status,
+  documents,
+  quantities,
+  isSummaryLoading,
+}) => {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const role = useCurrentRole();
 
@@ -19,6 +34,15 @@ export const ReceivingWorkspace: React.FC<ReceivingWorkspaceProps> = ({ poId, st
   const canCreate = useHasPermission('goods_receipt_inspection:create') && role !== 'admin';
   const canPost = useHasPermission('goods_receipt_inspection:post') && role !== 'admin';
 
+  const shouldFetchSummary = canRead && (documents === undefined || quantities === undefined);
+  const summaryQuery = useGetPurchaseOrderReceivingSummaryQuery(poId, {
+    skip: !shouldFetchSummary,
+  });
+
+  const finalDocuments = documents ?? summaryQuery.data?.data.documents ?? [];
+  const finalQuantities = quantities ?? summaryQuery.data?.data.quantities ?? [];
+  const finalLoading = isSummaryLoading ?? summaryQuery.isLoading;
+
   const inspectionQuery = useReceivingDocumentQuery(
     { id: selectedTripId ?? '', kind: 'inspection' },
     { skip: !canRead || !selectedTripId || selectedTripId === 'new' }
@@ -26,16 +50,24 @@ export const ReceivingWorkspace: React.FC<ReceivingWorkspaceProps> = ({ poId, st
 
   if (!canRead) return null;
 
-  // If no trip selected, render trips list
+  // If no trip selected, render documents list and trips list
   if (!selectedTripId) {
     return (
-      <ReceivingTripList
-        poId={poId}
-        poStatus={status}
-        canCreate={canCreate}
-        onSelectTrip={(id) => setSelectedTripId(id)}
-        onNewTrip={() => setSelectedTripId('new')}
-      />
+      <div className="space-y-6">
+        <PurchaseOrderDocumentsTable
+          documents={finalDocuments}
+          quantities={finalQuantities}
+          isLoading={finalLoading}
+          onSelectInspection={(id) => setSelectedTripId(id)}
+        />
+        <ReceivingTripList
+          poId={poId}
+          poStatus={status}
+          canCreate={canCreate}
+          onSelectTrip={(id) => setSelectedTripId(id)}
+          onNewTrip={() => setSelectedTripId('new')}
+        />
+      </div>
     );
   }
 

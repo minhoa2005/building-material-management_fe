@@ -16,7 +16,8 @@ beforeEach(()=>{
     http.get('*/po-inspections', tripsHandler),
     http.get('*/goods-inspections', tripsHandler),
     http.get('*/purchase-orders/:id/receiving-trips', tripsHandler),
-    http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:context}))
+    http.get('*/purchase-orders/:id/inspection-context',()=>HttpResponse.json({success:true,data:context})),
+    http.get('*/purchase-orders/:id/receiving-summary',()=>HttpResponse.json({success:true,data:{purchaseOrder:{id:poId,version:3,workflowStatus:'OPEN'},poVersion:3,computedAt:new Date().toISOString(),quantities:[],documents:[],tripCount:0,openWork:{draftInspections:0,draftReceipts:0,unplacedReceiptLines:0,unplacedQtyBase:'0'}}}))
   );
 });
 afterEach(()=>{cleanup();localStorage.clear();});
