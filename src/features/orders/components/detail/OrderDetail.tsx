@@ -179,7 +179,7 @@ export const OrderDetail: React.FC<OrderDetailProps> = ({
             <div className="text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-text-muted">Tên mặt hàng:</span>
-                <span className="font-semibold text-text-main text-right">{order.productName || 'Gạch lát cao cấp Ceratile'}</span>
+                <span className="font-semibold text-text-main text-right">{order.productName || 'Gạch lát cao cấp Tân Thương'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Lô xuất kho:</span>
@@ -237,7 +237,7 @@ export const OrderDetail: React.FC<OrderDetailProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Loại hình vận tải:</span>
-                <span className="text-text-main">Xe tải thùng Ceratile WMSD</span>
+                <span className="text-text-main">Xe tải thùng Tân Thương</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Biên bản bàn giao:</span>

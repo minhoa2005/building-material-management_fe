@@ -1,18 +1,8 @@
-import {
-  BankOutlined,
-  CalendarOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  QuestionCircleOutlined,
-  SettingOutlined,
-} from '@ant-design/icons';
+import { branding } from '@config/branding';
+import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-
-import { Button, Layout, Logo, Space, Tooltip, Typography } from '@shared/ui';
-
-const { Header } = Layout;
-const { Text } = Typography;
+import { Button, Logo } from '@shared/ui';
 
 export interface AppHeaderProps {
   onToggleMenu: () => void;
@@ -21,96 +11,21 @@ export interface AppHeaderProps {
   notificationsSlot?: ReactNode;
 }
 
-export const AppHeader: FC<AppHeaderProps> = ({
-  onToggleMenu,
-  isMenuOpen = true,
-  title,
-  notificationsSlot,
-}) => {
-  return (
-    <Header className="sticky top-0 z-10 flex! h-[56px]! items-center! justify-between! bg-bg-header! px-4! leading-[56px]! border-b border-border-divider shadow-2xs">
-      {/* Left: Logo, Navigation Toggle & Context Title */}
-      <div className="flex items-center gap-3">
-        <Link
-          to="/"
-          className="flex cursor-pointer select-none items-center text-inherit no-underline transition-opacity hover:opacity-85"
-          title="Về trang chủ Ceratile ERP"
-        >
-          <Logo width={32} height={32} />
-        </Link>
-
-        <div className="mx-0.5 h-5 w-px bg-border-divider" />
-
-        <Button
-          variant="ghost"
-          icon={isMenuOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
-          onClick={onToggleMenu}
-          className="flex! h-8! w-8! min-h-8! items-center justify-center p-0 text-text-secondary hover:bg-bg-neutral-pill! hover:text-brand!"
-          title="Đóng / Mở menu"
-          aria-label="Đóng / Mở menu"
-        />
-
-        {title ? (
-          <>
-            <div className="mx-0.5 hidden h-4 w-px bg-border-divider sm:block" />
-            <Text
-              strong
-              className="hidden whitespace-nowrap text-[15px] font-semibold tracking-tight text-text-main sm:inline-block"
-            >
-              {title}
-            </Text>
-          </>
-        ) : null}
-      </div>
-
-      {/* Right: Quick actions, notifications & support */}
-      <Space size={6} align="center">
-        <Tooltip title="Chi nhánh / Đơn vị kho">
-          <Button
-            variant="ghost"
-            shape="circle"
-            disabled
-            icon={<BankOutlined className="text-base text-text-secondary" />}
-            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
-            aria-label="Chi nhánh / Đơn vị kho"
-          />
-        </Tooltip>
-
-        <Tooltip title="Cài đặt hệ thống">
-          <Button
-            variant="ghost"
-            shape="circle"
-            disabled
-            icon={<SettingOutlined className="text-base text-text-secondary" />}
-            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
-            aria-label="Cài đặt hệ thống"
-          />
-        </Tooltip>
-
-        <Tooltip title="Lịch nghỉ & Ca làm việc">
-          <Button
-            variant="ghost"
-            shape="circle"
-            disabled
-            icon={<CalendarOutlined className="text-base text-text-secondary" />}
-            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
-            aria-label="Lịch nghỉ & Ca làm việc"
-          />
-        </Tooltip>
-
-        {notificationsSlot}
-
-        <Tooltip title="Trợ giúp & Hướng dẫn sử dụng">
-          <Button
-            variant="ghost"
-            shape="circle"
-            disabled
-            icon={<QuestionCircleOutlined className="text-base text-text-secondary" />}
-            className="flex! h-8! w-8! min-h-8! items-center justify-center hover:bg-bg-neutral-pill! hover:text-brand!"
-            aria-label="Trợ giúp & Hướng dẫn sử dụng"
-          />
-        </Tooltip>
-      </Space>
-    </Header>
-  );
-};
+export const AppHeader: FC<AppHeaderProps> = ({ onToggleMenu, isMenuOpen = true, title, notificationsSlot }) => (
+  <header className="app-topbar">
+    <div className="flex min-w-0 items-center gap-3">
+      <Button variant="ghost" icon={isMenuOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+        onClick={onToggleMenu} aria-label="Đóng / Mở menu" aria-expanded={isMenuOpen}
+        aria-controls="app-navigation" className="!h-11 !w-11 !p-0 !shrink-0" />
+      <Link to="/" className="app-brand" aria-label={branding.appName + ' — Trang chủ'}>
+        <Logo width={34} height={34} showText={false} />
+        <span><strong>{branding.appName}</strong><small>Quản lý kho vận</small></span>
+      </Link>
+      {title && <span className="hidden truncate border-l border-border-divider pl-5 text-sm font-semibold md:block">{title}</span>}
+    </div>
+    <div className="flex shrink-0 items-center gap-3">
+      <span className="hidden text-xs text-text-secondary lg:block">Không gian làm việc</span>
+      {notificationsSlot}
+    </div>
+  </header>
+);

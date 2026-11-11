@@ -112,7 +112,7 @@ export const OwnerDashboardPage: React.FC = () => {
             </span>
           </div>
           <h1 className="mt-1.5 text-2xl font-black tracking-tight text-text-main">
-            Trung Tâm Điều Hành Doanh Nghiệp Gạch Ốp Lát (WMSD)
+            Trung Tâm Điều Hành Doanh Nghiệp Gạch Ốp Lát (Tân Thương)
           </h1>
           <p className="mt-0.5 text-xs text-text-secondary max-w-3xl">
             Bảng điều khiển độc quyền dành cho Chủ cửa hàng: Quản trị 4 quyền phê duyệt trọng yếu, giám sát bất thường tồn kho toàn chuỗi và phân tích cân đối xuất - nhập - tồn 12 tháng.

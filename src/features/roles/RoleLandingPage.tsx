@@ -80,7 +80,7 @@ export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({
         <Card title="Ghi chú điều hành" className="border-border-divider">
           <div className="space-y-3 text-xs text-text-secondary">
             <p>
-              Hệ thống <strong>CERATILE ERP</strong> hỗ trợ phân quyền chi tiết cho 4 vai trò. Màn
+              Hệ thống <strong>Tân Thương</strong> hỗ trợ phân quyền chi tiết cho 4 vai trò. Màn
               hình dành cho <strong>Chủ Cửa Hàng</strong> hiện đã được tích hợp đầy đủ dữ liệu tổng
               quan bao quát toàn bộ quy trình.
             </p>

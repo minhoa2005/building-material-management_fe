@@ -3,8 +3,10 @@ import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 export function routePermission(path: string): string | undefined {
     if ((path.includes('role-permissions') || path === '/accounts/roles'))
         return 'access_control:read';
+    if (path === '/inventory/movements' || path.startsWith('/inventory/movements/')) return 'stock_movement:read';
+    if (path === '/inventory' || path.startsWith('/inventory/')) return 'inventory:read';
     const parts = path.split('/').filter(Boolean), area = parts[0], create = path.endsWith('/create');
-    const permissions: Record<string, string> = { products: 'product', lots: 'product_lot', suppliers: 'supplier', replenishments: 'replenishment_request', 'purchase-orders': 'purchase_order', receipts: 'goods_receipt_inspection', 'location-moves': 'stock_relocation', transfers: 'stock_transfer', accounts: 'user', roles: 'access_control' };
+    const permissions: Record<string, string> = { warehouses: 'warehouse_location', products: 'product', lots: 'product_lot', suppliers: 'supplier', replenishments: 'replenishment_request', 'purchase-orders': 'purchase_order', receipts: 'goods_receipt_inspection', 'location-moves': 'stock_relocation', transfers: 'stock_transfer', accounts: 'user', roles: 'access_control' };
     if (area === 'orders' || area === 'sales-orders')
         return 'sales_order:' + (create ? 'create' : 'read');
     if (area === 'picking-tasks')
