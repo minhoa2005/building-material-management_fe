@@ -92,7 +92,6 @@ export interface CreatePurchaseOrderLineInput {
 }
 
 export interface CreatePurchaseOrderInput {
-  evaluations?: Array<{lineId:string;evaluationKey:string}>;
   warehouseId: string;
   supplierId: string;
   currency?: string;
@@ -110,7 +109,6 @@ export interface CreatePurchaseOrderResult {
 }
 
 export interface PurchaseOrderCommandInput {
-  evaluations?: Array<{lineId:string;evaluationKey:string}>;
   id: string;
   expectedVersion: number;
   operationKey: string;

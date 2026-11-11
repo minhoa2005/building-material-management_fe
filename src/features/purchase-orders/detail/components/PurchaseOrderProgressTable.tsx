@@ -142,7 +142,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       ),
     },
     {
-      title: 'Đang chờ (nháp)',
+      title: 'Nháp',
       dataIndex: 'draftCommitmentQty',
       key: 'draftCommitmentQty',
       align: 'right',

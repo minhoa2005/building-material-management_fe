@@ -5,6 +5,7 @@ interface NativeItem {
   enteredUnit: string; enteredQty: string; qtyBase: string; baseUnitSnapshot: string;
   baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; lineNo: number;
   details?: { triggerType?: ReplenishmentSourceInput['triggerType']; reasonNote?: string; quantityAdjustmentReason?: string;
+    independentNeedConfirmed?: boolean; independentNeedReason?: string;
     source?: ReplenishmentSourceInput & {salesOrderItemId?: string; documentNo?: string; workflowStatus?: string; version?: number};
     evaluationKey?: string; evaluatedAt?: string;
     availableQtySnapshot?: string; incomingCoverageQtySnapshot?: string; pendingRequestCoverageQtySnapshot?: string; suggestedQty?: string;
@@ -32,7 +33,7 @@ interface NativeRequest {
   submissions?: unknown[];
 }
 function isNative(value: unknown): value is NativeRequest {
-  return Boolean(value && typeof value === 'object' && 'items' in value && 'header' in value && Array.isArray((value as any).items));
+  return Boolean(value && typeof value === 'object' && 'items' in value && 'header' in value && Array.isArray((value as Record<string, unknown>).items));
 }
 function nativeLine(item: NativeItem): ReplenishmentLineDetail {
   const details = item.details;
@@ -50,6 +51,8 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     baseUom: { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: item.baseUnitSnapshot },
     approvedQtyBase: item.approvedQtyBase || null, reasonNote: details?.reasonNote || null,
     quantityAdjustmentReason: details?.quantityAdjustmentReason || null,
+    independentNeedConfirmed: details?.independentNeedConfirmed ?? null,
+    independentNeedReason: details?.independentNeedReason || null,
     sourceInput: details?.source || { triggerType: details?.triggerType || 'MANUAL_OTHER' },
     source: { triggerType: details?.triggerType || 'MANUAL_OTHER',
       sourceSalesOrderLineId: details?.source?.salesOrderItemId ?? (details?.source?.documentType === 'sales_orders' ? details.source.itemId : null),
@@ -75,14 +78,14 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     evaluationSnapshot: {
       evaluationKey: details?.evaluationKey || null,
       evaluatedAt: details?.evaluatedAt || null,
-      suggestedQtyBase: details?.suggestedQty ?? (details?.evaluatedAt ? '0' : null),
-      availableQtyBase: details?.availableQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      incomingCoverageQtyBase: details?.incomingCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      pendingRequestCoverageQtyBase: details?.pendingRequestCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      otherWarehouseCoverageQtyBase: details?.otherWarehouseCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      remainingDemandQtyBase: details?.remainingDemandQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      reservedForDemandQtyBase: details?.reservedForDemandQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
-      onHandCoverageQtyBase: details?.onHandCoverageQtySnapshot ?? (details?.evaluatedAt ? '0' : null),
+      suggestedQtyBase: details?.suggestedQty ?? null,
+      availableQtyBase: details?.availableQtySnapshot ?? null,
+      incomingCoverageQtyBase: details?.incomingCoverageQtySnapshot ?? null,
+      pendingRequestCoverageQtyBase: details?.pendingRequestCoverageQtySnapshot ?? null,
+      otherWarehouseCoverageQtyBase: details?.otherWarehouseCoverageQtySnapshot ?? null,
+      remainingDemandQtyBase: details?.remainingDemandQtySnapshot ?? null,
+      reservedForDemandQtyBase: details?.reservedForDemandQtySnapshot ?? null,
+      onHandCoverageQtyBase: details?.onHandCoverageQtySnapshot ?? null,
       minimumQtyBase: details?.minimumQtySnapshot ?? null,
       targetQtyBase: details?.targetQtySnapshot ?? null
     },
@@ -101,7 +104,7 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     const req = approval.requestedByUser || (typeof approval.requestedBy === 'object' && approval.requestedBy ? approval.requestedBy : null);
     const dec = approval.decidedByUser || (typeof approval.decidedBy === 'object' && approval.decidedBy ? approval.decidedBy : null);
     const rawLines = approval.lines || approval.itemDecisions || [];
-    const lines = rawLines.map((d: any) => ({
+    const lines = rawLines.map((d: { lineId?: string; itemId?: string; approvedQtyBase?: string | null; approvedQty?: string; outcome: string }) => ({
       lineId: d.lineId || d.itemId || '',
       approvedQtyBase: d.approvedQtyBase ?? d.approvedQty ?? null,
       outcome: d.outcome,

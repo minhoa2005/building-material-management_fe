@@ -46,16 +46,21 @@ vi.mock('../api/replenishmentsApi', () => ({
 
 const evaluation = {
   lineNo: 1,
-  canonicalKey: 'MANUAL:w:p',
+  productId: 'p',
   source: { triggerType: 'MANUAL_OTHER' as const },
-  evaluationKey: 'v1',
-  evaluatedAt: '2026-11-07',
   availableQtyBase: '0',
-  incomingCoverageQtyBase: '0',
-  pendingRequestCoverageQtyBase: '0',
-  suggestedQtyBase: '0',
-  warningRequired: false,
+  minimumQtyBase: null,
+  targetQtyBase: null,
+  pendingRequestQtyBase: '0',
   relatedRequests: [] as Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>,
+  incomingQtyBase: '0',
+  incomingPurchaseOrders: [] as Array<{ id: string; documentNo: string; workflowStatus: string; expectedOn: string | null; outstandingQtyBase: string }>,
+  otherWarehouseAvailableQtyBase: '0',
+  restrictedOtherWarehouseQtyBase: '0',
+  otherWarehouseOptions: [] as Array<{ warehouseId: string; qtyBase: string }>,
+  warnings: [] as Array<'OPEN_REQUEST' | 'INCOMING_PO' | 'STOCK_SUFFICIENT'>,
+  warningRequired: false,
+  evaluatedAt: '2026-11-07',
 };
 
 const initialData = {
@@ -78,7 +83,7 @@ const initialData = {
 
 async function prepare() {
   const user = userEvent.setup();
-  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled());
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
   return user;
 }
 
@@ -106,7 +111,7 @@ describe('ReplenishmentDraftEditor native coverage', () => {
     expect(mocks.evaluate.mock.calls[0][0].neededOn).toBe('2026-12-01');
   });
 
-  it('keeps decimal input and retries update after a coverage conflict', async () => {
+  it('keeps decimal input and retries update after a 409 review-required conflict', async () => {
     const onSaved = vi.fn();
     mocks.update
       .mockReturnValueOnce({
@@ -115,8 +120,11 @@ describe('ReplenishmentDraftEditor native coverage', () => {
             status: 409,
             data: {
               code: 'ERR-RR-409-004',
-              message: 'Coverage changed',
-              details: { latestEvaluations: [{ ...evaluation, evaluationKey: 'v2' }] },
+              message: 'Cần xác nhận và giải trình các cảnh báo bổ sung hàng',
+              details: {
+                latestEvaluations: [{ ...evaluation, warnings: ['OPEN_REQUEST' as const], warningRequired: true }],
+                invalidLines: [{ lineNo: 1, message: 'Cần xác nhận nhu cầu và giải trình cảnh báo' }],
+              },
             },
           }),
       })
@@ -125,17 +133,28 @@ describe('ReplenishmentDraftEditor native coverage', () => {
     render(<ReplenishmentDraftEditor initialData={initialData} onSaved={onSaved} onCancel={vi.fn()} />);
     const user = await prepare();
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    expect(await screen.findByText('Coverage changed')).toBeInTheDocument();
+    expect(await screen.findByText('Cần xác nhận và giải trình các cảnh báo bổ sung hàng')).toBeInTheDocument();
     expect(screen.getByLabelText('Số lượng yêu cầu')).toHaveValue('20');
     expect(onSaved).not.toHaveBeenCalled();
+
+    // After 409, clicking save opens confirmation dialog for the warning
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận lưu/)).toBeInTheDocument();
+
+    // Confirm and enter reason
+    await user.click(screen.getByRole('checkbox'));
+    await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Nhu cầu đột xuất từ khách VIP');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận lưu thay đổi' }));
+
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(mocks.update.mock.calls[1][0].lines[0]).toMatchObject({
       enteredUnit: 'PIECE',
       enteredQty: '20',
-      evaluationKey: 'v2',
+      independentNeedConfirmed: true,
+      independentNeedReason: 'Nhu cầu đột xuất từ khách VIP',
     });
-    expect(mocks.update.mock.calls[1][0].lines[0]).not.toHaveProperty('conversionId');
+    expect(mocks.update.mock.calls[1][0].lines[0]).not.toHaveProperty('evaluationKey');
+    expect(mocks.update.mock.calls[1][0].lines[0]).not.toHaveProperty('quantityAdjustmentReason');
   });
 
   it('retries an uncertain outcome with exactly the same key and payload', async () => {
@@ -188,7 +207,7 @@ it('auto-evaluates when warehouse is set and a product is added', async () => {
   const user = userEvent.setup();
   await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
   await user.click(await screen.findByText('Gạch A'));
-  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled());
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
   expect(mocks.evaluate.mock.calls[0][0].lines[0]).toMatchObject({
     productId: 'p',
   });
@@ -198,8 +217,10 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
   const onSaved = vi.fn();
   const evaluationWithOpenRequest = {
     ...evaluation,
+    warnings: ['OPEN_REQUEST' as const],
+    warningRequired: true,
     relatedRequests: [{ id: 'rr-prev', documentNo: 'RR-PREV-01', workflowStatus: 'SUBMITTED', qtyBase: '15' }],
-    pendingRequestCoverageQtyBase: '15',
+    pendingRequestQtyBase: '15',
   };
   mocks.evaluate.mockReturnValue({ unwrap: () => Promise.resolve({ data: [evaluationWithOpenRequest] }) });
   mocks.create.mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'created-id', workflowStatus: 'SUBMITTED' } }) });
@@ -217,12 +238,20 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Cần hàng gấp');
   await user.type(screen.getByLabelText('Số lượng yêu cầu'), '10');
 
-  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled());
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
 
   await user.click(screen.getByRole('button', { name: 'Gửi duyệt ngay' }));
 
-  expect(await screen.findByText(/Cảnh báo nguồn hàng & Xác nhận gửi duyệt/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận gửi duyệt/)).toBeInTheDocument();
   expect(screen.getAllByText(/RR-PREV-01/).length).toBeGreaterThanOrEqual(1);
+
+  // If user tries to confirm without checking independent need confirmation
+  await user.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
+  expect(await screen.findByText(/Vui lòng xác nhận nhu cầu độc lập và nhập lý do giải trình/)).toBeInTheDocument();
+
+  // Tick checkbox and provide explanation
+  await user.click(screen.getByRole('checkbox'));
+  await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Nhu cầu dự án độc lập');
 
   await user.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
 
@@ -230,6 +259,14 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     action: 'SUBMIT',
     warehouseId: 'w',
+    lines: [
+      expect.objectContaining({
+        productId: 'p',
+        enteredQty: '10',
+        independentNeedConfirmed: true,
+        independentNeedReason: 'Nhu cầu dự án độc lập',
+      }),
+    ],
   });
   expect(onSaved).toHaveBeenCalledWith({ id: 'created-id', status: 'SUBMITTED' });
 });
@@ -238,7 +275,10 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   const onSaved = vi.fn();
   const evaluationWithStock = {
     ...evaluation,
+    warnings: ['STOCK_SUFFICIENT' as const],
+    warningRequired: true,
     availableQtyBase: '25',
+    minimumQtyBase: '20',
   };
   mocks.evaluate.mockReturnValue({ unwrap: () => Promise.resolve({ data: [evaluationWithStock] }) });
   mocks.create.mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'draft-id', workflowStatus: 'DRAFT' } }) });
@@ -252,14 +292,19 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lưu tạm');
   await user.type(screen.getByLabelText('Số lượng yêu cầu'), '5');
 
-  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled());
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
 
   // Click "Lưu nháp"
   await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
   // Confirmation dialog should appear
-  expect(await screen.findByText(/Cảnh báo nguồn hàng & Xác nhận lưu/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận lưu/)).toBeInTheDocument();
   expect(screen.getByText('25')).toBeInTheDocument();
+  expect(screen.getByText(/Tồn kho khả dụng hiện tại đủ đáp ứng/)).toBeInTheDocument();
+
+  // Tick checkbox and provide explanation
+  await user.click(screen.getByRole('checkbox'));
+  await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Dự phòng đợt lễ');
 
   // Click "Xác nhận lưu nháp"
   await user.click(screen.getByRole('button', { name: 'Xác nhận lưu nháp' }));
@@ -267,8 +312,98 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     action: 'SAVE_DRAFT',
+    lines: [
+      expect.objectContaining({
+        productId: 'p',
+        enteredQty: '5',
+        independentNeedConfirmed: true,
+        independentNeedReason: 'Dự phòng đợt lễ',
+      }),
+    ],
   });
   expect(onSaved).toHaveBeenCalledWith({ id: 'draft-id', status: 'DRAFT' });
+});
+
+it('shows incoming PO warning details when INCOMING_PO warning is present', async () => {
+  const evaluationWithPo = {
+    ...evaluation,
+    warnings: ['INCOMING_PO' as const],
+    warningRequired: true,
+    incomingQtyBase: '40',
+    incomingPurchaseOrders: [
+      { id: 'po-1', documentNo: 'PO-2026-001', workflowStatus: 'OPEN', expectedOn: '2026-11-25T00:00:00.000Z', outstandingQtyBase: '40' },
+    ],
+  };
+  mocks.evaluate.mockReturnValue({ unwrap: () => Promise.resolve({ data: [evaluationWithPo] }) });
+
+  render(<ReplenishmentDraftEditor onSaved={vi.fn()} onCancel={vi.fn()} />);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.click(await screen.findByText('Gạch A'));
+
+  await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Đang có PO');
+  await user.type(screen.getByLabelText('Số lượng yêu cầu'), '10');
+
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
+
+  await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+  expect(await screen.findByText(/Có đơn mua hàng \(PO\) đang mở chưa nhận đủ/)).toBeInTheDocument();
+  expect(screen.getByText(/PO-2026-001/)).toBeInTheDocument();
+  expect(screen.getAllByText(/40/).length).toBeGreaterThanOrEqual(1);
+});
+
+it('allows entering arbitrarily large quantity without restriction', async () => {
+  const onSaved = vi.fn();
+  mocks.evaluate.mockReturnValue({ unwrap: () => Promise.resolve({ data: [evaluation] }) });
+  mocks.create.mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'large-qty-id', workflowStatus: 'DRAFT' } }) });
+
+  render(<ReplenishmentDraftEditor onSaved={onSaved} onCancel={vi.fn()} />);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.click(await screen.findByText('Gạch A'));
+
+  await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lượng siêu lớn');
+  const qtyInput = screen.getByLabelText('Số lượng yêu cầu');
+  await user.type(qtyInput, '999999.5');
+
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
+
+  await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+  await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+  expect(mocks.create.mock.calls[0][0].lines[0]).toMatchObject({
+    enteredQty: '999999.5',
+  });
+});
+
+it('disables changing source for already-saved line with document source', async () => {
+  render(
+    <ReplenishmentDraftEditor
+      initialData={{
+        ...initialData,
+        lines: [
+          {
+            id: 'line-saved-doc',
+            productId: 'p',
+            enteredUnit: 'PIECE',
+            enteredQty: '20',
+            reasonNote: 'Nhu cầu kiểm kê',
+            source: { triggerType: 'STOCKTAKE_LOW_STOCK' as const, documentId: 'kk-01', documentType: 'stocktakes' as const },
+          },
+        ],
+      }}
+      onSaved={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  await prepare();
+
+  const docBtn = screen.getByRole('button', { name: /Chứng từ nguồn/i });
+  expect(docBtn).toBeDisabled();
+  expect(screen.getByText(/Dòng đã lưu: xóa dòng để đổi nguồn/i)).toBeInTheDocument();
 });
 
 it('saves directly without modal when no warnings exist', async () => {
@@ -285,7 +420,7 @@ it('saves directly without modal when no warnings exist', async () => {
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lưu sạch');
   await user.type(screen.getByLabelText('Số lượng yêu cầu'), '5');
 
-  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled());
+  await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
 
   await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 

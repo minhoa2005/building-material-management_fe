@@ -1,7 +1,9 @@
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { ownerStore } from '@shared/lib';
 import type { ReplenishmentOrder } from '@features/replenishments/types';
@@ -199,6 +201,30 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByText('RR-20261027-0002').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('submits review approval without sending evaluations payload', async () => {
+    let capturedReviewBody: Record<string, unknown> | null = null;
+    server.use(
+      http.post('*/replenishments/:id/review', async ({ request }) => {
+        capturedReviewBody = await request.json();
+        return HttpResponse.json({ success: true, data: { id: '671e00000000000000000001', workflowStatus: 'APPROVED' } });
+      }),
+    );
+
+    renderApiDetail('671e00000000000000000001', 'owner');
+    const approveBtn = await screen.findByRole('button', { name: /Phê duyệt/ });
+    fireEvent.click(approveBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    const confirmApproveBtn = within(dialog).getByRole('button', { name: /Xác nhận duyệt/ });
+    fireEvent.click(confirmApproveBtn);
+
+    await waitFor(() => expect(capturedReviewBody).not.toBeNull());
+    expect(capturedReviewBody).toMatchObject({
+      decision: 'APPROVE',
+    });
+    expect(capturedReviewBody).not.toHaveProperty('evaluations');
   });
 });
 

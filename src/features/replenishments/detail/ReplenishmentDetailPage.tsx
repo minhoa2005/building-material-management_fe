@@ -229,7 +229,6 @@ const ReplenishmentDetailContent: React.FC<{
           expectedVersion: detailData.version,
           operationKey: crypto.randomUUID(),
           decision: 'APPROVE' as const,
-          ...(actionEvaluations.length && {evaluations:actionEvaluations}),
           reason: generalReason,
           lines,
         }, value => reviewReplenishmentMutation(value).unwrap());
@@ -272,7 +271,6 @@ const ReplenishmentDetailContent: React.FC<{
           id: detailData.id,
           expectedVersion: detailData.version,
           operationKey: crypto.randomUUID(),
-          ...(actionEvaluations.length && {evaluations:actionEvaluations}),
           decision: 'REJECT' as const,
           reason: rejectionReason.trim(),
         }, value => reviewReplenishmentMutation(value).unwrap());
@@ -628,7 +626,12 @@ const ReplenishmentDetailContent: React.FC<{
               Lý do sửa lượng: {line.quantityAdjustmentReason}
             </div>
           )}
-          {!line.reasonNote && !line.quantityAdjustmentReason && (
+          {line.independentNeedReason && (
+            <div className="text-[11px] text-blue-800 bg-blue-50 p-1.5 rounded border border-blue-200">
+              Giải trình cảnh báo: {line.independentNeedReason}
+            </div>
+          )}
+          {!line.reasonNote && !line.quantityAdjustmentReason && !line.independentNeedReason && (
             <span className="text-text-muted italic">—</span>
           )}
         </div>
@@ -1418,7 +1421,7 @@ const ReplenishmentDetailContent: React.FC<{
               className="text-sm"
             />
           </div>
-          {detailData && <ReplenishmentActionAssessment disabled={actionUncertain} key={`approve:${detailData.id}:${approveOpen}`} request={detailData} onConfirmed={setActionEvaluations} />}
+          {detailData && <ReplenishmentActionAssessment disabled={actionUncertain} key={`approve:${detailData.id}:${approveOpen}`} request={detailData} mode="review" />}
         </div>
       </Dialog>
 

@@ -69,4 +69,41 @@ describe('native RR detail mapping', () => {
       outcome: 'APPROVE',
     });
   });
+
+  it('maps missing snapshot fields to null instead of defaulting to 0 when evaluatedAt is present', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-new',
+      documentNo: 'RR-NEW-1',
+      workflowStatus: 'DRAFT',
+      version: 1,
+      createdBy: 'worker',
+      createdAt: '2026-11-11',
+      header: { warehouseId: 'wh-1', neededOn: '2026-11-20', triggerReason: 'Restock' },
+      items: [
+        {
+          _id: 'line-1',
+          lineNo: 1,
+          productId: 'tile-1',
+          enteredUnit: 'PIECE',
+          enteredQty: '10',
+          qtyBase: '10',
+          baseUnitSnapshot: 'PIECE',
+          baseUnitsPerUnit: '1',
+          details: {
+            evaluatedAt: '2026-11-11T12:00:00.000Z',
+            availableQtySnapshot: '15',
+            independentNeedConfirmed: true,
+            independentNeedReason: 'Nhu cầu đột xuất',
+          },
+        },
+      ],
+    });
+    expect(detail.lines[0].independentNeedConfirmed).toBe(true);
+    expect(detail.lines[0].independentNeedReason).toBe('Nhu cầu đột xuất');
+    expect(detail.lines[0].evaluationSnapshot.suggestedQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.remainingDemandQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.reservedForDemandQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.onHandCoverageQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.availableQtyBase).toBe('15');
+  });
 });
