@@ -96,6 +96,13 @@ it.each(['owner', 'accountant'])('lets %s view receipt and put-away details with
 });
 
 it('does not show legacy local receipts when the source is inaccessible', async () => {
+  localStorage.setItem(
+    'tile_erp_user',
+    JSON.stringify({
+      role: 'warehouse',
+      permissions: ['goods_receipt_inspection:read'],
+    })
+  );
   server.use(
     http.get('*/purchase-receipts/:id', () =>
       HttpResponse.json({ message: 'Not found' }, { status: 404 })
@@ -112,7 +119,7 @@ it('allows warehouse user to create and confirm put-away tasks from /receipt/:id
     'tile_erp_user',
     JSON.stringify({
       role: 'warehouse',
-      permissions: ['goods_receipt_inspection:post', 'putaway_task:create', 'putaway_task:confirm'],
+      permissions: ['goods_receipt_inspection:read', 'goods_receipt_inspection:post', 'putaway_task:read', 'putaway_task:create', 'putaway_task:confirm'],
     })
   );
 

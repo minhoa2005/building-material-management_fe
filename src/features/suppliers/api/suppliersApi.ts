@@ -122,7 +122,6 @@ export const suppliersApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Suppliers', { type: 'Suppliers' as const, id: 'NAMES' }],
     }),
-
     getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
       query: (params) => {
         const queryParams: Record<string, any> = {};

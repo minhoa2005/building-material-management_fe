@@ -83,7 +83,7 @@ export const LotsListPage: React.FC = () => {
             </Tag>
           </button>
           <span className="text-[11px] text-text-muted mt-0.5">
-            Tạo: {new Date(lot.createdAt).toLocaleDateString('vi-VN')}
+            Tạo: {lot.createdAt ? new Date(lot.createdAt).toLocaleDateString('vi-VN') : '—'}
           </span>
         </div>
       ),
@@ -93,8 +93,8 @@ export const LotsListPage: React.FC = () => {
       key: 'product',
       render: (_, lot) => (
         <div>
-          <div className="font-semibold text-text-main text-xs">{lot.product.name}</div>
-          <div className="text-[11px] text-text-muted font-mono">{lot.product.sku}</div>
+          <div className="font-semibold text-text-main text-xs">{lot.product?.name || '—'}</div>
+          <div className="text-[11px] text-text-muted font-mono">{lot.product?.sku || '—'}</div>
         </div>
       ),
     },

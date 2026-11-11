@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeftOutlined,
   SettingOutlined,
   SwapOutlined,
   ReloadOutlined,
-} from '@ant-design/icons';
+  CopyOutlined,
+  CheckOutlined,
+} from "@ant-design/icons";
 import {
   Button,
   Card,
@@ -14,9 +16,10 @@ import {
   Table,
   Tabs,
   Tag,
-} from '@shared/ui';
-import type { ColumnsType } from '@shared/ui/Table';
-import { useCurrentRole } from '@shared/hooks';
+  Tooltip,
+} from "@shared/ui";
+import type { ColumnsType } from "@shared/ui/Table";
+import { useCurrentRole } from "@shared/hooks";
 import {
   useGetProductByIdQuery,
   useGetProductOptionsQuery,
@@ -24,29 +27,37 @@ import {
   useGetWarehousePoliciesQuery,
   type ProductConversionItem,
   type WarehousePolicyItem,
-} from '@features/products/api/productsApi';
-import { ProductConversionModal } from './components/ProductConversionModal';
-import { WarehousePolicyModal } from './components/WarehousePolicyModal';
-import { ProductToggleStatusModal } from '../list/components/ProductToggleStatusModal';
+} from "@features/products/api/productsApi";
+import { ProductConversionModal } from "./components/ProductConversionModal";
+import { WarehousePolicyModal } from "./components/WarehousePolicyModal";
+import { ProductImageGallery } from "./components/ProductImageGallery";
+import { ProductToggleStatusModal } from "../list/components/ProductToggleStatusModal";
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const role = useCurrentRole();
-  const isOwner = role === 'owner';
+  const isOwner = role === "owner";
 
-  const [activeTab, setActiveTab] = useState<'conversions' | 'policies'>('conversions');
+  const [activeTab, setActiveTab] = useState<
+    "conversions" | "conversionHistory" | "policies"
+  >("conversions");
   const [conversionModalOpen, setConversionModalOpen] = useState(false);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
-  const [editingPolicy, setEditingPolicy] = useState<WarehousePolicyItem | null>(null);
+  const [editingPolicy, setEditingPolicy] =
+    useState<WarehousePolicyItem | null>(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [copiedSku, setCopiedSku] = useState(false);
 
   const {
     data: productRes,
     isLoading: isLoadingProduct,
     error: productError,
     refetch: refetchProduct,
-  } = useGetProductByIdQuery(id || '', { skip: !id });
+  } = useGetProductByIdQuery(id || "", {
+    skip: !id,
+    refetchOnMountOrArgChange: true,
+  });
 
   const product = productRes?.data;
 
@@ -56,8 +67,8 @@ export const ProductDetailPage: React.FC = () => {
     isLoading: isLoadingConversions,
     refetch: refetchConversions,
   } = useGetProductConversionsQuery(
-    { productId: id || '', limit: 50 },
-    { skip: !id }
+    { productId: id || "", limit: 50 },
+    { skip: !id },
   );
 
   // Warehouse policies query (Owner only)
@@ -65,23 +76,26 @@ export const ProductDetailPage: React.FC = () => {
     data: policiesRes,
     isLoading: isLoadingPolicies,
     refetch: refetchPolicies,
-  } = useGetWarehousePoliciesQuery(id || '', {
+  } = useGetWarehousePoliciesQuery(id || "", {
     skip: !id || !isOwner,
   });
 
   const { data: optionsRes } = useGetProductOptionsQuery();
 
   const rawConversions = conversionsRes?.data;
-  const conversions =
+  const conversionHistory =
     (Array.isArray(rawConversions) ? rawConversions : rawConversions?.items) ||
-    product?.currentConversions ||
     [];
+  const currentConversions = product?.currentConversions ?? [];
   const rawPolicies = policiesRes?.data;
   const policies =
-    (Array.isArray(rawPolicies) ? rawPolicies : (rawPolicies as any)?.items) || [];
+    (Array.isArray(rawPolicies) ? rawPolicies : (rawPolicies as any)?.items) ||
+    [];
 
   if (isLoadingProduct) {
-    return <div className="p-6 text-text-muted">Đang tải thông tin sản phẩm...</div>;
+    return (
+      <div className="p-6 text-text-muted">Đang tải thông tin sản phẩm...</div>
+    );
   }
 
   if (productError || !product) {
@@ -91,71 +105,85 @@ export const ProductDetailPage: React.FC = () => {
           status="404"
           title="Không tìm thấy sản phẩm"
           subTitle="Sản phẩm này không tồn tại hoặc đã bị xóa khỏi hệ thống."
-          extra={<Button onClick={() => navigate('/products')}>Về danh sách</Button>}
+          extra={
+            <Button onClick={() => navigate("/products")}>Về danh sách</Button>
+          }
         />
       </div>
     );
   }
 
-  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
+  const baseUomName =
+    product.baseUom?.name || (product as any).baseUnit || "Viên";
   const categoryName =
     optionsRes?.data?.categories?.find(
-      (c) => c.id === product.categoryId || c.code === product.category
+      (c) => c.id === product.categoryId || c.code === product.category,
     )?.name ||
     product.category ||
-    '—';
-  const brandName = product.brand || (product as any).manufacturerCode || '—';
+    "—";
+  const brandName = product.brand || (product as any).manufacturerCode || "—";
   const thicknessValue = product.thicknessMm ?? (product as any).heightMm;
+
+  const handleCopySku = () => {
+    if (product?.sku) {
+      navigator.clipboard.writeText(product.sku);
+      setCopiedSku(true);
+      setTimeout(() => setCopiedSku(false), 2000);
+    }
+  };
 
   const conversionColumns: ColumnsType<ProductConversionItem> = [
     {
-      title: 'Đơn vị quy đổi',
-      key: 'uom',
+      title: "Đơn vị quy đổi",
+      key: "uom",
       width: 180,
       render: (_, item) => (
-        <div className="font-semibold text-text-main text-xs">
-          {item.uom?.name || item.uom?.code || '—'}
+        <div className="font-semibold text-text-main text-sm">
+          {item.uom?.name || item.uom?.code || "—"}
         </div>
       ),
     },
     {
       title: `Hệ số quy đổi (${baseUomName})`,
-      dataIndex: 'basePerUnit',
-      key: 'basePerUnit',
+      dataIndex: "basePerUnit",
+      key: "basePerUnit",
       width: 200,
-      align: 'right',
+      align: "right",
       render: (factor: string) => (
-        <span className="font-mono text-xs font-bold text-brand">
+        <span className="font-mono text-sm font-bold text-brand">
           {factor} {baseUomName}
         </span>
       ),
     },
     {
-      title: 'Có hiệu lực từ',
-      dataIndex: 'validFrom',
-      key: 'validFrom',
+      title: "Có hiệu lực từ",
+      dataIndex: "validFrom",
+      key: "validFrom",
       width: 180,
       render: (dateStr: string) => (
-        <span className="text-xs text-text-main font-medium">
-          {dateStr ? new Date(dateStr).toLocaleString('vi-VN') : '—'}
+        <span className="text-sm text-text-main font-medium">
+          {dateStr ? new Date(dateStr).toLocaleString("vi-VN") : "—"}
         </span>
       ),
     },
     {
-      title: 'Căn cứ xác minh quy cách',
-      dataIndex: 'verificationReference',
-      key: 'verificationReference',
+      title: "Căn cứ xác minh quy cách",
+      dataIndex: "verificationReference",
+      key: "verificationReference",
       render: (ref?: string) => (
-        <span className="text-xs text-text-secondary">{ref || '—'}</span>
+        <span className="text-sm text-text-secondary">{ref || "—"}</span>
       ),
     },
     {
-      title: 'Phiên bản',
-      key: 'version',
+      title: "Phiên bản",
+      key: "version",
       width: 100,
       render: (_, item) => (
-        <Tag color={item.isCurrent ? 'green' : 'default'} className="text-[10px]">
-          v{item.version} {item.isCurrent ? '(Hiện hành)' : ''}
+        <Tag
+          color={item.isCurrent ? "green" : "default"}
+          className="text-xs px-2 py-0.5"
+        >
+          v{item.version} {item.isCurrent ? "(Hiện hành)" : ""}
         </Tag>
       ),
     },
@@ -163,47 +191,57 @@ export const ProductDetailPage: React.FC = () => {
 
   const policyColumns: ColumnsType<WarehousePolicyItem> = [
     {
-      title: 'Kho lưu trữ',
-      key: 'warehouse',
+      title: "Kho lưu trữ",
+      key: "warehouse",
       width: 220,
       render: (_, item) => (
         <div>
-          <div className="font-semibold text-text-main text-xs">{item.warehouse?.name}</div>
-          <div className="text-[11px] text-text-muted font-mono">{item.warehouse?.code}</div>
+          <div className="font-semibold text-text-main text-sm">
+            {item.warehouse?.name}
+          </div>
+          <div className="text-xs text-text-muted font-mono">
+            {item.warehouse?.code}
+          </div>
         </div>
       ),
     },
     {
       title: `Tồn tối thiểu (${baseUomName})`,
-      dataIndex: 'minimumQtyBase',
-      key: 'minimumQtyBase',
+      dataIndex: "minimumQtyBase",
+      key: "minimumQtyBase",
       width: 180,
-      align: 'right',
-      render: (val: string) => <span className="font-mono font-bold text-xs">{val}</span>,
+      align: "right",
+      render: (val: string) => (
+        <span className="font-mono font-bold text-sm">{val}</span>
+      ),
     },
     {
       title: `Tồn mục tiêu (${baseUomName})`,
-      dataIndex: 'targetQtyBase',
-      key: 'targetQtyBase',
+      dataIndex: "targetQtyBase",
+      key: "targetQtyBase",
       width: 180,
-      align: 'right',
-      render: (val: string) => <span className="font-mono font-bold text-xs">{val}</span>,
+      align: "right",
+      render: (val: string) => (
+        <span className="font-mono font-bold text-sm">{val}</span>
+      ),
     },
     {
-      title: 'Cập nhật lần cuối',
-      key: 'updated',
+      title: "Cập nhật lần cuối",
+      key: "updated",
       render: (_, item) => (
-        <span className="text-xs text-text-muted">
-          {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('vi-VN') : '—'}
-          {item.updatedBy?.fullName ? ` bởi ${item.updatedBy.fullName}` : ''}
+        <span className="text-sm text-text-muted">
+          {item.updatedAt
+            ? new Date(item.updatedAt).toLocaleDateString("vi-VN")
+            : "—"}
+          {item.updatedBy?.fullName ? ` bởi ${item.updatedBy.fullName}` : ""}
         </span>
       ),
     },
     {
-      title: 'Thao tác',
-      key: 'action',
+      title: "Thao tác",
+      key: "action",
       width: 120,
-      align: 'right',
+      align: "right",
       render: (_, item) => (
         <Button
           size="sm"
@@ -225,7 +263,7 @@ export const ProductDetailPage: React.FC = () => {
         <Button
           variant="ghost"
           icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/products')}
+          onClick={() => navigate("/products")}
         >
           Quay lại danh sách
         </Button>
@@ -245,10 +283,10 @@ export const ProductDetailPage: React.FC = () => {
           {isOwner && (
             <>
               <Button
-                variant={product.isActive ? 'danger-outline' : 'outline'}
+                variant={product.isActive ? "danger-outline" : "outline"}
                 onClick={() => setStatusModalOpen(true)}
               >
-                {product.isActive ? 'Ngừng kinh doanh' : 'Kích hoạt lại'}
+                {product.isActive ? "Ngừng kinh doanh" : "Kích hoạt lại"}
               </Button>
               <Button
                 variant="outline"
@@ -272,88 +310,209 @@ export const ProductDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Header Info */}
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
-                {product.sku}
-              </span>
-              <Tag color="blue">Phiên bản v{product.version || 1}</Tag>
-              <Tag color={product.isActive ? 'green' : 'default'}>
-                {product.isActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
-              </Tag>
-            </div>
-            <h1 className="text-xl font-bold text-text-main mt-1.5">
-              {product.name || product.sku}
-            </h1>
+      {/* Master Card: Media Gallery + Thông tin sản phẩm chuẩn KiotViet & MISA */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-5 sm:p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Cột trái: Media Gallery (Ảnh chính 1:1 + thumbnails) */}
+          <div className="lg:col-span-4 xl:col-span-4">
+            <ProductImageGallery
+              images={product.imageUrls}
+              productName={product.name || product.sku}
+            />
           </div>
 
-          <div className="flex items-center gap-6 border-t sm:border-t-0 sm:border-l border-border-divider sm:pl-6 pt-3 sm:pt-0">
-            <div>
-              <div className="text-xs text-text-muted">Đơn vị tính gốc</div>
-              <div className="text-base font-bold text-brand mt-0.5">
-                {baseUomName} ({product.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'})
+          {/* Cột phải: Khối thông tin thuộc tính kỹ thuật & định danh */}
+          <div className="lg:col-span-8 xl:col-span-8 flex flex-col justify-between min-h-full">
+            <div className="space-y-4">
+              {/* Dòng 1: SKU (Copyable) | Mã NSX | Version | Trạng thái */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center gap-2 font-mono text-sm font-bold text-text-main bg-bg-neutral px-3 py-1.5 rounded-lg border border-border-divider/80 shadow-2xs">
+                  <span>{product.sku}</span>
+                  <Tooltip
+                    title={copiedSku ? "Đã sao chép!" : "Sao chép mã SKU"}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleCopySku}
+                      className="text-text-muted hover:text-brand transition-colors p-0.5 rounded cursor-pointer"
+                      aria-label="Sao chép SKU"
+                    >
+                      {copiedSku ? (
+                        <CheckOutlined className="text-green-600 text-sm" />
+                      ) : (
+                        <CopyOutlined className="text-sm" />
+                      )}
+                    </button>
+                  </Tooltip>
+                </div>
+
+                <Tag
+                  color={product.isActive ? "green" : "default"}
+                  className="text-xs sm:text-sm px-2.5 py-0.5"
+                >
+                  {product.isActive ? "Đang kinh doanh" : "Ngừng kinh doanh"}
+                </Tag>
               </div>
+
+              {/* Dòng 2: Tên sản phẩm */}
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-text-main leading-tight">
+                  {product.name || product.sku}
+                </h1>
+              </div>
+
+              {/* Dòng 3: Dải chỉ số trọng yếu (Quick Highlight Metrics) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 p-4 rounded-xl bg-neutral-50/80 border border-border-divider/70">
+                <div>
+                  <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                    Đơn vị tính gốc
+                  </span>
+                  <span className="font-bold text-base sm:text-lg text-brand mt-1 block">
+                    {baseUomName}{" "}
+                    <span className="text-xs sm:text-sm font-normal text-text-muted">
+                      ({product.wholeBaseUnits ? "Nguyên chiếc" : "Chia lẻ"})
+                    </span>
+                  </span>
+                </div>
+                <div>
+                  <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                    Kích thước danh định
+                  </span>
+                  <span className="font-mono font-bold text-text-main text-sm sm:text-base mt-1 block">
+                    {product.lengthMm && product.widthMm
+                      ? `${product.lengthMm} × ${product.widthMm} ${thicknessValue ? `× ${thicknessValue}` : ""} mm`
+                      : product.nominalSize
+                        ? `${product.nominalSize.replace(/x/i, " × ")} mm`
+                        : "—"}
+                  </span>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                    Nhà sản xuất
+                  </span>
+                  <span
+                    className="font-semibold text-text-main text-sm sm:text-base mt-1 block truncate"
+                    title={product.manufacturerCode || "—"}
+                  >
+                    {product.manufacturerCode || "—"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Dòng 4: Bảng thuộc tính chi tiết (Technical Specs Matrix) */}
+              <div className="border border-border-divider/80 rounded-xl overflow-hidden">
+                <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-divider/70 bg-white">
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Phân loại / Danh mục
+                    </span>
+                    <span
+                      className="font-semibold text-sm sm:text-base text-text-main block truncate"
+                      title={categoryName}
+                    >
+                      {categoryName}
+                    </span>
+                  </div>
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Thương hiệu
+                    </span>
+                    <span
+                      className="font-semibold text-sm sm:text-base text-text-main block truncate"
+                      title={brandName}
+                    >
+                      {brandName}
+                    </span>
+                  </div>
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Chất liệu xương gạch
+                    </span>
+                    <span className="font-semibold text-sm sm:text-base text-text-main block">
+                      {product.material || "—"}
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-divider/70 border-t border-border-divider/70 bg-white">
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Bề mặt hoàn thiện
+                    </span>
+                    <span className="font-semibold text-sm sm:text-base text-text-main block">
+                      {product.surface || "—"}
+                    </span>
+                  </div>
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Màu sắc
+                    </span>
+                    <span className="font-semibold text-sm sm:text-base text-text-main block">
+                      {product.color || "—"}
+                    </span>
+                  </div>
+                  <div className="p-3 sm:p-3.5 space-y-1">
+                    <span className="text-text-muted text-xs sm:text-sm block font-medium">
+                      Xuất xứ
+                    </span>
+                    <span className="font-semibold text-sm sm:text-base text-text-main block">
+                      {product.origin || "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dòng 5: Mô tả sản phẩm */}
+              {product.description && (
+                <div className="p-3.5 rounded-xl bg-neutral-50/60 border border-border-divider/60 text-sm sm:text-base text-text-secondary leading-relaxed">
+                  <span className="font-semibold text-text-main mr-1.5">
+                    Mô tả:
+                  </span>
+                  {product.description}
+                </div>
+              )}
+            </div>
+
+            {/* Metadata footer */}
+            <div className="mt-5 pt-3.5 border-t border-border-divider/60 flex flex-wrap items-center justify-between text-xs sm:text-sm text-text-muted">
+              <div>
+                <span>Ngày tạo: </span>
+                <span className="font-medium text-text-secondary">
+                  {product.createdAt
+                    ? new Date(product.createdAt).toLocaleDateString("vi-VN")
+                    : "—"}
+                </span>
+              </div>
+              {product.updatedAt && (
+                <div>
+                  <span>Cập nhật lần cuối: </span>
+                  <span className="font-medium text-text-secondary">
+                    {new Date(product.updatedAt).toLocaleDateString("vi-VN")}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
-
-        {/* Technical Specs FastTab */}
-        <div className="mt-6 pt-6 border-t border-border-divider grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-          <div>
-            <span className="text-text-muted">Kích thước (D x R x C):</span>
-            <div className="font-mono font-semibold text-text-main mt-0.5">
-              {product.lengthMm && product.widthMm
-                ? `${product.lengthMm} × ${product.widthMm} ${thicknessValue ? `× ${thicknessValue}` : ''} mm`
-                : product.nominalSize
-                  ? `${product.nominalSize.replace(/x/i, ' × ')} mm`
-                  : '—'}
-            </div>
-          </div>
-          <div>
-            <span className="text-text-muted">Phân loại / Danh mục:</span>
-            <div className="font-semibold text-text-main mt-0.5">
-              {categoryName}
-            </div>
-          </div>
-          <div>
-            <span className="text-text-muted">Chất liệu / Bề mặt:</span>
-            <div className="font-semibold text-text-main mt-0.5">
-              {product.material || '—'} · {product.surface || '—'}
-            </div>
-          </div>
-          <div>
-            <span className="text-text-muted">Thương hiệu / Xuất xứ:</span>
-            <div className="font-semibold text-text-main mt-0.5">
-              {brandName} · {product.origin || '—'}
-            </div>
-          </div>
-        </div>
-
-        {product.description && (
-          <div className="mt-4 pt-3 border-t border-border-divider/50 text-xs text-text-secondary">
-            <span className="font-medium text-text-main">Mô tả: </span>
-            {product.description}
-          </div>
-        )}
       </div>
 
       {/* Tabs Section */}
       <Card className="p-4 space-y-4">
         <Tabs
           activeKey={activeTab}
-          onChange={(k) => setActiveTab(k as 'conversions' | 'policies')}
+          onChange={(key) => setActiveTab(key as typeof activeTab)}
           items={[
             {
-              key: 'conversions',
-              label: `Quy cách đóng gói & Quy đổi (${conversions.length})`,
+              key: "conversions",
+              label: `Quy cách đóng gói & Quy đổi (${currentConversions.length})`,
+            },
+            {
+              key: "conversionHistory",
+              label: "Lịch sử quy đổi",
             },
             ...(isOwner
               ? [
                   {
-                    key: 'policies',
+                    key: "policies",
                     label: `Chính sách tồn an toàn theo kho (${policies.length})`,
                   },
                 ]
@@ -361,26 +520,34 @@ export const ProductDetailPage: React.FC = () => {
           ]}
         />
 
-        {activeTab === 'conversions' ? (
+        {activeTab !== "policies" ? (
           <Table
             columns={conversionColumns}
-            dataSource={conversions}
+            dataSource={
+              activeTab === "conversionHistory"
+                ? conversionHistory
+                : currentConversions
+            }
             rowKey="id"
-            loading={isLoadingConversions}
+            loading={activeTab === "conversionHistory" && isLoadingConversions}
             pagination={false}
             locale={{
-              emptyText: <EmptyState description="Chưa có quy cách quy đổi bổ sung nào" />,
+              emptyText: (
+                <EmptyState description="Chưa có quy cách quy đổi bổ sung nào" />
+              ),
             }}
           />
         ) : (
           <Table
             columns={policyColumns}
             dataSource={policies}
-            rowKey={(r) => r.warehouse?.id || r.id || ''}
+            rowKey={(r) => r.warehouse?.id || r.id || ""}
             loading={isLoadingPolicies}
             pagination={false}
             locale={{
-              emptyText: <EmptyState description="Chưa cấu hình chính sách kho nào cho sản phẩm này" />,
+              emptyText: (
+                <EmptyState description="Chưa cấu hình chính sách kho nào cho sản phẩm này" />
+              ),
             }}
           />
         )}

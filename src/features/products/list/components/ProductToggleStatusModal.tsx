@@ -64,6 +64,7 @@ export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> =
       onClose={onClose}
       title={targetActive ? 'Kích hoạt kinh doanh sản phẩm' : 'Ngừng kinh doanh sản phẩm'}
       width={480}
+      footer={null}
     >
       <div className="space-y-4 py-3">
         {errorMsg && <Alert type="error" message={errorMsg} showIcon />}

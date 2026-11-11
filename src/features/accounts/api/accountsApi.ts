@@ -22,6 +22,8 @@ export interface CreateUserPayload {
   password: string;
   roleCode: string;
   phone?: string;
+  email?: string;
+  warehouseIds?: string[];
   isActive?: boolean;
 }
 
@@ -36,6 +38,9 @@ export interface UpdateUserPayload {
 export interface RolePermissionItem {
   id: string;
   code: string;
+  name?: string;
+  description?: string;
+  isSystemRole?: boolean;
   roleKey: StaffRole;
   userCount: number;
   permissions: string[];
@@ -107,6 +112,16 @@ export const accountsApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'Roles' as const, id: 'LIST' }],
     }),
 
+    getUserOptions: builder.query<
+      ApiResponse<{
+        roles: Array<{ id: string; code: string; name: string }>;
+        warehouses: Array<{ id: string; code: string; name: string }>;
+      }>,
+      void
+    >({
+      query: () => '/users/options',
+    }),
+
     updateRolePermissions: builder.mutation<
       ApiResponse<RolePermissionItem>,
       { roleCode: string; permissionCodes: string[] }
@@ -130,4 +145,5 @@ export const {
   useToggleUserStatusMutation,
   useGetRolesQuery,
   useUpdateRolePermissionsMutation,
+  useGetUserOptionsQuery,
 } = accountsApi;

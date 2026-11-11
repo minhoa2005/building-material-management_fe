@@ -1,5 +1,7 @@
 # WMSD — Agent context FE
 
+> **Quy đổi trên chi tiết sản phẩm — 09/11/2026.** Tab **Quy cách đóng gói & Quy đổi** hiển thị `currentConversions` của lô đã xác minh được tạo gần nhất, hoặc cấu hình cấp sản phẩm theo điều kiện dự phòng của BE. Tab **Lịch sử quy đổi** hiển thị danh sách phiên bản riêng. Xem [hợp đồng Conversion](../be/git_doc/docs/08_api/CONVERSIONS.md).
+
 > **Phân quyền RR và nhận mua — 07/11/2026.** Form RR lấy lô từ `/replenishments/options/lots` theo sản phẩm, kho và RR đang sửa. Bộ lọc NCC dùng `/purchase-orders/supplier-options`. Tab kiểm nhận dùng `batches` từ `inspection-context`. Route và sidebar RR, PO, phiếu nhập và UOM kiểm permission thực tế trong phiên. Các thao tác giữ hộ, đảo nhập và put-away kiểm từng quyền và dữ liệu phạm vi BE cung cấp. Chi tiết ở [hợp đồng RR](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md) và [Iteration 1 native](../be/git_doc/docs/08_api/ITERATION1_NATIVE_2026-11-06.md).
 
 > **RR coverage — 07/11/2026:** [Hợp đồng native](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md): nguồn SO/WIR/ngưỡng/kiểm kê, evaluate chỉ đọc, decimal strings enteredUnit/lotId; RR thủ công tương tự cần xác nhận nhu cầu độc lập và giải trình. Form/PO giữ input khi409 và giữ nguyên key/payload khi retry chưa rõ kết quả. Nguồn response có định danh server suy ra; input chỉ gửi trường source contract. Ngày cần dùng Asia/Saigon.
@@ -70,8 +72,6 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 | BF-08 | Warehouse SR UC-90 → Accountant agreement  → Warehouse actual GI-SR UC-91 → Accountant ACK/reconcile /close UC-92 → external reference UC-122; không Owner. |
 
 ## 2. Ngôn ngữ nghiệp vụ và quyền
-
-Contract BF04 ngày 30/10/2026: API `/api/warehouse-transfers` đã có create TR, review, outbound-deliveries, documents/:id/internal-requirements (trả ID TO tự sinh), tasks/:id/confirm, dispatches/:id/receipts, :id/close. Mọi command cần idempotencyKey; trừ tạo TR cần expectedVersion của chứng từ URL. Bước 7 confirm PICK TO đồng thời xuất staging → transit; không thêm nút post bàn giao riêng. Nhận GOOD vào RECEIVING, DAMAGED vào QUARANTINE trong kho đích; tự sinh PUTAWAY TO cho hàng tốt rồi confirm. Owner chỉ duyệt TR ở luồng chính; chưa có UI cho các command BF04 mới. GET detail trả version, internalRequirements và tasks. Xem `E:/Doan/CODE/BE/building-material-management/src/modules/transfers/BF04_API.md` để tích hợp; các thẻ UC cũ là baseline, không khôi phục bước bàn giao độc lập. Nhiều phiếu xuất theo TR được hỗ trợ theo vòng lặp sơ đồ mới. Thiếu hàng giữ TR mở; hàng giữ cho nhu cầu khác chưa được phép chuyển theo command hiện tại.
 
 Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong OWNER/SALES/WAREHOUSE/ACCOUNTANT/ADMIN, kể cả tài khoản inactive; một role có thể được gán cho nhiều user. Quyền chỉ lấy từ role hiện tại, không cộng gộp quyền hoặc cho người dùng chọn role hoạt động trong phiên. Phạm vi kho vẫn là nhiều kho được phân công. Đổi role chỉ áp dụng cho yêu cầu tiếp theo, không thay danh tính và quyết định lịch sử.
 
@@ -350,7 +350,7 @@ Session hiện localStorage claim_access_token và tile_erp_user. Role catalogue
 
 ### 5.4 Nguồn dữ liệu hiện tại và cách thay mock
 
-authApi/accountsApi đã gọi HTTP thật; BE permission lỗi có thể làm users/roles thất bại, nên “đã nối” khác “đã test end-to-end”. features/orders/api/ordersApi dùng queryFn + localStorage, không HTTP. ownerStore, purchaseOrderStore, goodsReceiptStore, receiptDraftStore, issueRequestStore, inventoryStore, movementStore, customerReturnStore, defectiveGoodStore là demo state. locationMoveStore vẫn là demo state cũ cho test/component, nhưng route `/location-moves` hiện dùng API thật qua `features/location-moves/live`.
+authApi/accountsApi đã gọi HTTP thật; BE permission lỗi có thể làm users/roles thất bại, nên “đã nối” khác “đã test end-to-end”. features/orders/api/ordersApi dùng queryFn + localStorage, không HTTP. ownerStore, purchaseOrderStore, goodsReceiptStore, receiptDraftStore, issueRequestStore, inventoryStore, movementStore, locationMoveStore, customerReturnStore, defectiveGoodStore là demo state.
 
 Chuyển từng UC: thống nhất DTO/command với BE → thêm typed API → hook lấy query/server state → render loading/empty/error/read-only → mutation.unwrap → invalidate/reload authoritative result → cập nhật MSW/test. Không âm thầm fallback mock khi API lỗi. Mock dùng cho test/demo phải tách rõ với kết quả thật.
 
@@ -815,7 +815,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Warehouse/movement/date/status tùy chọn.
 - **Logic/kết quả:** Danh sách move cùng kho planned/actual; không TR.
 - **Thiết kế FE:** Location move list read-only, tách plan và actual.
-- **Điểm đặt FE:** `src/features/location-moves/live` — `/location-moves` dùng GET `/api/location-movements` với phạm vi kho do BE kiểm.
+- **Điểm đặt FE:** `src/features/owner/screens/location-moves` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
 - **Truy vết:** Report 3 phần II, UC-47. Áp dụng BR chung và EX-01–05 khi liên quan.
 
@@ -827,7 +827,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Relocation TO ID.
 - **Logic/kết quả:** Lot/from/to/planned/actual/posting history; read-only.
 - **Thiết kế FE:** Detail timeline từng confirm partial, không coi planned đã move.
-- **Điểm đặt FE:** `src/features/location-moves/live` — chi tiết dùng GET `/api/location-movements/:id`, hiển thị kế hoạch/thực chuyển/lịch sử post.
+- **Điểm đặt FE:** `src/features/owner/screens/location-moves` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
 - **Truy vết:** Report 3 phần II, UC-48. Áp dụng BR chung và EX-01–05 khi liên quan.
 
@@ -839,7 +839,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Warehouse: from/to cùng kho, lot/quality/owner/qty/reason.
 - **Logic/kết quả:** Lập relocation sau kiểm nguồn/reservation/freeze; khác kho đi BF-04. Chưa move cho đến confirm.
 - **Thiết kế FE:** Chọn đích chỉ cùng kho, báo reserved/frozen; không Owner approve action.
-- **Điểm đặt FE:** `src/features/location-moves/live` — form lấy kho, vị trí, tồn và quy đổi từ GET `/options`, POST tạo TO-RELOCATE bằng decimal string.
+- **Điểm đặt FE:** `src/features/owner/screens/location-moves` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
 - **Truy vết:** Report 3 phần II, UC-49; nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 
@@ -851,7 +851,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Open relocation và actual moved qty/location.
 - **Logic/kết quả:** Post source-q/destination+q, giữ owner/lot/quality và reservation; partial còn mở/hủy phần chưa làm có lý do.
 - **Thiết kế FE:** Confirm actual không tự confirm full; không giải phóng reserved stock cho đơn khác.
-- **Điểm đặt FE:** `src/features/location-moves/live` — người tạo xác nhận thực chuyển bằng POST `/:id/confirm`; sửa lệnh OPEN bằng PATCH và hủy phần chưa thực hiện bằng POST `/:id/cancel`. BE kiểm quyền, kho và phiên bản.
+- **Điểm đặt FE:** `src/features/owner/screens/location-moves` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Chuyển stock reserved không tạo available mới; khác kho không dùng relocate. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
 - **Truy vết:** Report 3 phần II, UC-50; nhánh BF-03-A1, BF-03-E1. Áp dụng BR chung và EX-01–05 khi liên quan.
 

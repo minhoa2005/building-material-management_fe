@@ -59,7 +59,7 @@ export function getFirstSidebarRouteForRole(
 
   const allowedSidebarRoutes = routesConfig.filter((route) => {
     if (!route.meta?.sidebar) return false;
-    if (!hasRoutePermission(route)) return false;
+    if (permissions && !hasRoutePermission(route)) return false;
     if (!route.meta?.allowedRoles || route.meta.allowedRoles.length === 0) return true;
     return route.meta.allowedRoles.some((ar) =>
       userRoles.includes(ar.toLowerCase().trim()),
@@ -88,8 +88,8 @@ export function getFirstSidebarRouteForRole(
 
   const sorted = [...allowedSidebarRoutes].sort((a, b) => {
     if (landingPath) {
-      if (a.path === landingPath) return -1;
-      if (b.path === landingPath) return 1;
+      if (a.path === landingPath && b.path !== landingPath) return -1;
+      if (b.path === landingPath && a.path !== landingPath) return 1;
     }
     return (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0);
   });

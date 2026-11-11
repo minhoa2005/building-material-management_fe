@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -10,7 +10,12 @@ import {
 
 import { Button, Card, Checkbox, PageHeader, Table, message, type ColumnsType } from '@shared/ui';
 
-import { ADMIN_MODULE_SPECS, getStoredRoleMatrices } from '@features/accounts/mockData';
+import {
+  ADMIN_MODULE_SPECS,
+  DEFAULT_ROLE_MATRICES,
+  convertActionsToBackendPermissions,
+  convertBackendPermissionsToActions,
+} from '@features/accounts/permissionMapping';
 import {
   useGetRolesQuery,
   useUpdateRolePermissionsMutation,
@@ -28,12 +33,45 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Load role matrices
   const [roleMatrices, setRoleMatrices] = useState<Record<StaffRole, RolePermissionMatrix>>(() =>
-    getStoredRoleMatrices(),
+    DEFAULT_ROLE_MATRICES,
   );
 
   const [savedMatrices, setSavedMatrices] = useState<Record<StaffRole, RolePermissionMatrix>>(() =>
-    getStoredRoleMatrices(),
+    DEFAULT_ROLE_MATRICES,
   );
+
+  // Khi có dữ liệu roles từ backend, đồng bộ ma trận thực tế từ DB vào state
+  useEffect(() => {
+    if (!rolesResponse?.data) return;
+
+    setRoleMatrices((prev) => {
+      const next = { ...prev };
+      rolesResponse.data.forEach((r) => {
+        const rKey = r.roleKey as StaffRole;
+        if (next[rKey]) {
+          next[rKey] = {
+            ...next[rKey],
+            actions: convertBackendPermissionsToActions(r.permissions || []),
+          };
+        }
+      });
+      return next;
+    });
+
+    setSavedMatrices((prev) => {
+      const next = { ...prev };
+      rolesResponse.data.forEach((r) => {
+        const rKey = r.roleKey as StaffRole;
+        if (next[rKey]) {
+          next[rKey] = {
+            ...next[rKey],
+            actions: convertBackendPermissionsToActions(r.permissions || []),
+          };
+        }
+      });
+      return next;
+    });
+  }, [rolesResponse]);
 
   // Compute number of accounts assigned to each role from backend roles response
   const roleAccountCounts = useMemo(() => {
@@ -56,7 +94,7 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Check if current role has unsaved changes
   const isDirty = useMemo(() => {
-    return JSON.stringify(roleMatrices[activeRoleKey]) !== JSON.stringify(savedMatrices[activeRoleKey]);
+    return JSON.stringify(roleMatrices[activeRoleKey]?.actions) !== JSON.stringify(savedMatrices[activeRoleKey]?.actions);
   }, [roleMatrices, savedMatrices, activeRoleKey]);
 
   // Toggle single action checkbox
@@ -115,17 +153,8 @@ export const RolePermissionsPage: React.FC = () => {
 
   // Save changes
   const handleSave = () => {
-    // Collect checked permission keys: e.g. "inventory.view", "orders.create"
     const currentActions = currentRoleMatrix.actions || {};
-    const permissionCodes: string[] = [];
-
-    Object.entries(currentActions).forEach(([moduleId, actMap]) => {
-      Object.entries(actMap || {}).forEach(([actionName, enabled]) => {
-        if (enabled) {
-          permissionCodes.push(`${moduleId}.${actionName}`);
-        }
-      });
-    });
+    const permissionCodes = convertActionsToBackendPermissions(currentActions);
 
     updatePermissionsMutation({
       roleCode: activeRoleKey.toUpperCase(),
@@ -133,7 +162,13 @@ export const RolePermissionsPage: React.FC = () => {
     })
       .unwrap()
       .then(() => {
-        setSavedMatrices(roleMatrices);
+        setSavedMatrices((prev) => ({
+          ...prev,
+          [activeRoleKey]: {
+            ...prev[activeRoleKey],
+            actions: currentRoleMatrix.actions,
+          },
+        }));
         message.success(
           `Đã lưu cấu hình ma trận phân quyền cho vai trò ${currentRoleMatrix.roleName} vào cơ sở dữ liệu!`,
         );

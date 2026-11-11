@@ -21,7 +21,8 @@ export interface StaffAccount {
   address?: string;
   role: StaffRole; // primary role
   roles: StaffRole[]; // assigned roles list
-  facility: string;
+  facility?: string;
+  warehouseIds?: string[];
   assignedWarehouses?: string[]; // required if role includes warehouse
   department?: string;
   status: AccountStatus;

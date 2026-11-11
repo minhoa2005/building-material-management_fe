@@ -17,13 +17,13 @@ import {
 import { Button, Card, Checkbox, Dialog, Input, Select, Table, Tabs, message, type ColumnsType } from '@shared/ui';
 import {
   ADMIN_MODULE_SPECS,
-  CERATILE_FACILITIES,
-  getStoredRoleMatrices,
-} from '@features/accounts/mockData';
+  MODULE_ACTION_TO_BACKEND_PERMS,
+} from '@features/accounts/permissionMapping';
 import {
   useGetUserByIdQuery,
   useUpdateUserMutation,
   useToggleUserStatusMutation,
+  useGetUserOptionsQuery,
 } from '@features/accounts/api/accountsApi';
 import type {
   ActivityLogItem,
@@ -47,6 +47,8 @@ export const AccountDetailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const { data: userResponse } = useGetUserByIdQuery(id || '', { skip: !id });
+  const { data: userOptionsRes } = useGetUserOptionsQuery();
+  const availableWarehouses = userOptionsRes?.data?.warehouses || [];
   const [updateUserMutation] = useUpdateUserMutation();
   const [toggleStatusMutation] = useToggleUserStatusMutation();
 
@@ -91,21 +93,16 @@ export const AccountDetailPage: React.FC = () => {
 
   // Compute effective permissions matrix from assigned roles + overrides (unconditional hook)
   const effectiveMatrix = useMemo(() => {
-    const roleMatrices = getStoredRoleMatrices();
+    const permSet = new Set(account?.permissions || []);
     const result: Record<string, Partial<Record<PermissionAction, { enabled: boolean; isOverridden: boolean }>>> = {};
-    const roles = account?.roles || [];
 
     ADMIN_MODULE_SPECS.forEach((mod) => {
       result[mod.moduleId] = {};
+      const moduleMappings = MODULE_ACTION_TO_BACKEND_PERMS[mod.moduleId] || {};
+
       mod.supportedActions.forEach((action) => {
-        let roleHas = false;
-        for (const r of roles) {
-          const m = roleMatrices[r];
-          if (m?.actions?.[mod.moduleId]?.[action]) {
-            roleHas = true;
-            break;
-          }
-        }
+        const neededPerms = moduleMappings[action] || [];
+        const roleHas = neededPerms.length > 0 && neededPerms.some((code) => permSet.has(code));
 
         const overrideKey = `${mod.moduleId}.${action}`;
         const hasOverride = overrideKey in permissionOverrides;
@@ -119,7 +116,7 @@ export const AccountDetailPage: React.FC = () => {
     });
 
     return result;
-  }, [account?.roles, permissionOverrides]);
+  }, [account?.permissions, permissionOverrides]);
 
   // Filtered Activity Logs (unconditional hook)
   const filteredLogs = useMemo(() => {
@@ -732,7 +729,7 @@ export const AccountDetailPage: React.FC = () => {
                   value={editDepartment}
                   onChange={(v) => setEditDepartment(v)}
                   className="w-full h-10!"
-                  options={CERATILE_FACILITIES.map((f) => ({ value: f.value, label: f.label }))}
+                  options={availableWarehouses.map((w) => ({ value: w.name, label: `${w.name} (${w.code})` }))}
                 />
               ) : (
                 <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
@@ -749,34 +746,37 @@ export const AccountDetailPage: React.FC = () => {
                 </label>
                 {isEditing ? (
                   <div className="flex flex-wrap gap-2">
-                    {CERATILE_FACILITIES.filter((f) => f.type === 'warehouse').map((f) => {
-                      const isChecked = editWarehouses.includes(f.value);
+                    {availableWarehouses.map((wh) => {
+                      const isChecked = editWarehouses.includes(wh.id);
                       return (
                         <Button
-                          key={f.value}
+                          key={wh.id}
                           variant={isChecked ? 'primary' : 'outline'}
                           size="sm"
                           onClick={() => {
                             if (isChecked) {
                               if (editWarehouses.length > 1) {
-                                setEditWarehouses(editWarehouses.filter((w) => w !== f.value));
+                                setEditWarehouses(editWarehouses.filter((w) => w !== wh.id));
                               } else {
                                 message.warning('Thủ kho phải phụ trách ít nhất 1 kho.');
                               }
                             } else {
-                              setEditWarehouses([...editWarehouses, f.value]);
+                              setEditWarehouses([...editWarehouses, wh.id]);
                             }
                           }}
                           className="h-7! px-2.5! text-xs! font-medium"
                         >
-                          {f.value}
+                          {wh.name} ({wh.code})
                         </Button>
                       );
                     })}
                   </div>
                 ) : (
                   <div className="p-2.5 rounded-lg border border-border-divider bg-white text-sm font-medium text-text-main">
-                    {(account.assignedWarehouses || ['Kho Tổng Long Biên']).join(', ')}
+                    {(account.warehouseIds || account.assignedWarehouses || []).map((wId) => {
+                      const found = availableWarehouses.find((wh) => wh.id === wId);
+                      return found ? `${found.name} (${found.code})` : wId;
+                    }).join(', ') || 'Chưa gán kho'}
                   </div>
                 )}
               </div>

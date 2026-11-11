@@ -7,6 +7,7 @@ export * from './Button';
 export * from './Card';
 export * from './Checkbox';
 export * from './ChoiceInput';
+export * from './ConfigProvider';
 export * from './DataTable';
 export * from './Dialog';
 export * from './Descriptions';

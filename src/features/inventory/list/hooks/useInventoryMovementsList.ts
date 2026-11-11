@@ -19,7 +19,7 @@ export interface MovementListFilters {
 export function getInitialDateRange(): { dateFrom: string; dateTo: string } {
   const end = new Date();
   const start = new Date();
-  start.setDate(end.getDate() - 30);
+  start.setDate(end.getDate() - 90);
   const toYmd = (d: Date) => {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');

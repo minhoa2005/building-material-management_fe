@@ -1,11 +1,10 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckSquareOutlined } from '@ant-design/icons';
 import { useCurrentRole } from '@shared/hooks';
-import { Card, PageHeader, Result } from '@shared/ui';
+import { PageHeader, Result } from '@shared/ui';
 import { ReplenishmentDraftEditor } from '../components/ReplenishmentDraftEditor';
 
-export const ReplenishmentCreatePage: React.FC = () => {
+export const ReplenishmentCreatePage = () => {
   const role = useCurrentRole();
   const navigate = useNavigate();
   const canCreate = role === 'warehouse' || role === 'sales';
@@ -30,14 +29,12 @@ export const ReplenishmentCreatePage: React.FC = () => {
           'Tạo yêu cầu mới',
         ]}
       />
-      <Card>
-        <ReplenishmentDraftEditor
-          onCancel={() => navigate('/replenishments')}
-          onSaved={({ id }) => {
-            navigate(`/replenishments/${id}`);
-          }}
-        />
-      </Card>
+      <ReplenishmentDraftEditor
+        onCancel={() => navigate('/replenishments')}
+        onSaved={({ id }) => {
+          navigate(`/replenishments/${id}`);
+        }}
+      />
     </div>
   );
 };

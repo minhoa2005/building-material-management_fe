@@ -19,20 +19,21 @@ export type LotOption = {
 
 export interface LotListItem {
   id: string;
-  product: {
+  _id?: string;
+  product?: {
     id: string;
     sku: string;
     name: string;
   };
   manufacturerLot: string;
-  tone: string;
-  calibre: string;
-  identificationStatus: 'VERIFIED' | 'UNKNOWN';
+  tone?: string;
+  calibre?: string;
+  identificationStatus: 'VERIFIED' | 'UNKNOWN' | string;
   hasScopedStock?: boolean;
   manufacturedOn?: string | null;
-  version: number;
-  createdAt: string;
-}
+  version?: number;
+  createdAt?: string;
+};
 
 export interface LotStockDetail {
   warehouse: {
@@ -153,16 +154,20 @@ export const lotsApi = baseApi.injectEndpoints({
           params: queryParams,
         };
       },
-      transformResponse: (response: any) => ({
-        ...response,
-        data: {
-          ...response?.data,
-          items: (response?.data?.items || []).map((lot: any) => ({
-            ...lot,
-            id: lot.id || lot._id || '',
-          })),
-        },
-      }),
+      transformResponse: (response: ApiResponse<ListLotsResponse>) => {
+        const items = (response?.data?.items || []).map((lot: LotListItem) => ({
+          ...lot,
+          id: lot.id || lot._id || '',
+          _id: lot._id || lot.id || '',
+        }));
+        return {
+          ...response,
+          data: {
+            ...response?.data,
+            items,
+          },
+        };
+      },
       providesTags: (result) =>
         result?.data?.items
           ? [

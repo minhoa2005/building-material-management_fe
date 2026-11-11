@@ -1,5 +1,5 @@
-﻿import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+﻿import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LocationMoveDetailPage } from './LocationMoveDetailPage';
@@ -31,6 +31,11 @@ describe('LocationMoveDetailPage (M-N20 · UC-58 · Chi Tiết Phiếu Chuyển 
         warehouseId: 'wh-01',
       }),
     );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
   });
 
   it('renders location move header, code, status tag, warehouse name, and reason', async () => {

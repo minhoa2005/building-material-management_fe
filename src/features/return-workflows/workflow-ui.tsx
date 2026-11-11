@@ -9,6 +9,40 @@ export const recordNames: Record<Resource, string> = { defects: 'báo cáo hàng
 export const createLabels: Record<Resource, string> = { defects: 'Lập báo cáo hàng lỗi', 'customer-returns': 'Tạo đề nghị khách trả hàng', 'supplier-returns': 'Tạo đề nghị trả hàng NCC', 'failed-deliveries': 'Ghi nhận giao thất bại' };
 const labels: Record<string, string> = { OPEN: 'Đang mở', INSPECTED: 'Đã kiểm tra', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', PARTIAL: 'Còn xử lý một phần', RECEIVED: 'Đã nhận', CLOSED: 'Đã đóng', AGREEMENT_PENDING: 'Chờ thỏa thuận NCC', READY: 'Sẵn sàng xuất', DISPATCHED: 'Đã xuất trả', ACKNOWLEDGED: 'Đã ghi biên nhận', COMPLETED: 'Hoàn tất', APPROVED: 'Đã duyệt', SUBMITTED: 'Chờ duyệt', POSTED: 'Đã ghi sổ', REFUSED: 'NCC từ chối', GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn', CASE_REVIEW: 'Đủ thông tin để xét', PENDING: 'Cần bổ sung thông tin', INELIGIBLE: 'Không đủ điều kiện', NONE: 'Không hỏng', CUSTOMER: 'Do khách', SUPPLIER: 'Do NCC', OTHER: 'Nguyên nhân khác', UNKNOWN: 'Chưa rõ', SUPERSEDED: 'Đã được đính chính', RECORDED: 'Đã ghi nhận', VERIFIED: 'Đã xác minh', DISPUTED: 'Đang đối chiếu', SCRAP: 'Hủy hàng', REGRADE: 'Đổi phẩm cấp', RELEASE: 'Giải phóng hàng' };
 export const status = (value: string) => labels[value] || value;
+const statusColors: Record<string, string> = {
+  OPEN: 'blue',
+  INSPECTED: 'cyan',
+  ACCEPTED: 'success',
+  REJECTED: 'error',
+  PARTIAL: 'warning',
+  RECEIVED: 'purple',
+  CLOSED: 'default',
+  AGREEMENT_PENDING: 'warning',
+  READY: 'processing',
+  DISPATCHED: 'geekblue',
+  ACKNOWLEDGED: 'cyan',
+  COMPLETED: 'success',
+  APPROVED: 'success',
+  SUBMITTED: 'gold',
+  POSTED: 'success',
+  REFUSED: 'error',
+  GOOD: 'success',
+  DAMAGED: 'error',
+  BLOCKED: 'volcano',
+  CASE_REVIEW: 'processing',
+  PENDING: 'warning',
+  INELIGIBLE: 'error',
+  NONE: 'default',
+  CUSTOMER: 'warning',
+  SUPPLIER: 'orange',
+  RECORDED: 'blue',
+  VERIFIED: 'success',
+  DISPUTED: 'warning',
+  SCRAP: 'error',
+  REGRADE: 'warning',
+  RELEASE: 'success',
+};
+export const statusColor = (value: string) => statusColors[value] || 'default';
 export const errorText = (error: unknown): string => {
   const e = error as { data?: { message?: string }; message?: string };
   return e?.data?.message || e?.message || 'Không tải được dữ liệu. Kiểm tra kết nối và thử lại.';
