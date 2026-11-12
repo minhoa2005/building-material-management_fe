@@ -95,7 +95,7 @@ export function buildDefaultReceiptPackaging(receipt: ReceivingDocument) {
           ...(Number.isFinite(l) && Number.isFinite(w) && Number.isFinite(h)
             ? {
                 packagingSnapshot: {
-                  packageUnit: snap.packageUnit || 'BOX',
+                  packageUnit: snap.packageUnit || 'Thùng',
                   baseUnitsPerPackage: String(snap.baseUnitsPerPackage),
                   outerLengthMm: String(snap.outerLengthMm),
                   outerWidthMm: String(snap.outerWidthMm),

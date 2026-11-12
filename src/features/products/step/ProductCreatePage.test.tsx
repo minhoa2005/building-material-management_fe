@@ -8,9 +8,9 @@ import { ProductCreatePage } from './ProductCreatePage';
 
 const createMockProductMutation = vi.fn();
 const mockUoms = [
-  { id: 'uom-01', code: 'VIEN', name: 'Viên' },
+  { id: 'uom-01', code: 'Viên', name: 'Viên' },
   { id: 'uom-02', code: 'M2', name: 'Mét vuông' },
-  { id: 'uom-03', code: 'BOX', name: 'Thùng' },
+  { id: 'uom-03', code: 'Thùng', name: 'Thùng', isCarton: true },
 ];
 const categoryId = '67ad50400123456789abcdef';
 const mockCategories = [{ id: categoryId, code: 'GACH-LAT-NEN', name: 'Gạch lát nền' }];
@@ -60,7 +60,8 @@ const renderComponent = () => {
 
 const selectCatalogueOptions = async (container: HTMLElement) => {
   fireEvent.mouseDown(container.querySelector('#baseUnit') as HTMLElement);
-  fireEvent.click(await screen.findByText('Viên (VIEN)'));
+  const pieceOptions = await screen.findAllByText('Viên', { exact: true });
+  fireEvent.click(pieceOptions[pieceOptions.length - 1]);
   fireEvent.mouseDown(container.querySelector('#categoryId') as HTMLElement);
   fireEvent.click(await screen.findByText('Gạch lát nền'));
 };
@@ -89,7 +90,7 @@ describe('ProductCreatePage validation and submission', () => {
   it('shows validation errors directly beneath required fields when empty', async () => {
     renderComponent();
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText('Vui lòng nhập mã SKU sản phẩm.')).toBeInTheDocument();
@@ -108,7 +109,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(lengthInput, { target: { value: '-10' } });
     fireEvent.change(thicknessInput, { target: { value: '0' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText('Dài phải là số dương lớn hơn 0.')).toBeInTheDocument();
@@ -121,7 +122,7 @@ describe('ProductCreatePage validation and submission', () => {
     const lengthInput = container.querySelector('#lengthMm') as HTMLInputElement;
     fireEvent.change(lengthInput, { target: { value: '600' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(
@@ -150,14 +151,14 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(createMockProductMutation).toHaveBeenCalledWith({
         sku: 'GAC-TEST-01',
         name: 'Gạch Test 60x60',
-        baseUnit: 'VIEN',
+        baseUnit: 'Viên',
         wholeBaseUnits: true,
         lengthMm: '600',
         widthMm: '600',
@@ -166,7 +167,7 @@ describe('ProductCreatePage validation and submission', () => {
         brand: undefined,
         material: undefined,
         surface: undefined,
-        color: 'Mặc định',
+        color: '',
         origin: undefined,
         description: undefined,
         conversions: undefined,
@@ -196,7 +197,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(
@@ -226,7 +227,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
     fireEvent.click(submitBtn);
 
     expect(
@@ -258,7 +259,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     const convPlaceholder = await screen.findByText('Đơn vị');
     fireEvent.mouseDown(convPlaceholder);
-    const boxOptions = await screen.findAllByText('Thùng (BOX)');
+    const boxOptions = await screen.findAllByText('Thùng', { exact: true });
     fireEvent.click(boxOptions[boxOptions.length - 1]);
 
     fireEvent.change(convFactorInput, { target: { value: '4' } });
@@ -269,7 +270,13 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(minQtyInput, { target: { value: '20' } });
     fireEvent.change(targetQtyInput, { target: { value: '100' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Lưu sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    fireEvent.change(convFactorInput, { target: { value: '4.5' } });
+    fireEvent.click(submitBtn);
+    expect(await screen.findByText('Đơn vị thùng yêu cầu hệ số quy đổi là số nguyên.')).toBeInTheDocument();
+    expect(createMockProductMutation).not.toHaveBeenCalled();
+
+    fireEvent.change(convFactorInput, { target: { value: '4' } });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -277,7 +284,7 @@ describe('ProductCreatePage validation and submission', () => {
         expect.objectContaining({
           sku: 'GAC-CONV-01',
           name: 'Gạch Thùng 60x60',
-          baseUnit: 'VIEN',
+          baseUnit: 'Viên',
           conversions: [
             {
               uomId: 'uom-03',

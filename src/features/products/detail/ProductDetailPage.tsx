@@ -139,7 +139,7 @@ export const ProductDetailPage: React.FC = () => {
       width: 180,
       render: (_, item) => (
         <div className="font-semibold text-text-main text-sm">
-          {item.uom?.name || item.uom?.code || "—"}
+          {item.uom?.name || item.uom?.code || "Không tìm thấy đơn vị tính"}
         </div>
       ),
     },

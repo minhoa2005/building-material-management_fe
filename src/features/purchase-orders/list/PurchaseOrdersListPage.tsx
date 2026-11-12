@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Input,
+  PageContainer,
   PageHeader,
   Select,
   Table,
@@ -82,12 +83,13 @@ export const PurchaseOrdersListPage: React.FC = () => {
       width: 170,
       render: (_, order) => (
         <div className="flex flex-col">
-          <button
-            onClick={() => navigate(`/purchase-orders/${order.id}`)}
-            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer"
+          <Button
+            type="link"
+            to={`/purchase-orders/${order.id}`}
+            className="!p-0 !h-auto text-left font-mono font-bold text-brand hover:underline cursor-pointer"
           >
             {order.documentNo}
-          </button>
+          </Button>
           <span className="text-[11px] text-text-muted mt-0.5">
             Ngày lập: {order.createdAt ? new Date(order.createdAt).toLocaleDateString('vi-VN') : '—'}
           </span>
@@ -197,7 +199,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
   if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem đơn mua hàng." />;
 
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
+    <PageContainer>
       <PageHeader
         title="Danh sách đơn mua hàng"
         icon={<ShoppingOutlined />}
@@ -301,7 +303,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           }}
         />
       )}
-    </div>
+    </PageContainer>
   );
 };
 
