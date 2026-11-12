@@ -61,7 +61,19 @@ it.each(['owner', 'accountant'])('lets %s view receipt and put-away details with
     http.get('*/purchase-receipts/:id', () =>
       HttpResponse.json({ success: true, data: fixture })
     ),
+    http.get('*/goods-receipts/purchase/:id', () =>
+      HttpResponse.json({ success: true, data: fixture })
+    ),
     http.get('*/purchase-receipts/:id/putaway-context', () => HttpResponse.json({
+      success: true,
+      data: {
+        receiptId: fixture._id, receiptVersion: fixture.version,
+        locations: [{ _id: 'storage1', code: 'KE-A1', name: 'Kệ A1', kind: 'STORAGE' }],
+        tasks: [{ _id: 'task1', documentNo: 'PUT-READ-001', workflowStatus: 'OPEN', version: 1, header: { taskKind: 'PUTAWAY', receiptId: fixture._id } }],
+        lines: [{ ...fixture.lines[0], receivedQtyBase: '20', placedQtyBase: '0', claimedQtyBase: '10', unplacedQtyBase: '20', unplannedQtyBase: '10', sourceBalanceVersion: 1 }],
+      },
+    })),
+    http.get('*/goods-receipts/purchase/:id/putaway-context', () => HttpResponse.json({
       success: true,
       data: {
         receiptId: fixture._id, receiptVersion: fixture.version,
@@ -106,6 +118,9 @@ it('does not show legacy local receipts when the source is inaccessible', async 
   server.use(
     http.get('*/purchase-receipts/:id', () =>
       HttpResponse.json({ message: 'Not found' }, { status: 404 })
+    ),
+    http.get('*/goods-receipts/purchase/:id', () =>
+      HttpResponse.json({ message: 'Not found' }, { status: 404 })
     )
   );
   renderWithStore(<ReceiptDetailPage />);
@@ -128,6 +143,9 @@ it('allows warehouse user to create and confirm put-away tasks from /receipt/:id
 
   server.use(
     http.get('*/purchase-receipts/:id', () =>
+      HttpResponse.json({ success: true, data: fixture })
+    ),
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ success: true, data: fixture })
     ),
     http.get('*/purchase-receipts/:id/putaway-context', () =>
@@ -173,7 +191,57 @@ it('allows warehouse user to create and confirm put-away tasks from /receipt/:id
         },
       })
     ),
+    http.get('*/goods-receipts/purchase/:id/putaway-context', () =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          receiptId: 'receipt1',
+          receiptVersion: 2,
+          locations: [
+            { _id: 'loc-s1', code: 'KE-B2', name: 'Kệ B2', kind: 'STORAGE' },
+          ],
+          tasks: [
+            {
+              _id: 'ptask-1',
+              documentNo: 'XK-001',
+              workflowStatus: 'OPEN',
+              version: 1,
+              header: {
+                warehouseId: 'wh1',
+                taskKind: 'PUTAWAY',
+                receiptId: 'receipt1',
+              },
+            },
+          ],
+          lines: [
+            {
+              _id: 'line1',
+              productNameSnapshot: 'Gạch đã nhận',
+              lotId: 'lot-1',
+              enteredQty: '5',
+              qtyBase: '20',
+              receivedQtyBase: '20',
+              placedQtyBase: '0',
+              claimedQtyBase: '10',
+              unplacedQtyBase: '20',
+              unplannedQtyBase: '10',
+              placementVersion: 0,
+              sourceBalanceId: 'sbal-1',
+              sourceBalanceVersion: 4,
+              details: { qualityCode: 'GOOD' },
+            },
+          ],
+        },
+      })
+    ),
     http.post('*/purchase-receipts/:id/putaway-tasks', async ({ request }) => {
+      createdTaskBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({
+        success: true,
+        data: { id: 'ptask-1', version: 1, workflowStatus: 'OPEN' },
+      });
+    }),
+    http.post('*/goods-receipts/purchase/:id/putaway-tasks', async ({ request }) => {
       createdTaskBody = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,

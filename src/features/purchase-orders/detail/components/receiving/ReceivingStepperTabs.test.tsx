@@ -148,6 +148,9 @@ beforeEach(() => {
     http.get('*/purchase-receipts/:id', () =>
       HttpResponse.json({ success: true, data: grData })
     ),
+    http.get('*/goods-receipts/purchase/:id', () =>
+      HttpResponse.json({ success: true, data: grData })
+    ),
     http.get('*/lots', () =>
       HttpResponse.json({ success: true, data: { items: [], total: 0 } })
     ),
@@ -270,11 +273,13 @@ it('allows viewing and updating handling notes on custody items tab', async () =
 
 it('allows viewing and posting GR on the Goods Receipt tab', async () => {
   let grPosted: Record<string, unknown> | undefined;
+  const handlePost = async ({ request }: { request: Request }) => {
+    grPosted = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ success: true, data: { id: grId } });
+  };
   server.use(
-    http.post('*/purchase-receipts/:id/post', async ({ request }) => {
-      grPosted = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({ success: true, data: { id: grId } });
-    })
+    http.post('*/purchase-receipts/:id/post', handlePost),
+    http.post('*/goods-receipts/purchase/:id/post', handlePost)
   );
 
   mount('warehouse');
@@ -312,68 +317,72 @@ it('allows creating and confirming a put-away task after posting the receipt', a
   let createdPutawayPayload: Record<string, unknown> | undefined;
   let confirmedPutawayPayload: Record<string, unknown> | undefined;
 
-  server.use(
-    http.get('*/purchase-receipts/:id', () =>
-      HttpResponse.json({ success: true, data: postedGr })
-    ),
-    http.get('*/purchase-receipts/:id/putaway-context', () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          receiptId: grId,
-          receiptVersion: 2,
-          locations: [
-            { _id: 'loc-storage-a1', code: 'KE-A1', name: 'Kệ lưu trữ A1', kind: 'STORAGE' },
-          ],
-          tasks: [
-            {
-              _id: 'task-put-1',
-              documentNo: 'XK-2026-001',
-              workflowStatus: 'OPEN',
-              version: 1,
-              header: {
-                warehouseId: 'wh-1',
-                taskKind: 'PUTAWAY',
-                receiptId: grId,
-              },
+  const grGetter = () => HttpResponse.json({ success: true, data: postedGr });
+  const putawayContextGetter = () =>
+    HttpResponse.json({
+      success: true,
+      data: {
+        receiptId: grId,
+        receiptVersion: 2,
+        locations: [
+          { _id: 'loc-storage-a1', code: 'KE-A1', name: 'Kệ lưu trữ A1', kind: 'STORAGE' },
+        ],
+        tasks: [
+          {
+            _id: 'task-put-1',
+            documentNo: 'XK-2026-001',
+            workflowStatus: 'OPEN',
+            version: 1,
+            header: {
+              warehouseId: 'wh-1',
+              taskKind: 'PUTAWAY',
+              receiptId: grId,
             },
-          ],
-          lines: [
-            {
-              _id: 'gr-line-1',
-              productNameSnapshot: 'Gạch Porcelain 60x60',
-              enteredQty: '40',
-              qtyBase: '40',
+          },
+        ],
+        lines: [
+          {
+            _id: 'gr-line-1',
+            productNameSnapshot: 'Gạch Porcelain 60x60',
+            enteredQty: '40',
+            qtyBase: '40',
+            lotId: 'lot-1',
+            receivedQtyBase: '40',
+            placedQtyBase: '0',
+            claimedQtyBase: '20',
+            unplacedQtyBase: '40',
+            unplannedQtyBase: '20',
+            placementVersion: 1,
+            sourceBalanceId: 'bal-1',
+            sourceBalanceVersion: 3,
+            details: {
+              poLineId: 'po-line-1',
               lotId: 'lot-1',
-              receivedQtyBase: '40',
-              placedQtyBase: '0',
-              claimedQtyBase: '20',
-              unplacedQtyBase: '40',
-              unplannedQtyBase: '20',
-              placementVersion: 1,
-              sourceBalanceId: 'bal-1',
-              sourceBalanceVersion: 3,
-              details: {
-                poLineId: 'po-line-1',
-                lotId: 'lot-1',
-                enteredQty: '40',
-                qualityCode: 'GOOD',
-                disposition: 'ACCEPT',
-                keptOnSite: true,
-                packagingCondition: 'SEALED',
-              },
+              enteredQty: '40',
+              qualityCode: 'GOOD',
+              disposition: 'ACCEPT',
+              keptOnSite: true,
+              packagingCondition: 'SEALED',
             },
-          ],
-        },
-      })
-    ),
-    http.post('*/purchase-receipts/:id/putaway-tasks', async ({ request }) => {
-      createdPutawayPayload = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({
-        success: true,
-        data: { id: 'task-put-1', version: 1, workflowStatus: 'OPEN' },
-      });
-    }),
+          },
+        ],
+      },
+    });
+  const putawayTasksPoster = async ({ request }: { request: Request }) => {
+    createdPutawayPayload = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      success: true,
+      data: { id: 'task-put-1', version: 1, workflowStatus: 'OPEN' },
+    });
+  };
+
+  server.use(
+    http.get('*/purchase-receipts/:id', grGetter),
+    http.get('*/goods-receipts/purchase/:id', grGetter),
+    http.get('*/purchase-receipts/:id/putaway-context', putawayContextGetter),
+    http.get('*/goods-receipts/purchase/:id/putaway-context', putawayContextGetter),
+    http.post('*/purchase-receipts/:id/putaway-tasks', putawayTasksPoster),
+    http.post('*/goods-receipts/purchase/:id/putaway-tasks', putawayTasksPoster),
     http.get('*/putaway-tasks/:id', () =>
       HttpResponse.json({
         success: true,

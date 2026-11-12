@@ -207,7 +207,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     let capturedReviewBody: Record<string, unknown> | null = null;
     server.use(
       http.post('*/replenishments/:id/review', async ({ request }) => {
-        capturedReviewBody = await request.json();
+        capturedReviewBody = (await request.json()) as Record<string, unknown> | null;
         return HttpResponse.json({ success: true, data: { id: '671e00000000000000000001', workflowStatus: 'APPROVED' } });
       }),
     );

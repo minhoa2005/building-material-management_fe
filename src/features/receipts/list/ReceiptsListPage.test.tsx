@@ -12,11 +12,17 @@ function renderWithStore(element:React.ReactNode){const store=configureStore({re
 import { ReceiptsListPage } from './ReceiptsListPage';
 it('reads real purchase GR list and ignores old local receipt data',async()=>{
  localStorage.setItem('tile_erp_goods_receipts',JSON.stringify([{code:'OLD-DEMO-RECEIPT'}]));
- server.use(http.get('*/purchase-receipts',()=>HttpResponse.json({success:true,data:{items:[fixture],total:1}})));
+ server.use(
+   http.get('*/purchase-receipts',()=>HttpResponse.json({success:true,data:{items:[fixture],total:1}})),
+   http.get('*/goods-receipts/purchase',()=>HttpResponse.json({success:true,data:{items:[fixture],total:1}}))
+ );
  renderWithStore(<ReceiptsListPage/>);expect(await screen.findByText('GR-NEW-1')).toBeInTheDocument();
  expect(screen.queryByText('OLD-DEMO-RECEIPT')).not.toBeInTheDocument();expect(screen.getByRole('link',{name:'Xem phiếu nhập'})).toHaveAttribute('href','/receipts/receipt1');
 });
 it('reports API failure instead of falling back to local receipts',async()=>{
- server.use(http.get('*/purchase-receipts',()=>HttpResponse.json({message:'Unavailable'},{status:500})));
+ server.use(
+   http.get('*/purchase-receipts',()=>HttpResponse.json({message:'Unavailable'},{status:500})),
+   http.get('*/goods-receipts/purchase',()=>HttpResponse.json({message:'Unavailable'},{status:500}))
+ );
  renderWithStore(<ReceiptsListPage/>);expect(await screen.findByText('Không tải được phiếu nhập mua')).toBeInTheDocument();
 });

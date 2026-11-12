@@ -205,7 +205,7 @@ it('skips lot loading until the warehouse and product are selected', () => {
 it('auto-evaluates when warehouse is set and a product is added', async () => {
   render(<ReplenishmentDraftEditor onSaved={vi.fn()} onCancel={vi.fn()} />);
   const user = userEvent.setup();
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
   await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
   expect(mocks.evaluate.mock.calls[0][0].lines[0]).toMatchObject({
@@ -228,7 +228,7 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
   render(<ReplenishmentDraftEditor onSaved={onSaved} onCancel={vi.fn()} />);
   const user = userEvent.setup();
 
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
 
   // Ensure warnings are NOT displayed in the table under the product
@@ -286,7 +286,7 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   render(<ReplenishmentDraftEditor onSaved={onSaved} onCancel={vi.fn()} />);
   const user = userEvent.setup();
 
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
 
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lưu tạm');
@@ -339,7 +339,7 @@ it('shows incoming PO warning details when INCOMING_PO warning is present', asyn
   render(<ReplenishmentDraftEditor onSaved={vi.fn()} onCancel={vi.fn()} />);
   const user = userEvent.setup();
 
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
 
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Đang có PO');
@@ -362,7 +362,7 @@ it('allows entering arbitrarily large quantity without restriction', async () =>
   render(<ReplenishmentDraftEditor onSaved={onSaved} onCancel={vi.fn()} />);
   const user = userEvent.setup();
 
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
 
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lượng siêu lớn');
@@ -414,7 +414,7 @@ it('saves directly without modal when no warnings exist', async () => {
   render(<ReplenishmentDraftEditor onSaved={onSaved} onCancel={vi.fn()} />);
   const user = userEvent.setup();
 
-  await user.click(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i));
+  await user.type(screen.getByPlaceholderText(/Tìm kiếm sản phẩm/i), 'Gạch A');
   await user.click(await screen.findByText('Gạch A'));
 
   await user.type(screen.getByPlaceholderText('Mô tả lý do bổ sung hàng cho đợt này...'), 'Lưu sạch');

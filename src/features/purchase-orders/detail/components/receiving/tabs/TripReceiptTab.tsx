@@ -98,7 +98,7 @@ export const TripReceiptTab: React.FC<TripReceiptTabProps> = ({
 
     try {
       await postCommand({
-        url: `/purchase-receipts/${doc._id}/post`,
+        url: `/goods-receipts/purchase/${doc._id}/post`,
         method: 'POST',
         body: pendingPayload.current,
       }).unwrap();

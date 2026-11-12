@@ -372,7 +372,7 @@ export function ReceiptPutawayWorkspace({
     setActiveMutation('create');
     try {
       const response = await executeCommand({
-        url: `/purchase-receipts/${receiptId}/putaway-tasks`,
+        url: `/goods-receipts/purchase/${receiptId}/putaway-tasks`,
         method: 'POST',
         body: {
           expectedVersion: context.receiptVersion,

@@ -235,7 +235,7 @@ export const receivingApi = baseApi.injectEndpoints({
       { page: number; status?: string; purchaseOrderId?: string; warehouseId?: string }
     >({
       query: (params) => ({
-        url: '/purchase-receipts',
+        url: '/goods-receipts/purchase',
         params: { ...params, limit: 10 },
       }),
       transformResponse: (response: ApiResponse<{ items: NativeReceivingDocument[]; total: number }>) => ({
@@ -245,7 +245,7 @@ export const receivingApi = baseApi.injectEndpoints({
     }),
 
     putawayContext: builder.query<ApiResponse<PutawayContext>, string>({
-      query: (receiptId) => `/purchase-receipts/${receiptId}/putaway-context`,
+      query: (receiptId) => `/goods-receipts/purchase/${receiptId}/putaway-context`,
       transformResponse: (response: ApiResponse<Omit<PutawayContext, 'locations'> & {
         items?: PutawayContextLine[];
         locations: Array<Omit<PutawayContext['locations'][number], 'kind'> & { kind?: string; locationType?: string }>;
@@ -296,7 +296,7 @@ export const receivingApi = baseApi.injectEndpoints({
             ? 'custody-receipts'
             : kind === 'custody_release'
             ? 'custody-releases'
-            : 'purchase-receipts';
+            : 'goods-receipts/purchase';
         return `/${prefix}/${id}`;
       },
       transformResponse: (response: ApiResponse<NativeReceivingDocument>) => ({
@@ -309,7 +309,7 @@ export const receivingApi = baseApi.injectEndpoints({
       ApiResponse<{ eligible: boolean; reason?: string; receiptVersion?: number }>,
       string
     >({
-      query: (receiptId) => `/purchase-receipts/${receiptId}/reversal-preflight`,
+      query: (receiptId) => `/goods-receipts/purchase/${receiptId}/reversal-preflight`,
       providesTags: ['PurchaseOrders'],
     }),
 
@@ -357,7 +357,7 @@ export const receivingApi = baseApi.injectEndpoints({
       }
     >({
       query: ({ receiptId, body }) => ({
-        url: `/purchase-receipts/${receiptId}/reverse`,
+        url: `/goods-receipts/purchase/${receiptId}/reverse`,
         method: 'POST',
         body,
       }),
@@ -504,7 +504,8 @@ export const receivingApi = baseApi.injectEndpoints({
       { url: string; method: 'POST' | 'PUT' | 'PATCH'; body: Record<string, unknown> }
     >({
       query: (args) => {
-        const url = args.url.replace('/po-inspections', '/goods-inspections');
+        let url = args.url.replace('/po-inspections', '/goods-inspections');
+        url = url.replace('/purchase-receipts', '/goods-receipts/purchase');
         return { ...args, url };
       },
       invalidatesTags: (_r, error) =>
