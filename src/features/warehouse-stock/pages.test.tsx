@@ -1,22 +1,22 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NativeInventoryPage, NativeLocationEditor, NativeMovementsPage, NativeWarehousesPage } from './pages';
+import { NativeInventoryPage, NativeLocationEditor, NativeMovementsPage, NativeWarehousesPage, NativeWarehouseDetailPage } from './pages';
 
-const mocks=vi.hoisted(()=>({allowed:true,error:undefined as unknown,save:vi.fn(),inventory:vi.fn(),movements:vi.fn()}));
+const mocks=vi.hoisted(()=>({allowed:true,error:undefined as unknown,save:vi.fn(),inventory:vi.fn(),movements:vi.fn(),locations:vi.fn()}));
 vi.mock('@shared/hooks',()=>({useHasPermission:()=>mocks.allowed}));
 vi.mock('./api',()=>({
  useWarehouseOptionsQuery:()=>({data:{warehouses:[{id:'wh',code:'K1',name:'Kho thật'}],products:[{id:'product',sku:'SKU',name:'Gạch thật'}],batches:[{id:'lot',productId:'product',manufacturerLot:'LOT-01'}],locations:[{id:'loc',warehouseId:'wh',code:'A1',name:'Ô A1'}],operations:['TRANSFER_RECEIPT']}}),
- useWarehouseCatalogueQuery:()=>({data:{items:[{id:'wh',code:'K1',name:'Kho thật',address:'',description:'',lengthMm:'10000',widthMm:'8000',clearHeightMm:'3000',isActive:true,updatedAt:'2026-11-12T00:00:00.000Z',locationCount:1,activeLocationCount:1}],total:1}}),
- useWarehouseDetailQuery:()=>({data:undefined}),useSaveWarehouseMutation:()=>[mocks.save,{isLoading:false}],
- useNativeLocationsQuery:()=>({error:mocks.error,currentData:{items:[],total:0}}),
+ useWarehouseCatalogueQuery:()=>({error:mocks.error,data:{items:[{id:'wh',code:'K1',name:'Kho thật',address:'',description:'',lengthMm:'10000',widthMm:'8000',clearHeightMm:'3000',isActive:true,updatedAt:'2026-11-12T00:00:00.000Z',locationCount:1,activeLocationCount:1}],total:1}}),
+ useWarehouseDetailQuery:()=>({data:{id:'wh',code:'K1',name:'Kho thật',locations:[]}}),useSaveWarehouseMutation:()=>[mocks.save,{isLoading:false}],
+ useNativeLocationsQuery:(query:unknown)=>{mocks.locations(query);return {error:mocks.error,currentData:{items:[],total:0}};},
  useNativeLocationQuery:()=>({}),
  useSaveNativeLocationMutation:()=>[mocks.save,{isLoading:false}],
  useNativeInventoryQuery:(query:unknown)=>{mocks.inventory(query);return {currentData:{items:[],total:0}};},
  useNativeMovementsQuery:(query:unknown)=>{mocks.movements(query);return {currentData:{items:[],total:0}};},
 }));
 afterEach(cleanup);
-beforeEach(()=>{mocks.allowed=true;mocks.error=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'saved'})});mocks.inventory.mockClear();mocks.movements.mockClear();});
+beforeEach(()=>{mocks.allowed=true;mocks.error=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'saved'})});mocks.inventory.mockClear();mocks.movements.mockClear();mocks.locations.mockClear();});
 it('shows API failure without populating a demo location list',()=>{
  mocks.error={data:{message:'Máy chủ chưa sẵn sàng'}};
  render(<MemoryRouter><NativeWarehousesPage/></MemoryRouter>);
@@ -51,4 +51,14 @@ it('does not expose the location form without its create permission',()=>{
  mocks.allowed=false;render(<MemoryRouter><NativeLocationEditor/></MemoryRouter>);
  expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
  expect(screen.queryByRole('button',{name:'Lưu vị trí'})).not.toBeInTheDocument();
+});
+it('opens one warehouse without loading all locations on the catalogue',()=>{
+ render(<MemoryRouter initialEntries={['/warehouses']}><Routes><Route path="/warehouses" element={<NativeWarehousesPage/>}/><Route path="/warehouses/:id" element={<NativeWarehouseDetailPage/>}/></Routes></MemoryRouter>);
+ expect(mocks.locations).not.toHaveBeenCalled();
+ expect(screen.queryByRole('table')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Xem chi tiết Kho thật'}));
+ expect(screen.getByRole('heading',{name:'Vị trí lưu trữ trong Kho thật'})).toBeInTheDocument();
+ expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',page:1});
+ fireEvent.change(screen.getByLabelText('Tìm vị trí trong kho'),{target:{value:'A1'}});
+ expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',q:'A1',page:1});
 });
