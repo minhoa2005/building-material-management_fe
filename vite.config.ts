@@ -1,16 +1,17 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     port: 3334,
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3333',
+        target: loadEnv(mode, process.cwd(), 'VITE_').VITE_API_PROXY_TARGET || 'http://127.0.0.1:3000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/v1/, '/api'),
       },
@@ -58,4 +59,4 @@ export default defineConfig({
       VITE_API_URL: 'http://localhost:8080/api/v1',
     },
   },
-});
+}));

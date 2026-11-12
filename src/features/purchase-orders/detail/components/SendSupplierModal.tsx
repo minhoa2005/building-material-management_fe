@@ -73,7 +73,7 @@ export const SendSupplierModal: React.FC<SendSupplierModalProps> = ({
           <div className="flex items-center gap-2">
             <span className="font-semibold text-text-muted">Tiêu đề:</span>
             <span className="text-text-main font-medium">
-              [Ceratile ERP] Đơn đặt hàng gạch ốp lát #{order.code} - {order.orderedAt.split('-').reverse().join('/')}
+              [Tân Thương] Đơn đặt hàng gạch ốp lát #{order.code} - {order.orderedAt.split('-').reverse().join('/')}
             </span>
           </div>
           <div className="flex items-center gap-2 pt-1 border-t border-border-divider/50 text-text-muted">

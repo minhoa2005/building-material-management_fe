@@ -35,7 +35,8 @@ import { getCurrentUser, useCurrentRole, useSessionPermissions } from '@shared/h
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
-import { hasRoutePermissions, routesConfig } from './routes.config';
+import { canAccessAppRoute, routesConfig } from './routes.config';
+import { groupRoleNavigation } from './roleNavigation';
 
 export interface MainLayoutProps {
   groups?: MenuGroup[];
@@ -188,13 +189,13 @@ export const MainLayout: FC<MainLayoutProps> = ({
     };
 
     const landingPath = roleLandingFirstOrder[currentUserRole];
+    const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
 
     const filtered = routesConfig
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)) &&
-          hasRoutePermissions(route.meta, [...permissions, ...(getCurrentUser()?.permissions ?? [])]),
+          canAccessAppRoute(route.path, route.meta, currentUserRole, grants),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;
@@ -202,7 +203,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         return (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0);
       });
 
-    return filtered.map((route, idx) => {
+    const entries = filtered.map((route, idx) => {
       let sectionTitle = route.meta?.sidebar?.sectionTitle;
       if (idx === 0) {
         sectionTitle = rolePrimarySection[currentUserRole] || sectionTitle;
@@ -220,12 +221,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
         path: route.path,
       };
     });
+    return groupRoleNavigation(entries, currentUserRole);
   }, [currentUserRole, permissions]);
 
   const groups = propGroups ?? defaultGroups;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-bg-app text-text-main">
+    <div className="app-shell flex h-dvh flex-col overflow-hidden bg-bg-app text-text-main">
+      <a className="skip-navigation" href="#main-content-area">Đến nội dung chính</a>
       <AppHeader
         onToggleMenu={() => setSidebarOpen((prev) => !prev)}
         isMenuOpen={sidebarOpen}
@@ -246,7 +249,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         </div>
         <main
           className="relative flex min-w-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden bg-bg-app"
-          id="main-content-area"
+          id="main-content-area" tabIndex={-1}
         >
           {isLoggingOut ? <Loader /> : (
             <Suspense fallback={<Loader />}>

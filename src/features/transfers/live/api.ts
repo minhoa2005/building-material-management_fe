@@ -1,193 +1,78 @@
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
+import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
+import { presentTransfer } from './presentation';
 import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
+export type TransferLine = { id: string; lineNo: number; productId: string; productName: string; lotId: string | null;
+  enteredUnit:string; enteredQty: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
+  sourceBalanceId?: string; stagingLocationId?: string; dispatchLineId?: string; destinationBalanceId?: string;
+  receivingLocationId?: string; qualityCode?: 'GOOD' | 'DAMAGED' };
+export type TransferDoc = { id: string; documentNo: string; status: string; dispatchedBy?: string; version: number; lines: TransferLine[] };
+export type TransferDetail = { lineProgress?:{lineId:string;dispatchedQtyBase:string;receivedGoodQtyBase:string;receivedDamagedQtyBase:string;transitQtyBase:string;unresolvedQtyBase:string}[]; progress?: { dispatchId:string;lines:{lineId:string;dispatchedQtyBase:string;receivedQtyBase:string;remainingQtyBase:string}[] }[]; differences?: {id:string;documentNo:string;workflowStatus:string;version:number;note?:string;header:{sourceRef:{documentId:string}}}[]; createdAt?: string; createdBy: string; id: string; documentNo: string; status: string; version: number;
+  reason: string | null; sourceWarehouseId: string; destinationWarehouseId: string; sourceWarehouseName: string; destinationWarehouseName: string; lines: TransferLine[];
+  dispatches: TransferDoc[]; receipts: TransferDoc[];
+  internalRequirements: { id: string; sourceDocumentId: string; taskKind: 'PICK' | 'PUTAWAY'; status: string }[];
+  tasks: { id: string; documentNo: string; version: number; taskKind: 'PICK' | 'PUTAWAY'; status: string; warehouseId: string }[] };
+export type TransferOptions = { warehouses: { id: string; code: string; name: string }[]; sourceWarehouseIds: string[];
+  locations: { id: string; code: string; warehouseId: string; locationType: string; isActive: boolean }[];
+  holdingPoints: { id: string; locationId: string; type: string }[];
+  balances: { id: string; version: number; availableQtyBase?:string; holdingPointId: string; batchId: string; quantityBase: string; qualityStatus: string; ownerType: string }[];
+  batches: { id: string; productId: string; manufacturerLot: string; identificationStatus: string }[];
+  products: { id: string; name: string; sku: string; baseUnit: string; isActive: boolean }[] };
 
-export type TransferLine = {
-  id: string;
-  lineNo: number;
-  productId: string;
-  productName: string;
-  lotId: string | null;
-  enteredQty: string;
-  qtyBase: string;
-  approvedQtyBase: string | null;
-  requestLineId?: string;
-  sourceBalanceId?: string;
-  stagingLocationId?: string;
-  dispatchLineId?: string;
-  qualityCode?: string;
-};
-
-export type TransferDoc = {
-  id: string;
-  documentNo: string;
-  status: string;
-  dispatchedBy?: string;
-  version: number;
-  lines: TransferLine[];
-};
-
-export type TransferDetail = {
-  id: string;
-  documentNo: string;
-  status: string;
-  version: number;
-  reason: string | null;
-  sourceWarehouseId: string;
-  destinationWarehouseId: string;
-  lines: TransferLine[];
-  dispatches: TransferDoc[];
-  receipts: TransferDoc[];
-  progress?: { dispatchId: string; lines: { lineId: string; remainingQtyBase: string }[] }[];
-  internalRequirements: {
-    id: string;
-    sourceDocumentId: string;
-    taskKind: 'PICK' | 'PUTAWAY';
-    status: string;
-  }[];
-  tasks: {
-    id: string;
-    documentNo: string;
-    version: number;
-    taskKind: 'PICK' | 'PUTAWAY';
-    status: string;
-    warehouseId: string;
-  }[];
-};
-
-type NativeTransferLine = { _id: string; lineNo: number; productId: string; productNameSnapshot?: string; lotId?: string;
-  enteredQty: string; qtyBase: string; details?: Record<string, string>; baseUnitSnapshot?: string; lotLabelSnapshot?: string };
-type NativeTransferDoc = { _id: string; id?: string; documentNo: string; workflowStatus: string; version: number;
-  header?: Record<string, string>; items?: NativeTransferLine[] };
-type NativeTransferDetail = NativeTransferDoc & {
-  dispatches?: NativeTransferDoc[]; receipts?: NativeTransferDoc[]; internalRequirements?: NativeTransferDoc[];
-  tasks?: NativeTransferDoc[]; progress?: TransferDetail['progress'];
-};
-export type DispatchReceiptSource = NativeTransferDoc & {
+export type DispatchReceiptSource = {
+  _id: string; documentNo: string; workflowStatus: string; version: number;
+  header?: Record<string, string>;
+  items?: { _id: string; productId: string; productNameSnapshot?: string; lotId?: string; baseUnitSnapshot?: string; lotLabelSnapshot?: string }[];
   sourceWarehouse?: { name: string }; destinationWarehouse?: { name: string };
   receivableLines?: { lineId: string; remainingQtyBase: string }[];
 };
 
-function mapTransferDoc(doc: NativeTransferDoc): TransferDoc {
-  return {
-    id: doc._id ?? doc.id ?? '', documentNo: doc.documentNo, status: doc.workflowStatus, version: doc.version,
-    dispatchedBy: doc.header?.dispatchedBy, lines: (doc.items ?? []).map(row => ({
-      id: row._id, lineNo: row.lineNo, productId: row.productId, productName: row.productNameSnapshot ?? row.productId,
-      lotId: row.lotId ?? null, enteredQty: row.enteredQty, qtyBase: row.qtyBase, approvedQtyBase: row.details?.approvedQtyBase ?? null,
-      requestLineId: row.details?.requestLineId, sourceBalanceId: row.details?.sourceBalanceId,
-      stagingLocationId: row.details?.stagingLocationId, dispatchLineId: row.details?.dispatchLineId, qualityCode: row.details?.qualityCode,
-    })),
-  };
-}
+type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; destinationWarehouseId: string; reason: string;
+  lines: { productId: string; enteredUnit: string; enteredQty: string }[] };
+type Versioned = { idempotencyKey: string; expectedVersion: number };
 
-function mapTransfer(doc: NativeTransferDetail): TransferDetail {
-  return {
-    ...mapTransferDoc(doc), sourceWarehouseId: doc.header?.sourceWarehouseId ?? '',
-    destinationWarehouseId: doc.header?.destinationWarehouseId ?? '', reason: doc.header?.reason ?? null,
-    dispatches: (doc.dispatches ?? []).map(mapTransferDoc), receipts: (doc.receipts ?? []).map(mapTransferDoc),
-    progress: doc.progress,
-    internalRequirements: (doc.internalRequirements ?? []).map(row => ({ ...mapTransferDoc(row),
-      sourceDocumentId: row.header?.sourceDocumentId ?? '', taskKind: row.header?.taskKind === 'PICK' ? 'PICK' : 'PUTAWAY' })),
-    tasks: (doc.tasks ?? []).map(row => ({ ...mapTransferDoc(row), warehouseId: row.header?.warehouseId ?? '',
-      taskKind: row.header?.taskKind === 'PICK' ? 'PICK' : 'PUTAWAY' })),
-  };
-}
-
-const api = baseApi.injectEndpoints({
-  endpoints: (b) => ({
-    liveTransfers: b.query<
-      { items: TransferDetail[]; total: number; page: number; limit: number },
-      { page: number; limit: number }
-    >({
-      query: (params) => ({ url: '/warehouse-transfers', params }),
-      transformResponse: (
-        r: Envelope<{ items: NativeTransferDetail[]; total: number; page: number; limit: number }>
-      ) => ({ ...r.data, items: r.data.items.map(mapTransfer) }),
-      providesTags: ['Transfers'],
-    }),
-    liveTransfer: b.query<TransferDetail, string>({
-      query: (id) => `/warehouse-transfers/${id}`,
-      transformResponse: (r: Envelope<NativeTransferDetail>) => mapTransfer(r.data),
-      providesTags: (_r, _e, id) => [{ type: 'Transfers', id }],
-    }),
-    receivableDispatches: b.query<{ items: DispatchReceiptSource[]; total: number },
-      { page: number; q?: string; destinationWarehouseId?: string }>({
-      query: params => ({ url: '/warehouse-transfers/dispatches', params: { ...params, limit: 20, receivable: true } }),
-      transformResponse: (response: Envelope<{ items: DispatchReceiptSource[]; total: number }>) => response.data,
-      providesTags: ['Transfers'],
-    }),
-    dispatchReceiptSource: b.query<DispatchReceiptSource, string>({
-      query: id => `/warehouse-transfers/dispatches/${encodeURIComponent(id)}`,
-      transformResponse: (response: Envelope<DispatchReceiptSource>) => response.data,
-      providesTags: ['Transfers'],
-    }),
-    createTransfer: b.mutation<unknown, Record<string, unknown>>({
-      query: (body) => ({ url: '/warehouse-transfers', method: 'POST', body }),
-      invalidatesTags: ['Transfers'],
-    }),
-    reviewTransfer: b.mutation<unknown, { id: string; body: Record<string, unknown> }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/${id}/review`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: (_r, _e, { id }) => ['Transfers', { type: 'Transfers', id }],
-    }),
-    createDispatch: b.mutation<unknown, { id: string; body: Record<string, unknown> }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/${id}/outbound-deliveries`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: (_r, _e, { id }) => ['Transfers', { type: 'Transfers', id }],
-    }),
-    createRequirement: b.mutation<unknown, { id: string; body: Record<string, unknown> }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/documents/${id}/internal-requirements`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Transfers'],
-    }),
-    confirmTransferTask: b.mutation<unknown, { id: string; body: Record<string, unknown> }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/tasks/${id}/confirm`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Transfers'],
-    }),
-    receiveTransfer: b.mutation<Envelope<CommandReceipt>, { id: string; body: { expectedVersion: number; idempotencyKey: string;
-      lines: { dispatchLineId: string; locationId: string; qtyBase: string; qualityCode: 'GOOD' | 'DAMAGED'; damageReason?: string }[] } }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/dispatches/${encodeURIComponent(id)}/receipts`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Transfers', 'PurchaseOrders'],
-    }),
-    closeTransfer: b.mutation<unknown, { id: string; body?: Record<string, unknown> }>({
-      query: ({ id, body }) => ({
-        url: `/warehouse-transfers/${id}/close`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Transfers'],
-    }),
+const api = baseApi.injectEndpoints({ endpoints: (b) => ({
+  liveTransfers: b.query<MovementListData<TransferDetail>, MovementQuery>({
+    query: (params) => ({ url: '/warehouse-transfers', params }),
+    transformResponse: (r: Envelope<MovementListData<Parameters<typeof presentTransfer>[0]>>) => ({ ...r.data, items: r.data.items.map(presentTransfer) }),
+    providesTags: ['Transfers'],
   }),
-});
+  receivableDispatches: b.query<{ items: DispatchReceiptSource[]; total: number },
+    { page: number; q?: string; destinationWarehouseId?: string }>({
+    query: params => ({ url: '/warehouse-transfers/dispatches', params: { ...params, limit: 20, receivable: true } }),
+    transformResponse: (response: Envelope<{ items: DispatchReceiptSource[]; total: number }>) => response.data,
+    providesTags: ['Transfers'],
+  }),
+  dispatchReceiptSource: b.query<DispatchReceiptSource, string>({
+    query: id => `/warehouse-transfers/dispatches/${encodeURIComponent(id)}`,
+    transformResponse: (response: Envelope<DispatchReceiptSource>) => response.data,
+    providesTags: ['Transfers'],
+  }),
+  liveTransfer: b.query<TransferDetail, string>({
+    query: (id) => `/warehouse-transfers/${id}`,
+    transformResponse: (r: Envelope<Parameters<typeof presentTransfer>[0]>) => presentTransfer(r.data),
+    providesTags: (_r, _e, id) => [{ type: 'Transfers', id }],
+  }),
+  transferOptions: b.query<TransferOptions, string | undefined>({
+    query: (warehouseId) => ({ url: '/warehouse-transfers/options', params: warehouseId ? { warehouseId } : {} }),
+    transformResponse: (r: Envelope<TransferOptions>) => r.data,providesTags:['NativeStock'],
+  }),
+  createTransfer: b.mutation<TransferDoc, CreateTransferBody>({ query: (body) => ({ url: '/warehouse-transfers', method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers','NativeStock'] }),
+  updateTransfer: b.mutation<TransferDoc,{id:string;body:CreateTransferBody & Versioned}>({query:({id,body})=>({url:'/warehouse-transfers/'+id,method:'PUT',body}),transformResponse:(r:Envelope<TransferDoc>)=>r.data,invalidatesTags:['Transfers','NativeStock']}),
+  proposeTransferDifference:b.mutation<TransferDoc,{id:string;body:Versioned & {reason:string;lines:{dispatchLineId:string;qtyBase:string}[]}}>({query:({id,body})=>({url:'/warehouse-transfers/dispatches/'+id+'/differences',method:'POST',body}),transformResponse:(r:Envelope<TransferDoc>)=>r.data,invalidatesTags:['Transfers']}),
+  reviewTransferDifference:b.mutation<TransferDoc,{id:string;body:Versioned & {reason:string;decision:'APPROVE'|'REJECT'|'REVISE';receiptId?:string}}>({query:({id,body})=>({url:'/warehouse-transfers/differences/'+id+'/review',method:'POST',body}),transformResponse:(r:Envelope<TransferDoc>)=>r.data,invalidatesTags:['Transfers']}),
+  reviewTransfer: b.mutation<TransferDoc, { id: string; body: Versioned & { decision: 'APPROVE' | 'REJECT' | 'REVISE'; reason: string } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/review`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: (_r, _e, { id }) => ['NativeStock','Transfers', { type: 'Transfers', id }] }),
+  createDispatch: b.mutation<TransferDoc, { id: string; body: Versioned & { lines: { requestLineId: string; sourceBalanceId: string; stagingLocationId: string; qtyBase: string }[] } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/outbound-deliveries`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: (_r, _e, { id }) => ['Transfers', { type: 'Transfers', id }] }),
+  createRequirement: b.mutation<TransferDoc, { id: string; body: Versioned & { destinations?: { receiptLineId: string; locationId: string }[] } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/documents/${id}/internal-requirements`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
+  confirmTransferTask: b.mutation<TransferDoc, { id: string; body: Versioned & { recipientName?: string } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/tasks/${id}/confirm`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
+  cancelDraftDispatch:b.mutation<TransferDoc,{id:string;body:Versioned & {reason:string}}>({query:({id,body})=>({url:'/warehouse-transfers/dispatches/'+id+'/cancel',method:'POST',body}),transformResponse:(r:Envelope<TransferDoc>)=>r.data,invalidatesTags:['Transfers']}),
+  receiveTransfer: b.mutation<Envelope<CommandReceipt>, { id: string; body: Versioned & { lines: { dispatchLineId: string; locationId: string; qtyBase: string; qualityCode: 'GOOD' | 'DAMAGED'; damageReason?: string }[] } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/dispatches/${encodeURIComponent(id)}/receipts`, method: 'POST', body }), invalidatesTags: ['Transfers', 'PurchaseOrders'] }),
+  closeTransfer: b.mutation<TransferDoc, { id: string; body: Versioned }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/close`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
+}) });
 
-export const {
-  useLiveTransfersQuery,
-  useLiveTransferQuery,
-  useCreateTransferMutation,
-  useReviewTransferMutation,
-  useCreateDispatchMutation,
-  useCreateRequirementMutation,
-  useConfirmTransferTaskMutation,
-  useReceiveTransferMutation,
-  useReceivableDispatchesQuery,
-  useDispatchReceiptSourceQuery,
-  useCloseTransferMutation,
-} = api;
+export const { useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
+  useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation,
+  useCancelDraftDispatchMutation, useReceiveTransferMutation, useReceivableDispatchesQuery,
+  useDispatchReceiptSourceQuery, useCloseTransferMutation } = api;

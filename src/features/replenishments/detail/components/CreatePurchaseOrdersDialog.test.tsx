@@ -63,6 +63,3 @@ describe('create purchase orders dialog', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
-
-
-

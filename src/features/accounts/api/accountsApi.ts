@@ -22,8 +22,7 @@ export interface CreateUserPayload {
   password: string;
   roleCode: string;
   phone?: string;
-  email?: string;
-  warehouseIds?: string[];
+  email?: string; warehouseIds?: string[];
   isActive?: boolean;
 }
 
@@ -31,6 +30,7 @@ export interface UpdateUserPayload {
   fullName?: string;
   roleCode?: string;
   phone?: string;
+  email?: string; warehouseIds?: string[];
   isActive?: boolean;
   password?: string;
 }
@@ -38,11 +38,9 @@ export interface UpdateUserPayload {
 export interface RolePermissionItem {
   id: string;
   code: string;
-  name?: string;
-  description?: string;
-  isSystemRole?: boolean;
   roleKey: StaffRole;
   userCount: number;
+  name:string; description?:string; isSystemRole:boolean; isActive:boolean;
   permissions: string[];
 }
 
@@ -54,6 +52,9 @@ export interface ApiResponse<T> {
 
 export const accountsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    userOptions:builder.query<ApiResponse<{roles:Array<{id:string;code:string;name:string}>;warehouses:Array<{id:string;code:string;name:string}>}>,void>({query:()=>'/users/options',providesTags:['Roles']}),
+    permissions:builder.query<ApiResponse<Array<{id:string;code:string;name:string;description?:string}>>,void>({query:()=>'/roles/permissions'}),
+    createRole:builder.mutation<ApiResponse<{id:string;code:string}>,{code:string;name:string;description?:string;permissionCodes:string[]}>({query:body=>({url:'/roles',method:'POST',body}),invalidatesTags:['Roles']}),
     getUsers: builder.query<ApiResponse<UsersListResponse>, ListUsersParams | void>({
       query: (params) => ({
         url: '/users',
@@ -95,11 +96,11 @@ export const accountsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean }>({
-      query: ({ id, isActive }) => ({
+    toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean; reason?: string }>({
+      query: ({ id, isActive, reason }) => ({
         url: `/users/${id}/status`,
         method: 'PATCH',
-        body: { isActive },
+        body: { isActive, ...(reason && { reason }) },
       }),
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Users', id },
@@ -112,16 +113,6 @@ export const accountsApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'Roles' as const, id: 'LIST' }],
     }),
 
-    getUserOptions: builder.query<
-      ApiResponse<{
-        roles: Array<{ id: string; code: string; name: string }>;
-        warehouses: Array<{ id: string; code: string; name: string }>;
-      }>,
-      void
-    >({
-      query: () => '/users/options',
-    }),
-
     updateRolePermissions: builder.mutation<
       ApiResponse<RolePermissionItem>,
       { roleCode: string; permissionCodes: string[] }
@@ -131,13 +122,13 @@ export const accountsApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: { permissionCodes },
       }),
-      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }],
+      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }, 'Users'],
     }),
   }),
   overrideExisting: false,
 });
 
-export const {
+export const { useUserOptionsQuery,usePermissionsQuery,useCreateRoleMutation,
   useGetUsersQuery,
   useGetUserByIdQuery,
   useCreateUserMutation,
@@ -145,5 +136,4 @@ export const {
   useToggleUserStatusMutation,
   useGetRolesQuery,
   useUpdateRolePermissionsMutation,
-  useGetUserOptionsQuery,
 } = accountsApi;

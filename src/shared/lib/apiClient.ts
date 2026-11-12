@@ -95,8 +95,10 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: [
+  tagTypes: ["NativeStock",
+    "WarehouseLocations",
     "Orders",
+    "Transfers",
     "Users",
     "Roles",
     "Replenishments",
@@ -105,7 +107,6 @@ export const baseApi = createApi({
     "PurchaseOrders",
     "Lots",
     "ReturnWorkflows",
-    "Transfers",
     "Uom",
   ],
   endpoints: () => ({}),

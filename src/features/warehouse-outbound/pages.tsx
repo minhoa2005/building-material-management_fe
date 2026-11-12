@@ -20,7 +20,7 @@ export function WarehouseOutboundListPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching, error, refetch } = useGetWarehouseOutboundListQuery({ page, limit: 20, ...(search && { q: search }), ...(status && { status }) });
-  return <main className="p-6 space-y-5">
+  return <main className="operations-page p-6 space-y-5">
     <header><h1 className="text-2xl font-bold">Phiếu xuất kho</h1><p>Danh sách theo các kho được phân công.</p></header>
     <div className="flex flex-wrap gap-3">
       <form onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(draftSearch.trim()); }} className="flex gap-2">
@@ -46,7 +46,7 @@ export function WarehouseOutboundListPage() {
 export function WarehouseOutboundDetailPage() {
   const { id = '' } = useParams();
   const { data, isLoading, error, refetch } = useGetWarehouseOutboundDetailQuery(id, { skip: !id });
-  return <main className="p-6 space-y-5">
+  return <main className="operations-page p-6 space-y-5">
     <Link className="text-blue-700 underline" to="/warehouse/outbound-deliveries">← Danh sách phiếu xuất</Link>
     {isLoading && <p>Đang tải chi tiết…</p>}{error && <p role="alert">{errorText(error)}</p>}
     {data && !error && <><header><h1 className="text-2xl font-bold">{data.documentNo}</h1><p>{label(data.status)} · Kho {data.warehouseId} · Dự kiến {date(data.plannedOn)}</p></header>
@@ -68,7 +68,7 @@ export function WarehouseOutboundDetailPage() {
 export function WarehouseSalesOrderDetailPage() {
   const { id = '' } = useParams();
   const { data, isLoading, error } = useGetWarehouseSalesOrderDetailQuery(id, { skip: !id });
-  return <main className="p-6 space-y-5"><Link className="text-blue-700 underline" to="/warehouse/outbound-deliveries">← Danh sách phiếu xuất</Link>
+  return <main className="operations-page p-6 space-y-5"><Link className="text-blue-700 underline" to="/warehouse/outbound-deliveries">← Danh sách phiếu xuất</Link>
     {isLoading && <p>Đang tải đơn bán…</p>}{error && <p role="alert">{errorText(error)}</p>}
     {data && !error && <><h1 className="text-2xl font-bold">Đơn bán {data.documentNo}</h1><p>{label(data.status)} · Cần giao {date(data.neededOn)}</p><p>Địa chỉ giao: {data.deliveryAddress}</p>
       <h2 className="font-semibold">Hàng liên quan đến kho của bạn</h2><ul className="space-y-2">{data.lines.map((line) => <li className="border rounded p-3" key={line.id}>{line.productName} · {line.qtyBase} đơn vị cơ sở{line.requiredTone ? ` · Tone ${line.requiredTone}` : ''}{line.requiredCalibre ? ` · Calibre ${line.requiredCalibre}` : ''}</li>)}</ul>

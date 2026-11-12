@@ -1,0 +1,44 @@
+import { AuditOutlined, BarChartOutlined, DatabaseOutlined, ExportOutlined, ImportOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined, WarningOutlined, AppstoreOutlined } from '@ant-design/icons';
+import type { MenuGroup, MenuItem } from './AppSidebar';
+
+export const navigationCaption = (role: string) => ({
+  owner: 'KHÔNG GIAN ĐIỀU HÀNH', warehouse: 'KHÔNG GIAN KHO VẬN', sales: 'KHÔNG GIAN BÁN HÀNG',
+  accountant: 'KHÔNG GIAN KẾ TOÁN', admin: 'QUẢN TRỊ HỆ THỐNG',
+}[role] ?? 'KHÔNG GIAN LÀM VIỆC');
+
+// This only organizes entries that have already passed route/session permission checks.
+export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
+  const definitions = [
+    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/movements', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
+    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Nhập & bổ sung hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/receipts', '/suppliers'], prefixes: [] },
+    { key: 'outbound', label: role === 'sales' ? 'Bán hàng & giao nhận' : 'Xuất & giao hàng', icon: <ExportOutlined />, paths: ['/issue-requests', '/orders', '/outbound-deliveries', '/warehouse/outbound-deliveries', '/picking-tasks'], prefixes: [] },
+    { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/transfers'], prefixes: [] },
+    { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktakes', '/adjustments'], prefixes: [] },
+    { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Hàng lỗi & trả hàng', icon: <WarningOutlined />, paths: ['/defective-goods', '/returns', '/failed-deliveries', '/supplier-returns'], prefixes: [] },
+    { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
+    { key: 'administration', label: 'Tài khoản & phân quyền', icon: <SafetyCertificateOutlined />, paths: ['/accounts', '/roles'], prefixes: ['/accounts/', '/roles/'] },
+    { key: 'settings', label: 'Cài đặt & danh mục', icon: <SettingOutlined />, paths: [], prefixes: ['/settings/'] },
+  ];
+  const priorities: Record<string, string[]> = {
+    owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'administration'],
+    sales: ['outbound', 'stock', 'receiving', 'returns', 'reports', 'movement', 'counting', 'settings', 'administration'],
+    accountant: ['receiving', 'returns', 'reports', 'stock', 'outbound', 'movement', 'counting', 'settings', 'administration'],
+    admin: ['administration', 'settings', 'stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports'],
+  };
+  const order = priorities[role];
+  if (order) definitions.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  const assigned = new Set<string>();
+  const groups: MenuGroup[] = definitions.flatMap(definition => {
+    const items = entries.filter(entry => !assigned.has(entry.key) && entry.path && (definition.paths.includes(entry.path) || definition.prefixes.some(prefix => entry.path!.startsWith(prefix))));
+    items.forEach(item => assigned.add(item.key));
+    return items.length ? [{ key: `${role}-${definition.key}`, label: definition.label, icon: definition.icon,
+      items: items.map(item => ({ key: item.key, label: item.label, path: item.path!, badge: item.badge } satisfies MenuItem)) }] : [];
+  });
+  const overviewLabels: Record<string, string> = { '/owner': 'Tổng quan điều hành', '/warehouse': 'Tổng quan kho', '/sales': 'Tổng quan bán hàng' };
+  const remaining = entries.filter(entry => !assigned.has(entry.key));
+  const overviews = remaining.filter(entry => entry.path && overviewLabels[entry.path]).map(entry => ({ ...entry, sectionTitle: undefined, label: overviewLabels[entry.path!] }));
+  const others = remaining.filter(entry => !entry.path || !overviewLabels[entry.path]);
+  if (others.length) groups.push({ key: `${role}-other`, label: 'Chức năng khác', icon: <AppstoreOutlined />,
+    items: others.flatMap(entry => entry.items ?? (entry.path ? [{ key: entry.key, label: entry.label, path: entry.path, badge: entry.badge }] : [])) });
+  return [...overviews, ...groups];
+}

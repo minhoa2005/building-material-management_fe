@@ -1,6 +1,20 @@
 > **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
 
+> 12/11/2026: /warehouses đã bổ sung quản lý danh mục kho cửa hàng từ API thật: xem số vị trí, tạo/cập nhật kho, đổi trạng thái; dùng warehouse_location:create/update, mã kho bất biến và expectedUpdatedAt/idempotencyKey.
+
+> 12/11/2026: Backend chứng từ mới dùng _id=documentNo dạng [Loại Phiếu] - [Mã kho/Bộ phận] - [YYMMDD] - [Số thứ tự]; FE phải coi id chứng từ là string opaque, hiển thị documentNo, không parse ObjectId. ID kho/sản phẩm/lô/vị trí và ID dòng vẫn ObjectId. Chứng từ cũ có thể tiếp tục trả ObjectId.
+
+> 12/11/2026: [Phạm vi HieuDT 20 UC theo bảng mới](../../BE/building-material-management/git_doc/docs/08_api/HIEUDT_WAREHOUSE_SCOPE.md). Routes kho/vị trí, tồn và nhật ký đọc API warehouse-stock; bỏ fallback seed/localStorage ở các màn đang dùng. Tạo/sửa/trạng thái vị trí có quyền thật/version/idempotency; BF04 có trả sửa/gửi lại, giữ hàng từ phiếu xuất nháp, hủy nháp, nhận hỗn hợp từng phần và review chênh lệch bằng chứng từ thật. Các tính năng 18 UC trước giữ nguyên, không dùng bảng cũ làm phạm vi giao mới.
+
+> 11/11/2026: BF03 hiển thị kho và vị trí nguồn/đích bằng mã/tên từ DTO đọc; BF04 hiển thị kho nguồn/đích bằng mã/tên. fromLocationId/toLocationId vẫn riêng cho thao tác sửa; không dùng ObjectID làm nhãn dự phòng.
+
+> 11/11/2026: BF03 chuyển sang bảng chọn theo kho/vị trí nguồn, tìm tên/SKU/lô, chọn dòng hoặc toàn bộ vị trí, đích chung; chỉ số nguyên và không mở thùng. Local review BE port3001, FE .env.development.local VITE_API_PROXY_TARGET=http://127.0.0.1:3001; chưa rollout dữ liệu quy đổi lên wmsd_database.
+
+> 10/11/2026: [Hợp đồng 18 UC HieuDT, ba iteration](../../BE/building-material-management/git_doc/docs/08_api/HIEUDT_ITERATIONS_NATIVE.md) là nguồn hiện hành cho các màn /orders, /outbound-deliveries, /picking-tasks, /location-moves, /transfers, /stocktakes và báo cáo vận hành. Các màn này gọi API native; dùng permissions thật, version và idempotency khi ghi. Nhánh HieuDT đã gộp main và khôi phục công việc đang sửa. Build/component tests không thay thế browser E2E; dữ liệu đầu vào phương án kiểm kê và cấu hình upload vẫn phải sẵn sàng.
+
 # WMSD — Agent context FE
+
+Local development (11/11/2026): Vite serves port 3334 and proxies `/api` to `http://127.0.0.1:3000`, matching backend PORT=3000. A refused connection/502 requires checking the backend listener and proxy target. An unauthenticated `/api/auth/me` returns 401 when transport works.
 
 > **Quy đổi trên chi tiết sản phẩm — 09/11/2026.** Tab **Quy cách đóng gói & Quy đổi** hiển thị `currentConversions` của lô đã xác minh được tạo gần nhất, hoặc cấu hình cấp sản phẩm theo điều kiện dự phòng của BE. Tab **Lịch sử quy đổi** hiển thị danh sách phiên bản riêng. Xem [hợp đồng Conversion](../be/git_doc/docs/08_api/CONVERSIONS.md).
 
@@ -18,6 +32,15 @@
 > Tiến độ 03/11/2026: PO detail có ReceivingWorkspace dùng API thật cho list/create/update/confirm inspection, review/post GR và cancel draft; chọn lotId thật, quantity chuỗi, clientLineKey/đích GR được lưu, retry lỗi mạng giữ key/payload trong phiên. Header-only draft được phép. Chưa có UI custody resolution/put-away mua, receipt standalone vẫn là demo; xem BE docs/po-receiving-proposal/IMPLEMENTATION.md để biết giới hạn chính xác.
 
 > Contract BE nhận mua mới 02/11/2026: form PO_INSPECTION theo từng chuyến; confirm ghi custody NCC và sinh tối đa một GR draft, post GR riêng chuyển lượng ACCEPT sang STORE. Direct PO/inspection/supplier refs và deliverer snapshots; API `/api/po-inspections`, `/api/purchase-receipts`, `/api/purchase-orders/:id/inspection-context` và `/:id/inspections`. Warehouse assigned write, Owner/Accountant scoped read. FE chưa nối UI trong gói này; khi nối dùng ID/version/key thật, giữ input khi lỗi, nhận decimal strings và không tự coi confirm inspection đã tăng owned/available. Contract tại [IMPLEMENTATION.md](../be/docs/po-receiving-proposal/IMPLEMENTATION.md). Quyết định này thay chain ARRIVAL/INSPECTION mua mới trong các ghi chú lịch sử phía dưới; CR/FD và put-away không đổi trong gói nhận mua.
+
+Contract native BF03/BF04 cập nhật 07/11/2026: xem
+[BF03](../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md)
+và [BF04](../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md).
+BF03 chỉ OPEN/CONFIRMED/CANCELLED, creator confirm trọn lệnh một lần. BF04 UI
+đã dùng form chọn kho/tồn/staging/nhận/putaway và quyền permission + kho;
+`options.sourceWarehouseIds` giới hạn kho thao tác, danh mục warehouses cho chọn
+kho đích. Payload dùng enteredUnit và decimal string, bỏ conversionId cũ.
+Các mô tả baseline bên dưới cần đối chiếu hợp đồng này khi có khác biệt.
 
 > Phạm vi file: frontend React tại src/fe. Dùng để code UC theo baseline 3.3.0, không phải tài liệu dịch ngược code thành SRS. **Không tự commit.**
 
@@ -1718,3 +1741,41 @@ The routed return-workflow UI uses compact bootstrap options and scoped server-p
 ### Tutor terminology and line-entry update — 7 November 2026
 
 User requested replacing modal record selection with typing and searchable dropdowns, retaining scoped server search/pagination. CR/SR use “đề nghị khách trả hàng” / “đề nghị trả hàng NCC”; defects use “báo cáo hàng lỗi”, FD uses “ghi nhận giao thất bại”. Creation of CR/SR/FD now stages each validated source line from one entry form into a table below before submitting the complete document. Unadded draft input blocks submission. No API, permissions or stock-posting rules changed. This supersedes the record-table selection interaction above.
+
+### UX danh sách BF03/BF04 — 12/11/2026
+
+Theo yêu cầu người dùng: chuyển vị trí/chuyển kho mở tổng quan và danh sách trước; form tạo thu gọn. GET location-movements/warehouse-transfers trả thêm summary (toàn scope trước bộ lọc), warehouses (từ đơn được phép xem), capturedAt; total vẫn là số đơn phù hợp bộ lọc. Có q tìm mã literal, from/to ISO bao gồm hai đầu, sortBy createdAt/documentNo/workflowStatus/warehouse/destinationWarehouse và sortOrder asc/desc; warehouse sort theo tên. BF03 hoàn thành CONFIRMED, chưa xong OPEN; BF04 hoàn thành COMPLETED, chưa xong các trạng thái ngoài COMPLETED/REJECTED/CANCELLED. FE hiển thị STT xuyên trang, nhãn Mã đơn, trạng thái tiếng Việt và ngày theo giờ Việt Nam; giữ quyền và command/version/key hiện hành. Xem hợp đồng [BF03](../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md) và [BF04](../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md). Không tải toàn bộ hồ sơ về FE để tính thống kê.
+
+### Trang riêng cho tạo/xem/cập nhật chuyển hàng — 12/11/2026
+
+Quyết định UX mới của người dùng thay cách tạo thu gọn trong danh sách ở ghi chú trước: `/location-moves/create`, `/transfers/create` là trang tạo riêng; lưu thành công chuyển tới `/location-moves/:id` hoặc `/transfers/:id`. `/location-moves/:id/edit` là trang cập nhật riêng, chỉ người tạo có permission create được sửa đơn OPEN; vào trực tiếp URL vẫn kiểm điều kiện. Trang chi tiết/cập nhật có header, breadcrumb, trạng thái, thông tin chung và bảng hàng hóa; chuyển kho tiếp tục xử lý các bước duyệt/xuất/nhận/cất/đóng trong trang chi tiết theo quyền và trạng thái sẵn có. Không thêm API sửa header/dòng TR do backend chưa cung cấp lệnh này. Form chuyển kho giữ payload/key khi retry chưa rõ kết quả; quay về chi tiết chuyển vị trí tải lại dữ liệu mới. Không đổi API, quyền backend hay tồn.
+
+### Menu phân cấp toàn bộ vai trò — 12/11/2026
+
+Theo yêu cầu người dùng, MainLayout gom các sidebar entry đã qua kiểm quyền thành nhóm dropdown cho mọi role, dùng roleNavigation.tsx. Nhóm rỗng tự ẩn; mỗi mục giữ đúng một lần; chức năng chưa phân loại nằm trong Chức năng khác. Owner/Sales/Warehouse giữ liên kết tổng quan, Kế toán ưu tiên mua/đối chiếu, Admin ưu tiên tài khoản/phân quyền. Vai trò tùy chỉnh dùng cùng nhóm từ các quyền đã được phép. Không thêm route hoặc permission. Accordion tự mở nhóm của trang hiện tại, chỉ mở một nhóm; trạng thái mở không dùng lại giữa hai role. warehouseNavigation là wrapper tương thích cho bộ kiểm thử cũ. Kiểm chứng: build đạt, 24 tests điều hướng/menu/quyền/logout/responsive đạt; đã xem menu Owner và Warehouse trên trình duyệt local.
+
+### Thương hiệu Tân Thương — 12/11/2026
+
+Theo yêu cầu người dùng, tên thương hiệu hiển thị WMSD/Ceratile ERP được thay bằng Tân Thương trong config branding, header/logo, đăng nhập, nội dung trang, biểu mẫu in, tiêu đề email và tên tệp CSV. index.html dùng title Tân Thương, description/application-name/Open Graph/Twitter cùng thương hiệu, lang vi và viewport responsive; public/erd.html cũng đổi tên trang. Không đổi tên nghiệp vụ của từng màn. Các định danh đăng nhập/email và khóa localStorage cũ được giữ để tương thích tài khoản/dữ liệu. Build và 11 tests đăng nhập/layout đạt; đã xác minh title và header trên trình duyệt local.
+
+### Responsive tài khoản — 12/11/2026
+Danh sách tài khoản bỏ cột kho phân công, chỉ có button Xem và Khoá/Mở khoá; sửa tại chi tiết. Username xuống dòng theo cột cố định. Dưới 768px dùng thẻ có phân trang; các nút điều hướng trên danh sách dùng onClick và icon. Quyền và API giữ theo USER_ACCESS_STATUS trong git_doc của BE.
+
+### Bảng tick phân quyền — 12/11/2026
+Thay UX role/quyền trước bằng chọn role phía trên và bảng tick trực tiếp: hàng chức năng, cột Chọn cả nhóm/Xem/Tạo mới/Chỉnh sửa/Quyền khác. Không cần mở nhóm. Dữ liệu và draft tách theo role. Gán nhiều tài khoản mở modal riêng. Hợp đồng quyền BE giữ nguyên.
+
+### Kho và vị trí theo từng kho — 12/11/2026
+/warehouses chỉ liệt kê kho. Bấm Xem chi tiết mở /warehouses/:id, tải thông tin kho và danh sách vị trí qua warehouse-locations với warehouseId cố định từ URL; bộ lọc không chuyển sang kho khác. Thêm vị trí từ chi tiết truyền warehouseId để chọn sẵn. Chi tiết vị trí có đường quay lại kho cha. API/quyền giữ nguyên.
+
+### Kho 3D chặng 1 — 12/11/2026
+Route /warehouses/:id/design từ chi tiết kho. SVG nhập cạnh chiều dài/góc và Three.js dựng nền/tường/cửa; lưu API PUT warehouse-catalogue/:id/layout với expectedUpdatedAt. Quyền xem/sửa dùng warehouse_location:read/update và scope BE. Đơn vị m, tường hiển thị dày 0,15 m. Chưa có khu vực/ô/pallet. Hợp đồng tại git_doc/docs/10_Kho3D/IMPLEMENTATION.md của BE.
+
+### Bộ vẽ 2D Kho 3D — 12/11/2026
+Thêm guide 4 bước, zoom wheel/nút, pan bằng chế độ bàn tay, kéo đỉnh có hoàn tác; kiểm FE hình học và cửa trước bật lưu. Lưu xám khi disabled, màu chữ tương phản trên nền sáng. Không đổi API/schema. Chi tiết tại git_doc/docs/10_Kho3D/IMPLEMENTATION.md của BE.
+
+Kho 3D 12/11: pan bằng chuột phải hoặc Ctrl+kéo trái. Đặt cửa chọn cạnh/vị trí trực tiếp trên bản vẽ với preview; không mặc định tường 1, reset lựa chọn sau thêm. Schema/API giữ nguyên.
+
+### Kho 3D chặng 2 — 12/11/2026
+Tab Khu vực & ô: chức năng riêng theo kho (access_control:update), vẽ vùng chữ nhật xoay, tạo ô local/tính kích thước theo pallet, kéo vùng/ô trong 2D và phản ánh 3D. Lưu bản nháp tách Áp dụng: apply:true trên API layout ghi snapshot khi containment hợp lệ, nháp ngoài kho vẫn lưu được. Vẫn dùng warehouse_location:read/update và scope. Xem STAGE2_ZONES.md trong git_doc của BE. Không tạo tồn hoặc WarehouseLocation từ ô thiết kế.
+
+Kho 3D 12/11 sửa vẽ vùng/ô: canvas có hai nút vẽ rõ ràng; cho draft chưa gán chức năng, apply vẫn chặn. Kéo ô theo hệ tọa độ khu vực, giữ preview sau thả, xác nhận ngay trên canvas qua form thuộc tính. Pointerup tự tính kích thước, không phụ thuộc preview state.

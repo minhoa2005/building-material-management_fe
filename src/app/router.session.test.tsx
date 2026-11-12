@@ -11,7 +11,7 @@ import { replenishmentsApi } from '@features/replenishments/api/replenishmentsAp
 
 vi.mock('./MainLayout', () => ({ MainLayout: () => <Outlet /> }));
 vi.mock('./AuthLayout', () => ({ AuthLayout: () => <Outlet /> }));
-vi.mock('@features/roles', () => ({ WarehousePage: () => <div>Kho vận test</div> }));
+vi.mock('@features/warehouse-stock/pages', () => ({ NativeWarehouseOverview: () => <div>Kho vận test</div>,NativeInventoryPage:()=> <div>Tồn kho test</div> }));
 
 afterEach(() => { localStorage.clear(); store.dispatch(baseApi.util.resetApiState()); });
 
@@ -138,7 +138,7 @@ describe('session navigation', () => {
 
   it('preserves permitted Back and Forward navigation', async () => {
     localStorage.setItem('claim_access_token', 'token');
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse' }));
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse',permissions:['inventory:read'] }));
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/warehouse', '/inventory'], initialIndex: 1 });
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
     await router.navigate(-1);
@@ -150,7 +150,7 @@ describe('session navigation', () => {
 
   it('recognizes Back to the initial key even when the session role changes', async () => {
     localStorage.setItem('claim_access_token', 'token');
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin' }));
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read'] }));
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/accounts'] });
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
     await router.navigate('/warehouse');

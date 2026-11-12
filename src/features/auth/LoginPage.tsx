@@ -230,7 +230,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <h2 className="text-2xl font-bold tracking-tight text-text-main">
-          CERATILE ERP
+          Tân Thương
         </h2>
         <p className="mt-1 text-xs text-text-secondary">
           Hệ thống Quản lý Kinh doanh &amp; Kho Gạch Ốp Lát
@@ -402,7 +402,7 @@ export const LoginPage: React.FC = () => {
       >
         <div className="py-2 text-sm leading-relaxed text-text-secondary space-y-3">
           <p>
-            Do tài khoản CERATILE ERP thuộc hệ thống quản trị kho và chuỗi cung
+            Do tài khoản Tân Thương thuộc hệ thống quản trị kho và chuỗi cung
             ứng nội bộ, mật khẩu được quản lý tập trung bởi Quản trị viên hệ
             thống.
           </p>

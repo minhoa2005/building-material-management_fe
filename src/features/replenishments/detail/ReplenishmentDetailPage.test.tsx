@@ -10,8 +10,8 @@ import type { ReplenishmentOrder } from '@features/replenishments/types';
 import { ReplenishmentDetailPage } from './ReplenishmentDetailPage';
 import { ReplenishmentsListPage } from '../list/ReplenishmentsListPage';
 
-function renderDetail(role: string, request: ReplenishmentOrder) {
-  localStorage.setItem('tile_erp_user', JSON.stringify({ role }));
+function renderDetail(role: string, request: ReplenishmentOrder, permissions: string[] = []) {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions }));
   vi.spyOn(ownerStore, 'getReplenishmentById').mockReturnValue(request);
   render(
     <Provider store={store}>
@@ -33,7 +33,7 @@ describe('replenishment role actions', () => {
 
   it('keeps pending requests read-only for accountants', async () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'pending')!;
-    renderDetail('accountant', request);
+    renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
     await screen.findByRole('heading', { name: request.code });
     expect(screen.queryByRole('button', { name: /Phê duyệt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Từ chối/ })).not.toBeInTheDocument();
@@ -87,14 +87,14 @@ describe('replenishment role actions', () => {
   it('allows remaining approved lines after a partial PO conversion', async () => {
     const approved = ownerStore.getReplenishments().find((order) => order.status === 'approved')!;
     const request = { ...approved, status: 'po_created' as const, items: [{ ...approved.items[0], approvedQty: 4, purchaseOrderId: undefined }] };
-    renderDetail('accountant', request);
+    renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
     expect(await screen.findByRole('button', { name: /Tạo đơn mua hàng/ })).toBeInTheDocument();
   });
 
   it('does not offer PO creation for consumed or zero approved lines', async () => {
     const approved = ownerStore.getReplenishments().find((order) => order.status === 'approved')!;
     const request = { ...approved, items: [{ ...approved.items[0], approvedQty: 4, purchaseOrderId: 'po-existing' }, { ...approved.items[0], id: 'zero', approvedQty: 0 }] };
-    renderDetail('accountant', request);
+    renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
     await screen.findByRole('heading', { name: request.code });
     expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/ })).not.toBeInTheDocument();
   });
@@ -126,8 +126,8 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     vi.restoreAllMocks();
   });
 
-  function renderApiDetail(id = '671e00000000000000000001', role = 'owner') {
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role }));
+  function renderApiDetail(id = '671e00000000000000000001', role = 'owner', permissions: string[] = []) {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions }));
     render(
       <Provider store={store}>
         <MemoryRouter initialEntries={[`/replenishments/${id}`]}>
@@ -192,7 +192,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
   });
 
   it('allows accountant to open create purchase order modal from approved API replenishment', async () => {
-    renderApiDetail('671e00000000000000000002', 'accountant');
+    renderApiDetail('671e00000000000000000002', 'accountant', ['purchase_order:create', 'supplier:read']);
 
     const createPoBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
     expect(createPoBtn).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       }),
     );
 
-    renderApiDetail('671e00000000000000000001', 'owner');
+    renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
     const approveBtn = await screen.findByRole('button', { name: /Phê duyệt/ });
     fireEvent.click(approveBtn);
 

@@ -39,10 +39,7 @@ export const Logo: FC<LogoProps> = ({
     {showText && (
       <span className="flex flex-col leading-none">
         <span className="flex items-center text-[16px] font-black tracking-tight text-text-main">
-          CERATILE
-          <span className="ml-1 rounded bg-brand-light px-1 py-0.5 text-[11px] font-extrabold text-brand leading-none">
-            ERP
-          </span>
+          {branding.productName}
         </span>
         <span className="mt-0.5 text-[10px] font-semibold tracking-wider uppercase text-text-muted">
           Gạch &amp; VLXD

@@ -11,7 +11,7 @@ import { authApi } from '@features/auth/authApi';
 import { MainLayout } from './MainLayout';
 import { store } from './store';
 
-vi.mock('./AppHeader', () => ({ AppHeader: () => <header>WMSD</header> }));
+vi.mock('./AppHeader', () => ({ AppHeader: () => <header>Tân Thương</header> }));
 
 afterEach(() => {
   clearSession();

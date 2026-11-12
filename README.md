@@ -1,6 +1,8 @@
-# Name
+# Tân Thương
 
-Frontend kiến trúc React production.
+Frontend quản lý kinh doanh và kho gạch ốp lát Tân Thương.
+
+Tên thương hiệu hiển thị được cấu hình tại `src/config/branding.ts`; metadata của trang chính nằm trong `index.html`. Tiêu đề tab, tên ứng dụng, logo chữ và nội dung thương hiệu dùng Tân Thương. Giữ nguyên định danh đăng nhập và các khóa lưu trữ để tương thích tài khoản/dữ liệu hiện có.
 
 ## Tech Stack
 

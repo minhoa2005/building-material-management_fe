@@ -15,7 +15,7 @@ import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
-import { getFirstSidebarRouteForRole, hasRoutePermissions, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
+import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
@@ -39,14 +39,14 @@ const NavigationOriginProvider: React.FC = () => {
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiresAuth?: boolean;
-  allowedRoles?: string[];
+  path: string;
   meta?: RouteMeta;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiresAuth,
-  allowedRoles,
+  path,
   meta,
 }) => {
   const origin = React.useContext(NavigationOriginContext);
@@ -59,10 +59,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  const hasRoutePerm = hasRoutePermissions(meta, [...permissions, ...(getCurrentUser()?.permissions ?? [])]);
-  if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) || !hasRoutePerm) {
+  const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
+  if (!canAccessAppRoute(path, meta, role ?? undefined, grants)) {
     const target = origin === 'history' && role
-      ? getFirstSidebarRouteForRole(role, [role], permissions)
+      ? getFirstSidebarRouteForRole(role, [role], grants)
       : '/forbidden';
     return <Navigate to={target} replace />;
   }
@@ -101,8 +101,8 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
     path: item.path === '/' ? '' : item.path,
     element: (
       <ProtectedRoute
+        path={item.path}
         requiresAuth={item.meta?.requiresAuth}
-        allowedRoles={item.meta?.allowedRoles}
         meta={item.meta}
       >
         {content}

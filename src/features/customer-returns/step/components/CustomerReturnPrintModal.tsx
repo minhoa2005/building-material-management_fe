@@ -58,7 +58,7 @@ export const CustomerReturnPrintModal: React.FC<CustomerReturnPrintModalProps> =
         <div className="flex items-start justify-between border-b-2 border-brand pb-4">
           <div>
             <h1 className="text-base font-extrabold tracking-tight text-brand uppercase">
-              CÔNG TY TNHH CERATILE VIỆT NAM
+              Tân Thương
             </h1>
             <p className="text-[11px] text-text-secondary">
               Hệ Thống Phân Phối & Quản Lý Kho Gạch Ốp Lát Cao Cấp

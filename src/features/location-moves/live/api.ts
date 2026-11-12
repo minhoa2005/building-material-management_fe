@@ -1,15 +1,18 @@
+import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
+import { presentMove,presentMoveOptions } from './presentation';
 import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
-export type LocationMoveStatus = 'OPEN' | 'PARTIAL' | 'CONFIRMED' | 'CANCELLED';
+export type LocationMoveStatus = 'OPEN' | 'CONFIRMED' | 'CANCELLED';
 export type LocationMoveSummary = { id: string; documentNo: string; warehouseId: string;
   warehouseName: string | null; workflowStatus: LocationMoveStatus; version: number;
   reason: string | null; createdBy: string; createdAt: string };
 export type LocationMoveLine = { id: string; lineNo: number; productName: string;
-  lot: { manufacturerLot: string; tone: string; calibre: string } | null;
-  fromLocationCode: string | null; toLocationCode: string | null;
+  lot: { manufacturerLot: string } | null;
+  fromLocationId: string; fromLocationCode: string | null; toLocationCode: string | null;
+  fromLocationLabel: string; toLocationLabel: string;
   sourceBalanceId: string; sourceBalanceVersion: number | null; toLocationId: string;
-  conversionId: string; enteredQty: string; enteredUomCode: string | null;
+  enteredUnit: string; enteredQty: string; enteredUomCode: string | null;
   plannedQtyBase: string; actualQtyBase: string; remainingQtyBase: string };
 export type LocationMoveDetail = LocationMoveSummary & { lines: LocationMoveLine[];
   operations: { id: string; operation: string; reason: string | null;
@@ -18,36 +21,35 @@ export type LocationMoveDetail = LocationMoveSummary & { lines: LocationMoveLine
     movements: { lineId: string; qtyBase: string }[] }[] };
 export type LocationMoveOptions = {
   warehouses: { id: string; name: string; code: string }[];
-  locations: { id: string; code: string; kind: string; allocatable: boolean }[];
+  locations: { id: string; code: string; name?: string; kind: string; allocatable: boolean }[];
   balances: { id: string; version: number; qtyBase: string; locationId: string; locationCode: string | null;
     productName: string | null; productSku: string | null; manufacturerLot: string | null;
-    tone: string | null; calibre: string | null; qualityCode: string; held: boolean;
-    conversions: { id: string; uomCode: string | null; basePerUnit: string }[] }[];
+    qualityCode: string; baseUnit: string; piecesPerCarton: string; sealedOnly: boolean; ownerType: string;
+    units: { unit: string; basePerUnit: string; isCarton: boolean }[] }[];
 };
 export type LocationMoveFormLine = { sourceBalanceId: string; sourceBalanceVersion: number;
-  toLocationId: string; conversionId: string; enteredQty: string };
+  toLocationId: string; enteredUnit: string; enteredQty: string };
 export type LocationMoveCreate = { idempotencyKey: string; warehouseId: string;
   reason: string; lines: LocationMoveFormLine[] };
 export type LocationMoveResult = { id: string; documentNo: string; workflowStatus: LocationMoveStatus;
   version: number; replayed: boolean; batchId?: string };
 
 export const locationMoveApi = baseApi.injectEndpoints({ endpoints: (build) => ({
-  getLiveLocationMoves: build.query<{ items: LocationMoveSummary[]; total: number; page: number; limit: number },
-    { page: number; limit: number; q?: string; status?: string; warehouseId?: string }>({
+  getLiveLocationMoves: build.query<MovementListData<LocationMoveSummary>, MovementQuery>({
     query: (params) => ({ url: '/location-movements', params }),
-    transformResponse: (response: Envelope<{ items: LocationMoveSummary[]; total: number; page: number; limit: number }>) => response.data,
+    transformResponse: (response: Envelope<MovementListData<Parameters<typeof presentMove>[0]>>) => ({...response.data,items:response.data.items.map(presentMove)}),providesTags:['NativeStock'],
   }),
   getLiveLocationMove: build.query<LocationMoveDetail, string>({
     query: (id) => `/location-movements/${id}`,
-    transformResponse: (response: Envelope<LocationMoveDetail>) => response.data,
+    transformResponse: (response: Envelope<Parameters<typeof presentMove>[0]>) => presentMove(response.data),providesTags:['NativeStock'],
   }),
   getLocationMoveOptions: build.query<LocationMoveOptions, string | undefined>({
     query: (warehouseId) => ({ url: '/location-movements/options', params: warehouseId ? { warehouseId } : {} }),
-    transformResponse: (response: Envelope<LocationMoveOptions>) => response.data,
+    transformResponse: (response: Envelope<Parameters<typeof presentMoveOptions>[0]>) => presentMoveOptions(response.data),providesTags:['NativeStock'],
   }),
   createLiveLocationMove: build.mutation<LocationMoveResult, LocationMoveCreate>({
     query: (body) => ({ url: '/location-movements', method: 'POST', body }),
-    transformResponse: (response: Envelope<LocationMoveResult>) => response.data,
+    transformResponse: (response: Envelope<LocationMoveResult>) => response.data,invalidatesTags:['NativeStock'],
   }),
   editLiveLocationMove: build.mutation<LocationMoveResult, { id: string; body: Omit<LocationMoveCreate, 'warehouseId'> & { expectedVersion: number } }>({
     query: ({ id, body }) => ({ url: `/location-movements/${id}`, method: 'PATCH', body }),
