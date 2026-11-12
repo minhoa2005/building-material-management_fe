@@ -1,0 +1,163 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { EyeOutlined } from '@ant-design/icons';
+import { Button, Card, Table, Tag } from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import {
+  useReceivingTripsQuery,
+  type ReceivingDocument,
+} from '../../api/receivingApi';
+
+export interface PurchaseOrderReceivingHistoryTabProps {
+  poId: string;
+}
+
+export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHistoryTabProps> = ({
+  poId,
+}) => {
+  const [page, setPage] = useState(1);
+  const navigate = useNavigate();
+  const tripsQuery = useReceivingTripsQuery({ poId, page });
+
+  const formatDateTime = (isoDate?: string): string => {
+    if (!isoDate) return '—';
+    try {
+      return new Date(isoDate).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return isoDate;
+    }
+  };
+
+  const columns: ColumnsType<ReceivingDocument> = [
+    {
+      title: 'Mã biên bản',
+      dataIndex: 'documentNo',
+      key: 'documentNo',
+      render: (docNo: string) => (
+        <span className="font-mono font-semibold text-slate-900">{docNo}</span>
+      ),
+    },
+    {
+      title: 'Thời điểm nhận',
+      key: 'arrivedAt',
+      render: (_, record) => (
+        <span className="tabular-nums text-xs text-slate-700">
+          {formatDateTime(record.header?.arrivedAt || record.createdAt)}
+        </span>
+      ),
+    },
+    {
+      title: 'Người giao hàng',
+      key: 'deliverer',
+      render: (_, record) => (
+        <span className="text-xs font-medium text-slate-800">
+          {record.header?.delivererName || '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'Số phiếu giao',
+      key: 'deliveryReference',
+      render: (_, record) => (
+        <span className="font-mono text-xs text-slate-600">
+          {record.header?.deliveryReference || '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'Trạng thái kiểm',
+      dataIndex: 'workflowStatus',
+      key: 'workflowStatus',
+      render: (status: string) => {
+        let label = '—';
+        let color: 'success' | 'warning' | 'error' | 'default' = 'default';
+        if (status === 'CONFIRMED') {
+          label = 'Đã chốt kiểm';
+          color = 'success';
+        } else if (status === 'DRAFT') {
+          label = 'Bản nháp';
+          color = 'warning';
+        } else if (status === 'CANCELLED') {
+          label = 'Đã hủy';
+          color = 'error';
+        }
+        return <Tag color={color}>{label}</Tag>;
+      },
+    },
+    {
+      title: 'Phiếu nhập liên kết',
+      key: 'gr',
+      render: (_, record) =>
+        record.goodsReceiptId ? (
+          <Button
+            size="small"
+            variant="outline"
+            onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+          >
+            Mở phiếu nhập
+          </Button>
+        ) : (
+          <span className="text-xs text-slate-400">Chưa tạo</span>
+        ),
+    },
+    {
+      title: 'Thao tác',
+      key: 'action',
+      align: 'center',
+      render: (_, record) => (
+        <Button
+          size="small"
+          leftIcon={<EyeOutlined />}
+          onClick={() => navigate(`/inspections/${record._id}`)}
+        >
+          Chi tiết
+        </Button>
+      ),
+    },
+  ];
+
+  const items = tripsQuery.data?.data?.items ?? [];
+  const total = tripsQuery.data?.data?.total ?? 0;
+
+  return (
+    <Card className="rounded-lg border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-800">
+            Lịch sử các lần nhận & kiểm hàng ({total})
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Các đợt giao hàng thực tế của nhà cung cấp kèm biên bản kiểm tra chất lượng.
+          </p>
+        </div>
+      </div>
+
+      <Table<ReceivingDocument>
+        columns={columns}
+        dataSource={items}
+        rowKey="_id"
+        loading={tripsQuery.isLoading}
+        pagination={{
+          current: page,
+          pageSize: 10,
+          total,
+          onChange: (p) => setPage(p),
+        }}
+        locale={{
+          emptyText: (
+            <div className="py-8 text-center text-sm text-slate-500">
+              Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+            </div>
+          ),
+        }}
+      />
+    </Card>
+  );
+};

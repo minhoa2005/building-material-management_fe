@@ -11,3 +11,17 @@ export function quantityError(value: string | undefined, maximum?: string, allow
   const cap = maximum === undefined ? undefined : quantityUnits(maximum);
   return cap !== undefined && quantity > cap ? `Số lượng vượt mức ${maximum} được hiển thị.` : undefined;
 }
+
+export const receiptPackagingOptions = [
+  { value: 'SEALED', label: 'Thùng nguyên' },
+  { value: 'OPEN', label: 'Thùng đã mở' },
+  { value: 'LOOSE', label: 'Hàng lẻ' },
+] as const;
+export type ReceiptPackaging = typeof receiptPackagingOptions[number]['value'];
+
+export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeMm3: string):
+  { packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3: string }[] | undefined {
+  return packagingState === 'OPEN' || packagingState === 'LOOSE'
+    ? [{ packagingState, quantityBase, measuredVolumeMm3 }]
+    : undefined;
+}

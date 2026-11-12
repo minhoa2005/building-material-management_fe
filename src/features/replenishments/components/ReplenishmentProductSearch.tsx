@@ -37,7 +37,7 @@ export const ReplenishmentProductSearch = ({
   const filteredProducts = useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
     if (!term) {
-      return products.slice(0, 15);
+      return [];
     }
     return products
       .filter((p) => {
@@ -72,6 +72,8 @@ export const ReplenishmentProductSearch = ({
     inputRef.current?.blur();
   };
 
+  const hasSearchTerm = Boolean(debouncedSearchTerm.trim());
+
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="relative">
@@ -79,10 +81,29 @@ export const ReplenishmentProductSearch = ({
           ref={inputRef}
           value={searchTerm}
           onChange={(e) => {
-            setSearchTerm(e.target.value);
-            setIsOpen(true);
+            const nextValue = e.target.value;
+            setSearchTerm(nextValue);
+            if (nextValue.trim()) {
+              setIsOpen(true);
+            } else {
+              setDebouncedSearchTerm('');
+              setIsOpen(false);
+            }
           }}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            if (searchTerm.trim()) {
+              setIsOpen(true);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              setDebouncedSearchTerm(searchTerm);
+              if (searchTerm.trim()) {
+                setIsOpen(true);
+              }
+            }
+          }}
           placeholder="Tìm kiếm sản phẩm theo tên, mã SKU, kích thước để thêm vào bảng..."
           disabled={disabled}
           prefix={<SearchOutlined className="text-text-tertiary" />}
@@ -106,7 +127,7 @@ export const ReplenishmentProductSearch = ({
         />
       </div>
 
-      {isOpen && (
+      {isOpen && hasSearchTerm && (
         <div
           className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-80 overflow-y-auto rounded-lg border border-border-divider bg-white shadow-lg divide-y divide-border-divider"
           role="listbox"

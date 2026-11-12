@@ -51,7 +51,10 @@ interface RequestError {
   data?: {
     message?: string;
     code?: string;
-    details?: { latestEvaluations?: ReplenishmentEvaluation[] };
+    details?: {
+      latestEvaluations?: ReplenishmentEvaluation[];
+      invalidLines?: Array<{ lineNo: number; message: string }>;
+    };
   };
 }
 
@@ -59,17 +62,22 @@ export interface EvaluationWarningItem {
   lineIndex: number;
   productName: string;
   sku: string;
-  openRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+  warnings: Array<'OPEN_REQUEST' | 'INCOMING_PO' | 'STOCK_SUFFICIENT'>;
   warningRequired: boolean;
   independentNeedConfirmed?: boolean;
   independentNeedReason?: string;
   availableQtyBase: string;
-  incomingCoverageQtyBase: string;
-  otherWarehouseAvailableQtyBase?: string;
-  suggestedQtyBase: string;
-  supplyStatus?: string;
-  hasOpenRequests: boolean;
-  hasAvailableSource: boolean;
+  minimumQtyBase: string | null;
+  targetQtyBase: string | null;
+  pendingRequestQtyBase: string;
+  relatedRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+  incomingQtyBase: string;
+  incomingPurchaseOrders: Array<{ id: string; documentNo: string; workflowStatus: string; expectedOn: string | null; outstandingQtyBase: string }>;
+  otherWarehouseAvailableQtyBase: string;
+  restrictedOtherWarehouseQtyBase: string;
+  otherWarehouseOptions: Array<{ warehouseId: string; qtyBase: string }>;
+  enteredQty?: string;
+  enteredUnit?: string;
 }
 
 const checkEvaluationWarnings = (
@@ -84,36 +92,27 @@ const checkEvaluationWarnings = (
     if (!line) return;
     const product = productList.find((p) => p.id === line.productId);
 
-    // Có yêu cầu mở trước đó:
-    const hasOpenRequests =
-      Boolean(evalItem.relatedRequests?.length) ||
-      Number(evalItem.pendingRequestCoverageQtyBase || 0) > 0 ||
-      Boolean(evalItem.warningRequired);
-
-    // Nguồn vẫn còn theo logic API:
-    const hasAvailableSource =
-      Number(evalItem.availableQtyBase || 0) > 0 ||
-      Number(evalItem.incomingCoverageQtyBase || 0) > 0 ||
-      Number(evalItem.otherWarehouseAvailableQtyBase || 0) > 0 ||
-      evalItem.supplyStatus === 'OPTIONS_AVAILABLE' ||
-      evalItem.supplyStatus === 'COVERED';
-
-    if (hasOpenRequests || hasAvailableSource) {
+    if (evalItem.warningRequired || (evalItem.warnings && evalItem.warnings.length > 0)) {
       warnings.push({
         lineIndex: index,
         productName: product?.name || `Sản phẩm ${index + 1}`,
         sku: product?.sku || '---',
-        openRequests: evalItem.relatedRequests || [],
+        warnings: evalItem.warnings || [],
         warningRequired: Boolean(evalItem.warningRequired),
         independentNeedConfirmed: line.independentNeedConfirmed || false,
         independentNeedReason: line.independentNeedReason || '',
         availableQtyBase: evalItem.availableQtyBase,
-        incomingCoverageQtyBase: evalItem.incomingCoverageQtyBase,
+        minimumQtyBase: evalItem.minimumQtyBase ?? null,
+        targetQtyBase: evalItem.targetQtyBase ?? null,
+        pendingRequestQtyBase: evalItem.pendingRequestQtyBase,
+        relatedRequests: evalItem.relatedRequests || [],
+        incomingQtyBase: evalItem.incomingQtyBase,
+        incomingPurchaseOrders: evalItem.incomingPurchaseOrders || [],
         otherWarehouseAvailableQtyBase: evalItem.otherWarehouseAvailableQtyBase,
-        suggestedQtyBase: evalItem.suggestedQtyBase,
-        supplyStatus: evalItem.supplyStatus,
-        hasOpenRequests,
-        hasAvailableSource,
+        restrictedOtherWarehouseQtyBase: evalItem.restrictedOtherWarehouseQtyBase,
+        otherWarehouseOptions: evalItem.otherWarehouseOptions || [],
+        enteredQty: line.enteredQty,
+        enteredUnit: line.enteredUnit,
       });
     }
   });
@@ -147,6 +146,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     submit: boolean;
   } | null>(null);
   const [dialogError, setDialogError] = useState('');
+  const [invalidLineNos, setInvalidLineNos] = useState<number[]>([]);
   const pending = useRef<PendingSave | null>(null);
   const busy = useRef(false);
   const evaluationSeq = useRef(0);
@@ -185,6 +185,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
   const invalidateEvaluation = () => {
     setEvaluations([]);
+    setInvalidLineNos([]);
   };
 
   const sourceFor = (line: DraftLine): ReplenishmentSourceInput => {
@@ -236,13 +237,20 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     if (failure.data?.code === 'ERR-RR-409-004' && latest?.length) {
       setEvaluations(latest);
     }
+    const invalid = failure.data?.details?.invalidLines;
+    if (invalid?.length) {
+      setInvalidLineNos(invalid.map((item) => item.lineNo));
+    }
     return failure;
   };
 
   // Tự động kích hoạt API đánh giá nguồn khi có đủ các dữ liệu yêu cầu:
   // warehouseId, neededOn, và từng dòng sản phẩm có productId
   const linesEvalKey = (lines || [])
-    .map((l) => `${l?.productId || ''}:${l?.sourceChoice || ''}`)
+    .map(
+      (l) =>
+        `${l?.productId || ''}:${l?.sourceChoice || ''}:${l?.enteredUnit || ''}:${l?.enteredQty || ''}:${l?.lotId || ''}`,
+    )
     .join('|');
 
   useEffect(() => {
@@ -273,6 +281,11 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
           lines: currentLines.map((line) => ({
             productId: line.productId,
             source: sourceFor(line),
+            ...(line.id && { id: line.id }),
+            ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
+            ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
+            ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
+            ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
           })),
         }).unwrap();
         if (evalId === evaluationSeq.current) {
@@ -310,16 +323,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         enteredQty: String(line.enteredQty),
         ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
         source: sourceFor(line),
-        ...(evaluation?.evaluationKey ? { evaluationKey: evaluation.evaluationKey } : {}),
         ...(line.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
         ...(line.independentNeedReason?.trim()
           ? {
               independentNeedReason: line.independentNeedReason.trim(),
-            }
-          : {}),
-        ...(line.quantityAdjustmentReason?.trim()
-          ? {
-              quantityAdjustmentReason: line.quantityAdjustmentReason.trim(),
             }
           : {}),
       };
@@ -368,6 +375,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     busy.current = true;
     setError('');
     setDialogError('');
+    setInvalidLineNos([]);
     try {
       if (!pending.current) {
         const values = await form.validateFields();
@@ -386,6 +394,11 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
             lines: values.lines.map((line) => ({
               productId: line.productId,
               source: sourceFor(line),
+              ...(line.id && { id: line.id }),
+              ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
+              ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
+              ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
+              ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
             })),
           }).unwrap();
           activeEvaluations = response.data;
@@ -479,6 +492,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   const handleConfirmSubmitFromDialog = async () => {
     if (!pendingSubmitData || busy.current) return;
     setDialogError('');
+    setInvalidLineNos([]);
 
     // Kiểm tra các dòng yêu cầu giải trình nhu cầu độc lập
     for (const item of submitWarnings) {
@@ -568,9 +582,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                 ...initialData,
                 neededOn: replenishmentDateInput(initialData.neededOn),
                 lines: initialData.lines.map((line) => {
+                  const srcRecord = line.source as Record<string, unknown> | undefined;
                   const docNo =
-                    (line.source as any)?.references?.[0]?.document?.documentNo ||
-                    (line.source as any)?.documentNo ||
+                    ((srcRecord?.references as Array<{ document?: { documentNo?: string } }>)?.[0]?.document?.documentNo) ||
+                    (typeof srcRecord?.documentNo === 'string' ? srcRecord.documentNo : undefined) ||
                     (line.source?.documentId ? `CT-${line.source.documentId.slice(-6)}` : undefined);
                   const docType =
                     line.source?.documentType ||
@@ -636,6 +651,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                       warehouseId={effectiveWarehouseId}
                       requestId={initialData?.id}
                       authorized={authorized}
+                      invalidLineNos={invalidLineNos}
                       onInvalidate={invalidateEvaluation}
                     />
                   )}
@@ -669,8 +685,8 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
             <WarningOutlined className="text-warning text-lg" />
             <span>
               {pendingSubmitData?.submit
-                ? 'Cảnh báo nguồn hàng & Xác nhận gửi duyệt'
-                : 'Cảnh báo nguồn hàng & Xác nhận lưu'}
+                ? 'Cảnh báo bổ sung hàng & Xác nhận gửi duyệt'
+                : 'Cảnh báo bổ sung hàng & Xác nhận lưu'}
             </span>
           </div>
         }
@@ -704,127 +720,171 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
             showIcon
             message={
               pendingSubmitData?.submit
-                ? 'Phát hiện yêu cầu bổ sung đang mở hoặc nguồn hàng vẫn còn khả dụng'
-                : 'Phát hiện yêu cầu bổ sung đang mở hoặc nguồn hàng vẫn còn khả dụng trước khi lưu'
+                ? 'Phát hiện cảnh báo bổ sung hàng & Xác nhận gửi duyệt'
+                : 'Phát hiện cảnh báo bổ sung hàng & Xác nhận lưu'
             }
             description={
               pendingSubmitData?.submit
-                ? 'Hệ thống nhận thấy một số mặt hàng trong danh sách có yêu cầu bổ sung chưa hoàn thành hoặc vẫn còn nguồn hàng khả dụng. Vui lòng xem kỹ thông tin bên dưới trước khi quyết định gửi duyệt.'
-                : 'Hệ thống nhận thấy một số mặt hàng trong danh sách có yêu cầu bổ sung chưa hoàn thành hoặc vẫn còn nguồn hàng khả dụng. Vui lòng xem kỹ thông tin bên dưới trước khi quyết định lưu.'
+                ? 'Hệ thống phát hiện một số mặt hàng có cảnh báo tồn kho hoặc nhu cầu bổ sung. Vui lòng xem kỹ thông tin bên dưới và xác nhận giải trình nhu cầu độc lập trước khi gửi duyệt.'
+                : 'Hệ thống phát hiện một số mặt hàng có cảnh báo tồn kho hoặc nhu cầu bổ sung. Vui lòng xem kỹ thông tin bên dưới và xác nhận giải trình nhu cầu độc lập trước khi lưu.'
             }
           />
 
           {dialogError && <Alert type="error" message={dialogError} showIcon />}
 
           <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
-            {submitWarnings.map((item) => (
-              <div
-                key={item.lineIndex}
-                className="p-3 rounded-lg border border-border-divider bg-[#f8f9fc] space-y-2 text-sm"
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
-                  <div className="font-semibold text-text-main">
-                    Dòng {item.lineIndex + 1}: {item.productName}
-                  </div>
-                  <Tag className="font-mono text-xs">{item.sku}</Tag>
-                </div>
+            {submitWarnings.map((item) => {
+              const hasOpenRequest = item.warnings?.includes('OPEN_REQUEST');
+              const hasIncomingPo = item.warnings?.includes('INCOMING_PO');
+              const hasStockSufficient = item.warnings?.includes('STOCK_SUFFICIENT');
 
-                {item.hasOpenRequests && (
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-warning-text font-medium text-xs">
-                      <WarningOutlined />
-                      <span>Có yêu cầu bổ sung đang mở trước đó:</span>
+              return (
+                <div
+                  key={item.lineIndex}
+                  className="p-3 rounded-lg border border-border-divider bg-[#f8f9fc] space-y-2 text-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
+                    <div className="font-semibold text-text-main">
+                      Dòng {item.lineIndex + 1}: {item.productName}
                     </div>
-                    {item.openRequests.length > 0 ? (
-                      <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
-                        {item.openRequests.map((rr) => (
-                          <li key={`${rr.id}-${rr.qtyBase}`}>
-                            Mã phiếu: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng:{' '}
-                            <strong>{rr.qtyBase}</strong> đơn vị gốc ({rr.workflowStatus})
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-text-secondary pl-2">
-                        Đã có phiếu đang đề nghị bổ sung cùng kho & sản phẩm.
-                      </p>
-                    )}
+                    <Tag className="font-mono text-xs">{item.sku}</Tag>
                   </div>
-                )}
 
-                {item.hasAvailableSource && (
-                  <div className="space-y-1 pt-1">
-                    <div className="flex items-center gap-1.5 text-brand-primary font-medium text-xs">
-                      <InfoCircleOutlined className="text-brand-primary" />
-                      <span>Nguồn hàng vẫn còn theo dữ liệu hiện tại:</span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs pl-2">
-                      <div className="p-2 rounded bg-white border border-border-divider">
-                        <span className="text-text-secondary block">Tồn kho khả dụng:</span>
-                        <strong className="text-text-main text-sm">{item.availableQtyBase}</strong>
+                  {/* 1. Cảnh báo OPEN_REQUEST */}
+                  {hasOpenRequest && (
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-warning-text font-medium text-xs">
+                        <WarningOutlined />
+                        <span>Có yêu cầu bổ sung khác đang mở hoặc đã duyệt chưa lập đơn mua:</span>
                       </div>
-                      <div className="p-2 rounded bg-white border border-border-divider">
-                        <span className="text-text-secondary block">Nguồn sắp về:</span>
-                        <strong className="text-text-main text-sm">{item.incomingCoverageQtyBase}</strong>
+                      <div className="text-xs text-text-secondary pl-2">
+                        Tổng lượng đang đề nghị / chờ đặt mua:{' '}
+                        <strong className="text-text-main">{item.pendingRequestQtyBase}</strong> đơn vị gốc.
                       </div>
-                      {Number(item.otherWarehouseAvailableQtyBase || 0) > 0 && (
-                        <div className="p-2 rounded bg-white border border-border-divider col-span-2 sm:col-span-1">
-                          <span className="text-text-secondary block">Kho khác có sẵn:</span>
-                          <strong className="text-brand-primary text-sm">{item.otherWarehouseAvailableQtyBase}</strong>
-                        </div>
+                      {item.relatedRequests.length > 0 ? (
+                        <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
+                          {item.relatedRequests.map((rr) => (
+                            <li key={`${rr.id}-${rr.qtyBase}`}>
+                              Mã phiếu: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng:{' '}
+                              <strong>{rr.qtyBase}</strong> đơn vị gốc ({rr.workflowStatus})
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-text-secondary pl-2 italic">
+                          (Chi tiết phiếu khác thuộc phạm vi phân quyền)
+                        </p>
                       )}
                     </div>
-                    <div className="text-xs text-text-secondary pl-2 pt-0.5">
-                      Lượng thiếu tính toán sau khi bù trừ: <strong className="text-brand-primary">{item.suggestedQtyBase}</strong> đơn vị gốc.
-                    </div>
-                  </div>
-                )}
+                  )}
 
-                {item.warningRequired && (
-                  <div className="rounded-lg border border-warning-border bg-warning-bg/40 p-3 space-y-2 mt-2">
-                    <div className="flex items-center gap-2 text-warning-text font-medium text-xs">
-                      <WarningOutlined />
-                      <span>
-                        Đã có yêu cầu đang mở cùng kho và sản phẩm. Chỉ tiếp tục nếu đây là nhu cầu độc lập.
-                      </span>
+                  {/* 2. Cảnh báo INCOMING_PO */}
+                  {hasIncomingPo && (
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center gap-1.5 text-warning-text font-medium text-xs">
+                        <WarningOutlined />
+                        <span>Có đơn mua hàng (PO) đang mở chưa nhận đủ:</span>
+                      </div>
+                      <div className="text-xs text-text-secondary pl-2">
+                        Tổng lượng hàng đang về:{' '}
+                        <strong className="text-text-main">{item.incomingQtyBase}</strong> đơn vị gốc.
+                      </div>
+                      {item.incomingPurchaseOrders.length > 0 && (
+                        <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
+                          {item.incomingPurchaseOrders.map((po) => (
+                            <li key={`${po.id}-${po.outstandingQtyBase}`}>
+                              Số PO: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu:{' '}
+                              <strong>{po.outstandingQtyBase}</strong> ({po.workflowStatus})
+                              {po.expectedOn ? ` - Ngày dự kiến: ${po.expectedOn.slice(0, 10)}` : ' - Chưa có ngày dự kiến'}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                    <div className="pt-1">
-                      <Checkbox
-                        checked={Boolean(item.independentNeedConfirmed)}
-                        onChange={(e) =>
-                          handleUpdateIndependentNeed(
-                            item.lineIndex,
-                            e.target.checked,
-                            item.independentNeedReason || '',
-                          )
-                        }
-                      >
-                        <span className="text-xs font-medium">Tôi xác nhận đây là nhu cầu độc lập</span>
-                      </Checkbox>
+                  )}
+
+                  {/* 3. Cảnh báo STOCK_SUFFICIENT */}
+                  {hasStockSufficient && (
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center gap-1.5 text-brand-primary font-medium text-xs">
+                        <InfoCircleOutlined className="text-brand-primary" />
+                        <span>Tồn kho khả dụng hiện tại đủ đáp ứng:</span>
+                      </div>
+                      <div className="text-xs text-text-secondary pl-2 space-y-0.5">
+                        <div>
+                          Tồn kho khả dụng:{' '}
+                          <strong className="text-text-main">{item.availableQtyBase}</strong> đơn vị gốc.
+                        </div>
+                        {item.minimumQtyBase != null && Number(item.minimumQtyBase) > 0 ? (
+                          <div>
+                            Định mức tồn tối thiểu:{' '}
+                            <strong className="text-text-main">{item.minimumQtyBase}</strong> đơn vị gốc (Tồn khả dụng ≥ Ngưỡng tối thiểu).
+                          </div>
+                        ) : item.enteredQty ? (
+                          <div>
+                            Lượng đề nghị:{' '}
+                            <strong className="text-text-main">{item.enteredQty} {item.enteredUnit || ''}</strong> (Tồn khả dụng đủ đáp ứng lượng đề nghị).
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-xs text-text-secondary block mb-1">
-                        Giải trình nhu cầu độc lập <span className="text-text-error">*</span>:
-                      </label>
-                      <Input.TextArea
-                        rows={2}
-                        maxLength={2000}
-                        value={item.independentNeedReason || ''}
-                        onChange={(e) =>
-                          handleUpdateIndependentNeed(
-                            item.lineIndex,
-                            Boolean(item.independentNeedConfirmed),
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Nhập lý do giải trình nhu cầu độc lập..."
-                        className="text-xs"
-                      />
+                  )}
+
+                  {/* Tồn kho khác tham khảo */}
+                  {Number(item.otherWarehouseAvailableQtyBase || 0) > 0 && (
+                    <div className="text-xs text-text-secondary pl-2 pt-1 border-t border-border-divider/40">
+                      Kho khác có sẵn:{' '}
+                      <strong className="text-brand-primary">{item.otherWarehouseAvailableQtyBase}</strong> đơn vị gốc.
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                  )}
+
+                  {/* Khối xác nhận nhu cầu độc lập áp dụng cho mọi cảnh báo */}
+                  {item.warningRequired && (
+                    <div className="rounded-lg border border-warning-border bg-warning-bg/40 p-3 space-y-2 mt-2">
+                      <div className="flex items-center gap-2 text-warning-text font-medium text-xs">
+                        <WarningOutlined />
+                        <span>
+                          Dòng hàng có cảnh báo từ hệ thống. Chỉ tiếp tục nếu đây là nhu cầu độc lập.
+                        </span>
+                      </div>
+                      <div className="pt-1">
+                        <Checkbox
+                          checked={Boolean(item.independentNeedConfirmed)}
+                          onChange={(e) =>
+                            handleUpdateIndependentNeed(
+                              item.lineIndex,
+                              e.target.checked,
+                              item.independentNeedReason || '',
+                            )
+                          }
+                        >
+                          <span className="text-xs font-medium">Tôi xác nhận đây là nhu cầu độc lập</span>
+                        </Checkbox>
+                      </div>
+                      <div>
+                        <label className="text-xs text-text-secondary block mb-1">
+                          Giải trình nhu cầu độc lập <span className="text-text-error">*</span>:
+                        </label>
+                        <Input.TextArea
+                          rows={2}
+                          maxLength={2000}
+                          value={item.independentNeedReason || ''}
+                          onChange={(e) =>
+                            handleUpdateIndependentNeed(
+                              item.lineIndex,
+                              Boolean(item.independentNeedConfirmed),
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Nhập lý do giải trình nhu cầu độc lập..."
+                          className="text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <p className="text-xs text-text-tertiary text-center pt-1">

@@ -24,9 +24,9 @@ export function routePermission(path: string): string | undefined {
     const prefix = permissions[area];
     return prefix ? prefix + ':' + (create ? 'create' : 'read') : undefined;
 }
-export function canOpenRoute(path: string, allowedRoles?: string[], role?: string): boolean {
+export function canOpenRoute(path: string, allowedRoles?: string[], role?: string, permissions: readonly string[] = getCurrentUser()?.permissions ?? []): boolean {
     const permission = routePermission(path);
     if (permission)
-        return !!getCurrentUser()?.permissions?.includes(permission);
+        return permissions.includes(permission);
     return !allowedRoles?.length || !!role && allowedRoles.includes(role);
 }

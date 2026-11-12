@@ -1,48 +1,158 @@
 import { useParams } from 'react-router-dom';
-import { Alert, Button, PageHeader } from '@shared/ui';
+import {
+  CheckOutlined,
+  CloseOutlined,
+  FileTextOutlined,
+  InboxOutlined,
+  ReloadOutlined,
+  RollbackOutlined,
+} from '@ant-design/icons';
+import {
+  ActionDropdown,
+  type ActionItem,
+  Alert,
+  Button,
+  PageHeader,
+  Tag,
+} from '@shared/ui';
+import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
-import { useReceivingDocumentQuery } from '@features/purchase-orders/api/receivingApi';
+import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import { useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
+import { OtherReceiptDetail } from './OtherReceiptDetail';
+import { SourceReceiptDetail } from './SourceReceiptDetail';
+import { useReceiptActions } from './hooks/useReceiptActions';
 import { PurchaseReceiptReview } from './PurchaseReceiptReview';
+import { getReceiptStatusTag } from './utils';
 
 export function ReceiptDetailPage() {
-  const { id } = useParams();
-  const canRead = useHasPermission('goods_receipt_inspection:read');
-  const canReadPO = useHasPermission('purchase_order:read');
-  const query = useReceivingDocumentQuery(
-    { id: id ?? '', kind: 'receipt' },
-    { skip: !id || !canRead }
-  );
-  const receipt = query.data?.data;
+  const { id = '' } = useParams();
+  const query = useGetGenericReceiptDetailQuery(id, { skip: !id });
+  const doc = query.currentData?.data;
+  if (!doc) return <div className="space-y-4 p-6">
+    <InboundProcessBar activeKeyOverride="receipts" />
+    <PageHeader title="Phiếu nhập kho" extra={<Button to="/receipts">Về danh sách</Button>} />
+    {query.isError
+      ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />
+      : <p>Đang tải phiếu nhập…</p>}
+  </div>;
+  if (doc.documentKind === 'OTHER') return <OtherReceiptDetail key={doc._id} receipt={doc} />;
+  if (doc.documentKind === 'PURCHASE' && doc.purchase) {
+    return <PurchaseReceiptDetail key={doc._id} receipt={doc.purchase} reload={() => void query.refetch()} />;
+  }
+  return <SourceReceiptDetail receipt={doc} />;
+}
+
+function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument; reload: () => void }) {
+  const canCreatePutaway = useHasPermission('putaway_task:create');
+  const actions = useReceiptActions(receipt, reload);
+  const handleReload = () => {
+    reload();
+    if (actions.canReadPO && receipt.header.purchaseOrderId) void actions.source.refetch();
+  };
+
+  const statusTag = receipt ? getReceiptStatusTag(receipt.workflowStatus) : null;
+
+  const menuActions: ActionItem[] = [
+    {
+      key: 'reload',
+      label: 'Làm mới',
+      icon: <ReloadOutlined />,
+      onClick: handleReload,
+    },
+    ...(receipt?.workflowStatus === 'DRAFT' && actions.canCancel
+      ? [
+          {
+            key: 'cancel',
+            label: 'Hủy phiếu',
+            icon: <CloseOutlined />,
+            danger: true,
+            onClick: () => actions.setCancelModalOpen(true),
+          },
+        ]
+      : []),
+    ...(receipt?.workflowStatus === 'POSTED' && actions.canReverse
+      ? [
+          {
+            key: 'reverse',
+            label: 'Đảo phiếu',
+            icon: <RollbackOutlined />,
+            danger: true,
+            onClick: () => actions.setReverseModalOpen(true),
+          },
+        ]
+      : []),
+  ];
+
+
+  const headerExtra = receipt ? (
+    <div className="flex items-center gap-2">
+      {actions.canReadPO && receipt.header?.purchaseOrderId && (
+        <Button
+          variant="outline"
+          leftIcon={<FileTextOutlined />}
+          to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
+        >
+          Mở đơn mua
+        </Button>
+      )}
+
+      {receipt.workflowStatus === 'DRAFT' && actions.canPost && (
+        <Button
+          type="primary"
+          leftIcon={<CheckOutlined />}
+          aria-label="Xác nhận nhập kho"
+          loading={actions.isLoading}
+          disabled={
+            !actions.source.data ||
+            actions.source.isFetching ||
+            Boolean(actions.source.error) ||
+            actions.uncertain ||
+            actions.isLoading
+          }
+          onClick={() => void actions.run('post')}
+        >
+          Ghi tồn
+        </Button>
+      )}
+
+      {receipt.workflowStatus === 'POSTED' && canCreatePutaway && receipt.capabilities?.planPutaway !== false && (
+        <Button
+          type="primary"
+          leftIcon={<InboxOutlined />}
+          to={`/putaway-tasks/create?receiptId=${encodeURIComponent(receipt._id)}`}
+        >
+          Lập lệnh cất hàng
+        </Button>
+      )}
+
+      <ActionDropdown label="⋯" aria-label="⋯" actions={menuActions} />
+    </div>
+  ) : null;
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="p-6 space-y-5">
+      <InboundProcessBar activeKeyOverride="receipts" />
+
       <PageHeader
-        title="Chi tiết phiếu nhập kho"
-        extra={
-          <div className="flex items-center gap-2">
-            <Button to="/receipts">Về danh sách phiếu nhập</Button>
-            {canReadPO && receipt?.header?.purchaseOrderId && (
-              <Button type="primary" to={`/purchase-orders/${receipt.header.purchaseOrderId}`}>
-                Mở đơn mua hàng
-              </Button>
-            )}
-          </div>
+        breadcrumbItems={[
+          { title: 'Phiếu nhập kho', path: '/receipts' },
+          ...(receipt?.documentNo ? [receipt.documentNo] : []),
+        ]}
+        title={
+          receipt && statusTag ? (
+            <span className="flex items-center gap-2.5">
+              <span>{receipt.documentNo}</span>
+              <Tag color={statusTag.color}>{statusTag.label}</Tag>
+            </span>
+          ) : (
+            'Phiếu nhập kho'
+          )
         }
+        extra={headerExtra}
       />
 
-      {!canRead ? <Alert type="warning" showIcon message="Bạn không có quyền xem phiếu nhập." /> : query.error ? (
-        <Alert
-          type="error"
-          message="Không tìm thấy hoặc không có quyền xem phiếu nhập"
-          action={<Button onClick={() => void query.refetch()}>Thử lại</Button>}
-        />
-      ) : receipt ? (
-        <PurchaseReceiptReview receipt={receipt} onReload={() => void query.refetch()} />
-      ) : (
-        <div className="border border-slate-200 bg-white p-6 text-sm text-slate-600">
-          Đang tải phiếu nhập…
-        </div>
-      )}
+      <PurchaseReceiptReview receipt={receipt} actions={actions} onReload={handleReload} />
     </div>
   );
 }

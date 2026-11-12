@@ -11,4 +11,99 @@ describe('native RR detail mapping', () => {
     expect(detail.lines[0].source.references[0]).toMatchObject({id:'so',lineId:'so-line',access:'UNAVAILABLE'});
     expect(detail.lines[0].evaluationSnapshot).toMatchObject({remainingDemandQtyBase:'20',reservedForDemandQtyBase:'10',onHandCoverageQtyBase:'2',incomingCoverageQtyBase:'3',suggestedQtyBase:'5',minimumQtyBase:'4',targetQtyBase:'8'});
   });
+
+  it('correctly maps approval itemDecisions to lines with lineId and approvedQtyBase', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-approved',
+      documentNo: 'RR-20261111-0001',
+      workflowStatus: 'APPROVED',
+      version: 2,
+      createdBy: 'worker-1',
+      createdAt: '2026-11-11T10:00:00.000Z',
+      header: {
+        warehouseId: 'wh-1',
+        neededOn: '2026-11-20',
+        triggerReason: 'Need tiles',
+        latestDecisionId: 'appr-1',
+      },
+      items: [
+        {
+          _id: 'item-101',
+          lineNo: 1,
+          productId: 'prod-1',
+          enteredUnit: 'BOX',
+          enteredQty: '10',
+          qtyBase: '14.4',
+          baseUnitSnapshot: 'SQM',
+          baseUnitsPerUnit: '1.44',
+          approvedQtyBase: '14.4',
+        },
+      ],
+      approvals: [
+        {
+          _id: 'appr-1',
+          subjectRevision: 2,
+          decision: 'APPROVE',
+          requestedBy: 'worker-1',
+          decidedBy: 'owner-1',
+          decidedAt: '2026-11-11T10:30:00.000Z',
+          reason: 'Duyệt đủ theo đề xuất',
+          itemDecisions: [
+            {
+              itemId: 'item-101',
+              approvedQtyBase: '14.4',
+              outcome: 'APPROVE',
+              reason: 'Duyệt đủ',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(detail.approvalHistory).toHaveLength(1);
+    expect(detail.approvalHistory[0].lines).toBeDefined();
+    expect(detail.approvalHistory[0].lines).toHaveLength(1);
+    expect(detail.approvalHistory[0].lines![0]).toEqual({
+      lineId: 'item-101',
+      approvedQtyBase: '14.4',
+      outcome: 'APPROVE',
+    });
+  });
+
+  it('maps missing snapshot fields to null instead of defaulting to 0 when evaluatedAt is present', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-new',
+      documentNo: 'RR-NEW-1',
+      workflowStatus: 'DRAFT',
+      version: 1,
+      createdBy: 'worker',
+      createdAt: '2026-11-11',
+      header: { warehouseId: 'wh-1', neededOn: '2026-11-20', triggerReason: 'Restock' },
+      items: [
+        {
+          _id: 'line-1',
+          lineNo: 1,
+          productId: 'tile-1',
+          enteredUnit: 'PIECE',
+          enteredQty: '10',
+          qtyBase: '10',
+          baseUnitSnapshot: 'PIECE',
+          baseUnitsPerUnit: '1',
+          details: {
+            evaluatedAt: '2026-11-11T12:00:00.000Z',
+            availableQtySnapshot: '15',
+            independentNeedConfirmed: true,
+            independentNeedReason: 'Nhu cầu đột xuất',
+          },
+        },
+      ],
+    });
+    expect(detail.lines[0].independentNeedConfirmed).toBe(true);
+    expect(detail.lines[0].independentNeedReason).toBe('Nhu cầu đột xuất');
+    expect(detail.lines[0].evaluationSnapshot.suggestedQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.remainingDemandQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.reservedForDemandQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.onHandCoverageQtyBase).toBeNull();
+    expect(detail.lines[0].evaluationSnapshot.availableQtyBase).toBe('15');
+  });
 });

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Modal, Select, Typography, message } from '@shared/ui';
 import { type WorkflowDocument, type WorkflowOptions, useWorkflowCommandMutation } from './api';
 import { RecordPicker } from './RecordPicker';
-import { quantityError } from './quantity';
+import { quantityError, receiptPackagingOptions, receiptPortions } from './quantity';
 import { EvidenceUpload, errorText, required, status, type Resource, type Values } from './workflow-ui';
 export type Action = 'proposals' | 'decision' | 'exception-decision' | 'execute' | 'inspect' | 'reassess' | 'handback' | 'receipt' | 'agreement' | 'dispatch' | 'acknowledgement' | 'close';
 export function CommandForm({ resource, doc, action, onDone }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: () => void }) {
@@ -18,7 +18,7 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
     try {
       const fingerprint = JSON.stringify(values);
       if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID(), version: doc.version };
-      const prepared = { ...values, lines: values.lines?.map(({ packagingState, measuredVolumeMm3, ...line }) => ({ ...line, lineId: line.lineId, qtyBase: line.qtyBase, ...((packagingState === 'OPEN' || packagingState === 'LOOSE') && { portions: [{ packagingState, quantityBase: line.qtyBase, measuredVolumeMm3 }] }) })) };
+      const prepared = { ...values, lines: values.lines?.map(({ packagingState, measuredVolumeMm3, ...line }) => ({ ...line, lineId: line.lineId, qtyBase: line.qtyBase, portions: receiptPortions(packagingState, line.qtyBase, measuredVolumeMm3) })) };
       let body: Record<string, unknown> = { ...prepared, expectedVersion: pending.current.version, idempotencyKey: pending.current.key };
       if (action === 'decision' || action === 'exception-decision') {
         body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, reason: values.note, decision: values.decision || 'APPROVE', lines: values.lines?.map(({ lineId, qtyBase }) => ({ lineId, qtyBase })) };
@@ -44,7 +44,7 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
       <Typography.Paragraph>Số lượng trên chứng từ: {original?.qtyBase} {original?.baseUnitSnapshot || 'đơn vị gốc'}</Typography.Paragraph>
       <Form.Item name={[name, 'qtyBase']} label={['decision', 'exception-decision'].includes(action) ? 'Số lượng chấp nhận (0 để từ chối dòng)' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, original?.qtyBase, ['decision', 'exception-decision', 'agreement', 'inspect', 'reassess'].includes(action) && resource !== 'failed-deliveries', original?.wholeBaseUnits); if (error) throw new Error(error); } }]}><Input inputMode="decimal" /></Form.Item>
       {(action === 'receipt' && resource === 'failed-deliveries' || action === 'inspect' && resource === 'customer-returns') && <>
-        <Form.Item name={[name, 'packagingState']} label="Quy cách thực nhận" initialValue="SEALED"><Select options={[{ value: 'SEALED', label: 'Thùng nguyên (đúng số viên mỗi thùng)' }, { value: 'OPEN', label: 'Thùng đã mở, đo thể tích thực' }, { value: 'LOOSE', label: 'Hàng lẻ, đo thể tích thực' }]} /></Form.Item>
+        <Form.Item name={[name, 'packagingState']} label="Quy cách thực nhận" initialValue="SEALED"><Select options={[...receiptPackagingOptions]} /></Form.Item>
         {['OPEN', 'LOOSE'].includes(liveLines?.[name]?.packagingState || '') && <Form.Item name={[name, 'measuredVolumeMm3']} label="Thể tích chiếm chỗ thực đo (mm³)" rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value); if (error) throw new Error(error); } }]}><Input inputMode="decimal" /></Form.Item>}
       </>}
       {action === 'execute' && <Form.Item name={[name, 'locationId']} label="Vị trí thực tế sau đổi phẩm cấp (nếu có)"><RecordPicker kind="locations" title="Vị trí xử lý" filters={{ warehouseId: doc.header?.warehouseId, locationKinds: 'RECEIVING,STORAGE,QUARANTINE' }} /></Form.Item>}

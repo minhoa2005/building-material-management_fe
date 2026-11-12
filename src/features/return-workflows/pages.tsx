@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -367,13 +368,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       doc.assessments?.some((x) => x.damageCause !== 'NONE')
     )
       actions.push(['exception-decision', 'Phê duyệt ngoại lệ']);
-    if (can('customer_return:post') && ['ACCEPTED', 'PARTIAL'].includes(s))
-      actions.push(['receipt', 'Nhập hàng được chấp nhận']);
   } else if (resource === 'failed-deliveries') {
-    if (can('customer_return:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
+    if (can('failed_delivery:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
       actions.push(['inspect', 'Kiểm tra hàng quay về']);
-    if (can('customer_return:post') && ['INSPECTED', 'PARTIAL'].includes(s))
-      actions.push(['receipt', 'Nhập quay về và mở lại nhu cầu']);
   } else {
     if (can('supplier_return:record_agreement') && ['AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s))
       actions.push(['agreement', 'Xác minh thỏa thuận NCC']);
@@ -387,6 +384,10 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     )
       actions.push(['close', 'Đối chiếu và đóng phiếu']);
   }
+
+  const receiptKind = resource === 'customer-returns' ? 'CUSTOMER_RETURN'
+    : resource === 'failed-deliveries' ? 'FAILED_DELIVERY' : undefined;
+  const canCreateReceipt = receiptKind && can(receiptCreatePermission[receiptKind]) && Boolean(doc.receivableLines?.length);
 
   return (
     <PageContainer>
@@ -406,6 +407,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
             <Button icon={<ReloadOutlined />} onClick={() => query.refetch()}>
               Tải lại
             </Button>
+            {canCreateReceipt && (
+              <Button type="primary" to={`/receipts/create?kind=${receiptKind}&sourceId=${encodeURIComponent(doc._id)}`}>
+                Lập phiếu nhập
+              </Button>
+            )}
             {actions.map(([key, label], index) => (
               <Button
                 key={key}
@@ -564,7 +570,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
               ? can('supplier_return:create') ||
                 can('supplier_return:record_agreement') ||
                 can('supplier_return:dispatch')
-              : can('customer_return:create') || can('customer_return:inspect')) && (
+              : resource === 'failed-deliveries'
+                ? can('failed_delivery:inspect')
+                : can('customer_return:create') || can('customer_return:inspect')) && (
             <EvidenceUpload documentId={id} onUploaded={() => query.refetch()} />
           )}
         </div>
