@@ -48,6 +48,7 @@ export interface ReplenishmentProductTableProps {
   warehouseId?: string;
   requestId?: string;
   authorized: boolean;
+  invalidLineNos?: number[];
   onInvalidate: () => void;
 }
 
@@ -61,6 +62,7 @@ export const ReplenishmentProductTable = ({
   warehouseId,
   requestId,
   authorized,
+  invalidLineNos,
   onInvalidate,
 }: ReplenishmentProductTableProps) => {
   const { topScrollRef, tableContainerRef, contentWidth, hasOverflow } =
@@ -221,9 +223,11 @@ export const ReplenishmentProductTable = ({
                   currentUnit?.name?.toLowerCase().includes("hộp"),
                 );
 
+              const isInvalid = Boolean(invalidLineNos?.includes(index + 1));
+
               return (
                 <Fragment key={field.key}>
-                  <tr className="hover:bg-[#f6f5fe] transition-colors align-top bg-white">
+                  <tr className={`transition-colors align-top ${isInvalid ? 'bg-red-50/70 border-l-4 border-l-red-500' : 'hover:bg-[#f6f5fe] bg-white'}`}>
                     {/* Cột 1: Sản phẩm */}
                     <td className="px-4 py-3.5">
                       <Form.Item
@@ -275,6 +279,9 @@ export const ReplenishmentProductTable = ({
 
                     {/* Cột 2: Nguồn nhu cầu - Nút icon '+' mở Modal chọn chứng từ */}
                     <td className="px-4 py-3.5">
+                      <Form.Item name={[field.name, "id"]} noStyle hidden>
+                        <Input />
+                      </Form.Item>
                       <Form.Item
                         name={[field.name, "sourceChoice"]}
                         rules={[
@@ -287,39 +294,55 @@ export const ReplenishmentProductTable = ({
                       </Form.Item>
 
                       {(() => {
-                        const docInfo = line?.sourceDocInfo;
+                        const formLine = form.getFieldValue(['lines', index]) || {};
+                        const effectiveLine = { ...formLine, ...(line || {}) };
+                        const docInfo = effectiveLine?.sourceDocInfo;
                         const matchingPreloadedDoc = sources.find(
                           (s) =>
-                            line?.sourceChoice &&
-                            line.sourceChoice.includes(s.id),
+                            effectiveLine?.sourceChoice &&
+                            effectiveLine.sourceChoice.includes(s.id),
                         );
-                        const hasLinkedDoc =
-                          Boolean(docInfo?.documentNo) ||
-                          Boolean(matchingPreloadedDoc?.documentNo) ||
-                          Boolean(
-                            line?.source &&
-                            line.source.triggerType &&
-                            line.source.triggerType !== "MANUAL_OTHER" &&
-                            line.source.documentId,
-                          );
+                        const [choiceDocType, choiceDocId] = (effectiveLine?.sourceChoice || '').split(':');
+                        const hasChoiceDoc = Boolean(choiceDocId && choiceDocType && choiceDocType !== 'MANUAL_OTHER' && !choiceDocType.startsWith('MANUAL_'));
 
                         const docNo =
                           docInfo?.documentNo ||
                           matchingPreloadedDoc?.documentNo ||
-                          (line?.source?.documentId
-                            ? `CT-${line.source.documentId.slice(-6)}`
+                          (effectiveLine?.source?.documentId
+                            ? `CT-${effectiveLine.source.documentId.slice(-6)}`
+                            : hasChoiceDoc
+                            ? `CT-${choiceDocId.slice(-6)}`
                             : undefined);
+
                         const docType =
                           docInfo?.documentType ||
                           matchingPreloadedDoc?.documentType ||
-                          line?.source?.documentType ||
-                          (line?.source?.triggerType === "SALES_SHORTAGE"
+                          effectiveLine?.source?.documentType ||
+                          (effectiveLine?.source?.triggerType === "SALES_SHORTAGE" || choiceDocType === 'sales_orders'
                             ? "sales_orders"
                             : "stocktakes");
+
+                        const hasLinkedDoc =
+                          Boolean(docNo) ||
+                          Boolean(
+                            effectiveLine?.source &&
+                            effectiveLine.source.triggerType &&
+                            effectiveLine.source.triggerType !== "MANUAL_OTHER" &&
+                            effectiveLine.source.documentId,
+                          ) ||
+                          hasChoiceDoc;
+
+                        const isSavedDocumentLine = Boolean(
+                          (effectiveLine?.id || form.getFieldValue(['lines', index, 'id'])) &&
+                            (effectiveLine?.source?.documentId ||
+                              effectiveLine?.sourceDocInfo?.documentNo ||
+                              hasChoiceDoc),
+                        );
+
                         const itemLabel =
                           docInfo?.itemLabel ||
                           matchingPreloadedDoc?.items?.find(
-                            (i) => i.productId === line?.productId,
+                            (i) => i.productId === effectiveLine?.productId,
                           )?.label;
 
                         if (hasLinkedDoc && docNo) {
@@ -329,9 +352,14 @@ export const ReplenishmentProductTable = ({
                                 <Button
                                   type="default"
                                   size="middle"
+                                  disabled={isSavedDocumentLine}
                                   onClick={() => setSelectedLineForModal(index)}
-                                  className="flex-1 min-w-0 font-mono text-xs font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-white shadow-2xs border-solid border-border-divider"
-                                  title="Nhấn để đổi chứng từ nguồn"
+                                  className="flex-1 min-w-0 font-mono text-xs font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-white shadow-2xs border-solid border-border-divider disabled:bg-gray-100 disabled:text-text-muted"
+                                  title={
+                                    isSavedDocumentLine
+                                      ? 'Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới'
+                                      : 'Nhấn để đổi chứng từ nguồn'
+                                  }
                                   aria-label={`Chứng từ nguồn ${docNo}`}
                                 >
                                   <span className="truncate">{docNo}</span>
@@ -348,17 +376,24 @@ export const ReplenishmentProductTable = ({
                                       : "Đơn bán"}
                                   </Tag>
                                 </Button>
-                                <Button
-                                  danger
-                                  type="default"
-                                  size="middle"
-                                  icon={<DeleteOutlined />}
-                                  onClick={() => handleClearSource(index)}
-                                  className="flex-shrink-0 text-text-error border-text-error/30 hover:bg-text-error/10 hover:border-text-error"
-                                  aria-label="Xóa chứng từ nguồn"
-                                  title="Xóa liên kết chứng từ (Đặt về thủ công)"
-                                />
+                                {!isSavedDocumentLine && (
+                                  <Button
+                                    danger
+                                    type="default"
+                                    size="middle"
+                                    icon={<DeleteOutlined />}
+                                    onClick={() => handleClearSource(index)}
+                                    className="flex-shrink-0 text-text-error border-text-error/30 hover:bg-text-error/10 hover:border-text-error"
+                                    aria-label="Xóa chứng từ nguồn"
+                                    title="Xóa liên kết chứng từ (Đặt về thủ công)"
+                                  />
+                                )}
                               </div>
+                              {isSavedDocumentLine && (
+                                <div className="text-[10px] text-amber-700 italic px-1">
+                                  Dòng đã lưu: xóa dòng để đổi nguồn
+                                </div>
+                              )}
                               {itemLabel && (
                                 <div
                                   className="text-[11px] text-text-secondary truncate px-1"

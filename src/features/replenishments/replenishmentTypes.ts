@@ -40,6 +40,7 @@ export interface ProductReference {
   sku: string | null;
   name: string | null;
   isActive: boolean | null;
+  imageUrl?: string | null;
 }
 
 export interface ReplenishmentApprovalDTO {
@@ -158,6 +159,8 @@ export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
   approvedQtyBase: string | null;
   reasonNote: string | null;
   quantityAdjustmentReason: string | null;
+  independentNeedConfirmed?: boolean | null;
+  independentNeedReason?: string | null;
   source: {
     triggerType: ReplenishmentTriggerType | null;
     sourceSalesOrderLineId?: string | null;
@@ -271,27 +274,28 @@ export interface ReplenishmentSourceInput {
 
 export interface ReplenishmentEvaluation {
   lineNo: number;
-  canonicalKey: string;
+  productId: string;
   source: ReplenishmentSourceInput;
-  evaluationKey: string;
-  evaluatedAt: string;
   availableQtyBase: string;
-  incomingCoverageQtyBase: string;
-  pendingRequestCoverageQtyBase: string;
-  suggestedQtyBase: string;
-  warningRequired: boolean;
-  otherWarehouseAvailableQtyBase?: string;
-  restrictedOtherWarehouseQtyBase?: string;
-  supplyStatus?: string;
+  minimumQtyBase: string | null;
+  targetQtyBase: string | null;
+  pendingRequestQtyBase: string;
   relatedRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+  incomingQtyBase: string;
+  incomingPurchaseOrders: Array<{ id: string; documentNo: string; workflowStatus: string; expectedOn: string | null; outstandingQtyBase: string }>;
+  otherWarehouseAvailableQtyBase: string;
+  restrictedOtherWarehouseQtyBase: string;
+  otherWarehouseOptions: Array<{ warehouseId: string; qtyBase: string }>;
+  warnings: Array<'OPEN_REQUEST' | 'INCOMING_PO' | 'STOCK_SUFFICIENT'>;
+  warningRequired: boolean;
+  evaluatedAt: string;
 }
 
 export interface EvaluationAcknowledgment {
   lineId: string;
-  evaluationKey: string;
   independentNeedConfirmed?: boolean;
   independentNeedReason?: string;
-  quantityAdjustmentReason?: string;
+  evaluationKey?: string;
 }
 
 export interface CreateReplenishmentLineInput {
@@ -299,10 +303,8 @@ export interface CreateReplenishmentLineInput {
   enteredUnit: string;
   lotId?: string;
   source?: ReplenishmentSourceInput;
-  evaluationKey?: string;
   independentNeedConfirmed?: boolean;
   independentNeedReason?: string;
-  quantityAdjustmentReason?: string;
   enteredQty: string;
   reasonNote?: string;
 }

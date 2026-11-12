@@ -6,7 +6,7 @@
 
 One row per ACTIVE UC in the approved WMSD Report 3 catalogue (UC-01–UC-130). Requirement IDs, titles, feature groups, and source status come from `be/git_doc/docs/01_bao_cao/WMSD_Report3_Fix.docx.txt`; do not create replacement IDs. The BE catalogue is the source for shared requirement identity.
 
-This FE matrix records FE implementation and test evidence only. The other repository maintains its own evidence in its own tm.md. Blank/TBD evidence fields mean assessment has not yet been performed; they do not claim that implementation or tests are absent.
+This matrix records FE implementation and test evidence. Blank or `TBD` fields indicate that assessment is pending.
 
 ## Status values
 
@@ -19,22 +19,22 @@ This FE matrix records FE implementation and test evidence only. The other repos
 
 | UC | Requirement | Feature | Requirement state | Implementation | Verification | FE test evidence | Gap / decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| UC-01 | View replenishment request list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-02 | View replenishment request details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-03 | Create Replenishment Draft | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductSearch.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx`, `useDoubleScroll.test.ts` | Redesigned creation UI: Split 2-column layout (white cards, top-aligned), product search with 300ms debounce, thumbnail and auto-add on hover/click, dedicated table with Double Scrollbar (top & bottom overflow-x), separate Lô/Quy cách column with default unassigned lot, and clean top alignment with sidebar request info. Source document selection modal with role-based single tab (warehouse -> Stocktakes, sales -> Sales Orders), instant 1-click select without modal footer, dashed/solid button state toggle displaying doc code, and 1-click red delete button to reset to manual need. |
-| UC-04 | Update Replenishment Draft or Returned Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Supported editing draft or returned request with Saigon timezone preservation, conflict evaluation (409 acknowledgment), uncertain outcome retry, lot selection, and source document switching or clearing. |
-| UC-05 | Submit Replenishment Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Direct submission and draft submission with validation, evaluation key attachment, source document mapping (sourceType, sourceDocId, sourceDocNo), and independent need reason handling. |
-| UC-06 | Approve or reject replenishment request | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-07 | View purchase order list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-08 | View purchase order details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-01 | View replenishment request list | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentsListPage.test.tsx` | ReplenishmentsListPage renders filter toolbar (search by documentNo, status tabs, date filters) and data table displaying populated warehouse name/code, requester, creation date, and requested product lines. Review drawer displays replenishment summary and lines. |
+| UC-02 | View replenishment request details | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDetailPage.test.tsx`, `nativeReplenishmentMapping.test.ts` | ReplenishmentDetailPage renders header details (documentNo, version, status, neededOn), populated warehouse name and code, creator full name, requested items with product SKU, thumbnail, name, converted base quantity, and real-time stock. ReplenishmentSourceModal renders product banner with thumbnail and SKU, source trigger type, linked source document code (documentNo), and 9 system evaluation metrics with base units and clean fallback for manual lines. |
+| UC-03 | Create Replenishment Draft | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductSearch.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx`, `useDoubleScroll.test.ts` | Redesigned creation UI: Split 2-column layout (white cards, top-aligned), product search with 300ms debounce, thumbnail and auto-add on hover/click, dedicated table with Double Scrollbar (top & bottom overflow-x), separate Lô/Quy cách column with default unassigned lot, and clean top alignment with sidebar request info. Source document selection modal with role-based single tab (warehouse -> Stocktakes, sales -> Sales Orders), instant 1-click select without modal footer, dashed/solid button state toggle displaying doc code, and 1-click red delete button to reset to manual need. Automated background source evaluation without manual check button; removed in-table warning sub-rows; unified warning confirmation modal for saving and submission when open requests or available stock exist. |
+| UC-04 | Update Replenishment Draft or Returned Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentProductTable.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Supported editing draft or returned request with Saigon timezone preservation, conflict evaluation (409 acknowledgment), uncertain outcome retry, lot selection, and source document switching or clearing. Automated background source evaluation and warning confirmation modal with in-modal independent need confirmation on save. |
+| UC-05 | Submit Replenishment Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Direct submission and draft submission with validation, evaluation key attachment, source document mapping (sourceType, sourceDocId, sourceDocNo), and independent need reason handling. Automated source evaluation and unified warning confirmation modal displaying open requests and available stock prior to submission. |
+| UC-06 | Approve or reject replenishment request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDetailPage.test.tsx`, `nativeReplenishmentMapping.test.ts` | ReplenishmentDetailPage renders owner review and approval modal with line quantity adjustments. `nativeReplenishmentMapping.ts` maps approval history records safely from backend `itemDecisions` (fields `itemId`, `approvedQtyBase`) and `lines`. Approval history tab renders exact line numbers (`#${lineNo}`) with zero-crash defensive fallbacks. |
+| UC-07 | View purchase order list | FE-01 | ACTIVE | Implemented | Passed | `PurchaseOrdersListPage.test.tsx` | PurchaseOrdersListPage renders filter toolbar (search by documentNo, status, supplier, date range), status tabs, and data table displaying populated warehouse name and code, line previews, and supplier information. |
+| UC-08 | View purchase order details | FE-01 | ACTIVE | Implemented | Passed | `PurchaseOrderDetailPage.test.tsx`, local browser | Three tabs show receiving progress, linked inspections/purchase receipts/custody receipts/put-away tasks, and receiving history. Start inspection requires `goods_receipt_inspection:create`. |
 | UC-09 | Create Purchase Order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-10 | Update Unreceived PO Remainder | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-11 | Record Supplier Order Confirmation | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-11 | Record Supplier Order Confirmation | FE-01 | ACTIVE | Retired | Passed | `PurchaseOrderDetailPage.test.tsx` | Backend retired supplier-confirmations and amendments routes returning 404 per 2026-11-11 decision. Frontend removed legacy supplier confirmation column and replaced multi-schedule confirmation with single expected date reschedule command on UC-08. |
 | UC-12 | Cancel Unreceived PO Remainder | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-13 | Close Purchase Order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-14 | View goods receipt list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-15 | View goods receipt details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-16 | Create goods receipt from purchase order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-14 | View goods receipt list | FE-01 | ACTIVE | Implemented | Passed | `ReceiptsListPage.test.tsx`, local browser | Reads `GET /goods-receipts`. Filters kind, status, warehouse, document number and month on the server. |
+| UC-15 | View goods receipt details | FE-01 | ACTIVE | Implemented | Passed | `ReceiptDetailPage.test.tsx`, local browser | Detects kind from native detail. Purchase can post or open the dedicated put-away page. Other supports edit, submit, approval, posting and cancellation. Posted source receipts link back to the original workflow. |
+| UC-16 | Create goods receipt from purchase order | FE-01 | ACTIVE | Implemented | Passed | `InspectionFormPage.test.tsx`, local browser | Inspection confirmation reads `resultRefs` and opens the generated purchase receipt. |
 | UC-17 | View product list | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-18 | View product details | FE-02 | ACTIVE | Implemented | Passed | `accountantAccess.test.tsx`, `salesAccess.test.tsx`, `warehouseAccess.test.tsx` | Redesigned with master-detail layout, 1:1 image gallery with lightbox zoom, 1-click SKU copy, ERP specs matrix, scaled-up typography, NSX highlight metric placement, and removed version badge |
 | UC-19 | Create Product | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -55,7 +55,7 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-34 | View Customer Details | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-35 | Create Customer Delivery Reference | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-36 | Update Customer Delivery Reference | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-37 | Inspect and Post Goods Receipt | FE-03 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-37 | Inspect and Post Goods Receipt | FE-03 | ACTIVE | Implemented | Passed | `InspectionFormPage.test.tsx`, `ReceiptDetailPage.test.tsx`, local browser | Pre-fills acceptable quantity in the entered unit. Draft saves real receiving locations. Confirmation uses saved line IDs. The custody page records placement into custody or quarantine. |
 | UC-38 | View warehouse and location list | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-39 | View storage location details | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-40 | Create Storage Location | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -63,8 +63,8 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-42 | Change Storage Location Status | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-43 | View stock by lot, location, and quality status | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-44 | View inventory balance details | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-45 | Create Put-away Task | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-46 | Confirm Put-away Task | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-45 | Create Put-away Task | FE-04 | ACTIVE | Implemented | Passed | [Receipt detail test](../src/features/receipts/detail/ReceiptDetailPage.test.tsx), local browser | The receipt detail links to the put-away planning page. The browser run created a task for the unplanned quantity at a storage position. The page opens the existing task when one is present. |
+| UC-46 | Confirm Put-away Task | FE-04 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | The browser run confirmed placement from the task detail and verified the stock movement. The page shows actual and remaining quantities and sends the task version when confirming placement or cancelling the remainder. |
 | UC-47 | View location movement list | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-48 | View location movement details | FE-04 | ACTIVE | Implemented | Partial | [sales UI](../src/features/sales-execution/pages.test.tsx); [route grants](../src/app/routeAccess.test.ts); build | HieuDT plan UC-35; current native contract. Local verification; browser E2E/live evidence not certified. |
 | UC-49 | Create location movement | FE-04 | ACTIVE | Implemented | Partial | [sales UI](../src/features/sales-execution/pages.test.tsx); [route grants](../src/app/routeAccess.test.ts); build | HieuDT plan UC-36; current native contract. Local verification; browser E2E/live evidence not certified. |
@@ -104,8 +104,8 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-83 | Review Eligible Customer Return Exception | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-84 | Inspect Customer Return | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-85 | Inspect Failed-Delivery Intake | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-87 | Post Failed-Delivery Receipt | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Accepted source, evidence and receiving location. The source action opens the central receipt form. |
+| UC-87 | Post Failed-Delivery Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Inspected source, opened-carton volume and evidence. The source action opens the central receipt form. |
 | UC-88 | View supplier return request list | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-89 | View supplier return request details | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-90 | Create Supplier Return Request | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -138,7 +138,7 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-117 | Compare Shortage Fulfilment Options | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-118 | Select Warehouse Supply Option | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-119 | Confirm Customer Fulfilment Choice | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-120 | Inspect and Post Transfer Receipt | FE-05 | ACTIVE | Implemented | Partial | [sales UI](../src/features/sales-execution/pages.test.tsx); [route grants](../src/app/routeAccess.test.ts); build | HieuDT plan UC-104; current native contract. Local verification; browser E2E/live evidence not certified. |
+| UC-120 | Inspect and Post Transfer Receipt | FE-05 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Posted dispatch, distinct receiver, damage reason and quarantine location. The source action opens the central receipt form. The transfer workspace also displays dispatch progress and discrepancy resolution. |
 | UC-121 | Export or Print Stocktake Count Sheet | FE-08 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-122 | Verify Historical Customer Delivery Source | FE-09 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-123 | Record External Document Reference | FE-09 | ACTIVE | TBD | TBD | TBD | TBD |

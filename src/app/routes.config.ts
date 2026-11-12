@@ -1,6 +1,7 @@
 import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
+import { receiptReadPermissions, receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
 
 export interface RouteSidebarMeta {
   label: string;
@@ -18,7 +19,13 @@ export interface RouteMeta {
   requiresAuth?: boolean;
   allowedRoles?: string[];
   requiredPermission?: string;
+  anyPermissions?: readonly string[];
   sidebar?: RouteSidebarMeta;
+}
+
+export function hasRoutePermissions(meta: RouteMeta | undefined, permissions: readonly string[]) {
+  return (!meta?.requiredPermission || permissions.includes(meta.requiredPermission))
+    && (!meta?.anyPermissions || meta.anyPermissions.some(permission => permissions.includes(permission)));
 }
 
 export interface AppRouteItem {
@@ -27,6 +34,20 @@ export interface AppRouteItem {
   redirect?: string;
   meta?: RouteMeta;
   children?: AppRouteItem[];
+}
+
+export function canAccessAppRoute(
+  path: string,
+  meta: RouteMeta | undefined,
+  role: string | undefined,
+  permissions: readonly string[],
+) {
+  if (meta?.requiredPermission || meta?.anyPermissions) {
+    return hasRoutePermissions(meta, permissions)
+      && (!meta.allowedRoles?.length || Boolean(role && meta.allowedRoles.includes(role)));
+  }
+
+  return canOpenRoute(path, meta?.allowedRoles, role, permissions);
 }
 
 export const roleLandingFirstOrder: Record<string, string> = {
@@ -52,20 +73,9 @@ export function getFirstSidebarRouteForRole(
 
   const primaryRole = userRoles[0] || normalizedRole || 'admin';
   const landingPath = roleLandingFirstOrder[primaryRole];
-  const hasRoutePermission = (route: AppRouteItem) => {
-    if (!route.meta?.requiredPermission) return true;
-    if (permissions) return permissions.includes(route.meta.requiredPermission);
-    return getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false;
-  };
-
-  const allowedSidebarRoutes = routesConfig.filter((route) => {
-    if (!route.meta?.sidebar) return false;
-    if (!hasRoutePermission(route)) return false;
-    if (canOpenRoute(route.path, route.meta?.allowedRoles, primaryRole)) return true;
-    return route.meta?.allowedRoles?.some((ar) =>
-      userRoles.includes(ar.toLowerCase().trim()),
-    );
-  });
+  const grants = permissions ?? getCurrentUser()?.permissions ?? [];
+  const canAccess = (route: AppRouteItem) => canAccessAppRoute(route.path, route.meta, primaryRole, grants);
+  const allowedSidebarRoutes = routesConfig.filter((route) => route.meta?.sidebar && canAccess(route));
 
   if (allowedSidebarRoutes.length === 0) {
     const anyAllowedRoute = routesConfig.find((route) => {
@@ -78,11 +88,7 @@ export function getFirstSidebarRouteForRole(
       ) {
         return false;
       }
-      if (!hasRoutePermission(route)) return false;
-      if (canOpenRoute(route.path, route.meta?.allowedRoles, primaryRole)) return true;
-      return route.meta?.allowedRoles?.some((ar) =>
-        userRoles.includes(ar.toLowerCase().trim()),
-      );
+      return canAccess(route);
     });
     return anyAllowedRoute?.path || '/forbidden';
   }
@@ -437,6 +443,53 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/inspections',
+    lazyComponent: lazy(() =>
+      import('@features/inspections/list/InspectionsListPage').then((m) => ({
+        default: m.InspectionsListPage,
+      })),
+    ),
+    meta: {
+      title: 'Tiếp Nhận & Kiểm Hàng',
+      requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      sidebar: {
+        label: 'Kiểm Hàng Đến',
+        key: '/inspections',
+        order: 15.5,
+      },
+    },
+  },
+  {
+    path: '/inspections/create',
+    lazyComponent: lazy(() =>
+      import('@features/inspections/detail/InspectionFormPage').then((m) => ({
+        default: m.InspectionFormPage,
+      })),
+    ),
+    meta: {
+      title: 'Tiếp Nhận & Kiểm Hàng Mới',
+      requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
+    path: '/inspections/:id',
+    lazyComponent: lazy(() =>
+      import('@features/inspections/detail/InspectionFormPage').then((m) => ({
+        default: m.InspectionFormPage,
+      })),
+    ),
+    meta: {
+      title: 'Chi Tiết Kiểm Hàng',
+      requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+    },
+  },
+  {
     path: '/receipts',
     lazyComponent: lazy(() =>
       import('@features/receipts/list/ReceiptsListPage').then((m) => ({ default: m.ReceiptsListPage })),
@@ -444,13 +497,25 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Phiếu Nhập Kho',
       requiresAuth: true,
-      requiredPermission: 'goods_receipt_inspection:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      anyPermissions: receiptReadPermissions,
       sidebar: {
         label: 'Phiếu Nhập',
         key: '/receipts',
         order: 16,
       },
+    },
+  },
+  {
+    path: '/receipts/create',
+    lazyComponent: lazy(() =>
+      import('@features/receipts/create/ReceiptCreatePage').then((m) => ({
+        default: m.ReceiptCreatePage,
+      })),
+    ),
+    meta: {
+      title: 'Tạo Phiếu Nhập Kho',
+      requiresAuth: true,
+      anyPermissions: Object.values(receiptCreatePermission),
     },
   },
   {
@@ -461,8 +526,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi Tiết Phiếu Nhập',
       requiresAuth: true,
-      requiredPermission: 'goods_receipt_inspection:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      anyPermissions: receiptReadPermissions,
     },
   },
   {
@@ -472,6 +536,82 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi Tiết Phiếu Nhập',
+      requiresAuth: true,
+      anyPermissions: receiptReadPermissions,
+    },
+  },
+  {
+    path: '/putaway-tasks',
+    lazyComponent: lazy(() =>
+      import('@features/putaway-tasks/list/PutawayTasksListPage').then((m) => ({
+        default: m.PutawayTasksListPage,
+      })),
+    ),
+    meta: {
+      title: 'Lệnh Cất Hàng',
+      requiresAuth: true,
+      requiredPermission: 'putaway_task:read',
+      sidebar: {
+        label: 'Lệnh Cất Hàng',
+        key: '/putaway-tasks',
+        order: 16.5,
+      },
+    },
+  },
+  {
+    path: '/putaway-tasks/create',
+    lazyComponent: lazy(() =>
+      import('@features/putaway-tasks/detail/PutawayTaskDetailPage').then((m) => ({
+        default: m.PutawayTaskDetailPage,
+      })),
+    ),
+    meta: {
+      title: 'Lập Lệnh Cất Hàng',
+      requiresAuth: true,
+      requiredPermission: 'putaway_task:create',
+    },
+  },
+  {
+    path: '/putaway-tasks/:id',
+    lazyComponent: lazy(() =>
+      import('@features/putaway-tasks/detail/PutawayTaskDetailPage').then((m) => ({
+        default: m.PutawayTaskDetailPage,
+      })),
+    ),
+    meta: {
+      title: 'Chi Tiết Lệnh Cất Hàng',
+      requiresAuth: true,
+      requiredPermission: 'putaway_task:read',
+    },
+  },
+  {
+    path: '/custody-receipts',
+    lazyComponent: lazy(() =>
+      import('@features/custody/list/CustodyListPage').then((m) => ({
+        default: m.CustodyListPage,
+      })),
+    ),
+    meta: {
+      title: 'Hàng Tạm Giữ',
+      requiresAuth: true,
+      requiredPermission: 'goods_receipt_inspection:read',
+      allowedRoles: ['owner', 'warehouse', 'accountant'],
+      sidebar: {
+        label: 'Hàng Tạm Giữ',
+        key: '/custody-receipts',
+        order: 16.8,
+      },
+    },
+  },
+  {
+    path: '/custody-receipts/:id',
+    lazyComponent: lazy(() =>
+      import('@features/custody/detail/CustodyDetailPage').then((m) => ({
+        default: m.CustodyDetailPage,
+      })),
+    ),
+    meta: {
+      title: 'Chi Tiết Hàng Tạm Giữ',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
@@ -992,17 +1132,17 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/failed-deliveries',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesListPage }))),
-    meta: { title: 'Giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:read', sidebar: { label: 'Giao Thất Bại', key: '/failed-deliveries', order: 23 } },
+    meta: { title: 'Giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:read', sidebar: { label: 'Giao Thất Bại', key: '/failed-deliveries', order: 23 } },
   },
   {
     path: '/failed-deliveries/create',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesCreatePage }))),
-    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:inspect' },
+    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:inspect' },
   },
   {
     path: '/failed-deliveries/:id',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesDetailPage }))),
-    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, requiredPermission: 'customer_return:read' },
+    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:read' },
   },
   {
     path: '/external-references',

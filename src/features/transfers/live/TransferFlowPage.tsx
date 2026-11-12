@@ -8,7 +8,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks';
 import { type TransferOptions, useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery,
   useCancelDraftDispatchMutation, useReviewTransferMutation, useCreateDispatchMutation, useCreateRequirementMutation,
-  useConfirmTransferTaskMutation, useReceiveTransferMutation, useCloseTransferMutation } from './api';
+  useConfirmTransferTaskMutation, useCloseTransferMutation } from './api';
 
 const field = 'block w-full rounded border border-slate-300 px-3 py-2';
 const button = 'rounded border border-slate-300 px-3 py-2 disabled:opacity-50';
@@ -20,7 +20,6 @@ const errorText = (error: unknown) => {
   return 'Không thực hiện được thao tác. Hãy tải lại dữ liệu và thử lại.';
 };
 type LineInputs = Record<string, { sourceBalanceId?: string; stagingLocationId?: string; qtyBase?: string }>;
-type ReceiptInputs = Record<string, { locationId?: string; qtyBase?: string; qualityCode?: 'GOOD' | 'DAMAGED'; damageReason?: string }>;
 
 function locationForBalance(options: TransferOptions | undefined, balanceId: string) {
   const balance = options?.balances.find((row) => row.id === balanceId);
@@ -39,6 +38,7 @@ function sourceBalances(options: TransferOptions | undefined, productId: string)
 
 export function TransferFlowPage() {
   const { id } = useParams();
+  const currentUser = getCurrentUser();
   const canCreate = useHasPermission('stock_transfer:create');
   const canApprove = useHasPermission('stock_transfer:approve');
   const dispatchPermission = useHasPermission('stock_transfer:dispatch');
@@ -61,7 +61,6 @@ export function TransferFlowPage() {
   const [dispatch] = useCreateDispatchMutation();
   const [requirement] = useCreateRequirementMutation();
   const [confirm] = useConfirmTransferTaskMutation();
-  const [receive] = useReceiveTransferMutation();
   const [close] = useCloseTransferMutation();const [cancelDispatch]=useCancelDraftDispatchMutation();const [cancelReasons,setCancelReasons]=useState<Record<string,string>>({});
   const pendingCommand=useRef<{operation:string;execute:()=>Promise<{id:string}>}|null>(null);
   const busyRef=useRef(false);const [commandBusy,setCommandBusy]=useState(false);const [uncertain,setUncertain]=useState(false);
@@ -69,7 +68,6 @@ export function TransferFlowPage() {
   const [reviewReason, setReviewReason] = useState('');
   const [dispatchLines, setDispatchLines] = useState<LineInputs>({});
   const [recipientNames, setRecipientNames] = useState<Record<string, string>>({});
-  const [receiptLines, setReceiptLines] = useState<ReceiptInputs>({});
   const [putawayLocations, setPutawayLocations] = useState<Record<string, string>>({});
 
   const run = async <T extends { id: string }>(operation: string, action: (idempotencyKey: string) => Promise<T>) => {
@@ -96,11 +94,9 @@ export function TransferFlowPage() {
   const destination = destinationOptions.data;
   const hasRequirement = (documentId: string) => transfer.internalRequirements.some((row) => row.sourceDocumentId === documentId);
   const storageLocations = (destination?.locations ?? []).filter((row) => row.locationType === 'STORAGE');
-  const receivingLocations = (destination?.locations ?? []).filter((row) => row.locationType === 'RECEIVING');
-  const quarantineLocations = (destination?.locations ?? []).filter((row) => row.locationType === 'QUARANTINE');
 
   return <main className="operations-page movement-detail space-y-5">
-    <MovementDocumentHeader kind="transfer" title={transfer.documentNo} subtitle="Chi tiết đơn chuyển kho · Theo dõi và cập nhật các bước thực hiện." backTo="/transfers" backLabel="Danh sách đơn" status={transfer.status} actions={<>{['PENDING_APPROVAL','REVISION_REQUIRED'].includes(transfer.status)&&transfer.createdBy===getCurrentUser()?.id&&<Link className="movement-create-link" to={'/transfers/'+id+'/edit'}>Cập nhật yêu cầu</Link>}<button onClick={() => void detail.refetch()}>Làm mới</button></>} />
+    <MovementDocumentHeader kind="transfer" title={transfer.documentNo} subtitle="Chi tiết đơn chuyển kho · Theo dõi và cập nhật các bước thực hiện." backTo="/transfers" backLabel="Danh sách đơn" status={transfer.status} actions={<>{['PENDING_APPROVAL','REVISION_REQUIRED'].includes(transfer.status)&&transfer.createdBy===currentUser?.id&&<Link className="movement-create-link" to={'/transfers/'+id+'/edit'}>Cập nhật yêu cầu</Link>}<button onClick={() => void detail.refetch()}>Làm mới</button></>} />
     <MovementFacts items={[{ label: 'Kho nguồn', value: transfer.sourceWarehouseName }, { label: 'Kho đích', value: transfer.destinationWarehouseName }, { label: 'Ngày tạo', value: transfer.createdAt ? new Date(transfer.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—' }, { label: 'Phiên bản', value: transfer.version }, { label: 'Số dòng hàng', value: transfer.lines.length }, { label: 'Lý do chuyển', value: transfer.reason }]} />
     <section className="space-y-3"><h2>Hàng hóa yêu cầu điều chuyển</h2><div className="overflow-x-auto"><table className="transfer-progress-table w-full text-left"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Số lượng yêu cầu (gốc)</th><th>Số lượng đã duyệt (gốc)</th><th>Đã xuất</th><th>Nhận tốt</th><th>Nhận hỏng</th><th>Đang chuyển</th><th>Chênh lệch mở</th></tr></thead><tbody>{transfer.lines.map((line, index) => <tr key={line.id}><td>{index + 1}</td><td>{line.productName}</td><td>{line.qtyBase}</td><td>{line.approvedQtyBase ?? '—'}</td>{(['dispatchedQtyBase','receivedGoodQtyBase','receivedDamagedQtyBase','transitQtyBase','unresolvedQtyBase'] as const).map(key=><td key={key}>{transfer.lineProgress?.find(p=>p.lineId===line.id)?.[key]??'—'}</td>)}</tr>)}</tbody></table></div></section>
     {message && <p role="status">{message}</p>}{uncertain&&<button disabled={commandBusy} onClick={()=>{const saved=pendingCommand.current;if(saved)void run(saved.operation,()=>saved.execute());}}>Kiểm tra / thử lại thao tác trước</button>}
@@ -115,9 +111,17 @@ export function TransferFlowPage() {
         <input className={field} inputMode="decimal" placeholder="Lượng đơn vị gốc" value={input.qtyBase ?? ''} onChange={(event) => setDispatchLines({ ...dispatchLines, [line.id]: { ...input, qtyBase: event.target.value } })} /></div>; })}
       <button className={button} onClick={() => { const lines = transfer.lines.filter(line=>dispatchLines[line.id]?.qtyBase?.trim()).map((line) => ({ requestLineId: line.id, ...dispatchLines[line.id] })); if (!lines.length || lines.some((line) => !line.sourceBalanceId || !line.stagingLocationId || !line.qtyBase)) { setMessage('Điền tồn nguồn, khu tập kết và số lượng cho mọi dòng xuất.'); return; } void run('dispatch', (idempotencyKey) => dispatch({ id: transfer.id, body: { idempotencyKey, expectedVersion: transfer.version, lines: lines as { requestLineId: string; sourceBalanceId: string; stagingLocationId: string; qtyBase: string }[] } }).unwrap()); }}>Tạo phiếu xuất</button></section>}
     {transfer.status === 'APPROVED' && canDispatch && transfer.dispatches.filter((row) => row.status === 'DRAFT' && !hasRequirement(row.id)).map((row) => <section className="rounded border bg-white p-4" key={row.id}><b>{row.documentNo}</b> · chờ lấy hàng <button className={`ml-2 ${button}`} onClick={() => void run(`pick-requirement-${row.id}`, (idempotencyKey) => requirement({ id: row.id, body: { idempotencyKey, expectedVersion: row.version } }).unwrap())}>Tạo nhiệm vụ lấy hàng</button></section>)}
-    {transfer.status === 'APPROVED' && canReceive && transfer.dispatches.filter(d=>d.status==='POSTED'&&transfer.progress?.find(p=>p.dispatchId===d.id)?.lines.some(l=>l.remainingQtyBase!=='0')).map(document=><section className="space-y-4" key={document.id}><h2>Kiểm nhận {document.documentNo}</h2><p>Nhập lượng thực nhận của lần này; bỏ trống dòng chưa nhận. Có thể ghi đồng thời hàng tốt và hàng hỏng.</p>
-      {document.lines.map(line=><div className="space-y-3 rounded border p-3" key={line.id}><h3>{line.productName} · đang chuyển {transfer.progress?.find(p=>p.dispatchId===document.id)?.lines.find(l=>l.lineId===line.id)?.remainingQtyBase??'—'}</h3>{(['GOOD','DAMAGED'] as const).map(quality=>{const key=line.id+'_'+quality,input=receiptLines[key]??{};return <div className="grid gap-3 md:grid-cols-3" key={quality}><label>{quality==='GOOD'?'Lượng hàng tốt':'Lượng hàng hỏng'}<input inputMode="decimal" value={input.qtyBase??''} onChange={e=>setReceiptLines({...receiptLines,[key]:{...input,qtyBase:e.target.value,qualityCode:quality}})}/></label><label>Vị trí nhận<select value={input.locationId??''} onChange={e=>setReceiptLines({...receiptLines,[key]:{...input,locationId:e.target.value,qualityCode:quality}})}><option value="">Chọn vị trí</option>{(quality==='GOOD'?receivingLocations:quarantineLocations).map(l=><option key={l.id} value={l.id}>{l.code}</option>)}</select></label>{quality==='DAMAGED'&&<label>Lý do hỏng<input value={input.damageReason??''} onChange={e=>setReceiptLines({...receiptLines,[key]:{...input,damageReason:e.target.value,qualityCode:quality}})}/></label>}</div>;})}</div>)}
-      <button disabled={commandBusy} onClick={()=>{const lines=document.lines.flatMap(line=>(['GOOD','DAMAGED'] as const).flatMap(quality=>{const input=receiptLines[line.id+'_'+quality];return input?.qtyBase?.trim()?[{dispatchLineId:line.id,qtyBase:input.qtyBase,locationId:input.locationId??'',qualityCode:quality,...(quality==='DAMAGED'&&{damageReason:input.damageReason})}]:[];}));if(!lines.length||lines.some(l=>!l.locationId||(l.qualityCode==='DAMAGED'&&!l.damageReason?.trim()))){setMessage('Nhập lượng thực nhận, vị trí và lý do hàng hỏng nếu có.');return;}void run('receive-'+document.id,key=>receive({id:document.id,body:{idempotencyKey:key,expectedVersion:document.version,lines}}).unwrap());}}>Ghi nhận nhận hàng</button></section>)}
+    {transfer.status === 'APPROVED' && canReceive && currentUser && transfer.dispatches
+      .filter((document) => document.status === 'POSTED' && document.dispatchedBy !== currentUser.id
+        && transfer.progress?.find((entry) => entry.dispatchId === document.id)?.lines.some((line) => Number(line.remainingQtyBase) > 0))
+      .map((document) => (
+        <section className="space-y-2 rounded border bg-white p-4" key={document.id}>
+          <h2 className="font-semibold">Kiểm nhận {document.documentNo}</h2>
+          <Link className={button} to={`/receipts/create?kind=TRANSFER&sourceId=${encodeURIComponent(document.id)}`}>
+            Lập phiếu nhập
+          </Link>
+        </section>
+      ))}
     {transfer.status === 'APPROVED' && canReceive && transfer.receipts.filter((row) => row.status === 'POSTED' && row.lines.some(l=>l.qualityCode!=='DAMAGED') && !hasRequirement(row.id)).map((document) => { const goodLines = document.lines.filter((line) => line.qualityCode !== 'DAMAGED'); return <section className="space-y-3 rounded border bg-white p-4" key={document.id}><h2 className="font-semibold">Cất hàng {document.documentNo}</h2>
       {goodLines.map((line) => <label className="block" key={line.id}>{line.productName}<select className={field} value={putawayLocations[line.id] ?? ''} onChange={(event) => setPutawayLocations({ ...putawayLocations, [line.id]: event.target.value })}><option value="">Chọn vị trí lưu trữ</option>{storageLocations.map((location) => <option value={location.id} key={location.id}>{location.code}</option>)}</select></label>)}
       <button className={button} onClick={() => { const destinations = goodLines.map((line) => ({ receiptLineId: line.id, locationId: putawayLocations[line.id] })); if (destinations.some((row) => !row.locationId)) { setMessage('Chọn vị trí lưu trữ cho mọi dòng hàng tốt.'); return; } void run(`putaway-requirement-${document.id}`, (idempotencyKey) => requirement({ id: document.id, body: { idempotencyKey, expectedVersion: document.version, destinations } }).unwrap()); }}>{goodLines.length ? 'Tạo nhiệm vụ xếp hàng' : 'Hoàn tất TO hàng hỏng'}</button></section>; })}

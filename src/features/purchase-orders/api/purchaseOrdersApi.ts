@@ -92,7 +92,6 @@ export interface CreatePurchaseOrderLineInput {
 }
 
 export interface CreatePurchaseOrderInput {
-  evaluations?: Array<{lineId:string;evaluationKey:string}>;
   warehouseId: string;
   supplierId: string;
   currency?: string;
@@ -110,10 +109,72 @@ export interface CreatePurchaseOrderResult {
 }
 
 export interface PurchaseOrderCommandInput {
-  evaluations?: Array<{lineId:string;evaluationKey:string}>;
   id: string;
   expectedVersion: number;
   operationKey: string;
+}
+
+export interface ReschedulePurchaseOrderInput {
+  id: string;
+  expectedVersion: number;
+  operationKey?: string;
+  expectedOn: string;
+  reason: string;
+}
+
+export interface ReceivingSummaryQuantity {
+  lineId: string;
+  orderedQtyBase: string;
+  receivedQtyBase: string;
+  cancelledQtyBase: string;
+  outstandingQtyBase: string;
+  openDraftCommitmentQtyBase: string;
+  acceptanceHeadroomQtyBase: string;
+  snapshot?: {
+    _id: string;
+    lineNo: number;
+    productId: string;
+    productNameSnapshot?: string;
+    baseUnitSnapshot?: string;
+    qtyBase: string;
+    unitPurchasePrice?: string;
+    [key: string]: unknown;
+  };
+}
+
+export interface ReceivingSummaryDocumentLine {
+  poLineId: string | null;
+  qtyBase: string;
+}
+
+export interface ReceivingSummaryDocument {
+  kind: 'INSPECTION' | 'GR_PURCHASE' | 'CUSTODY_RECEIPT' | 'PUTAWAY';
+  id: string;
+  documentNo: string;
+  workflowStatus: string;
+  occurredAt?: string | null;
+  createdAt: string;
+  lines: ReceivingSummaryDocumentLine[];
+}
+
+export interface ReceivingSummaryData {
+  purchaseOrder: {
+    id: string;
+    documentNo: string;
+    workflowStatus: string;
+    version: number;
+  };
+  poVersion: number;
+  computedAt: string;
+  quantities: ReceivingSummaryQuantity[];
+  documents: ReceivingSummaryDocument[];
+  tripCount: number;
+  openWork: {
+    draftInspections: number;
+    draftReceipts: number;
+    unplacedReceiptLines: number;
+    unplacedQtyBase: string;
+  };
 }
 
 export interface UpdatePurchaseOrderInput extends PurchaseOrderCommandInput {
@@ -128,11 +189,20 @@ type NativeOrderFields = {
   header?: {
     supplierId?: string;
     supplierSnapshot?: { code: string; name: string };
+    warehouseId?: string;
     expectedOn?: string;
   };
+  warehouse?: {
+    id: string;
+    code: string;
+    name: string;
+  } | null;
+  draftEdit?: {
+    lines: PurchaseOrderDraftLine[];
+  } | null;
   items?: Array<{
     _id: string; lineNo: number; productId: string; productNameSnapshot?: string;
-    baseUnitSnapshot?: string; qtyBase: string;
+    baseUnitSnapshot?: string; qtyBase: string; requestItemId?: string; enteredQty?: string; enteredUnit?: string;
   }>;
   quantities?: Array<{
     lineId: string; receivedQtyBase: string; outstandingQtyBase: string;
@@ -155,11 +225,12 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
   });
 }
 
-function nativeOrderHeader(order: NativeOrderFields & Pick<PurchaseOrderListItem, 'supplier' | 'expectedOn'>) {
-  const { supplierId, supplierSnapshot, expectedOn } = order.header ?? {};
+function nativeOrderHeader(order: NativeOrderFields & Pick<PurchaseOrderListItem, 'supplier' | 'expectedOn' | 'warehouse'>) {
+  const { supplierId, supplierSnapshot, expectedOn, warehouseId } = order.header ?? {};
   return {
     supplier: order.supplier ?? (supplierId && supplierSnapshot ? { id: supplierId, ...supplierSnapshot } : null),
     expectedOn: order.expectedOn ?? expectedOn ?? null,
+    warehouse: order.warehouse ?? (warehouseId ? { id: warehouseId, code: '', name: '' } : null),
   };
 }
 
@@ -186,6 +257,37 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/confirm`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
     }),
+    reschedulePurchaseOrderExpectedOn: builder.mutation<
+      ApiResponse<CreatePurchaseOrderResult>,
+      ReschedulePurchaseOrderInput
+    >({
+      query: ({ id, expectedVersion, operationKey, expectedOn, reason }) => ({
+        url: `/purchase-orders/${encodeURIComponent(id)}/expected-on`,
+        method: 'POST',
+        body: {
+          expectedVersion,
+          operationKey: operationKey || crypto.randomUUID(),
+          expectedOn,
+          reason,
+        },
+      }),
+      invalidatesTags: (_result, error, { id }) =>
+        error
+          ? []
+          : [
+              { type: 'PurchaseOrders' as const, id },
+              { type: 'PurchaseOrders' as const, id: 'LIST' },
+              { type: 'PurchaseOrders' as const, id: `${id}-SUMMARY` },
+              'PurchaseOrders' as const,
+            ],
+    }),
+    getPurchaseOrderReceivingSummary: builder.query<ApiResponse<ReceivingSummaryData>, string>({
+      query: (id) => `/purchase-orders/${encodeURIComponent(id)}/receiving-summary`,
+      providesTags: (_result, _error, id) => [
+        { type: 'PurchaseOrders', id: `${id}-SUMMARY` },
+        { type: 'PurchaseOrders', id },
+      ],
+    }),
     getPurchaseOrder: builder.query<ApiResponse<PurchaseOrderDetail>, string>({
       query: (id) => `/purchase-orders/${encodeURIComponent(id)}`,
       transformResponse: (response: ApiResponse<PurchaseOrderDetail & NativeOrderFields>) => ({
@@ -193,6 +295,7 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
         data: {
           ...response.data,
           ...nativeOrderHeader(response.data),
+          draftEdit: response.data.draftEdit ?? null,
           lines: response.data.lines ?? nativeOrderLines(response.data),
         },
       }),
@@ -281,7 +384,9 @@ export const {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
+  useGetPurchaseOrderReceivingSummaryQuery,
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,
   useConfirmPurchaseOrderMutation,
+  useReschedulePurchaseOrderExpectedOnMutation,
 } = purchaseOrdersApi;
