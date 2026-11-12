@@ -1,8 +1,30 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert,Button,Form,Input,Select } from '@shared/ui';
+import { Alert, Button, Form } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { useCreateUserMutation,useUserOptionsQuery,type CreateUserPayload } from '../api/accountsApi';
-export function AccountFields({editing=false}:{editing?:boolean}){const {data,error}=useUserOptionsQuery();return <>{error&&<Alert type="error" message="Không tải được vai trò và kho"/>}{!editing&&<Form.Item name="username" label="Tên đăng nhập" rules={[{required:true,min:3}]}><Input autoComplete="off"/></Form.Item>}<Form.Item name="fullName" label="Họ tên" rules={[{required:true,min:2}]}><Input/></Form.Item><Form.Item name="email" label="Email" rules={[{type:'email'}]}><Input/></Form.Item><Form.Item name="phone" label="Điện thoại"><Input/></Form.Item><Form.Item name="roleCode" label="Vai trò" rules={[{required:true}]}><Select options={data?.data.roles.map(r=>({value:r.code,label:r.name||r.code}))}/></Form.Item><Form.Item name="warehouseIds" label="Các kho được phân công"><Select mode="multiple" options={data?.data.warehouses.map(w=>({value:w.id,label:w.code+' · '+w.name}))}/></Form.Item><Form.Item name="password" label={editing?'Mật khẩu mới (để trống nếu giữ nguyên)':'Mật khẩu'} rules={[{required:!editing,min:8}]}><Input.Password autoComplete="new-password"/></Form.Item></>;}
-export function CreateAccountPage(){const navigate=useNavigate(),allowed=useHasPermission('user:create');const [create,{isLoading}]=useCreateUserMutation(),[error,setError]=useState('');const save=async(values:CreateUserPayload)=>{try{const result=await create({...values,email:values.email||undefined,isActive:true}).unwrap();navigate('/accounts/'+result.data.id);}catch(e){setError((e as {data?:{message?:string}}).data?.message||'Không lưu được tài khoản');}};return <div className="p-6 space-y-4"><Button to="/accounts">Quay lại</Button><h1>Tạo tài khoản</h1>{error&&<Alert type="error" message={error}/ >}{allowed?<Form layout="vertical" initialValues={{warehouseIds:[]}} onFinish={save}><AccountFields/><Button htmlType="submit" loading={isLoading}>Tạo tài khoản</Button></Form>:<Alert type="error" message="Bạn chưa có quyền tạo tài khoản"/>}</div>;}
+import { useCreateUserMutation, useUserOptionsQuery, type CreateUserPayload } from '../api/accountsApi';
+import { AccountFields } from '../components/AccountFields';
+import '../accounts.css';
+
+export function CreateAccountPage() {
+  const navigate = useNavigate();
+  const allowed = useHasPermission('user:create');
+  const options = useUserOptionsQuery();
+  const [create, { isLoading }] = useCreateUserMutation();
+  const [error, setError] = useState('');
+  const save = async (values: CreateUserPayload & { confirmPassword?: string }) => {
+    if (!allowed || !options.data || options.error) return;
+    try {
+      const result = await create({ username: values.username.trim(), fullName: values.fullName.trim(), roleCode: values.roleCode,
+        password: values.password, email: values.email?.trim() || undefined, phone: values.phone?.trim(), warehouseIds: values.warehouseIds ?? [], isActive: true }).unwrap();
+      navigate('/accounts/' + result.data.id);
+    } catch (e) { setError((e as { data?: { message?: string } })?.data?.message || 'Không tạo được tài khoản. Dữ liệu bạn nhập vẫn được giữ lại.'); }
+  };
+  return <div className="admin-page"><header className="admin-heading"><div><h1>Tạo tài khoản nhân viên</h1><p>Thiết lập thông tin đăng nhập, vai trò và phạm vi kho.</p></div><Button variant="outline" to="/accounts">Về danh sách</Button></header>
+    {error && <Alert type="error" message={error} />}
+    {allowed ? <section className="admin-panel"><Form layout="vertical" initialValues={{ warehouseIds: [] }} disabled={isLoading} onFinish={save}>
+      <AccountFields /><div className="admin-save-bar"><Button htmlType="submit" loading={isLoading} disabled={!options.data || !!options.error}>Tạo tài khoản</Button><Button variant="outline" to="/accounts">Hủy</Button></div>
+    </Form></section> : <Alert type="error" message="Bạn chưa có quyền tạo tài khoản." />}
+  </div>;
+}
 export default CreateAccountPage;
