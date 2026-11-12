@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectionContextDto, putawayContextDto, putawayTaskDto, receivingDocumentDto } from './receivingMappers';
+import { inspectionContextDto, putawayContextDto, putawayTaskDto, receivingDocumentDto, receivingDocumentListDto } from './receivingMappers';
 
 describe('receiving mappers', () => {
   it('joins inspection lines to the arrival and reads command products from related documents', () => {
@@ -48,5 +48,36 @@ describe('receiving mappers', () => {
       .toEqual([line]);
     const task = putawayTaskDto({ _id: 'task', items: [{ _id: 'task-line', remainingQtyBase: '3', actualQtyBase: '1' }] } as never);
     expect(task.lines).toEqual([{ _id: 'task-line', remainingQtyBase: '3', actualQtyBase: '1' }]);
+  });
+
+  it('handles documents without arrival, or with null entries safely', () => {
+    const result = receivingDocumentDto({
+      _id: 'inspection-no-arrival',
+      documentNo: 'INS-2',
+      workflowStatus: 'COMPLETED',
+      version: 1,
+      header: {},
+    });
+    expect(result._id).toBe('inspection-no-arrival');
+    expect(result.header.purchaseOrderId).toBe('');
+    expect(result.goodsReceiptId).toBeUndefined();
+    expect(result.custodyReceiptIds).toBeUndefined();
+
+    const listResult = receivingDocumentListDto({
+      data: {
+        items: [
+          {
+            _id: 'ins-1',
+            documentNo: 'INS-1',
+            workflowStatus: 'COMPLETED',
+            version: 1,
+            header: {},
+          },
+          null as never,
+        ],
+      },
+    } as never);
+    expect(listResult.data?.items).toHaveLength(1);
+    expect(listResult.data?.items[0]._id).toBe('ins-1');
   });
 });

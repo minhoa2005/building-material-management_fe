@@ -41,7 +41,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   onChange,
   errors = {},
 }) => {
-  const receivingLocations = (context?.locations ?? []).filter(location => location.kind === 'RECEIVING')
+  const receivingLocations = (context?.locations ?? [])
+    .filter((location): location is NonNullable<typeof location> => Boolean(location && location.kind === 'RECEIVING'))
     .map(location => ({ value: location._id, label: location.name ? `${location.name} · ${location.code}` : location.code }));
   const defaultReceivingLocationId = receivingLocations[0]?.value || '';
 
@@ -162,10 +163,10 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {lines.map((line, idx) => {
-              const poLine = context?.lines.find((l) => l._id === line.poLineId);
-              const qtyInfo = context?.quantities.find((q) => q.lineId === line.poLineId);
+              const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+              const qtyInfo = context?.quantities?.find((q) => Boolean(q && q.lineId === line.poLineId));
               const productBatches =
-                context?.batches?.filter((b) => b.productId === poLine?.productId) || [];
+                context?.batches?.filter((b) => Boolean(b && b.productId === poLine?.productId)) || [];
 
               const lineErr = errors[idx];
 
@@ -193,9 +194,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                         value={line.poLineId}
                         onChange={(e) => {
                           const newPoLineId = e.target.value;
-                          const newPoLine = context?.lines.find((l) => l._id === newPoLineId);
+                          const newPoLine = context?.lines?.find((l) => Boolean(l && l._id === newPoLineId));
                           const batches =
-                            context?.batches?.filter((b) => b.productId === newPoLine?.productId) || [];
+                            context?.batches?.filter((b) => Boolean(b && b.productId === newPoLine?.productId)) || [];
                           handleUpdateLine(idx, {
                             poLineId: newPoLineId,
                             lotId: batches[0]?.id || '',
@@ -203,7 +204,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                         }}
                         className="w-full text-xs rounded border border-slate-300 py-1 px-2 font-medium text-slate-800 focus:border-brand focus:outline-hidden"
                       >
-                        {context?.lines.map((p) => (
+                        {context?.lines?.filter(Boolean).map((p) => (
                           <option key={p._id} value={p._id}>
                             {p.productNameSnapshot || p.productSkuSnapshot || p._id}
                           </option>
@@ -379,7 +380,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                     {isAccept ? (
                       readOnly ? (
                         <span className="text-slate-800 font-medium">
-                          {context?.locations.find((l) => l._id === line.destinationLocationId)?.code ||
+                          {context?.locations?.find((l) => Boolean(l && l._id === line.destinationLocationId))?.code ||
                             line.destinationLocationId ||
                             '—'}
                         </span>

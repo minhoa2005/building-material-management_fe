@@ -17,8 +17,9 @@ export type NativeReceivingDocument = ReceivingDocument & {
 };
 
 export function receivingDocumentDto(document: NativeReceivingDocument): ReceivingDocument {
+  if (!document) return document;
   const arrival = document.arrival?.header;
-  const arrivalLines = new Map(document.arrival?.items?.map(item => [item._id, item.purchaseOrderItemId]));
+  const arrivalLines = new Map((document.arrival?.items ?? []).filter(Boolean).map(item => [item._id, item.purchaseOrderItemId]));
   // Older drafts stored the contact in deliveredBy as "name - phone".
   const deliveredBy = arrival?.deliveredBy?.trim();
   const contactMatch = deliveredBy?.match(/^(?:(.+?) - )?(\+?[\d(). -]+)$/);
@@ -27,16 +28,16 @@ export function receivingDocumentDto(document: NativeReceivingDocument): Receivi
   return {
     ...document,
     header: {
-      ...document.header,
-      purchaseOrderId: document.header.purchaseOrderId ?? arrival?.purchaseOrderId ?? '',
-      arrivedAt: document.header.arrivedAt ?? arrival?.arrivedAt,
-      delivererName: document.header.delivererName ?? (delivererContact ? contactMatch?.[1] : deliveredBy),
-      delivererContact: document.header.delivererContact ?? delivererContact,
-      deliveryReference: document.header.deliveryReference ?? arrival?.deliveryReference,
+      ...(document.header ?? {}),
+      purchaseOrderId: document.header?.purchaseOrderId ?? arrival?.purchaseOrderId ?? '',
+      arrivedAt: document.header?.arrivedAt ?? arrival?.arrivedAt,
+      delivererName: document.header?.delivererName ?? (delivererContact ? contactMatch?.[1] : deliveredBy),
+      delivererContact: document.header?.delivererContact ?? delivererContact,
+      deliveryReference: document.header?.deliveryReference ?? arrival?.deliveryReference,
     },
-    goodsReceiptId: document.goodsReceiptId ?? document.receipts?.[0]?._id,
-    custodyReceiptIds: document.custodyReceiptIds ?? document.custodyReceipts?.map(receipt => receipt._id),
-    lines: document.lines ?? document.items?.map(item => ({
+    goodsReceiptId: document.goodsReceiptId ?? document.receipts?.filter(Boolean)[0]?._id,
+    custodyReceiptIds: document.custodyReceiptIds ?? document.custodyReceipts?.filter(Boolean).map(receipt => receipt._id),
+    lines: document.lines ?? document.items?.filter(Boolean).map(item => ({
       ...item,
       enteredUomCodeSnapshot: item.enteredUomCodeSnapshot ?? item.enteredUnit,
       details: {
@@ -95,6 +96,9 @@ export function putawayTaskDto(task: Omit<PutawayTaskDetail, 'lines'> & { lines?
   return { ...task, lines: task.lines ?? task.items ?? [] };
 }
 
-export const receivingDocumentListDto = <T extends { items: NativeReceivingDocument[] }>(response: ApiResponse<T>) => ({
-  ...response, data: { ...response.data, items: response.data.items.map(receivingDocumentDto) },
+export const receivingDocumentListDto = <T extends { items?: NativeReceivingDocument[] }>(response: ApiResponse<T>) => ({
+  ...response,
+  data: response?.data
+    ? { ...response.data, items: (response.data.items ?? []).filter(Boolean).map(receivingDocumentDto) }
+    : response?.data,
 });

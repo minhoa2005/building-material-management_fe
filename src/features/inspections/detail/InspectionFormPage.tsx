@@ -44,13 +44,13 @@ function enteredHeadroom(base: string, factor: string) {
 
 function defaultLines(context?: InspectionContextResponse): InspectionLineItem[] {
   if (!context) return [];
-  const locationId = context.locations.find(row => row.kind === 'RECEIVING')?._id;
-  return context.lines.flatMap(line => {
-    const headroom = context.quantities.find(row => row.lineId === line._id)?.acceptanceHeadroomQtyBase;
+  const locationId = context.locations?.find(row => row?.kind === 'RECEIVING')?._id;
+  return (context.lines ?? []).filter(Boolean).flatMap(line => {
+    const headroom = context.quantities?.find(row => row && row.lineId === line._id)?.acceptanceHeadroomQtyBase;
     if (!headroom || Number(headroom) <= 0) return [];
     return [{
       poLineId: line._id,
-      lotId: context.batches?.find(row => row.productId === line.productId)?.id ?? '',
+      lotId: context.batches?.find(row => row && row.productId === line.productId)?.id ?? '',
       enteredQty: enteredHeadroom(headroom, line.conversionSnapshot),
       qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', destinationLocationId: locationId,
     }];
@@ -104,17 +104,17 @@ export const InspectionFormPage: React.FC = () => {
   const [retry, setRetry] = useState(false);
   const pending = useRef<PendingInspection | undefined>(undefined);
   const formKey = isCreate ? targetPoId : id;
-  const firstLocation = context?.locations.find(row => row.kind === 'RECEIVING')?._id;
+  const firstLocation = context?.locations?.find(row => row?.kind === 'RECEIVING')?._id;
   const initial: Draft = {
     deliveryReference: inspectionDoc?.header.deliveryReference ?? '',
     deliveredBy: [inspectionDoc?.header.delivererName, inspectionDoc?.header.delivererContact].filter(Boolean).join(' - '),
     arrivedAt: inspectionDoc?.header.arrivedAt ? toLocalInputValue(new Date(inspectionDoc.header.arrivedAt)) : initialDate,
-    lines: isCreate ? defaultLines(context) : (inspectionDoc?.lines ?? []).map(line => ({
-      ...line, id: line._id, poLineId: line.details.poLineId, enteredQty: String(line.enteredQty),
-      qualityCode: line.details.qualityCode,
-      ownershipDecision: line.details.ownershipDecision ?? (line.details.disposition === 'PENDING' ? 'CUSTODY' : line.details.disposition),
-      packagingCondition: line.details.packagingCondition, handlingNote: line.details.handlingNote,
-      destinationLocationId: line.details.receivingLocationId ?? (inspectionDoc?.workflowStatus === 'DRAFT' ? firstLocation : undefined),
+    lines: isCreate ? defaultLines(context) : (inspectionDoc?.lines ?? []).filter(Boolean).map(line => ({
+      ...line, id: line._id, poLineId: line.details?.poLineId ?? '', enteredQty: String(line.enteredQty ?? '0'),
+      qualityCode: line.details?.qualityCode ?? 'GOOD',
+      ownershipDecision: line.details?.ownershipDecision ?? (line.details?.disposition === 'PENDING' ? 'CUSTODY' : line.details?.disposition ?? 'ACCEPT'),
+      packagingCondition: line.details?.packagingCondition ?? 'SEALED', handlingNote: line.details?.handlingNote,
+      destinationLocationId: line.details?.receivingLocationId ?? (inspectionDoc?.workflowStatus === 'DRAFT' ? firstLocation : undefined),
     })),
   };
   const form = override?.key === formKey ? override?.form ?? initial : initial;
@@ -179,7 +179,7 @@ export const InspectionFormPage: React.FC = () => {
           }
           command.confirmation = {
             expectedVersion: saved.version, expectedPoVersion: freshContext.data.purchaseOrder.version, operationKey: crypto.randomUUID(),
-            destinations: command.form.lines.flatMap((row, i) => row.ownershipDecision === 'ACCEPT' && row.receivingLocationId
+            destinations: command.form.lines.flatMap((row, i) => row.ownershipDecision === 'ACCEPT' && row.receivingLocationId && persisted[i]?._id
               ? [{ inspectionItemId: persisted[i]._id, locationId: row.receivingLocationId }] : []),
           };
         }

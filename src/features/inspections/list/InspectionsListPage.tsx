@@ -24,7 +24,7 @@ export const InspectionsListPage: React.FC = () => {
   const total = data?.data?.total || 0;
 
   const filteredItems = React.useMemo(() => {
-    const rawItems = data?.data.items ?? [];
+    const rawItems = (data?.data?.items ?? []).filter(Boolean);
     if (!searchTerm.trim()) return rawItems;
     const q = searchTerm.toLowerCase();
     return rawItems.filter(
@@ -33,7 +33,7 @@ export const InspectionsListPage: React.FC = () => {
         item.header?.deliveryReference?.toLowerCase().includes(q) ||
         item.header?.delivererName?.toLowerCase().includes(q)
     );
-  }, [data?.data.items, searchTerm]);
+  }, [data?.data?.items, searchTerm]);
 
   const formatDateTime = (isoDate?: string): string => {
     if (!isoDate) return '—';
@@ -59,10 +59,10 @@ export const InspectionsListPage: React.FC = () => {
       render: (docNo: string, record) => (
         <button
           type="button"
-          onClick={() => navigate(`/inspections/${record._id}`)}
+          onClick={() => record?._id && navigate(`/inspections/${record._id}`)}
           className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
         >
-          {docNo}
+          {docNo || record?.documentNo || '—'}
         </button>
       ),
     },
@@ -71,7 +71,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'po',
       render: (_, record) => (
         <span className="font-mono text-xs text-slate-700">
-          {record.header?.purchaseOrderId || '—'}
+          {record?.header?.purchaseOrderId || '—'}
         </span>
       ),
     },
@@ -80,7 +80,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'arrivedAt',
       render: (_, record) => (
         <span className="tabular-nums text-xs text-slate-600">
-          {formatDateTime(record.header?.arrivedAt || record.createdAt)}
+          {formatDateTime(record?.header?.arrivedAt || record?.createdAt)}
         </span>
       ),
     },
@@ -89,7 +89,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'deliverer',
       render: (_, record) => (
         <span className="text-xs font-medium text-slate-800">
-          {record.header?.delivererName || '—'}
+          {record?.header?.delivererName || '—'}
         </span>
       ),
     },
@@ -98,7 +98,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'deliveryReference',
       render: (_, record) => (
         <span className="font-mono text-xs text-slate-600">
-          {record.header?.deliveryReference || '—'}
+          {record?.header?.deliveryReference || '—'}
         </span>
       ),
     },
@@ -109,7 +109,7 @@ export const InspectionsListPage: React.FC = () => {
       render: (st: string) => {
         let label = '—';
         let color: 'success' | 'warning' | 'error' | 'default' = 'default';
-        if (st === 'CONFIRMED') {
+        if (st === 'CONFIRMED' || st === 'COMPLETED') {
           label = 'Đã chốt kiểm';
           color = 'success';
         } else if (st === 'DRAFT') {
@@ -126,7 +126,7 @@ export const InspectionsListPage: React.FC = () => {
       title: 'Phiếu nhập liên kết',
       key: 'gr',
       render: (_, record) =>
-        record.goodsReceiptId ? (
+        record?.goodsReceiptId ? (
           <Button
             size="small"
             variant="outline"
@@ -146,7 +146,7 @@ export const InspectionsListPage: React.FC = () => {
         <Button
           size="small"
           leftIcon={<EyeOutlined />}
-          onClick={() => navigate(`/inspections/${record._id}`)}
+          onClick={() => record?._id && navigate(`/inspections/${record._id}`)}
         >
           Chi tiết
         </Button>
@@ -222,7 +222,7 @@ export const InspectionsListPage: React.FC = () => {
         <Table<InspectionDocument>
           columns={columns}
           dataSource={filteredItems}
-          rowKey="_id"
+          rowKey={(record) => record?._id || ''}
           loading={isLoading}
           pagination={{
             current: page,
