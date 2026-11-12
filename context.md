@@ -1755,3 +1755,25 @@ Theo yêu cầu người dùng, MainLayout gom các sidebar entry đã qua kiể
 ### Thương hiệu Tân Thương — 12/11/2026
 
 Theo yêu cầu người dùng, tên thương hiệu hiển thị WMSD/Ceratile ERP được thay bằng Tân Thương trong config branding, header/logo, đăng nhập, nội dung trang, biểu mẫu in, tiêu đề email và tên tệp CSV. index.html dùng title Tân Thương, description/application-name/Open Graph/Twitter cùng thương hiệu, lang vi và viewport responsive; public/erd.html cũng đổi tên trang. Không đổi tên nghiệp vụ của từng màn. Các định danh đăng nhập/email và khóa localStorage cũ được giữ để tương thích tài khoản/dữ liệu. Build và 11 tests đăng nhập/layout đạt; đã xác minh title và header trên trình duyệt local.
+
+### Responsive tài khoản — 12/11/2026
+Danh sách tài khoản bỏ cột kho phân công, chỉ có button Xem và Khoá/Mở khoá; sửa tại chi tiết. Username xuống dòng theo cột cố định. Dưới 768px dùng thẻ có phân trang; các nút điều hướng trên danh sách dùng onClick và icon. Quyền và API giữ theo USER_ACCESS_STATUS trong git_doc của BE.
+
+### Bảng tick phân quyền — 12/11/2026
+Thay UX role/quyền trước bằng chọn role phía trên và bảng tick trực tiếp: hàng chức năng, cột Chọn cả nhóm/Xem/Tạo mới/Chỉnh sửa/Quyền khác. Không cần mở nhóm. Dữ liệu và draft tách theo role. Gán nhiều tài khoản mở modal riêng. Hợp đồng quyền BE giữ nguyên.
+
+### Kho và vị trí theo từng kho — 12/11/2026
+/warehouses chỉ liệt kê kho. Bấm Xem chi tiết mở /warehouses/:id, tải thông tin kho và danh sách vị trí qua warehouse-locations với warehouseId cố định từ URL; bộ lọc không chuyển sang kho khác. Thêm vị trí từ chi tiết truyền warehouseId để chọn sẵn. Chi tiết vị trí có đường quay lại kho cha. API/quyền giữ nguyên.
+
+### Kho 3D chặng 1 — 12/11/2026
+Route /warehouses/:id/design từ chi tiết kho. SVG nhập cạnh chiều dài/góc và Three.js dựng nền/tường/cửa; lưu API PUT warehouse-catalogue/:id/layout với expectedUpdatedAt. Quyền xem/sửa dùng warehouse_location:read/update và scope BE. Đơn vị m, tường hiển thị dày 0,15 m. Chưa có khu vực/ô/pallet. Hợp đồng tại git_doc/docs/10_Kho3D/IMPLEMENTATION.md của BE.
+
+### Bộ vẽ 2D Kho 3D — 12/11/2026
+Thêm guide 4 bước, zoom wheel/nút, pan bằng chế độ bàn tay, kéo đỉnh có hoàn tác; kiểm FE hình học và cửa trước bật lưu. Lưu xám khi disabled, màu chữ tương phản trên nền sáng. Không đổi API/schema. Chi tiết tại git_doc/docs/10_Kho3D/IMPLEMENTATION.md của BE.
+
+Kho 3D 12/11: pan bằng chuột phải hoặc Ctrl+kéo trái. Đặt cửa chọn cạnh/vị trí trực tiếp trên bản vẽ với preview; không mặc định tường 1, reset lựa chọn sau thêm. Schema/API giữ nguyên.
+
+### Kho 3D chặng 2 — 12/11/2026
+Tab Khu vực & ô: chức năng riêng theo kho (access_control:update), vẽ vùng chữ nhật xoay, tạo ô local/tính kích thước theo pallet, kéo vùng/ô trong 2D và phản ánh 3D. Lưu bản nháp tách Áp dụng: apply:true trên API layout ghi snapshot khi containment hợp lệ, nháp ngoài kho vẫn lưu được. Vẫn dùng warehouse_location:read/update và scope. Xem STAGE2_ZONES.md trong git_doc của BE. Không tạo tồn hoặc WarehouseLocation từ ô thiết kế.
+
+Kho 3D 12/11 sửa vẽ vùng/ô: canvas có hai nút vẽ rõ ràng; cho draft chưa gán chức năng, apply vẫn chặn. Kéo ô theo hệ tọa độ khu vực, giữ preview sau thả, xác nhận ngay trên canvas qua form thuộc tính. Pointerup tự tính kích thước, không phụ thuộc preview state.

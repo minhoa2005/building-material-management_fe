@@ -1,0 +1,10 @@
+import type {Point,Zone,Slot,Layout,PalletPlan} from './types';
+type Rectangle={x:number;y:number;width:number;length:number;rotation?:number};
+export function corners(rect:Rectangle):Point[];
+export function pointInside(polygon:Point[],point:Point):boolean;
+export function containsPolygon(container:Point[],shape:Point[]):boolean;
+export function rectanglesOverlap(a:Rectangle,b:Rectangle):boolean;
+export function slotCorners(zone:Zone,slot:Slot):Point[];
+export function containmentIssues(layout:Layout):string[];
+export function applicationIssues(layout:Layout):string[];
+export function arrangementSize(plan:PalletPlan):{width:number;length:number};

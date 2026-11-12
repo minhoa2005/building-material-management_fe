@@ -21,7 +21,7 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
         { label: 'Đã hoàn thành', value: summary?.completed, icon: <CheckCircleOutlined />, tone: 'done' },
         { label: mode === 'move' ? 'Đã hủy' : 'Đã hủy / từ chối', value: summary?.cancelled, icon: <CloseCircleOutlined />, tone: 'neutral' }].map(stat => <div className={'movement-stat ' + stat.tone} key={stat.label}><span className="movement-stat-icon" aria-hidden="true">{stat.icon}</span><div><span>{stat.label}</span><strong>{stat.value ?? '—'}</strong></div></div>)}
     </div>
-    <p className="movement-overview-note">Tổng quan toàn bộ đơn được phép xem, không thay đổi theo bộ lọc bên dưới.</p>
+    <div className="movement-overview-context"><span className="movement-context-dot" aria-hidden="true" /><p className="movement-overview-note">Tổng quan toàn bộ đơn được phép xem, không thay đổi theo bộ lọc bên dưới.</p><span>Ưu tiên theo dõi đơn chưa hoàn thành</span></div>
     {extra}
     <section className="movement-workspace" aria-label="Danh sách đơn">
       <div className="movement-list-heading"><div><h2>Danh sách đơn {mode === 'move' ? 'chuyển vị trí' : 'chuyển kho'}</h2><p>Tra cứu, lọc và theo dõi tiến độ xử lý.</p></div><button type="button" onClick={onRefresh} disabled={refreshing || invalidDates}><ReloadOutlined aria-hidden="true" /> {refreshing ? 'Đang tải…' : 'Làm mới'}</button></div>
