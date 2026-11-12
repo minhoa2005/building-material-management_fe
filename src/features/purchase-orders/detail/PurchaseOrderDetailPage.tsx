@@ -1,25 +1,37 @@
 import React, { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { CalendarOutlined } from '@ant-design/icons';
+import { useNavigate, useParams } from 'react-router-dom';
+import { CalendarOutlined, PlusOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Card, PageHeader, Result, Tag } from '@shared/ui';
+import { InboundProcessBar, Tabs } from '@shared/components';
 import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
 } from '../api/purchaseOrdersApi';
-import { ReceivingWorkspace } from './components/ReceivingWorkspace';
 import { PurchaseOrderDraftActions } from './components/PurchaseOrderDraftActions';
 import { PurchaseOrderProgressTable } from './components/PurchaseOrderProgressTable';
+import { PurchaseOrderDocumentsTable } from './components/PurchaseOrderDocumentsTable';
+import { PurchaseOrderReceivingHistoryTab } from './components/PurchaseOrderReceivingHistoryTab';
 import { RescheduleExpectedOnModal } from './components/RescheduleExpectedOnModal';
+
+const orderLabels: Record<string, string> = {
+  DRAFT: 'Bản nháp', OPEN: 'Chờ nhận hàng', PARTIAL: 'Đã nhận một phần', COMPLETED: 'Đã nhận đủ',
+  CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy',
+};
 
 export const PurchaseOrderDetailPage: React.FC = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<string>('progress');
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const canReadOrder = useHasPermission('purchase_order:read');
+  const canCreateInspection = useHasPermission('goods_receipt_inspection:create');
   const hasUpdate = useHasPermission('purchase_order:update');
   const canRead = canReadOrder || hasUpdate;
 
-  const { data, error, isLoading, refetch } = useGetPurchaseOrderQuery(id ?? '', { skip: !id || !canRead });
+  const { data, error, isLoading, refetch } = useGetPurchaseOrderQuery(id ?? '', {
+    skip: !id || !canRead,
+  });
   const summaryQuery = useGetPurchaseOrderReceivingSummaryQuery(id ?? '', {
     skip: !id || !canRead,
   });
@@ -28,63 +40,166 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   if (isLoading) return <div className="p-6">Đang tải đơn mua hàng...</div>;
   if (error || !data?.data) {
     const status = error && 'status' in error ? error.status : undefined;
-    return <Result status={status === 404 ? '404' : status === 403 ? '403' : 'error'}
-      title={status === 404 ? 'Không tìm thấy đơn mua hàng' : status === 403 ? 'Bạn không có quyền xem đơn mua hàng này' : 'Không thể tải đơn mua hàng'}
-      extra={<div className="flex gap-2 justify-center"><Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>{status !== 404 && status !== 403 && <Button onClick={() => refetch()}>Thử lại</Button>}</div>} />;
+    return (
+      <Result
+        status={status === 404 ? '404' : status === 403 ? '403' : 'error'}
+        title={
+          status === 404
+            ? 'Không tìm thấy đơn mua hàng'
+            : status === 403
+            ? 'Bạn không có quyền xem đơn mua hàng này'
+            : 'Không thể tải đơn mua hàng'
+        }
+        extra={
+          <div className="flex gap-2 justify-center">
+            <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
+            {status !== 404 && status !== 403 && (
+              <Button onClick={() => refetch()}>Thử lại</Button>
+            )}
+          </div>
+        }
+      />
+    );
   }
 
   const order = data.data;
-  const date = (value: string | null) => value ? new Date(value).toLocaleDateString('vi-VN') : '—';
+  const date = (value: string | null) =>
+    value ? new Date(value).toLocaleDateString('vi-VN') : '—';
   const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const canReceive = canCreateInspection && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const summary = summaryQuery.data?.data;
+  const totals = (summary?.quantities ?? []).reduce((sum, line) => ({
+    ordered: sum.ordered + Number(line.orderedQtyBase ?? 0),
+    received: sum.received + Number(line.receivedQtyBase ?? 0),
+  }), { ordered: 0, received: 0 });
+  const progress = totals.ordered > 0 ? Math.min(100, Math.round(100 * totals.received / totals.ordered)) : undefined;
 
-  return <div className="w-full min-w-0 space-y-6 p-6">
-    <PageHeader className="[&>div:last-child]:w-full md:[&>div:last-child]:w-auto"
-      title={`Đơn mua hàng ${order.documentNo}`} extra={<PurchaseOrderDraftActions key={order.id} order={order} />} />
-    <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
-    <Card className="p-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div>Nhà cung cấp: <strong>{order.supplier?.name || order.supplier?.code || '—'}</strong></div>
-        <div>Kho nhận: <strong>{order.warehouse?.name || order.warehouse?.code || '—'}</strong></div>
-        <div>Trạng thái: <Tag>{order.workflowStatus}</Tag></div>
-        <div>Ngày lập: {date(order.createdAt)}</div>
-        <div className="flex items-center gap-2">
-          <span>Ngày dự kiến giao: <strong>{date(order.expectedOn)}</strong></span>
-          {canReschedule && (
-            <Button
-              size="small"
-              variant="outline"
-              leftIcon={<CalendarOutlined />}
-              onClick={() => setIsRescheduleOpen(true)}
-            >
-              Đổi ngày
-            </Button>
-          )}
-        </div>
-        <div>Phiên bản: {order.version}</div>
-      </div>
-    </Card>
-    {order.workflowStatus === 'DRAFT' && <Alert type="info" showIcon message="PO đang ở trạng thái Nháp. Kế toán cần xác nhận PO trước khi nhân viên kho tiếp nhận hàng." />}
-    {order.outstandingStatus === 'UNKNOWN' && <Alert type="warning" showIcon message="Chưa đủ căn cứ xác định tiến độ nhận của đơn mua hàng." />}
-    
-    <PurchaseOrderProgressTable
-      order={order}
-      quantities={summaryQuery.data?.data.quantities}
-      isLoading={summaryQuery.isLoading}
-    />
+  const tabItems = [
+    {
+      key: 'progress',
+      label: 'Tiến độ mặt hàng',
+      children: (
+        <PurchaseOrderProgressTable
+          order={order}
+          quantities={summaryQuery.data?.data.quantities}
+          isLoading={summaryQuery.isLoading}
+        />
+      ),
+    },
+    {
+      key: 'documents',
+      label: `Chứng từ liên kết (${summaryQuery.data?.data.documents?.length ?? 0})`,
+      children: (
+        <PurchaseOrderDocumentsTable
+          documents={summaryQuery.data?.data.documents ?? []}
+          quantities={summaryQuery.data?.data.quantities ?? []}
+          isLoading={summaryQuery.isLoading}
+        />
+      ),
+    },
+    {
+      key: 'trips',
+      label: 'Lịch sử nhận & kiểm',
+      children: <PurchaseOrderReceivingHistoryTab poId={order.id} />,
+    },
+  ];
 
-    <ReceivingWorkspace
-      poId={order.id}
-      status={order.workflowStatus}
-      documents={summaryQuery.data?.data.documents}
-      quantities={summaryQuery.data?.data.quantities}
-      isSummaryLoading={summaryQuery.isLoading}
-    />
+  return (
+    <div className="w-full min-w-0 space-y-5 p-6">
+      <InboundProcessBar activeKeyOverride="po" />
 
-    {hasUpdate && isRescheduleOpen && (
-      <RescheduleExpectedOnModal
-        order={order}
-        onClose={() => setIsRescheduleOpen(false)}
+      <PageHeader
+        className="[&>div:last-child]:w-full md:[&>div:last-child]:w-auto"
+        title={`Đơn mua hàng ${order.documentNo}`}
+        extra={
+          <div className="flex flex-wrap items-center gap-2">
+            <PurchaseOrderDraftActions key={order.id} order={order} />
+            {canReceive && (
+              <Button
+                type="primary"
+                leftIcon={<PlusOutlined />}
+                onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
+              >
+                Tiếp nhận hàng
+              </Button>
+            )}
+          </div>
+        }
       />
-    )}
-  </div>;
+
+      <div className="flex items-center justify-between">
+        <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12">
+      <Card title="Thông tin chung" className="p-4 lg:col-span-8">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+          <div>
+            Nhà cung cấp: <strong>{order.supplier?.name || order.supplier?.code || '—'}</strong>
+          </div>
+          <div>
+            Kho nhận: <strong>{order.warehouse?.name || order.warehouse?.code || '—'}</strong>
+          </div>
+          <div>
+            Trạng thái: <Tag>{orderLabels[order.workflowStatus] ?? '—'}</Tag>
+          </div>
+          <div>Ngày lập: {date(order.createdAt)}</div>
+          <div className="flex items-center gap-2">
+            <span>
+              Ngày dự kiến giao: <strong>{date(order.expectedOn)}</strong>
+            </span>
+            {canReschedule && (
+              <Button
+                size="small"
+                variant="outline"
+                leftIcon={<CalendarOutlined />}
+                onClick={() => setIsRescheduleOpen(true)}
+              >
+                Đổi ngày
+              </Button>
+            )}
+          </div>
+          <div>Phiên bản: {order.version}</div>
+        </div>
+      </Card>
+      <Card title="Theo dõi tình trạng" className="lg:col-span-4">
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between"><dt>Tiến độ nhận</dt><dd className="tabular-nums">{progress === undefined ? '—' : `${progress}%`}</dd></div>
+          <div className="flex justify-between"><dt>Số chuyến nhận</dt><dd className="tabular-nums">{summary?.tripCount ?? '—'}</dd></div>
+          <div className="flex justify-between"><dt>Số phiếu nhập</dt><dd className="tabular-nums">{summary?.documents?.filter(doc => doc.kind === 'GR_PURCHASE').length ?? '—'}</dd></div>
+        </dl>
+      </Card>
+      </div>
+
+      {order.workflowStatus === 'DRAFT' && (
+        <Alert
+          type="info"
+          showIcon
+          message="PO đang ở trạng thái Nháp. Kế toán cần xác nhận PO trước khi nhân viên kho tiếp nhận hàng."
+        />
+      )}
+      {order.outstandingStatus === 'UNKNOWN' && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Chưa đủ căn cứ xác định tiến độ nhận của đơn mua hàng."
+        />
+      )}
+
+      {/* 3 Tabs: Tiến độ dòng hàng, Chứng từ liên kết, Lịch sử nhận & kiểm */}
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={tabItems}
+        variant="line"
+      />
+
+      {hasUpdate && isRescheduleOpen && (
+        <RescheduleExpectedOnModal
+          order={order}
+          onClose={() => setIsRescheduleOpen(false)}
+        />
+      )}
+    </div>
+  );
 };

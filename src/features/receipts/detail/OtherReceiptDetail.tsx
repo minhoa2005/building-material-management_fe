@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, PageHeader, Tag, message } from '@shared/ui';
+import { InboundProcessBar } from '@shared/components';
+import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { commandError } from '@shared/lib/commandReceipt';
+import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
+import { ReceiptEvidence } from '../components/ReceiptEvidence';
+import {
+  type GenericReceiptDocument, useApproveOtherReceiptMutation, useCancelOtherReceiptMutation,
+  usePostOtherReceiptMutation, useSubmitOtherReceiptMutation,
+} from '../api/receiptsApi';
+import { ReceiptLinesTable } from './ReceiptLinesTable';
+import { getReceiptStatusTag } from './utils';
+
+const titles = { approve: 'Phê duyệt phiếu', reject: 'Từ chối phiếu', cancel: 'Hủy phiếu nháp' };
+
+export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
+  const [submit, submitting] = useSubmitOtherReceiptMutation();
+  const [post, posting] = usePostOtherReceiptMutation();
+  const [decide] = useApproveOtherReceiptMutation();
+  const [cancel] = useCancelOtherReceiptMutation();
+  const [action, setAction] = useState<keyof typeof titles>();
+  const command = useCommandAttempt<{ action: 'submit' | 'post'; input: Parameters<typeof post>[0] }>();
+  const [retryAction, setRetryAction] = useState<'submit' | 'post'>();
+  const { header, capabilities, evidenceIds } = receipt;
+  const status = getReceiptStatusTag(receipt.workflowStatus);
+  const busy = submitting.isLoading || posting.isLoading;
+  const base = (operationKey: string) => ({ id: receipt._id, expectedVersion: receipt.version, operationKey });
+
+  const run = async (action: 'submit' | 'post') => {
+    try {
+      await command.run(() => ({ action, input: base(crypto.randomUUID()) }), args =>
+        (args.action === 'submit' ? submit(args.input) : post(args.input)).unwrap());
+      message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Đã ghi tồn');
+      setRetryAction(undefined);
+    } catch (error) {
+      setRetryAction(action);
+      message.error(commandError(error, 'Chưa xác định được kết quả thao tác.'));
+    }
+  };
+  return <div className="w-full min-w-0 space-y-4 p-6">
+    <InboundProcessBar activeKeyOverride="receipts" />
+    <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
+    <div className="grid gap-4 lg:grid-cols-12">
+      <Card title="Thông tin chung" className="lg:col-span-8">
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
+          <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
+          {header.originalReceiptId && <div><dt className="text-slate-500">Phiếu gốc</dt><dd>{header.originalReceiptId}</dd></div>}
+          {receipt.note && <div><dt className="text-slate-500">Ghi chú</dt><dd>{receipt.note}</dd></div>}
+        </dl>
+      </Card>
+      <Card title="Theo dõi tình trạng" className="lg:col-span-4">
+        <Tag color={status.color}>{status.label}</Tag>
+        {capabilities?.submit && <div className="mt-3 space-y-2">
+          <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} />
+          <p className="text-slate-500">{evidenceIds?.length ?? 0} minh chứng · bắt buộc khi gửi duyệt</p>
+        </div>}
+      </Card>
+    </div>
+    <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
+    {command.retry && <Alert type="warning" message="Chưa xác định kết quả. Hãy thử lại thao tác."
+      action={<Button disabled={busy} onClick={() => retryAction && void run(retryAction)}>Thử lại</Button>} />}
+    {!command.retry && <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white p-3">
+      {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
+      {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
+        to={`/receipts/create?kind=OTHER&editId=${encodeURIComponent(receipt._id)}`}>Sửa nháp</Button>}
+      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={busy} disabled={!evidenceIds?.length}
+        onClick={() => void run('submit')}>Gửi duyệt</Button>}
+      {capabilities?.approve && <>
+        <Button danger onClick={() => setAction('reject')}>Từ chối</Button>
+        <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Phê duyệt</Button>
+      </>}
+      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => void run('post')}>Ghi tồn</Button>}
+    </div>}
+    {action && <CancelDraftModal title={titles[action]} onClose={() => setAction(undefined)}
+      submit={async (reason, operationKey) => {
+        const input = { ...base(operationKey), reason };
+        await (action === 'cancel' ? cancel(input) : decide({ ...input, decision: action === 'approve' ? 'APPROVE' : 'REJECT' })).unwrap();
+        message.success('Đã lưu kết quả');
+      }} />}
+  </div>;
+}

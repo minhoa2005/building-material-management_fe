@@ -6,7 +6,7 @@
 
 One row per ACTIVE UC in the approved WMSD Report 3 catalogue (UC-01–UC-130). Requirement IDs, titles, feature groups, and source status come from `be/git_doc/docs/01_bao_cao/WMSD_Report3_Fix.docx.txt`; do not create replacement IDs. The BE catalogue is the source for shared requirement identity.
 
-This FE matrix records FE implementation and test evidence only. The other repository maintains its own evidence in its own tm.md. Blank/TBD evidence fields mean assessment has not yet been performed; they do not claim that implementation or tests are absent.
+This matrix records FE implementation and test evidence. Blank or `TBD` fields indicate that assessment is pending.
 
 ## Status values
 
@@ -26,15 +26,15 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-05 | Submit Replenishment Request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentCreatePage.test.tsx`, `ReplenishmentDraftEditor.test.tsx`, `ReplenishmentSourceSelectModal.test.tsx` | Direct submission and draft submission with validation, evaluation key attachment, source document mapping (sourceType, sourceDocId, sourceDocNo), and independent need reason handling. Automated source evaluation and unified warning confirmation modal displaying open requests and available stock prior to submission. |
 | UC-06 | Approve or reject replenishment request | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentDetailPage.test.tsx`, `nativeReplenishmentMapping.test.ts` | ReplenishmentDetailPage renders owner review and approval modal with line quantity adjustments. `nativeReplenishmentMapping.ts` maps approval history records safely from backend `itemDecisions` (fields `itemId`, `approvedQtyBase`) and `lines`. Approval history tab renders exact line numbers (`#${lineNo}`) with zero-crash defensive fallbacks. |
 | UC-07 | View purchase order list | FE-01 | ACTIVE | Implemented | Passed | `PurchaseOrdersListPage.test.tsx` | PurchaseOrdersListPage renders filter toolbar (search by documentNo, status, supplier, date range), status tabs, and data table displaying populated warehouse name and code, line previews, and supplier information. |
-| UC-08 | View purchase order details | FE-01 | ACTIVE | Implemented | Passed | `PurchaseOrderDetailPage.test.tsx`, `PurchaseOrderDraftActions.test.tsx`, `ReceivingWorkspace.test.tsx` | PurchaseOrderDetailPage renders complete PO header with populated receiving warehouse, supplier, dates, version, and draft management action buttons. For accountant, provides draft edit modal and order confirmation dialog. Removed multi-trip delivery schedule and retired supplier confirmation column. Added single expected date reschedule action via `POST /api/purchase-orders/:id/expected-on` requiring `purchase_order:update` permission, `OPEN` or `PARTIAL` status, ISO 8601 offset date, and mandatory reason. Added `PurchaseOrderProgressTable` displaying line progress metrics from `receivingSummary.quantities` including ordered, received, committed draft, outstanding, and cancelled quantities. Added `PurchaseOrderDocumentsTable` rendering `receivingSummary.documents` with Vietnamese status tags, occurred timestamps, and expandable line details mapped via product snapshots. Integrated inspection opening directly into `ReceivingWorkspace`. |
+| UC-08 | View purchase order details | FE-01 | ACTIVE | Implemented | Passed | `PurchaseOrderDetailPage.test.tsx`, local browser | Three tabs show receiving progress, linked inspections/purchase receipts/custody receipts/put-away tasks, and receiving history. Start inspection requires `goods_receipt_inspection:create`. |
 | UC-09 | Create Purchase Order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-10 | Update Unreceived PO Remainder | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-11 | Record Supplier Order Confirmation | FE-01 | ACTIVE | Retired | Passed | `PurchaseOrderDetailPage.test.tsx` | Backend retired supplier-confirmations and amendments routes returning 404 per 2026-11-11 decision. Frontend removed legacy supplier confirmation column and replaced multi-schedule confirmation with single expected date reschedule command on UC-08. |
 | UC-12 | Cancel Unreceived PO Remainder | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-13 | Close Purchase Order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-14 | View goods receipt list | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-15 | View goods receipt details | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-16 | Create goods receipt from purchase order | FE-01 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-14 | View goods receipt list | FE-01 | ACTIVE | Implemented | Passed | `ReceiptsListPage.test.tsx`, local browser | Reads `GET /goods-receipts`. Filters kind, status, warehouse, document number and month on the server. |
+| UC-15 | View goods receipt details | FE-01 | ACTIVE | Implemented | Passed | `ReceiptDetailPage.test.tsx`, local browser | Detects kind from native detail. Purchase can post or open the dedicated put-away page. Other supports edit, submit, approval, posting and cancellation. Posted source receipts link back to the original workflow. |
+| UC-16 | Create goods receipt from purchase order | FE-01 | ACTIVE | Implemented | Passed | `InspectionFormPage.test.tsx`, local browser | Inspection confirmation reads `resultRefs` and opens the generated purchase receipt. |
 | UC-17 | View product list | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-18 | View product details | FE-02 | ACTIVE | Implemented | Passed | `accountantAccess.test.tsx`, `salesAccess.test.tsx`, `warehouseAccess.test.tsx` | Redesigned with master-detail layout, 1:1 image gallery with lightbox zoom, 1-click SKU copy, ERP specs matrix, scaled-up typography, NSX highlight metric placement, and removed version badge |
 | UC-19 | Create Product | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -55,7 +55,7 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-34 | View Customer Details | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-35 | Create Customer Delivery Reference | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-36 | Update Customer Delivery Reference | FE-02 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-37 | Inspect and Post Goods Receipt | FE-03 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-37 | Inspect and Post Goods Receipt | FE-03 | ACTIVE | Implemented | Passed | `InspectionFormPage.test.tsx`, `ReceiptDetailPage.test.tsx`, local browser | Pre-fills acceptable quantity in the entered unit. Draft saves real receiving locations. Confirmation uses saved line IDs. The custody page records placement into custody or quarantine. |
 | UC-38 | View warehouse and location list | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-39 | View storage location details | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-40 | Create Storage Location | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -63,8 +63,8 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-42 | Change Storage Location Status | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-43 | View stock by lot, location, and quality status | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-44 | View inventory balance details | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-45 | Create Put-away Task | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-46 | Confirm Put-away Task | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-45 | Create Put-away Task | FE-04 | ACTIVE | Implemented | Passed | [Receipt detail test](../src/features/receipts/detail/ReceiptDetailPage.test.tsx), local browser | The receipt detail links to the put-away planning page. The browser run created a task for the unplanned quantity at a storage position. The page opens the existing task when one is present. |
+| UC-46 | Confirm Put-away Task | FE-04 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | The browser run confirmed placement from the task detail and verified the stock movement. The page shows actual and remaining quantities and sends the task version when confirming placement or cancelling the remainder. |
 | UC-47 | View location movement list | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-48 | View location movement details | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-49 | Create location movement | FE-04 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -104,8 +104,8 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-83 | Review Eligible Customer Return Exception | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-84 | Inspect Customer Return | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-85 | Inspect Failed-Delivery Intake | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-87 | Post Failed-Delivery Receipt | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Accepted source, evidence and receiving location. The source action opens the central receipt form. |
+| UC-87 | Post Failed-Delivery Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Inspected source, opened-carton volume and evidence. The source action opens the central receipt form. |
 | UC-88 | View supplier return request list | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-89 | View supplier return request details | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-90 | Create Supplier Return Request | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
@@ -138,7 +138,7 @@ This FE matrix records FE implementation and test evidence only. The other repos
 | UC-117 | Compare Shortage Fulfilment Options | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-118 | Select Warehouse Supply Option | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-119 | Confirm Customer Fulfilment Choice | FE-06 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-120 | Inspect and Post Transfer Receipt | FE-05 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-120 | Inspect and Post Transfer Receipt | FE-05 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Posted dispatch, distinct receiver, damage reason and quarantine location. The source action opens the central receipt form. |
 | UC-121 | Export or Print Stocktake Count Sheet | FE-08 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-122 | Verify Historical Customer Delivery Source | FE-09 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-123 | Record External Document Reference | FE-09 | ACTIVE | TBD | TBD | TBD | TBD |

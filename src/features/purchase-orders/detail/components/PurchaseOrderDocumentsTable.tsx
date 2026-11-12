@@ -1,4 +1,6 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { EyeOutlined } from '@ant-design/icons';
 import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import type {
@@ -29,33 +31,20 @@ export function formatDateTime(isoString?: string | null): string {
   }
 }
 
-export function getDocumentStatusTag(kind: 'INSPECTION' | 'GR_PURCHASE', status: string) {
-  if (kind === 'INSPECTION') {
-    switch (status) {
-      case 'CONFIRMED':
-        return <Tag color="green">Đã chốt kiểm</Tag>;
-      case 'DRAFT':
-        return <Tag color="blue">Bản nháp</Tag>;
-      case 'CANCELLED':
-        return <Tag color="red">Đã hủy</Tag>;
-      default:
-        return <Tag>{status}</Tag>;
-    }
-  }
+const documentKinds = {
+  INSPECTION: 'Biên bản kiểm', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ', PUTAWAY: 'Lệnh cất hàng',
+};
 
-  // GR_PURCHASE
-  switch (status) {
-    case 'POSTED':
-      return <Tag color="green">Đã nhập kho</Tag>;
-    case 'DRAFT':
-      return <Tag color="blue">Bản nháp</Tag>;
-    case 'REVERSED':
-      return <Tag color="orange">Đã đảo sổ</Tag>;
-    case 'CANCELLED':
-      return <Tag color="red">Đã hủy</Tag>;
-    default:
-      return <Tag>{status}</Tag>;
-  }
+export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], status: string) {
+  const statuses: Record<string, string> = {
+    DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ đưa vào khu' : 'Bản nháp',
+    POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Đã nhập kho',
+    OPEN: 'Chờ cất', PARTIAL: 'Đã cất một phần', CLOSED: 'Đã đóng',
+    CONFIRMED: kind === 'INSPECTION' ? 'Đã chốt kiểm' : 'Đã cất xong',
+    CANCELLED: 'Đã hủy', REVERSED: 'Đã đảo sổ',
+  };
+  return <Tag color={status === 'CANCELLED' || status === 'REVERSED' ? 'error'
+    : status === 'POSTED' || status === 'CONFIRMED' ? 'success' : 'default'}>{statuses[status] ?? '—'}</Tag>;
 }
 
 export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTableProps> = ({
@@ -64,6 +53,17 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   isLoading,
   onSelectInspection,
 }) => {
+  const navigate = useNavigate();
+  const open = ({ kind, id }: ReceivingSummaryDocument) => {
+    const encoded = encodeURIComponent(id);
+    if (kind === 'INSPECTION') {
+      if (onSelectInspection) onSelectInspection(id);
+      else navigate(`/inspections/${encoded}`);
+    } else if (kind === 'CUSTODY_RECEIPT') navigate(`/custody-receipts/${encoded}`);
+    else if (kind === 'PUTAWAY') navigate(`/putaway-tasks/${encoded}`);
+    else navigate(`/receipts/${encoded}?kind=PURCHASE`);
+  };
+
   // Map poLineId to product snapshot
   const productSnapshotMap = React.useMemo(() => {
     const map = new Map<string, ReceivingSummaryQuantity['snapshot']>();
@@ -80,22 +80,21 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       title: 'Loại phiếu',
       dataIndex: 'kind',
       key: 'kind',
-      width: 140,
-      render: (kind: 'INSPECTION' | 'GR_PURCHASE') =>
-        kind === 'INSPECTION' ? (
-          <Tag color="cyan">Phiếu kiểm hàng</Tag>
-        ) : (
-          <Tag color="green">Phiếu nhập kho</Tag>
-        ),
+      width: 150,
+      render: (kind: ReceivingSummaryDocument['kind']) => <Tag>{documentKinds[kind]}</Tag>,
     },
     {
       title: 'Mã chứng từ',
       dataIndex: 'documentNo',
       key: 'documentNo',
-      render: (docNo: string) => (
-        <span className="font-mono font-semibold text-slate-900">
+      render: (docNo: string, record) => (
+        <button
+          type="button"
+          onClick={() => open(record)}
+          className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
+        >
           {docNo}
-        </span>
+        </button>
       ),
     },
     {
@@ -134,35 +133,12 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       key: 'actions',
       align: 'center',
       width: 140,
-      render: (_, record) => {
-        if (record.kind === 'INSPECTION' && onSelectInspection) {
-          return (
-            <Button
-              size="small"
-              onClick={() => onSelectInspection(record.id)}
-            >
-              Mở đợt nhận
-            </Button>
-          );
-        }
-        return <span className="text-xs text-slate-400">—</span>;
-      },
+      render: (_, record) => <Button size="small" leftIcon={<EyeOutlined />} onClick={() => open(record)}>Chi tiết</Button>,
     },
   ];
 
   return (
     <Card className="rounded-lg border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-800">
-            Lịch sử phiếu kiểm / nhập kho ({documents.length})
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Danh sách tất cả các phiếu kiểm đếm và phiếu nhập kho phát sinh theo đơn mua này.
-          </p>
-        </div>
-      </div>
-
       <Table<ReceivingSummaryDocument>
         columns={columns}
         dataSource={documents}

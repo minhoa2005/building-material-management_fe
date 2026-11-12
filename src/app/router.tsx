@@ -15,7 +15,7 @@ import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
-import { getFirstSidebarRouteForRole, routesConfig, type AppRouteItem } from './routes.config';
+import { getFirstSidebarRouteForRole, hasRoutePermissions, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
@@ -40,14 +40,14 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
   requiresAuth?: boolean;
   allowedRoles?: string[];
-  requiredPermission?: string;
+  meta?: RouteMeta;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiresAuth,
   allowedRoles,
-  requiredPermission,
+  meta,
 }) => {
   const origin = React.useContext(NavigationOriginContext);
   const isAuth = Boolean(getAccessToken());
@@ -59,7 +59,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  const hasRoutePerm = !requiredPermission || permissions.includes(requiredPermission) || (getCurrentUser()?.permissions?.includes(requiredPermission) ?? false);
+  const hasRoutePerm = hasRoutePermissions(meta, [...permissions, ...(getCurrentUser()?.permissions ?? [])]);
   if ((allowedRoles?.length && (!role || !allowedRoles.includes(role))) || !hasRoutePerm) {
     const target = origin === 'history' && role
       ? getFirstSidebarRouteForRole(role, [role], permissions)
@@ -103,7 +103,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
       <ProtectedRoute
         requiresAuth={item.meta?.requiresAuth}
         allowedRoles={item.meta?.allowedRoles}
-        requiredPermission={item.meta?.requiredPermission}
+        meta={item.meta}
       >
         {content}
       </ProtectedRoute>

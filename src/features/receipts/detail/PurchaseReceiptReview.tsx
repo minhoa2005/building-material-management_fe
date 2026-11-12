@@ -1,131 +1,32 @@
-import { useRef, useState } from 'react';
-import { Alert, Button, Input, Table, Tag } from '@shared/ui';
-import { useHasPermission } from '@shared/hooks';
-import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
-import {
-  useReceivingCommandMutation,
-  type ReceivingDocument,
-  type ReceivingDocumentLine,
+import { Link } from 'react-router-dom';
+import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, Descriptions, Input, Modal, Table, Tag } from '@shared/ui';
+import { formatDate } from '@shared/lib';
+import type {
+  ReceivingDocument,
+  ReceivingDocumentLine,
 } from '@features/purchase-orders/api/receivingApi';
 import { PurchaseReceiptReverseModal } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal';
-import { ReceiptPutawayWorkspace } from '../components/ReceiptPutawayWorkspace';
+import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
+import { getCommandErrorMessage, getQualityTag } from './utils';
 
-function getReceiptStatusTag(status: string): {
-  label: string;
-  color: 'success' | 'warning' | 'error' | 'default';
-} {
-  switch (status) {
-    case 'DRAFT':
-      return { label: 'Bản nháp', color: 'warning' };
-    case 'POSTED':
-      return { label: 'Đã nhập kho', color: 'success' };
-    case 'REVERSED':
-      return { label: 'Đã đảo nhập', color: 'error' };
-    case 'CANCELLED':
-      return { label: 'Đã hủy', color: 'error' };
-    default:
-      return { label: status, color: 'default' };
-  }
-}
-
-function getQualityTag(qualityCode?: string): {
-  label: string;
-  color: 'success' | 'warning' | 'error' | 'default';
-} {
-  switch (qualityCode) {
-    case 'GOOD':
-      return { label: 'Đạt chuẩn', color: 'success' };
-    case 'DAMAGED':
-      return { label: 'Hư hỏng', color: 'error' };
-    case 'PENDING':
-      return { label: 'Chờ kiểm tra', color: 'warning' };
-    case 'BLOCKED':
-      return { label: 'Phong tỏa', color: 'error' };
-    default:
-      return { label: qualityCode || '—', color: 'default' };
-  }
+export interface PurchaseReceiptReviewProps {
+  receipt: ReceivingDocument;
+  actions: UseReceiptActionsReturn;
+  onReload: () => void;
 }
 
 export function PurchaseReceiptReview({
   receipt,
+  actions,
   onReload,
-}: {
-  receipt: ReceivingDocument;
-  onReload: () => void;
-}) {
-  const hasPost = useHasPermission('goods_receipt_inspection:post');
-  const hasUpdate = useHasPermission('goods_receipt_inspection:update');
-  const hasReverse = useHasPermission('goods_receipt_inspection:reverse');
-  const canReadPO = useHasPermission('purchase_order:read');
-  const canPost = hasPost && canReadPO && receipt.capabilities?.post !== false;
-  const canCancel = hasUpdate && canReadPO && receipt.capabilities?.cancel !== false;
-  const canReverse = hasPost && canReadPO && hasReverse && receipt.capabilities?.reversePreflight !== false;
-
-  const source = useGetPurchaseOrderQuery(receipt.header.purchaseOrderId, {
-    skip: receipt.workflowStatus === 'POSTED' ? !canReverse : !canPost && !canCancel,
-  });
-
-  const [command, state] = useReceivingCommandMutation();
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState('');
-  const [review, setReview] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
-  const [reverseModalOpen, setReverseModalOpen] = useState(false);
-
-  const pending = useRef<{ action: 'post' | 'cancel'; body: Record<string, unknown> } | null>(null);
-
-  const run = async (action: 'post' | 'cancel') => {
-    if (action === 'post' ? !canPost : !canCancel) return;
-    if (action === 'cancel' && !reason.trim()) {
-      setReasonError('Vui lòng nhập lý do hủy phiếu nháp.');
-      return;
-    }
-    setReasonError('');
-    if (pending.current && pending.current.action !== action) return;
-    const payload = pending.current ?? {
-      action,
-      body: {
-        expectedVersion: receipt.version,
-        expectedPoVersion: source.data?.data.version,
-        operationKey: crypto.randomUUID(),
-        ...(action === 'cancel' ? { reason: reason.trim() } : {}),
-      },
-    };
-    pending.current = payload;
-    try {
-      await command({
-        url: `/goods-receipts/purchase/${receipt._id}/${action}`,
-        method: 'POST',
-        body: payload.body,
-      }).unwrap();
-      pending.current = null;
-      setUncertain(false);
-      setReview(false);
-      onReload();
-    } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'status' in error &&
-        typeof error.status === 'number' &&
-        error.status < 500
-      ) {
-        pending.current = null;
-        setUncertain(false);
-      } else {
-        setUncertain(true);
-      }
-    }
-  };
-
-  const statusTag = getReceiptStatusTag(receipt.workflowStatus);
-
+}: PurchaseReceiptReviewProps) {
   const lineColumns = [
     {
       title: 'Mặt hàng',
       key: 'productNameSnapshot',
       render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="font-medium text-slate-900">
+        <span className="font-medium text-text-main">
           {line.productNameSnapshot ?? line.details?.poLineId ?? line._id}
         </span>
       ),
@@ -134,26 +35,32 @@ export function PurchaseReceiptReview({
       title: 'Mã lô',
       key: 'lotId',
       render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="font-mono text-slate-700">
+        <span className="font-mono text-xs bg-slate-100 text-text-secondary px-2 py-0.5 rounded border border-border-divider">
           {line.lotLabelSnapshot ?? line.lotId ?? '—'}
         </span>
       ),
     },
     {
-      title: 'Số lượng chứng từ',
-      key: 'enteredQty',
+      title: 'Số lượng',
+      key: 'qty',
       align: 'right' as const,
-      render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="tabular-nums text-slate-800">{line.enteredQty}</span>
-      ),
-    },
-    {
-      title: 'Số lượng quy đổi',
-      key: 'qtyBase',
-      align: 'right' as const,
-      render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="tabular-nums font-semibold text-slate-900">{line.qtyBase}</span>
-      ),
+      render: (_: unknown, line: ReceivingDocumentLine) => {
+        const uom = line.enteredUomCodeSnapshot;
+        return (
+          <div className="text-right">
+            <span className="tabular-nums font-semibold text-text-main">
+              {line.qtyBase}
+              {line.baseUnitSnapshot ? ` ${line.baseUnitSnapshot}` : (uom && line.enteredQty === line.qtyBase ? ` ${uom}` : '')}
+            </span>
+            {line.enteredQty !== undefined && line.enteredQty !== line.qtyBase && (
+              <div className="text-xs text-text-muted tabular-nums">
+                {line.enteredQty}
+                {uom ? ` ${uom}` : ''} (chứng từ)
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Chất lượng',
@@ -165,203 +72,203 @@ export function PurchaseReceiptReview({
     },
   ];
 
+  const poDisplay =
+    actions.canReadPO && receipt.header?.purchaseOrderId ? (
+      <Link
+        to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
+        className="font-medium text-brand hover:underline inline-flex items-center gap-1"
+      >
+        {actions.source.data?.data.documentNo || receipt.header.purchaseOrderId}
+        <ExportOutlined className="text-xs" />
+      </Link>
+    ) : (
+      <span>{receipt.header?.purchaseOrderId || '—'}</span>
+    );
+
+  const arrivedAtDisplay = receipt.header?.arrivedAt
+    ? formatDate(receipt.header.arrivedAt, 'Asia/Ho_Chi_Minh')
+    : '—';
+
+  const descriptionItems = [
+    {
+      key: 'purchaseOrderId',
+      label: 'Đơn mua',
+      children: poDisplay,
+    },
+    {
+      key: 'supplierName',
+      label: 'Nhà cung cấp',
+      children: receipt.header?.supplierName || '—',
+    },
+    {
+      key: 'warehouseName',
+      label: 'Kho lưu trữ',
+      children: receipt.header?.warehouseName || '—',
+    },
+    {
+      key: 'arrivedAt',
+      label: 'Hàng đến',
+      children: arrivedAtDisplay,
+    },
+    {
+      key: 'delivererName',
+      label: 'Người giao',
+      children: receipt.header?.delivererName || '—',
+    },
+    {
+      key: 'delivererContact',
+      label: 'SĐT giao',
+      children: receipt.header?.delivererContact || '—',
+    },
+    {
+      key: 'deliveryReference',
+      label: 'Số phiếu giao',
+      children: receipt.header?.deliveryReference || '—',
+    },
+    {
+      key: 'postedAt',
+      label: 'Thời điểm ghi sổ',
+      children: formatDate(receipt.header?.postedAt, 'Asia/Ho_Chi_Minh') || '—',
+    },
+    {
+      key: 'postedBy',
+      label: 'Người ghi sổ',
+      children: receipt.header?.postedByName || '—',
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Thông tin chứng từ */}
-      <div className="border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <h2 className="font-mono text-base font-bold text-slate-900">{receipt.documentNo}</h2>
-            <Tag color={statusTag.color}>{statusTag.label}</Tag>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-slate-600 tabular-nums">Phiên bản: {receipt.version}</span>
-            {receipt.workflowStatus === 'POSTED' && canReverse && (
-              <Button
-                danger
-                size="small"
-                onClick={() => setReverseModalOpen(true)}
-              >
-                Đảo phiếu nhập kho
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 border-b border-slate-200 bg-slate-50/50 px-5 py-3.5 text-sm md:grid-cols-4">
-          <div>
-            <span className="block text-xs font-semibold uppercase text-slate-500">
-              Người giao hàng
-            </span>
-            <span className="mt-0.5 block font-medium text-slate-900">
-              {receipt.header?.delivererName || '—'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-xs font-semibold uppercase text-slate-500">
-              Số điện thoại giao
-            </span>
-            <span className="mt-0.5 block font-medium text-slate-900">
-              {receipt.header?.delivererContact || '—'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-xs font-semibold uppercase text-slate-500">
-              Số phiếu giao
-            </span>
-            <span className="mt-0.5 block font-mono font-medium text-slate-900">
-              {receipt.header?.deliveryReference || '—'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-xs font-semibold uppercase text-slate-500">
-              Số dòng mặt hàng
-            </span>
-            <span className="mt-0.5 block font-semibold tabular-nums text-slate-900">
-              {receipt.lines?.length ?? 0}
-            </span>
-          </div>
-        </div>
-
-        <Table
-          dataSource={receipt.lines ?? []}
-          columns={lineColumns}
-          rowKey="_id"
-          pagination={false}
+      {/* Thông tin chứng từ: Descriptions */}
+      <div className="border border-border-divider bg-bg-card p-5">
+        <Descriptions
+          items={descriptionItems}
           size="middle"
+          column={{ xs: 1, sm: 2, md: 3 }}
         />
+      </div>
 
-        {/* Thao tác với phiếu nháp */}
-        {(state.error || uncertain || receipt.workflowStatus === 'DRAFT') && (
-          <div className="space-y-4 border-t border-slate-200 p-5">
-            {state.error && (
-              <Alert
-                type="error"
-                message="Chưa thực hiện được thao tác. Dữ liệu được giữ lại; tải lại nguồn nếu đã thay đổi."
-              />
-            )}
-            {uncertain && (
-              <Alert
-                type="warning"
-                message="Chưa xác định kết quả. Thử lại đúng lệnh đang chờ."
-                action={
-                  <Button
-                    disabled={state.isLoading}
-                    onClick={() => pending.current && void run(pending.current.action)}
-                  >
-                    Thử lại thao tác
-                  </Button>
+      {/* Vùng thông báo duy nhất */}
+      <div className="space-y-3">
+        {actions.uncertain && (
+          <Alert
+            type="warning"
+            message="Chưa xác định kết quả. Thử lại đúng lệnh đang chờ."
+            action={
+              <Button
+                icon={<ReloadOutlined />}
+                disabled={actions.isLoading}
+                onClick={() =>
+                  actions.pending.current && void actions.run(actions.pending.current.action)
                 }
-              />
-            )}
-
-            {receipt.workflowStatus === 'DRAFT' && (canPost || canCancel) && (
-              <div className="space-y-4">
-                {source.error && (
-                  <Alert
-                    type="error"
-                    message="Không tải được phiên bản đơn mua hàng"
-                    action={<Button onClick={() => void source.refetch()}>Thử lại</Button>}
-                  />
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canPost &&
-                      !uncertain &&
-                      (!review ? (
-                        <Button type="primary" onClick={() => setReview(true)}>
-                          Xem lại trước ghi nhận
-                        </Button>
-                      ) : (
-                        <Button
-                          type="primary"
-                          loading={state.isLoading}
-                          disabled={!source.data || source.isFetching || Boolean(source.error)}
-                          onClick={() => void run('post')}
-                        >
-                          Xác nhận ghi nhận nhập kho
-                        </Button>
-                      ))}
-
-                    <Button
-                      disabled={uncertain || state.isLoading}
-                      onClick={() => {
-                        onReload();
-                        void source.refetch();
-                      }}
-                    >
-                      Tải lại chứng từ và nguồn
-                    </Button>
-                  </div>
-                </div>
-
-                {canCancel && (
-                  <div className="flex flex-wrap items-start gap-2 border-t border-slate-200 pt-4">
-                    <div className="w-72">
-                      <Input
-                        aria-label="Lý do hủy phiếu nháp"
-                        status={reasonError ? 'error' : undefined}
-                        disabled={uncertain || state.isLoading}
-                        value={reason}
-                        onChange={(e) => {
-                          setReason(e.target.value);
-                          if (reasonError) setReasonError('');
-                        }}
-                        placeholder="Nhập lý do hủy phiếu nháp..."
-                      />
-                      {reasonError && (
-                        <span className="mt-1 block text-xs text-red-500">{reasonError}</span>
-                      )}
-                    </div>
-                    <Button
-                      danger
-                      disabled={
-                        uncertain ||
-                        state.isLoading ||
-                        !source.data ||
-                        source.isFetching ||
-                        Boolean(source.error)
-                      }
-                      onClick={() => void run('cancel')}
-                    >
-                      Hủy phiếu nháp
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+              >
+                Thử lại
+              </Button>
+            }
+          />
         )}
 
+        {actions.error && !actions.uncertain && (
+          <Alert type="error" message={getCommandErrorMessage(actions.error)} />
+        )}
+
+        {receipt.workflowStatus === 'DRAFT' &&
+          (actions.canPost || actions.canCancel) &&
+          actions.source.error &&
+          !actions.uncertain &&
+          !actions.error && (
+            <Alert
+              type="error"
+              message="Không tải được phiên bản đơn mua hàng"
+              action={
+                <Button icon={<ReloadOutlined />} onClick={() => void actions.source.refetch()}>
+                  Thử lại
+                </Button>
+              }
+            />
+          )}
+
         {receipt.workflowStatus === 'CANCELLED' && (
-          <div className="border-t border-slate-200 p-4">
-            <Alert type="warning" message="Phiếu nhập kho đã hủy." />
-          </div>
+          <Alert type="warning" message="Phiếu nhập kho đã hủy." />
+        )}
+
+        {receipt.workflowStatus === 'REVERSED' && (
+          <Alert type="warning" message="Phiếu đã được đảo nhập." />
         )}
       </div>
 
+      <div className="border border-border-divider bg-bg-card">
+        <Table dataSource={receipt.lines ?? []} columns={lineColumns} rowKey="_id" pagination={false} size="middle" />
+      </div>
+
       {/* Reverse Modal */}
-      {canReverse && reverseModalOpen && (
+      {actions.canReverse && actions.reverseModalOpen && (
         <PurchaseReceiptReverseModal
-          open={reverseModalOpen}
+          open={actions.reverseModalOpen}
           receipt={receipt}
-          poVersion={source.data?.data?.version}
-          onClose={() => setReverseModalOpen(false)}
+          poVersion={actions.source.data?.data?.version}
+          onClose={() => actions.setReverseModalOpen(false)}
           onReversed={() => {
-            setReverseModalOpen(false);
+            actions.setReverseModalOpen(false);
             onReload();
           }}
         />
       )}
 
-      {/* Khu vực Xếp hàng lên kệ khi phiếu đã nhập kho */}
-      {receipt.workflowStatus === 'POSTED' && (
-        <ReceiptPutawayWorkspace
-          receiptId={receipt._id}
-          receiptNo={receipt.documentNo}
-          onChanged={onReload}
-        />
+      {/* Cancel Modal */}
+      {actions.canCancel && (
+        <Modal
+          open={actions.cancelModalOpen}
+          title={`Hủy phiếu nháp ${receipt.documentNo}`}
+          onCancel={() => actions.setCancelModalOpen(false)}
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <Button onClick={() => actions.setCancelModalOpen(false)}>Hủy bỏ</Button>
+              <Button
+                danger
+                type="primary"
+                loading={actions.isLoading}
+                disabled={
+                  actions.uncertain ||
+                  actions.isLoading ||
+                  !actions.source.data ||
+                  actions.source.isFetching ||
+                  Boolean(actions.source.error)
+                }
+                onClick={async () => {
+                  const ok = await actions.run('cancel');
+                  if (ok) {
+                    actions.setCancelModalOpen(false);
+                  }
+                }}
+              >
+                Hủy phiếu
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-text-secondary">
+              Vui lòng nhập lý do hủy phiếu nháp. Thao tác này không thể hoàn tác.
+            </p>
+            <div>
+              <Input
+                aria-label="Lý do hủy phiếu nháp"
+                status={actions.reasonError ? 'error' : undefined}
+                disabled={actions.uncertain || actions.isLoading}
+                value={actions.reason}
+                onChange={(e) => {
+                  actions.setReason(e.target.value);
+                  if (actions.reasonError) actions.setReasonError('');
+                }}
+                placeholder="Nhập lý do hủy phiếu nháp..."
+              />
+              {actions.reasonError && (
+                <span className="mt-1 block text-xs text-red-500">{actions.reasonError}</span>
+              )}
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

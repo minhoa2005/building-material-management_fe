@@ -292,11 +292,11 @@ describe('purchase order detail', () => {
     expect(screen.getByText('50')).toBeInTheDocument();
 
     // Documents list
-    expect(await screen.findByText('Lịch sử phiếu kiểm / nhập kho (2)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Chứng từ liên kết/ }));
+    expect(await screen.findByText('Biên bản kiểm')).toBeInTheDocument();
     expect(screen.getByText('PNK-001')).toBeInTheDocument();
     expect(screen.getByText('PKH-001')).toBeInTheDocument();
-    expect(screen.getByText('Phiếu nhập kho')).toBeInTheDocument();
-    expect(screen.getByText('Phiếu kiểm hàng')).toBeInTheDocument();
+    expect(screen.getByText('Phiếu nhập mua')).toBeInTheDocument();
     expect(screen.getByText('Đã nhập kho')).toBeInTheDocument();
     expect(screen.getByText('Đã chốt kiểm')).toBeInTheDocument();
   });

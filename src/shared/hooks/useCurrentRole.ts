@@ -10,6 +10,7 @@ export interface CurrentUser {
   email?: string;
   roleTitle?: string;
   warehouseId?: string;
+  warehouseIds?: string[];
   permissions?: string[];
 }
 

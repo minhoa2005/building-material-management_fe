@@ -222,6 +222,11 @@ export const mockReplenishmentDetail = {
 };
 
 export const handlers: HttpHandler[] = [
+  http.get('*/custody-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/putaway-tasks', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/goods-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/warehouses', () => HttpResponse.json({ success: true, data: { warehouses: [] } })),
+  http.get('*/warehouse-locations', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   ...orderHandlers,
   http.post('http://localhost:8080/api/v1/notifications/new-cases', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),

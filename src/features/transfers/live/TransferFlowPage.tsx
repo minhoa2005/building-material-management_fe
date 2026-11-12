@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getCurrentUser, useCurrentRole } from '@shared/hooks';
+import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import {
   useLiveTransfersQuery,
   useLiveTransferQuery,
@@ -9,13 +9,17 @@ import {
   useCreateDispatchMutation,
   useCreateRequirementMutation,
   useConfirmTransferTaskMutation,
-  useReceiveTransferMutation,
   useCloseTransferMutation,
 } from './api';
 
 const field = 'block w-full rounded border px-3 py-2';
 const btn = 'rounded border px-3 py-2 disabled:opacity-50';
 const key = () => crypto.randomUUID();
+const statusLabels: Record<string, string> = {
+  OPEN: 'Đang mở', DRAFT: 'Bản nháp', PENDING_APPROVAL: 'Chờ duyệt', APPROVED: 'Đã duyệt',
+  COMPLETED: 'Hoàn tất', POSTED: 'Đã ghi tồn', CONFIRMED: 'Đã xác nhận',
+  CANCELLED: 'Đã hủy', REJECTED: 'Đã từ chối', REVISE: 'Yêu cầu chỉnh sửa',
+};
 
 function err(e: unknown): string {
   const errObj = e as { data?: { message?: string } } | undefined;
@@ -27,6 +31,7 @@ export function TransferFlowPage() {
   const navigate = useNavigate();
   const role = useCurrentRole();
   const user = getCurrentUser();
+  const canReceive = useHasPermission('stock_transfer:receive');
   const detail = useLiveTransferQuery(id ?? '', { skip: !id });
   const list = useLiveTransfersQuery({ page: 1, limit: 50 }, { skip: Boolean(id) });
   const [create] = useCreateTransferMutation(),
@@ -34,7 +39,6 @@ export function TransferFlowPage() {
     [dispatch] = useCreateDispatchMutation(),
     [requirement] = useCreateRequirementMutation(),
     [confirm] = useConfirmTransferTaskMutation(),
-    [receive] = useReceiveTransferMutation(),
     [close] = useCloseTransferMutation();
   const [message, setMessage] = useState('');
   const [form, setForm] = useState({
@@ -61,7 +65,6 @@ export function TransferFlowPage() {
       <main className="space-y-5 p-6">
         <header>
           <h1 className="text-2xl font-bold">Điều chuyển giữa kho</h1>
-          <p>Tạo TR, duyệt, xuất, nhận và cất hàng theo luồng BF04.</p>
         </header>
         {role === 'warehouse' && (
           <form
@@ -115,7 +118,7 @@ export function TransferFlowPage() {
               key={t.id}
               to={`/transfers/${t.id}`}
             >
-              <b>{t.documentNo}</b> · {t.status} · {t.lines?.length ?? 0} dòng
+              <b>{t.documentNo}</b> · {statusLabels[t.status] ?? '—'} · {t.lines?.length ?? 0} dòng
             </Link>
           ))}
         </div>
@@ -133,8 +136,9 @@ export function TransferFlowPage() {
     );
 
   const warehouse = role === 'warehouse';
-  const source = warehouse && user?.warehouseId === t.sourceWarehouseId;
-  const destination = warehouse && user?.warehouseId === t.destinationWarehouseId;
+  const assigned = user?.warehouseIds ?? (user?.warehouseId ? [user.warehouseId] : []);
+  const source = warehouse && assigned.includes(t.sourceWarehouseId);
+  const destination = warehouse && assigned.includes(t.destinationWarehouseId);
   const pending = t.status === 'PENDING_APPROVAL';
   const action = (title: string, fn: () => Promise<unknown>) => (
     <button className={btn} onClick={() => void run(fn)}>
@@ -148,7 +152,7 @@ export function TransferFlowPage() {
       <header>
         <h1 className="text-2xl font-bold">{t.documentNo}</h1>
         <p>
-          {t.status} · phiên bản {t.version}
+          {statusLabels[t.status] ?? '—'} · phiên bản {t.version}
         </p>
         <p>{t.reason}</p>
       </header>
@@ -204,23 +208,12 @@ export function TransferFlowPage() {
                 }).unwrap()
               )
             )}
-        {destination &&
-          t.dispatches
-            ?.filter((d) => d.status === 'POSTED')
-            .map((d) =>
-              action('Ghi nhận nhận hàng', () =>
-                receive({
-                  id: d.id,
-                  body: {
-                    idempotencyKey: key(),
-                    expectedVersion: d.version,
-                    lines: JSON.parse(
-                      prompt('JSON dòng nhận: dispatchLineId, locationId, qtyBase, qualityCode, damageReason') || '[]'
-                    ),
-                  },
-                }).unwrap()
-              )
-            )}
+        {destination && canReceive && t.status === 'APPROVED' && t.dispatches
+          ?.filter(doc => doc.status === 'POSTED' && doc.dispatchedBy !== user?.id
+            && t.progress?.find(row => row.dispatchId === doc.id)?.lines.some(row => Number(row.remainingQtyBase) > 0))
+          .map(doc => <Link className={btn} key={doc.id} to={`/receipts/create?kind=TRANSFER&sourceId=${encodeURIComponent(doc.id)}`}>
+            Lập phiếu nhập · {doc.documentNo}
+          </Link>)}
         {destination &&
           t.receipts
             ?.filter((r) => !t.internalRequirements?.some((x) => x.sourceDocumentId === r.id))
@@ -266,10 +259,10 @@ export function TransferFlowPage() {
         <h2 className="font-semibold">Phiếu xuất và nhận</h2>
         {[...(t.dispatches ?? []), ...(t.receipts ?? [])].map((d) => (
           <div className="rounded border p-3" key={d.id}>
-            <b>{d.documentNo}</b> · {d.status} · phiên bản {d.version}
+            <b>{d.documentNo}</b> · {statusLabels[d.status] ?? '—'} · phiên bản {d.version}
             {d.lines?.map((l) => (
               <p key={l.id}>
-                {l.productName} · {l.qtyBase} · {l.qualityCode ?? ''}
+                {l.productName} · {l.qtyBase} · {l.qualityCode === 'GOOD' ? 'Đạt' : l.qualityCode === 'DAMAGED' ? 'Hư hỏng' : ''}
               </p>
             ))}
           </div>
@@ -277,7 +270,7 @@ export function TransferFlowPage() {
         <h2 className="font-semibold">TO tự sinh</h2>
         {t.tasks?.map((task) => (
           <p key={task.id}>
-            {task.documentNo} · {task.taskKind} · {task.status}
+            {task.documentNo} · {task.taskKind === 'PICK' ? 'Soạn hàng' : 'Cất hàng'} · {statusLabels[task.status] ?? '—'}
           </p>
         ))}
       </section>

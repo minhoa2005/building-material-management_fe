@@ -78,28 +78,28 @@ describe('API-backed PO draft actions', () => {
     expect(payloads[1]).toMatchObject({ expectedVersion: 5 });
     expect(payloads[1].operationKey).not.toBe(payloads[0].operationKey);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument());
-    expect(await screen.findByText('OPEN')).toBeInTheDocument();
+    expect(await screen.findByText('Chờ nhận hàng')).toBeInTheDocument();
     cleanup();
     mount('warehouse', ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create']);
-    expect(await screen.findByRole('button', { name: 'Tiếp nhận đợt mới' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tiếp nhận hàng/ })).toBeInTheDocument();
   });
 
   it.each(['warehouse', 'owner', 'admin', 'sales'])('hides draft actions from %s even with update permission', async role => {
     mount(role);
-    await screen.findByText('DRAFT');
+    await screen.findByText('Bản nháp');
     expect(screen.queryByRole('button', { name: 'Sửa PO nháp' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Tiếp nhận đợt mới' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tiếp nhận hàng/ })).not.toBeInTheDocument();
   });
 
   it('hides actions without update permission or server draft access', async () => {
     mount('accountant', ['purchase_order:read']);
-    await screen.findByText('DRAFT');
+    await screen.findByText('Bản nháp');
     expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
     cleanup();
     order.draftEdit = null;
     mount();
-    await screen.findByText('DRAFT');
+    await screen.findByText('Bản nháp');
     expect(screen.queryByRole('button', { name: 'Sửa PO nháp' })).not.toBeInTheDocument();
   });
 

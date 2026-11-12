@@ -6,7 +6,6 @@ export * from './PurchaseOrderDraftActions';
 export * from './PurchaseOrderProgressTable';
 export * from './PurchaseOrderDocumentsTable';
 export * from './RescheduleExpectedOnModal';
-export * from './ReceivingWorkspace';
 export * from './SupplierConfirmationModal';
 export * from './CancelPurchaseOrderModal';
 export * from './EditPurchaseOrderModal';

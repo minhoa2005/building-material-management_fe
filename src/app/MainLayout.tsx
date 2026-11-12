@@ -35,7 +35,7 @@ import { getCurrentUser, useCurrentRole, useSessionPermissions } from '@shared/h
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
-import { routesConfig } from './routes.config';
+import { hasRoutePermissions, routesConfig } from './routes.config';
 
 export interface MainLayoutProps {
   groups?: MenuGroup[];
@@ -152,8 +152,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <HistoryOutlined />;
         case '/purchase-orders':
           return <ShoppingOutlined />;
+        case '/inspections':
+          return <AuditOutlined />;
         case '/receipts':
           return <ImportOutlined />;
+        case '/putaway-tasks':
+          return <InboxOutlined />;
+        case '/custody-receipts':
+          return <SafetyCertificateOutlined />;
         case '/defective-goods':
           return <WarningOutlined />;
         case '/location-moves':
@@ -188,7 +194,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         (route) =>
           Boolean(route.meta?.sidebar) &&
           (!route.meta?.allowedRoles || route.meta.allowedRoles.includes(currentUserRole)) &&
-          (!route.meta?.requiredPermission || permissions.includes(route.meta.requiredPermission) || (getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false)),
+          hasRoutePermissions(route.meta, [...permissions, ...(getCurrentUser()?.permissions ?? [])]),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;

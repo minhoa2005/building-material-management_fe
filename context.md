@@ -1,3 +1,5 @@
+> **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
+
 # WMSD — Agent context FE
 
 > **Quy đổi trên chi tiết sản phẩm — 09/11/2026.** Tab **Quy cách đóng gói & Quy đổi** hiển thị `currentConversions` của lô đã xác minh được tạo gần nhất, hoặc cấu hình cấp sản phẩm theo điều kiện dự phòng của BE. Tab **Lịch sử quy đổi** hiển thị danh sách phiên bản riêng. Xem [hợp đồng Conversion](../be/git_doc/docs/08_api/CONVERSIONS.md).

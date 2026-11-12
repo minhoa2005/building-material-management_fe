@@ -16,6 +16,7 @@ export interface LoginResponseData {
     roles?: string[];
     primaryRole?: string;
     permissions?: string[];
+    warehouseIds?: string[];
   };
 }
 
@@ -28,6 +29,7 @@ export interface CurrentUserProfile {
   roles?: string[];
   primaryRole?: string;
   permissions: string[];
+  warehouseIds?: string[];
 }
 
 export interface ApiResponse<T> {

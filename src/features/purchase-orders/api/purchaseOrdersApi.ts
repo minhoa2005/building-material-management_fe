@@ -148,7 +148,7 @@ export interface ReceivingSummaryDocumentLine {
 }
 
 export interface ReceivingSummaryDocument {
-  kind: 'INSPECTION' | 'GR_PURCHASE';
+  kind: 'INSPECTION' | 'GR_PURCHASE' | 'CUSTODY_RECEIPT' | 'PUTAWAY';
   id: string;
   documentNo: string;
   workflowStatus: string;
