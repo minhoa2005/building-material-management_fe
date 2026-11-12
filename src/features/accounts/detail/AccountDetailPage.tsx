@@ -1,8 +1,58 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert,Button,Form } from '@shared/ui';
-import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { useGetUserByIdQuery,useUpdateUserMutation,useToggleUserStatusMutation,type UpdateUserPayload } from '../api/accountsApi';
-import { AccountFields } from '../step/CreateAccountPage';
-export function AccountDetailPage(){const {id=''}=useParams(),allowed=useHasPermission('user:update');const {data,error}=useGetUserByIdQuery(id),[update,{isLoading}]=useUpdateUserMutation(),[status,{isLoading:changing}]=useToggleUserStatusMutation(),[failure,setFailure]=useState('');const account=data?.data;if(error)return <Alert type="error" message="Không tải được tài khoản"/>;if(!account)return <p>Đang tải…</p>;const report=(e:unknown)=>setFailure((e as {data?:{message?:string}}).data?.message||'Không lưu được tài khoản');const save=async(values:UpdateUserPayload)=>{try{await update({id,data:{...values,email:values.email||undefined,password:values.password||undefined}}).unwrap();setFailure('');}catch(e){report(e);}};return <div className="p-6 space-y-4"><Button to="/accounts">Quay lại</Button><h1>{account.username} · {account.fullName}</h1><p>Trạng thái: {account.status}</p>{failure&&<Alert type="error" message={failure}/ >}{allowed?<><Form key={JSON.stringify(account)} layout="vertical" initialValues={{fullName:account.fullName,email:account.email,phone:account.phone,roleCode:account.role.toUpperCase(),warehouseIds:account.warehouseIds||[]}} onFinish={save}><AccountFields editing/><Button htmlType="submit" loading={isLoading}>Lưu thay đổi</Button></Form><Button loading={changing} onClick={async()=>{try{await status({id,isActive:account.status!=='active'}).unwrap();}catch(e){report(e);}}}>{account.status==='active'?'Vô hiệu hóa':'Kích hoạt'}</Button></>:<p>Vai trò: {account.role} · Kho: {account.warehouseIds?.join(', ')||'Chưa phân công'}</p>}</div>;}
+import { Alert, Button, Form, Tag } from '@shared/ui';
+import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
+import { useGetUserByIdQuery, useUpdateUserMutation, useToggleUserStatusMutation, useUserOptionsQuery, type UpdateUserPayload } from '../api/accountsApi';
+import { AccountFields } from '../components/AccountFields';
+import { AccountStatusModal } from '../components/AccountStatusModal';
+import '../accounts.css';
+
+export function AccountDetailPage() {
+  const { id = '' } = useParams();
+  const allowed = useHasPermission('user:update');
+  const { data, error, isLoading: loadingAccount, refetch } = useGetUserByIdQuery(id);
+  const options = useUserOptionsQuery();
+  const [update, { isLoading }] = useUpdateUserMutation();
+  const [status, { isLoading: changing }] = useToggleUserStatusMutation();
+  const [failure, setFailure] = useState('');
+  const [success, setSuccess] = useState('');
+  const [confirmStatus, setConfirmStatus] = useState(false);
+  const account = data?.data;
+  const report = (e: unknown) => { setSuccess(''); setFailure((e as { data?: { message?: string } })?.data?.message || 'Không lưu được tài khoản. Vui lòng thử lại.'); };
+  const save = async (values: UpdateUserPayload) => {
+    if (!allowed || !account || !options.data || options.error) return;
+    const changes: UpdateUserPayload = {};
+    if (values.fullName?.trim() !== account.fullName) changes.fullName = values.fullName?.trim();
+    if ((values.phone?.trim() ?? '') !== (account.phone ?? '')) changes.phone = values.phone?.trim() ?? '';
+    if (values.email?.trim() && values.email.trim() !== account.email) changes.email = values.email.trim();
+    if (values.roleCode !== account.role.toUpperCase()) changes.roleCode = values.roleCode;
+    if ([...(values.warehouseIds ?? [])].sort().join('|') !== [...(account.warehouseIds ?? [])].sort().join('|')) changes.warehouseIds = values.warehouseIds ?? [];
+    if (values.password) changes.password = values.password;
+    try {
+      if (Object.keys(changes).length) await update({ id, data: changes }).unwrap();
+      setFailure(''); setSuccess(Object.keys(changes).length ? 'Đã lưu thông tin tài khoản.' : 'Thông tin tài khoản chưa có thay đổi.');
+    } catch (e) { report(e); }
+  };
+  const roleName = options.data?.data.roles.find(r => r.code.toLowerCase() === account?.role.toLowerCase())?.name || account?.role;
+  const warehouses = account?.warehouseIds?.map(warehouseId => options.data?.data.warehouses.find(w => w.id === warehouseId)?.name || 'Kho đã phân công').join(', ');
+  return <div className="admin-page"><header className="admin-heading"><div><h1>Chi tiết tài khoản</h1><p>{account ? `${account.username} · ${account.fullName}` : 'Thông tin nhân viên và quyền truy cập'}</p></div><Button variant="outline" to="/accounts">Về danh sách</Button></header>
+    {error && <Alert type="error" message="Không tải được tài khoản." action={<Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>} />}
+    {loadingAccount && <p role="status">Đang tải tài khoản…</p>}
+    {failure && <Alert type="error" message={failure} />}{success && <Alert type="success" message={success} />}
+    {account && !error && <><section className="admin-panel"><div className="admin-heading"><h2>{account.fullName}</h2><Tag color={account.status === 'active' ? 'green' : 'red'}>{account.status === 'active' ? 'Hoạt động' : 'Đã vô hiệu hóa'}</Tag></div>
+      <dl className="admin-summary"><div><dt>Tên đăng nhập</dt><dd>{account.username}</dd></div><div><dt>Vai trò</dt><dd>{roleName}</dd></div><div><dt>Email</dt><dd>{account.email || 'Chưa cập nhật'}</dd></div><div><dt>Điện thoại</dt><dd>{account.phone || 'Chưa cập nhật'}</dd></div><div><dt>Kho được phân công</dt><dd>{warehouses || 'Chưa phân công'}</dd></div>{account.status === 'inactive' && <div><dt>Lý do khoá</dt><dd>{account.lockReason || 'Không có lý do (dữ liệu cũ)'}</dd></div>}</dl>
+    </section>
+    {allowed && <section className="admin-panel"><h2>Cập nhật thông tin</h2><Form key={JSON.stringify(account)} layout="vertical" disabled={isLoading || changing}
+      initialValues={{ fullName: account.fullName, email: account.email, phone: account.phone, roleCode: account.role.toUpperCase(), warehouseIds: account.warehouseIds || [] }} onFinish={save}>
+      <AccountFields editing emailRequired={!!account.email} currentRole={account.role.toUpperCase()} currentWarehouseIds={account.warehouseIds} />
+      <div className="admin-save-bar"><Button htmlType="submit" loading={isLoading} disabled={!options.data || !!options.error || changing}>Lưu thay đổi</Button></div>
+    </Form></section>}
+    {allowed && <section className="admin-panel"><div className="admin-heading"><div><h2>Trạng thái truy cập</h2><p className="admin-muted">Tài khoản bị vô hiệu hóa không thể tiếp tục sử dụng hệ thống.</p></div>
+      <Button variant={account.status === 'active' ? 'danger-outline' : 'outline'} disabled={isLoading || changing || account.status === 'active' && getCurrentUser()?.id === id} onClick={() => setConfirmStatus(true)}>{account.status === 'active' ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản'}</Button>
+    </div></section>}
+    {confirmStatus && <AccountStatusModal username={account.username} active={account.status === 'active'} loading={changing} onCancel={() => { if (!changing) setConfirmStatus(false); }} onConfirm={async reason => {
+      try { await status({ id, isActive: account.status !== 'active', reason }).unwrap(); setConfirmStatus(false); setFailure(''); setSuccess('Đã cập nhật trạng thái tài khoản.'); } catch (e) { setConfirmStatus(false); report(e); }
+    }} />}</>}
+  </div>;
+}
 export default AccountDetailPage;
