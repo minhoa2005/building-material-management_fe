@@ -209,6 +209,7 @@ export function ExternalReferencesPage() {
           <Form
             form={form}
             layout="vertical"
+            className="flex min-w-0 flex-col gap-6"
             initialValues={{ status: 'RECORDED', referenceKind: 'INVOICE', lines: [{}] }}
             onFinish={submit}
             scrollToFirstError
@@ -256,7 +257,7 @@ export function ExternalReferencesPage() {
                   showIcon
                   message="Lưu tham chiếu này xác nhận Kế toán đã đối chiếu nguồn lịch sử với chứng cứ, khách hàng, kho, lô, quy đổi và lượng đã trả."
                 />
-                <div className="grid gap-x-6 lg:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                   <Form.Item name="customerId" label="Khách đã nhận hàng lịch sử" rules={required}>
                     <RecordPicker kind="customers" title="Khách hàng" />
                   </Form.Item>
@@ -314,7 +315,7 @@ export function ExternalReferencesPage() {
                 )}
               </>
             )}
-            <div className="grid gap-x-6 lg:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
               <Form.Item name="sourceSystem" label="Hệ thống ngoài" rules={required}>
                 <Input placeholder="MISA / chứng từ giấy" />
               </Form.Item>
@@ -360,7 +361,7 @@ export function ExternalReferencesPage() {
                       key={`${historical}-${documentId}-${key}`}
                       className="space-y-4 border-b border-card-border pb-4"
                     >
-                      <div className="grid gap-x-6 lg:grid-cols-2">
+                      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                         {historical ? (
                           <Form.Item
                             name={[name, 'lotId']}
@@ -462,6 +463,7 @@ export function ExternalReferencesPage() {
             <Button
               type="primary"
               htmlType="submit"
+              className="w-full sm:w-auto sm:self-start"
               loading={state.isLoading}
               disabled={!historical && context.isFetching}
             >

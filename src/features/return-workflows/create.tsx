@@ -22,7 +22,7 @@ import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
   return <section className="space-y-4 border-b border-card-border pb-4">
-    <div className="grid gap-x-6 lg:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
       <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} hint={disabled ? supplier ? 'Chọn kho, NCC và tồn nguồn trước.' : filters.purpose === 'customer-returns' ? 'Chọn kho và khách hàng trước.' : 'Chọn kho xử lý trước.' : 'Tìm theo số chứng từ, sản phẩm hoặc mã lô.'} onSelect={onSelect} />
       </Form.Item>
@@ -138,6 +138,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
         <Form
           form={form}
           layout="vertical"
+          className="flex min-w-0 flex-col gap-6"
           onFinish={submit}
           initialValues={{ sourceKind: 'MANUAL', includeProposal: 'no', lines: [] }}
           scrollToFirstError
@@ -159,7 +160,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           <Typography.Title level={4} className="mb-4">
             Nguồn hàng
           </Typography.Title>
-          <div className="grid gap-x-6 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
             <Form.Item name="warehouseId" label="Kho xử lý" rules={required}>
               <Select
                 allowClear
@@ -196,7 +197,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           </div>
           {resource === 'defects' ? (
             <>
-              <div className="grid gap-x-6 lg:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                 <Form.Item
                   name="quantity"
                   label={`Số lượng nghi lỗi${balance?.unit ? ` (${balance.unit})` : ''}`}
@@ -267,7 +268,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     />
                   </Form.Item>
                   {proposal === 'yes' && (
-                    <div className="grid gap-x-6 lg:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                       <Form.Item name="outcome" label="Hướng xử lý đề xuất" rules={required}>
                         <Select
                           options={[
@@ -316,7 +317,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               }
             />
           )}
-          <Form.Item className="mt-6" name="note" label="Lý do / ghi chú chung" rules={required}>
+          <Form.Item name="note" label="Lý do / ghi chú chung" rules={required}>
             <Input.TextArea rows={3} />
           </Form.Item>
           {['defects', 'failed-deliveries'].includes(resource) && (
@@ -333,7 +334,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               className="mb-4"
             />
           )}
-          <div className="flex flex-col gap-3 sm:flex-row mt-6">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <Button
               className="w-full sm:w-auto"
               type="primary"

@@ -1,23 +1,15 @@
 import { Form, Select } from '@shared/ui';
 import { RecordPicker } from '../../RecordPicker';
-import { status, type Resource } from '../../workflow-ui';
-import { workflowStatuses } from '../workflowStatuses';
+import { type Resource } from '../../workflow-ui';
 
-export function WorkflowFilterFields({ resource }: { resource: Resource }) {
+export function WorkflowFilterFields({ resource, section }: { resource: Resource; section: 'primary' | 'advanced' }) {
   return <>
-          <Form.Item name="status" label="Trạng thái">
-            <Select
-              allowClear
-              className="min-w-44"
-              options={workflowStatuses[resource].map((x) => ({ value: x, label: status(x) }))}
-            />
-          </Form.Item>
-          {resource === 'supplier-returns' && (
+          {resource === 'supplier-returns' && section === 'primary' && (
             <Form.Item name="supplierId" label="NCC">
               <RecordPicker kind="suppliers" title="Nhà cung cấp" />
             </Form.Item>
           )}
-          {resource === 'defects' && (
+          {resource === 'defects' && section === 'primary' && (
             <>
               <Form.Item name="lotId" label="Lô">
                 <RecordPicker kind="lots" title="Lô hàng" />
@@ -37,6 +29,10 @@ export function WorkflowFilterFields({ resource }: { resource: Resource }) {
               <Form.Item name="locationId" label="Vị trí">
                 <RecordPicker kind="locations" title="Vị trí kho" />
               </Form.Item>
+            </>
+          )}
+          {resource === 'defects' && section === 'advanced' && (
+            <>
               <Form.Item name="ownerPartyId" label="Chủ sở hữu">
                 <RecordPicker kind="parties" title="Chủ hàng" />
               </Form.Item>

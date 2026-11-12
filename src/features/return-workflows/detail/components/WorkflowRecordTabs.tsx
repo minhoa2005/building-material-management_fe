@@ -1,6 +1,29 @@
 import { Button, Card, Empty, Space, Tabs, Tag, message } from '@shared/ui';
 import { type WorkflowDocument, useLazyWorkflowEvidenceQuery } from '../../api';
 import { EvidenceUpload, errorText, historyNote, status, statusColor } from '../../workflow-ui';
+import { formatDate } from '@shared/lib';
+
+const historyLabels: Record<string, string> = {
+  CREATE_CR: 'Tạo đề nghị khách trả hàng',
+  INSPECT_CR: 'Kiểm tra hàng khách trả',
+  REASSESS_CR: 'Bổ sung kết quả kiểm tra',
+  DECIDE_CR: 'Quyết định đề nghị khách trả',
+  EXCEPTION_CR: 'Phê duyệt ngoại lệ trả hàng',
+  RECEIVE_CR: 'Nhận hàng khách trả',
+  HANDBACK_CR: 'Bàn giao hàng từ chối trả',
+  CREATE_FD: 'Ghi nhận giao thất bại',
+  INSPECT_FD: 'Kiểm tra hàng giao thất bại',
+  RECEIVE_FD: 'Nhận hàng giao thất bại',
+  CREATE_SR: 'Tạo đề nghị trả nhà cung cấp',
+  AGREEMENT_SR: 'Xác minh thỏa thuận nhà cung cấp',
+  DISPATCH_SR: 'Xuất trả nhà cung cấp',
+  ACK_SR: 'Ghi nhận phản hồi nhà cung cấp',
+  CLOSE_SR: 'Đối chiếu và đóng đề nghị trả',
+  CREATE_DEFECT: 'Ghi nhận hàng lỗi',
+  PROPOSE_DEFECT: 'Đề xuất xử lý hàng lỗi',
+  DECIDE_DEFECT: 'Quyết định xử lý hàng lỗi',
+  EXECUTE_DEFECT: 'Ghi nhận xử lý hàng lỗi',
+};
 
 export function WorkflowRecordTabs({ doc, canUploadEvidence, onUploaded }: {
   doc: WorkflowDocument;
@@ -63,11 +86,16 @@ export function WorkflowRecordTabs({ doc, canUploadEvidence, onUploaded }: {
       { key: 'history', label: `Lịch sử (${doc.history?.length || 0})`, children: <div>
         {!doc.history?.length && <Empty description="Chưa có lịch sử thao tác" />}
 
-        {doc.history?.map((x, i) => (
-          <p key={i} className="py-1 border-b border-border-divider last:border-b-0 text-sm">
-            {new Date(x.eventAt).toLocaleString('vi-VN')} · <span className="font-medium">{x.action}</span> ·{' '}
-            {historyNote(x.details)}
-          </p>
+        {doc.history?.map((x) => (
+          <div key={`${x.eventAt}-${x.action}-${x.details}`} className="grid gap-1 border-b border-border-divider py-3 text-sm last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
+            <div className="min-w-0">
+              <div className="font-medium">{historyLabels[x.action] || x.action}</div>
+              {historyNote(x.details) && <div className="mt-1 break-words text-text-secondary">{historyNote(x.details)}</div>}
+            </div>
+            <time className="shrink-0 text-text-secondary" dateTime={x.eventAt}>
+              {formatDate(x.eventAt, 'Asia/Ho_Chi_Minh') || '—'}
+            </time>
+          </div>
         ))}
 
       </div> },

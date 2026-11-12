@@ -1,18 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ClearOutlined, EyeOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Empty, Form, PageContainer, PageHeader, SearchFilterInput, Select, Table, Tabs, Tag } from '@shared/ui';
-import { AdvancedSearchDrawer } from '@shared/components';
+import { ClearOutlined, EyeOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Empty, Form, PageContainer, PageHeader, Input, Select, Table, Tabs, Tag } from '@shared/ui';
 import { type WorkflowDocument, useWorkflowListQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowFilterFields } from './components/WorkflowFilterFields';
 import { workflowStatuses } from './workflowStatuses';
 import { errorText, paths, status, statusColor, titles, createLabels, recordNames, type Resource } from '../workflow-ui';
-
-const filterLabels: Record<string, string> = {
-  supplierId: 'Nhà cung cấp', lotId: 'Lô hàng', sourceKind: 'Nguồn phát hiện',
-  locationId: 'Vị trí kho', ownerPartyId: 'Chủ hàng', hasEvidence: 'Chứng cứ',
-  unresolvedOnly: 'Lượng tồn đọng', disposition: 'Hướng xử lý',
-};
 
 export function WorkflowListPage({ resource }: { resource: Resource }) {
   const [filterForm] = Form.useForm();
@@ -65,73 +58,66 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
         }
       />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          {['customer-returns', 'failed-deliveries'].includes(resource) &&
-            optionQuery.data?.permissions.includes('customer_return:inspect') && (
-              <Selec
-                aria-label="Loại hàng quay về"
-                value={resource}
-                onChange={(value: Resource) => navigate(paths[value])}
-                options={[
-                  { value: 'customer-returns', label: 'Khách đã nhận rồi trả (CR)' },
-                  { value: 'failed-deliveries', label: 'Giao thất bại trước khách nhận (FD)' },
-                ]}
-                className="w-full lg:w-80"
+      <Card styles={{ body: { padding: 24 } }}>
+        <Form form={filterForm} layout="vertical" className="flex min-w-0 flex-col gap-4" onValuesChange={() => {
+          const values = filterForm.getFieldsValue(true) as Record<string, string | undefined>;
+          setFilters(current => ({
+            ...(current.status && { status: current.status }),
+            ...Object.fromEntries(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1])),
+          }));
+          setPage(1);
+        }}>
+          <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Form.Item label={`Tìm ${recordNames[resource]}`}>
+              <Input
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  if (!event.target.value) { setSearch(''); setPage(1); }
+                }}
+                onPressEnter={() => { setSearch(searchTerm.trim()); setPage(1); }}
+                placeholder={`Tìm theo mã ${recordNames[resource]} hoặc ghi chú`}
               />
+            </Form.Item>
+            <WorkflowFilterFields resource={resource} section="primary" />
+            {['customer-returns', 'failed-deliveries'].includes(resource) &&
+              optionQuery.data?.permissions.includes('customer_return:inspect') && (
+                <Form.Item label="Loại hàng quay về">
+                  <Select
+                    aria-label="Loại hàng quay về"
+                    value={resource}
+                    onChange={(value: Resource) => navigate(paths[value])}
+                    options={[
+                      { value: 'customer-returns', label: 'Khách đã nhận rồi trả (CR)' },
+                      { value: 'failed-deliveries', label: 'Giao thất bại trước khách nhận (FD)' },
+                    ]}
+                    className="w-full"
+                  />
+                </Form.Item>
+              )}
+          </div>
+          {resource === 'defects' && (
+            <div id="workflow-more-filters" hidden={!filtersOpen}>
+              <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+                <WorkflowFilterFields resource={resource} section="advanced" />
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="primary" icon={<SearchOutlined />} onClick={() => { setSearch(searchTerm.trim()); setPage(1); }}>
+              Tìm kiếm
+            </Button>
+            {resource === 'defects' && (
+              <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                Bộ lọc khác
+              </Button>
             )}
-          {(search || Object.keys(filters).length > 0) && (
-            <Button type="text" danger icon={<ClearOutlined />} onClick={() => {
+            <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
               filterForm.resetFields(); setFilters({}); setSearch(''); setSearchTerm(''); setPage(1);
             }}>Xóa bộ lọc</Button>
-          )}
-        </div>
-        <label className="block w-full lg:w-96">
-          <span className="sr-only">Tìm {recordNames[resource]}</span>
-          <SearchFilterInpu
-            value={searchTerm}
-            onChange={(value) => {
-              setSearchTerm(value);
-              if (!value) { setSearch(''); setPage(1); }
-            }}
-            onSearch={() => { setSearch(searchTerm); setPage(1); }}
-            placeholder={`Tìm theo mã ${recordNames[resource]} hoặc ghi chú`}
-            onOpenFilter={() => setFiltersOpen(true)}
-            hasActiveFilter={Object.keys(filters).length > 0}
-            width="100%"
-          />
-        </label>
-      </div>
-      {Object.keys(filters).length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Bộ lọc đang áp dụng">
-          {Object.entries(filters).map(([key, value]) => (
-            <Tag key={key} closable onClose={() => {
-              filterForm.setFieldValue(key, undefined);
-              setFilters(({ [key]: removed, ...rest }) => { void removed; return rest; });
-              setPage(1);
-            }}>
-              {key === 'status' ? status(value) : filterLabels[key] || key}
-            </Tag>
-          ))}
-        </div>
-      )}
-
-      <AdvancedSearchDrawer
-        title={`Lọc ${recordNames[resource]}`}
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        onApply={() => {
-          const values = filterForm.getFieldsValue() as Record<string, string | undefined>;
-          setFilters(Object.fromEntries(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1])));
-          setPage(1);
-        }}
-        onReset={() => { filterForm.resetFields(); setFilters({}); setPage(1); }}
-      >
-        <Form form={filterForm} layout="vertical">
-          <WorkflowFilterFields resource={resource} />
+          </div>
         </Form>
-      </AdvancedSearchDrawer>
-
+      </Card>
       <Card className="rounded-xl border-border-divider shadow-xs">
         <Tabs
           activeKey={filters.status || 'ALL'}
