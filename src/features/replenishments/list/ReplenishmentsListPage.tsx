@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   EyeOutlined,
   PlusOutlined,
@@ -160,8 +160,8 @@ export const ReplenishmentsListPage: React.FC = () => {
       width: 220,
       render: (_, record) => (
         <div className="flex flex-col min-w-0 pr-2">
-          <button
-            onClick={() => navigate(`/replenishments/${record.id}`)}
+          <Link
+            to={`/replenishments/${record.id}`}
             className="text-left font-bold text-brand hover:underline cursor-pointer inline-flex items-center flex-wrap gap-1 max-w-full"
           >
             <span className="break-all font-mono text-xs">{record.documentNo}</span>
@@ -171,7 +171,7 @@ export const ReplenishmentsListPage: React.FC = () => {
             >
               v{record.version}
             </Tag>
-          </button>
+          </Link>
           <span className="text-[11px] text-text-muted mt-0.5">
             {formatDate(record.createdAt)}
           </span>
@@ -334,24 +334,24 @@ export const ReplenishmentsListPage: React.FC = () => {
 
           <div className="flex items-center gap-2">
             <span className="text-sm text-text-muted">Từ ngày:</span>
-            <input
+            <Input
               type="date"
               value={createdFrom}
               onChange={(e) => {
                 setCreatedFrom(e.target.value);
                 setPage(1);
               }}
-              className="h-8 px-2 text-xs border border-border-divider rounded bg-white text-text-main focus:outline-brand"
+              className="w-36"
             />
             <span className="text-sm text-text-muted">Đến:</span>
-            <input
+            <Input
               type="date"
               value={createdTo}
               onChange={(e) => {
                 setCreatedTo(e.target.value);
                 setPage(1);
               }}
-              className="h-8 px-2 text-xs border border-border-divider rounded bg-white text-text-main focus:outline-brand"
+              className="w-36"
             />
           </div>
 

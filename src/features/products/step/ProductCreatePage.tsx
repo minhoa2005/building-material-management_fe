@@ -241,9 +241,9 @@ export const ProductCreatePage: React.FC = () => {
 
         if (values.wholeBaseUnits) {
           const targetUom = uoms.find((u) => u.id === item.uomId);
-          if (targetUom?.code === "BOX" && !Number.isInteger(factor)) {
+          if (targetUom?.isCarton && !Number.isInteger(factor)) {
             setErrorMsg(
-              `Đơn vị quy đổi Hộp (BOX) yêu cầu hệ số phải là số nguyên.`,
+              "Đơn vị thùng yêu cầu hệ số quy đổi là số nguyên.",
             );
             return;
           }
@@ -843,7 +843,7 @@ export const ProductCreatePage: React.FC = () => {
                     loading={isLoadingOptions}
                     options={uoms.map((u) => ({
                       value: u.code,
-                      label: `${u.name} (${u.code})`,
+                      label: u.name === u.code ? u.name : `${u.name} (${u.code})`,
                     }))}
                   />
                 </Form.Item>
@@ -919,7 +919,7 @@ export const ProductCreatePage: React.FC = () => {
                               }
                               options={eligibleUoms.map((u) => ({
                                 value: u.id,
-                                label: `${u.name} (${u.code})`,
+                                label: u.name === u.code ? u.name : `${u.name} (${u.code})`,
                               }))}
                             />
                           </div>

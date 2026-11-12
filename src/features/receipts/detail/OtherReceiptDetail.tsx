@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, PageHeader, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
@@ -39,7 +39,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       message.error(commandError(error, 'Chưa xác định được kết quả thao tác.'));
     }
   };
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
     <div className="grid gap-4 lg:grid-cols-12">
@@ -80,5 +80,5 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
         await (action === 'cancel' ? cancel(input) : decide({ ...input, decision: action === 'approve' ? 'APPROVE' : 'REJECT' })).unwrap();
         message.success('Đã lưu kết quả');
       }} />}
-  </div>;
+  </PageContainer>;
 }

@@ -97,7 +97,7 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             disabled={isEdit || isLoading}
-            placeholder="VD: VIEN, BOX, M2, MET, CUON"
+            placeholder="VD: VIEN, THUNG, M2, MET, CUON"
             className="font-mono uppercase"
             maxLength={60}
           />

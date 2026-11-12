@@ -81,7 +81,7 @@ describe('API-backed PO draft actions', () => {
     expect(await screen.findByText('Chờ nhận hàng')).toBeInTheDocument();
     cleanup();
     mount('warehouse', ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create']);
-    expect(await screen.findByRole('button', { name: /Tiếp nhận hàng/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tạo phiếu kiểm hàng/ })).toBeInTheDocument();
   });
 
   it.each(['warehouse', 'owner', 'admin', 'sales'])('hides draft actions from %s even with update permission', async role => {
@@ -89,7 +89,7 @@ describe('API-backed PO draft actions', () => {
     await screen.findByText('Bản nháp');
     expect(screen.queryByRole('button', { name: 'Sửa PO nháp' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Tiếp nhận hàng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo phiếu kiểm hàng/ })).not.toBeInTheDocument();
   });
 
   it('hides actions without update permission or server draft access', async () => {
