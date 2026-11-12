@@ -203,3 +203,12 @@ Validation performed / not performed:
 - **Human changes:** The user chose the disclosure, data-handling, DoD, repository, RTM, quality-gate, test, and threat-model rules, including the 80% changed-line target.
 - **Files affected:** `fe/docs/*.md` (excluding the deferred release checklist), `fe/package.json`, `fe/pnpm-lock.yaml`, `fe/vite.config.ts`, `fe/.github/workflows/ci.yml`, `fe/.gitignore`.
 - **Validation:** `pnpm build` passed. A focused Vitest coverage run passed 7 tests and generated LCOV. The full suite ended with 390 passing and 8 failing tests in the already-modified `ProductCreatePage.test.tsx` and `SupplierReturnsPage.test.tsx`. The local diff-cover command was not run because Python is not installed on this workstation.
+
+## 2026-11-12 — Trung workflow component and layout alignment
+
+- Tool: Codex. Prompt: align Trung's screens with minhtd's component and layout conventions.
+- Result: split the routed workflow list/detail containers from the route exports; extract filter fields and supporting document tabs. Reuse shared search, advanced drawer, table and tabs. Add status navigation with server search/pagination, active filter removal, consistent card spacing and phone header actions across defects, CR, FD and SR.
+- Intervention: Adopted; branch publication and merge requested by the user.
+- Files: src/features/return-workflows/{pages.tsx,list/,detail/,pages.test.tsx,demo-flows.test.tsx,usability.test.tsx}.
+- Validation: 26 workflow tests pass; changed-file ESLint passes; Vite bundle succeeds; manual detector reports no findings. Browser checked real local Warehouse list filtering, detail history and filter drawer at 1440px/390px; phone document width equals viewport. Unauthorized actions covered by component tests, not a second browser login.
+- Limits: full lint reports 51 existing errors/12 warnings; typecheck reports two errors in unchanged purchase-orders/api/receivingMappers.test.ts (lines 59/81). ui:check/ui:cleanup cannot run because bash and their scripts are absent; referenced ui-visual-test skill is absent. Browser verification used the available CUA tooling. No stock-posting rehearsal in this visual pass.
