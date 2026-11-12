@@ -618,6 +618,17 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/stocktakes/create',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakeCreatePage })),
+    ),
+    meta: {
+      title: 'Lập Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      requiredPermission: 'stocktake:create',
+    },
+  },
+  {
     path: '/stocktakes/:id',
     lazyComponent: lazy(() =>
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakePage })),
