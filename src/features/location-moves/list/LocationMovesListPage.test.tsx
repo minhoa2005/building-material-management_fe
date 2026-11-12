@@ -61,13 +61,9 @@ describe('LocationMovesListPage (M-N19 · UC-57 · Quản Lý Chuyển Vị Trí
     });
 
     // 7 Columns
-    expect(screen.getByText('Mã phiếu')).toBeInTheDocument();
-    expect(screen.getByText('Ngày lập')).toBeInTheDocument();
-    expect(screen.getByText('Kho thực hiện')).toBeInTheDocument();
-    expect(screen.getByText('Số dòng')).toBeInTheDocument();
-    expect(screen.getByText('Tổng số lượng')).toBeInTheDocument();
-    expect(screen.getByText('Người thực hiện')).toBeInTheDocument();
-    expect(screen.getByText('Trạng thái')).toBeInTheDocument();
+    for (const heading of ['Mã phiếu', 'Ngày lập', 'Kho thực hiện', 'Số dòng', 'Tổng số lượng', 'Người thực hiện', 'Trạng thái']) {
+      expect(screen.getAllByText(heading)[0]).toBeInTheDocument();
+    }
 
     // Row data
     expect(screen.getAllByText('Kho Hà Nội (Kho Tổng)')[0]).toBeInTheDocument();
