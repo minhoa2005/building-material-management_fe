@@ -543,6 +543,8 @@ export const routesConfig: AppRouteItem[] = [
     path: '/warehouses/create', lazyComponent: lazy(() => import('@features/warehouse-stock/pages').then(m => ({default:m.NativeWarehouseEditor}))), meta:{title:'Thêm kho cửa hàng',requiresAuth:true,requiredPermission:'warehouse_location:create'},
   },
   { path: '/warehouses/:id/edit', lazyComponent: lazy(() => import('@features/warehouse-stock/pages').then(m => ({default:m.NativeWarehouseEditor}))), meta:{title:'Cập nhật kho cửa hàng',requiresAuth:true,requiredPermission:'warehouse_location:update'} },
+  { path: '/warehouses/:id', lazyComponent: lazy(() => import('@features/warehouse-stock/pages').then(m => ({default:m.NativeWarehouseDetailPage}))), meta:{title:'Chi tiết kho',requiresAuth:true,requiredPermission:'warehouse_location:read'} },
+  { path: '/warehouses/:id/design', lazyComponent: lazy(() => import('@features/warehouse-3d/Warehouse3DPage')), meta:{title:'Thiết kế Kho 3D',requiresAuth:true,requiredPermission:'warehouse_location:read'} },
   {
     path: '/warehouses/locations/create', lazyComponent: lazy(() => import('@features/warehouse-stock/pages').then(m => ({default:m.NativeLocationEditor}))), meta:{title:'Thêm vị trí lưu trữ',requiresAuth:true,requiredPermission:'warehouse_location:create'},
   },
@@ -864,7 +866,6 @@ export const routesConfig: AppRouteItem[] = [
       sidebar: {
         label: 'Quản Lý Tài Khoản',
         sectionTitle: 'HỆ THỐNG & TÀI KHOẢN',
-        badge: '6 NV',
         key: '/accounts',
         order: 20,
       },
