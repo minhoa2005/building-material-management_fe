@@ -4,6 +4,7 @@ import { EyeOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Button, Card, PageHeader, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { InboundProcessBar } from '@shared/components';
+import { useHasPermission } from '@shared/hooks';
 import {
   useGetInspectionsQuery,
   type InspectionDocument,
@@ -11,6 +12,7 @@ import {
 
 export const InspectionsListPage: React.FC = () => {
   const navigate = useNavigate();
+  const canCreate = useHasPermission('goods_receipt_inspection:create');
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState('');
@@ -169,13 +171,15 @@ export const InspectionsListPage: React.FC = () => {
             >
               Làm mới
             </Button>
-            <Button
-              type="primary"
-              leftIcon={<PlusOutlined />}
-              onClick={() => navigate('/inspections/create')}
-            >
-              Tiếp nhận hàng
-            </Button>
+            {canCreate && (
+              <Button
+                type="primary"
+                leftIcon={<PlusOutlined />}
+                onClick={() => navigate('/inspections/create')}
+              >
+                Tiếp nhận hàng
+              </Button>
+            )}
           </div>
         }
       />

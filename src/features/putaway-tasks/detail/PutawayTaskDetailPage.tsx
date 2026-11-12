@@ -6,7 +6,7 @@ import {
   CloseOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, PageHeader, Result, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, PageHeader, Result, Select, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -17,13 +17,14 @@ import {
   useCancelPutawayRemainderMutation,
   useConfirmPutawayTaskMutation,
   useCreatePutawayTaskMutation,
+  useGetAwaitingPutawayQueueQuery,
   useGetPutawayContextQuery,
   useGetPutawayTaskQuery,
 } from '../api/putawayApi';
 
 export const PutawayTaskDetailPage: React.FC = () => {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const isCreateMode = !id || id === 'create';
@@ -39,6 +40,15 @@ export const PutawayTaskDetailPage: React.FC = () => {
     skip: !targetReceiptId,
   });
   const context = contextQuery.currentData?.data;
+  const awaitingQuery = useGetAwaitingPutawayQueueQuery({ page: 1, limit: 100 }, { skip: !isCreateMode });
+  const awaitingReceipts = awaitingQuery.data?.data.items ?? [];
+  const receiptOptions = awaitingReceipts.map(row => ({
+    value: row._id,
+    label: [row.documentNo, row.header.purchaseOrderNo, row.header.warehouseName].filter(Boolean).join(' · '),
+  }));
+  if (receiptIdParam && !receiptOptions.some(option => option.value === receiptIdParam)) {
+    receiptOptions.unshift({ value: receiptIdParam, label: receiptIdParam });
+  }
 
   // Mutations
   const [createTask, { isLoading: isCreating }] = useCreatePutawayTaskMutation();
@@ -142,15 +152,27 @@ export const PutawayTaskDetailPage: React.FC = () => {
               <h3 className="text-sm font-bold text-slate-800">
                 Vị trí lưu trữ
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Phiếu nhập tham chiếu: <strong>{targetReceiptId}</strong>
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>Phiếu nhập tham chiếu *</span>
+                <Select aria-label="Phiếu nhập chờ cất" showSearch optionFilterProp="label" className="min-w-72"
+                  placeholder="Chọn phiếu nhập đã ghi tồn chờ cất" loading={awaitingQuery.isFetching}
+                  value={targetReceiptId || undefined} options={receiptOptions}
+                  disabled={isCreating || createCommand.retry}
+                  notFoundContent={awaitingQuery.isFetching ? 'Đang tải…' : 'Không có phiếu nhập nào chờ cất'}
+                  onChange={(receiptId: string) => {
+                    setPlanDestinations({}); setPlanQuantities({}); setSearchParams({ receiptId }, { replace: true });
+                  }} />
+              </div>
             </div>
           </div>
+          {awaitingQuery.isError && <Alert type="error" message="Không tải được danh sách phiếu chờ cất" />}
+          {!targetReceiptId && <Alert type="info" showIcon message="Chọn phiếu nhập để lập lệnh cất"
+            description={!awaitingQuery.isFetching && !awaitingReceipts.length
+              ? 'Chưa có phiếu nhập mua nào đã ghi tồn và còn hàng ở bãi tiếp nhận.' : undefined} />}
 
           {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu phiếu nhập" />}
           {context && !storageLocations.length && <Alert type="warning" message="Kho chưa có kệ lưu trữ khả dụng" />}
-          {contextQuery.isLoading ? (
+          {!targetReceiptId ? null : contextQuery.isLoading ? (
             <div className="py-8 text-center text-xs text-slate-500">Đang tải dữ liệu phiếu nhập...</div>
           ) : plannableLines.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">

@@ -1,20 +1,25 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, PageHeader, Select, Table, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
+import { useHasPermission } from '@shared/hooks';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useListCustodyReceiptsQuery } from '../api/custodyApi';
 
 const labels: Record<string, string> = { DRAFT: 'Chờ đưa vào khu', POSTED: 'Đang tạm giữ', CLOSED: 'Đã đóng' };
 
 export function CustodyListPage() {
+  const canInspect = useHasPermission('goods_receipt_inspection:create');
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>();
   const { data, isFetching, isError, refetch } = useListCustodyReceiptsQuery({ page, limit: 10, status });
   return <div className="w-full min-w-0 space-y-4 p-6">
     <InboundProcessBar activeKeyOverride="custody" />
-    <PageHeader title="Hàng tạm giữ" extra={<Button leftIcon={<ReloadOutlined />} onClick={() => void refetch()}>Tải lại</Button>} />
+    <PageHeader title="Hàng tạm giữ" extra={<div className="flex gap-2">
+      <Button leftIcon={<ReloadOutlined />} onClick={() => void refetch()}>Tải lại</Button>
+      {canInspect && <Button type="primary" leftIcon={<PlusOutlined />} to="/inspections/create">Tiếp nhận hàng</Button>}
+    </div>} />
     <Select aria-label="Trạng thái phiếu tạm giữ" allowClear placeholder="Trạng thái" className="w-52"
       value={status} options={Object.entries(labels).slice(0, 2).map(([value, label]) => ({ value, label }))}
       onChange={value => { setStatus(value); setPage(1); }} />

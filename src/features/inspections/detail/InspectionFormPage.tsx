@@ -87,10 +87,19 @@ export const InspectionFormPage: React.FC = () => {
   const poData = poDetailQuery.currentData?.data;
   const contextQuery = useGetInspectionContextQuery(targetPoId, { skip: !targetPoId });
   const context = contextQuery.currentData?.data;
-  const choosePo = isCreate && !targetPoId && canCreate;
+  const choosePo = isCreate && canCreate;
   const open = useGetPurchaseOrdersQuery({ status: 'OPEN', limit: 100 }, { skip: !choosePo });
   const partial = useGetPurchaseOrdersQuery({ status: 'PARTIAL', limit: 100 }, { skip: !choosePo });
   const purchaseOrders = [...(open.data?.data.items ?? []), ...(partial.data?.data.items ?? [])];
+  const poOptions = purchaseOrders.map(po => ({
+    value: po.id,
+    label: [po.documentNo, po.supplier?.name, po.warehouse?.name].filter(Boolean).join(' · '),
+  }));
+  if (targetPoId && !poOptions.some(option => option.value === targetPoId)) {
+    poOptions.unshift({ value: targetPoId, label: poData?.documentNo ?? targetPoId });
+  }
+  const poListLoading = open.isFetching || partial.isFetching;
+  const poListError = open.isError || partial.isError;
 
   const [createInspection] = useCreateInspectionMutation();
   const [updateInspection] = useUpdateInspectionMutation();
@@ -245,7 +254,7 @@ export const InspectionFormPage: React.FC = () => {
                 targetPoId ? navigate(`/purchase-orders/${targetPoId}`) : navigate('/inspections')
               }
             >
-              Về đơn mua
+              {targetPoId ? 'Về đơn mua' : 'Về danh sách'}
             </Button>
             {isConfirmed && inspectionDoc?.goodsReceiptId && (
               <Button
@@ -280,9 +289,11 @@ export const InspectionFormPage: React.FC = () => {
             <div>
               <label className="block text-slate-500 mb-1">Đơn mua hàng *</label>
               {choosePo ? <Select aria-label="Đơn mua hàng" showSearch className="w-full"
-                loading={open.isFetching || partial.isFetching} optionFilterProp="label" placeholder="Chọn đơn mua hàng"
-                options={purchaseOrders.map(po => ({ value: po.id, label: po.documentNo }))}
-                onChange={(poId: string) => setSearchParams({ poId })} /> :
+                loading={poListLoading} optionFilterProp="label" placeholder="Chọn đơn mua đang mở"
+                value={targetPoId || undefined} disabled={working || retry}
+                notFoundContent={poListLoading ? 'Đang tải…' : 'Không có đơn mua Đang mở / Nhận một phần'}
+                options={poOptions}
+                onChange={(poId: string) => { setOverride(undefined); setFormErrors({}); setSearchParams({ poId }); }} /> :
               <input
                 type="text"
                 disabled
@@ -397,7 +408,12 @@ export const InspectionFormPage: React.FC = () => {
         </div>
 
         {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu kiểm hàng của đơn mua" />}
-        {isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
+        {isCreate && poListError && <Alert type="error" message="Không tải được danh sách đơn mua đang mở" />}
+        {isCreate && !targetPoId ? <Alert type="info" showIcon
+          message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
+          description={!poListLoading && !poListError && purchaseOrders.length === 0
+            ? 'Hiện chưa có đơn mua nào ở trạng thái Đang mở hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
+        : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
           lines={lines}
           context={context}
           readOnly={locked}

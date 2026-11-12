@@ -31,7 +31,8 @@ it('lists receipts awaiting put-away and the put-away tasks from their own endpo
   expect(await screen.findByRole('link', { name: 'GR-1' })).toHaveAttribute('href', '/receipts/receipt?kind=PURCHASE');
   expect(stages).toEqual(['AWAITING_PUTAWAY']);
   expect(screen.getByText('2')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Lập lệnh cất/ })).toHaveAttribute('href', '/putaway-tasks/create?receiptId=receipt');
+  expect(screen.getAllByRole('link', { name: /Lập lệnh cất/ }).map(link => link.getAttribute('href')))
+    .toEqual(['/putaway-tasks/create', '/putaway-tasks/create?receiptId=receipt']);
 
   fireEvent.click(screen.getByRole('tab', { name: 'Lệnh cất' }));
   expect(await screen.findByRole('link', { name: 'PUT-1' })).toHaveAttribute('href', '/putaway-tasks/task');

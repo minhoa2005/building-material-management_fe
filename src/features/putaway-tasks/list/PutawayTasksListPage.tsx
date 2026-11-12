@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, PageHeader, Table, Tabs, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
@@ -20,7 +20,10 @@ export function PutawayTasksListPage() {
   const currentTab = canReadQueue ? tab : 'tasks';
   return <div className="w-full min-w-0 space-y-4 p-6">
     <InboundProcessBar activeKeyOverride="putaway" />
-    <PageHeader title="Lệnh cất hàng" extra={<Button leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Tải lại</Button>} />
+    <PageHeader title="Lệnh cất hàng" extra={<div className="flex gap-2">
+      <Button leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Tải lại</Button>
+      {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Lập lệnh cất</Button>}
+    </div>} />
     <Tabs activeKey={currentTab} onChange={setTab} items={[
       ...(canReadQueue ? [{ key: 'queue', label: 'Phiếu chờ cất', children: <>
         {queue.isError && <Alert type="error" message="Không tải được phiếu chờ cất" />}
