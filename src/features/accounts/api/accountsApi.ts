@@ -96,11 +96,11 @@ export const accountsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean }>({
-      query: ({ id, isActive }) => ({
+    toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean; reason?: string }>({
+      query: ({ id, isActive, reason }) => ({
         url: `/users/${id}/status`,
         method: 'PATCH',
-        body: { isActive },
+        body: { isActive, ...(reason && { reason }) },
       }),
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Users', id },
@@ -122,7 +122,7 @@ export const accountsApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: { permissionCodes },
       }),
-      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }],
+      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }, 'Users'],
     }),
   }),
   overrideExisting: false,
