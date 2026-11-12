@@ -6,13 +6,27 @@ import {
   CloseOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, PageHeader, Result, Select, Tag, message } from '@shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  PageContainer,
+  PageHeader,
+  Result,
+  Select,
+  Table,
+  Tag,
+  message,
+  type ColumnsType,
+} from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
 import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
+import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import {
   useCancelPutawayRemainderMutation,
   useConfirmPutawayTaskMutation,
@@ -32,12 +46,12 @@ export const PutawayTaskDetailPage: React.FC = () => {
 
   // Queries
   const taskQuery = useGetPutawayTaskQuery(id || '', { skip: isCreateMode });
-  const task = taskQuery.currentData?.data;
+  const task = taskQuery.data?.data ?? taskQuery.currentData?.data;
 
   const targetReceiptId = isCreateMode ? receiptIdParam : task?.header?.receiptId || '';
 
   const contextQuery = useGetPutawayContextQuery(targetReceiptId, {
-    skip: !targetReceiptId,
+    skip: !isCreateMode || !targetReceiptId,
   });
   const context = contextQuery.currentData?.data;
   const awaitingQuery = useGetAwaitingPutawayQueueQuery({ page: 1, limit: 100 }, { skip: !isCreateMode });
@@ -49,6 +63,11 @@ export const PutawayTaskDetailPage: React.FC = () => {
   if (receiptIdParam && !receiptOptions.some(option => option.value === receiptIdParam)) {
     receiptOptions.unshift({ value: receiptIdParam, label: receiptIdParam });
   }
+
+  const warehouseLocationsQuery = useGetWarehouseLocationsQuery(
+    { warehouseId: task?.header?.warehouseId || '' },
+    { skip: isCreateMode || !task?.header?.warehouseId }
+  );
 
   // Mutations
   const [createTask, { isLoading: isCreating }] = useCreatePutawayTaskMutation();
@@ -68,7 +87,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
   const [cancelOpen, setCancelOpen] = useState(false);
   const createCommand = useCommandAttempt<Parameters<typeof createTask>[0]>();
   const confirmCommand = useCommandAttempt<Parameters<typeof confirmTask>[0]>();
-  const storageLocations = context?.locations.filter(row => row.kind === 'STORAGE') ?? [];
+  const storageLocations = isCreateMode
+    ? (context?.locations.filter(row => row.kind === 'STORAGE') ?? [])
+    : ((warehouseLocationsQuery.data?.data.items ?? []).filter(row => row.kind === 'STORAGE'));
   const openTask = context?.tasks.find(row => ['OPEN', 'PARTIAL'].includes(row.workflowStatus));
   const plannableLines = context?.lines.filter(row => Number(row.unplannedQtyBase) > 0 && row.sourceBalanceVersion != null) ?? [];
 
@@ -129,8 +150,116 @@ export const PutawayTaskDetailPage: React.FC = () => {
 
   // CREATE MODE VIEW
   if (isCreateMode) {
+    const planColumns: ColumnsType<(typeof plannableLines)[number]> = [
+      {
+        title: '#',
+        key: 'index',
+        width: 50,
+        align: 'center',
+        render: (_, __, idx) => (
+          <span className="font-mono text-slate-400 text-xs">{idx + 1}</span>
+        ),
+      },
+      {
+        title: 'Mặt hàng',
+        key: 'product',
+        width: 220,
+        render: (_, line) => (
+          <div>
+            <span className="font-semibold text-slate-800 block text-xs">
+              {line.productNameSnapshot || line.productId}
+            </span>
+            <span className="font-mono text-[11px] text-slate-500">
+              {line.productSkuSnapshot}
+            </span>
+          </div>
+        ),
+      },
+      {
+        title: 'Số lô',
+        key: 'lot',
+        width: 140,
+        render: (_, line) => (
+          <span className="font-mono text-slate-700 text-xs">
+            {line.lotLabelSnapshot || line.lotId || '—'}
+          </span>
+        ),
+      },
+      {
+        title: 'SL chưa xếp',
+        key: 'unplannedQty',
+        width: 110,
+        align: 'right',
+        render: (_, line) => (
+          <span className="font-bold tabular-nums text-slate-900 text-xs">
+            {line.unplannedQtyBase}
+          </span>
+        ),
+      },
+      {
+        title: 'Vị trí nguồn',
+        key: 'fromLocation',
+        width: 130,
+        render: () => (
+          <span className="font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs">
+            Bãi tiếp nhận
+          </span>
+        ),
+      },
+      {
+        title: '',
+        key: 'arrow',
+        width: 30,
+        align: 'center',
+        render: () => <span className="text-slate-400">→</span>,
+      },
+      {
+        title: 'Kệ lưu trữ đích *',
+        key: 'toLocation',
+        width: 200,
+        render: (_, line) => (
+          <Select
+            aria-label="Chọn kệ lưu trữ đích"
+            size="small"
+            disabled={isCreating || createCommand.retry}
+            value={planDestinations[line._id] || storageLocations[0]?._id || ''}
+            onChange={(value) =>
+              setPlanDestinations((prev) => ({ ...prev, [line._id]: value }))
+            }
+            className="w-full text-xs"
+            options={storageLocations.map((loc) => ({
+              value: loc._id,
+              label: loc.name ? `${loc.name} (${loc.code})` : loc.code,
+            }))}
+          />
+        ),
+      },
+      {
+        title: 'SL lập lệnh *',
+        key: 'planQty',
+        width: 120,
+        align: 'right',
+        render: (_, line) => (
+          <Input
+            aria-label="SL lập lệnh"
+            type="number"
+            size="small"
+            min="0"
+            step="any"
+            disabled={isCreating || createCommand.retry}
+            max={line.unplannedQtyBase}
+            value={planQuantities[line._id] ?? line.unplannedQtyBase}
+            onChange={(e) =>
+              setPlanQuantities((prev) => ({ ...prev, [line._id]: e.target.value }))
+            }
+            className="w-full text-right font-semibold text-xs tabular-nums"
+          />
+        ),
+      },
+    ];
+
     return (
-      <div className="w-full min-w-0 space-y-5 p-6">
+      <PageContainer>
         <InboundProcessBar activeKeyOverride="putaway" />
 
         <PageHeader
@@ -179,79 +308,14 @@ export const PutawayTaskDetailPage: React.FC = () => {
               Không còn mặt hàng nào chờ xếp kệ trong phiếu nhập này.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded border border-slate-200">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
-                    <th className="py-2.5 px-3 w-10 text-center">#</th>
-                    <th className="py-2.5 px-3">Mặt hàng</th>
-                    <th className="py-2.5 px-3">Số lô</th>
-                    <th className="py-2.5 px-3 text-right">SL chưa xếp</th>
-                    <th className="py-2.5 px-3">Vị trí nguồn</th>
-                    <th className="py-2.5 px-3">→</th>
-                    <th className="py-2.5 px-3">Kệ lưu trữ đích *</th>
-                    <th className="py-2.5 px-3 w-32 text-right">SL lập lệnh *</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {plannableLines.map((line, idx) => (
-                    <tr key={line._id}>
-                      <td className="py-2 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
-                      <td className="py-2 px-3">
-                        <span className="font-semibold text-slate-800 block">
-                          {line.productNameSnapshot || line.productId}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {line.productSkuSnapshot}
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 font-mono text-slate-700">
-                        {line.lotLabelSnapshot || line.lotId || '—'}
-                      </td>
-                      <td className="py-2 px-3 text-right font-bold tabular-nums text-slate-900">
-                        {line.unplannedQtyBase}
-                      </td>
-                      <td className="py-2 px-3">
-                        <span className="font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                          Bãi tiếp nhận
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 text-slate-400">→</td>
-                      <td className="py-2 px-3">
-                        <select
-                          aria-label="Chọn kệ lưu trữ đích"
-                          disabled={isCreating || createCommand.retry}
-                          value={planDestinations[line._id] || storageLocations[0]?._id || ''}
-                          onChange={(e) =>
-                            setPlanDestinations((prev) => ({ ...prev, [line._id]: e.target.value }))
-                          }
-                          className="w-full rounded border border-slate-300 py-1 px-2 text-xs text-slate-800"
-                        >
-                          {storageLocations.map((loc) => (
-                            <option key={loc._id} value={loc._id}>
-                              {loc.name ? `${loc.name} (${loc.code})` : loc.code}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-2 px-3 text-right">
-                        <input
-                          aria-label="SL lập lệnh"
-                          type="number"
-                          min="0" step="any" disabled={isCreating || createCommand.retry}
-                          max={line.unplannedQtyBase}
-                          value={planQuantities[line._id] ?? line.unplannedQtyBase}
-                          onChange={(e) =>
-                            setPlanQuantities((prev) => ({ ...prev, [line._id]: e.target.value }))
-                          }
-                          className="w-full text-right font-semibold text-xs tabular-nums rounded border border-slate-300 py-1 px-2 text-slate-900"
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table<(typeof plannableLines)[number]>
+              columns={planColumns}
+              dataSource={plannableLines}
+              rowKey="_id"
+              pagination={false}
+              size="small"
+              scroll={{ x: 800 }}
+            />
           )}
 
           <div className="flex justify-end gap-3 pt-2">
@@ -266,7 +330,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
             </Button>
           </div>
         </Card>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -290,8 +354,128 @@ export const PutawayTaskDetailPage: React.FC = () => {
   const totalDone = task.lines.reduce((s, l) => s + (parseFloat(l.actualQtyBase || '0') || 0), 0);
   const percentDone = totalNeeded > 0 ? Math.round((totalDone / totalNeeded) * 100) : 0;
 
+  const confirmColumns: ColumnsType<(typeof task.lines)[number]> = [
+    {
+      title: '#',
+      key: 'index',
+      width: 50,
+      align: 'center',
+      render: (_, __, idx) => (
+        <span className="font-mono text-slate-400 text-xs">{idx + 1}</span>
+      ),
+    },
+    {
+      title: 'Mặt hàng',
+      key: 'product',
+      width: 200,
+      render: (_, line) => (
+        <span className="font-semibold text-slate-800 block text-xs">
+          {line.productNameSnapshot || line.productId}
+        </span>
+      ),
+    },
+    {
+      title: 'Số lô',
+      key: 'lot',
+      width: 130,
+      render: (_, line) => (
+        <span className="font-mono text-slate-700 text-xs">
+          {line.lotId || '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'Vị trí nguồn',
+      key: 'fromLocation',
+      width: 120,
+      render: () => (
+        <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium text-xs">
+          Bãi tiếp nhận
+        </span>
+      ),
+    },
+    {
+      title: '',
+      key: 'arrow',
+      width: 30,
+      align: 'center',
+      render: () => <span className="text-slate-400">→</span>,
+    },
+    {
+      title: 'Vị trí đích (Kệ)',
+      key: 'toLocation',
+      width: 140,
+      render: (_, line) => {
+        const loc = storageLocations.find(
+          (row) => (row._id || (row as unknown as { id?: string }).id) === line.details?.toLocationId
+        );
+        return (
+          <span className="font-semibold text-brand bg-brand-50 px-2 py-0.5 rounded text-xs">
+            {loc?.code ?? line.details?.toLocationId ?? '—'}
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Cần cất',
+      key: 'needed',
+      width: 100,
+      align: 'right',
+      render: (_, line) => (
+        <span className="font-medium tabular-nums text-slate-700 text-xs">
+          {line.qtyBase}
+        </span>
+      ),
+    },
+    {
+      title: 'Đã cất',
+      key: 'done',
+      width: 100,
+      align: 'right',
+      render: (_, line) => (
+        <span className="font-semibold tabular-nums text-emerald-700 text-xs">
+          {line.actualQtyBase || '0'}
+        </span>
+      ),
+    },
+    {
+      title: 'SL thực cất *',
+      key: 'actualQty',
+      width: 130,
+      align: 'right',
+      render: (_, line) =>
+        readOnly ? (
+          <span className="font-bold tabular-nums text-slate-900 text-xs">
+            {line.remainingQtyBase}
+          </span>
+        ) : (
+          <Input
+            aria-label="SL thực cất"
+            type="number"
+            size="small"
+            min="0"
+            step="any"
+            disabled={isConfirming || confirmCommand.retry || Number(line.remainingQtyBase) <= 0}
+            max={line.remainingQtyBase}
+            value={
+              actualQuantities[line._id] !== undefined
+                ? actualQuantities[line._id]
+                : line.remainingQtyBase
+            }
+            onChange={(e) =>
+              setActualQuantities((prev) => ({
+                ...prev,
+                [line._id]: e.target.value,
+              }))
+            }
+            className="w-full text-right font-bold text-xs tabular-nums"
+          />
+        ),
+    },
+  ];
+
   return (
-    <div className="w-full min-w-0 space-y-5 p-6">
+    <PageContainer>
       <InboundProcessBar activeKeyOverride="putaway" />
 
       <PageHeader
@@ -403,80 +587,14 @@ export const PutawayTaskDetailPage: React.FC = () => {
           )}
         </div>
 
-        <div className="overflow-x-auto rounded border border-slate-200">
-          <table className="w-full text-xs text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
-                <th className="py-2.5 px-3 w-10 text-center">#</th>
-                <th className="py-2.5 px-3">Mặt hàng</th>
-                <th className="py-2.5 px-3">Số lô</th>
-                <th className="py-2.5 px-3">Vị trí nguồn</th>
-                <th className="py-2.5 px-3">→</th>
-                <th className="py-2.5 px-3">Vị trí đích (Kệ)</th>
-                <th className="py-2.5 px-3 text-right">Cần cất</th>
-                <th className="py-2.5 px-3 text-right">Đã cất</th>
-                <th className="py-2.5 px-3 w-32 text-right">SL thực cất *</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {task.lines.map((line, idx) => (
-                <tr key={line._id}>
-                  <td className="py-2 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
-                  <td className="py-2 px-3">
-                    <span className="font-semibold text-slate-800 block">
-                      {line.productNameSnapshot || line.productId}
-                    </span>
-                  </td>
-                  <td className="py-2 px-3 font-mono text-slate-700">{line.lotId}</td>
-                  <td className="py-2 px-3">
-                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
-                      Bãi tiếp nhận
-                    </span>
-                  </td>
-                  <td className="py-2 px-3 text-slate-400">→</td>
-                  <td className="py-2 px-3">
-                    <span className="font-semibold text-brand bg-brand-50 px-2 py-0.5 rounded">
-                      {storageLocations.find(row => row._id === line.details?.toLocationId)?.code ?? line.details?.toLocationId ?? '—'}
-                    </span>
-                  </td>
-                  <td className="py-2 px-3 text-right font-medium tabular-nums text-slate-700">
-                    {line.qtyBase}
-                  </td>
-                  <td className="py-2 px-3 text-right font-semibold tabular-nums text-emerald-700">
-                    {line.actualQtyBase || '0'}
-                  </td>
-                  <td className="py-2 px-3 text-right">
-                    {readOnly ? (
-                      <span className="font-bold tabular-nums text-slate-900">
-                        {line.remainingQtyBase}
-                      </span>
-                    ) : (
-                      <input
-                        aria-label="SL thực cất"
-                        type="number"
-                        min="0" step="any"
-                        disabled={isConfirming || confirmCommand.retry || Number(line.remainingQtyBase) <= 0}
-                        max={line.remainingQtyBase}
-                        value={
-                          actualQuantities[line._id] !== undefined
-                            ? actualQuantities[line._id]
-                            : line.remainingQtyBase
-                        }
-                        onChange={(e) =>
-                          setActualQuantities((prev) => ({
-                            ...prev,
-                            [line._id]: e.target.value,
-                          }))
-                        }
-                        className="w-full text-right font-bold text-xs tabular-nums rounded border border-slate-300 py-1 px-2 text-slate-900 focus:border-brand focus:outline-hidden"
-                      />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table<(typeof task.lines)[number]>
+          columns={confirmColumns}
+          dataSource={task.lines}
+          rowKey="_id"
+          pagination={false}
+          size="small"
+          scroll={{ x: 800 }}
+        />
       </Card>
 
       {cancelOpen && <CancelDraftModal title="Hủy phần chưa cất" onClose={() => setCancelOpen(false)}
@@ -498,6 +616,6 @@ export const PutawayTaskDetailPage: React.FC = () => {
           </Button>}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };

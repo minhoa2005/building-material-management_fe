@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Select, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
@@ -70,6 +70,126 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     }
   };
 
+  const columns: ColumnsType<FormLine> = [
+    {
+      title: 'Mặt hàng',
+      key: 'product',
+      width: 220,
+      render: (_, row) => (
+        <Select
+          aria-label="Mặt hàng"
+          className="w-full min-w-48"
+          placeholder="Tìm sản phẩm"
+          disabled={locked}
+          value={row.productId || undefined}
+          loading={productQuery.isFetching}
+          showSearch={{ filterOption: false, onSearch: setProductSearch }}
+          options={products.map((product) => ({
+            value: product.id,
+            label: `${product.sku} · ${product.name}`,
+          }))}
+          onChange={(value) => {
+            const product = products.find((product) => product.id === value);
+            patch(row.key, {
+              productId: value,
+              lotId: '',
+              enteredUnit: product?.baseUom.code ?? '',
+            });
+            setProductSearch('');
+          }}
+        />
+      ),
+    },
+    {
+      title: 'Số lô',
+      key: 'lot',
+      width: 170,
+      render: (_, row) => (
+        <LotSelect row={row} disabled={locked} onChange={(lotId) => patch(row.key, { lotId })} />
+      ),
+    },
+    {
+      title: 'ĐVT nhập',
+      key: 'uom',
+      width: 90,
+      render: (_, row) => row.enteredUnit || '—',
+    },
+    {
+      title: 'SL nhập',
+      key: 'qty',
+      width: 110,
+      render: (_, row) => (
+        <Input
+          aria-label="Số lượng nhập"
+          className="w-full text-right tabular-nums"
+          inputMode="decimal"
+          value={row.enteredQty}
+          disabled={locked}
+          onChange={(e) => patch(row.key, { enteredQty: e.target.value })}
+        />
+      ),
+    },
+    {
+      title: 'Chất lượng',
+      key: 'quality',
+      width: 120,
+      render: (_, row) => (
+        <Select
+          aria-label="Chất lượng"
+          className="w-full min-w-28"
+          options={qualities}
+          value={row.qualityCode}
+          disabled={locked}
+          onChange={(qualityCode) =>
+            patch(row.key, { qualityCode, destinationLocationId: '' })
+          }
+        />
+      ),
+    },
+    {
+      title: 'Vị trí nhận',
+      key: 'location',
+      width: 170,
+      render: (_, row) => (
+        <Select
+          aria-label="Vị trí nhận"
+          className="w-full min-w-36"
+          placeholder="Chọn vị trí"
+          value={row.destinationLocationId || undefined}
+          loading={locationQuery.isFetching}
+          disabled={locked || !warehouseId}
+          options={locations
+            .filter(
+              (loc) =>
+                loc.kind ===
+                (row.qualityCode === 'GOOD' ? 'RECEIVING' : 'QUARANTINE')
+            )
+            .map((loc) => ({
+              value: loc.id,
+              label: loc.name ? `${loc.code} · ${loc.name}` : loc.code,
+            }))}
+          onChange={(destinationLocationId) =>
+            patch(row.key, { destinationLocationId })
+          }
+        />
+      ),
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 50,
+      align: 'center',
+      render: (_, row) => (
+        <Button
+          aria-label="Xóa dòng"
+          icon={<DeleteOutlined />}
+          disabled={locked}
+          onClick={() => setLines((rows) => rows.filter((line) => line.key !== row.key))}
+        />
+      ),
+    },
+  ];
+
   return <>
     <div className="grid gap-4 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
@@ -87,34 +207,14 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     </div>
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí kho" />}
     <Card title="Hàng hóa">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[850px] text-left text-sm">
-          <thead className="bg-slate-50"><tr>{['Mặt hàng', 'Số lô', 'ĐVT nhập', 'SL nhập', 'Chất lượng', 'Vị trí nhận', ''].map((label, i) => <th key={i} className="p-2">{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-100">{lines.map(row => <tr key={row.key}>
-            <td className="p-2"><Select aria-label="Mặt hàng" className="min-w-48" placeholder="Tìm sản phẩm" disabled={locked}
-              value={row.productId || undefined} loading={productQuery.isFetching} showSearch={{ filterOption: false, onSearch: setProductSearch }}
-              options={products.map(product => ({ value: product.id, label: `${product.sku} · ${product.name}` }))}
-              onChange={value => {
-                const product = products.find(product => product.id === value);
-                patch(row.key, { productId: value, lotId: '', enteredUnit: product?.baseUom.code ?? '' });
-                setProductSearch('');
-              }} /></td>
-            <td className="p-2"><LotSelect row={row} disabled={locked} onChange={lotId => patch(row.key, { lotId })} /></td>
-            <td className="p-2">{row.enteredUnit || '—'}</td>
-            <td className="p-2"><Input aria-label="Số lượng nhập" className="w-24 text-right tabular-nums" inputMode="decimal"
-              value={row.enteredQty} disabled={locked} onChange={e => patch(row.key, { enteredQty: e.target.value })} /></td>
-            <td className="p-2"><Select aria-label="Chất lượng" className="min-w-28" options={qualities} value={row.qualityCode} disabled={locked}
-              onChange={qualityCode => patch(row.key, { qualityCode, destinationLocationId: '' })} /></td>
-            <td className="p-2"><Select aria-label="Vị trí nhận" className="min-w-36" placeholder="Chọn vị trí" value={row.destinationLocationId || undefined}
-              loading={locationQuery.isFetching} disabled={locked || !warehouseId}
-              options={locations.filter(loc => loc.kind === (row.qualityCode === 'GOOD' ? 'RECEIVING' : 'QUARANTINE'))
-                .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
-              onChange={destinationLocationId => patch(row.key, { destinationLocationId })} /></td>
-            <td className="p-2"><Button aria-label="Xóa dòng" icon={<DeleteOutlined />} disabled={locked}
-              onClick={() => setLines(rows => rows.filter(line => line.key !== row.key))} /></td>
-          </tr>)}</tbody>
-        </table>
-      </div>
+      <Table<FormLine>
+        dataSource={lines}
+        columns={columns}
+        rowKey="key"
+        pagination={false}
+        scroll={{ x: 850 }}
+        size="small"
+      />
       <Button className="mt-3" leftIcon={<PlusOutlined />} disabled={locked} onClick={addLine}>Thêm dòng</Button>
     </Card>
     <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">

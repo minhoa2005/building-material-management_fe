@@ -49,7 +49,9 @@ it('plans only unplanned quantities to storage locations and opens the created t
   expect(quantity).toHaveValue(12);
   expect(screen.queryByText('Gạch đã lập lệnh')).not.toBeInTheDocument();
   const destination = screen.getByLabelText('Chọn kệ lưu trữ đích');
-  expect([...destination.querySelectorAll('option')].map(option => option.value)).toEqual(['shelf']);
+  expect(destination).toBeInTheDocument();
+  expect(screen.getByText('A-01')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-1')).not.toBeInTheDocument();
 
   fireEvent.change(quantity, { target: { value: '13' } });
   fireEvent.click(screen.getByRole('button', { name: /Tạo lệnh cất/ }));
@@ -94,7 +96,9 @@ it('keeps the operation key when the confirm result is uncertain', async () => {
   </Routes></MemoryRouter></Provider>);
   fireEvent.change(await screen.findByLabelText('SL thực cất'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: /Xác nhận đã cất/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Thử lại/ }));
+  const retryBtn = await screen.findByRole('button', { name: /Thử lại/ });
+  await waitFor(() => expect(retryBtn).not.toHaveClass('ant-btn-loading'));
+  fireEvent.click(retryBtn);
   await waitFor(() => expect(bodies).toHaveLength(2));
   expect(bodies[1]).toEqual(bodies[0]);
   expect(bodies[0]).toMatchObject({ expectedVersion: 6, lines: [{ taskLineId: 'task-line', actualQtyBase: '3' }] });

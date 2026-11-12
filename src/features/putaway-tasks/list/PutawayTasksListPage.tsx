@@ -25,7 +25,7 @@ export function PutawayTasksListPage() {
       {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Lập lệnh cất</Button>}
     </div>} />
     <Tabs activeKey={currentTab} onChange={setTab} items={[
-      ...(canReadQueue ? [{ key: 'queue', label: 'Phiếu chờ cất', children: <>
+      ...(canReadQueue ? [{ key: 'queue', label: 'Phiếu chờ cất', children: <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
         {queue.isError && <Alert type="error" message="Không tải được phiếu chờ cất" />}
         <Table<ReceivingDocument> rowKey="_id" loading={queue.isFetching} dataSource={queue.data?.data.items ?? []}
           pagination={{ current: queuePage, pageSize: 10, total: queue.data?.data.total, onChange: setQueuePage, showSizeChanger: false }}
@@ -36,8 +36,8 @@ export function PutawayTasksListPage() {
             { title: 'Thời điểm ghi tồn', render: (_, row) => row.header.postedAt ? new Date(row.header.postedAt).toLocaleString('vi-VN') : '—' },
             ...(canPlan ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocument) => <Button size="small" to={`/putaway-tasks/create?receiptId=${encodeURIComponent(row._id)}`}>Lập lệnh cất</Button> }] : []),
           ]} />
-      </> }] : []),
-      { key: 'tasks', label: 'Lệnh cất', children: <>
+      </div> }] : []),
+      { key: 'tasks', label: 'Lệnh cất', children: <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
         {tasks.isError && <Alert type="error" message="Không tải được lệnh cất" />}
         <Table<PutawayListItem> rowKey="_id" loading={tasks.isFetching} dataSource={tasks.data?.data.items ?? []}
           pagination={{ current: taskPage, pageSize: 10, total: tasks.data?.data.total, onChange: setTaskPage, showSizeChanger: false }}
@@ -49,7 +49,7 @@ export function PutawayTasksListPage() {
             { title: 'Còn lại', dataIndex: 'remainingQtyBase', align: 'right' },
             { title: 'Trạng thái', render: (_, row) => <Tag>{statusLabels[row.workflowStatus] ?? '—'}</Tag> },
           ]} />
-      </> },
+      </div> },
     ]} />
   </div>;
 }

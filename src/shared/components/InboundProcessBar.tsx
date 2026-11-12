@@ -5,7 +5,6 @@ import {
   FieldTimeOutlined,
   FileDoneOutlined,
   InboxOutlined,
-  ShoppingOutlined,
 } from '@ant-design/icons';
 import clsx from 'clsx';
 import { COLORS } from '@config/colors';
@@ -22,13 +21,6 @@ export interface InboundProcessStep {
 }
 
 const INBOUND_STEPS: InboundProcessStep[] = [
-  {
-    key: 'po',
-    label: 'Đơn mua hàng',
-    path: '/purchase-orders',
-    icon: <ShoppingOutlined />,
-    matchPrefixes: ['/purchase-orders'],
-  },
   {
     key: 'inspections',
     label: 'Tiếp nhận & kiểm hàng',
@@ -75,9 +67,10 @@ export const InboundProcessBar: React.FC<InboundProcessBarProps> = ({
   const canReadInspection = permissions.includes('goods_receipt_inspection:read');
   const { data: custody } = useListCustodyReceiptsQuery({ page: 1, limit: 1, status: 'DRAFT' }, { skip: !canReadInspection });
   const visible: Record<string, boolean> = {
-    po: permissions.includes('purchase_order:read'), inspections: canReadInspection,
+    inspections: canReadInspection,
     receipts: receiptReadPermissions.some(permission => permissions.includes(permission)),
-    putaway: permissions.includes('putaway_task:read'), custody: canReadInspection,
+    putaway: permissions.includes('putaway_task:read'),
+    custody: canReadInspection,
   };
 
   const currentPath = location.pathname;
@@ -89,15 +82,20 @@ export const InboundProcessBar: React.FC<InboundProcessBarProps> = ({
     )?.key ||
     'receipts';
 
+  const visibleSteps = INBOUND_STEPS.filter((step) => visible[step.key]);
+  if (visibleSteps.length === 0) {
+    return null;
+  }
+
   return (
     <div
       className={clsx(
-        'w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-2xs mb-4',
+        'w-fit max-w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-2xs mb-4',
         className
       )}
     >
       <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-        {INBOUND_STEPS.filter(step => visible[step.key]).map((step) => {
+        {visibleSteps.map((step) => {
           const isActive = step.key === activeStep;
           return (
             <button

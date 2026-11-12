@@ -35,6 +35,36 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-13 — UI Refinements (PO Detail Tabs, Inspections, Receipts & Putaway Containers) and Putaway Task Resolution (UC-08, UC-14, UC-15, UC-37, UC-45, UC-46)
+
+- **Work item:** Refine inbound workspace UI and resolve the "Data not found" ("Không tìm thấy dữ liệu") error on `/putaway-tasks/:id`:
+  - **PO Detail Tabs (`/purchase-orders/:id`)**: Switched `Tabs` import from `@shared/components/Tabs` to `@shared/ui` (`Ant Design Tabs`) and removed `border-0! p-0!` in `fe/src/shared/components/Tabs.tsx` to restore tab bottom borders and padding for documents and progress tabs.
+  - **Inspections List (`/inspections`)**: Replaced `Radio.Group` filter buttons with underline-active `Tabs` (`ALL`, `DRAFT`, `CONFIRMED`, `CANCELLED`) matching the design reference; separated search input and total record counter into individual rows; configured fixed column widths and proper spacing (`documentNo: 170`, `po: 140`, `arrivedAt: 160`, `deliverer: 160`, `deliveryReference: 140`, `workflowStatus: 130`, `gr: 140`, `action: 100`).
+  - **Inspection Form (`/inspections/create`, `/inspections/:id`)**: Removed white background, top border, and shadow from sticky footer action buttons bar (`bg-white/95`, `border-t`, `shadow-md`); increased font size to `text-sm` and unmuted labels (`text-slate-700 font-medium`) in the status tracking card ("Theo dõi tình trạng").
+  - **Table Container Wrapping (`/receipts`, `/putaway-tasks`)**: Wrapped table and pagination components on `/receipts` and `/putaway-tasks` (both queue and task list tables) in a rounded white container card (`rounded-lg border border-slate-200 bg-white p-4 space-y-4`) consistent with other application pages.
+  - **Putaway Task Detail (`/putaway-tasks/:id`)**: Resolved "Không tìm thấy dữ liệu" toast error by skipping `useGetPutawayContextQuery` in view mode (`skip: !isCreateMode || !targetReceiptId`); used `useGetWarehouseLocationsQuery` for shelf code mapping in view mode; read task defensively from `taskQuery.data?.data ?? taskQuery.currentData?.data`.
+- **Tool/model:** Antigravity AI (Gemini 3.8 Flash High).
+- **Prompt summary:** Fix PO detail tab UI; fix /inspections spacing and change button group to underline tabs; remove white background from /inspections/create action buttons and enlarge/unmute status tracking labels; add white container to /receipts and /putaway-tasks tables; fix "Không tìm thấy dữ liệu" error on /putaway-tasks/:id; update ai-log and rtm.
+- **Result used:** Updated `fe/src/features/purchase-orders/detail/PurchaseOrderDetailPage.tsx`, `fe/src/shared/components/Tabs.tsx`, `fe/src/features/inspections/list/InspectionsListPage.tsx`, `fe/src/features/inspections/detail/InspectionFormPage.tsx`, `fe/src/features/receipts/list/ReceiptsListPage.tsx`, `fe/src/features/putaway-tasks/list/PutawayTasksListPage.tsx`, `fe/src/features/putaway-tasks/detail/PutawayTaskDetailPage.tsx`, `fe/docs/ai-log.md`, and `fe/docs/rtm.md`.
+- **Intervention:** Adopted.
+- **Human changes:** Directed specific UI styling (underline tabs, white container card wrapping, unmuting labels, removing button bar background) and reported 404 issue on putaway task detail view.
+- **Files affected:** `fe/src/features/purchase-orders/detail/PurchaseOrderDetailPage.tsx`, `fe/src/shared/components/Tabs.tsx`, `fe/src/features/inspections/list/InspectionsListPage.tsx`, `fe/src/features/inspections/detail/InspectionFormPage.tsx`, `fe/src/features/receipts/list/ReceiptsListPage.tsx`, `fe/src/features/putaway-tasks/list/PutawayTasksListPage.tsx`, `fe/src/features/putaway-tasks/detail/PutawayTaskDetailPage.tsx`, `fe/docs/ai-log.md`, `fe/docs/rtm.md`.
+- **Validation:** All relevant Vitest test suites passed: `PurchaseOrderDetailPage.test.tsx` (8/8 passed), `InspectionFormPage.test.tsx` (3/3 passed), `ReceiptsListPage.test.tsx` (2/2 passed), `PutawayTasksListPage.test.tsx` (2/2 passed), `PutawayTaskDetailPage.test.tsx` (3/3 passed) — total 18/18 tests passed. TypeScript type check passed with 0 errors (`tsc --noEmit`).
+
+### 2026-11-12 - Unit metadata in product and replenishment forms
+
+- **Work item and prompt:** Align frontend unit handling with the Vietnamese seed catalogue.
+- **Tool and intervention:** Codex, adopted. No human edits during verification.
+- **Result:** Product and replenishment forms use `isCarton` from the API. Product unit choices display the name once when it matches the code. Receiving uses Thùng as its default packaging label.
+- **Validation:** `pnpm build` passed. `ProductCreatePage.test.tsx` covers the Vietnamese unit code and rejection of a fractional carton factor.
+
+### 2026-11-12 - Missing units in product conversion history
+
+- **Work item and prompt:** Fix the `_id` error on Product Detail.
+- **Tool and intervention:** Codex, adopted. No human edits during verification.
+- **Result:** The products API type accepts a null UOM. `ProductDetailPage.tsx` identifies the missing unit and renders the historical conversion.
+- **Validation:** Both focused Product Detail cases in `warehouseAccess.test.tsx` passed, including history with a null UOM.
+
 ### 2026-11-12 — Inbound workflows on the native API
 
 - **Work item:** Connect inspection, goods receipt, custody and put-away pages to live backend contracts.

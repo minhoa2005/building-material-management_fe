@@ -49,12 +49,12 @@ export const ProductConversionModal: React.FC<Props> = ({
 
       if (product.wholeBaseUnits) {
         const selectedUom = eligibleUoms.find((u) => u.id === values.uomId);
-        if (selectedUom?.code === 'BOX' && !Number.isInteger(factorNum)) {
+        if (selectedUom?.isCarton && !Number.isInteger(factorNum)) {
           form.setFields([
             {
               name: 'basePerUnit',
               errors: [
-                'Sản phẩm tính theo đơn vị nguyên viên yêu cầu quy cách Hộp (BOX) phải có hệ số là số nguyên.',
+                'Sản phẩm tính theo đơn vị nguyên viên yêu cầu hệ số quy đổi thùng là số nguyên.',
               ],
             },
           ]);

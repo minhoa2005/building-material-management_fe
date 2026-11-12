@@ -12,6 +12,7 @@ import {
   type ActionItem,
   Alert,
   Button,
+  PageContainer,
   PageHeader,
   Tag,
 } from '@shared/ui';
@@ -29,13 +30,13 @@ export function ReceiptDetailPage() {
   const { id = '' } = useParams();
   const query = useGetGenericReceiptDetailQuery(id, { skip: !id });
   const doc = query.currentData?.data;
-  if (!doc) return <div className="space-y-4 p-6">
+  if (!doc) return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title="Phiếu nhập kho" extra={<Button to="/receipts">Về danh sách</Button>} />
     {query.isError
       ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />
       : <p>Đang tải phiếu nhập…</p>}
-  </div>;
+  </PageContainer>;
   if (doc.documentKind === 'OTHER') return <OtherReceiptDetail key={doc._id} receipt={doc} />;
   if (doc.documentKind === 'PURCHASE' && doc.purchase) {
     return <PurchaseReceiptDetail key={doc._id} receipt={doc.purchase} reload={() => void query.refetch()} />;
@@ -131,7 +132,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
   ) : null;
 
   return (
-    <div className="p-6 space-y-5">
+    <PageContainer>
       <InboundProcessBar activeKeyOverride="receipts" />
 
       <PageHeader
@@ -153,6 +154,6 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
       />
 
       <PurchaseReceiptReview receipt={receipt} actions={actions} onReload={handleReload} />
-    </div>
+    </PageContainer>
   );
 }

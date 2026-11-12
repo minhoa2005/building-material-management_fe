@@ -11,6 +11,7 @@ import {
 import {
   Alert,
   Button,
+  Checkbox,
   Dialog,
   EmptyState,
   Input,
@@ -303,12 +304,10 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     {
       title: (
         <div className="flex items-center justify-center">
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label="Chọn tất cả mặt hàng"
             checked={lineRows.length > 0 && lineRows.every((r) => r.selected || r.remainingEnteredQty <= 0)}
             onChange={(e) => handleSelectAll(e.target.checked)}
-            className="w-4 h-4 rounded border-border-divider text-brand focus:ring-brand cursor-pointer transition-colors"
           />
         </div>
       ),
@@ -317,13 +316,11 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       align: 'center',
       render: (_, row) => (
         <div className="flex items-center justify-center">
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={`Chọn mặt hàng ${row.productSku}`}
             checked={row.selected}
             disabled={row.remainingEnteredQty <= 0}
             onChange={(e) => handleRowSelect(row.id, e.target.checked)}
-            className="w-4 h-4 rounded border-border-divider text-brand focus:ring-brand cursor-pointer disabled:opacity-40 transition-colors"
           />
         </div>
       ),

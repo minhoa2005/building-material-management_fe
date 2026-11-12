@@ -88,13 +88,13 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       dataIndex: 'documentNo',
       key: 'documentNo',
       render: (docNo: string, record) => (
-        <button
-          type="button"
+        <Button
+          type="link"
           onClick={() => open(record)}
-          className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
+          className="p-0 h-auto font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
         >
           {docNo}
-        </button>
+        </Button>
       ),
     },
     {
@@ -153,45 +153,57 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
           ),
         }}
         expandable={{
-          expandedRowRender: (record) => (
-            <div className="bg-slate-50 p-3 rounded border border-slate-200">
-              <div className="text-xs font-semibold text-slate-700 mb-2">
-                Chi tiết các dòng trong phiếu:
-              </div>
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-1">Mặt hàng</th>
-                    <th className="py-1">Đơn vị</th>
-                    <th className="py-1 text-right">Số lượng nhận</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {record.lines.map((line, idx) => {
-                    const snapshot = line.poLineId
-                      ? productSnapshotMap.get(line.poLineId)
-                      : null;
-                    const productName =
-                      snapshot?.productNameSnapshot ||
-                      (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO');
-                    const uom = (snapshot?.baseUnitSnapshot as string) || '—';
+          expandedRowRender: (record) => {
+            const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
+              {
+                title: 'Mặt hàng',
+                key: 'product',
+                render: (_, line) => {
+                  const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                  return (
+                    <span className="font-medium text-slate-800 text-xs">
+                      {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
+                    </span>
+                  );
+                },
+              },
+              {
+                title: 'Đơn vị',
+                key: 'uom',
+                width: 100,
+                render: (_, line) => {
+                  const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                  return <span className="text-slate-600 text-xs">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                },
+              },
+              {
+                title: 'Số lượng nhận',
+                key: 'qtyBase',
+                width: 140,
+                align: 'right',
+                render: (_, line) => (
+                  <span className="font-semibold tabular-nums text-slate-900 text-xs">
+                    {line.qtyBase}
+                  </span>
+                ),
+              },
+            ];
 
-                    return (
-                      <tr key={idx}>
-                        <td className="py-1 font-medium text-slate-800">
-                          {productName}
-                        </td>
-                        <td className="py-1 text-slate-600">{uom}</td>
-                        <td className="py-1 text-right font-semibold tabular-nums text-slate-900">
-                          {line.qtyBase}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ),
+            return (
+              <div className="bg-slate-50 p-3 rounded border border-slate-200">
+                <div className="text-xs font-semibold text-slate-700 mb-2">
+                  Chi tiết các dòng trong phiếu:
+                </div>
+                <Table
+                  columns={nestedColumns}
+                  dataSource={record.lines}
+                  rowKey={(_, idx) => String(idx)}
+                  pagination={false}
+                  size="small"
+                />
+              </div>
+            );
+          },
           rowExpandable: (record) => (record.lines?.length || 0) > 0,
         }}
       />

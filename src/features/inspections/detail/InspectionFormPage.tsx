@@ -8,7 +8,7 @@ import {
   SaveOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, PageHeader, Select, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
 import { useHasPermission } from '@shared/hooks';
@@ -141,14 +141,18 @@ export const InspectionFormPage: React.FC = () => {
     if (working) return;
     let command = pending.current;
     if (!command) {
-      const expectedPoVersion = context?.purchaseOrder.version;
-      if (!context || !targetPoId || expectedPoVersion == null || !lines.length || !arrivedAt) return;
+      let activeContext = context;
+      if (!activeContext && targetPoId) {
+        activeContext = (await contextQuery.refetch()).data?.data;
+      }
+      const expectedPoVersion = activeContext?.purchaseOrder.version;
+      if (!activeContext || !targetPoId || expectedPoVersion == null || !lines.length || !arrivedAt) return;
       const errors: RowErrors = {};
       lines.forEach((row, i) => {
         const enteredQty = quantityError(row.enteredQty);
         const lotId = !row.lotId ? 'Chưa chọn lô' : undefined;
         const destinationLocationId = row.ownershipDecision === 'ACCEPT' && (confirm || row.destinationLocationId)
-          && !context.locations.some(loc => loc.kind === 'RECEIVING' && loc._id === row.destinationLocationId)
+          && !activeContext.locations.some(loc => loc.kind === 'RECEIVING' && loc._id === row.destinationLocationId)
           ? 'Chưa chọn bãi tiếp nhận' : undefined;
         if (enteredQty || lotId || destinationLocationId) errors[i] = { enteredQty, lotId, destinationLocationId };
       });
@@ -236,7 +240,7 @@ export const InspectionFormPage: React.FC = () => {
     .reduce((s, l) => s + (parseFloat(l.enteredQty) || 0), 0);
 
   return (
-    <div className="w-full min-w-0 space-y-5 p-6">
+    <PageContainer>
       <InboundProcessBar activeKeyOverride="inspections" />
 
       <PageHeader
@@ -245,38 +249,43 @@ export const InspectionFormPage: React.FC = () => {
             ? 'Tiếp nhận & kiểm hàng mới'
             : `Biên bản kiểm hàng #${inspectionDoc?.documentNo || id}`
         }
-        extra={
-          <div className="flex items-center gap-2">
+        breadcrumbItems={[
+          { title: 'Kiểm hàng', path: '/inspections' },
+          isCreate ? 'Tiếp nhận & kiểm hàng mới' : (inspectionDoc?.documentNo || id || 'Chi tiết'),
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          leftIcon={<ArrowLeftOutlined />}
+          onClick={() =>
+            targetPoId ? navigate(`/purchase-orders/${targetPoId}`) : navigate('/inspections')
+          }
+        >
+          {targetPoId ? 'Quay lại đơn mua' : 'Quay lại'}
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isConfirmed && inspectionDoc?.goodsReceiptId && (
+            <Button
+              type="primary"
+              leftIcon={<FileAddOutlined />}
+              onClick={() => navigate(`/receipts/${encodeURIComponent(inspectionDoc.goodsReceiptId!)}?kind=PURCHASE`)}
+            >
+              Mở phiếu nhập kho
+            </Button>
+          )}
+          {isConfirmed && inspectionDoc?.custodyReceiptIds && inspectionDoc.custodyReceiptIds.length > 0 && (
             <Button
               variant="outline"
-              leftIcon={<ArrowLeftOutlined />}
-              onClick={() =>
-                targetPoId ? navigate(`/purchase-orders/${targetPoId}`) : navigate('/inspections')
-              }
+              leftIcon={<SafetyCertificateOutlined />}
+              onClick={() => navigate(`/custody-receipts/${inspectionDoc.custodyReceiptIds![0]}`)}
             >
-              {targetPoId ? 'Về đơn mua' : 'Về danh sách'}
+              Xử lý hàng tạm giữ
             </Button>
-            {isConfirmed && inspectionDoc?.goodsReceiptId && (
-              <Button
-                type="primary"
-                leftIcon={<FileAddOutlined />}
-                onClick={() => navigate(`/receipts/${encodeURIComponent(inspectionDoc.goodsReceiptId!)}?kind=PURCHASE`)}
-              >
-                Mở phiếu nhập mua
-              </Button>
-            )}
-            {isConfirmed && inspectionDoc?.custodyReceiptIds && inspectionDoc.custodyReceiptIds.length > 0 && (
-              <Button
-                variant="outline"
-                leftIcon={<SafetyCertificateOutlined />}
-                onClick={() => navigate(`/custody-receipts/${inspectionDoc.custodyReceiptIds![0]}`)}
-              >
-                Xử lý hàng tạm giữ
-              </Button>
-            )}
-          </div>
-        }
-      />
+          )}
+        </div>
+      </div>
 
       {/* Thông tin chung + Theo dõi tình trạng (2 khối 8:4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -294,61 +303,53 @@ export const InspectionFormPage: React.FC = () => {
                 notFoundContent={poListLoading ? 'Đang tải…' : 'Không có đơn mua Đang mở / Nhận một phần'}
                 options={poOptions}
                 onChange={(poId: string) => { setOverride(undefined); setFormErrors({}); setSearchParams({ poId }); }} /> :
-              <input
-                type="text"
+              <Input
                 disabled
                 value={poData?.documentNo || targetPoId || '—'}
-                className="w-full rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono font-semibold text-slate-800"
+                className="font-mono font-semibold"
               />}
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Nhà cung cấp</label>
-              <input
-                type="text"
+              <Input
                 disabled
                 value={poData?.supplier?.name || poData?.supplier?.code || '—'}
-                className="w-full rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-800 truncate"
+                className="font-medium truncate"
               />
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Kho tiếp nhận *</label>
-              <input
-                type="text"
+              <Input
                 disabled
                 value={poData?.warehouse?.name || poData?.warehouse?.code || '—'}
-                className="w-full rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-800"
+                className="font-medium"
               />
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Số phiếu giao NCC</label>
-              <input
-                type="text"
+              <Input
                 disabled={locked}
                 placeholder="Ví dụ: GH-2026-001..."
                 value={deliveryReference}
                 onChange={(e) => change({ deliveryReference: e.target.value })}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-slate-800 focus:border-brand focus:outline-hidden"
               />
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Người giao hàng</label>
-              <input
-                type="text"
+              <Input
                 disabled={locked}
                 placeholder="Tên hoặc SĐT tài xế..."
                 value={deliveredBy}
                 onChange={(e) => change({ deliveredBy: e.target.value })}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-slate-800 focus:border-brand focus:outline-hidden"
               />
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Thời điểm nhận *</label>
-              <input
+              <Input
                 type="datetime-local"
                 disabled={locked}
                 value={arrivedAt}
                 onChange={(e) => change({ arrivedAt: e.target.value })}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-slate-800 focus:border-brand focus:outline-hidden"
               />
             </div>
           </div>
@@ -359,9 +360,9 @@ export const InspectionFormPage: React.FC = () => {
           <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
             Theo dõi tình trạng
           </h3>
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Trạng thái:</span>
+              <span className="font-medium text-slate-700">Trạng thái:</span>
               <Tag
                 color={
                   isConfirmed
@@ -379,22 +380,22 @@ export const InspectionFormPage: React.FC = () => {
               </Tag>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Chứng từ gốc:</span>
-              <span className="font-mono font-medium text-slate-800">
+              <span className="font-medium text-slate-700">Chứng từ gốc:</span>
+              <span className="font-mono font-semibold text-slate-800">
                 {poData?.documentNo || targetPoId || '—'}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Tổng SL nhận:</span>
-              <span className="font-bold tabular-nums text-slate-900">
+              <span className="font-medium text-slate-700">Tổng SL nhận:</span>
+              <span className="font-bold tabular-nums text-slate-900 text-sm">
                 {totalReceived.toLocaleString('vi-VN')}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Đạt / Tạm giữ:</span>
-              <span className="text-xs">
-                <strong className="text-emerald-700">{totalAccepted.toLocaleString('vi-VN')}</strong> Đạt /{' '}
-                <strong className="text-amber-700">{totalCustody.toLocaleString('vi-VN')}</strong> Tạm giữ
+              <span className="font-medium text-slate-700">Đạt / Tạm giữ:</span>
+              <span className="text-sm">
+                <strong className="text-emerald-700 font-semibold">{totalAccepted.toLocaleString('vi-VN')}</strong> Đạt /{' '}
+                <strong className="text-amber-700 font-semibold">{totalCustody.toLocaleString('vi-VN')}</strong> Tạm giữ
               </span>
             </div>
           </div>
@@ -429,9 +430,9 @@ export const InspectionFormPage: React.FC = () => {
           void inspectionDetailQuery.refetch();
         }} />}
 
-      {/* Sticky Footer Action Bar */}
+      {/* Footer Action Bar */}
       {!readOnly && (
-        <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 rounded-lg border border-slate-200 bg-white/95 p-3.5 shadow-lg backdrop-blur-xs">
+        <div className="flex items-center justify-end gap-3 py-3">
           {inspectionDoc?.workflowStatus === 'DRAFT' && (
             <Button
               variant="outline"
@@ -461,6 +462,6 @@ export const InspectionFormPage: React.FC = () => {
           </Button>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };

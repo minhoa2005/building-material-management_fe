@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { ActionDropdown, Alert, Button, Input, PageHeader, Select, Table, Tag } from '@shared/ui';
+import { ActionDropdown, Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -38,7 +38,7 @@ export function ReceiptsListPage() {
   const createActions = GOODS_RECEIPT_KINDS.filter(kind => permissions.includes(receiptCreatePermission[kind.value]))
     .map(({ value, label }) => ({ key: value, label, onClick: () => navigate(value === 'PURCHASE' ? '/inspections/create' : `/receipts/create?kind=${value}`) }));
 
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title="Phiếu nhập kho" extra={<div className="flex gap-2">
       <Button leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Tải lại</Button>
@@ -65,22 +65,24 @@ export function ReceiptsListPage() {
       }}>Xóa lọc</Button>}
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />}
-    <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching} dataSource={query.currentData?.data.items ?? []}
-      pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
-      locale={{ emptyText: 'Chưa có phiếu nhập kho phù hợp.' }}
-      columns={[
-        { title: 'Số phiếu', dataIndex: 'documentNo', render: (number: string, row) =>
-          <Link className="font-semibold text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },
-        { title: 'Loại phiếu', render: (_, row) => GOODS_RECEIPT_KINDS.find(kind => kind.value === row.documentKind)?.label ?? '—' },
-        { title: 'Ngày lập', render: (_, row) => formatDate(row.createdAt, 'Asia/Ho_Chi_Minh') || '—' },
-        { title: 'Kho nhập', render: (_, row) => row.header.warehouseName ?? '—' },
-        { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
-        { title: 'Số dòng', dataIndex: 'lineCount', align: 'right' },
-        { title: 'Tổng SL theo ĐVT gốc', dataIndex: 'totalQtyBase', align: 'right' },
-        { title: 'Trạng thái', render: (_, row) => {
-          const status = getReceiptStatusTag(row.workflowStatus);
-          return <Tag color={status.color}>{status.label}</Tag>;
-        } },
-      ]} />
-  </div>;
+    <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching} dataSource={query.currentData?.data.items ?? []}
+        pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
+        locale={{ emptyText: 'Chưa có phiếu nhập kho phù hợp.' }}
+        columns={[
+          { title: 'Số phiếu', dataIndex: 'documentNo', render: (number: string, row) =>
+            <Link className="font-semibold text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },
+          { title: 'Loại phiếu', render: (_, row) => GOODS_RECEIPT_KINDS.find(kind => kind.value === row.documentKind)?.label ?? '—' },
+          { title: 'Ngày lập', render: (_, row) => formatDate(row.createdAt, 'Asia/Ho_Chi_Minh') || '—' },
+          { title: 'Kho nhập', render: (_, row) => row.header.warehouseName ?? '—' },
+          { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
+          { title: 'Số dòng', dataIndex: 'lineCount', align: 'right' },
+          { title: 'Tổng SL theo ĐVT gốc', dataIndex: 'totalQtyBase', align: 'right' },
+          { title: 'Trạng thái', render: (_, row) => {
+            const status = getReceiptStatusTag(row.workflowStatus);
+            return <Tag color={status.color}>{status.label}</Tag>;
+          } },
+        ]} />
+    </div>
+  </PageContainer>;
 }
