@@ -222,7 +222,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       const list = renderRoute(<DefectsListPage />, '/defective-goods', '/defective-goods');
       expect(screen.getAllByText('Hàng lỗi')[0]).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'DEF-2026-001' })).toBeInTheDocument();
-      expect(screen.getByText('Đang mở')).toBeInTheDocument();
+      expect(screen.getByRole('table')).toHaveTextContent('Đang mở');
       list.unmount();
 
       // 2. Warehouse views detail and proposes disposition
