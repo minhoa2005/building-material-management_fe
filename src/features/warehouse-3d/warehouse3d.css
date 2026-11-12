@@ -1,0 +1,30 @@
+.warehouse3d-page { padding:24px; display:grid; gap:20px; min-width:0; color:var(--color-text-main); }
+.warehouse3d-header,.warehouse3d-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
+.warehouse3d-header h1 {font-size:26px;font-weight:700;}.warehouse3d-header span{font-size:11px;letter-spacing:.1em;color:var(--color-text-secondary);}.warehouse3d-header p,.warehouse3d-hint{font-size:13px;color:var(--color-text-secondary);margin-top:8px;}
+.warehouse3d-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start;}.warehouse3d-tools,.warehouse3d-workspace{background:var(--color-bg-card);border:1px solid var(--color-border-divider);border-radius:12px;padding:18px;min-width:0;}.warehouse3d-tools h2{font-size:16px;font-weight:650;margin-bottom:10px;}.warehouse3d-tools p{font-size:13px;line-height:1.6;color:var(--color-text-secondary);margin-bottom:16px;}.warehouse3d-tools fieldset{display:grid;gap:14px;}.warehouse3d-tools label{display:grid;gap:6px;font-size:13px;}.warehouse3d-tools input,.warehouse3d-tools select{width:100%;min-width:0;padding:8px;border:1px solid var(--color-border-divider);border-radius:7px;background:var(--color-bg-card);color:inherit;}.warehouse3d-input-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;}.warehouse3d-actions{display:flex;gap:8px;flex-wrap:wrap;}.warehouse3d-toolbar{margin-bottom:16px;font-size:13px;}.warehouse3d-plan,.warehouse-scene{width:100%;height:580px;background:#f7f9fc;border:1px solid #d8e1ec;border-radius:8px;display:block;}.warehouse3d-plan{cursor:crosshair;touch-action:manipulation;}.warehouse-scene{overflow:hidden;}.warehouse-scene canvas{display:block;}.warehouse3d-door{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;}
+@media(max-width:1000px){.warehouse3d-layout{grid-template-columns:minmax(0,1fr);}.warehouse3d-workspace{grid-row:1;}.warehouse3d-plan,.warehouse-scene{height:450px;}}@media(max-width:600px){.warehouse3d-page{padding:12px;}.warehouse3d-plan,.warehouse-scene{height:340px;}.warehouse3d-toolbar .ant-btn{flex:1;}.warehouse3d-toolbar>.warehouse3d-actions{width:100%;}}
+/* High contrast drafting workspace. */
+.warehouse3d-page { color:#172033; background:#f1f5f9; }
+.warehouse3d-tools,.warehouse3d-workspace { background:#fff; border-color:#cbd5e1; }
+.warehouse3d-header span,.warehouse3d-header p,.warehouse3d-tools p,.warehouse3d-hint { color:#475569; }
+.warehouse3d-tools label { color:#1e293b; font-weight:600; }
+.warehouse3d-tools input,.warehouse3d-tools select { color:#0f172a; background:#fff; border-color:#94a3b8; color-scheme:light; min-height:40px; }
+.warehouse3d-tools input:focus,.warehouse3d-tools select:focus { outline:3px solid #c7d2fe; border-color:#4338ca; }
+.warehouse3d-page .ant-btn:not(.ant-btn-primary):not(:disabled) { color:#312e81 !important; border-color:#8183a0 !important; background:#fff !important; }
+.warehouse3d-page .ant-btn-primary:not(:disabled) { color:#fff !important; background:#3730a3 !important; border-color:#3730a3 !important; }
+.warehouse3d-page .ant-btn:disabled,.warehouse3d-page .warehouse3d-save:disabled { color:#475569 !important; background:#e2e8f0 !important; border-color:#cbd5e1 !important; opacity:1 !important; cursor:not-allowed; }
+.warehouse3d-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:0; margin:0; list-style:none; }
+.warehouse3d-steps li { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:9px; padding:13px; font-size:13px; color:#334155; }
+.warehouse3d-steps strong { display:grid; place-items:center; width:28px; height:28px; flex-shrink:0; border-radius:50%; background:#e2e8f0; }
+.warehouse3d-steps [aria-current="step"] { border:2px solid #4338ca; padding:12px; color:#312e81; font-weight:650; }
+.warehouse3d-steps [aria-current="step"] strong { background:#4338ca; color:#fff; }
+.warehouse3d-steps .complete strong { background:#dcfce7; color:#166534; }
+.warehouse3d-guide { padding:14px 18px; border-left:4px solid #4338ca; background:#e0e7ff; color:#1e1b4b; border-radius:6px; line-height:1.6; }
+.warehouse3d-save-status { color:#334155; background:#f1f5f9; padding:12px; margin-top:12px; border-radius:7px; font-size:13px; }
+.plan-controls { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.warehouse3d-plan { touch-action:none; user-select:none; }
+.warehouse3d-plan.tool-pan { cursor:grab; }
+.warehouse3d-plan.tool-pan:active { cursor:grabbing; }
+@media(max-width:767px) { .warehouse3d-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .plan-controls>.warehouse3d-actions { width:100%; } .plan-controls .ant-btn { flex:1; } }
+.zones-panel{display:grid;gap:14px;border-top:2px solid #cbd5e1;padding-top:18px;margin-top:10px;}.zones-panel details{border:1px solid #cbd5e1;border-radius:8px;padding:10px;}.zones-panel summary{cursor:pointer;font-weight:600;color:#1e293b;}.zones-panel li{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}.zone-property-form{padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;}.zone-property-form h3{font-size:14px;font-weight:650;margin-bottom:12px;}.zones-panel section{display:grid;gap:12px;}.zones-panel input[type=color]{width:100%;height:40px;}.zones-panel .warehouse3d-input-pair label{font-size:12px;}
+.zone-tools-grid{display:grid;gap:14px;}.warehouse3d-tools [hidden]{display:none!important;}
