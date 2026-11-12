@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Descriptions, Modal, PageContainer, PageHeader, Spin, Table, Tag } from '@shared/ui';
+import { Alert, Button, Card, Modal, PageContainer, PageHeader, Spin, Table, Tag } from '@shared/ui';
+import { formatDate } from '@shared/lib';
 import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { CommandForm, type Action } from '../command';
-import { errorText, nextStep, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
+import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
 
 export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const { id = '' } = useParams();
@@ -73,9 +74,21 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const receiptKind = resource === 'customer-returns' ? 'CUSTOMER_RETURN'
     : resource === 'failed-deliveries' ? 'FAILED_DELIVERY' : undefined;
   const canCreateReceipt = receiptKind && can(receiptCreatePermission[receiptKind]) && Boolean(doc.receivableLines?.length);
+  const warehouseName = doc.warehouseName ||
+    optionsQuery.data?.warehouses.find((x) => x._id === doc.header?.warehouseId)?.name ||
+    doc.header?.warehouseId || '—';
+  const counterpartyLabel = resource === 'supplier-returns' ? 'Nhà cung cấp'
+    : resource === 'defects' ? 'Chủ hàng' : 'Khách hàng';
+  const details = [
+    { label: 'Kho', value: warehouseName },
+    { label: counterpartyLabel, value: doc.counterpartyName || '—' },
+    { label: 'Phiên bản', value: String(doc.version) },
+    { label: 'Ngày tạo', value: doc.createdAt ? formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh') : '—' },
+    { label: 'Ghi chú', value: doc.note || doc.header?.reason || '—' },
+  ];
 
   return (
-    <PageContainer className="grid grid-cols-1 content-start gap-6 space-y-0!">
+    <PageContainer className="grid grid-cols-1 content-start gap-4 space-y-0!">
       <PageHeader
         title={
           <div className="flex min-w-0 flex-wrap items-center gap-3 break-words">
@@ -110,25 +123,17 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
         }
       />
 
-      <Alert type="info" showIcon message={nextStep(resource, doc)} className="rounded-xl border-border-divider shadow-xs" />
       {query.error && <Alert type="error" showIcon message={errorText(query.error)} className="rounded-xl border-border-divider shadow-xs" />}
 
       <Card title="Thông tin chung" className="rounded-xl border-border-divider shadow-xs">
-        <Descriptions
-          bordered
-          items={[
-            { key: 'version', label: 'Phiên bản', children: doc.version },
-            {
-              key: 'warehouse',
-              label: 'Kho',
-              children:
-                optionsQuery.data?.warehouses.find((x) => x._id === doc.header?.warehouseId)?.name ||
-                doc.header?.warehouseId ||
-                '—',
-            },
-            { key: 'note', label: 'Ghi chú', children: doc.note || doc.header?.reason || '—' },
-          ]}
-        />
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {details.map(({ label, value }) => (
+            <div key={label} className={label === 'Ghi chú' ? 'min-w-0 sm:col-span-2 xl:col-span-4' : 'min-w-0'}>
+              <dt className="text-text-secondary">{label}</dt>
+              <dd className="m-0 mt-1 break-words font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
 
       <Card title="Danh sách hàng" className="rounded-xl border-border-divider shadow-xs">
@@ -138,11 +143,17 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
           pagination={false}
           dataSource={doc.lines || []}
           columns={[
-            { title: 'Sản phẩm', dataIndex: 'productNameSnapshot' },
+            {
+              title: 'Sản phẩm',
+              dataIndex: 'productNameSnapshot',
+              render: (name: string) => <span className="font-medium">{name || '—'}</span>,
+            },
             {
               title: resource === 'defects' ? 'Số lượng nghi lỗi' : 'Số lượng đề nghị',
               align: 'right',
-              render: (_, line: Line) => `${line.qtyBase} ${line.baseUnitSnapshot || 'đơn vị gốc'}`,
+              render: (_, line: Line) => (
+                <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
+              ),
             },
             {
               title: 'Lô',
@@ -175,28 +186,58 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       {doc.dispositions?.map((x) => (
         <Card
           key={x.document._id}
-          title={`Đề xuất ${x.document.documentNo} — ${status(x.document.workflowStatus)}`}
+          title={`Đề xuất ${x.document.documentNo}`}
+          extra={<Tag color={statusColor(x.document.workflowStatus)}>{status(x.document.workflowStatus)}</Tag>}
           className="rounded-xl border-border-divider shadow-xs"
         >
-          <p>{x.document.note}</p>
-          {x.lines.map((line) => (
-            <p key={line._id}>
-              {line.details?.outcome} · {line.qtyBase} · {line.details?.targetQuality}
-            </p>
-          ))}
-          <p>{x.approval?.reason}</p>
+          <div className="space-y-4">
+            {x.document.note && (
+              <div>
+                <div className="text-sm text-text-secondary">Lý do đề xuất</div>
+                <p className="mb-0 mt-1">{x.document.note}</p>
+              </div>
+            )}
+            <Table
+              rowKey="_id"
+              pagination={false}
+              dataSource={x.lines}
+              columns={[
+                { title: 'Sản phẩm', dataIndex: 'productNameSnapshot' },
+                { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right' },
+                { title: 'Hướng xử lý', render: (_, line: Line) => status(line.details?.outcome || '') },
+                { title: 'Phẩm cấp đích', render: (_, line: Line) => status(line.details?.targetQuality || '') },
+              ]}
+            />
+            {x.approval?.reason && (
+              <div className="text-sm">
+                <span className="font-medium">Ý kiến duyệt:</span> {x.approval.reason}
+              </div>
+            )}
+          </div>
         </Card>
       ))}
 
-      {doc.assessments?.map((x, i) => (
-        <Alert
-          key={i}
-          type={x.eligibilityStatus === 'INELIGIBLE' ? 'error' : 'info'}
-          showIcon
-          message={`${status(x.eligibilityStatus)} · ${status(x.damageCause)}: ${x.assessmentReason}`}
-          className="rounded-xl border-border-divider shadow-xs"
-        />
-      ))}
+      {doc.assessments && doc.assessments.length > 0 && (
+        <Card title="Kết quả kiểm tra" className="rounded-xl border-border-divider shadow-xs">
+          <Table
+            rowKey={(row) => `${row.returnLineId}-${row.eligibilityStatus}-${row.damageCause}-${row.assessmentReason}`}
+            pagination={false}
+            dataSource={doc.assessments}
+            columns={[
+              {
+                title: 'Sản phẩm',
+                render: (_, assessment) => doc.lines?.find((line) => line._id === assessment.returnLineId)?.productNameSnapshot || assessment.returnLineId,
+              },
+              {
+                title: 'Điều kiện',
+                render: (_, assessment) => <Tag color={statusColor(assessment.eligibilityStatus)}>{status(assessment.eligibilityStatus)}</Tag>,
+              },
+              { title: 'Nguyên nhân', render: (_, assessment) => status(assessment.damageCause) },
+              { title: 'Đánh giá', dataIndex: 'assessmentReason' },
+            ]}
+          />
+        </Card>
+      )}
 
       {doc.agreements && doc.agreements.length > 0 && (
         <Card title="Lịch sử thỏa thuận nhà cung cấp" className="rounded-xl border-border-divider shadow-xs">
@@ -213,7 +254,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
               { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase' },
               { title: 'Phiên bản', dataIndex: 'version' },
               { title: 'Người xác minh', dataIndex: 'verifiedBy' },
-              { title: 'Ngày xác minh', dataIndex: 'verifiedAt' },
+              { title: 'Ngày xác minh', dataIndex: 'verifiedAt', render: (value: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
             ]}
           />
         </Card>
@@ -221,12 +262,26 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
 
       {doc.assessmentHistory && doc.assessmentHistory.length > 0 && (
         <Card title="Lịch sử kiểm tra" className="rounded-xl border-border-divider shadow-xs">
-          {doc.assessmentHistory.map((inspection, index) => (
-            <p key={index} className="py-1 border-b border-border-divider last:border-b-0">
-              Lần {inspection.inspectionNo} · {inspection.inspectedAt} · {inspection.inspectedBy} ·{' '}
-              {inspection.quantityBase} đơn vị gốc · {inspection.eligibilityStatus}: {inspection.reason}
-            </p>
-          ))}
+          <Table
+            rowKey={(row) => [row.returnLineId, row.inspectionNo, row.inspectedAt, row.quantityBase, row.eligibilityStatus, row.reason].join('-')}
+            pagination={false}
+            dataSource={doc.assessmentHistory}
+            columns={[
+              { title: 'Lần kiểm tra', dataIndex: 'inspectionNo', render: (value?: number) => value ? `Lần ${value}` : '—' },
+              { title: 'Ngày kiểm tra', dataIndex: 'inspectedAt', render: (value?: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
+              { title: 'Mã người kiểm tra', dataIndex: 'inspectedBy', render: (value?: string) => value || '—' },
+              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value?: string) => value ? `${value} đơn vị gốc` : '—' },
+              {
+                title: 'Kết quả',
+                render: (_, inspection) => (
+                  <div className="space-y-1">
+                    <Tag color={statusColor(inspection.eligibilityStatus)}>{status(inspection.eligibilityStatus)}</Tag>
+                    <div>{inspection.reason || '—'}</div>
+                  </div>
+                ),
+              },
+            ]}
+          />
         </Card>
       )}
 

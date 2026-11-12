@@ -12,6 +12,7 @@ vi.mock('./api', () => ({
   useWorkflowCommandMutation: () => [vi.fn(), { isLoading: false }],
   useLazyWorkflowEvidenceQuery: () => [vi.fn()],
   useWorkflowTraceQuery: () => ({}),
+  useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
 function detail(resource: 'customer-returns' | 'supplier-returns') {
   return render(<MemoryRouter initialEntries={['/records/test']}><Routes><Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} /></Routes></MemoryRouter>);
@@ -62,6 +63,25 @@ describe('API return workflow screens', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
     expect(input).toHaveValue('');
     expect(state.calls.at(-1)).toEqual({ resource: 'customer-returns', page: 1, filters: {} });
+  });
+
+  it('combines inline and additional filters with status tabs and clears them together', () => {
+    render(<MemoryRouter><WorkflowListPage resource="defects" /></MemoryRouter>);
+    fireEvent.mouseDown(screen.getByLabelText('Nguồn'));
+    fireEvent.click(screen.getByText('Kiểm kê'));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: { sourceKind: 'STOCKTAKE' } });
+    const more = screen.getByRole('button', { name: /Bộ lọc khác/ });
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(screen.getByLabelText('Chứng cứ'));
+    fireEvent.click(screen.getByText('Có', { exact: true }));
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('tab', { name: 'Đang mở' }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: { sourceKind: 'STOCKTAKE', hasEvidence: 'yes', status: 'OPEN' } });
+    expect(screen.queryByLabelText('Bộ lọc đang áp dụng')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: {} });
+    expect(screen.getAllByRole('tab', { selected: true })[0]).toHaveTextContent('Tất cả');
   });
 
   it('keeps history available in the document tabs', async () => {
