@@ -31,7 +31,7 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
   };
   return <><Form form={form} layout="vertical" className="flex min-w-0 flex-col gap-6" onFinish={values => effects[action] ? setReview(values) : submit(values)} scrollToFirstError initialValues={{ decision: 'APPROVE', lines: lineAction ? lines.map((x) => ({ lineId: x._id, ...(['inspect', 'reassess'].includes(action) && resource === 'customer-returns' ? { packagingCondition: 'UNKNOWN', installationStatus: 'UNKNOWN', damageCause: 'UNKNOWN', deadlineStatus: 'UNKNOWN' } : action === 'inspect' ? { packagingCondition: 'UNKNOWN' } : {}) })) : undefined }}
     onValuesChange={changed => { setSubmitError(''); if ('decision' in changed) form.setFieldValue('lines', (form.getFieldValue('lines') || []).map((line: Record<string, string>) => ({ ...line, qtyBase: changed.decision === 'REJECT' ? '0' : undefined }))); }}>
-    <Alert type="info" className="mb-4" showIcon message={`${doc.documentNo} · phiên bản ${doc.version}`} description="Nhập lượng thực tế của lần xử lý này. Hạn mức còn lại được kiểm tra lại khi gửi; không tự dùng toàn bộ lượng trên chứng từ." />
+    <Typography.Text strong>{doc.documentNo}</Typography.Text>
     {['decision', 'exception-decision'].includes(action) && <Form.Item name="decision" label="Quyết định" rules={required}><Select options={[{ value: 'APPROVE', label: 'Chấp nhận' }, { value: 'REJECT', label: 'Từ chối' }]} /></Form.Item>}
     {evidenceNeeded && <Form.Item name="evidenceIds" label="Bằng chứng của chứng từ" rules={required}><Select mode="multiple" options={doc.evidence?.map((x, i) => ({ value: x._id || x.id, label: `Ảnh ${i + 1} · ${x.uploadedAt || ''}` }))} /></Form.Item>}
     {evidenceNeeded && <div className="mb-4"><EvidenceUpload documentId={doc._id} onUploaded={id => { if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') || []), id]); }} /></div>}
@@ -57,13 +57,13 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
         <Form.Item name={[name, 'damageCause']} label="Nguyên nhân hỏng" rules={required}><Select options={['NONE', 'CUSTOMER', 'SUPPLIER', 'OTHER', 'UNKNOWN'].map((x, i) => ({ value: x, label: ['Không hỏng', 'Do khách', 'Do NCC', 'Khác', 'Chưa rõ'][i] }))} /></Form.Item>
         <Form.Item name={[name, 'deadlineStatus']} label="Điều kiện thời hạn" rules={required}><Select options={['WITHIN', 'EXCEEDED', 'NOT_APPLICABLE', 'UNKNOWN'].map((x, i) => ({ value: x, label: ['Còn hạn đã xác minh', 'Quá hạn đã xác minh', 'Không áp dụng theo thỏa thuận', 'Chưa rõ'][i] }))} /></Form.Item>
         <Form.Item name={[name, 'deadlineReference']} label="Căn cứ điều khoản / thời hạn"><Input /></Form.Item>
-        <Form.Item name={[name, 'assessmentReason']} label="Kết luận kiểm tra dòng" rules={required}><Input.TextArea /></Form.Item>
+        <Form.Item name={[name, 'assessmentReason']} label="Kết luận kiểm tra dòng" rules={required}><Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} /></Form.Item>
       </>}
       {action === 'acknowledgement' && <Form.Item name={[name, 'outcome']} label="Kết quả NCC thực nhận" rules={required}><Select options={['ACCEPTED', 'REJECTED', 'DAMAGED'].map((x, i) => ({ value: x, label: ['Chấp nhận', 'Từ chối / tranh chấp', 'Hỏng'][i] }))} /></Form.Item>}
       {!['inspect', 'reassess', 'agreement', 'decision', 'exception-decision'].includes(action) && <Button type="default" onClick={() => remove(name)}>Bỏ dòng khỏi lần xử lý này</Button>}
     </Card>; })}<Form.ErrorList errors={errors} /></div>}</Form.List>}
-    <Form.Item name="note" label="Lý do / ghi chú" rules={required}><Input.TextArea rows={3} /></Form.Item>
-    {submitError && <Alert type="error" className="mb-4" showIcon message={submitError} description="Dữ liệu đã nhập được giữ lại. Kiểm tra phiên bản, chứng cứ và lượng còn lại trước khi gửi lại." />}
+    <Form.Item name="note" label="Lý do / ghi chú" rules={required}><Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} /></Form.Item>
+    {submitError && <Alert type="error" className="mb-4" showIcon message={submitError} />}
     <Button className="w-full sm:w-auto sm:self-start" htmlType="submit" type="primary" loading={state.isLoading}>{effects[action] ? 'Kiểm tra trước khi xác nhận' : 'Lưu kết quả'}</Button>
   </Form><Modal title="Xác nhận phạm vi thực hiện" open={!!review} onCancel={() => setReview(undefined)} onOk={() => review && submit(review)} confirmLoading={state.isLoading} okText="Xác nhận thực hiện" cancelText="Quay lại chỉnh sửa" width="min(640px, calc(100vw - 32px))">
     <div className="space-y-4"><Typography.Text strong>{doc.documentNo}</Typography.Text><Alert type="warning" showIcon message={effects[action]} />

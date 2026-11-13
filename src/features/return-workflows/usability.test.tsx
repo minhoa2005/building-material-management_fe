@@ -131,3 +131,12 @@ it('loads trace sections separately and resets pagination when changing section'
   fireEvent.click(screen.getByRole('tab', { name: 'Biến động thực tế' }));
   expect(state.calls.at(-1)).toMatchObject({ section: 'movements', page: 1 });
 });
+
+it('keeps long defect notes inside a non-resizable field', () => {
+  render(<MemoryRouter><WorkflowCreatePage resource="defects" /></MemoryRouter>);
+  const notes = screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' });
+  expect(notes).toHaveStyle({ resize: 'none' });
+  const text = Array.from({ length: 40 }, (_, index) => `Dòng ${index + 1}`).join('\n');
+  fireEvent.change(notes, { target: { value: text } });
+  expect(notes).toHaveValue(text);
+});
