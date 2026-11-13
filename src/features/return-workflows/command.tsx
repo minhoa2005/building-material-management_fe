@@ -8,6 +8,9 @@ export type Action = 'proposals' | 'decision' | 'exception-decision' | 'execute'
 export function CommandForm({ resource, doc, action, onDone }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: () => void }) {
   const [form] = Form.useForm<Values>(); const [mutate, state] = useWorkflowCommandMutation(); const pending = useRef({ fingerprint: '', key: '', version: doc.version });
   const [submitError, setSubmitError] = useState(''); const [review, setReview] = useState<Values>();
+  const isDecisionAction = action === 'decision' || action === 'exception-decision';
+  const decision = Form.useWatch('decision', form) as string | undefined;
+  const isRejectDecision = isDecisionAction && decision === 'REJECT';
   const liveLines = Form.useWatch('lines', form) as Record<string, string>[] | undefined;
   const effects: Partial<Record<Action, string>> = { execute: 'Ghi nhận thực hiện theo phương án được duyệt; tồn hoặc phẩm cấp sẽ thay đổi.', receipt: resource === 'failed-deliveries' ? 'Nhập lượng thực quay về và mở lại nhu cầu nguồn cùng giao dịch.' : 'Chuyển lượng được nhận từ giữ hộ khách sang sở hữu cửa hàng.', inspect: resource === 'customer-returns' ? 'Ghi nhận lượng thực đến vào khu giữ hộ khách; chưa nhận sở hữu.' : 'Lưu kết quả kiểm tra thực tế.', dispatch: 'Trừ lượng thực bàn giao khỏi tồn nguồn. Xác nhận người nhận và chứng cứ trước khi gửi.', handback: 'Xuất lượng thực bàn giao khỏi hàng đang giữ hộ khách.', decision: 'Lưu quyết định theo phiên bản chứng từ và lượng được xác nhận.', 'exception-decision': 'Lưu quyết định ngoại lệ và căn cứ kiểm tra hiện tại.', close: 'Đối chiếu và đóng đề nghị trả hàng NCC. Thao tác này không ghi thêm biến động tồn.' };
   const lines = (action === 'execute' || action === 'decision' && resource === 'defects') ? doc.dispositions?.[0]?.lines || [] : action === 'acknowledgement' ? (doc.linkedDocuments || []).filter((x) => x.relationCode === 'SUPPLIER_RETURN_DISPATCH').flatMap((x) => x.lines || []) : doc.lines || [];
@@ -29,8 +32,18 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
       await mutate({ path: `${resource}/${doc._id}/${action}`, body }).unwrap(); message.success('Đã ghi nhận thao tác'); onDone();
     } catch (error) { if ((error as { status?: number }).status === 409) pending.current.fingerprint = ''; setReview(undefined); setSubmitError(errorText(error)); }
   };
-  return <><Form form={form} layout="vertical" className="flex min-w-0 flex-col gap-6" onFinish={values => effects[action] ? setReview(values) : submit(values)} scrollToFirstError initialValues={{ decision: 'APPROVE', lines: lineAction ? lines.map((x) => ({ lineId: x._id, ...(['inspect', 'reassess'].includes(action) && resource === 'customer-returns' ? { packagingCondition: 'UNKNOWN', installationStatus: 'UNKNOWN', damageCause: 'UNKNOWN', deadlineStatus: 'UNKNOWN' } : action === 'inspect' ? { packagingCondition: 'UNKNOWN' } : {}) })) : undefined }}
-    onValuesChange={changed => { setSubmitError(''); if ('decision' in changed) form.setFieldValue('lines', (form.getFieldValue('lines') || []).map((line: Record<string, string>) => ({ ...line, qtyBase: changed.decision === 'REJECT' ? '0' : undefined }))); }}>
+  return <><Form form={form} layout="vertical" className="flex min-w-0 flex-col gap-6" onFinish={values => effects[action] ? setReview(values) : submit(values)} scrollToFirstError initialValues={{ decision: 'APPROVE', lines: lineAction ? lines.map((x) => ({ lineId: x._id, ...(isDecisionAction ? { qtyBase: x.qtyBase } : {}), ...(['inspect', 'reassess'].includes(action) && resource === 'customer-returns' ? { packagingCondition: 'UNKNOWN', installationStatus: 'UNKNOWN', damageCause: 'UNKNOWN', deadlineStatus: 'UNKNOWN' } : action === 'inspect' ? { packagingCondition: 'UNKNOWN' } : {}) })) : undefined }}
+    onValuesChange={changed => {
+      setSubmitError('');
+      if ('decision' in changed && isDecisionAction) {
+        const nextDecision = changed.decision as string;
+        const currentLines = (form.getFieldValue('lines') || []) as Record<string, string>[];
+        form.setFieldsValue({ lines: currentLines.map((line, index) => {
+          const original = lines.find(item => item._id === line.lineId) || lines[index];
+          return { ...line, qtyBase: nextDecision === 'REJECT' ? '0' : (line.qtyBase && line.qtyBase !== '0' ? line.qtyBase : original?.qtyBase) };
+        }) });
+      }
+    }}>
     <Typography.Text strong>{doc.documentNo}</Typography.Text>
     {['decision', 'exception-decision'].includes(action) && <Form.Item name="decision" label="Quyết định" rules={required}><Select options={[{ value: 'APPROVE', label: 'Chấp nhận' }, { value: 'REJECT', label: 'Từ chối' }]} /></Form.Item>}
     {evidenceNeeded && <Form.Item name="evidenceIds" label="Bằng chứng của chứng từ" rules={required}><Select mode="multiple" options={doc.evidence?.map((x, i) => ({ value: x._id || x.id, label: `Ảnh ${i + 1} · ${x.uploadedAt || ''}` }))} /></Form.Item>}
@@ -42,7 +55,10 @@ export function CommandForm({ resource, doc, action, onDone }: { resource: Resou
     {lineAction && <Form.List name="lines" rules={[{ validator: async (_, rows) => { if (!rows?.length) throw new Error('Giữ ít nhất một dòng để thực hiện.'); } }]}>{(fields, { remove }, { errors }) => <div className="space-y-4">{fields.map(({ key, name }) => { const original = lines.find(line => line._id === form.getFieldValue(['lines', name, 'lineId'])) || lines[name]; return <Card key={key} size="small" styles={{ body: { display: 'grid', gap: 16, padding: 16 } }} title={original?.productNameSnapshot || `Dòng ${name + 1}`}>
       <Form.Item name={[name, 'lineId']} hidden><Input /></Form.Item>
       <Typography.Paragraph>Số lượng trên chứng từ: {original?.qtyBase} {original?.baseUnitSnapshot || 'đơn vị gốc'}</Typography.Paragraph>
-      <Form.Item name={[name, 'qtyBase']} label={['decision', 'exception-decision'].includes(action) ? 'Số lượng chấp nhận (0 để từ chối dòng)' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, original?.qtyBase, ['decision', 'exception-decision', 'agreement', 'inspect', 'reassess'].includes(action) && resource !== 'failed-deliveries', original?.wholeBaseUnits); if (error) throw new Error(error); } }]}><Input inputMode="decimal" /></Form.Item>
+      {isDecisionAction && isRejectDecision ? <>
+        <Form.Item name={[name, 'qtyBase']} hidden><Input /></Form.Item>
+        <Typography.Text type="secondary">Số lượng chấp nhận: 0 {original?.baseUnitSnapshot || 'đơn vị gốc'} · Dòng này sẽ bị từ chối.</Typography.Text>
+      </> : <Form.Item name={[name, 'qtyBase']} label={isDecisionAction ? 'Số lượng chấp nhận' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} help={isDecisionAction ? `Nhập số lượng lớn hơn 0, tối đa ${original?.qtyBase} ${original?.baseUnitSnapshot || 'đơn vị gốc'}.` : undefined} rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, original?.qtyBase, ['agreement', 'inspect', 'reassess'].includes(action) && resource !== 'failed-deliveries', original?.wholeBaseUnits); if (error) throw new Error(error); } }]}><Input inputMode="decimal" /></Form.Item>}
       {(action === 'receipt' && resource === 'failed-deliveries' || action === 'inspect' && resource === 'customer-returns') && <>
         <Form.Item name={[name, 'packagingState']} label="Quy cách thực nhận" initialValue="SEALED"><Select options={[...receiptPackagingOptions]} /></Form.Item>
         {['OPEN', 'LOOSE'].includes(liveLines?.[name]?.packagingState || '') && <Form.Item name={[name, 'measuredVolumeMm3']} label="Thể tích chiếm chỗ thực đo (mm³)" rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value); if (error) throw new Error(error); } }]}><Input inputMode="decimal" /></Form.Item>}
