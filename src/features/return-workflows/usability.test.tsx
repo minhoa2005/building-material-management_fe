@@ -89,6 +89,24 @@ it('does not silently propose scrapping or prefill an observed defect quantity',
 });
 const doc: WorkflowDocument = { _id: 'return', documentNo: 'SR-01', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 1, header: { warehouseId: 'w1' }, lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '10', baseUnitSnapshot: 'Viên' }], evidence: [] };
 const options = { locations: [] } as unknown as WorkflowOptions;
+it('shows an approval quantity only for acceptance and sets rejection quantity to zero', async () => {
+  const defectDoc: WorkflowDocument = {
+    ...doc,
+    _id: 'defect',
+    documentNo: 'BCH-01',
+    documentKind: 'DEFECT',
+    dispositions: [{ document: doc, lines: [{ _id: 'defect-line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '4', baseUnitSnapshot: 'Viên' }] }],
+  };
+  render(<CommandForm resource="defects" doc={defectDoc} action="decision" o={options} onDone={vi.fn()} />);
+  expect(screen.getByRole('textbox', { name: 'Số lượng chấp nhận' })).toHaveValue('4');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Quyết định' }));
+  fireEvent.click(await screen.findByText('Từ chối'));
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Số lượng chấp nhận' })).not.toBeInTheDocument());
+  expect(screen.getByText(/Số lượng chấp nhận: 0 Viên/)).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Quyết định' }));
+  fireEvent.click(await screen.findByText('Chấp nhận'));
+  expect(await screen.findByRole('textbox', { name: 'Số lượng chấp nhận' })).toHaveValue('4');
+});
 it('reviews supplier closure and submits only fields accepted by the close API', async () => {
   render(<CommandForm resource="supplier-returns" doc={doc} action="close" o={options} onDone={vi.fn()} />);
   await user().type(screen.getByRole('textbox', { name: 'Lý do / ghi chú' }), 'Đã đối chiếu đầy đủ');
