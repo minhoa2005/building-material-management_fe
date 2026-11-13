@@ -31,7 +31,7 @@ export function Scene({ layout }: { layout: Layout }) {
         const mesh=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(polygon.map(p=>new THREE.Vector2(p.x,p.y)))),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,transparent:true,opacity,depthWrite:false}));mesh.position.z=z;scene.add(mesh);
         const border=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color}));border.position.z=z+0.005;scene.add(border);
       };
-      for(const zone of layout.zones??[]){drawRegion(corners(zone),zone.color,0.025,0.65);for(const slot of zone.slots)drawRegion(slotCorners(zone,slot),'#ffffff',0.04,0.8);}
+      for(const zone of layout.zones??[]){drawRegion(corners(zone),zone.color,0.025,0.65);for(const slot of zone.slots){drawRegion(slotCorners(zone,slot),'#ffffff',0.04,0.8);for(const pallet of slot.pallets??[]){const height=pallet.actualHeight??pallet.baseHeight+pallet.stackHeight;const over=height>(zone.maxHeight??layout.maxStackHeight??layout.height);const mesh=new THREE.Mesh(new THREE.BoxGeometry(pallet.width,pallet.length,height),new THREE.MeshStandardMaterial({color:over?0xef4444:0xb45309,transparent:true,opacity:0.85}));const p=slotCorners(zone,{...pallet,id:pallet.id,name:pallet.code})[0];mesh.position.set(p.x+pallet.width/2,p.y+pallet.length/2,height/2);scene.add(mesh);}}}
       points.forEach((a,index)=>{
         const b=points[(index+1)%points.length],length=Math.hypot(b.x-a.x,b.y-a.y),angle=Math.atan2(b.y-a.y,b.x-a.x);
         const add=(start:number,end:number,bottom:number,top:number)=>{

@@ -35,5 +35,6 @@ export function layoutProblem(layout:Layout):string {
     if(!a||!b||door.offset<0||door.width<=0||door.height<=0||door.height>height||door.offset+door.width>Math.hypot(a.x-b.x,a.y-b.y)+1e-8)return `Cửa ${i+1} không còn vừa tường. Sửa hoặc xóa cửa này.`;
     if(doors.some((other,j)=>j<i&&other.edge===door.edge&&door.offset<other.offset+other.width&&other.offset<door.offset+door.width))return 'Các cửa đang chồng lên nhau.';
   }
+  for(const zone of layout.zones??[])for(const slot of zone.slots??[])for(const pallet of slot.pallets??[]){const height=pallet.actualHeight??pallet.baseHeight+pallet.stackHeight,limit=zone.maxHeight??layout.maxStackHeight??height;if(height>limit)return `Pallet ${pallet.code} vượt giới hạn chiều cao ${limit} m.`;}
   return '';
 }
