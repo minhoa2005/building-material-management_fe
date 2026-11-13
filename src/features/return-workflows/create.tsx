@@ -24,9 +24,9 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
       <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" rules={required}>
-        <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} hint={disabled ? supplier ? 'Chọn kho, NCC và tồn nguồn trước.' : filters.purpose === 'customer-returns' ? 'Chọn kho và khách hàng trước.' : 'Chọn kho xử lý trước.' : 'Tìm theo số chứng từ, sản phẩm hoặc mã lô.'} onSelect={onSelect} />
+        <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
-      <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : 'Chọn dòng nguồn để xem đơn vị và hạn mức.'}
+      <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
         rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><Input inputMode="decimal" disabled={!selected} /></Form.Item>
       {supplier && <Form.Item name={[name, 'defectHoldId']} label="Báo cáo hàng lỗi đang giữ hàng (nếu có)"><RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={!filters.balanceId} /></Form.Item>}
       {filters.purpose === 'customer-returns' && <Form.Item name={[name, 'reason']} label="Lý do trả của dòng hàng"><Input /></Form.Item>}
@@ -53,7 +53,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
     </Form>
     {error && <Alert type="error" message={error} />}
     <Typography.Title level={4}>Danh sách hàng đề nghị</Typography.Title>
-    <Table rowKey="key" pagination={false} scroll={{ x: 'max-content' }} dataSource={fields} locale={{ emptyText: 'Chưa có dòng hàng. Nhập thông tin phía trên rồi nhấn Thêm vào danh sách.' }} columns={[
+    <Table rowKey="key" pagination={false} scroll={{ x: 'max-content' }} dataSource={fields} locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
       { title: 'Nguồn hàng', render: (_, field) => selectedLines[field.name] ? recordLabel(selectedLines[field.name]) : '—' },
       { title: 'Số lượng đề nghị', render: (_, field) => <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => `${getFieldValue(['lines', field.name, 'qtyBase']) || ''} ${selectedLines[field.name]?.unit || ''}`}</Form.Item> },
       ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lý do trả', render: (_: unknown, field: { name: number }) => <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => getFieldValue(['lines', field.name, 'reason']) || '—'}</Form.Item> }] : []),
@@ -120,20 +120,6 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           </Link>
         }
       />
-      <Alert
-        type="info"
-        showIcon
-        message={
-          resource === 'defects'
-            ? 'Ghi nhận sẽ chặn lượng nghi lỗi. Đề xuất xử lý có thể lập sau; chưa hủy hoặc đổi phẩm cấp hàng.'
-            : resource === 'supplier-returns'
-              ? 'Tạo đề nghị giữ chỗ lượng tồn nguồn. Hàng chỉ giảm khi ghi nhận thực xuất trả.'
-              : resource === 'failed-deliveries'
-                ? 'Ghi nhận phần chưa được khách nhận. Tồn và nhu cầu chỉ thay đổi khi nhập hàng thực quay về.'
-                : 'Chọn nguồn khách thực nhận. Tạo đề nghị giữ hạn mức trả; chưa nhận hàng vào tồn cửa hàng.'
-        }
-        className="rounded-lg shadow-sm"
-      />
       <Card className="rounded-lg shadow-sm">
         <Form
           form={form}
@@ -185,7 +171,6 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                   title="Hàng tồn"
                   filters={{ purpose: resource, warehouseId, supplierId }}
                   disabled={!warehouseId || (resource === 'supplier-returns' && !supplierId)}
-                  hint={!warehouseId ? 'Chọn kho trước.' : undefined}
                   onSelect={(row) => {
                     setBalance(row);
                     resetLines();
@@ -318,7 +303,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             />
           )}
           <Form.Item name="note" label="Lý do / ghi chú chung" rules={required}>
-            <Input.TextArea rows={3} />
+            <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} />
           </Form.Item>
           {['defects', 'failed-deliveries'].includes(resource) && (
             <Form.Item label="Chứng cứ" required>
@@ -330,7 +315,6 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               type="error"
               showIcon
               message={submitError}
-              description="Thông tin đã nhập được giữ lại. Nếu dữ liệu nguồn đã thay đổi, mở bộ chọn để kiểm tra lại hạn mức trước khi gửi."
               className="mb-4"
             />
           )}

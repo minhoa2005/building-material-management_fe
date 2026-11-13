@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Alert, Button, Select, Typography } from '@shared/ui';
+import { Alert, Button, Select } from '@shared/ui';
 import { type LookupFilters, type LookupKind, type LookupRow, useWorkflowLookupQuery } from './api';
 
 export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(' · ');
 const quality: Record<string, string> = { GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn' };
-export function RecordPicker({ kind, title, value, onChange, onSelect, filters = {}, disabled, hint, id, allowClear = true }: {
+export function RecordPicker({ kind, title, value, onChange, onSelect, filters = {}, disabled, id, allowClear = true }: {
   kind: LookupKind; title: string; value?: string; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;
-  filters?: LookupFilters; disabled?: boolean; hint?: string; id?: string; allowClear?: boolean;
+  filters?: LookupFilters; disabled?: boolean; id?: string; allowClear?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<LookupRow>();
@@ -24,6 +24,5 @@ export function RecordPicker({ kind, title, value, onChange, onSelect, filters =
       popupRender={menu => <>{menu}{query.isError && <Alert type="error" message="Chưa tải được danh sách" action={<Button onClick={() => query.refetch()}>Thử lại</Button>} />}<div className="flex items-center justify-between gap-2 border-t border-card-border p-2" onMouseDown={event => event.preventDefault()}>
         <Button disabled={page === 1 || query.isFetching} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page} · {query.currentData?.total || 0} kết quả</span><Button disabled={page * 10 >= (query.currentData?.total || 0) || query.isFetching} onClick={() => setPage(page + 1)}>Sau</Button>
       </div></>} />
-    {hint && <Typography.Text type="secondary">{hint}</Typography.Text>}
   </div>;
 }
