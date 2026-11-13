@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { SearchOutlined, ReloadOutlined, ArrowRightOutlined, InboxOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
+import { SearchOutlined, ReloadOutlined, ArrowRightOutlined, InboxOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined, EyeOutlined } from '@ant-design/icons';
 import type { MovementListData, useMovementFilters } from '@shared/hooks/useMovementFilters';
 export type MovementRow = { id: string; documentNo: string; status: string; warehouse: string | null; destination?: string; createdAt?: string; lineCount?: number };
 export const movementStatuses: Record<string, string> = { POSTED:'Đã ghi sổ',DRAFT:'Bản nháp',PARTIAL:'Đang thực hiện',REVISION_REQUIRED:'Cần chỉnh sửa', OPEN: 'Chờ xác nhận', CONFIRMED: 'Đã hoàn thành', CANCELLED: 'Đã hủy', PENDING_APPROVAL: 'Chờ duyệt', APPROVED: 'Đã duyệt · Chờ thực hiện', REJECTED: 'Đã từ chối', COMPLETED: 'Đã hoàn thành' };
@@ -14,6 +14,7 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
   const summary = error ? undefined : data?.summary;
   const options = data?.warehouses ?? [];
   const date = (value?: string) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const navigate = useNavigate();
   return <>
     <div className="movement-stats" aria-label="Tổng quan đơn trong phạm vi được xem">
       {[{ label: 'Tổng số đơn', value: summary?.total, icon: <InboxOutlined />, tone: 'neutral' },
@@ -35,8 +36,8 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
       </div>
       <div className="movement-result-bar"><span aria-live="polite">{invalidDates ? 'Khoảng ngày không hợp lệ' : error ? 'Không tải được danh sách' : loading ? 'Đang tải danh sách…' : `${data?.total ?? 0} đơn phù hợp`}</span><button type="button" onClick={() => { reset(); setSearch(''); }}>Xóa bộ lọc</button></div>
       {error && <p role="alert" className="movement-error">{error}</p>}
-      {!error && !invalidDates && <div className="overflow-x-auto" aria-busy={refreshing}><table className="w-full text-left"><thead><tr><th>STT</th><th>Mã đơn</th><th>{mode === 'move' ? 'Kho' : 'Kho nguồn'}</th>{mode === 'transfer' && <th>Kho đích</th>}<th>Trạng thái</th><th>Ngày tạo</th><th aria-label="Thao tác" /></tr></thead><tbody>
-        {rows.map((row, index) => <tr key={row.id}><td className="movement-number">{(filters.page - 1) * 20 + index + 1}</td><td><Link className="movement-document" to={(mode === 'move' ? '/location-moves/' : '/transfers/') + row.id}>{row.documentNo}</Link></td><td>{row.warehouse || '—'}</td>{mode === 'transfer' && <td>{row.destination || '—'}</td>}<td><span className={'movement-status status-' + row.status.toLowerCase()}>{movementStatuses[row.status] ?? row.status}</span></td><td className="movement-date">{date(row.createdAt)}</td><td><Link aria-label={'Xem đơn ' + row.documentNo} to={(mode === 'move' ? '/location-moves/' : '/transfers/') + row.id}>Chi tiết <ArrowRightOutlined aria-hidden="true" /></Link></td></tr>)}
+      {!error && !invalidDates && <div className="overflow-x-auto" aria-busy={refreshing}><table className="w-full text-left"><thead><tr><th>STT</th><th>Mã đơn</th><th>{mode === 'move' ? 'Kho' : 'Kho nguồn'}</th>{mode === 'transfer' && <th>Kho đích</th>}<th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
+        {rows.map((row, index) => <tr key={row.id}><td className="movement-number">{(filters.page - 1) * 20 + index + 1}</td><td><button type="button" className="movement-document-button" onClick={() => navigate((mode === 'move' ? '/location-moves/' : '/transfers/') + row.id)}>{row.documentNo}</button></td><td>{row.warehouse || '—'}</td>{mode === 'transfer' && <td>{row.destination || '—'}</td>}<td><span className={'movement-status status-' + row.status.toLowerCase()}>{movementStatuses[row.status] ?? row.status}</span></td><td className="movement-date">{date(row.createdAt)}</td><td><button type="button" className="movement-action-button" aria-label={'Xem đơn ' + row.documentNo} title="Xem chi tiết" onClick={() => navigate((mode === 'move' ? '/location-moves/' : '/transfers/') + row.id)}><EyeOutlined aria-hidden="true" /><span>Chi tiết</span><ArrowRightOutlined aria-hidden="true" /></button></td></tr>)}
         {!rows.length && <tr><td colSpan={mode === 'move' ? 6 : 7}><div className="movement-empty"><InboxOutlined aria-hidden="true" /><strong>{loading ? 'Đang tải dữ liệu' : 'Chưa có đơn phù hợp'}</strong><span>{loading ? 'Vui lòng chờ trong giây lát.' : 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem thêm đơn.'}</span></div></td></tr>}
       </tbody></table></div>}
       <div className="movement-pagination"><span>Trang {filters.page}{data ? ' / ' + Math.max(1, Math.ceil(data.total / 20)) : ''}</span><div><button type="button" disabled={filters.page <= 1 || refreshing} onClick={() => update({ page: filters.page - 1 })}>Trước</button><button type="button" disabled={!data || filters.page * 20 >= data.total || refreshing} onClick={() => update({ page: filters.page + 1 })}>Sau</button></div></div>

@@ -94,7 +94,7 @@ export function PurchaseReceiptReview({
     pending.current = payload;
     try {
       await command({
-        url: `/purchase-receipts/${receipt._id}/${action}`,
+        url: `/goods-receipts/purchase/${receipt._id}/${action}`,
         method: 'POST',
         body: payload.body,
       }).unwrap();

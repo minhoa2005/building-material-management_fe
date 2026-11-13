@@ -21,7 +21,7 @@ export function MovementDocumentHeader({ kind, title, subtitle, backTo, backLabe
 }) {
   return <header className="movement-document-header">
     <nav aria-label="Đường dẫn trang" className="movement-breadcrumb"><Link to={kind === 'move' ? '/location-moves' : '/transfers'}>{kind === 'move' ? 'Chuyển vị trí' : 'Chuyển kho'}</Link><RightOutlined aria-hidden="true" /><span>{title}</span></nav>
-    <div className="movement-document-title"><div><span className="movement-eyebrow">{kind === 'move' ? 'ĐIỀU CHUYỂN NỘI BỘ' : 'ĐIỀU CHUYỂN GIỮA CÁC KHO'}</span><div className="movement-title-line"><h1>{title}</h1>{status && <MovementStatus status={status} />}</div><p>{subtitle}</p></div><div className="movement-document-actions"><Link className="movement-back" to={backTo}><ArrowLeftOutlined aria-hidden="true" />{backLabel}</Link>{actions}</div></div>
+    <div className="movement-document-title"><div><div className="movement-title-line"><h1>{title}</h1>{status && <MovementStatus status={status} />}</div><p>{subtitle}</p></div><div className="movement-document-actions"><Link className="movement-back" to={backTo}><ArrowLeftOutlined aria-hidden="true" />{backLabel}</Link>{actions}</div></div>
     {status && stageNotes[status] && <div className="movement-stage-note"><span className="movement-stage-label">Tiến độ đơn</span><p>{stageNotes[status]}</p></div>}
   </header>;
 }

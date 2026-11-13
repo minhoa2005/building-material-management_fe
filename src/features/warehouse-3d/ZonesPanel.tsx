@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Alert,Button } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
 import { arrangementSize } from './layout-geometry';
-import type { Layout,Zone,Slot,PalletPlan } from './types';
+import type { Layout,Zone,Slot,PalletPlan,Pallet } from './types';
 export type DrawnRect={x:number;y:number;width:number;length:number};
 export type DrawnSlot={zoneId:string;rect:DrawnRect};
 type Props={layout:Layout;editable:boolean;selected:string;onSelect:(id:string)=>void;onChange:(layout:Layout)=>boolean;onDraw:()=>void;drawn:DrawnRect|null;onConsumeDrawing:()=>void;onDrawSlot:(zoneId:string)=>void;drawnSlot:DrawnSlot|null;onConsumeSlot:()=>void};
 export function ZonesPanel({layout,editable,selected,onSelect,onChange,onDraw,drawn,onConsumeDrawing,onDrawSlot,drawnSlot,onConsumeSlot}:Props){
-  const canManage=useHasPermission('access_control:update');
+  const canManage=useHasPermission('warehouse_layout_function:update');
   const [functionName,setFunctionName]=useState(''),[error,setError]=useState(''),[creating,setCreating]=useState(false);
   const zone=layout.zones?.find(z=>z.id===selected);
   return <div className="zones-panel">
@@ -45,7 +45,18 @@ function SlotsEditor({zone,editable,onSave,drawn,onDraw,onConsume}:{zone:Zone;ed
   const initial=drawn?undefined:zone.slots.find(slot=>slot.id===selected);
   return <section><h3>Ô trong {zone.name}</h3>{editable&&<Button variant="outline" onClick={()=>{setSelected('new');onDraw();}}>Vẽ ô pallet trong khu vực</Button>}{drawn&&<p>Đã vẽ khung ô. Kiểm tra tên/kích thước rồi bấm Thêm ô để xác nhận.</p>}<label>Chọn ô<select value={drawn?'new':selected} onChange={e=>{onConsume();setSelected(e.target.value);}}><option value="new">Thêm ô mới</option>{zone.slots.map(slot=><option key={slot.id} value={slot.id}>{slot.name} · {slot.width} × {slot.length} m</option>)}</select></label>
     <SlotForm key={drawn?JSON.stringify(drawn):JSON.stringify(initial)??'new'} initial={initial} drawn={drawn} zone={zone} readOnly={!editable} onSave={slot=>{const slots=initial?zone.slots.map(s=>s.id===slot.id?slot:s):[...zone.slots,slot];if(onSave({...zone,slots})){onConsume();setSelected(slot.id);}}}/>
+    {initial&&<PalletsEditor slot={initial} editable={editable} onSave={slot=>onSave({...zone,slots:zone.slots.map(s=>s.id===slot.id?slot:s)})}/>} 
     {editable&&initial&&<Button variant="danger-outline" onClick={()=>{if(onSave({...zone,slots:zone.slots.filter(s=>s.id!==initial.id)}))setSelected('new');}}>Xóa ô</Button>}
+  </section>;
+}
+function PalletsEditor({slot,editable,onSave}:{slot:Slot;editable:boolean;onSave:(slot:Slot)=>void}){
+  const [pallet,setPallet]=useState<Pallet>({id:crypto.randomUUID(),code:`P-${(slot.pallets?.length??0)+1}`,x:0,y:0,width:1,length:1.2,baseHeight:0.15,stackHeight:0.8,planned:true});
+  const [selected,setSelected]=useState('new'); const current=slot.pallets?.find(item=>item.id===selected);
+  const value=current??pallet;
+  return <section className="pallet-editor"><h4>Pallet trong {slot.name}</h4><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="new">Thêm pallet mới</option>{slot.pallets?.map(item=><option key={item.id} value={item.id}>{item.code}</option>)}</select>
+    <div className="warehouse3d-input-pair"><label>Mã pallet<input disabled={!editable} value={value.code} onChange={e=>setPallet({...value,code:e.target.value})}/></label><label>Rộng (m)<input disabled={!editable} type="number" step="any" value={value.width} onChange={e=>setPallet({...value,width:Number(e.target.value)})}/></label><label>Dài (m)<input disabled={!editable} type="number" step="any" value={value.length} onChange={e=>setPallet({...value,length:Number(e.target.value)})}/></label><label>Cao đế (m)<input disabled={!editable} type="number" step="any" value={value.baseHeight} onChange={e=>setPallet({...value,baseHeight:Number(e.target.value)})}/></label><label>Cao hàng (m)<input disabled={!editable} type="number" step="any" value={value.stackHeight} onChange={e=>setPallet({...value,stackHeight:Number(e.target.value)})}/></label></div>
+    <div className="warehouse3d-actions"><Button disabled={!editable} onClick={()=>{const items=current?(slot.pallets??[]).map(item=>item.id===current.id?value:item):[...(slot.pallets??[]),value];onSave({...slot,pallets:items});setSelected('new');}}>Lưu pallet</Button>{current&&<Button variant="danger-outline" disabled={!editable} onClick={()=>onSave({...slot,pallets:slot.pallets?.filter(item=>item.id!==current.id)})}>Xóa pallet</Button>}</div>
+    {slot.pallets?.map(item=><p key={item.id} className={(item.actualHeight??item.baseHeight+item.stackHeight)>(slot.palletPlan?.palletLength??999)?'pallet-warning':''}>{item.code}: {(item.actualHeight??item.baseHeight+item.stackHeight).toFixed(2)} m</p>)}
   </section>;
 }
 function SlotForm({initial,zone,readOnly,onSave,drawn}:{initial?:Slot;zone:Zone;readOnly:boolean;drawn:DrawnRect|null;onSave:(slot:Slot)=>void}){

@@ -77,6 +77,9 @@ export interface ReceivingDocument {
   goodsReceiptId?: string | null;
   custodyReceiptIds?: string[];
   custodyDecisionId?: string;
+  kind?: 'PURCHASE' | 'TRANSFER';
+  transferId?: string;
+  dispatchId?: string;
 }
 
 export interface PutawayContextLine extends ReceivingDocumentLine {
@@ -235,7 +238,7 @@ export const receivingApi = baseApi.injectEndpoints({
       { page: number; status?: string; purchaseOrderId?: string; warehouseId?: string }
     >({
       query: (params) => ({
-        url: '/purchase-receipts',
+        url: '/goods-receipts/purchase',
         params: { ...params, limit: 10 },
       }),
       transformResponse: (response: ApiResponse<{ items: NativeReceivingDocument[]; total: number }>) => ({
@@ -244,8 +247,19 @@ export const receivingApi = baseApi.injectEndpoints({
       providesTags: ['PurchaseOrders'],
     }),
 
+    transferReceipts: builder.query<
+      ApiResponse<{ items: ReceivingDocument[]; total: number }>,
+      { page: number; status?: string; warehouseId?: string }
+    >({
+      query: (params) => ({ url: '/goods-receipts/transfer', params: { ...params, limit: 10 } }),
+      transformResponse: (response: ApiResponse<{ items: Array<{
+        _id: string; documentNo: string; workflowStatus: string; version: number; createdAt?: string; header: { warehouseId?: string; dispatchId?: string }; transferId?: string; transferDocumentNo?: string; dispatchId?: string; items?: Array<{ _id: string; lineNo?: number; productId?: string; productNameSnapshot?: string; enteredQty?: string; qtyBase?: string; lotId?: string; details?: { qualityCode?: 'GOOD' | 'DAMAGED' } }>;
+      }>; total: number }>) => ({ ...response, data: { ...response.data, items: response.data.items.map(item => ({ _id: item._id, documentNo: item.documentNo, workflowStatus: item.workflowStatus, version: item.version, createdAt: item.createdAt, kind: 'TRANSFER' as const, transferId: item.transferId, dispatchId: item.dispatchId ?? item.header.dispatchId, header: { warehouseId: item.header.warehouseId, purchaseOrderId: '', delivererName: 'Điều chuyển liên kho', deliveryReference: item.transferDocumentNo }, lines: (item.items ?? []).map(line => ({ _id: line._id, lineNo: line.lineNo, productId: line.productId, productNameSnapshot: line.productNameSnapshot, enteredQty: line.enteredQty ?? line.qtyBase ?? '0', qtyBase: line.qtyBase ?? line.enteredQty ?? '0', lotId: line.lotId ?? '', details: { poLineId: '', lotId: line.lotId ?? '', enteredQty: line.enteredQty ?? line.qtyBase ?? '0', qualityCode: line.details?.qualityCode ?? 'GOOD', disposition: 'ACCEPT' as const, keptOnSite: false, packagingCondition: 'UNKNOWN' as const } })), })) } }),
+      providesTags: ['Transfers'],
+    }),
+
     putawayContext: builder.query<ApiResponse<PutawayContext>, string>({
-      query: (receiptId) => `/purchase-receipts/${receiptId}/putaway-context`,
+      query: (receiptId) => `/goods-receipts/purchase/${receiptId}/putaway-context`,
       transformResponse: (response: ApiResponse<Omit<PutawayContext, 'locations'> & {
         items?: PutawayContextLine[];
         locations: Array<Omit<PutawayContext['locations'][number], 'kind'> & { kind?: string; locationType?: string }>;
@@ -296,7 +310,7 @@ export const receivingApi = baseApi.injectEndpoints({
             ? 'custody-receipts'
             : kind === 'custody_release'
             ? 'custody-releases'
-            : 'purchase-receipts';
+            : 'goods-receipts/purchase';
         return `/${prefix}/${id}`;
       },
       transformResponse: (response: ApiResponse<NativeReceivingDocument>) => ({
@@ -309,7 +323,7 @@ export const receivingApi = baseApi.injectEndpoints({
       ApiResponse<{ eligible: boolean; reason?: string; receiptVersion?: number }>,
       string
     >({
-      query: (receiptId) => `/purchase-receipts/${receiptId}/reversal-preflight`,
+      query: (receiptId) => `/goods-receipts/purchase/${receiptId}/reversal-preflight`,
       providesTags: ['PurchaseOrders'],
     }),
 
@@ -357,7 +371,7 @@ export const receivingApi = baseApi.injectEndpoints({
       }
     >({
       query: ({ receiptId, body }) => ({
-        url: `/purchase-receipts/${receiptId}/reverse`,
+        url: `/goods-receipts/purchase/${receiptId}/reverse`,
         method: 'POST',
         body,
       }),
@@ -527,6 +541,7 @@ export const receivingApi = baseApi.injectEndpoints({
 
 export const {
   usePurchaseReceiptsQuery,
+  useTransferReceiptsQuery,
   usePutawayContextQuery,
   usePutawayTaskQuery,
   useReceivingTripsQuery,

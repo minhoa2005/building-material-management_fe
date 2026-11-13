@@ -24,6 +24,7 @@ export function AccountListPage() {
   const [statusError, setStatusError] = useState('');
   const reset = () => { setSearch(''); setRole(undefined); setStatus(undefined); setPage(1); };
   const roleName = (row: StaffAccount) => options.data?.data.roles.find(role => role.code.toLowerCase() === row.role.toLowerCase())?.name || row.role;
+  const warehouseNames = (row: StaffAccount) => row.warehouseIds?.map(id => { const warehouse = options.data?.data.warehouses.find(item => item.id === id); return warehouse ? `${warehouse.code} · ${warehouse.name}` : 'Kho không còn hoạt động'; }).join(', ') || 'Chưa phân công';
   const actions = (row: StaffAccount) => <div className="account-row-actions">
     <Button size="sm" variant="outline" icon={<EyeOutlined />} onClick={() => navigate('/accounts/' + row.id)}>Xem</Button>
     {canUpdate && <Button size="sm" variant={row.status === 'active' ? 'danger-outline' : 'outline'} icon={row.status === 'active' ? <LockOutlined /> : <UnlockOutlined />}
@@ -44,7 +45,7 @@ export function AccountListPage() {
     {statusError && <Alert type="error" message={statusError} />}
     {options.error && <Alert type="warning" message="Không tải được danh mục vai trò và kho." action={<Button variant="outline" onClick={() => void options.refetch()}>Thử lại</Button>} />}
     <section className="admin-panel"><div className="admin-heading"><h2>Danh sách tài khoản</h2><span className="admin-count">{data?.data.total ?? 0} kết quả</span></div>
-      <Table className="accounts-desktop-table" tableLayout="fixed" rowKey="id" loading={isFetching} dataSource={data?.data.items ?? []} scroll={{ x: 1100 }}
+      <Table className="accounts-desktop-table" tableLayout="fixed" rowKey="id" loading={isFetching} dataSource={data?.data.items ?? []} scroll={{ x: 1250 }}
         locale={{ emptyText: error ? 'Không tải được dữ liệu' : 'Không có tài khoản phù hợp' }}
         pagination={{ current: page, pageSize: 10, total: data?.data.total ?? 0, onChange: setPage, showSizeChanger: false }} columns={[
           { title: 'STT', width: 64, render: (_, __, index) => (page - 1) * 10 + index + 1 },
@@ -52,6 +53,7 @@ export function AccountListPage() {
           { title: 'Họ tên', dataIndex: 'fullName', width: 170, className: 'account-text-cell' },
           { title: 'Liên hệ', width: 220, className: 'account-text-cell', render: (_, row) => <div><div>{row.email || '—'}</div><small>{row.phone || '—'}</small></div> },
           { title: 'Vai trò', width: 170, render: (_, row) => <Tag className="account-role-tag">{roleName(row)}</Tag> },
+          { title: 'Kho được phân công', width: 220, className: 'account-text-cell', render: (_, row) => warehouseNames(row) },
           { title: 'Trạng thái', width: 145, render: (_, row) => <Tag color={row.status === 'active' ? 'green' : 'red'}>{row.status === 'active' ? 'Hoạt động' : 'Đã khoá'}</Tag> },
           { title: 'Thao tác', width: 210, render: (_, row) => actions(row) },
         ]} />
@@ -59,7 +61,7 @@ export function AccountListPage() {
         {(data?.data.items ?? []).map(row => <article className="account-mobile-card" key={row.id}>
           <div className="admin-heading"><strong>{row.fullName}</strong><Tag color={row.status === 'active' ? 'green' : 'red'}>{row.status === 'active' ? 'Hoạt động' : 'Đã khoá'}</Tag></div>
           <p className="account-mobile-username">{row.username}</p>
-          <dl><div><dt>Vai trò</dt><dd>{roleName(row)}</dd></div><div><dt>Email</dt><dd>{row.email || '—'}</dd></div><div><dt>Điện thoại</dt><dd>{row.phone || '—'}</dd></div></dl>
+          <dl><div><dt>Vai trò</dt><dd>{roleName(row)}</dd></div><div><dt>Kho được phân công</dt><dd>{warehouseNames(row)}</dd></div><div><dt>Email</dt><dd>{row.email || '—'}</dd></div><div><dt>Điện thoại</dt><dd>{row.phone || '—'}</dd></div></dl>
           {actions(row)}
         </article>)}
         {!data?.data.items.length && <p>{error ? 'Không tải được dữ liệu' : 'Không có tài khoản phù hợp'}</p>}
