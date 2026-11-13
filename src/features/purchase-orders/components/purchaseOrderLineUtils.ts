@@ -55,16 +55,6 @@ export function sumScaledQuantitiesByGroup<T>(
   return map;
 }
 
-/** Suggest the remaining quantity when splitting a line; empty string if already at or over limit. */
-export function suggestRemainingQtyForSplit(
-  currentGroupTotalScaled: bigint,
-  limitScaled: bigint | null,
-): string {
-  if (limitScaled === null) return '';
-  const remaining = limitScaled - currentGroupTotalScaled;
-  return remaining > 0n ? formatScaledDecimal(remaining) : '';
-}
-
 /** Validate an optional line note against BE's trimmed 2000-character maximum. */
 export function validateLineNote(note: string | undefined | null): string | undefined {
   if (!note) return undefined;

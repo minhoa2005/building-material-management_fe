@@ -147,13 +147,16 @@ export function quantityConversions(
   enteredUnit: string | undefined,
   units: ReplenishmentOptionUnit[] = [],
   lot?: { piecesPerCarton?: number | null },
+  wholeBaseUnits = true,
 ): string | null {
   const qty = Number(enteredQty);
   const factor = (u: ReplenishmentOptionUnit) =>
     u.isCarton && lot ? Number(lot.piecesPerCarton) : Number(u.basePerUnit);
   const entered = units.find((u) => u.code === enteredUnit);
   if (!entered || !(qty > 0)) return null;
-  const base = qty * factor(entered);
+  let base = qty * factor(entered);
+  // Area units round up to whole pieces, as the BE does (toBaseQuantity).
+  if (entered.areaMm2 != null && wholeBaseUnits) base = Math.ceil(Number(base.toFixed(6)));
   if (!(base > 0) || !Number.isFinite(base)) return null;
   const parts = units
     .filter((u) => u.code !== enteredUnit && factor(u) > 0)
@@ -161,7 +164,13 @@ export function quantityConversions(
   return parts.length ? parts.join(' · ') : null;
 }
 
-export function approvedBaseQuantity(quantity: string, factor: string): string {
+/** Area unit on a whole-piece product: the BE rounds the base quantity up to whole pieces. */
+export function roundsUpToWhole(line: { enteredUom?: { areaMm2?: string | null } | null; product: { wholeBaseUnits?: boolean } }): boolean {
+  return line.enteredUom?.areaMm2 != null && line.product.wholeBaseUnits !== false;
+}
+
+/** `roundUpToWhole`: area unit on a whole-piece product — round to 6 places, then up to whole pieces (BE toBaseQuantity). */
+export function approvedBaseQuantity(quantity: string, factor: string, roundUpToWhole = false): string {
   const parse = (value: string) => {
     if (!/^\d+(?:\.\d+)?$/.test(value)) throw new Error('Lượng duyệt không hợp lệ.');
     const [whole, fraction = ''] = value.split('.');
@@ -169,6 +178,10 @@ export function approvedBaseQuantity(quantity: string, factor: string): string {
   };
   const left = parse(quantity), right = parse(factor);
   let units = left.units * right.units, scale = left.scale + right.scale;
+  if (roundUpToWhole) {
+    if (scale > 6) { const drop = 10n ** BigInt(scale - 6); units = (units + drop / 2n) / drop; scale = 6; }
+    if (scale > 0) { const unit = 10n ** BigInt(scale); units = (units + unit - 1n) / unit; scale = 0; }
+  }
   while (scale > 0 && units % 10n === 0n) { units /= 10n; scale--; }
   if (scale > 6) throw new Error('Lượng duyệt theo đơn vị gốc vượt 6 số lẻ; hãy điều chỉnh lượng nhập.');
   const digits = units.toString().padStart(scale + 1, '0');

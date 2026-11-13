@@ -116,7 +116,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(qtyInput).toHaveValue(25);
   });
 
-  it('allows splitting an RR line into multiple lines with notes and omits empty notes from POST payload', async () => {
+  it('creates one PO line per RR line, caps it at the remaining quantity and omits empty notes', async () => {
     const payloads: Array<Record<string, unknown>> = [];
     server.use(
       http.get('*/suppliers/names', () =>
@@ -126,11 +126,10 @@ describe('CreatePurchaseOrderModal', () => {
         payloads.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({
           success: true,
-          data: { id: 'po-split-1', version: 1, workflowStatus: 'DRAFT', operationId: 'op-1', replayed: false },
+          data: { id: 'po-1', version: 1, workflowStatus: 'DRAFT', operationId: 'op-1', replayed: false },
         });
       }),
     );
-
     const rrLine = {
       ...mockApprovedReplenishmentDetail.lines[0],
       id: 'rr-line-1',
@@ -146,85 +145,78 @@ describe('CreatePurchaseOrderModal', () => {
       purchaseLineLinks: [],
       latestDecision: { id: 'approval-1', decision: 'APPROVE' },
     } as unknown as ReplenishmentDetail;
-
     const onSuccess = vi.fn();
-    renderModal({
-      open: true,
-      onClose: vi.fn(),
-      onSuccess,
-      replenishmentId: rrDetail.id,
-      initialReplenishment: rrDetail,
-    });
+    renderModal({ open: true, onClose: vi.fn(), onSuccess, replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-
-    const combobox = screen.getByRole('combobox');
-    fireEvent.mouseDown(combobox);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
     fireEvent.click(await screen.findByText('NCC Prime'));
+    const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    // Lots are split at inspection and receipt, not on the PO.
+    expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
 
-    const qty1 = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
-    fireEvent.change(qty1, { target: { value: '400' } });
-    fireEvent.change(screen.getByLabelText('Ghi chú TILE-PRIM-80'), {
-      target: { value: '  Lô TA2311  ' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tách dòng TILE-PRIM-80' }));
-    const qty2 = await screen.findByLabelText('Số lượng đặt mua TILE-PRIM-80 (dòng 2)');
-    expect(qty2).toHaveValue(200);
-
-    // Exceed limit (400 + 250 = 650 > 600) blocks submission
-    fireEvent.change(qty2, { target: { value: '250' } });
+    fireEvent.change(qty, { target: { value: '650' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
-    expect(await screen.findByText(/vượt quá phần còn lại/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Tối đa 600/)).length).toBeGreaterThan(0);
     expect(payloads).toHaveLength(0);
 
-    // Adjust to valid sum (400 + 200 = 600) with whitespace-only note on line 2
-    fireEvent.change(qty2, { target: { value: '200' } });
-    fireEvent.change(screen.getByLabelText('Ghi chú TILE-PRIM-80 (dòng 2)'), {
-      target: { value: '   ' },
-    });
+    fireEvent.change(qty, { target: { value: '600' } });
+    fireEvent.change(screen.getByLabelText('Ghi chú TILE-PRIM-80'), { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
-
     await waitFor(() => expect(payloads).toHaveLength(1));
-    expect(payloads[0]).toMatchObject({
-      lines: [
-        { rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '400', note: 'Lô TA2311' },
-        { rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '200' },
-      ],
-    });
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
-    expect(sentLines[1]).not.toHaveProperty('note');
-    expect(onSuccess).toHaveBeenCalledWith('po-split-1');
+    expect(sentLines).toHaveLength(1);
+    expect(sentLines[0]).toMatchObject({ rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '600' });
+    expect(sentLines[0]).not.toHaveProperty('note');
+    expect(onSuccess).toHaveBeenCalledWith('po-1');
   });
 
-  it('can remove a split child line and return to a single line', async () => {
+  it('prefills an area-unit RR line with the remaining m2 the BE accepts', async () => {
+    const payloads: Array<Record<string, unknown>> = [];
+    server.use(
+      http.get('*/suppliers/names', () =>
+        HttpResponse.json({ success: true, data: [{ id: 'sup-1', name: 'NCC Prime' }] }),
+      ),
+      http.post('*/purchase-orders', async ({ request }) => {
+        payloads.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          success: true,
+          data: { id: 'po-1', version: 1, workflowStatus: 'DRAFT', operationId: 'op-1', replayed: false },
+        });
+      }),
+    );
     const rrLine = {
       ...mockApprovedReplenishmentDetail.lines[0],
       id: 'rr-line-1',
-      approvedQtyBase: '600',
-      conversionSnapshot: '1',
-      product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true },
+      approvedQtyBase: '278',
+      conversionSnapshot: '2.777777777778',
+      product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true, wholeBaseUnits: true },
+      enteredUom: { id: 'm2', code: 'M2', name: 'm²', areaMm2: '1000000' },
+      baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
     };
     const rrDetail = {
       ...mockApprovedReplenishmentDetail,
       lines: [rrLine],
       purchaseLineLinks: [],
+      latestDecision: { id: 'approval-1', decision: 'APPROVE' },
     } as unknown as ReplenishmentDetail;
+    const onSuccess = vi.fn();
+    renderModal({ open: true, onClose: vi.fn(), onSuccess, replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
 
-    renderModal({
-      open: true,
-      onClose: vi.fn(),
-      replenishmentId: rrDetail.id,
-      initialReplenishment: rrDetail,
-    });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByText('NCC Prime'));
+    const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    // 278 approved pieces = 100.08 m2; the BE rounds 100.08 m2 back up to 278 pieces.
+    expect(qty).toHaveValue(100.08);
+    fireEvent.change(qty, { target: { value: '100.09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    expect((await screen.findAllByText(/Tối đa 100.08/)).length).toBeGreaterThan(0);
+    expect(payloads).toHaveLength(0);
 
-    await screen.findByRole('dialog');
-    fireEvent.click(screen.getByRole('button', { name: 'Tách dòng TILE-PRIM-80' }));
-    expect(await screen.findByLabelText('Số lượng đặt mua TILE-PRIM-80 (dòng 2)')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa dòng TILE-PRIM-80 (dòng 2)' }));
-    await waitFor(() =>
-      expect(screen.queryByLabelText('Số lượng đặt mua TILE-PRIM-80 (dòng 2)')).not.toBeInTheDocument(),
-    );
+    fireEvent.change(qty, { target: { value: '100.08' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(payloads[0]).toMatchObject({ lines: [{ enteredQty: '100.08' }] });
   });
 });

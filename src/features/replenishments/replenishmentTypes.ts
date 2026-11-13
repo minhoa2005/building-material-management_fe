@@ -33,6 +33,8 @@ export interface UomReference {
   id: string;
   code: string | null;
   name: string | null;
+  /** mm² of one unit; set only for area units (M2). */
+  areaMm2?: string | null;
 }
 
 export interface ProductReference {
@@ -41,6 +43,7 @@ export interface ProductReference {
   name: string | null;
   isActive: boolean | null;
   imageUrl?: string | null;
+  wholeBaseUnits?: boolean;
 }
 
 export interface ReplenishmentApprovalDTO {
@@ -377,6 +380,7 @@ export interface ReplenishmentOptionUnit {
   code: string;
   name: string;
   isCarton?: boolean;
+  areaMm2?: string | null;
   basePerUnit: string;
 }
 
@@ -385,6 +389,7 @@ export interface ReplenishmentOptionProduct {
   sku: string;
   name: string;
   baseUnit: string;
+  wholeBaseUnits?: boolean;
   lengthMm?: string;
   widthMm?: string;
   imageUrls?: string[];
