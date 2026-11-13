@@ -4,6 +4,7 @@ import { DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
@@ -50,6 +51,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     key: crypto.randomUUID(), productId: '', lotId: '', enteredUnit: '', enteredQty: '1', destinationLocationId: '', qualityCode: 'GOOD',
   }]);
   const cancelTo = receipt ? `/receipts/${encodeURIComponent(receipt._id)}?kind=OTHER` : '/receipts';
+  const goBack = useNavigateBack(cancelTo);
 
   const save = async () => {
     if (!command.retry && (!warehouseId || !reason.trim() || !lines.length || lines.some(row =>
@@ -220,7 +222,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       </div>
     </Card>
     <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
-      <Button to={cancelTo} disabled={locked}>Hủy</Button>
+      <Button onClick={goBack} disabled={locked}>Hủy</Button>
       <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>
   </>;

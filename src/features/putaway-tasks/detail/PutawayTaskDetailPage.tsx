@@ -21,7 +21,7 @@ import {
   type ColumnsType,
 } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
 import { quantityError } from '@features/return-workflows/quantity';
@@ -40,6 +40,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/putaway-tasks');
 
   const isCreateMode = !id || id === 'create';
   const receiptIdParam = searchParams.get('receiptId') || '';
@@ -267,7 +268,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
           <Button
             variant="outline"
             leftIcon={<ArrowLeftOutlined />}
-            onClick={() => navigate(-1)}
+            onClick={goBack}
           >
             Quay lại
           </Button>
@@ -340,7 +341,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
       <Result
         status="404"
         title="Không tìm thấy lệnh cất hàng"
-        extra={<Button onClick={() => navigate('/putaway-tasks')}>Về danh sách</Button>}
+        extra={<Button onClick={goBack}>Quay lại</Button>}
       />
     );
   }
@@ -483,9 +484,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
         <Button
           variant="outline"
           leftIcon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/putaway-tasks')}
+          onClick={goBack}
         >
-          Về danh sách
+          Quay lại
         </Button>
         {task.header?.receiptId && (
           <Button

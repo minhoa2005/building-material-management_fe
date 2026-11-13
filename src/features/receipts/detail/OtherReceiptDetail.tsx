@@ -3,6 +3,7 @@ import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, SendOutl
 import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
@@ -16,6 +17,7 @@ import { getReceiptStatusTag } from './utils';
 const titles = { approve: 'Phê duyệt phiếu', reject: 'Từ chối phiếu', cancel: 'Hủy phiếu nháp' };
 
 export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
+  const goBack = useNavigateBack('/receipts');
   const [submit, submitting] = useSubmitOtherReceiptMutation();
   const [post, posting] = usePostOtherReceiptMutation();
   const [decide] = useApproveOtherReceiptMutation();
@@ -43,7 +45,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">Về danh sách</Button>
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">

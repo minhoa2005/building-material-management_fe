@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { Alert, Button, Card, PageContainer, PageHeader, Result, Tabs, Tag } from '@shared/ui';
 import {
   useGetPurchaseOrderQuery,
@@ -21,6 +21,7 @@ const orderLabels: Record<string, string> = {
 export const PurchaseOrderDetailPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/purchase-orders');
   const [activeTab, setActiveTab] = useState<string>('progress');
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const canReadOrder = useHasPermission('purchase_order:read');
@@ -51,7 +52,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         }
         extra={
           <div className="flex gap-2 justify-center">
-            <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/purchase-orders">
+            <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
               Quay lại
             </Button>
             {status !== 404 && status !== 403 && (
@@ -113,7 +114,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/purchase-orders">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
           Quay lại
         </Button>
         <div className="flex flex-wrap items-center gap-2">

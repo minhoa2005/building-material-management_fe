@@ -4,6 +4,7 @@ import { CheckOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Modal, Select, Tag, message } from '@shared/ui';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
 import { commandError, refOf } from '@shared/lib/commandReceipt';
 import { useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
 import { quantityError, quantityUnits, receiptPortions } from '@features/return-workflows/quantity';
@@ -51,6 +52,7 @@ export function SourceReceiptPicker({ kind, id, locked, onChange }: {
 
 export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }) {
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/receipts');
   const source = sources[kind];
   const isTransfer = kind === 'TRANSFER';
   const detail = useWorkflowDetailQuery({ resource: source.resource, id }, { skip: !id || isTransfer });
@@ -191,7 +193,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     </Card>}
     {error && !confirmed && <Alert type="error" message={error} />}
     <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
-      <Button to="/receipts" disabled={busy || command.retry}>Hủy</Button>
+      <Button onClick={goBack} disabled={busy || command.retry}>Hủy</Button>
       <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
         disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
         onClick={() => {

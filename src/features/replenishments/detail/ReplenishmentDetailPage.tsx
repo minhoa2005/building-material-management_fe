@@ -20,7 +20,7 @@ import {
   HomeOutlined,
 } from '@ant-design/icons';
 
-import { useCurrentRole, useHasPermission } from '@shared/hooks';
+import { useCurrentRole, useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
   Button,
@@ -84,6 +84,7 @@ const ReplenishmentDetailContent: React.FC<{
   role: ReturnType<typeof useCurrentRole>;
 }> = ({ id, role }) => {
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/replenishments');
   const isOwner = role === 'owner';
   const hasCreatePO = useHasPermission('purchase_order:create');
   const hasSupplierRead = useHasPermission('supplier:read');
@@ -376,7 +377,7 @@ const ReplenishmentDetailContent: React.FC<{
       <Result
         status={apiError ? 'error' : '404'}
         title={apiError ? 'Không thể tải yêu cầu' : 'Không tìm thấy yêu cầu bổ sung'}
-        extra={<Button onClick={() => navigate('/replenishments')}>Về danh sách</Button>}
+        extra={<Button onClick={goBack}>Quay lại</Button>}
       />
     );
   }
@@ -803,9 +804,9 @@ const ReplenishmentDetailContent: React.FC<{
         <Button
           variant="outline"
           leftIcon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/replenishments')}
+          onClick={goBack}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
 
         {/* Action Buttons Hub */}

@@ -113,22 +113,6 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       ),
     },
     {
-      title: 'Tổng số lượng',
-      key: 'totalQty',
-      align: 'right',
-      render: (_, record) => {
-        const total = (record.lines || []).reduce(
-          (sum, line) => sum + (parseFloat(line.qtyBase) || 0),
-          0
-        );
-        return (
-          <span className="font-semibold tabular-nums text-slate-900">
-            {total.toLocaleString('vi-VN')}
-          </span>
-        );
-      },
-    },
-    {
       title: 'Thao tác',
       key: 'actions',
       align: 'center',

@@ -18,7 +18,7 @@ import {
   Tag,
 } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
 import { OtherReceiptDetail } from './OtherReceiptDetail';
@@ -29,13 +29,14 @@ import { getReceiptStatusTag } from './utils';
 
 export function ReceiptDetailPage() {
   const { id = '' } = useParams();
+  const goBack = useNavigateBack('/receipts');
   const query = useGetGenericReceiptDetailQuery(id, { skip: !id });
   const doc = query.currentData?.data;
   if (!doc) return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title="Phiếu nhập kho" />
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">Về danh sách</Button>
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>
     {query.isError
       ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />
@@ -49,6 +50,7 @@ export function ReceiptDetailPage() {
 }
 
 function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument; reload: () => void }) {
+  const goBack = useNavigateBack('/receipts');
   const canCreatePutaway = useHasPermission('putaway_task:create');
   const actions = useReceiptActions(receipt, reload);
   const handleReload = () => {
@@ -157,8 +159,8 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">
-          Về danh sách
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
+          Quay lại
         </Button>
         <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>
       </div>

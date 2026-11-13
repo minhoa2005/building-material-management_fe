@@ -318,3 +318,49 @@ it('shows approval actions only to the approver capability', async () => {
   expect(screen.getByRole('button', { name: /Từ chối/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Gửi duyệt|Ghi tồn|Sửa nháp/ })).not.toBeInTheDocument();
 });
+
+it('navigates back to the previous page or falls back to /receipts when opened directly', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse', permissions: ['goods_receipt_inspection:read', 'goods_receipt_other:read'],
+  }));
+  server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({
+    success: true,
+    data: { _id: 'other-1', documentNo: 'NK-1', documentKind: 'OTHER', workflowStatus: 'DRAFT', version: 1, header: {}, items: [], capabilities: {} },
+  })));
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (g) => g().concat(baseApi.middleware),
+  });
+
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/purchase-orders/po1', '/receipts/other-1']}>
+        <Routes>
+          <Route path="/purchase-orders/:id" element={<div>Previous PO Page</div>} />
+          <Route path="/receipts/:id" element={<ReceiptDetailPage />} />
+          <Route path="/receipts" element={<div>Receipts List Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  expect(await screen.findByRole('heading', { name: 'NK-1' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('Previous PO Page')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/receipts/other-1']}>
+        <Routes>
+          <Route path="/receipts/:id" element={<ReceiptDetailPage />} />
+          <Route path="/receipts" element={<div>Receipts List Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  expect(await screen.findByRole('heading', { name: 'NK-1' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('Receipts List Page')).toBeInTheDocument();
+});

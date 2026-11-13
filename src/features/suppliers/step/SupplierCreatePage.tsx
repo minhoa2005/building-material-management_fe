@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShopOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
   Button,
@@ -20,6 +20,7 @@ import {
 export const SupplierCreatePage: React.FC = () => {
   const role = useCurrentRole();
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/suppliers');
   const isAccountant = role === 'accountant';
 
   const [form] = Form.useForm();
@@ -82,9 +83,9 @@ export const SupplierCreatePage: React.FC = () => {
         <Button
           variant="ghost"
           icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/suppliers')}
+          onClick={goBack}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
       </div>
 
@@ -169,7 +170,7 @@ export const SupplierCreatePage: React.FC = () => {
         </Card>
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={() => navigate('/suppliers')}>
+          <Button variant="outline" onClick={goBack}>
             Hủy bỏ
           </Button>
           <Button type="primary" loading={isLoading} onClick={handleSubmit}>

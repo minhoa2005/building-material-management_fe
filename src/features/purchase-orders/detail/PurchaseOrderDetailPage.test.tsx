@@ -300,4 +300,54 @@ describe('purchase order detail', () => {
     expect(screen.getByText('Đã nhập kho')).toBeInTheDocument();
     expect(screen.getByText('Đã chốt kiểm')).toBeInTheDocument();
   });
+
+  it('navigates back to the previous page when history exists and falls back to /purchase-orders when opened directly', async () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant', permissions: ['purchase_order:read'] }));
+    query.mockReturnValue({
+      data: {
+        data: {
+          id: 'abc',
+          documentNo: 'PO-123',
+          supplier: { name: 'NCC A' },
+          warehouse: { name: 'Kho A' },
+          workflowStatus: 'OPEN',
+          createdAt: '2026-11-01T00:00:00Z',
+          version: 1,
+          outstandingStatus: 'YES',
+          lines: [],
+        },
+      },
+      refetch: vi.fn(),
+    });
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/replenishments/rr-1', '/purchase-orders/abc']}>
+          <Routes>
+            <Route path="/replenishments/:id" element={<div>Previous Replenishment Page</div>} />
+            <Route path="/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
+            <Route path="/purchase-orders" element={<div>Purchase Orders List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Previous Replenishment Page')).toBeInTheDocument();
+
+    cleanup();
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/purchase-orders/abc']}>
+          <Routes>
+            <Route path="/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
+            <Route path="/purchase-orders" element={<div>Purchase Orders List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Purchase Orders List Page')).toBeInTheDocument();
+  });
 });
