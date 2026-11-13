@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchOutlined, ReloadOutlined, ArrowRightOutlined, InboxOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import type { MovementListData, useMovementFilters } from '@shared/hooks/useMovementFilters';
@@ -9,7 +9,6 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
   loading: boolean; refreshing?: boolean; error?: string; controls: ReturnType<typeof useMovementFilters>; onRefresh: () => void; extra?: ReactNode;
 }) {
   const { filters, update, reset, invalidDates } = controls;
-  const [search, setSearch] = useState(filters.q);
   const statuses = mode === 'move' ? ['OPEN', 'CONFIRMED', 'CANCELLED'] : ['PENDING_APPROVAL', 'APPROVED', 'REVISION_REQUIRED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
   const summary = error ? undefined : data?.summary;
   const options = data?.warehouses ?? [];
@@ -25,7 +24,7 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
     {extra}
     <section className="movement-workspace" aria-label="Danh sách đơn">
       <div className="movement-list-heading"><div><h2>Danh sách đơn {mode === 'move' ? 'chuyển vị trí' : 'chuyển kho'}</h2><p>Tra cứu, lọc và theo dõi tiến độ xử lý.</p></div><button type="button" onClick={onRefresh} disabled={refreshing || invalidDates}><ReloadOutlined aria-hidden="true" /> {refreshing ? 'Đang tải…' : 'Làm mới'}</button></div>
-      <form className="movement-search" onSubmit={event => { event.preventDefault(); update({ q: search.trim() }); }}><SearchOutlined aria-hidden="true" /><input aria-label="Tìm mã đơn" placeholder="Nhập mã đơn cần tìm…" value={search} maxLength={80} onChange={event => setSearch(event.target.value)} /><button type="submit">Tìm kiếm</button></form>
+      <div className="movement-search"><SearchOutlined aria-hidden="true" /><input aria-label="Tìm mã đơn" placeholder="Nhập mã đơn cần tìm…" value={filters.q} maxLength={80} onChange={event => update({ q: event.target.value })} /></div>
       <div className="movement-filters">
         {(mode === 'move' ? ['warehouseId'] as const : ['sourceWarehouseId', 'destinationWarehouseId'] as const).map(key => <label key={key}>{key === 'warehouseId' ? 'Kho' : key === 'sourceWarehouseId' ? 'Kho nguồn' : 'Kho đích'}<select value={filters[key]} onChange={event => update({ [key]: event.target.value })}><option value="">Tất cả kho</option>{options.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></label>)}
         <label>Trạng thái<select value={filters.status} onChange={event => update({ status: event.target.value })}><option value="">Tất cả trạng thái</option>{statuses.map(status => <option key={status} value={status}>{movementStatuses[status]}</option>)}</select></label>
@@ -33,7 +32,7 @@ export function MovementList({ mode, rows, data, loading, refreshing, error, con
         <label>Đến ngày<input type="date" aria-label="Đến ngày tạo" min={filters.from || undefined} value={filters.to} onChange={event => update({ to: event.target.value })} /></label>
         <label>Sắp xếp<select value={filters.sort} onChange={event => update({ sort: event.target.value })}>{[['createdAt:desc', 'Ngày tạo: mới nhất'], ['createdAt:asc', 'Ngày tạo: cũ nhất'], ['warehouse:asc', mode === 'move' ? 'Kho: A → Z' : 'Kho nguồn: A → Z'], ...(mode === 'transfer' ? [['destinationWarehouse:asc', 'Kho đích: A → Z']] : []), ['workflowStatus:asc', 'Trạng thái: theo nhóm'], ['documentNo:asc', 'Mã đơn: A → Z']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
-      <div className="movement-result-bar"><span aria-live="polite">{invalidDates ? 'Khoảng ngày không hợp lệ' : error ? 'Không tải được danh sách' : loading ? 'Đang tải danh sách…' : `${data?.total ?? 0} đơn phù hợp`}</span><button type="button" onClick={() => { reset(); setSearch(''); }}>Xóa bộ lọc</button></div>
+      <div className="movement-result-bar"><span aria-live="polite">{invalidDates ? 'Khoảng ngày không hợp lệ' : error ? 'Không tải được danh sách' : loading ? 'Đang tải danh sách…' : `${data?.total ?? 0} đơn phù hợp`}</span><button type="button" onClick={reset}>Xóa bộ lọc</button></div>
       {error && <p role="alert" className="movement-error">{error}</p>}
       {!error && !invalidDates && <div className="overflow-x-auto" aria-busy={refreshing}><table className="w-full text-left"><thead><tr><th>STT</th><th>Mã đơn</th><th>{mode === 'move' ? 'Kho' : 'Kho nguồn'}</th>{mode === 'transfer' && <th>Kho đích</th>}<th>Trạng thái</th><th>Ngày tạo</th><th aria-label="Thao tác" /></tr></thead><tbody>
         {rows.map((row, index) => <tr key={row.id}><td className="movement-number">{(filters.page - 1) * 20 + index + 1}</td><td><Link className="movement-document" to={(mode === 'move' ? '/location-moves/' : '/transfers/') + row.id}>{row.documentNo}</Link></td><td>{row.warehouse || '—'}</td>{mode === 'transfer' && <td>{row.destination || '—'}</td>}<td><span className={'movement-status status-' + row.status.toLowerCase()}>{movementStatuses[row.status] ?? row.status}</span></td><td className="movement-date">{date(row.createdAt)}</td><td><Link aria-label={'Xem đơn ' + row.documentNo} to={(mode === 'move' ? '/location-moves/' : '/transfers/') + row.id}>Chi tiết <ArrowRightOutlined aria-hidden="true" /></Link></td></tr>)}

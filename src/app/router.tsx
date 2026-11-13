@@ -1,4 +1,3 @@
-import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { Profiler, Suspense, lazy } from 'react';
 import {
@@ -16,7 +15,7 @@ import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
-import { getFirstSidebarRouteForRole, routesConfig, type AppRouteItem } from './routes.config';
+import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
@@ -41,16 +40,14 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
   requiresAuth?: boolean;
   path: string;
-  allowedRoles?: string[];
-  requiredPermission?: string;
+  meta?: RouteMeta;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requiresAuth,
   path,
-  allowedRoles,
-  requiredPermission,
+  meta,
 }) => {
   const origin = React.useContext(NavigationOriginContext);
   const isAuth = Boolean(getAccessToken());
@@ -62,10 +59,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  const hasRoutePerm = !requiredPermission || permissions.includes(requiredPermission) || (getCurrentUser()?.permissions?.includes(requiredPermission) ?? false);
-  if (!canOpenRoute(path, allowedRoles, role || undefined) || !hasRoutePerm) {
+  const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
+  if (!canAccessAppRoute(path, meta, role ?? undefined, grants)) {
     const target = origin === 'history' && role
-      ? getFirstSidebarRouteForRole(role, [role], permissions)
+      ? getFirstSidebarRouteForRole(role, [role], grants)
       : '/forbidden';
     return <Navigate to={target} replace />;
   }
@@ -106,8 +103,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
       <ProtectedRoute
         path={item.path}
         requiresAuth={item.meta?.requiresAuth}
-        allowedRoles={item.meta?.allowedRoles}
-        requiredPermission={item.meta?.requiredPermission}
+        meta={item.meta}
       >
         {content}
       </ProtectedRoute>

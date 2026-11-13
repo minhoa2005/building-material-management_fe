@@ -1,4 +1,3 @@
-import { canOpenRoute } from './routeAccess';
 import { Suspense, useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
@@ -36,7 +35,7 @@ import { getCurrentUser, useCurrentRole, useSessionPermissions } from '@shared/h
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
-import { routesConfig } from './routes.config';
+import { canAccessAppRoute, routesConfig } from './routes.config';
 import { groupRoleNavigation } from './roleNavigation';
 
 export interface MainLayoutProps {
@@ -154,8 +153,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <HistoryOutlined />;
         case '/purchase-orders':
           return <ShoppingOutlined />;
+        case '/inspections':
+          return <AuditOutlined />;
         case '/receipts':
           return <ImportOutlined />;
+        case '/putaway-tasks':
+          return <InboxOutlined />;
+        case '/custody-receipts':
+          return <SafetyCertificateOutlined />;
         case '/defective-goods':
           return <WarningOutlined />;
         case '/location-moves':
@@ -184,13 +189,13 @@ export const MainLayout: FC<MainLayoutProps> = ({
     };
 
     const landingPath = roleLandingFirstOrder[currentUserRole];
+    const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
 
     const filtered = routesConfig
       .filter(
         (route) =>
           Boolean(route.meta?.sidebar) &&
-          canOpenRoute(route.path, route.meta?.allowedRoles, currentUserRole) &&
-          (!route.meta?.requiredPermission || permissions.includes(route.meta.requiredPermission) || (getCurrentUser()?.permissions?.includes(route.meta.requiredPermission) ?? false)),
+          canAccessAppRoute(route.path, route.meta, currentUserRole, grants),
       )
       .sort((a, b) => {
         if (a.path === landingPath) return -1;

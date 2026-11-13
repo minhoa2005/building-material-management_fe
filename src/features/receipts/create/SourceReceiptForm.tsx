@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CheckOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Input, Modal, Select, Tag, message } from '@shared/ui';
+import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
+import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
+import { commandError, refOf } from '@shared/lib/commandReceipt';
+import { useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
+import { quantityError, quantityUnits, receiptPortions } from '@features/return-workflows/quantity';
+import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
+import { ReceiptEvidence } from '../components/ReceiptEvidence';
+import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
+import { allowedLocation, initialEntry, SourceReceiptLinesGrid, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
+
+const sources = {
+  CUSTOMER_RETURN: { resource: 'customer-returns', status: 'ACCEPTED,PARTIAL', label: 'Phiếu khách trả', party: 'Khách hàng' },
+  FAILED_DELIVERY: { resource: 'failed-deliveries', status: 'INSPECTED,PARTIAL', label: 'Phiếu giao thất bại', party: 'Người giao' },
+  TRANSFER: { resource: '', status: '', label: 'Phiếu xuất điều chuyển', party: 'Kho xuất' },
+};
+
+export function SourceReceiptPicker({ kind, id, locked, onChange }: {
+  kind: SourceKind; id: string; locked: boolean; onChange: (id?: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  const source = sources[kind];
+  const transfer = kind === 'TRANSFER';
+  const list = useWorkflowListQuery({ resource: source.resource, page, search: search || undefined,
+    filters: { status: source.status, receivable: 'true' } }, { skip: !open || locked || transfer });
+  const dispatches = useReceivableDispatchesQuery({ page, q: search || undefined }, { skip: !open || locked || !transfer });
+  const detail = useWorkflowDetailQuery({ resource: source.resource, id }, { skip: !id || transfer });
+  const dispatch = useDispatchReceiptSourceQuery(id, { skip: !id || !transfer });
+  const active = transfer ? dispatches : list;
+  const items = active.currentData?.items ?? [];
+  const selected = transfer ? dispatch.currentData : detail.currentData;
+  const options = items.map(row => ({ value: row._id, label: row.documentNo }));
+  if (id && !options.some(option => option.value === id)) options.unshift({ value: id, label: selected?.documentNo ?? id });
+  return <Select aria-label={source.label} className="min-w-64" placeholder={`Tìm ${source.label.toLocaleLowerCase('vi-VN')}`}
+    value={id || undefined} disabled={locked} allowClear={!locked} options={options} loading={active.isFetching}
+    onOpenChange={setOpen} onChange={value => { onChange(value); setSearch(''); setPage(1); }}
+    showSearch={{ filterOption: false, onSearch: value => { setSearch(value.trim()); setPage(1); } }}
+    notFoundContent={active.isError ? 'Không tải được danh sách' : 'Không có chứng từ đủ điều kiện'}
+    popupRender={menu => <>{menu}<div className="flex items-center justify-between border-t border-slate-200 p-2" onMouseDown={e => e.preventDefault()}>
+      <Button size="small" disabled={page <= 1 || active.isFetching} onClick={() => setPage(page - 1)}>Trước</Button>
+      <span>Trang {page}</span>
+      <Button size="small" disabled={page * (transfer ? 20 : 25) >= (active.currentData?.total ?? 0) || active.isFetching}
+        onClick={() => setPage(page + 1)}>Sau</Button>
+    </div></>} />;
+}
+
+export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }) {
+  const navigate = useNavigate();
+  const goBack = useNavigateBack('/receipts');
+  const source = sources[kind];
+  const isTransfer = kind === 'TRANSFER';
+  const detail = useWorkflowDetailQuery({ resource: source.resource, id }, { skip: !id || isTransfer });
+  const dispatch = useDispatchReceiptSourceQuery(id, { skip: !id || !isTransfer });
+  const doc = detail.currentData;
+  const transfer = dispatch.currentData;
+  const warehouseId = (isTransfer ? transfer?.header?.destinationWarehouseId : doc?.header?.warehouseId) ?? '';
+  const locationQuery = useGetWarehouseLocationsQuery({ warehouseId }, { skip: !warehouseId });
+  const locations = locationQuery.currentData?.data.items ?? [];
+  const [receive, returnCommand] = useReceiveReturnSourceMutation();
+  const [receiveTransfer, transferCommand] = useReceiveTransferMutation();
+  const command = useCommandAttempt<
+    { kind: 'TRANSFER'; input: Parameters<typeof receiveTransfer>[0] } | { kind: 'RETURN'; input: SourceReceiptInput }
+  >();
+  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [note, setNote] = useState('');
+  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
+  const [uploadedIds, setUploadedIds] = useState<string[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
+  const [arrival] = useState(() => new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const [error, setError] = useState('');
+  const busy = returnCommand.isLoading || transferCommand.isLoading;
+  const query = isTransfer ? dispatch : detail;
+  const sourceDoc = isTransfer ? transfer : doc;
+  const availableEvidence = new Map((doc?.evidence ?? []).flatMap(item => {
+    const id = item._id ?? item.id;
+    return id ? [[id, item.originalName ?? 'Minh chứng']] : [];
+  }));
+  for (const id of uploadedIds) if (!availableEvidence.has(id)) availableEvidence.set(id, 'Minh chứng vừa tải');
+
+  const lines: EligibleLine[] = isTransfer ? (transfer?.items ?? []).flatMap(row => {
+    const available = transfer?.receivableLines?.find(line => line.lineId === row._id);
+    if (!available || Number(available.remainingQtyBase) <= 0) return [];
+    return [{
+      id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotLabelSnapshot ?? row.lotId ?? '—',
+      unit: row.baseUnitSnapshot, variants: ['GOOD', 'DAMAGED'].map(quality => ({
+        quality: quality as 'GOOD' | 'DAMAGED', remaining: available.remainingQtyBase, packaging: 'SEALED',
+      })),
+    }];
+  }) : (doc?.lines ?? []).flatMap(row => {
+    const variants: EligibleLine['variants'] = (doc?.receivableLines ?? []).filter(line => line.lineId === row._id)
+      .flatMap(line => line.allowedQualities.map(quality => ({
+        quality, remaining: line.remainingQtyBase,
+        packaging: line.packagingCondition === 'SEALED' ? 'SEALED' : line.packagingCondition === 'OPENED' ? 'OPEN' : 'LOOSE',
+      })));
+    if (!variants.length) return [];
+    return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
+      unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, variants }];
+  });
+  const rows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row) }))
+    .filter(({ entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n);
+
+  function validate() {
+    if (!rows.length) return 'Nhập số lượng nhận cho ít nhất một dòng.';
+    if (!isTransfer && !evidenceIds.length) return 'Chọn ít nhất một minh chứng.';
+    for (const { row, entry } of rows) {
+      const limit = row.variants.find(variant => variant.quality === entry.quality);
+      const error = quantityError(entry.quantity, limit?.remaining, false, row.whole);
+      if (error || !limit) return `${row.productName} · ${error ?? 'Chất lượng không khớp dòng đã kiểm.'}`;
+      if (!locations.some(loc => loc.id === entry.locationId && allowedLocation(kind, entry.quality, loc))) return `Chọn vị trí nhận cho ${row.productName}.`;
+      if (isTransfer && entry.quality === 'DAMAGED' && !entry.damageReason.trim()) return `Nhập lý do hư hỏng cho ${row.productName}.`;
+      if (kind !== 'FAILED_DELIVERY') continue;
+      if (entry.packaging === 'SEALED') {
+        const carton = quantityUnits(row.perPackage ?? '');
+        const quantity = quantityUnits(entry.quantity);
+        if (!carton || quantity === undefined || quantity % carton !== 0n) return `${row.productName} · SL phải là bội số của quy cách thùng nguyên.`;
+      } else if (quantityError(entry.volume)) return `Nhập thể tích thực đo cho ${row.productName}.`;
+    }
+  }
+
+  const post = async () => {
+    if (!sourceDoc) return;
+    setError('');
+    try {
+      const response = await command.run(() => {
+        const base = { expectedVersion: sourceDoc.version, idempotencyKey: crypto.randomUUID() };
+        return kind === 'TRANSFER' ? {
+          kind: 'TRANSFER', input: { id, body: { ...base, lines: rows.map(({ row, entry }) => ({
+            dispatchLineId: row.id, qtyBase: entry.quantity, qualityCode: entry.quality === 'DAMAGED' ? 'DAMAGED' : 'GOOD',
+            locationId: entry.locationId!, damageReason: entry.quality === 'DAMAGED' ? entry.damageReason.trim() : undefined,
+          })) } },
+        } : {
+          kind: 'RETURN', input: { kind, id, body: { ...base, note: note.trim() || undefined, evidenceIds,
+            lines: rows.map(({ row, entry }) => ({
+              lineId: row.id, qtyBase: entry.quantity, qualityCode: entry.quality, locationId: entry.locationId!,
+              portions: kind === 'FAILED_DELIVERY' ? receiptPortions(entry.packaging, entry.quantity, entry.volume) : undefined,
+            })) } },
+        };
+      }, request => (request.kind === 'TRANSFER' ? receiveTransfer(request.input) : receive(request.input)).unwrap());
+      const receiptId = isTransfer ? response.data.id : refOf(response.data, 'goods_receipts');
+      message.success('Đã ghi tồn');
+      navigate(receiptId ? `/receipts/${encodeURIComponent(receiptId)}?kind=${kind}` : `/receipts?kind=${kind}`, { replace: true });
+    } catch (failure) {
+      setError(commandError(failure, 'Chưa xác định kết quả ghi tồn. Hãy thử lại.'));
+      if (!query.isFetching) void query.refetch();
+    }
+  };
+
+  const party = isTransfer ? transfer?.sourceWarehouse?.name
+    : kind === 'CUSTOMER_RETURN' ? doc?.counterpartyName ?? doc?.header?.customerId
+    : [...new Set(doc?.lines?.map(row => row.holderName).filter(Boolean))].join(', ');
+  const warehouseName = isTransfer ? transfer?.destinationWarehouse?.name : doc?.warehouseName;
+  const locked = busy || command.retry || confirmed;
+  return <>
+    <div className="grid gap-6 lg:grid-cols-12">
+      <Card title="Thông tin chung" className="lg:col-span-8">
+        <dl className="grid gap-4 sm:grid-cols-3">
+          <div><dt className="text-slate-500">{source.party}</dt><dd>{party || '—'}</dd></div>
+          <div><dt className="text-slate-500">Kho nhập</dt><dd>{warehouseName || warehouseId || '—'}</dd></div>
+          <div><dt className="text-slate-500">Thời điểm nhập</dt><dd>{arrival}</dd></div>
+        </dl>
+        {!isTransfer && <label className="mt-4 block">Ghi chú<Input className="mt-1" maxLength={2000}
+          value={note} disabled={locked} onChange={e => setNote(e.target.value)} /></label>}
+      </Card>
+      <Card title="Theo dõi tình trạng" className="lg:col-span-4">
+        <Tag color="warning">Chờ ghi tồn</Tag>
+        {sourceDoc && <p className="mt-2"><span className="text-slate-500">Tham chiếu </span>{sourceDoc.documentNo}</p>}
+      </Card>
+    </div>
+    {id && query.isError && <Alert type="error" message="Không tải được chứng từ nguồn" />}
+    {sourceDoc && !lines.length && <Alert type="warning" message="Chứng từ không còn dòng đủ điều kiện nhập" />}
+    {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí nhận" />}
+    <Card title="Hàng hóa">
+      <SourceReceiptLinesGrid kind={kind} rows={lines} entries={entries} locations={locations} disabled={locked}
+        onChange={(lineId, entry) => setEntries(previous => ({ ...previous, [lineId]: entry }))} />
+    </Card>
+    {!isTransfer && id && sourceDoc && <Card title="Minh chứng">
+      <div className="flex flex-wrap gap-2">
+        <ReceiptEvidence id={id} disabled={locked} onUploaded={attachmentId => {
+          setUploadedIds(ids => [...ids, attachmentId]);
+          setEvidenceIds(ids => [...new Set([...ids, attachmentId])]);
+          void detail.refetch();
+        }} />
+        <Select aria-label="Minh chứng" mode="multiple" value={evidenceIds} onChange={setEvidenceIds} disabled={locked}
+          placeholder="Chọn minh chứng đã đính kèm" className="min-w-64"
+          options={[...availableEvidence].map(([value, label]) => ({ value, label }))} />
+      </div>
+    </Card>}
+    {error && !confirmed && <Alert type="error" message={error} />}
+    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
+      <Button onClick={goBack} disabled={busy || command.retry}>Hủy</Button>
+      <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
+        disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
+        onClick={() => {
+          const failure = command.retry ? undefined : validate();
+          setError(failure ?? '');
+          if (!failure) setConfirmed(true);
+        }}>{command.retry ? 'Thử lại' : 'Ghi tồn'}</Button>
+    </div>
+    <Modal open={confirmed} title="Xác nhận ghi tồn" okText={command.retry ? 'Thử lại' : 'Ghi tồn'} cancelText="Quay lại"
+      confirmLoading={busy} closable={!busy && !command.retry} keyboard={!busy && !command.retry} maskClosable={false}
+      cancelButtonProps={{ disabled: busy || command.retry }} onCancel={() => setConfirmed(false)} onOk={() => void post()}>
+      <p>Thao tác sẽ ghi tăng tồn ngay.</p>
+      {error && <Alert className="mt-2" type="error" message={error} />}
+    </Modal>
+  </>;
+}

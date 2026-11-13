@@ -48,7 +48,7 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
   const currentStage = getStageIndex();
 
   const stages = [
-    { index: 1, label: 'Dự thảo', icon: <FileTextOutlined /> },
+    { index: 1, label: 'Nháp', icon: <FileTextOutlined /> },
     { index: 2, label: 'Chờ duyệt', icon: <ClockCircleOutlined /> },
     { index: 3, label: 'Đã duyệt', icon: <CheckCircleOutlined /> },
     { index: 4, label: 'Đã lập PO', icon: <ShoppingCartOutlined /> },

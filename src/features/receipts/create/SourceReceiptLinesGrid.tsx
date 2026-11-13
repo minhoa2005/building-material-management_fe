@@ -1,0 +1,66 @@
+import { Input, Select, Table } from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
+import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
+import type { GoodsReceiptKind, SourceQuality } from '../api/receiptsApi';
+
+export type SourceKind = Exclude<GoodsReceiptKind, 'PURCHASE' | 'OTHER'>;
+export type EligibleLine = {
+  id: string; productName: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
+  variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
+};
+export type Entry = { quantity: string; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
+export const initialEntry = (line: EligibleLine): Entry => ({
+  quantity: line.variants[0].remaining, quality: line.variants[0].quality,
+  packaging: line.variants[0].packaging, volume: '', damageReason: '',
+});
+export const qualityLabels: Record<SourceQuality, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', BLOCKED: 'Cách ly' };
+
+export function allowedLocation(kind: SourceKind, quality: SourceQuality, location: WarehouseLocationOption) {
+  if (quality !== 'GOOD') return location.kind === 'QUARANTINE';
+  return location.kind === 'RECEIVING' || (kind !== 'TRANSFER' && location.kind === 'STORAGE');
+}
+
+export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled }: {
+  kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;
+  locations: WarehouseLocationOption[]; disabled: boolean;
+}) {
+  const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row);
+  const columns: ColumnsType<EligibleLine> = [
+    { title: 'Mặt hàng', dataIndex: 'productName' },
+    { title: 'Số lô', dataIndex: 'lot' },
+    { title: 'ĐVT gốc', render: (_, row) => row.unit || '—' },
+    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{row.variants.find(v => v.quality === entry(row).quality)?.remaining ?? '—'}</span> },
+    { title: 'SL nhận', align: 'right', render: (_, row) =>
+      <Input aria-label={`SL nhận ${row.productName}`} inputMode="decimal" className="w-24 text-right tabular-nums" disabled={disabled}
+        value={entry(row).quantity} onChange={e => onChange(row.id, { ...entry(row), quantity: e.target.value })} /> },
+    { title: 'Chất lượng', render: (_, row) =>
+      <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
+        options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}
+        onChange={quality => {
+          const variant = row.variants.find(variant => variant.quality === quality)!;
+          onChange(row.id, { ...entry(row), quality, quantity: variant.remaining, packaging: variant.packaging,
+            locationId: undefined, volume: '', damageReason: '' });
+        }} /> },
+    { title: 'Vị trí nhận', render: (_, row) =>
+      <Select aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
+        value={entry(row).locationId} options={locations.filter(loc => allowedLocation(kind, entry(row).quality, loc))
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+        onChange={locationId => onChange(row.id, { ...entry(row), locationId })} /> },
+  ];
+  if (kind === 'FAILED_DELIVERY') columns.push({
+    title: 'Quy cách thực nhận', render: (_, row) => <div className="space-y-2">
+      <Select aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
+        options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />
+      {entry(row).packaging !== 'SEALED' && <Input aria-label="Thể tích thực đo" placeholder="Thể tích (mm³)" inputMode="decimal"
+        className="w-36 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
+        onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />}
+    </div>,
+  });
+  if (kind === 'TRANSFER') columns.push({
+    title: 'Lý do hư hỏng', render: (_, row) => entry(row).quality === 'DAMAGED'
+      ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={entry(row).damageReason}
+          onChange={e => onChange(row.id, { ...entry(row), damageReason: e.target.value })} /> : '—',
+  });
+  return <Table<EligibleLine> rowKey="id" dataSource={rows} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />;
+}

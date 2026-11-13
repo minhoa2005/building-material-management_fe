@@ -10,6 +10,7 @@ import {
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useHasPermission } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import { PlusOutlined, ReloadOutlined, EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { useGetUomsQuery } from '../api/uomsApi';
 import { UomFormModal } from '../components/UomFormModal';
@@ -26,6 +27,8 @@ export const UomsListPage: React.FC = () => {
   const [limit] = useState(20);
   const [statusFilter, setStatusFilter] = useState<'all' | 'true' | 'false'>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm.trim(), 300);
+  const effectiveSearchTerm = searchTerm.trim() ? debouncedSearchTerm : '';
 
   // Modals state
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -44,8 +47,8 @@ export const UomsListPage: React.FC = () => {
 
   // Client search by code or name
   const filteredUoms = uoms.filter((u) => {
-    if (!searchTerm.trim()) return true;
-    const term = searchTerm.toLowerCase();
+    if (!effectiveSearchTerm) return true;
+    const term = effectiveSearchTerm.toLowerCase();
     return u.code.toLowerCase().includes(term) || u.name.toLowerCase().includes(term);
   });
 

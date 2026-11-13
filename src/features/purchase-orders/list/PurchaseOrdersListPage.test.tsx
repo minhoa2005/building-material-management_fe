@@ -50,7 +50,7 @@ describe('PurchaseOrdersListPage', () => {
     renderPage();
 
     expect(screen.getByPlaceholderText(/Tìm theo mã PO/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tìm kiếm/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tìm kiếm/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Làm mới/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xóa lọc/i })).toBeInTheDocument();
   });
