@@ -40,7 +40,6 @@ export function LiveLocationMoveDetailPage() {
   const canConfirm = useHasPermission('stock_relocation:confirm');
   const user = getCurrentUser();
   const { data, isLoading, error, refetch } = useGetLiveLocationMoveQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
-  const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState('');
@@ -54,7 +53,7 @@ export function LiveLocationMoveDetailPage() {
     const lines=data.lines.map((line)=>({lineId:line.id,actualQtyBase:line.plannedQtyBase}));
     confirmKey.current??=crypto.randomUUID();
     try { await confirm({ id: data.id, body: { expectedVersion: data.version, idempotencyKey: confirmKey.current, lines } }).unwrap();
-      confirmKey.current=null;setConfirming(false); setActionError(''); refetch(); }
+      confirmKey.current=null;setActionError(''); refetch(); }
     catch (cause) { setActionError(errorMessage(cause)); }
   };
   const submitCancellation = async () => {
@@ -73,19 +72,14 @@ export function LiveLocationMoveDetailPage() {
       </>} />
       <MovementFacts items={[{ label: 'Kho thực hiện', value: data.warehouseName }, { label: 'Ngày tạo', value: date(data.createdAt) }, { label: 'Phiên bản', value: data.version }, { label: 'Số dòng hàng', value: data.lines.length }, { label: 'Lý do chuyển', value: data.reason }]} />
       {creator && active && <section className="movement-action-panel"><div><h2>Thực hiện đơn chuyển vị trí</h2><p>Kiểm tra hàng hóa và vị trí trước khi xác nhận. Xác nhận sẽ cập nhật tồn kho.</p></div><div className="flex flex-wrap gap-2">
-        {canConfirm && <button className="movement-primary" onClick={() => { setConfirming(true); setCancelling(false); setActionError(''); }}>Xác nhận thực chuyển</button>}
-        <button onClick={() => { setCancelling(true); setConfirming(false); setActionError(''); }}>Hủy đơn chưa chuyển</button>
+        {canConfirm && <button className="movement-primary" disabled={confirmState.isLoading} onClick={() => { setCancelling(false); setActionError(''); void submitConfirmation(); }}>Xác nhận thực chuyển</button>}
+        <button onClick={() => { setCancelling(true); setActionError(''); }}>Hủy đơn chưa chuyển</button>
       </div></section>}
       <h2 className="font-semibold">Hàng hóa chuyển vị trí</h2>
       <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr className="border-b">
         <th>STT</th><th className="p-2">Sản phẩm / lô</th><th>Vị trí nguồn → Vị trí đích</th><th>Kế hoạch</th><th>Đã chuyển</th><th>Còn lại</th></tr></thead><tbody>
         {data.lines.map((line, index) => <tr key={line.id} className="border-b"><td>{index + 1}</td><td className="p-2">{line.productName} · {line.lot?.manufacturerLot ?? '—'}</td>
           <td>{line.fromLocationLabel} → {line.toLocationLabel}</td><td>{line.plannedQtyBase}</td><td>{line.actualQtyBase}</td><td>{line.remainingQtyBase}</td></tr>)}</tbody></table></div>
-      {confirming && <section className="space-y-3 rounded border p-4"><h2 className="font-semibold">Xác nhận chuyển trọn lệnh</h2>
-        <p>BF03 ghi nhận toàn bộ dòng đúng số lượng đã lập; muốn chuyển lượng khác cần sửa lệnh trước khi xác nhận.</p>
-        {data.lines.map((line) => <p key={line.id}>{line.productName} · {line.fromLocationLabel} → {line.toLocationLabel}: {line.plannedQtyBase} đơn vị gốc</p>)}
-        <button className={button} disabled={confirmState.isLoading} onClick={submitConfirmation}>Xác nhận và cập nhật tồn</button>
-        <button className={button} onClick={() => setConfirming(false)}>Đóng</button></section>}
       {cancelling && <section className="space-y-3 rounded border p-4"><h2 className="font-semibold">Hủy lệnh chưa chuyển</h2>
         <input className={`block w-full max-w-xl ${field}`} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Lý do hủy" />
         <button className={button} disabled={cancelState.isLoading} onClick={submitCancellation}>Xác nhận hủy</button>
