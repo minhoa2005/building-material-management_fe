@@ -1,0 +1,44 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
+import { InboundProcessBar } from '@shared/components';
+import { useHasPermission } from '@shared/hooks';
+import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import { useListCustodyReceiptsQuery } from '../api/custodyApi';
+
+const labels: Record<string, string> = { DRAFT: 'Chờ đưa vào khu', POSTED: 'Đang tạm giữ', CLOSED: 'Đã đóng' };
+
+export function CustodyListPage() {
+  const canInspect = useHasPermission('goods_receipt_inspection:create');
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<string>();
+  const { data, isFetching, isError, refetch } = useListCustodyReceiptsQuery({ page, limit: 10, status });
+  return <PageContainer>
+    <InboundProcessBar activeKeyOverride="custody" />
+    <PageHeader title="Hàng tạm giữ" />
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <Select aria-label="Trạng thái phiếu tạm giữ" allowClear placeholder="Trạng thái" className="w-52"
+        value={status} options={Object.entries(labels).slice(0, 2).map(([value, label]) => ({ value, label }))}
+        onChange={value => { setStatus(value); setPage(1); }} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void refetch()}>Tải lại</Button>
+        {canInspect && <Button type="primary" leftIcon={<PlusOutlined />} to="/inspections/create">Tiếp nhận hàng</Button>}
+      </div>
+    </div>
+    {isError && <Alert type="error" message="Không tải được danh sách phiếu tạm giữ" />}
+    <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+      <Table<ReceivingDocument> rowKey="_id" loading={isFetching} dataSource={data?.data.items ?? []}
+        pagination={{ current: page, pageSize: 10, total: data?.data.total, onChange: setPage, showSizeChanger: false }}
+        columns={[
+          { title: 'Số phiếu', dataIndex: 'documentNo', render: (name: string, row) => <Link className="text-brand" to={`/custody-receipts/${encodeURIComponent(row._id)}`}>{name}</Link> },
+          { title: 'Đơn mua hàng', render: (_, row) => row.header.purchaseOrderNo ?? row.header.purchaseOrderId ?? '—' },
+          { title: 'Biên bản kiểm nguồn', render: (_, row) => row.sourceInspection?.documentNo ?? '—' },
+          { title: 'Kho', render: (_, row) => row.header.warehouseName ?? '—' },
+          { title: 'Số dòng', align: 'right', render: (_, row) => row.lines?.length ?? 0 },
+          { title: 'Ngày tạo', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—' },
+          { title: 'Trạng thái', render: (_, row) => <Tag color={row.workflowStatus === 'DRAFT' ? 'warning' : 'default'}>{labels[row.workflowStatus] ?? '—'}</Tag> },
+        ]} />
+    </div>
+  </PageContainer>;
+}

@@ -64,9 +64,9 @@ describe('CreatePurchaseOrderModal', () => {
     // Line items table
     expect(screen.getByText('TILE-PRIM-80')).toBeInTheDocument();
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
-    expect(screen.getByText('Số lượng duyệt')).toBeInTheDocument();
-    expect(screen.getByText('Còn được đặt')).toBeInTheDocument();
-    expect(screen.getByText('Số lượng đặt mua')).toBeInTheDocument();
+    expect(screen.getAllByText('Số lượng duyệt')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Còn được đặt')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Số lượng đặt mua')[0]).toBeInTheDocument();
   });
 
   it('validates required supplier and selected line items before submission', async () => {

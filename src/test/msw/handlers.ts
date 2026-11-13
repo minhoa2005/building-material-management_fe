@@ -222,6 +222,11 @@ export const mockReplenishmentDetail = {
 };
 
 export const handlers: HttpHandler[] = [
+  http.get('*/custody-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/putaway-tasks', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/goods-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  http.get('*/warehouses', () => HttpResponse.json({ success: true, data: { warehouses: [] } })),
+  http.get('*/warehouse-locations', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   ...orderHandlers,
   http.post('http://localhost:8080/api/v1/notifications/new-cases', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),
@@ -263,6 +268,31 @@ export const handlers: HttpHandler[] = [
         ...mockReplenishmentDetail,
         id: String(id),
       },
+    });
+  }),
+  http.post('*/replenishments/evaluate', async ({ request }) => {
+    const body = (await request.json()) as { lines?: Array<{ productId?: string; source?: Record<string, unknown> }> };
+    const lines = body?.lines || [];
+    return HttpResponse.json({
+      success: true,
+      data: lines.map((l, index: number) => ({
+        lineNo: index + 1,
+        productId: l.productId,
+        source: l.source || { triggerType: 'MANUAL_OTHER' },
+        availableQtyBase: '10',
+        minimumQtyBase: '20',
+        targetQtyBase: '100',
+        pendingRequestQtyBase: '0',
+        relatedRequests: [],
+        incomingQtyBase: '0',
+        incomingPurchaseOrders: [],
+        otherWarehouseAvailableQtyBase: '0',
+        restrictedOtherWarehouseQtyBase: '0',
+        otherWarehouseOptions: [],
+        warnings: [],
+        warningRequired: false,
+        evaluatedAt: new Date().toISOString(),
+      })),
     });
   }),
   http.get('*/replenishments/options', () => {

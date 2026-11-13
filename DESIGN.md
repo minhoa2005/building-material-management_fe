@@ -8,6 +8,10 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
 - Use [DOMAIN.md](../DOMAIN.md) for business boundaries, terminology, and segregation of duties. Consult the relevant requirements in [docs_bach](../docs_bach/docs/) before designing a workflow.
 - Use [actor specifications](docs/actors/) for screen details and [route configuration](src/app/routes.config.ts) for existing navigation.
 - Actor documents and existing routes can contain legacy requirements. They do not authorize expanding the current domain scope. Report conflicts before implementing the affected behavior; do not silently turn existing inconsistencies into new rules.
+- Known deviations in the existing code (new work must not add to them; fix them when touching the affected code):
+  - Arbitrary font sizes such as `text-[10px]` and `text-[11px]` are widespread. The base font size differs between `theme.ts` (14px) and `index.css` (13.5px). The `theme.ts` radius (10px) differs from the `--radius-md` token (6px).
+  - Hex literals remain in many `.tsx` files and in `theme.ts` table tokens.
+  - These pairs fail the contrast minimums: `text.muted` on white or `bg.app`, the input placeholder, `status.success` and `status.warning` text on their backgrounds, the input border (`#d0d4e4`) on white, and the pill text.
 - This document defines design requirements, not proof that every existing screen complies. It does not grant permissions or replace backend authorization.
 
 ## 2. Shared components and architecture
@@ -25,10 +29,38 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
 
 - Page roots, sections, cards, toolbars, and tables occupy the full available content width. The baseline page layout is `w-full min-w-0 space-y-6 p-6`, already provided by `PageContainer`.
 - Do not apply `max-w-*` or centered `mx-auto` constraints to page roots, sections, cards, or tables. Only an inner form field group may have a readable width limit; keep it left-aligned.
-- Use the 4/8px spacing grid: at least 24px between sections and for page/card padding, and at least 16px between form fields. Use theme spacing or standard Tailwind spacing utilities rather than arbitrary pixel values.
+- Use the 4/8px spacing grid. Use theme spacing or standard Tailwind spacing utilities rather than arbitrary pixel values (`p-[13px]`, `gap-[10px]`). Use these gaps:
+
+  | Context | Gap | Tailwind |
+  | --- | --- | --- |
+  | Between sections; page and card padding | at least 24px | `space-y-6`, `p-6` |
+  | Between form fields | at least 16px | `gap-4` |
+  | Label to field; icon to text | 4–8px | `gap-1`, `gap-2` |
+  | Adjacent buttons; toolbar items; filter tags | 8px | `gap-2` |
+
+- Control heights come from the theme: 32px (compact, table rows and toolbars), 40px (default), 48px (large). Primary buttons on mobile are at least 40px high.
+- Use one radius token per control family: Button, Input, Select, and Card share the same `--radius-*` token. Do not mix radii on one screen.
+- Modal and drawer widths use the `--size-modal-*` and `--size-drawer-width` tokens, not ad hoc pixel widths.
 - Group related information with whitespace and headings before adding borders or nested cards.
 - Make the page title, current context, and next action obvious. Allow one primary action per section; use secondary, text, or overflow actions for the rest.
-- Use the configured font and typography tokens. Limit a page to four font sizes, use line-height of at least 1.5 for readable content, and establish hierarchy through size and weight rather than extra colors.
+
+### Typography
+
+- Use Inter through the configured `fontFamily` (`src/config/theme.ts`). Use only the `--font-size-*` tokens in `src/index.css`; do not write `text-[Npx]` or other arbitrary font sizes. If a needed size is missing, ask to add a token.
+- Assign sizes by role, and keep the base size identical in `theme.ts` and `index.css`:
+
+  | Role | Token | Size |
+  | --- | --- | --- |
+  | Page title | `2xl` | 24px |
+  | Module or section title | `xl` | 18px |
+  | Card or modal title | `lg` | 16px |
+  | Body, table cells, inputs | `md` | 14px |
+  | Form labels, captions, badges | `sm` | 12px |
+
+- Limit a page to four font sizes. Establish hierarchy through size and weight, not extra colors. Use weights 400, 500, and 600 only.
+- Minimum size for operational data (codes, quantities, lot/tone/calibre, statuses) is 12px. `xs` (11px) is allowed only for secondary metadata such as timestamps. Do not use 9–10px text.
+- Line-height is unitless: at least 1.5 for body and form text, at least 1.4 for dense table cells, 1.2–1.3 for headings.
+- Numeric columns and quantities use tabular figures (`tabular-nums`) so digits align.
 - Use drawers, dialogs, tabs, or expandable details for secondary information. Use the existing `step/` pattern for genuinely sequential tasks.
 
 ## 4. Color, icons, and styling
@@ -36,7 +68,16 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
 - Preserve the 60–30–10 balance: approximately 60% neutral surfaces, 30% brand emphasis, and 10% contextual status emphasis. This is a hierarchy guide, not a requirement to fill large areas with saturated color.
 - The brand primary is `COLORS.brand.primary` (`#11025e`). Define colors in [colors.ts](src/config/colors.ts) and [theme.ts](src/config/theme.ts); consume existing tokens and mapped theme classes.
 - Use one contextual status color per screen state, alongside brand and neutrals. Keep other statuses neutral with explicit text; never recolor an error as success to satisfy the palette rule.
-- Do not introduce component-level hex/rgb/hsl literals, arbitrary Tailwind colors, or unrelated raw palette classes.
+- Do not introduce component-level hex/rgb/hsl literals, arbitrary Tailwind colors, or unrelated raw palette classes. This also applies to `theme.ts`: reference `COLORS`, not copied hex values.
+- Assign text colors by role: `text.main` for content, `text.secondary` for labels and supporting text, `text.muted` only for non-essential metadata. Do not use `text.muted` for placeholders, table headers, or any text a user needs to complete a task unless its contrast meets the minimums below.
+- Status colors are `success`, `warning`, `danger`, and `info`. Use each only with its own text/background/border set from `COLORS.status`. Use `neutral` for values that carry no status.
+- Meet WCAG 2.2 AA contrast:
+  - Text up to 18px (or 14px bold): at least 4.5:1 against its background.
+  - Large text (18px and above, or 14px and above bold): at least 3:1.
+  - UI components that identify a control or state (input borders, icons, focus rings, chart marks): at least 3:1 against adjacent colors. Disabled controls are exempt.
+  - Decorative dividers may use lower contrast, but must not be the only boundary of an input.
+- When adding or changing a color token, check each text/background pair against these minimums and record any pair that does not pass as a known deviation instead of reusing it silently.
+- Dark mode: `getAntdTheme` accepts a dark mode, but `COLORS` defines light values only. Treat light mode as the only supported theme until a dark palette is added to `colors.ts`.
 - Use only `@ant-design/icons`. Do not introduce another icon library, emoji icons, hand-written SVG icons, or raster icons.
 - Tailwind handles layout and spacing. Shared components and theme component tokens handle control appearance; avoid per-screen overrides of Ant Design internals.
 - Status must be understandable without color. Pair it with a readable label and, where useful, an icon.
@@ -140,6 +181,7 @@ For implementation work:
 
 - [ ] Confirm the target actor, primary task, domain scope, and permitted state transitions.
 - [ ] Reuse shared components and existing tokens; preserve full-width layout and the search/filter pattern.
+- [ ] Check typography (token sizes by role, minimum 12px for operational data, line-height), color (tokens only, contrast minimums), and spacing (gap table, 4/8px grid) against sections 3 and 4.
 - [ ] Verify loading, empty, error, pending, success, and forbidden behavior where applicable.
 - [ ] Check keyboard navigation, validation, destructive confirmations, and responsive layout.
 - [ ] Run `pnpm lint`, `pnpm typecheck`, `pnpm ui:check`, and relevant tests from `frontend/`; report failures rather than claiming compliance.

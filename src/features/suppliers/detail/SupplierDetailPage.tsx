@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
   EditOutlined,
@@ -22,7 +22,7 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
   useGetSupplierByIdQuery,
   useGetSupplierDocumentsQuery,
@@ -36,7 +36,7 @@ import {
 
 export const SupplierDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const goBack = useNavigateBack('/suppliers');
   const isAuthorized = useHasPermission('supplier:read');
   const canUpdate = useHasPermission('supplier:update');
   const canActivate = useHasPermission('supplier:activate');
@@ -116,7 +116,7 @@ export const SupplierDetailPage: React.FC = () => {
           status="404"
           title="Không tìm thấy nhà cung cấp"
           subTitle="Hồ sơ nhà cung cấp không tồn tại hoặc đã bị xóa."
-          extra={<Button onClick={() => navigate('/suppliers')}>Về danh sách</Button>}
+          extra={<Button onClick={goBack}>Quay lại</Button>}
         />
       </div>
     );
@@ -267,9 +267,9 @@ export const SupplierDetailPage: React.FC = () => {
         <Button
           variant="ghost"
           icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/suppliers')}
+          onClick={goBack}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
 
         <div className="flex items-center gap-2">

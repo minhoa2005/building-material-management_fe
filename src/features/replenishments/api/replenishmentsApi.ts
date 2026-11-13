@@ -65,7 +65,15 @@ export const replenishmentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     evaluateReplenishment: builder.mutation<ApiResponse<ReplenishmentEvaluation[]>, {
       warehouseId: string; neededOn: string; requestId?: string;
-      lines: Array<{ productId: string; source?: ReplenishmentSourceInput }>;
+      lines: Array<{
+        productId: string;
+        source?: ReplenishmentSourceInput;
+        id?: string;
+        lotId?: string;
+        enteredUnit?: string;
+        enteredQty?: string;
+        reasonNote?: string;
+      }>;
     }>({ query: body => ({ url: '/replenishments/evaluate', method: 'POST', body }) }),
     cancelReplenishment: builder.mutation<ApiResponse<{id: string}>, {
       id: string; expectedVersion: number; operationKey: string; reason: string;
