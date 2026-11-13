@@ -32,7 +32,7 @@ beforeEach(() => localStorage.setItem('tile_erp_user', JSON.stringify({
 })));
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('posts to a custody location only, with the handover person, version and measured volume', async () => {
+it('posts to a custody location only, with version and measured volume, without a handover person', async () => {
   let body: unknown;
   server.use(
     http.get('*/custody-receipts/hold', () => wrap(draft)),
@@ -52,17 +52,16 @@ it('posts to a custody location only, with the handover person, version and meas
   expect(screen.queryByText('RCV-1')).not.toBeInTheDocument();
   expect(submit).toBeDisabled();
 
-  fireEvent.change(screen.getByLabelText(/Người bàn giao/), { target: { value: '  Tài xế A ' } });
-  expect(submit).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Thể tích thực đo'), { target: { value: '1200' } });
   fireEvent.click(submit);
 
   await waitFor(() => expect(body).toMatchObject({
-    expectedVersion: 3, handedOverBy: 'Tài xế A',
+    expectedVersion: 3,
     destinations: [{ lineId: 'sealed', locationId: 'quarantine' }, { lineId: 'opened', locationId: 'quarantine' }],
     packaging: [{ lineId: 'opened', portions: [{ packagingState: 'OPEN', quantityBase: '3', measuredVolumeMm3: '1200' }] }],
   }));
   expect(typeof (body as { operationKey?: unknown }).operationKey).toBe('string');
+  expect(body).not.toHaveProperty('handedOverBy');
 });
 
 it('blocks posting when the warehouse has no custody or quarantine location', async () => {
@@ -72,18 +71,53 @@ it('blocks posting when the warehouse has no custody or quarantine location', as
   );
   renderPage();
   expect(await screen.findByText('Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText(/Người bàn giao/), { target: { value: 'Tài xế A' } });
   expect(screen.getByRole('button', { name: /Đưa vào khu tạm giữ/ })).toBeDisabled();
 });
 
 it('shows a posted receipt read-only without resolution actions', async () => {
   server.use(http.get('*/custody-receipts/hold', () => wrap({
-    ...draft, workflowStatus: 'POSTED', capabilities: { post: false }, header: { ...draft.header, handedOverBy: 'Tài xế A' },
+    ...draft, workflowStatus: 'POSTED', capabilities: { post: false },
     items: [{ ...draft.items[0], holdingLocationCode: 'QA-1' }],
   })));
   renderPage();
   expect(await screen.findByText('Chờ quyết định xử lý')).toBeInTheDocument();
-  expect(screen.getByText('Tài xế A')).toBeInTheDocument();
   expect(screen.getByText('QA-1')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Đưa vào khu|Quyết định|Kiểm định lại|Trả NCC/ })).not.toBeInTheDocument();
+});
+
+it('navigates back to the previous page or falls back to /custody-receipts when opened directly', async () => {
+  server.use(http.get('*/custody-receipts/hold', () => wrap({
+    ...draft, workflowStatus: 'POSTED', capabilities: { post: false },
+  })));
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/inspection', '/custody-receipts/hold']}>
+        <Routes>
+          <Route path="/inspections/:id" element={<div>Previous Inspection Page</div>} />
+          <Route path="/custody-receipts/:id" element={<CustodyDetailPage />} />
+          <Route path="/custody-receipts" element={<div>Custody List Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('Previous Inspection Page')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/custody-receipts/hold']}>
+        <Routes>
+          <Route path="/custody-receipts/:id" element={<CustodyDetailPage />} />
+          <Route path="/custody-receipts" element={<div>Custody List Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('Custody List Page')).toBeInTheDocument();
 });

@@ -20,7 +20,7 @@ import {
   HomeOutlined,
 } from '@ant-design/icons';
 
-import { useCurrentRole, useHasPermission } from '@shared/hooks';
+import { useCurrentRole, useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
   Button,
@@ -29,6 +29,7 @@ import {
   EmptyState,
   Input,
   Loader,
+  PageContainer,
   PageHeader,
   Result,
   Table,
@@ -83,6 +84,7 @@ const ReplenishmentDetailContent: React.FC<{
   role: ReturnType<typeof useCurrentRole>;
 }> = ({ id, role }) => {
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/replenishments');
   const isOwner = role === 'owner';
   const hasCreatePO = useHasPermission('purchase_order:create');
   const hasSupplierRead = useHasPermission('supplier:read');
@@ -375,7 +377,7 @@ const ReplenishmentDetailContent: React.FC<{
       <Result
         status={apiError ? 'error' : '404'}
         title={apiError ? 'Không thể tải yêu cầu' : 'Không tìm thấy yêu cầu bổ sung'}
-        extra={<Button onClick={() => navigate('/replenishments')}>Về danh sách</Button>}
+        extra={<Button onClick={goBack}>Quay lại</Button>}
       />
     );
   }
@@ -762,26 +764,56 @@ const ReplenishmentDetailContent: React.FC<{
   const eligibleLines = detailData ? detailEligibleLines : storeEligibleLines;
 
   return (
-    <div className="w-full min-w-0 space-y-5 p-6">
-      {/* 1. Navigation & Command Header Bar (Dynamics 365 Action Bar style) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/replenishments')}
-            className="text-sm font-semibold"
-          >
-            Quay lại danh sách
-          </Button>
-          <div className="h-4 w-px bg-border-divider hidden sm:block" />
-          <Button icon={<ReloadOutlined />} onClick={reloadOrder} size="small">
-            Làm mới
-          </Button>
+    <PageContainer>
+      {/* 1. Document Title & Pipeline Status Ribbon */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-6 rounded-2xl border border-border-divider shadow-xs">
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={<span className="break-all font-mono">{documentNo}</span>}
+            subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
+            breadcrumbItems={[
+              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
+              documentNo,
+            ]}
+            className="p-0 border-0"
+          />
+          <div className="flex items-center gap-2 mt-2">
+            <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
+              {statusMeta.label}
+            </Tag>
+            <Tag color="blue" className="text-xs font-semibold">
+              Phiên bản v{version}
+            </Tag>
+          </div>
         </div>
 
+        {/* Status Pipeline Ribbon */}
+        <div className="lg:border-l lg:border-border-divider/70 lg:pl-6 shrink-0">
+          <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
+            Trạng thái
+          </div>
+          <ReplenishmentStatusRibbon
+            status={normalizedStatus}
+            hasPurchaseOrder={purchaseOrdersCount > 0}
+          />
+        </div>
+      </div>
+
+      {/* 2. Navigation & Command Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          leftIcon={<ArrowLeftOutlined />}
+          onClick={goBack}
+        >
+          Quay lại
+        </Button>
+
         {/* Action Buttons Hub */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
+            Làm mới
+          </Button>
           {canApprove && (
             <>
               <Button
@@ -835,40 +867,6 @@ const ReplenishmentDetailContent: React.FC<{
         </div>
       </div>
 
-      {/* 2. Document Title & Pipeline Status Ribbon */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-5 rounded-2xl border border-border-divider shadow-xs">
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={<span className="break-all font-mono">{documentNo}</span>}
-            subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
-            breadcrumbItems={[
-              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
-              documentNo,
-            ]}
-            className="p-0 border-0"
-          />
-          <div className="flex items-center gap-2 mt-2">
-            <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
-              {statusMeta.label}
-            </Tag>
-            <Tag color="blue" className="text-xs font-semibold">
-              Phiên bản v{version}
-            </Tag>
-          </div>
-        </div>
-
-        {/* Status Pipeline Ribbon */}
-        <div className="lg:border-l lg:border-border-divider/70 lg:pl-6 shrink-0">
-          <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-            Trạng thái
-          </div>
-          <ReplenishmentStatusRibbon
-            status={normalizedStatus}
-            hasPurchaseOrder={purchaseOrdersCount > 0}
-          />
-        </div>
-      </div>
-
       {/* 3. Top Smart KPI Cards */}
       <ReplenishmentSmartCards
         totalLines={totalLines}
@@ -880,7 +878,7 @@ const ReplenishmentDetailContent: React.FC<{
       />
 
       {/* 4. Document Information Strip (FastTabs 4-column grid) */}
-      <Card className="border-border-divider shadow-xs p-4">
+      <Card className="border-border-divider shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           {/* Kho tiếp nhận */}
           <div className="space-y-1 min-w-0">
@@ -953,7 +951,7 @@ const ReplenishmentDetailContent: React.FC<{
       )}
 
       {/* 5. Main Tabbed Content Area */}
-      <Card className="shadow-xs border-border-divider p-4 sm:p-5">
+      <Card className="shadow-xs border-border-divider">
         <Tabs
           activeKey={activeTab}
           onChange={(key) => {
@@ -1507,6 +1505,6 @@ const ReplenishmentDetailContent: React.FC<{
         try{await runStableCommand('cancel',{id:detailData.id,expectedVersion:detailData.version,operationKey:crypto.randomUUID(),reason:cancelReason.trim()},value=>cancelRequest(value).unwrap());setCancelOpen(false);setCancelReason('');reloadOrder();}
         catch(cause){const failure=cause as {data?:{message?:string}};message.error(failure.data?.message || 'Không thể hủy yêu cầu.');}
       }}>Xác nhận hủy</Button>}><Input.TextArea disabled={actionUncertain} aria-label="Lý do rút hoặc hủy yêu cầu" rows={3} maxLength={2000} value={cancelReason} onChange={event=>setCancelReason(event.target.value)}/></Dialog>
-    </div>
+    </PageContainer>
   );
 };

@@ -4,6 +4,7 @@ import { DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
@@ -50,6 +51,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     key: crypto.randomUUID(), productId: '', lotId: '', enteredUnit: '', enteredQty: '1', destinationLocationId: '', qualityCode: 'GOOD',
   }]);
   const cancelTo = receipt ? `/receipts/${encodeURIComponent(receipt._id)}?kind=OTHER` : '/receipts';
+  const goBack = useNavigateBack(cancelTo);
 
   const save = async () => {
     if (!command.retry && (!warehouseId || !reason.trim() || !lines.length || lines.some(row =>
@@ -191,9 +193,9 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
   ];
 
   return <>
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label>Kho nhập *<Select aria-label="Kho nhập" placeholder="Chọn kho" className="mt-1 w-full" value={warehouseId || undefined}
             loading={warehouseQuery.isFetching} disabled={locked || Boolean(receipt)}
             options={warehouses.map(row => ({ value: row.id, label: row.name }))}
@@ -207,18 +209,20 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     </div>
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí kho" />}
     <Card title="Hàng hóa">
-      <Table<FormLine>
-        dataSource={lines}
-        columns={columns}
-        rowKey="key"
-        pagination={false}
-        scroll={{ x: 850 }}
-        size="small"
-      />
-      <Button className="mt-3" leftIcon={<PlusOutlined />} disabled={locked} onClick={addLine}>Thêm dòng</Button>
+      <div className="space-y-4">
+        <Table<FormLine>
+          dataSource={lines}
+          columns={columns}
+          rowKey="key"
+          pagination={false}
+          scroll={{ x: 850 }}
+          size="small"
+        />
+        <Button leftIcon={<PlusOutlined />} disabled={locked} onClick={addLine}>Thêm dòng</Button>
+      </div>
     </Card>
     <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
-      <Button to={cancelTo} disabled={locked}>Hủy</Button>
+      <Button onClick={goBack} disabled={locked}>Hủy</Button>
       <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>
   </>;

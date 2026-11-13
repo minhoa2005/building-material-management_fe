@@ -11,7 +11,7 @@ import {
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '../components/CancelDraftModal';
 import { useGetPurchaseOrderQuery, useGetPurchaseOrdersQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
@@ -29,7 +29,7 @@ import {
 import { InspectionLinesGrid } from '../components/InspectionLinesGrid';
 
 type RowErrors = Record<number, { enteredQty?: string; lotId?: string; destinationLocationId?: string }>;
-type Draft = { deliveryReference: string; deliveredBy: string; arrivedAt: string; lines: InspectionLineItem[] };
+type Draft = { deliveryReference: string; deliveredBy: string; delivererContact: string; arrivedAt: string; lines: InspectionLineItem[] };
 
 export function toLocalInputValue(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -76,6 +76,7 @@ export const InspectionFormPage: React.FC = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/inspections');
   const canCreate = useHasPermission('goods_receipt_inspection:create');
   const canConfirm = useHasPermission('goods_receipt_inspection:update');
   const isCreate = !id || id === 'create';
@@ -116,7 +117,8 @@ export const InspectionFormPage: React.FC = () => {
   const firstLocation = context?.locations?.find(row => row?.kind === 'RECEIVING')?._id;
   const initial: Draft = {
     deliveryReference: inspectionDoc?.header.deliveryReference ?? '',
-    deliveredBy: [inspectionDoc?.header.delivererName, inspectionDoc?.header.delivererContact].filter(Boolean).join(' - '),
+    deliveredBy: inspectionDoc?.header.delivererName ?? '',
+    delivererContact: inspectionDoc?.header.delivererContact ?? '',
     arrivedAt: inspectionDoc?.header.arrivedAt ? toLocalInputValue(new Date(inspectionDoc.header.arrivedAt)) : initialDate,
     lines: isCreate ? defaultLines(context) : (inspectionDoc?.lines ?? []).filter(Boolean).map(line => ({
       ...line, id: line._id, poLineId: line.details?.poLineId ?? '', enteredQty: String(line.enteredQty ?? '0'),
@@ -127,7 +129,7 @@ export const InspectionFormPage: React.FC = () => {
     })),
   };
   const form = override?.key === formKey ? override?.form ?? initial : initial;
-  const { lines, deliveryReference, deliveredBy, arrivedAt } = form;
+  const { lines, deliveryReference, deliveredBy, delivererContact, arrivedAt } = form;
   const change = (patch: Partial<Draft>) => {
     if (!formKey || working || retry) return;
     setOverride({ key: formKey, form: { ...form, ...patch } });
@@ -162,7 +164,7 @@ export const InspectionFormPage: React.FC = () => {
         poId: targetPoId, id: inspectionDoc?._id, version: inspectionDoc?.version, key: crypto.randomUUID(), confirm,
         form: {
           expectedPoVersion, arrivedAt: new Date(arrivedAt).toISOString(),
-          deliveryReference: deliveryReference.trim() || undefined, deliveredBy: deliveredBy.trim() || undefined,
+          deliveryReference: deliveryReference.trim() || undefined, deliveredBy: [deliveredBy.trim(), delivererContact.trim()].filter(Boolean).join(' - ') || undefined, // BE stores one field; receivingMappers splits "name - phone"
           lines: lines.map(row => ({
             id: row.id, poLineId: row.poLineId, lotId: row.lotId, enteredQty: row.enteredQty,
             qualityCode: row.qualityCode, ownershipDecision: row.ownershipDecision, packagingCondition: row.packagingCondition,
@@ -259,11 +261,9 @@ export const InspectionFormPage: React.FC = () => {
         <Button
           variant="outline"
           leftIcon={<ArrowLeftOutlined />}
-          onClick={() =>
-            targetPoId ? navigate(`/purchase-orders/${targetPoId}`) : navigate('/inspections')
-          }
+          onClick={goBack}
         >
-          {targetPoId ? 'Quay lại đơn mua' : 'Quay lại'}
+          Quay lại
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           {isConfirmed && inspectionDoc?.goodsReceiptId && (
@@ -288,13 +288,13 @@ export const InspectionFormPage: React.FC = () => {
       </div>
 
       {/* Thông tin chung + Theo dõi tình trạng (2 khối 8:4) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Khung Thông tin chung (8 cột) */}
-        <Card className="lg:col-span-8 p-4 rounded-lg border border-slate-200 bg-white">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">
+        <Card className="lg:col-span-8 rounded-lg border border-slate-200 bg-white">
+          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">
             Thông tin chung
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block text-slate-500 mb-1">Đơn mua hàng *</label>
               {choosePo ? <Select aria-label="Đơn mua hàng" showSearch className="w-full"
@@ -338,9 +338,19 @@ export const InspectionFormPage: React.FC = () => {
               <label className="block text-slate-500 mb-1">Người giao hàng</label>
               <Input
                 disabled={locked}
-                placeholder="Tên hoặc SĐT tài xế..."
+                placeholder="Tên tài xế..."
                 value={deliveredBy}
                 onChange={(e) => change({ deliveredBy: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">SĐT người giao</label>
+              <Input
+                type="tel"
+                disabled={locked}
+                placeholder="Ví dụ: 0901234567"
+                value={delivererContact}
+                onChange={(e) => change({ delivererContact: e.target.value.replace(/[^\d+().\- ]/g, '') })}
               />
             </div>
             <div>
@@ -356,71 +366,75 @@ export const InspectionFormPage: React.FC = () => {
         </Card>
 
         {/* Khung Theo dõi tình trạng (4 cột) */}
-        <Card className="lg:col-span-4 p-4 rounded-lg border border-slate-200 bg-white space-y-3">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
-            Theo dõi tình trạng
-          </h3>
-          <div className="space-y-2.5 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-700">Trạng thái:</span>
-              <Tag
-                color={
-                  isConfirmed
-                    ? 'success'
+        <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
+              Theo dõi tình trạng
+            </h3>
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-700">Trạng thái:</span>
+                <Tag
+                  color={
+                    isConfirmed
+                      ? 'success'
+                      : isCancelled
+                      ? 'error'
+                      : 'warning'
+                  }
+                >
+                  {isConfirmed
+                    ? 'Đã chốt kiểm'
                     : isCancelled
-                    ? 'error'
-                    : 'warning'
-                }
-              >
-                {isConfirmed
-                  ? 'Đã chốt kiểm'
-                  : isCancelled
-                  ? 'Đã hủy'
-                  : 'Đang kiểm (Nháp)'}
-              </Tag>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-700">Chứng từ gốc:</span>
-              <span className="font-mono font-semibold text-slate-800">
-                {poData?.documentNo || targetPoId || '—'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-700">Tổng SL nhận:</span>
-              <span className="font-bold tabular-nums text-slate-900 text-sm">
-                {totalReceived.toLocaleString('vi-VN')}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-700">Đạt / Tạm giữ:</span>
-              <span className="text-sm">
-                <strong className="text-emerald-700 font-semibold">{totalAccepted.toLocaleString('vi-VN')}</strong> Đạt /{' '}
-                <strong className="text-amber-700 font-semibold">{totalCustody.toLocaleString('vi-VN')}</strong> Tạm giữ
-              </span>
+                    ? 'Đã hủy'
+                    : 'Đang kiểm (Nháp)'}
+                </Tag>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-700">Chứng từ gốc:</span>
+                <span className="font-mono font-semibold text-slate-800">
+                  {poData?.documentNo || targetPoId || '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-700">Tổng SL nhận:</span>
+                <span className="font-bold tabular-nums text-slate-900 text-sm">
+                  {totalReceived.toLocaleString('vi-VN')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-700">Đạt / Tạm giữ:</span>
+                <span className="text-sm">
+                  <strong className="text-emerald-700 font-semibold">{totalAccepted.toLocaleString('vi-VN')}</strong> Đạt /{' '}
+                  <strong className="text-amber-700 font-semibold">{totalCustody.toLocaleString('vi-VN')}</strong> Tạm giữ
+                </span>
+              </div>
             </div>
           </div>
         </Card>
       </div>
 
       {/* Bảng Chi Tiết Hàng Hóa (Editable Grid) */}
-      <Card className="p-4 rounded-lg border border-slate-200 bg-white space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-          <h3 className="text-sm font-bold text-slate-800">Chi tiết kiểm hàng</h3>
-        </div>
+      <Card className="rounded-lg border border-slate-200 bg-white">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-800">Chi tiết kiểm hàng</h3>
+          </div>
 
-        {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu kiểm hàng của đơn mua" />}
-        {isCreate && poListError && <Alert type="error" message="Không tải được danh sách đơn mua đang mở" />}
-        {isCreate && !targetPoId ? <Alert type="info" showIcon
-          message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
-          description={!poListLoading && !poListError && purchaseOrders.length === 0
-            ? 'Hiện chưa có đơn mua nào ở trạng thái Đang mở hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
-        : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
-          lines={lines}
-          context={context}
-          readOnly={locked}
-          onChange={next => change({ lines: next })}
-          errors={formErrors}
-        />}
+          {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu kiểm hàng của đơn mua" />}
+          {isCreate && poListError && <Alert type="error" message="Không tải được danh sách đơn mua đang mở" />}
+          {isCreate && !targetPoId ? <Alert type="info" showIcon
+            message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
+            description={!poListLoading && !poListError && purchaseOrders.length === 0
+              ? 'Hiện chưa có đơn mua nào ở trạng thái Đang mở hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
+          : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
+            lines={lines}
+            context={context}
+            readOnly={locked}
+            onChange={next => change({ lines: next })}
+            errors={formErrors}
+          />}
+        </div>
       </Card>
 
       {cancelOpen && inspectionDoc && <CancelDraftModal title="Hủy biên bản kiểm hàng" onClose={() => setCancelOpen(false)}

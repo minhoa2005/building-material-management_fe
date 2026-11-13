@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
@@ -16,6 +17,7 @@ import { getReceiptStatusTag } from './utils';
 const titles = { approve: 'Phê duyệt phiếu', reject: 'Từ chối phiếu', cancel: 'Hủy phiếu nháp' };
 
 export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
+  const goBack = useNavigateBack('/receipts');
   const [submit, submitting] = useSubmitOtherReceiptMutation();
   const [post, posting] = usePostOtherReceiptMutation();
   const [decide] = useApproveOtherReceiptMutation();
@@ -41,10 +43,13 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   };
   return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
-    <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
-    <div className="grid gap-4 lg:grid-cols-12">
+    <PageHeader title={receipt.documentNo} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+    </div>
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid gap-4 sm:grid-cols-2">
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
           {header.originalReceiptId && <div><dt className="text-slate-500">Phiếu gốc</dt><dd>{header.originalReceiptId}</dd></div>}

@@ -103,3 +103,44 @@ it('keeps the operation key when the confirm result is uncertain', async () => {
   expect(bodies[1]).toEqual(bodies[0]);
   expect(bodies[0]).toMatchObject({ expectedVersion: 6, lines: [{ taskLineId: 'task-line', actualQtyBase: '3' }] });
 });
+
+it('navigates back to the previous page when history exists and falls back to /putaway-tasks on direct entry', async () => {
+  server.use(
+    http.get('*/putaway-tasks/task', () => wrap({
+      _id: 'task', documentNo: 'PUT-1', version: 6, workflowStatus: 'OPEN', header: { receiptId: 'receipt' },
+      items: [{ _id: 'task-line', productNameSnapshot: 'Gạch men', qtyBase: '5', actualQtyBase: '0', remainingQtyBase: '5' }],
+    })),
+    http.get('*/goods-receipts/purchase/receipt/putaway-context', () => wrap(context())),
+  );
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/receipts/receipt?kind=PURCHASE', '/putaway-tasks/task']}>
+        <Routes>
+          <Route path="/receipts/:id" element={<Location />} />
+          <Route path="/putaway-tasks/:id" element={<PutawayTaskDetailPage />} />
+          <Route path="/putaway-tasks" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('at /receipts/receipt')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/putaway-tasks/create?receiptId=receipt']}>
+        <Routes>
+          <Route path="/putaway-tasks/create" element={<PutawayTaskDetailPage />} />
+          <Route path="/putaway-tasks" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('at /putaway-tasks')).toBeInTheDocument();
+});

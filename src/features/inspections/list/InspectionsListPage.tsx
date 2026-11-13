@@ -5,6 +5,7 @@ import { Button, Input, PageContainer, PageHeader, Table, Tabs, Tag } from '@sha
 import type { ColumnsType } from '@shared/ui/Table';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetInspectionsQuery,
   type InspectionDocument,
@@ -16,6 +17,8 @@ export const InspectionsListPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm.trim(), 300);
+  const effectiveSearchTerm = searchTerm.trim() ? debouncedSearchTerm : '';
 
   const { data, isLoading, refetch } = useGetInspectionsQuery({
     page,
@@ -27,15 +30,15 @@ export const InspectionsListPage: React.FC = () => {
 
   const filteredItems = React.useMemo(() => {
     const rawItems = (data?.data?.items ?? []).filter(Boolean);
-    if (!searchTerm.trim()) return rawItems;
-    const q = searchTerm.toLowerCase();
+    if (!effectiveSearchTerm) return rawItems;
+    const q = effectiveSearchTerm.toLowerCase();
     return rawItems.filter(
       (item) =>
         item.documentNo?.toLowerCase().includes(q) ||
         item.header?.deliveryReference?.toLowerCase().includes(q) ||
         item.header?.delivererName?.toLowerCase().includes(q)
     );
-  }, [data?.data?.items, searchTerm]);
+  }, [data?.data?.items, effectiveSearchTerm]);
 
   const formatDateTime = (isoDate?: string): string => {
     if (!isoDate) return '—';
@@ -167,48 +170,11 @@ export const InspectionsListPage: React.FC = () => {
     <PageContainer>
       <InboundProcessBar activeKeyOverride="inspections" />
 
-      <PageHeader
-        title="Tiếp nhận & kiểm hàng"
-        extra={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              leftIcon={<ReloadOutlined />}
-              onClick={() => void refetch()}
-            >
-              Làm mới
-            </Button>
-            {canCreate && (
-              <Button
-                type="primary"
-                leftIcon={<PlusOutlined />}
-                onClick={() => navigate('/inspections/create')}
-              >
-                Tiếp nhận hàng
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <PageHeader title="Tiếp nhận & kiểm hàng" />
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
-        {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
-        <Tabs
-          activeKey={status ?? 'ALL'}
-          onChange={(key) => {
-            setStatus(key === 'ALL' ? undefined : key);
-            setPage(1);
-          }}
-          items={[
-            { key: 'ALL', label: 'Tất cả' },
-            { key: 'DRAFT', label: 'Bản nháp' },
-            { key: 'CONFIRMED', label: 'Đã chốt kiểm' },
-            { key: 'CANCELLED', label: 'Đã hủy' },
-          ]}
-        />
-
-        {/* Thanh tìm kiếm và tổng số lượng */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+      {/* Thanh tìm kiếm và hành động (không nền trắng) */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Input
             placeholder="Tìm theo số phiếu, người giao..."
             value={searchTerm}
@@ -221,6 +187,42 @@ export const InspectionsListPage: React.FC = () => {
             Tổng số: <strong className="text-slate-800 font-semibold">{total}</strong> biên bản
           </span>
         </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            leftIcon={<ReloadOutlined />}
+            onClick={() => void refetch()}
+          >
+            Làm mới
+          </Button>
+          {canCreate && (
+            <Button
+              type="primary"
+              leftIcon={<PlusOutlined />}
+              onClick={() => navigate('/inspections/create')}
+            >
+              Tiếp nhận hàng
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+        {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
+        <Tabs
+          activeKey={status ?? 'ALL'}
+          className="[&_.ant-tabs-nav]:mb-0"
+          onChange={(key) => {
+            setStatus(key === 'ALL' ? undefined : key);
+            setPage(1);
+          }}
+          items={[
+            { key: 'ALL', label: 'Tất cả' },
+            { key: 'DRAFT', label: 'Bản nháp' },
+            { key: 'CONFIRMED', label: 'Đã chốt kiểm' },
+            { key: 'CANCELLED', label: 'Đã hủy' },
+          ]}
+        />
 
         <Table<InspectionDocument>
           columns={columns}

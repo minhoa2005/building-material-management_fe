@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { useMovementFilters } from '@shared/hooks/useMovementFilters';
@@ -18,12 +18,12 @@ it('shows a full overview independently from filtered totals, and numbers across
   expect(screen.getByRole('cell', { name: '21' })).toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: 'Mã đơn' })).toBeInTheDocument();
 });
-it('submits search, resets pagination on filters and clears all filters', () => {
+it('applies debounced search, resets pagination on filters and clears all filters', async () => {
   render(<Fixture />);
+  expect(screen.queryByRole('button', { name: 'Tìm kiếm' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
   fireEvent.change(screen.getByLabelText('Tìm mã đơn'), { target: { value: ' LCV-001 ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
-  expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({ q: 'LCV-001', page: 1 });
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({ q: 'LCV-001', page: 1 }));
   fireEvent.change(screen.getByLabelText('Kho'), { target: { value: 'wh1' } });
   expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({ warehouseId: 'wh1' });
   fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));

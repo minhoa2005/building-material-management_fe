@@ -23,7 +23,6 @@ export const custodyApi = baseApi.injectEndpoints({
       body: {
         expectedVersion: number;
         operationKey: string;
-        handedOverBy: string;
         destinations: Array<{ lineId: string; locationId: string }>;
         packaging?: Array<{ lineId: string; portions: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3: string }> }>;
       };
