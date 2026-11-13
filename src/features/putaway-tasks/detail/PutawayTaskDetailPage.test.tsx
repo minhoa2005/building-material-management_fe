@@ -45,8 +45,8 @@ it('plans only unplanned quantities to storage locations and opens the created t
     }),
   );
   renderPage('/putaway-tasks/create?receiptId=receipt');
-  const quantity = await screen.findByLabelText('SL lập lệnh');
-  expect(quantity).toHaveValue(12);
+  const quantity = await screen.findByLabelText(/^SL lập lệnh - số .* lẻ$/);
+  expect(quantity).toHaveValue('12');
   expect(screen.queryByText('Gạch đã lập lệnh')).not.toBeInTheDocument();
   const destination = screen.getByLabelText('Chọn kệ lưu trữ đích');
   expect(destination).toBeInTheDocument();

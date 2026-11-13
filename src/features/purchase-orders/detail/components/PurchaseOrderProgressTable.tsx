@@ -19,6 +19,7 @@ interface DisplayLine {
   productName: string;
   sku: string | null;
   uom: string;
+  note: string | null;
   /** "100 M2" when ordered in a non-base unit; other quantities stay in the base unit. */
   orderUnitQty: string | null;
   orderedQty: string;
@@ -69,6 +70,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           productName,
           sku: line?.product.sku ?? null,
           uom,
+          note: (snapshot?.note as string | null | undefined) ?? line?.note ?? null,
           orderUnitQty: orderUnitQuantity(
             (snapshot?.enteredQty as string | undefined) ?? line?.enteredQty,
             (snapshot?.enteredUnit as string | undefined) ?? line?.enteredUnit,
@@ -96,6 +98,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         productName: line.product.name ?? line.product.sku ?? `Dòng ${idx + 1}`,
         sku: line.product.sku ?? null,
         uom: line.baseUom?.name ?? line.baseUom?.code ?? '—',
+        note: line.note ?? null,
         orderUnitQty: orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code),
         orderedQty,
         receivedQty,
@@ -113,9 +116,14 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       title: 'Mặt hàng',
       key: 'product',
       render: (_, r) => (
-        <div>
+        <div className="space-y-0.5">
           <div className="font-medium text-slate-900">{r.productName}</div>
-          {r.sku && <div className="text-[11px] font-mono text-slate-500">{r.sku}</div>}
+          {r.sku && <div className="text-xs font-mono text-slate-500">{r.sku}</div>}
+          {r.note && (
+            <div className="text-xs text-slate-600">
+              Ghi chú: {r.note}
+            </div>
+          )}
         </div>
       ),
     },

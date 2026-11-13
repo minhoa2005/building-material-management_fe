@@ -20,13 +20,14 @@ import {
   message,
   type ColumnsType,
 } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
+import { CartonQtyInput, InboundProcessBar, formatCartons } from '@shared/components';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
 import { cartonSplitError, quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
+import type { PutawayContextLine } from '@features/purchase-orders/api/receivingApi';
 import {
   useCancelPutawayRemainderMutation,
   useConfirmPutawayTaskMutation,
@@ -35,6 +36,15 @@ import {
   useGetPutawayContextQuery,
   useGetPutawayTaskQuery,
 } from '../api/putawayApi';
+
+type PlanLine = PutawayContextLine;
+
+// A receipt line keeps the unit it was entered in: whole cartons (unit != base unit) or loose base units.
+const isCartonLine = (line: PlanLine) => {
+  const unit = line.enteredUnit ?? line.enteredUomCodeSnapshot;
+  return Boolean(line.piecesPerCarton && unit && unit !== (line.baseUnitSnapshot ?? 'Viên'));
+};
+const lineCartonSize = (line: PlanLine) => (isCartonLine(line) ? line.piecesPerCarton : undefined);
 
 export const PutawayTaskDetailPage: React.FC = () => {
   const { id } = useParams();
@@ -195,11 +205,11 @@ export const PutawayTaskDetailPage: React.FC = () => {
       {
         title: 'SL chưa xếp',
         key: 'unplannedQty',
-        width: 110,
+        width: 170,
         align: 'right',
         render: (_, line) => (
           <span className="font-bold tabular-nums text-slate-900 text-xs">
-            {line.unplannedQtyBase}
+            {formatCartons(line.unplannedQtyBase, lineCartonSize(line), line.baseUnitSnapshot ?? 'Viên')}
           </span>
         ),
       },
@@ -209,8 +219,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
         width: 130,
         render: (_, line) => (
           <span className="text-[11px] text-slate-500">
-            {line.piecesPerCarton ? `${line.piecesPerCarton} viên/thùng` : '—'}
-            {Number(line.looseQtyBase) > 0 && `; lẻ ${line.looseQtyBase}`}
+            {isCartonLine(line)
+              ? `${line.piecesPerCarton} ${(line.baseUnitSnapshot ?? 'Viên').toLowerCase()}/thùng`
+              : line.baseUnitSnapshot ?? 'Viên'}
           </span>
         ),
       },
@@ -255,22 +266,17 @@ export const PutawayTaskDetailPage: React.FC = () => {
       {
         title: 'SL lập lệnh *',
         key: 'planQty',
-        width: 120,
+        width: 230,
         align: 'right',
         render: (_, line) => (
-          <Input
-            aria-label="SL lập lệnh"
-            type="number"
-            size="small"
-            min="0"
-            step="any"
+          <CartonQtyInput
+            label="SL lập lệnh"
+            perCarton={lineCartonSize(line)}
+            cartonOnly
+            baseUnit={line.baseUnitSnapshot ?? 'Viên'}
             disabled={isCreating || createCommand.retry}
-            max={line.unplannedQtyBase}
-            value={planQuantities[line._id] ?? line.unplannedQtyBase}
-            onChange={(e) =>
-              setPlanQuantities((prev) => ({ ...prev, [line._id]: e.target.value }))
-            }
-            className="w-full text-right font-semibold text-xs tabular-nums"
+            value={planQuantities[line._id] ?? line.unplannedQtyBase ?? ''}
+            onChange={(qty) => setPlanQuantities((prev) => ({ ...prev, [line._id]: qty }))}
           />
         ),
       },
