@@ -3,6 +3,7 @@ import type {
   ReplenishmentWorkflowStatus,
   ReplenishmentApprovalDecision,
   ReplenishmentTriggerType,
+  ReplenishmentOptionUnit,
 } from '@features/replenishments/replenishmentTypes';
 
 export const replenishmentStatusLabels: Record<string, string> = {
@@ -134,6 +135,30 @@ export function replenishmentDateInput(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const instant = new Date(value);
   return Number.isNaN(instant.getTime()) ? '' : new Date(instant.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+/**
+ * "28 Viên · 2,5 Thùng": the entered quantity expressed in every other unit of the product.
+ * `lot` is the chosen lot: it fixes the carton size, as on the BE (resolveConversion).
+ * A carton unit is skipped when a lot is chosen but its pieces per carton are unknown.
+ */
+export function quantityConversions(
+  enteredQty: string | undefined,
+  enteredUnit: string | undefined,
+  units: ReplenishmentOptionUnit[] = [],
+  lot?: { piecesPerCarton?: number | null },
+): string | null {
+  const qty = Number(enteredQty);
+  const factor = (u: ReplenishmentOptionUnit) =>
+    u.isCarton && lot ? Number(lot.piecesPerCarton) : Number(u.basePerUnit);
+  const entered = units.find((u) => u.code === enteredUnit);
+  if (!entered || !(qty > 0)) return null;
+  const base = qty * factor(entered);
+  if (!(base > 0) || !Number.isFinite(base)) return null;
+  const parts = units
+    .filter((u) => u.code !== enteredUnit && factor(u) > 0)
+    .map((u) => `${(base / factor(u)).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} ${u.name || u.code}`);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 export function approvedBaseQuantity(quantity: string, factor: string): string {

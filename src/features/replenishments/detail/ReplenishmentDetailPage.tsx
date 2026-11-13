@@ -405,14 +405,14 @@ const ReplenishmentDetailContent: React.FC<{
       ? storeOrder.items.reduce((sum, item) => sum + item.requestedQty * (item.sqmPerBox || 1), 0)
       : 0;
 
+  // approvedQtys holds the approver's input in the entered unit; totals are in the base unit.
+  const approvedLineBase = (l: ReplenishmentLineDetail) =>
+    approvedQtys[l.id] != null
+      ? approvedQtys[l.id] * Number(l.conversionSnapshot || 1)
+      : Number(l.approvedQtyBase ?? (normalizedStatus === 'APPROVED' ? l.qtyBase : 0) ?? 0);
+
   const totalApprovedQtyBase = detailData?.lines
-    ? detailData.lines.reduce((sum, l) => {
-        const approvedVal =
-          approvedQtys[l.id] ??
-          l.approvedQtyBase ??
-          (normalizedStatus === 'APPROVED' ? l.qtyBase : 0);
-        return sum + Number(approvedVal || 0);
-      }, 0)
+    ? detailData.lines.reduce((sum, l) => sum + approvedLineBase(l), 0)
     : storeOrder?.items
       ? storeOrder.items.reduce((sum, item) => {
           const approvedVal =
@@ -529,12 +529,13 @@ const ReplenishmentDetailContent: React.FC<{
                 <Input
                   type="number"
                   min={0}
-                  step={1}
+                  step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
                   value={currentVal}
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (Number.isInteger(val) && val >= 0) {
+                    // Non-base units (e.g. M2) can be fractional; the BE rejects non-integer base qty for whole-unit products.
+                    if (Number.isFinite(val) && val >= 0) {
                       setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
                     }
                   }}
@@ -1009,11 +1010,7 @@ const ReplenishmentDetailContent: React.FC<{
                         let totalApp = 0;
                         pageData.forEach((l) => {
                           totalReq += Number(l.qtyBase || l.enteredQty || 0);
-                          totalApp += Number(
-                            approvedQtys[l.id] ??
-                              l.approvedQtyBase ??
-                              (normalizedStatus === 'APPROVED' ? l.qtyBase : 0),
-                          );
+                          totalApp += approvedLineBase(l);
                         });
                         return (
                           <Table.Summary fixed>

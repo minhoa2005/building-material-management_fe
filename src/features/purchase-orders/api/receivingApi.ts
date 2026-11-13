@@ -165,6 +165,8 @@ export interface PutawayContextLine extends ReceivingDocumentLine {
   quantityState?: 'INCOMPLETE';
   sourceBalanceId: string | null;
   sourceBalanceVersion: number | null;
+  piecesPerCarton?: number | string;
+  looseQtyBase?: string;
 }
 
 export interface PutawayTaskSummary {
@@ -230,6 +232,7 @@ export interface ReceivingContext {
   purchaseOrder: { _id: string; version: number; workflowStatus: string; documentNo?: string };
   lines: Array<{
     _id: string;
+    lineNo?: number;
     productId: string;
     productNameSnapshot?: string;
     conversionSnapshot: string;
@@ -237,11 +240,15 @@ export interface ReceivingContext {
     enteredUomCodeSnapshot?: string;
     baseUnitSnapshot?: string;
     productSkuSnapshot?: string;
+    note?: string | null;
   }>;
   locations: Array<{ _id: string; code: string; name?: string; kind: string }>;
   batches?: Array<{ id: string; productId: string; manufacturerLot: string; piecesPerCarton: number }>;
+  products?: Array<{ id: string; baseUnit: string; lengthMm: string | null; widthMm: string | null }>;
+  cartonUnits?: string[];
   quantities: Array<{
     lineId: string;
+    orderedQtyBase?: string | null;
     outstandingQtyBase: string | null;
     openDraftCommitmentQtyBase: string | null;
     acceptanceHeadroomQtyBase: string | null;

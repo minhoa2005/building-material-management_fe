@@ -51,6 +51,7 @@ export interface GenericReceiptDocument {
   evidenceIds?: string[];
   lineCount?: number;
   totalQtyBase?: string;
+  totalsByBaseUnit?: Array<{ unit: string | null; quantity: string }>;
   updatedAt?: string;
   capabilities?: {
     edit?: boolean;

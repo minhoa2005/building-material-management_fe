@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { Input } from '../ui/Input';
+
+// Quantities use the API's six-decimal contract; BigInt keeps the maths exact (no float rounding).
+const SCALE = 1_000_000n;
+
+function toUnits(value: string): bigint | undefined {
+  if (!/^(0|[1-9]\d*)(\.\d{1,6})?$/.test(value)) return undefined;
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole) * SCALE + BigInt(fraction.padEnd(6, '0'));
+}
+
+function fromUnits(units: bigint): string {
+  const fraction = (units % SCALE).toString().padStart(6, '0').replace(/0+$/, '');
+  return `${units / SCALE}${fraction ? `.${fraction}` : ''}`;
+}
+
+const cartonSize = (perCarton?: number | string) => toUnits(String(perCarton ?? ''));
+
+/** Split a base-unit quantity into whole cartons and loose base units, e.g. 435 at 40/carton -> 10 + 35. */
+export function splitCartons(qtyBase: string, perCarton?: number | string): { cartons: string; loose: string } {
+  const quantity = toUnits(qtyBase), size = cartonSize(perCarton);
+  if (quantity === undefined || !size || size <= 0n) return { cartons: '', loose: qtyBase };
+  return { cartons: String(quantity / size), loose: fromUnits(quantity % size) };
+}
+
+/** Inverse of `splitCartons`; returns '' when either part is not a valid amount. */
+export function joinCartons(cartons: string, loose: string, perCarton?: number | string): string {
+  const size = cartonSize(perCarton);
+  const cartonUnits = cartons.trim() === '' ? 0n : /^\d+$/.test(cartons.trim()) ? BigInt(cartons.trim()) * (size ?? 0n) : undefined;
+  const looseUnits = loose.trim() === '' ? 0n : toUnits(loose.trim()) ?? undefined;
+  if (cartonUnits === undefined || looseUnits === undefined || (cartons.trim() !== '' && !size)) return '';
+  if (cartons.trim() === '' && loose.trim() === '') return '';
+  return fromUnits(cartonUnits + looseUnits);
+}
+
+/** Read-only text such as "10 Thùng + 35 Viên"; falls back to the base quantity when the lot has no carton size. */
+export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Thùng'): string {
+  if (qtyBase === undefined || qtyBase === '') return '—';
+  const { cartons, loose } = splitCartons(qtyBase, perCarton);
+  if (cartons === '') return `${qtyBase} ${baseUnit}`;
+  const parts = [] as string[];
+  if (cartons !== '0') parts.push(`${cartons} ${cartonUnit}`);
+  if (loose !== '0' || parts.length === 0) parts.push(`${loose} ${baseUnit}`);
+  return parts.join(' + ');
+}
+
+export interface CartonQtyInputProps {
+  /** Total quantity in the base unit (decimal string). */
+  value: string;
+  /** Base units per carton of the chosen lot. Without it only the base-unit field is shown. */
+  perCarton?: number | string;
+  baseUnit: string;
+  cartonUnit?: string;
+  onChange: (qtyBase: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  /** Accessible name prefix, e.g. the product name. */
+  label: string;
+  /** Lines entered in whole cartons hide the loose field (unless the value really has loose pieces). */
+  cartonOnly?: boolean;
+}
+
+/** Two-field quantity entry (cartons + loose pieces) that always reports the total in base units. */
+export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly }: CartonQtyInputProps) {
+  const hasCarton = Boolean(cartonSize(perCarton));
+  const [parts, setParts] = useState(() => splitCartons(value, perCarton));
+  const emitted = useRef(value);
+  const lastSize = useRef(perCarton);
+
+  // Re-derive the two fields only when the value or carton size changes from outside (lot change, reset),
+  // so typing "50" loose pieces is not normalised to cartons while the user is still typing.
+  useEffect(() => {
+    if (value === emitted.current && perCarton === lastSize.current) return;
+    emitted.current = value;
+    lastSize.current = perCarton;
+    setParts(splitCartons(value, perCarton));
+  }, [value, perCarton]);
+
+  const update = (next: { cartons: string; loose: string }) => {
+    setParts(next);
+    const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton) : next.loose;
+    emitted.current = total;
+    onChange(total);
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      {hasCarton && (
+        <Input aria-label={`${label} - số ${cartonUnit}`} inputMode="numeric" size="small" disabled={disabled}
+          status={invalid ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
+          value={parts.cartons} onChange={e => update({ ...parts, cartons: e.target.value })} />
+      )}
+      {!(cartonOnly && hasCarton && (parts.loose === '' || parts.loose === '0')) && (
+        <Input aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size="small" disabled={disabled}
+          status={invalid ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{baseUnit}</span>}
+          value={parts.loose} onChange={e => update({ ...parts, loose: e.target.value })} />
+      )}
+    </div>
+  );
+}

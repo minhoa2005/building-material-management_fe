@@ -137,4 +137,109 @@ describe('API-backed PO draft actions', () => {
     expect(payloads[1]).toEqual(payloads[0]);
     expect(screen.getByRole('button', { name: action === 'save' ? 'Hủy' : 'Quay lại' })).toBeDisabled();
   });
+
+  it('splits draft line preserving existing id, omits id on new split line, sends notes, and validates against RR remaining limit', async () => {
+    order = {
+      ...order,
+      replenishmentRequestId: 'rr-1',
+      lines: [
+        {
+          ...order.lines[0],
+          orderedQtyBase: '60',
+          outstandingQtyBase: '60',
+          note: 'Lô TA2311',
+        },
+      ],
+      draftEdit: {
+        lines: [
+          {
+            id: lineId,
+            rrLineId: 'rr-line',
+            approvalId: 'approval-a',
+            enteredQty: '60',
+            enteredUomCode: 'BOX',
+            note: 'Lô TA2311',
+          },
+        ],
+      },
+    };
+
+    server.use(
+      http.get('*/replenishments/rr-1', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            id: 'rr-1',
+            documentNo: 'RR-1',
+            lines: [
+              {
+                id: 'rr-line',
+                approvedQtyBase: '70',
+                conversionSnapshot: '1',
+              },
+            ],
+            purchaseLineLinks: [
+              {
+                id: 'link-self',
+                replenishmentLineId: 'rr-line',
+                purchaseLineId: lineId,
+                linkedQtyBase: '60',
+                purchaseOrder: { id: poId, documentKind: 'PO', access: 'READABLE' },
+              },
+            ],
+          },
+        }),
+      ),
+      http.put('*/purchase-orders/:id', async ({ request }) => {
+        payloads.push((await request.json()) as Record<string, unknown>);
+        order = { ...order, version: 5 };
+        return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'DRAFT' } });
+      }),
+    );
+
+    mount('accountant', ['purchase_order:update', 'supplier:read', 'purchase_order:read', 'replenishment_request:read']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa PO nháp' }));
+
+    const qty1 = await screen.findByLabelText('Số lượng đặt mua Gạch A');
+    const note1 = screen.getByLabelText('Ghi chú Gạch A');
+    expect(note1).toHaveValue('Lô TA2311');
+
+    fireEvent.change(qty1, { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tách dòng Gạch A' }));
+
+    const qty2 = await screen.findByLabelText('Số lượng đặt mua Gạch A (dòng 2)');
+    expect(qty2).toHaveValue('30');
+    fireEvent.change(screen.getByLabelText('Ghi chú Gạch A (dòng 2)'), {
+      target: { value: 'Lô TB2311' },
+    });
+
+    // Exceed limit (40 + 35 = 75 > 70)
+    fireEvent.change(qty2, { target: { value: '35' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await screen.findByText(/vượt quá phần còn lại/i);
+    expect(payloads).toHaveLength(0);
+
+    // Fix back to valid sum (40 + 30 = 70)
+    fireEvent.change(qty2, { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
+    expect(sentLines).toHaveLength(2);
+    expect(sentLines[0]).toMatchObject({
+      id: lineId,
+      rrLineId: 'rr-line',
+      approvalId: 'approval-a',
+      enteredQty: '40',
+      note: 'Lô TA2311',
+    });
+    expect(sentLines[1]).toEqual({
+      rrLineId: 'rr-line',
+      approvalId: 'approval-a',
+      enteredQty: '30',
+      unitPurchasePrice: '0',
+      note: 'Lô TB2311',
+    });
+    expect(sentLines[1]).not.toHaveProperty('id');
+  });
 });

@@ -22,6 +22,7 @@ import {
   type PurchaseOrderListItem,
 } from '@features/purchase-orders/api/purchaseOrdersApi';
 import { CreatePurchaseOrderModal } from '../components/CreatePurchaseOrderModal';
+import { orderUnitQuantity } from '../api/purchasePresentation';
 
 export const PurchaseOrdersListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -143,7 +144,9 @@ export const PurchaseOrdersListPage: React.FC = () => {
             <div className="text-xs font-semibold text-text-main">
               {order.lineCount} dòng mặt hàng
             </div>
-            {preview.slice(0, 2).map((line) => (
+            {preview.slice(0, 2).map((line) => {
+              const ordered = orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code);
+              return (
               <div key={line.lineId} className="text-[11px] text-text-secondary flex items-center justify-between gap-2">
                 <span className="truncate max-w-[180px]">
                   • {line.product.name || line.product.sku}
@@ -153,7 +156,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
                     <Tag color="orange" className="text-[10px] m-0">Chưa nhập đủ</Tag>
                   ) : (
                     <span>
-                      Đã nhận {line.receivedQtyBase ?? '—'}/{line.orderedQtyBase} {line.baseUom?.name}
+                      {ordered && `Đặt ${ordered} · `}
+                      Đã nhận {line.receivedQtyBase ?? '—'}/{line.orderedQtyBase} {line.baseUom?.name ?? line.baseUom?.code}
                       {line.outstandingQtyBase && Number(line.outstandingQtyBase) > 0 && (
                         <span className="text-status-warning font-semibold ml-1">
                           (Còn {line.outstandingQtyBase})
@@ -163,7 +167,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
                   )}
                 </span>
               </div>
-            ))}
+              );
+            })}
             {order.lineCount > 2 && (
               <div className="text-[10px] text-text-muted italic">
                 và {order.lineCount - 2} mặt hàng khác...

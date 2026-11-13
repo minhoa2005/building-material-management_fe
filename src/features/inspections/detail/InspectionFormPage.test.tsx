@@ -13,18 +13,23 @@ function Destination() { return <p>{useLocation().pathname + useLocation().searc
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('prefills the entered unit and confirms with only the persisted ACCEPT line ID', async () => {
+it('preserves quality and decision when splitting and confirms both accepted lines', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_inspection:create', 'goods_receipt_inspection:update'] }));
   let confirmBody: unknown;
+  let createBody: unknown;
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
     http.get('*/purchase-orders/po/inspection-context', () => wrap({
       purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
-      quantities: [{ lineId: 'po-line', acceptanceHeadroomQtyBase: '19' }],
+      quantities: [{ lineId: 'po-line', acceptanceHeadroomQtyBase: '16' }],
       locations: [{ _id: 'shelf', code: 'SHELF', locationType: 'STORAGE' }, { _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
       batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
+      products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
     })),
-    http.post('*/purchase-orders/po/inspections', () => wrap({ id: 'inspection', version: 7, workflowStatus: 'DRAFT', resultRefs: [] })),
+    http.post('*/purchase-orders/po/inspections', async ({ request }) => {
+      createBody = await request.json();
+      return wrap({ id: 'inspection', version: 7, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
     http.get('*/goods-inspections/inspection', () => wrap({
       _id: 'inspection', version: 7, header: { warehouseId: 'warehouse' }, items: [
         { _id: 'saved-custody', lineNo: 2, enteredQty: '2', qtyBase: '8', lotId: 'lot' },
@@ -42,11 +47,18 @@ it('prefills the entered unit and confirms with only the persisted ACCEPT line I
     <Route path="/inspections/create" element={<InspectionFormPage />} /><Route path="/receipts/:id" element={<Destination />} />
   </Routes></MemoryRouter></Provider>);
   expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
-  fireEvent.click(screen.getByTitle('Tách dòng này thành phần đạt và phần lỗi'));
+  fireEvent.click(screen.getByTitle('Tách dòng hàng'));
   fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   await waitFor(() => expect(confirmBody).toMatchObject({
-    expectedVersion: 7, expectedPoVersion: 5, destinations: [{ inspectionItemId: 'saved-accept', locationId: 'yard' }],
+    expectedVersion: 7, expectedPoVersion: 5, destinations: [
+      { inspectionItemId: 'saved-accept', locationId: 'yard' },
+      { inspectionItemId: 'saved-custody', locationId: 'yard' },
+    ],
   }));
+  expect(createBody).toMatchObject({ lines: [
+    { enteredQty: '2', enteredUnit: 'Thùng', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+    { enteredQty: '2', enteredUnit: 'Thùng', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+  ] });
   expect(await screen.findByText('/receipts/receipt?kind=PURCHASE')).toBeInTheDocument();
 });
 
@@ -58,6 +70,7 @@ const context = (headroom = '19') => wrap({
   quantities: [{ lineId: 'po-line', acceptanceHeadroomQtyBase: headroom }],
   locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
   batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
+  products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
 });
 function renderForm(entry: string) {
   const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
@@ -87,7 +100,11 @@ it('retries an uncertain draft save with the same creation key, then opens the s
     http.post('*/purchase-orders/po/inspections', async ({ request }) => {
       const body = await request.json() as { creationKey: string; lines: Array<{ receivingLocationId?: string; enteredQty: string }> };
       keys.push(body.creationKey);
-      expect(body.lines).toEqual([expect.objectContaining({ enteredQty: '4', receivingLocationId: 'yard' })]);
+      // 19 pieces at 4/carton: 4 whole cartons plus 3 loose pieces on their own line.
+      expect(body.lines).toEqual([
+        expect.objectContaining({ enteredQty: '4', enteredUnit: 'Thùng', packagingCondition: 'SEALED', receivingLocationId: 'yard' }),
+        expect.objectContaining({ enteredQty: '3', enteredUnit: 'Viên', packagingCondition: 'OPENED', receivingLocationId: 'yard' }),
+      ]);
       return keys.length === 1 ? HttpResponse.json({ message: 'Unavailable' }, { status: 503 })
         : wrap({ id: 'inspection', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
     }),
@@ -101,6 +118,18 @@ it('retries an uncertain draft save with the same creation key, then opens the s
   expect(keys[1]).toBe(keys[0]);
 });
 
+it('blocks a fractional carton count and asks for the loose part on its own line', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+  );
+  renderForm('/inspections/create?poId=po');
+  fireEvent.change(await screen.findByDisplayValue('4'), { target: { value: '2.5' } });
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  expect(await screen.findByText(/Số thùng phải là số nguyên/)).toBeInTheDocument();
+});
+
 it('reloads a saved draft from line details and updates it with its version', async () => {
   user();
   let body: unknown;
@@ -110,7 +139,7 @@ it('reloads a saved draft from line details and updates it with its version', as
       header: { warehouseId: 'wh', arrivalId: 'arrival' },
       arrival: { header: { purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z', deliveredBy: 'Tài xế B - 0901234567' },
         items: [{ _id: 'arrival-line', purchaseOrderItemId: 'po-line' }] },
-      items: [{ _id: 'saved-line', lineNo: 1, lotId: 'lot', enteredQty: '3', qtyBase: '12', details: {
+      items: [{ _id: 'saved-line', lineNo: 1, lotId: 'lot', enteredQty: '3', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '12', details: {
         inspectedSourceLineId: 'arrival-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
       } }],
     })),
@@ -128,7 +157,7 @@ it('reloads a saved draft from line details and updates it with its version', as
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 4, expectedPoVersion: 5, deliveredBy: 'Tài xế B - 0901234567',
-    lines: [{ id: 'saved-line', poLineId: 'po-line', lotId: 'lot', enteredQty: '3', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' }],
+    lines: [{ id: 'saved-line', poLineId: 'po-line', lotId: 'lot', enteredQty: '3', enteredUnit: 'Thùng', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' }],
   }));
 });
 
@@ -200,4 +229,123 @@ it('returns to the previous page when history exists and falls back to /inspecti
 
   fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
   expect(await screen.findByText('/inspections')).toBeInTheDocument();
+});
+
+it('displays PO line notes for split lines and does not constrain actual lotId selection', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-SPLIT', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => wrap({
+      purchaseOrder: {
+        _id: 'po',
+        version: 5,
+        items: [
+          { _id: 'po-line-1', lineNo: 1, productId: 'product', productNameSnapshot: 'Gạch A', baseUnitsPerUnit: '1', enteredUnit: 'm2', note: 'Lô TA2311' },
+          { _id: 'po-line-2', lineNo: 2, productId: 'product', productNameSnapshot: 'Gạch A', baseUnitsPerUnit: '1', enteredUnit: 'm2', note: 'Lô TB2311' },
+        ],
+      },
+      quantities: [
+        { lineId: 'po-line-1', outstandingQtyBase: '400', acceptanceHeadroomQtyBase: '400' },
+        { lineId: 'po-line-2', outstandingQtyBase: '200', acceptanceHeadroomQtyBase: '200' },
+      ],
+      locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+      batches: [
+        { id: 'lot-other', productId: 'product', manufacturerLot: 'Lô Khác Thực Tế', piecesPerCarton: 1 },
+        { id: 'lot-ta', productId: 'product', manufacturerLot: 'Lô TA2311', piecesPerCarton: 1 },
+      ],
+    })),
+  );
+
+  renderForm('/inspections/create?poId=po');
+
+  expect(await screen.findByText('Ghi chú PO: Lô TA2311')).toBeInTheDocument();
+  expect(screen.getByText('Ghi chú PO: Lô TB2311')).toBeInTheDocument();
+  expect(screen.getAllByText(/Gạch A · Lô TA2311/).length).toBeGreaterThanOrEqual(1);
+  expect(screen.getAllByText(/Gạch A · Lô TB2311/).length).toBeGreaterThanOrEqual(1);
+  // First batch ("Lô Khác Thực Tế") is preselected regardless of PO note
+  expect(screen.getAllByText(/Lô Khác Thực Tế/).length).toBeGreaterThanOrEqual(2);
+});
+
+it('does not pin the product column or render the add-loose-line action', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => wrap({
+      purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
+      quantities: [{ lineId: 'po-line', orderedQtyBase: '40', outstandingQtyBase: '16', acceptanceHeadroomQtyBase: '16' }],
+      locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+      batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
+      products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
+    })),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const qtyInput = await screen.findByDisplayValue('4');
+  expect(screen.queryByTitle('Thêm dòng hàng lẻ')).not.toBeInTheDocument();
+  expect(screen.getByTitle('Tách dòng hàng')).toBeInTheDocument();
+
+  const productHeader = screen.getByRole('columnheader', { name: 'Mặt hàng' });
+  const indexHeader = screen.getByRole('columnheader', { name: '#' });
+  expect(productHeader).not.toHaveClass('ant-table-cell-fix-left');
+  expect(indexHeader).not.toHaveClass('ant-table-cell-fix-left');
+  expect(screen.getByRole('columnheader', { name: 'Thực nhận *' })).toBeInTheDocument();
+  expect(screen.queryByRole('columnheader', { name: 'SL thực nhận *' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/= 16 Viên ≈/)).not.toBeInTheDocument();
+
+  expect(screen.getByRole('columnheader', { name: 'Thực nhận / Đặt mua' })).toBeInTheDocument();
+  expect(screen.queryByRole('columnheader', { name: 'Đối chiếu PO' })).not.toBeInTheDocument();
+  expect(screen.getByText('16 / 40 Viên')).toBeInTheDocument();
+
+  fireEvent.change(qtyInput, { target: { value: '3' } });
+  expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
+  fireEvent.click(screen.getByTitle('Tách dòng hàng'));
+  expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('Gộp với dòng 1')).toBeInTheDocument();
+});
+
+it('keeps only status and non-zero decision totals in the status summary card', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  expect(await screen.findByText('Theo dõi tình trạng')).toBeInTheDocument();
+  expect(screen.getByText('Trạng thái:')).toBeInTheDocument();
+  expect(screen.getByText('Nhận nhập kho:')).toBeInTheDocument();
+  expect(screen.queryByText('Chứng từ gốc:')).not.toBeInTheDocument();
+  expect(screen.queryByText('Còn phải giao (PO):')).not.toBeInTheDocument();
+  expect(screen.queryByText('Tổng thực nhận:')).not.toBeInTheDocument();
+  expect(screen.queryByText('Chênh lệch:')).not.toBeInTheDocument();
+  expect(screen.queryByText('Tạm giữ:')).not.toBeInTheDocument();
+  expect(screen.queryByText('Từ chối nhận:')).not.toBeInTheDocument();
+});
+
+it('shows custody and rejected totals only when lines have non-zero quantities', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/mixed', () => wrap({
+      _id: 'mixed', documentNo: 'GIN-MIXED', version: 2, workflowStatus: 'DRAFT', capabilities: { edit: true, confirm: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po' },
+      items: [
+        { _id: 'i1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8', details: {
+          poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
+        } },
+        { _id: 'i2', lineNo: 2, lotId: 'lot', enteredQty: '1', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '4', details: {
+          poLineId: 'po-line', qualityCode: 'DAMAGED', ownershipDecision: 'CUSTODY', packagingCondition: 'TORN',
+        } },
+        { _id: 'i3', lineNo: 3, lotId: 'lot', enteredQty: '1', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '4', details: {
+          poLineId: 'po-line', qualityCode: 'DAMAGED', ownershipDecision: 'REJECT', packagingCondition: 'TORN',
+        } },
+      ],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+  );
+  renderForm('/inspections/mixed');
+
+  expect(await screen.findByText('Nhận nhập kho:')).toBeInTheDocument();
+  expect(screen.getByText('Tạm giữ:')).toBeInTheDocument();
+  expect(screen.getByText('Từ chối nhận:')).toBeInTheDocument();
 });

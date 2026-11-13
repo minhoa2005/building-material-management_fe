@@ -17,7 +17,7 @@ import type {
   ReplenishmentSourceInput,
   UpdateReplenishmentInput,
 } from '../replenishmentTypes';
-import { replenishmentDateInput } from './replenishmentUtils';
+import { quantityConversions, replenishmentDateInput } from './replenishmentUtils';
 import { ReplenishmentProductSearch } from './ReplenishmentProductSearch';
 import { ReplenishmentProductTable } from './ReplenishmentProductTable';
 import { ReplenishmentSidebarInfo } from './ReplenishmentSidebarInfo';
@@ -79,6 +79,7 @@ export interface EvaluationWarningItem {
   enteredQty?: string;
   enteredUnit?: string;
   baseUnit?: string;
+  enteredQtyConversions?: string | null;
 }
 
 const checkEvaluationWarnings = (
@@ -115,6 +116,13 @@ const checkEvaluationWarnings = (
         enteredQty: line.enteredQty,
         enteredUnit: line.enteredUnit,
         baseUnit: product?.baseUnit,
+        // No lot data here: an empty lot skips carton units rather than guess their size.
+        enteredQtyConversions: quantityConversions(
+          line.enteredQty,
+          line.enteredUnit,
+          product?.units,
+          line.lotId ? {} : undefined,
+        ),
       });
     }
   });
@@ -828,6 +836,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                             <strong className="text-text-main">
                               {item.enteredQty} {item.enteredUnit || ''}
                             </strong>{' '}
+                            {item.enteredQtyConversions && `(≈ ${item.enteredQtyConversions}) `}
                             (tồn khả dụng đã đủ cho lượng này)
                           </p>
                         ) : null}
