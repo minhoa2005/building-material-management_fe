@@ -53,8 +53,7 @@ describe('API return workflow screens', () => {
     render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
     const input = screen.getByPlaceholderText('Tìm theo mã đề nghị khách trả hàng hoặc ghi chú');
     fireEvent.change(input, { target: { value: 'CR-API' } });
-    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    fireEvent.click(screen.getByRole('listitem', { name: '2' }));
     await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ page: 2, search: 'CR-API' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Đã kiểm tra' }));
     expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: { status: 'INSPECTED' } });

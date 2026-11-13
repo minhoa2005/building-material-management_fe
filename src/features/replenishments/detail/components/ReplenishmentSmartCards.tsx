@@ -34,9 +34,9 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
       : 0;
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
       {/* 1. Tổng Mặt Hàng */}
-      <Card className="border-border-divider p-4 shadow-xs hover:border-brand/30 transition-colors">
+      <Card className="border-border-divider shadow-xs hover:border-brand/30 transition-colors">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
             Tổng Mặt Hàng
@@ -59,7 +59,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
       </Card>
 
       {/* 2. Tổng Lượng Yêu Cầu */}
-      <Card className="border-border-divider p-4 shadow-xs hover:border-brand/30 transition-colors">
+      <Card className="border-border-divider shadow-xs hover:border-brand/30 transition-colors">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
             Tổng Lượng Yêu Cầu
@@ -82,7 +82,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
       </Card>
 
       {/* 3. Tổng Lượng Đã Duyệt */}
-      <Card className="border-border-divider p-4 shadow-xs hover:border-emerald-500/30 transition-colors">
+      <Card className="border-border-divider shadow-xs hover:border-emerald-500/30 transition-colors">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
             <CheckCircleOutlined /> Lượng Đã Duyệt
@@ -109,7 +109,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
       {/* 4. Đơn Mua Hàng PO Liên Kết */}
       <Card
         onClick={onViewPurchaseOrders}
-        className={`border-border-divider p-4 shadow-xs transition-colors ${
+        className={`border-border-divider shadow-xs transition-colors ${
           onViewPurchaseOrders ? 'cursor-pointer hover:border-brand hover:shadow-sm' : ''
         }`}
       >

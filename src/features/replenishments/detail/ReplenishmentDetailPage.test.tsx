@@ -226,6 +226,42 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     });
     expect(capturedReviewBody).not.toHaveProperty('evaluations');
   });
+
+  it('navigates back to the previous page or falls back to /replenishments when opened directly', async () => {
+    const request = ownerStore.getReplenishments()[0]!;
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner' }));
+    vi.spyOn(ownerStore, 'getReplenishmentById').mockReturnValue(request);
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/purchase-orders/po-1', `/replenishments/${request.id}`]}>
+          <Routes>
+            <Route path="/purchase-orders/:id" element={<div>Previous PO Page</div>} />
+            <Route path="/replenishments/:id" element={<ReplenishmentDetailPage />} />
+            <Route path="/replenishments" element={<div>Replenishments List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Previous PO Page')).toBeInTheDocument();
+
+    cleanup();
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={[`/replenishments/${request.id}`]}>
+          <Routes>
+            <Route path="/replenishments/:id" element={<ReplenishmentDetailPage />} />
+            <Route path="/replenishments" element={<div>Replenishments List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
+  });
 });
 
 

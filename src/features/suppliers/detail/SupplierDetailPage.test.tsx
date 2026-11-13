@@ -36,7 +36,7 @@ describe('SupplierDetailPage', () => {
   it('renders 404 Result when supplier ID does not exist', async () => {
     renderPage('sup-not-exist');
     expect(await screen.findByText(/Không tìm thấy nhà cung cấp/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Về danh sách/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Quay lại/i })).toBeInTheDocument();
   });
 
   it('renders header, status tag and tabs for accountant', async () => {
@@ -94,5 +94,32 @@ describe('SupplierDetailPage', () => {
     const historyTab = screen.getByRole('tab', { name: /Lịch sử kiểm toán/i });
     await userEvent.click(historyTab);
     expect(await screen.findByText('CREATE_SUPPLIER')).toBeInTheDocument();
+  });
+
+  it('navigates back to the previous page or falls back to /suppliers on direct entry', async () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({
+      role: 'accountant',
+      warehouseId: 'wh-01',
+      permissions: ['supplier:read'],
+    }));
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/purchase-orders/po-1', '/suppliers/sup-01']}>
+          <Routes>
+            <Route path="/purchase-orders/:id" element={<div data-testid="prev-po">Prev PO</div>} />
+            <Route path="/suppliers/:id" element={<SupplierDetailPage />} />
+            <Route path="/suppliers" element={<div data-testid="suppliers-list">Suppliers List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByTestId('prev-po')).toBeInTheDocument();
+
+    cleanup();
+    renderPage('sup-01', 'accountant');
+    await userEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByTestId('suppliers-list')).toBeInTheDocument();
   });
 });

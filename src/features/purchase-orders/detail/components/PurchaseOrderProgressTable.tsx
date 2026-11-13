@@ -210,24 +210,26 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
   ];
 
   return (
-    <Card className="p-4 rounded-lg border border-slate-200 bg-white shadow-2xs">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="font-semibold text-slate-800 text-base">
-            Tiến độ nhận hàng theo dòng ({lines.length})
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi chi tiết số lượng đã đặt, số lượng thực nhận và số lượng còn thiếu trên từng dòng sản phẩm.
-          </p>
+    <Card className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold text-slate-800 text-base">
+              Tiến độ nhận hàng theo dòng ({lines.length})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Theo dõi chi tiết số lượng đã đặt, số lượng thực nhận và số lượng còn thiếu trên từng dòng sản phẩm.
+            </p>
+          </div>
         </div>
+        <Table
+          columns={columns}
+          dataSource={lines}
+          rowKey="lineId"
+          pagination={false}
+          loading={isLoading}
+        />
       </div>
-      <Table
-        columns={columns}
-        dataSource={lines}
-        rowKey="lineId"
-        pagination={false}
-        loading={isLoading}
-      />
     </Card>
   );
 };

@@ -1,34 +1,135 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, PageHeader, Table, Tabs, Tag } from '@shared/ui';
+import { Link, useSearchParams } from 'react-router-dom';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tabs, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useSessionPermissions } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
+import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useGetAwaitingPutawayQueueQuery, useListPutawayTasksQuery, type PutawayListItem } from '../api/putawayApi';
 
 const statusLabels: Record<string, string> = { OPEN: 'Chờ cất', PARTIAL: 'Đã cất một phần', CONFIRMED: 'Đã cất xong', CANCELLED: 'Đã hủy' };
 
 export function PutawayTasksListPage() {
-  const [tab, setTab] = useState('queue');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (searchParams.get('tab') === 'tasks' || searchParams.has('receiptId') ? 'tasks' : 'queue'));
   const [queuePage, setQueuePage] = useState(1);
   const [taskPage, setTaskPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [warehouseId, setWarehouseId] = useState<string>();
+  const [status, setStatus] = useState<string>();
+
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const q = search.trim() ? debouncedSearch : undefined;
+  const purchaseOrderId = searchParams.get('purchaseOrderId')?.trim() || undefined;
+  const receiptId = searchParams.get('receiptId')?.trim() || undefined;
+
   const canPlan = useHasPermission('putaway_task:create');
   const canReadQueue = useHasPermission('goods_receipt_inspection:read');
-  const queue = useGetAwaitingPutawayQueueQuery({ page: queuePage, limit: 10 }, { skip: tab !== 'queue' || !canReadQueue });
-  const tasks = useListPutawayTasksQuery({ page: taskPage, limit: 10 }, { skip: canReadQueue && tab !== 'tasks' });
+  const permissions = useSessionPermissions();
+  const canListWarehouses = permissions.includes('warehouse_location:read');
+  const warehouses = useGetWarehouseOptionsQuery(undefined, { skip: !canListWarehouses });
+
   const currentTab = canReadQueue ? tab : 'tasks';
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  const queue = useGetAwaitingPutawayQueueQuery(
+    { page: queuePage, limit: 10, warehouseId, purchaseOrderId, q },
+    { skip: currentTab !== 'queue' || !canReadQueue },
+  );
+  const tasks = useListPutawayTasksQuery(
+    { page: taskPage, limit: 10, warehouseId, status, receiptId, purchaseOrderId, q },
+    { skip: canReadQueue && currentTab !== 'tasks' },
+  );
+
+  const hasActiveFilters = Boolean(
+    search ||
+    warehouseId ||
+    (currentTab === 'tasks' && status) ||
+    purchaseOrderId ||
+    (currentTab === 'tasks' && receiptId)
+  );
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setWarehouseId(undefined);
+    setStatus(undefined);
+    setQueuePage(1);
+    setTaskPage(1);
+    if (purchaseOrderId || receiptId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('purchaseOrderId');
+      next.delete('receiptId');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="putaway" />
-    <PageHeader title="Lệnh cất hàng" extra={<div className="flex gap-2">
-      <Button leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Tải lại</Button>
-      {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Lập lệnh cất</Button>}
-    </div>} />
-    <Tabs activeKey={currentTab} onChange={setTab} items={[
-      ...(canReadQueue ? [{ key: 'queue', label: 'Phiếu chờ cất', children: <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+    <PageHeader title="Lệnh cất hàng" />
+    <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <Input
+          aria-label={currentTab === 'queue' ? 'Tìm số phiếu nhập' : 'Tìm mã lệnh cất'}
+          placeholder={currentTab === 'queue' ? 'Tìm mã phiếu nhập...' : 'Tìm mã lệnh cất...'}
+          allowClear
+          maxLength={100}
+          prefix={<SearchOutlined className="text-slate-400" />}
+          className="w-56"
+          value={search}
+          onChange={e => {
+            setSearch(e.target.value);
+            setQueuePage(1);
+            setTaskPage(1);
+          }}
+        />
+        {currentTab === 'tasks' && (
+          <label className="space-y-1">
+            <span className="block text-xs text-slate-600">Trạng thái</span>
+            <Select
+              aria-label="Trạng thái lệnh cất"
+              allowClear
+              placeholder="Tất cả trạng thái"
+              className="w-44"
+              value={status}
+              options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))}
+              onChange={value => {
+                setStatus(value);
+                setTaskPage(1);
+              }}
+            />
+          </label>
+        )}
+        {canListWarehouses && (
+          <label className="space-y-1">
+            <span className="block text-xs text-slate-600">Kho</span>
+            <Select
+              aria-label="Kho"
+              allowClear
+              placeholder="Tất cả kho"
+              className="w-48"
+              value={warehouseId}
+              options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
+              onChange={value => {
+                setWarehouseId(value);
+                setQueuePage(1);
+                setTaskPage(1);
+              }}
+            />
+          </label>
+        )}
+        {hasActiveFilters && <Button onClick={handleClearFilters}>Xóa lọc</Button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Tải lại</Button>
+        {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Lập lệnh cất</Button>}
+      </div>
+    </div>
+    <Tabs activeKey={currentTab} onChange={setTab} className="[&_.ant-tabs-nav]:mb-0" items={[
+      ...(canReadQueue ? [{ key: 'queue', label: 'Phiếu chờ cất', children: <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
         {queue.isError && <Alert type="error" message="Không tải được phiếu chờ cất" />}
         <Table<ReceivingDocument> rowKey="_id" loading={queue.isFetching} dataSource={queue.data?.data.items ?? []}
           pagination={{ current: queuePage, pageSize: 10, total: queue.data?.data.total, onChange: setQueuePage, showSizeChanger: false }}
+          locale={{ emptyText: 'Chưa có phiếu chờ cất phù hợp.' }}
           columns={[
             { title: 'Số phiếu nhập', dataIndex: 'documentNo', render: (number: string, row) => <Link className="text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=PURCHASE`}>{number}</Link> },
             { title: 'Đơn mua hàng', render: (_, row) => row.header.purchaseOrderId || '—' },
@@ -37,10 +138,11 @@ export function PutawayTasksListPage() {
             ...(canPlan ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocument) => <Button size="small" to={`/putaway-tasks/create?receiptId=${encodeURIComponent(row._id)}`}>Lập lệnh cất</Button> }] : []),
           ]} />
       </div> }] : []),
-      { key: 'tasks', label: 'Lệnh cất', children: <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+      { key: 'tasks', label: 'Lệnh cất', children: <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
         {tasks.isError && <Alert type="error" message="Không tải được lệnh cất" />}
         <Table<PutawayListItem> rowKey="_id" loading={tasks.isFetching} dataSource={tasks.data?.data.items ?? []}
           pagination={{ current: taskPage, pageSize: 10, total: tasks.data?.data.total, onChange: setTaskPage, showSizeChanger: false }}
+          locale={{ emptyText: 'Chưa có lệnh cất phù hợp.' }}
           columns={[
             { title: 'Số lệnh', dataIndex: 'documentNo', render: (number: string, row) => <Link className="text-brand" to={`/putaway-tasks/${encodeURIComponent(row._id)}`}>{number}</Link> },
             { title: 'Phiếu nhập', render: (_, row) => <Link className="text-brand" to={`/receipts/${encodeURIComponent(row.sourceReceipt.id)}?kind=PURCHASE`}>{row.sourceReceipt.documentNo ?? row.sourceReceipt.id}</Link> },
@@ -51,5 +153,5 @@ export function PutawayTasksListPage() {
           ]} />
       </div> },
     ]} />
-  </div>;
+  </PageContainer>;
 }

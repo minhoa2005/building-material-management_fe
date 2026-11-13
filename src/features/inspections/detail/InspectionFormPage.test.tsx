@@ -108,7 +108,7 @@ it('reloads a saved draft from line details and updates it with its version', as
     http.get('*/goods-inspections/draft', () => wrap({
       _id: 'draft', documentNo: 'GIN-1', version: 4, workflowStatus: 'DRAFT', capabilities: { edit: true, confirm: true },
       header: { warehouseId: 'wh', arrivalId: 'arrival' },
-      arrival: { header: { purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z', deliveredBy: 'Tài xế B' },
+      arrival: { header: { purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z', deliveredBy: 'Tài xế B - 0901234567' },
         items: [{ _id: 'arrival-line', purchaseOrderItemId: 'po-line' }] },
       items: [{ _id: 'saved-line', lineNo: 1, lotId: 'lot', enteredQty: '3', qtyBase: '12', details: {
         inspectedSourceLineId: 'arrival-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
@@ -124,9 +124,10 @@ it('reloads a saved draft from line details and updates it with its version', as
   renderForm('/inspections/draft');
   expect(await screen.findByDisplayValue('3')).toBeInTheDocument();
   expect(screen.getByDisplayValue('Tài xế B')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('0901234567')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   await waitFor(() => expect(body).toMatchObject({
-    expectedVersion: 4, expectedPoVersion: 5, deliveredBy: 'Tài xế B',
+    expectedVersion: 4, expectedPoVersion: 5, deliveredBy: 'Tài xế B - 0901234567',
     lines: [{ id: 'saved-line', poLineId: 'po-line', lotId: 'lot', enteredQty: '3', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' }],
   }));
 });
@@ -151,4 +152,52 @@ it('renders "Mở phiếu nhập kho" and back button for a confirmed inspection
   expect(await screen.findByRole('button', { name: /Mở phiếu nhập kho/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Mở phiếu nhập mua/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Quay lại/ })).toBeInTheDocument();
+});
+
+it('returns to the previous page when history exists and falls back to /inspections on direct entry', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      header: { warehouseId: 'wh', purchaseOrderId: 'po' },
+      items: [
+        { _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '5', qtyBase: '20', details: {
+          qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
+        } },
+      ],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+  );
+
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/purchase-orders/po?tab=docs', '/inspections/confirmed']}>
+        <Routes>
+          <Route path="/purchase-orders/:id" element={<Destination />} />
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+          <Route path="/inspections" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('/purchase-orders/po?tab=docs')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/confirmed']}>
+        <Routes>
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+          <Route path="/inspections" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('/inspections')).toBeInTheDocument();
 });

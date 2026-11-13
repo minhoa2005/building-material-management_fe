@@ -176,6 +176,7 @@ export interface PutawayTaskSummary {
   updatedAt?: string;
   header: {
     warehouseId: string;
+    warehouseName?: string;
     taskKind: 'PUTAWAY' | string;
     assignedTo?: string;
     purchaseOrderId?: string;
@@ -203,6 +204,7 @@ export interface PutawayTaskLine {
   lineNo?: number;
   productId: string;
   lotId: string;
+  lotLabelSnapshot?: string;
   productNameSnapshot?: string;
   enteredQty: string;
   qtyBase: string;

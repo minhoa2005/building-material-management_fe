@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
+import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
+import { useNavigateBack } from '@shared/hooks';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
 import { ReceiptLinesTable } from './ReceiptLinesTable';
 import { getReceiptStatusTag } from './utils';
 
 export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
+  const goBack = useNavigateBack('/receipts');
   const { header, documentKind } = receipt;
   const kind = GOODS_RECEIPT_KINDS.find(kind => kind.value === documentKind)?.label;
   const status = getReceiptStatusTag(receipt.workflowStatus);
@@ -15,10 +18,13 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     : { id: header.transferRequestId, route: '/transfers' };
   return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
-    <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
-    <div className="grid gap-4 lg:grid-cols-12">
+    <PageHeader title={receipt.documentNo} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+    </div>
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-3">
           <div><dt className="text-slate-500">Loại phiếu</dt><dd>{kind}</dd></div>
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Ngày nhập</dt><dd>{formatDate(header.receivedAt ?? receipt.occurredAt ?? receipt.createdAt, 'Asia/Ho_Chi_Minh') || '—'}</dd></div>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   Alert,
   Button,
@@ -38,7 +39,9 @@ export function ExternalReferencesPage() {
   const [form] = Form.useForm<Values>();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const query = useWorkflowListQuery({ resource: 'external-references', page, ...(search && { search }) });
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
+  const query = useWorkflowListQuery({ resource: 'external-references', page, ...(effectiveSearch && { search: effectiveSearch }) });
   const options = useWorkflowOptionsQuery();
   const [mutate, state] = useWorkflowCommandMutation();
   const [open, setOpen] = useState(false);
@@ -135,12 +138,14 @@ export function ExternalReferencesPage() {
       <Card className="rounded-lg shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="flex-1 min-w-[280px] max-w-md">
-            <Input.Search
+            <Input
               aria-label="Tìm tham chiếu"
               placeholder="Tìm số chứng từ, hệ thống hoặc mã đối chiếu"
               allowClear
-              onSearch={(value) => {
-                setSearch(value.trim());
+              prefix={<SearchOutlined className="text-slate-400" />}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
                 setPage(1);
               }}
             />

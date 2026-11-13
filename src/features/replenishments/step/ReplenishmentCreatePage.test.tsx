@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '@app/store';
@@ -52,5 +52,38 @@ describe('ReplenishmentCreatePage', () => {
   it('renders creation form for sales role', async () => {
     renderCreatePage('sales', ['replenishment_request:create']);
     expect(await screen.findByText('Kho nhận hàng')).toBeInTheDocument();
+  });
+
+  it('navigates back to the previous page or falls back to /replenishments when opened directly', async () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['replenishment_request:create'] }));
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/dashboard', '/replenishments/create']}>
+          <Routes>
+            <Route path="/dashboard" element={<div>Dashboard Page</div>} />
+            <Route path="/replenishments/create" element={<ReplenishmentCreatePage />} />
+            <Route path="/replenishments" element={<div>Replenishments List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Dashboard Page')).toBeInTheDocument();
+
+    cleanup();
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/replenishments/create']}>
+          <Routes>
+            <Route path="/replenishments/create" element={<ReplenishmentCreatePage />} />
+            <Route path="/replenishments" element={<div>Replenishments List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
 });

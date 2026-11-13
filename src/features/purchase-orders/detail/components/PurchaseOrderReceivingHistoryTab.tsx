@@ -127,37 +127,39 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
   const total = tripsQuery.data?.data?.total ?? 0;
 
   return (
-    <Card className="rounded-lg border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-800">
-            Lịch sử các lần nhận & kiểm hàng ({total})
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Các đợt giao hàng thực tế của nhà cung cấp kèm biên bản kiểm tra chất lượng.
-          </p>
+    <Card className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">
+              Lịch sử các lần nhận & kiểm hàng ({total})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Các đợt giao hàng thực tế của nhà cung cấp kèm biên bản kiểm tra chất lượng.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <Table<ReceivingDocument>
-        columns={columns}
-        dataSource={items}
-        rowKey="_id"
-        loading={tripsQuery.isLoading}
-        pagination={{
-          current: page,
-          pageSize: 10,
-          total,
-          onChange: (p) => setPage(p),
-        }}
-        locale={{
-          emptyText: (
-            <div className="py-8 text-center text-sm text-slate-500">
-              Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
-            </div>
-          ),
-        }}
-      />
+        <Table<ReceivingDocument>
+          columns={columns}
+          dataSource={items}
+          rowKey="_id"
+          loading={tripsQuery.isLoading}
+          pagination={{
+            current: page,
+            pageSize: 10,
+            total,
+            onChange: (p) => setPage(p),
+          }}
+          locale={{
+            emptyText: (
+              <div className="py-8 text-center text-sm text-slate-500">
+                Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+              </div>
+            ),
+          }}
+        />
+      </div>
     </Card>
   );
 };
