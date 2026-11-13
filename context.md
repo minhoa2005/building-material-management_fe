@@ -1,3 +1,5 @@
+> **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
+
 > 12/11/2026: /warehouses đã bổ sung quản lý danh mục kho cửa hàng từ API thật: xem số vị trí, tạo/cập nhật kho, đổi trạng thái; dùng warehouse_location:create/update, mã kho bất biến và expectedUpdatedAt/idempotencyKey.
 
 > 12/11/2026: Backend chứng từ mới dùng _id=documentNo dạng [Loại Phiếu] - [Mã kho/Bộ phận] - [YYMMDD] - [Số thứ tự]; FE phải coi id chứng từ là string opaque, hiển thị documentNo, không parse ObjectId. ID kho/sản phẩm/lô/vị trí và ID dòng vẫn ObjectId. Chứng từ cũ có thể tiếp tục trả ObjectId.

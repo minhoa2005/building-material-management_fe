@@ -29,6 +29,10 @@ export interface ActionDropdownProps {
   trigger?: DropdownProps['trigger'];
   placement?: DropdownProps['placement'];
   disabled?: boolean;
+  label?: ReactNode;
+  icon?: ReactNode;
+  className?: string;
+  'aria-label'?: string;
 }
 
 import { Button } from './Button';
@@ -44,6 +48,10 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
   trigger = ['click'],
   placement = 'bottomLeft',
   disabled = false,
+  label,
+  icon,
+  className,
+  'aria-label': ariaLabel,
 }) => {
   const allActions: ActionItem[] = onClose
     ? [
@@ -80,12 +88,19 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
       <Button
         variant="outline"
         disabled={disabled}
+        aria-label={ariaLabel || (typeof label === 'string' ? label : 'Hành động')}
+        icon={icon}
         className={clsx(
           'h-10! rounded-md border border-dropdown-border bg-dropdown-bg px-4! text-[13.5px] font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
+          className,
         )}
-        rightIcon={<DownOutlined className="text-[11px] text-text-muted" />}
+        rightIcon={
+          label === undefined && icon === undefined ? (
+            <DownOutlined className="text-[11px] text-text-muted" />
+          ) : undefined
+        }
       >
-        Hành động
+        {label ?? (icon ? null : 'Hành động')}
       </Button>
     </Dropdown>
   );

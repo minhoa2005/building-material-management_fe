@@ -20,6 +20,7 @@ import {
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useHasPermission } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetLotsQuery,
   type LotListItem,
@@ -37,6 +38,12 @@ export const LotsListPage: React.FC = () => {
   const [manufacturerLot, setManufacturerLot] = useState('');
   const [tone, setTone] = useState('');
   const [calibre, setCalibre] = useState('');
+  const debouncedManufacturerLot = useDebounce(manufacturerLot.trim(), 300);
+  const debouncedTone = useDebounce(tone.trim(), 300);
+  const debouncedCalibre = useDebounce(calibre.trim(), 300);
+  const effectiveManufacturerLot = manufacturerLot.trim() ? debouncedManufacturerLot : '';
+  const effectiveTone = tone.trim() ? debouncedTone : '';
+  const effectiveCalibre = calibre.trim() ? debouncedCalibre : '';
   const [statusFilter, setStatusFilter] = useState<'VERIFIED' | 'UNKNOWN' | undefined>(undefined);
 
   // Products for filter
@@ -47,9 +54,9 @@ export const LotsListPage: React.FC = () => {
     page,
     limit,
     productId,
-    manufacturerLot: manufacturerLot.trim() || undefined,
-    tone: tone.trim() || undefined,
-    calibre: calibre.trim() || undefined,
+    manufacturerLot: effectiveManufacturerLot || undefined,
+    tone: effectiveTone || undefined,
+    calibre: effectiveCalibre || undefined,
     identificationStatus: statusFilter,
   });
 
@@ -189,33 +196,51 @@ export const LotsListPage: React.FC = () => {
             allowClear
             placeholder="Lọc theo sản phẩm..."
             value={productId}
-            onChange={setProductId}
+            onChange={(value) => {
+              setProductId(value);
+              setPage(1);
+            }}
             options={products.map((p) => ({ value: p.id, label: `${p.sku} - ${p.name}` }))}
           />
 
           <Input
+            allowClear
             placeholder="Số lô NSX..."
             value={manufacturerLot}
-            onChange={(e) => setManufacturerLot(e.target.value)}
+            onChange={(e) => {
+              setManufacturerLot(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Input
+            allowClear
             placeholder="Tone màu..."
             value={tone}
-            onChange={(e) => setTone(e.target.value)}
+            onChange={(e) => {
+              setTone(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Input
+            allowClear
             placeholder="Cỡ (Calibre)..."
             value={calibre}
-            onChange={(e) => setCalibre(e.target.value)}
+            onChange={(e) => {
+              setCalibre(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Select
             allowClear
             placeholder="Trạng thái xác minh"
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
             options={[
               { value: 'VERIFIED', label: 'VERIFIED (Đã xác minh)' },
               { value: 'UNKNOWN', label: 'UNKNOWN (Chưa rõ)' },

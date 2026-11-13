@@ -13,12 +13,13 @@ export interface ProductUom {
   id: string;
   code: string;
   name: string;
+  isCarton?: boolean;
 }
 
 export interface ProductConversionItem {
   id: string;
   version: number;
-  uom: ProductUom;
+  uom: ProductUom | null;
   basePerUnit: string;
   validFrom: string;
   verificationReference?: string | null;
@@ -329,7 +330,7 @@ export const productsApi = baseApi.injectEndpoints({
           name: raw.name,
           manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
           categoryId: raw.categoryId || raw.category || '600000000000000000000001',
-          baseUnit: raw.baseUnit || raw.baseUomId || 'VIEN',
+          baseUnit: raw.baseUnit || raw.baseUomId || 'Viên',
           wholeBaseUnits: raw.wholeBaseUnits ?? true,
           lengthMm: String(raw.lengthMm || '600'),
           widthMm: String(raw.widthMm || '600'),

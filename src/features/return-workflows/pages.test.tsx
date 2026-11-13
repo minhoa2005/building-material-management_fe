@@ -1,23 +1,24 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowDetailPage, WorkflowListPage } from './pages';
 import type { WorkflowDocument } from './api';
-const state = vi.hoisted(() => ({ role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[] }));
+const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[] }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
 vi.mock('./api', () => ({
-  useWorkflowListQuery: () => ({ data: { items: state.items, total: state.items.length }, error: state.error, refetch: vi.fn() }),
+  useWorkflowListQuery: (args: Record<string, unknown>) => { state.calls.push(args); return { data: { items: state.items, total: 60 }, error: state.error, refetch: vi.fn() }; },
   useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
   useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
   useWorkflowCommandMutation: () => [vi.fn(), { isLoading: false }],
   useLazyWorkflowEvidenceQuery: () => [vi.fn()],
   useWorkflowTraceQuery: () => ({}),
+  useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
 function detail(resource: 'customer-returns' | 'supplier-returns') {
   return render(<MemoryRouter initialEntries={['/records/test']}><Routes><Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} /></Routes></MemoryRouter>);
 }
 describe('API return workflow screens', () => {
-  beforeEach(() => { state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
+  beforeEach(() => { state.calls = []; state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
   afterEach(cleanup);
   it('shows server records and creates links using the real document identity', () => {
     render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
@@ -47,4 +48,46 @@ describe('API return workflow screens', () => {
     expect(screen.queryByRole('button', { name: 'Xác minh thỏa thuận NCC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Duyệt / từ chối xử lý' })).not.toBeInTheDocument();
   });
+
+  it('combines status tabs with server search and resets pagination when changing status', async () => {
+    render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
+    const input = screen.getByPlaceholderText('Tìm theo mã đề nghị khách trả hàng hoặc ghi chú');
+    fireEvent.change(input, { target: { value: 'CR-API' } });
+    fireEvent.click(screen.getByRole('listitem', { name: '2' }));
+    await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ page: 2, search: 'CR-API' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Đã kiểm tra' }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: { status: 'INSPECTED' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Tất cả' }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: {} });
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
+    expect(input).toHaveValue('');
+    expect(state.calls.at(-1)).toEqual({ resource: 'customer-returns', page: 1, filters: {} });
+  });
+
+  it('combines inline and additional filters with status tabs and clears them together', () => {
+    render(<MemoryRouter><WorkflowListPage resource="defects" /></MemoryRouter>);
+    fireEvent.mouseDown(screen.getByLabelText('Nguồn'));
+    fireEvent.click(screen.getByText('Kiểm kê'));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: { sourceKind: 'STOCKTAKE' } });
+    const more = screen.getByRole('button', { name: /Bộ lọc khác/ });
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(screen.getByLabelText('Chứng cứ'));
+    fireEvent.click(screen.getByText('Có', { exact: true }));
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('tab', { name: 'Đang mở' }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: { sourceKind: 'STOCKTAKE', hasEvidence: 'yes', status: 'OPEN' } });
+    expect(screen.queryByLabelText('Bộ lọc đang áp dụng')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: {} });
+    expect(screen.getAllByRole('tab', { selected: true })[0]).toHaveTextContent('Tất cả');
+  });
+
+  it('keeps history available in the document tabs', async () => {
+    state.document.history = [{ eventAt: '2026-11-12T12:00:00Z', action: 'CREATED', details: 'Original request' }];
+    detail('customer-returns');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lịch sử (1)' }));
+    expect(await screen.findByText(/Original request/)).toBeInTheDocument();
+  });
+
 });

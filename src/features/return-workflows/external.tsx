@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   Alert,
   Button,
@@ -38,7 +39,9 @@ export function ExternalReferencesPage() {
   const [form] = Form.useForm<Values>();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const query = useWorkflowListQuery({ resource: 'external-references', page, ...(search && { search }) });
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
+  const query = useWorkflowListQuery({ resource: 'external-references', page, ...(effectiveSearch && { search: effectiveSearch }) });
   const options = useWorkflowOptionsQuery();
   const [mutate, state] = useWorkflowCommandMutation();
   const [open, setOpen] = useState(false);
@@ -135,12 +138,14 @@ export function ExternalReferencesPage() {
       <Card className="rounded-lg shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="flex-1 min-w-[280px] max-w-md">
-            <Input.Search
+            <Input
               aria-label="Tìm tham chiếu"
               placeholder="Tìm số chứng từ, hệ thống hoặc mã đối chiếu"
               allowClear
-              onSearch={(value) => {
-                setSearch(value.trim());
+              prefix={<SearchOutlined className="text-slate-400" />}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
                 setPage(1);
               }}
             />
@@ -201,14 +206,10 @@ export function ExternalReferencesPage() {
         mask={{ closable: false }}
       >
         <div className="space-y-4">
-          <Alert
-            type="info"
-            showIcon
-            message="Ghi nhận kết quả từ bên ngoài. Thao tác này không thu/hoàn tiền và không thay đổi tồn."
-          />
           <Form
             form={form}
             layout="vertical"
+            className="flex min-w-0 flex-col gap-6"
             initialValues={{ status: 'RECORDED', referenceKind: 'INVOICE', lines: [{}] }}
             onFinish={submit}
             scrollToFirstError
@@ -250,13 +251,7 @@ export function ExternalReferencesPage() {
             </Form.Item>
             {historical ? (
               <>
-                <Alert
-                  className="mb-4"
-                  type="warning"
-                  showIcon
-                  message="Lưu tham chiếu này xác nhận Kế toán đã đối chiếu nguồn lịch sử với chứng cứ, khách hàng, kho, lô, quy đổi và lượng đã trả."
-                />
-                <div className="grid gap-x-6 lg:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                   <Form.Item name="customerId" label="Khách đã nhận hàng lịch sử" rules={required}>
                     <RecordPicker kind="customers" title="Khách hàng" />
                   </Form.Item>
@@ -296,7 +291,6 @@ export function ExternalReferencesPage() {
                     title="Chứng cứ"
                     filters={{ documentId }}
                     disabled={!documentId}
-                    hint="Chọn chứng cứ hiện có; chỉ thêm tệp mới nếu được phép ghi vào chứng từ nguồn."
                   />
                 </Form.Item>
                 {context.error && (
@@ -314,7 +308,7 @@ export function ExternalReferencesPage() {
                 )}
               </>
             )}
-            <div className="grid gap-x-6 lg:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
               <Form.Item name="sourceSystem" label="Hệ thống ngoài" rules={required}>
                 <Input placeholder="MISA / chứng từ giấy" />
               </Form.Item>
@@ -360,7 +354,7 @@ export function ExternalReferencesPage() {
                       key={`${historical}-${documentId}-${key}`}
                       className="space-y-4 border-b border-card-border pb-4"
                     >
-                      <div className="grid gap-x-6 lg:grid-cols-2">
+                      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                         {historical ? (
                           <Form.Item
                             name={[name, 'lotId']}
@@ -448,7 +442,7 @@ export function ExternalReferencesPage() {
               )}
             </Form.List>
             <Form.Item name="note" label="Kết quả đối chiếu / ghi chú" rules={required}>
-              <Input.TextArea />
+              <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} />
             </Form.Item>
             {error && (
               <Alert
@@ -456,12 +450,12 @@ export function ExternalReferencesPage() {
                 type="error"
                 showIcon
                 message={error}
-                description="Thông tin đã nhập được giữ lại."
               />
             )}
             <Button
               type="primary"
               htmlType="submit"
+              className="w-full sm:w-auto sm:self-start"
               loading={state.isLoading}
               disabled={!historical && context.isFetching}
             >

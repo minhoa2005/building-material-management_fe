@@ -1,61 +1,147 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { baseApi } from '@shared/lib';
-import { Alert, Button, Form, Input, Select, Table } from '@shared/ui';
-import { useHasPermission } from '@shared/hooks/useCurrentRole';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Descriptions, Spin, Table, Tag, type ColumnsType } from '@shared/ui';
+import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
 import { ActionForm, errorText } from '@features/sales-execution';
-import type { Document } from '@features/sales-execution';
-type Count = {
-    id: string;
-    snapshotId?: string;
-    attemptNo: number;
-    countedQtyBase: string;
-    targetType: string;
-    locationId: string;
-};
-type Plan = Document & {
-    selectedCounts: {
-        snapshotId: string;
-        countId: string;
-    }[];
-};
-type Stocktake = Document & {
-    resolutionPlans: Plan[];
-    snapshots: {
-        id: string;
-        locationId: string;
-        batchId: string;
-        qualityStatus: string;
-        bookQtyBase: string;
-    }[];
-    counts: Count[];
-    locks: {
-        id: string;
-        status: string;
-        locationId: string;
-    }[];
-};
-const api = baseApi.injectEndpoints({ endpoints: b => ({ liveStocktakes: b.query<{
-            items: Document[];
-            total: number;
-        }, number>({ query: page => ({ url: '/stocktakes', params: { page, limit: 20 } }), transformResponse: (r: {
-                data: {
-                    items: Document[];
-                    total: number;
-                };
-            }) => r.data, providesTags: ['Orders'] }), liveStocktake: b.query<Stocktake, string>({ query: id => `/stocktakes/${id}`, transformResponse: (r: {
-                data: Stocktake;
-            }) => r.data, providesTags: ['Orders'] }) }) });
-export function LiveStocktakesPage() { const [page, setPage] = useState(1), q = api.useLiveStocktakesQuery(page); return <main className="operations-page p-6 space-y-4"><h1 className="text-2xl font-semibold">Kiểm kê</h1><Button onClick={() => q.refetch()}>Tải lại</Button>{q.error ? <Alert type="error" message={errorText(q.error)}/> : <Table loading={q.isLoading} rowKey="id" dataSource={q.data?.items || []} pagination={{ current: page, pageSize: 20, total: q.data?.total || 0, onChange: setPage }} columns={[{ title: 'Mã đợt', dataIndex: 'documentNo', render: (v: string, d: Document) => <Link to={'/stocktakes/' + d.id}>{v}</Link> }, { title: 'Trạng thái', dataIndex: 'workflowStatus' }]}/>}</main>; }
+import { useStocktakeDetailQuery, useStocktakeListQuery, useStocktakePlanningOptionsQuery, type StocktakeSummary } from './api';
+import { useStocktakeLabels } from './labels';
+import { byPlanVersionDesc, coverage, hasDiscrepancy, isFullyExecuted, reconRows, selectedCountsOf, stocktakeStatusLabels } from './model';
+import { ClosePanel } from './components/ClosePanel';
+import { CountPanel } from './components/CountPanel';
+import { ExecutionPanel } from './components/ExecutionPanel';
+import { PlanEditPanel } from './components/PlanEditPanel';
+import { PlanFields, planFieldsBody } from './components/PlanFields';
+import { PlanHistory } from './components/PlanHistory';
+import { PlanReviewPanel } from './components/PlanReviewPanel';
+import { ReconcileTable } from './components/ReconcileTable';
+import { ResolutionPlanForm } from './components/ResolutionPlanForm';
+
+export { stocktakeStatusLabels };
+
+const pageClass = 'operations-page w-full min-w-0 space-y-6 p-6';
+const pageStyle = { maxWidth: 'none' } as const;
+
+const dateTime = (s?: string | null) => (s ? new Date(s).toLocaleString('vi-VN') : '—');
+
+function buildListColumns(warehouse: (id: string) => string): ColumnsType<StocktakeSummary> {
+  return [
+    { title: 'Mã đợt', dataIndex: 'documentNo', fixed: 'left', width: 260, render: (v: string, d) => <Link to={'/stocktakes/' + d.id}>{v}</Link> },
+    { title: 'Trạng thái', dataIndex: 'workflowStatus', width: 210, render: (s: string) => <Tag>{stocktakeStatusLabels[s] ?? s}</Tag> },
+    { title: 'Kho', key: 'warehouse', width: 200, render: (_: unknown, d) => (d.header?.warehouseId ? warehouse(d.header.warehouseId) : '—') },
+    { title: 'Phạm vi', key: 'scope', width: 120, render: (_: unknown, d) => (d.header?.scopeLocationIds ? `${d.header.scopeLocationIds.length} vị trí` : '—') },
+    { title: 'Người đếm', key: 'counters', width: 120, render: (_: unknown, d) => (d.header?.assignedCounterIds ? `${d.header.assignedCounterIds.length} người` : '—') },
+    { title: 'Lịch dự kiến', key: 'plannedAt', width: 180, render: (_: unknown, d) => dateTime(d.header?.plannedAt) },
+    { title: 'Đối chiếu lúc', key: 'reconciledAt', width: 180, render: (_: unknown, d) => dateTime(d.header?.lastReconciledAt) },
+    { title: 'Lý do', key: 'reason', ellipsis: true, render: (_: unknown, d) => d.header?.reason ?? '—' },
+    { title: 'Ngày lập', dataIndex: 'createdAt', width: 180, render: (s: string) => dateTime(s) },
+  ];
+}
+
+export function LiveStocktakesPage() {
+  const [page, setPage] = useState(1);
+  const q = useStocktakeListQuery(page);
+  const canCreate = useHasPermission('stocktake:create');
+  const labels = useStocktakeLabels();
+  const columns = useMemo(() => buildListColumns(labels.warehouse), [labels]);
+  return <main className={pageClass} style={pageStyle}>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <h1 className="text-2xl font-semibold">Kiểm kê</h1>
+      <div className="flex gap-4">
+        <Button onClick={() => q.refetch()}>Tải lại</Button>
+        {canCreate && <Button to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
+      </div>
+    </div>
+    {q.error ? <Alert type="error" showIcon message={errorText(q.error)}/> : <Table<StocktakeSummary>
+      loading={q.isLoading} rowKey="id" columns={columns} scroll={{ x: 1500 }}
+      locale={{ emptyText: 'Chưa có đợt kiểm kê nào' }}
+      dataSource={q.data?.items ?? []}
+      pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, onChange: setPage }}/>}
+  </main>;
+}
+
+export function LiveStocktakeCreatePage() {
+  const navigate = useNavigate();
+  const allowed = useHasPermission('stocktake:create');
+  const options = useStocktakePlanningOptionsQuery(undefined, { skip: !allowed });
+  if (!allowed) return <main className={pageClass} style={pageStyle}><Alert type="warning" showIcon message="Chỉ Chủ cửa hàng được lập kế hoạch kiểm kê."/></main>;
+  return <main className={pageClass} style={pageStyle}>
+    <Button to="/stocktakes">Kiểm kê</Button>
+    <h1 className="text-2xl font-semibold">Lập kế hoạch kiểm kê</h1>
+    {options.error && <Alert type="error" showIcon message={errorText(options.error)}/>}
+    <ActionForm title="Tạo kế hoạch kiểm kê" url="/stocktakes" prepare={v => ({ ...planFieldsBody(v), warehouseId: v.warehouseId })}
+      onDone={id => navigate('/stocktakes/' + id)}>
+      <PlanFields options={options.data}/>
+    </ActionForm>
+  </main>;
+}
+
 export function LiveStocktakePage() {
-    const { id = '' } = useParams(), q = api.useLiveStocktakeQuery(id), allowed = useHasPermission('stock_adjustment:post'), [planId, setPlanId] = useState<string>();
-    const doc = q.data;
-    if (q.error)
-        return <Alert type="error" message={errorText(q.error)}/>;
-    if (!doc)
-        return <p>Đang tải kiểm kê…</p>;
-    const plans = doc.resolutionPlans.filter(p => ['APPROVED', 'EXECUTED'].includes(p.workflowStatus));
-    const plan = plans.find(p => p._id === planId);
-    const rows = doc.snapshots.map(s => { const count = doc.counts.filter(c => c.snapshotId === s.id).sort((a, b) => b.attemptNo - a.attemptNo)[0]; return { ...s, countedQtyBase: count?.countedQtyBase ?? 'Chưa đếm', attemptNo: count?.attemptNo }; });
-    return <main className="operations-page p-6 space-y-4"><Button to="/stocktakes">Kiểm kê</Button><h1 className="text-2xl font-semibold">{doc.documentNo} · {doc.workflowStatus}</h1><p>{doc.locks.filter(l => l.status === 'LOCKED').length} vị trí đang khóa.</p><Table rowKey="id" dataSource={rows} columns={[{ title: 'Lô', dataIndex: 'batchId' }, { title: 'Chất lượng', dataIndex: 'qualityStatus' }, { title: 'Sổ đầu kỳ kiểm', dataIndex: 'bookQtyBase' }, { title: 'Lần đếm mới nhất', dataIndex: 'attemptNo' }, { title: 'Thực đếm', dataIndex: 'countedQtyBase' }]}/>{allowed && doc.workflowStatus !== 'COMPLETED' && <><Select aria-label="Phương án chốt" value={planId} onChange={setPlanId} allowClear placeholder="Không có chênh lệch" options={plans.map(p => ({ value: p._id, label: p.documentNo }))} style={{ minWidth: 300 }}/>{plan && <Table rowKey="_id" dataSource={plan.items} columns={[{ title: 'Sản phẩm', dataIndex: 'productNameSnapshot' }, { title: 'Lượng xử lý', dataIndex: 'qtyBase' }, { title: 'Xử lý', render: (_, row) => row.details.actionKind }]}/>}<ActionForm title="Chốt kiểm kê và mở khóa" url={`/stocktakes/${id}/close`} version={doc.version} prepare={v => { const { measuredVolumes, ...values } = v; const volumes = measuredVolumes as Record<string, string> | undefined; return ({ ...values, ...(plan ? { planId: plan._id, expectedPlanVersion: plan.version } : { selectedCounts: doc.snapshots.map(s => ({ snapshotId: s.id, countId: doc.counts.filter(c => c.snapshotId === s.id).sort((a, b) => b.attemptNo - a.attemptNo)[0]?.id })) }), ...(plan && volumes && { packaging: plan.items.filter(i => volumes[i._id]).map(i => ({ lineId: i._id, portions: [{ packagingState: 'LOOSE', quantityBase: i.qtyBase, measuredVolumeMm3: volumes[i._id] }] })) }) }); }}><Alert type="info" message="Chỉ chốt khi đủ kết quả, phương án được duyệt và kho đã ghi đủ bằng chứng thực hiện. Nếu kiểm tra không đạt, các vị trí tiếp tục khóa."/>{plan?.items.filter(i => i.details.actionKind === 'DELTA' && !i.details.deltaQty.startsWith('-')).map(i => <Form.Item key={i._id} name={['measuredVolumes', i._id]} label={i.productNameSnapshot + ' · thể tích thực đo phần tăng (mm³, nếu hàng mở/lẻ)'}><Input inputMode="decimal" placeholder="Để trống nếu toàn bộ là thùng nguyên theo quy cách lô"/></Form.Item>)}<Form.Item name="reason" label="Lý do chốt" rules={[{ required: true }]}><Input /></Form.Item></ActionForm></>}</main>;
+  const { id = '' } = useParams();
+  const q = useStocktakeDetailQuery(id);
+  const labels = useStocktakeLabels();
+  const canEditPlan = useHasPermission('stocktake:create');
+  const canUpdate = useHasPermission('stocktake:update');
+  const canReconcile = useHasPermission('stocktake:reconcile');
+  const canSubmitPlan = useHasPermission('stock_adjustment:create');
+  const canExecute = useHasPermission('stock_adjustment:update');
+  const canReview = useHasPermission('stock_adjustment:approve');
+  const canClose = useHasPermission('stock_adjustment:post');
+  const doc = q.data;
+  const rows = useMemo(() => (doc ? reconRows(doc) : []), [doc]);
+  const progress = useMemo(() => (doc ? coverage(doc) : undefined), [doc]);
+
+  if (q.error) return <main className={pageClass} style={pageStyle}><Alert type="error" showIcon message={errorText(q.error)} action={<Button onClick={() => q.refetch()}>Thử lại</Button>}/></main>;
+  if (!doc || !progress) return <main className={pageClass} style={pageStyle}><Spin/></main>;
+
+  const status = doc.workflowStatus;
+  const userId = getCurrentUser()?.id;
+  const assigned = !userId || doc.header.assignedCounterIds.includes(userId);
+  const plans = [...doc.resolutionPlans].sort(byPlanVersionDesc);
+  const pendingPlan = plans.find(p => p.workflowStatus === 'PENDING_APPROVAL');
+  const activePlan = plans.find(p => p.workflowStatus === 'APPROVED' || p.workflowStatus === 'EXECUTED');
+  const bookVisible = status !== 'PLANNED' && status !== 'COUNTING';
+  const discrepancy = bookVisible && hasDiscrepancy(rows);
+  const lockCount = doc.locks.filter(l => l.status === 'LOCKED').length;
+  const staffBlocked = (canUpdate || canReconcile || canSubmitPlan || canExecute) && !assigned && status !== 'COMPLETED';
+
+  const closeWithoutPlan = status === 'RECONCILING' && !discrepancy;
+  const closeWithPlan = (status === 'APPROVED' || status === 'IN_PROGRESS') && !!activePlan && isFullyExecuted(activePlan);
+
+  return <main className={pageClass} style={pageStyle}>
+    <Button to="/stocktakes">Kiểm kê</Button>
+    <h1 className="flex flex-wrap items-center gap-4 text-2xl font-semibold">{doc.documentNo} <Tag>{stocktakeStatusLabels[status] ?? status}</Tag></h1>
+    <Descriptions size="small" column={{ xs: 1, md: 2, xl: 4 }} items={[
+      { key: 'warehouse', label: 'Kho', children: labels.warehouse(doc.header.warehouseId) },
+      { key: 'plannedAt', label: 'Lịch dự kiến', children: doc.header.plannedAt ? new Date(doc.header.plannedAt).toLocaleString('vi-VN') : '—' },
+      { key: 'scope', label: 'Phạm vi', children: `${doc.header.scopeLocationIds.length} vị trí · ${lockCount} đang khóa` },
+      { key: 'reason', label: 'Lý do', children: doc.header.reason ?? '—' },
+    ]}/>
+    {q.isFetching && <Alert type="info" message="Đang cập nhật…"/>}
+    {staffBlocked && <Alert type="warning" showIcon message="Bạn không được giao thực hiện đợt kiểm kê này."/>}
+
+    {status === 'PLANNED' && canEditPlan && <PlanEditPanel doc={doc}/>}
+    {status === 'PLANNED' && canUpdate && assigned && <ActionForm title="Kích hoạt đóng băng phạm vi" url={`/stocktakes/${doc.id}/activate`} version={doc.version} prepare={() => ({})}>
+      <Alert type="warning" showIcon message="Kích hoạt chụp nhanh số liệu sổ và khóa toàn bộ vị trí trong phạm vi. Nếu không đóng băng được an toàn, hệ thống không để lại khóa hay ảnh chụp từng phần."/>
+    </ActionForm>}
+
+    {status === 'COUNTING' && (canUpdate || canReconcile) && assigned
+      ? <CountPanel doc={doc} labels={labels} canCount={canUpdate} canReconcile={canReconcile}/>
+      : status === 'COUNTING' && <Alert type="info" showIcon message={`Đang đếm: đã đếm ${progress.counted}/${progress.total} mục. Số sổ được ẩn cho đến khi đối chiếu.`}/>}
+
+    {bookVisible && <ReconcileTable rows={rows} labels={labels}/>}
+
+    {status === 'RECONCILING' && !discrepancy && <Alert type="success" showIcon message="Số đếm khớp số sổ. Chủ cửa hàng có thể chốt trực tiếp, không cần phương án xử lý."/>}
+    {status === 'RECONCILING' && discrepancy && (canSubmitPlan && assigned
+      ? <ResolutionPlanForm doc={doc} rows={rows} labels={labels}/>
+      : <Alert type="info" showIcon message="Có chênh lệch. Nhân viên kho được giao cần gửi phương án xử lý để Chủ cửa hàng duyệt."/>)}
+
+    {status === 'PENDING_APPROVAL' && pendingPlan && <PlanReviewPanel doc={doc} plan={pendingPlan} canReview={canReview} currentUserId={userId}/>}
+    {(status === 'APPROVED' || status === 'IN_PROGRESS') && activePlan && <ExecutionPanel doc={doc} plan={activePlan} canRecord={canExecute && assigned}/>}
+
+    {canClose && (closeWithoutPlan || closeWithPlan) && <ClosePanel doc={doc} plan={closeWithPlan ? activePlan : undefined} selectedCounts={selectedCountsOf(doc, rows)}/>}
+    {canClose && (status === 'APPROVED' || status === 'IN_PROGRESS') && !closeWithPlan && <Alert type="info" showIcon message="Chưa thể chốt: kho cần ghi nhận đủ số lượng và bằng chứng cho mọi dòng của phương án."/>}
+
+    {status === 'COMPLETED' && <Alert type="success" showIcon message="Đợt kiểm kê đã hoàn tất, tồn kho đã ghi sổ và các vị trí đã mở khóa."/>}
+    <PlanHistory plans={status === 'COMPLETED' ? plans : plans.filter(p => p._id !== pendingPlan?._id && p._id !== activePlan?._id)}/>
+  </main>;
 }

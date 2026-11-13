@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { PurchaseCoverageReview, purchaseCoverageConflict, type PurchaseCoverageEvaluation } from './PurchaseCoverageReview';
 import { useRetryableCommand } from '@shared/hooks';
 import {
   CalendarOutlined,
@@ -12,6 +11,7 @@ import {
 import {
   Alert,
   Button,
+  Checkbox,
   Dialog,
   EmptyState,
   Input,
@@ -70,8 +70,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   const [expectedOn, setExpectedOn] = useState<string>('');
   const [lineRows, setLineRows] = useState<LineRowState[]>([]);
   const [formError, setFormError] = useState<string>('');
-  const [coverageRows,setCoverageRows]=useState<PurchaseCoverageEvaluation[]>([]);
-  const [coverageAcknowledgments,setCoverageAcknowledgments]=useState<Array<{lineId:string;evaluationKey:string}>>([]);
   const {run:runStableCommand,uncertain}=useRetryableCommand();
 
   // Suppliers list
@@ -279,7 +277,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     try {
       const creationKey = `po-${activeReplenishment.id}-${selectedSupplierId}-${Date.now()}`;
       const res = await runStableCommand('create-po', {
-        ...(coverageAcknowledgments.length && {evaluations:coverageAcknowledgments}),
         warehouseId,
         supplierId: selectedSupplierId,
         expectedOn: expectedOn ? new Date(`${expectedOn}T00:00:00.000Z`).toISOString() : undefined,
@@ -295,7 +292,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       onSuccess?.(res.data.id);
       onClose();
     } catch (err: unknown) {
-      setCoverageRows(purchaseCoverageConflict(err));
       const errorMsg =
         (err as { data?: { message?: string } })?.data?.message ||
         (err as { message?: string })?.message ||
@@ -308,12 +304,10 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     {
       title: (
         <div className="flex items-center justify-center">
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label="Chọn tất cả mặt hàng"
             checked={lineRows.length > 0 && lineRows.every((r) => r.selected || r.remainingEnteredQty <= 0)}
             onChange={(e) => handleSelectAll(e.target.checked)}
-            className="w-4 h-4 rounded border-border-divider text-brand focus:ring-brand cursor-pointer transition-colors"
           />
         </div>
       ),
@@ -322,13 +316,11 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       align: 'center',
       render: (_, row) => (
         <div className="flex items-center justify-center">
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={`Chọn mặt hàng ${row.productSku}`}
             checked={row.selected}
             disabled={row.remainingEnteredQty <= 0}
             onChange={(e) => handleRowSelect(row.id, e.target.checked)}
-            className="w-4 h-4 rounded border-border-divider text-brand focus:ring-brand cursor-pointer disabled:opacity-40 transition-colors"
           />
         </div>
       ),
@@ -476,7 +468,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       }
     >
       <div className="space-y-5 py-2">
-        <PurchaseCoverageReview rows={coverageRows} onConfirm={rows=>{setCoverageAcknowledgments(rows);setCoverageRows([]);setFormError('');}}/>
         {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả lần tạo PO. Thử lại để nhận đúng kết quả lần gửi trước."/>}
         {formError && (
           <Alert
