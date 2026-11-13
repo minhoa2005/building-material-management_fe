@@ -145,7 +145,7 @@ beforeEach(() => {
     http.get('*/po-inspections/:id', () =>
       HttpResponse.json({ success: true, data: inspectionData })
     ),
-    http.get('*/purchase-receipts/:id', () =>
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ success: true, data: grData })
     ),
     http.get('*/lots', () =>
@@ -271,7 +271,7 @@ it('allows viewing and updating handling notes on custody items tab', async () =
 it('allows viewing and posting GR on the Goods Receipt tab', async () => {
   let grPosted: Record<string, unknown> | undefined;
   server.use(
-    http.post('*/purchase-receipts/:id/post', async ({ request }) => {
+    http.post('*/goods-receipts/purchase/:id/post', async ({ request }) => {
       grPosted = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({ success: true, data: { id: grId } });
     })
@@ -313,10 +313,10 @@ it('allows creating and confirming a put-away task after posting the receipt', a
   let confirmedPutawayPayload: Record<string, unknown> | undefined;
 
   server.use(
-    http.get('*/purchase-receipts/:id', () =>
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ success: true, data: postedGr })
     ),
-    http.get('*/purchase-receipts/:id/putaway-context', () =>
+    http.get('*/goods-receipts/purchase/:id/putaway-context', () =>
       HttpResponse.json({
         success: true,
         data: {
@@ -367,7 +367,7 @@ it('allows creating and confirming a put-away task after posting the receipt', a
         },
       })
     ),
-    http.post('*/purchase-receipts/:id/putaway-tasks', async ({ request }) => {
+    http.post('*/goods-receipts/purchase/:id/putaway-tasks', async ({ request }) => {
       createdPutawayPayload = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,

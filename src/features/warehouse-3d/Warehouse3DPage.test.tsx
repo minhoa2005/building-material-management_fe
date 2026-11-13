@@ -4,7 +4,7 @@ import { afterEach,beforeEach,it,expect,vi } from 'vitest';
 import Warehouse3DPage from './Warehouse3DPage';
 import type {Layout} from './types';
 const mocks=vi.hoisted(()=>({save:vi.fn(),allowed:true,manage:true,stored:undefined as Layout|undefined}));
-vi.mock('@shared/hooks',()=>({useHasPermission:(code:string)=>code==='access_control:update'?mocks.manage:mocks.allowed}));
+vi.mock('@shared/hooks',()=>({useHasPermission:(code:string)=>code==='warehouse_layout_function:update'?mocks.manage:mocks.allowed}));
 vi.mock('./Scene',()=>({Scene:()=> <div>Mô hình thử</div>}));
 vi.mock('../warehouse-stock/api',()=>({useWarehouseDetailQuery:()=>({data:{id:'wh',name:'Kho A',lengthMm:'10000',widthMm:'8000',clearHeightMm:'4000',updatedAt:'2026-11-12T00:00:00.000Z',layout3d:mocks.stored}})}));
 vi.mock('./api',()=>({useSaveWarehouseLayoutMutation:()=>[mocks.save,{isLoading:false}]}));

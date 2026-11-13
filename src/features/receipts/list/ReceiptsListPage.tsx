@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Input, PageHeader, Select, Table, Tag } from '@shared/ui';
 import {
   usePurchaseReceiptsQuery,
+  useTransferReceiptsQuery,
   type ReceivingDocument,
 } from '@features/purchase-orders/api/receivingApi';
+import { TransferReceiptWorkspace } from '../transfer/TransferReceiptWorkspace';
 
 function getReceiptStatusTag(status: string): {
   label: string;
@@ -87,13 +90,16 @@ const STATUS_TABS: Array<{ key: string | undefined; label: string }> = [
 ];
 
 export function ReceiptsListPage() {
+  const [searchParams] = useSearchParams();
+  const transferId = searchParams.get('transferId');
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState('');
 
   const query = usePurchaseReceiptsQuery({ page, status });
-  const rawItems = query.data?.data.items ?? [];
-  const total = query.data?.data.total ?? 0;
+  const transferQuery = useTransferReceiptsQuery({ page, status });
+  const rawItems = [...(query.data?.data.items ?? []), ...(transferQuery.data?.data.items ?? [])];
+  const total = (query.data?.data.total ?? 0) + (transferQuery.data?.data.total ?? 0);
 
   const filteredItems = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -108,6 +114,8 @@ export function ReceiptsListPage() {
       return Boolean(docMatch || delivererMatch || refMatch || lineMatch);
     });
   }, [rawItems, searchTerm]);
+
+  if (transferId) return <TransferReceiptWorkspace transferId={transferId} dispatchId={searchParams.get('dispatchId') ?? undefined} />;
 
   const columns = [
     {
@@ -191,7 +199,7 @@ export function ReceiptsListPage() {
         const prog = getReceiptPutawayProgress(record);
         return (
           <div className="inline-flex items-center justify-end gap-2">
-            {record.workflowStatus === 'POSTED' && prog.needsPutaway && (
+            {record.kind === 'TRANSFER' ? <Button size="small" type="primary" to={`/receipts?transferId=${encodeURIComponent(record.transferId ?? '')}&dispatchId=${encodeURIComponent(record.dispatchId ?? '')}`}>Mở kiểm nhận</Button> : record.workflowStatus === 'POSTED' && prog.needsPutaway && (
               <Button
                 size="small"
                 type="primary"
@@ -200,9 +208,7 @@ export function ReceiptsListPage() {
                 Xếp kệ
               </Button>
             )}
-            <Button size="small" to={`/receipts/${record._id}`}>
-              Xem phiếu nhập
-            </Button>
+            {record.kind === 'TRANSFER' ? <Button size="small" to={`/transfers/${record.transferId ?? ''}`}>Xem đơn chuyển kho</Button> : <Button size="small" to={`/receipts/${record._id}`}>Xem phiếu nhập</Button>}
           </div>
         );
       },

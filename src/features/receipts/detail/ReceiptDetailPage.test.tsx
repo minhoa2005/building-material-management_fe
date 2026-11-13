@@ -58,10 +58,10 @@ it.each(['owner', 'accountant'])('lets %s view receipt and put-away details with
     JSON.stringify({ role, permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'putaway_task:read'] })
   );
   server.use(
-    http.get('*/purchase-receipts/:id', () =>
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ success: true, data: fixture })
     ),
-    http.get('*/purchase-receipts/:id/putaway-context', () => HttpResponse.json({
+    http.get('*/goods-receipts/purchase/:id/putaway-context', () => HttpResponse.json({
       success: true,
       data: {
         receiptId: fixture._id, receiptVersion: fixture.version,
@@ -104,7 +104,7 @@ it('does not show legacy local receipts when the source is inaccessible', async 
     })
   );
   server.use(
-    http.get('*/purchase-receipts/:id', () =>
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ message: 'Not found' }, { status: 404 })
     )
   );
@@ -127,10 +127,10 @@ it('allows warehouse user to create and confirm put-away tasks from /receipt/:id
   let confirmedTaskBody: Record<string, unknown> | undefined;
 
   server.use(
-    http.get('*/purchase-receipts/:id', () =>
+    http.get('*/goods-receipts/purchase/:id', () =>
       HttpResponse.json({ success: true, data: fixture })
     ),
-    http.get('*/purchase-receipts/:id/putaway-context', () =>
+    http.get('*/goods-receipts/purchase/:id/putaway-context', () =>
       HttpResponse.json({
         success: true,
         data: {
@@ -173,7 +173,7 @@ it('allows warehouse user to create and confirm put-away tasks from /receipt/:id
         },
       })
     ),
-    http.post('*/purchase-receipts/:id/putaway-tasks', async ({ request }) => {
+    http.post('*/goods-receipts/purchase/:id/putaway-tasks', async ({ request }) => {
       createdTaskBody = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,

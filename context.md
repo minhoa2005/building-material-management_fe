@@ -1777,3 +1777,6 @@ Kho 3D 12/11: pan bằng chuột phải hoặc Ctrl+kéo trái. Đặt cửa ch�
 Tab Khu vực & ô: chức năng riêng theo kho (access_control:update), vẽ vùng chữ nhật xoay, tạo ô local/tính kích thước theo pallet, kéo vùng/ô trong 2D và phản ánh 3D. Lưu bản nháp tách Áp dụng: apply:true trên API layout ghi snapshot khi containment hợp lệ, nháp ngoài kho vẫn lưu được. Vẫn dùng warehouse_location:read/update và scope. Xem STAGE2_ZONES.md trong git_doc của BE. Không tạo tồn hoặc WarehouseLocation từ ô thiết kế.
 
 Kho 3D 12/11 sửa vẽ vùng/ô: canvas có hai nút vẽ rõ ràng; cho draft chưa gán chức năng, apply vẫn chặn. Kéo ô theo hệ tọa độ khu vực, giữ preview sau thả, xác nhận ngay trên canvas qua form thuộc tính. Pointerup tự tính kích thước, không phụ thuộc preview state.
+
+### Quyền chức năng khu vực Kho 3D — 12/11/2026
+Permission warehouse_layout_function:update dành cho thêm/sửa/xóa functions[] của layout kho. FE ZonesPanel kiểm quyền này; BE layout save kiểm permission khi functions thay đổi. warehouse_location:update vẫn cần cho ghi layout. Admin được seed mặc định; seed sync bổ sung permission còn thiếu vào DB.
