@@ -165,6 +165,8 @@ export interface PutawayContextLine extends ReceivingDocumentLine {
   quantityState?: 'INCOMPLETE';
   sourceBalanceId: string | null;
   sourceBalanceVersion: number | null;
+  piecesPerCarton?: number | string;
+  looseQtyBase?: string;
 }
 
 export interface PutawayTaskSummary {

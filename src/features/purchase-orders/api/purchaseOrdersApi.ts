@@ -27,6 +27,9 @@ export interface PurchaseOrderLinePreview {
   receivedQtyBase: string | null;
   outstandingQtyBase: string | null;
   quantityState: 'KNOWN' | 'INCOMPLETE';
+  /** Quantity in the unit the line was ordered in (e.g. M2); orderedQtyBase is the same amount in the base unit. */
+  enteredQty?: string | null;
+  enteredUnit?: string | null;
 }
 
 export interface PurchaseOrderListItem {
@@ -221,6 +224,7 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
       orderedQtyBase: item.qtyBase, confirmedQtyBase: null,
       receivedQtyBase: quantity?.receivedQtyBase ?? null, outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
       quantityState: quantity?.quantityState ?? 'INCOMPLETE',
+      enteredQty: item.enteredQty ?? null, enteredUnit: item.enteredUnit ?? null,
     };
   });
 }
