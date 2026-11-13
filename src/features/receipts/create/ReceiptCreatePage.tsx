@@ -1,5 +1,5 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { Alert, PageHeader, Select } from '@shared/ui';
+import { Alert, PageContainer, PageHeader, Select } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery, type GoodsReceiptKind } from '../api/receiptsApi';
@@ -31,7 +31,7 @@ export function ReceiptCreatePage() {
 
   const selection = <Select aria-label="Loại phiếu nhập" options={options} value={kind} disabled={Boolean(editId) || locked}
     className="min-w-44" onChange={value => setParams({ kind: value })} />;
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={<div className="flex flex-wrap items-center gap-3">
       <span>{editing ? `Sửa ${editing.documentNo}` : titles[kind]}</span>{selection}
@@ -43,5 +43,5 @@ export function ReceiptCreatePage() {
       : editing?.documentKind === 'OTHER' && editing.capabilities?.edit ? <OtherReceiptForm key={editId} receipt={editing} />
       : <Alert type="warning" message="Không thể sửa phiếu này" />
       : <SourceReceiptForm key={`${kind}:${id}`} kind={kind} id={id} />}
-  </div>;
+  </PageContainer>;
 }

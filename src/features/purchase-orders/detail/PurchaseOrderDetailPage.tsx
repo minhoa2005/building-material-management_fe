@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CalendarOutlined, PlusOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
-import { Alert, Button, Card, PageHeader, Result, Tag } from '@shared/ui';
-import { InboundProcessBar, Tabs } from '@shared/components';
+import { Alert, Button, Card, PageHeader, Result, Tabs, Tag } from '@shared/ui';
 import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
@@ -52,7 +51,9 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         }
         extra={
           <div className="flex gap-2 justify-center">
-            <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
+            <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/purchase-orders">
+              Quay lại
+            </Button>
             {status !== 404 && status !== 403 && (
               <Button onClick={() => refetch()}>Thử lại</Button>
             )}
@@ -106,29 +107,29 @@ export const PurchaseOrderDetailPage: React.FC = () => {
 
   return (
     <div className="w-full min-w-0 space-y-5 p-6">
-      <InboundProcessBar activeKeyOverride="po" />
-
       <PageHeader
         className="[&>div:last-child]:w-full md:[&>div:last-child]:w-auto"
         title={`Đơn mua hàng ${order.documentNo}`}
         extra={
           <div className="flex flex-wrap items-center gap-2">
             <PurchaseOrderDraftActions key={order.id} order={order} />
-            {canReceive && (
-              <Button
-                type="primary"
-                leftIcon={<PlusOutlined />}
-                onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
-              >
-                Tiếp nhận hàng
-              </Button>
-            )}
           </div>
         }
       />
 
       <div className="flex items-center justify-between">
-        <Button to="/purchase-orders">Về danh sách đơn mua hàng</Button>
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/purchase-orders">
+          Quay lại
+        </Button>
+        {canReceive && (
+          <Button
+            type="primary"
+            leftIcon={<PlusOutlined />}
+            onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
+          >
+            Tạo phiếu kiểm hàng
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
@@ -191,7 +192,6 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         activeKey={activeTab}
         onChange={setActiveTab}
         items={tabItems}
-        variant="line"
       />
 
       {hasUpdate && isRescheduleOpen && (

@@ -376,6 +376,7 @@ export interface ReplenishmentOptionUnit {
   id: string;
   code: string;
   name: string;
+  isCarton?: boolean;
   basePerUnit: string;
 }
 

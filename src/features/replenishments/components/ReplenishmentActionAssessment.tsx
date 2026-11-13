@@ -113,7 +113,7 @@ export function ReplenishmentActionAssessment({
                   <span>Có yêu cầu bổ sung khác đang mở hoặc đã duyệt:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2">
-                  Tổng lượng đang đề nghị / chờ đặt mua: <strong className="text-text-main">{row.pendingRequestQtyBase}</strong> đơn vị gốc.
+                  Tổng lượng đang đề nghị / chờ đặt mua: <strong className="text-text-main">{row.pendingRequestQtyBase}</strong> {line?.baseUom?.code}.
                 </p>
                 {row.relatedRequests?.length > 0 && (
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
@@ -135,7 +135,7 @@ export function ReplenishmentActionAssessment({
                   <span>Có đơn mua hàng (PO) đang mở chưa nhận đủ:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2">
-                  Tổng lượng hàng đang về: <strong className="text-text-main">{row.incomingQtyBase}</strong> đơn vị gốc.
+                  Tổng lượng hàng đang về: <strong className="text-text-main">{row.incomingQtyBase}</strong> {line?.baseUom?.code}.
                 </p>
                 {row.incomingPurchaseOrders?.length > 0 && (
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
@@ -158,9 +158,9 @@ export function ReplenishmentActionAssessment({
                   <span>Tồn kho khả dụng hiện tại đủ đáp ứng:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2">
-                  Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> đơn vị gốc.
+                  Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> {line?.baseUom?.code}.
                   {row.minimumQtyBase != null && Number(row.minimumQtyBase) > 0 ? (
-                    <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> đơn vị gốc)</>
+                    <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> {line?.baseUom?.code})</>
                   ) : null}
                 </p>
               </div>
@@ -175,7 +175,7 @@ export function ReplenishmentActionAssessment({
 
             {Number(row.otherWarehouseAvailableQtyBase || 0) > 0 && (
               <p className="text-xs text-text-secondary pl-2 pt-1 border-t border-border-divider/50">
-                Kho khác có sẵn: <strong className="text-brand-primary">{row.otherWarehouseAvailableQtyBase}</strong> đơn vị gốc.
+                Kho khác có sẵn: <strong className="text-brand-primary">{row.otherWarehouseAvailableQtyBase}</strong> {line?.baseUom?.code}.
               </p>
             )}
 
