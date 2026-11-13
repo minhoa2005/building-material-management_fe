@@ -26,7 +26,7 @@ export function LiveLocationMovesListPage() {
   const controls = useMovementFilters();
   const list = useGetLiveLocationMovesQuery(controls.query, { skip: controls.invalidDates });
   return <main className="operations-page movement-page space-y-5"><header className="movement-page-header">
-    <div><span className="movement-eyebrow">ĐIỀU HÀNH KHO / DI CHUYỂN HÀNG</span><h1>Chuyển vị trí trong kho</h1><p>Theo dõi đơn chuyển hàng giữa các vị trí trong cùng kho.</p></div>
+    <div><h1>Chuyển vị trí trong kho</h1><p>Theo dõi đơn chuyển hàng giữa các vị trí trong cùng kho.</p></div>
     {canCreate && <Link className="movement-primary movement-create-link" to="/location-moves/create">+ Tạo đơn chuyển vị trí</Link>}
   </header>
   <MovementList mode="move" controls={controls} data={list.data} rows={(list.currentData?.items ?? []).map(item => ({ id: item.id, documentNo: item.documentNo, warehouse: item.warehouseName, status: item.workflowStatus, createdAt: item.createdAt }))}

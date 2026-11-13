@@ -14,7 +14,7 @@ const GROUP_NAMES: Record<string, string> = {
   defect: 'Hàng lỗi', stocktake: 'Kiểm kê', stock_adjustment: 'Điều chỉnh tồn', report: 'Báo cáo',
   delivery_confirmation: 'Xác nhận giao hàng', payment_confirmation: 'Xác nhận thanh toán',
   external_reference: 'Chứng từ ngoài', fulfilment_option: 'Phương án giao hàng',
-  purchase_custody: 'Hàng giữ hộ', uom: 'Đơn vị tính', conversion: 'Quy đổi',
+  purchase_custody: 'Hàng giữ hộ', uom: 'Đơn vị tính', conversion: 'Quy đổi', warehouse_layout_function: 'Chức năng khu vực Kho 3D',
 };
 
 export function PermissionChecklist({ catalogue, value = [], onChange, disabled = false }: {
