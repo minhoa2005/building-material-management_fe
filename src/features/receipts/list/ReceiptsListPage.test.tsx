@@ -22,11 +22,15 @@ it('uses the unified list, sends filters and links to the returned kind', async 
     requests.push(new URL(request.url));
     return HttpResponse.json({ success: true, data: { items: [{
       _id: 'receipt1', documentNo: 'GR-NEW-1', documentKind: 'CUSTOMER_RETURN',
-      workflowStatus: 'POSTED', header: {}, lineCount: 1, totalQtyBase: '20',
+      workflowStatus: 'POSTED', header: {}, lineCount: 2, totalQtyBase: '23',
+      totalsByBaseUnit: [{ quantity: '20', unit: 'Viên' }, { quantity: '3', unit: 'Bộ' }],
     }], total: 1, page: 1, limit: 10 } });
   }));
   renderList('/receipts?kind=CUSTOMER_RETURN');
   expect(await screen.findByRole('link', { name: 'GR-NEW-1' })).toHaveAttribute('href', '/receipts/receipt1?kind=CUSTOMER_RETURN');
+  expect(screen.getByRole('columnheader', { name: 'Tổng số lượng' })).toBeInTheDocument();
+  expect(screen.getByText('20 Viên')).toBeInTheDocument();
+  expect(screen.getByText('3 Bộ')).toBeInTheDocument();
   expect(screen.queryByText('OLD-DEMO-RECEIPT')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Tháng lập phiếu'), { target: { value: '2026-11' } });
   fireEvent.change(screen.getByLabelText('Tìm số phiếu'), { target: { value: 'GR-NEW' } });
