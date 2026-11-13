@@ -90,7 +90,7 @@ export const InboundProcessBar: React.FC<InboundProcessBarProps> = ({
   return (
     <div
       className={clsx(
-        'w-fit max-w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-2xs mb-4',
+        'w-fit max-w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-2xs',
         className
       )}
     >

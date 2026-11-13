@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -41,10 +41,13 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   };
   return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
-    <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
-    <div className="grid gap-4 lg:grid-cols-12">
+    <PageHeader title={receipt.documentNo} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">Về danh sách</Button>
+    </div>
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid gap-4 sm:grid-cols-2">
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
           {header.originalReceiptId && <div><dt className="text-slate-500">Phiếu gốc</dt><dd>{header.originalReceiptId}</dd></div>}

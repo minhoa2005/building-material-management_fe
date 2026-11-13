@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 import {
+  ArrowLeftOutlined,
   CheckOutlined,
   CloseOutlined,
   FileTextOutlined,
@@ -32,7 +33,10 @@ export function ReceiptDetailPage() {
   const doc = query.currentData?.data;
   if (!doc) return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
-    <PageHeader title="Phiếu nhập kho" extra={<Button to="/receipts">Về danh sách</Button>} />
+    <PageHeader title="Phiếu nhập kho" />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">Về danh sách</Button>
+    </div>
     {query.isError
       ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />
       : <p>Đang tải phiếu nhập…</p>}
@@ -150,8 +154,14 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
             'Phiếu nhập kho'
           )
         }
-        extra={headerExtra}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/receipts">
+          Về danh sách
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>
+      </div>
 
       <PurchaseReceiptReview receipt={receipt} actions={actions} onReload={handleReload} />
     </PageContainer>

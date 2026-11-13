@@ -181,7 +181,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
         width: 140,
         render: (_, line) => (
           <span className="font-mono text-slate-700 text-xs">
-            {line.lotLabelSnapshot || line.lotId || '—'}
+            {line.lotLabelSnapshot || '—'}
           </span>
         ),
       },
@@ -262,72 +262,72 @@ export const PutawayTaskDetailPage: React.FC = () => {
       <PageContainer>
         <InboundProcessBar activeKeyOverride="putaway" />
 
-        <PageHeader
-          title="Lập lệnh cất hàng"
-          extra={
-            <Button
-              variant="outline"
-              leftIcon={<ArrowLeftOutlined />}
-              onClick={() => navigate(-1)}
-            >
-              Quay lại
-            </Button>
-          }
-        />
+        <PageHeader title="Lập lệnh cất hàng" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="outline"
+            leftIcon={<ArrowLeftOutlined />}
+            onClick={() => navigate(-1)}
+          >
+            Quay lại
+          </Button>
+        </div>
 
-        <Card className="p-4 rounded-lg border border-slate-200 bg-white space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">
-                Vị trí lưu trữ
-              </h3>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span>Phiếu nhập tham chiếu *</span>
-                <Select aria-label="Phiếu nhập chờ cất" showSearch optionFilterProp="label" className="min-w-72"
-                  placeholder="Chọn phiếu nhập đã ghi tồn chờ cất" loading={awaitingQuery.isFetching}
-                  value={targetReceiptId || undefined} options={receiptOptions}
-                  disabled={isCreating || createCommand.retry}
-                  notFoundContent={awaitingQuery.isFetching ? 'Đang tải…' : 'Không có phiếu nhập nào chờ cất'}
-                  onChange={(receiptId: string) => {
-                    setPlanDestinations({}); setPlanQuantities({}); setSearchParams({ receiptId }, { replace: true });
-                  }} />
+        <Card className="rounded-lg border border-slate-200 bg-white">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">
+                  Vị trí lưu trữ
+                </h3>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <span>Phiếu nhập tham chiếu *</span>
+                  <Select aria-label="Phiếu nhập chờ cất" showSearch optionFilterProp="label" className="min-w-72"
+                    placeholder="Chọn phiếu nhập đã ghi tồn chờ cất" loading={awaitingQuery.isFetching}
+                    value={targetReceiptId || undefined} options={receiptOptions}
+                    disabled={isCreating || createCommand.retry}
+                    notFoundContent={awaitingQuery.isFetching ? 'Đang tải…' : 'Không có phiếu nhập nào chờ cất'}
+                    onChange={(receiptId: string) => {
+                      setPlanDestinations({}); setPlanQuantities({}); setSearchParams({ receiptId }, { replace: true });
+                    }} />
+                </div>
               </div>
             </div>
-          </div>
-          {awaitingQuery.isError && <Alert type="error" message="Không tải được danh sách phiếu chờ cất" />}
-          {!targetReceiptId && <Alert type="info" showIcon message="Chọn phiếu nhập để lập lệnh cất"
-            description={!awaitingQuery.isFetching && !awaitingReceipts.length
-              ? 'Chưa có phiếu nhập mua nào đã ghi tồn và còn hàng ở bãi tiếp nhận.' : undefined} />}
+            {awaitingQuery.isError && <Alert type="error" message="Không tải được danh sách phiếu chờ cất" />}
+            {!targetReceiptId && <Alert type="info" showIcon message="Chọn phiếu nhập để lập lệnh cất"
+              description={!awaitingQuery.isFetching && !awaitingReceipts.length
+                ? 'Chưa có phiếu nhập mua nào đã ghi tồn và còn hàng ở bãi tiếp nhận.' : undefined} />}
 
-          {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu phiếu nhập" />}
-          {context && !storageLocations.length && <Alert type="warning" message="Kho chưa có kệ lưu trữ khả dụng" />}
-          {!targetReceiptId ? null : contextQuery.isLoading ? (
-            <div className="py-8 text-center text-xs text-slate-500">Đang tải dữ liệu phiếu nhập...</div>
-          ) : plannableLines.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">
-              Không còn mặt hàng nào chờ xếp kệ trong phiếu nhập này.
+            {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu phiếu nhập" />}
+            {context && !storageLocations.length && <Alert type="warning" message="Kho chưa có kệ lưu trữ khả dụng" />}
+            {!targetReceiptId ? null : contextQuery.isLoading ? (
+              <div className="py-8 text-center text-xs text-slate-500">Đang tải dữ liệu phiếu nhập...</div>
+            ) : plannableLines.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                Không còn mặt hàng nào chờ xếp kệ trong phiếu nhập này.
+              </div>
+            ) : (
+              <Table<(typeof plannableLines)[number]>
+                columns={planColumns}
+                dataSource={plannableLines}
+                rowKey="_id"
+                pagination={false}
+                size="small"
+                scroll={{ x: 800 }}
+              />
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button
+                type="primary"
+                leftIcon={<CheckCircleOutlined />}
+                onClick={handleCreateTaskSubmit}
+                loading={isCreating}
+                disabled={!canCreate || (!createCommand.retry && (!plannableLines.length || !storageLocations.length))}
+              >
+                {createCommand.retry ? 'Thử lại' : 'Tạo lệnh cất'}
+              </Button>
             </div>
-          ) : (
-            <Table<(typeof plannableLines)[number]>
-              columns={planColumns}
-              dataSource={plannableLines}
-              rowKey="_id"
-              pagination={false}
-              size="small"
-              scroll={{ x: 800 }}
-            />
-          )}
-
-          <div className="flex justify-end gap-3 pt-2">
-            <Button
-              type="primary"
-              leftIcon={<CheckCircleOutlined />}
-              onClick={handleCreateTaskSubmit}
-              loading={isCreating}
-              disabled={!canCreate || (!createCommand.retry && (!plannableLines.length || !storageLocations.length))}
-            >
-              {createCommand.retry ? 'Thử lại' : 'Tạo lệnh cất'}
-            </Button>
           </div>
         </Card>
       </PageContainer>
@@ -380,7 +380,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
       width: 130,
       render: (_, line) => (
         <span className="font-mono text-slate-700 text-xs">
-          {line.lotId || '—'}
+          {line.lotLabelSnapshot || '—'}
         </span>
       ),
     },
@@ -478,36 +478,32 @@ export const PutawayTaskDetailPage: React.FC = () => {
     <PageContainer>
       <InboundProcessBar activeKeyOverride="putaway" />
 
-      <PageHeader
-        title={`Lệnh cất hàng #${task.documentNo || id}`}
-        extra={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              leftIcon={<ArrowLeftOutlined />}
-              onClick={() => navigate('/putaway-tasks')}
-            >
-              Về danh sách
-            </Button>
-            {task.header?.receiptId && (
-              <Button
-                variant="outline"
-                onClick={() => navigate(`/receipts/${encodeURIComponent(task.header.receiptId)}?kind=PURCHASE`)}
-              >
-                Mở phiếu nhập
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <PageHeader title={`Lệnh cất hàng #${task.documentNo || id}`} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          leftIcon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/putaway-tasks')}
+        >
+          Về danh sách
+        </Button>
+        {task.header?.receiptId && (
+          <Button
+            variant="outline"
+            onClick={() => navigate(`/receipts/${encodeURIComponent(task.header.receiptId)}?kind=PURCHASE`)}
+          >
+            Mở phiếu nhập
+          </Button>
+        )}
+      </div>
 
       {/* Thông tin chung + Theo dõi tiến độ (8:4) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-8 p-4 rounded-lg border border-slate-200 bg-white">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-8 rounded-lg border border-slate-200 bg-white">
+          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">
             Thông tin chung
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
             <div>
               <span className="text-slate-500 block mb-1">Phiếu nhập gốc:</span>
               <span className="font-mono font-semibold text-slate-800">
@@ -517,7 +513,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
             <div>
               <span className="text-slate-500 block mb-1">Kho thực hiện:</span>
               <span className="font-medium text-slate-800">
-                {task.header?.warehouseId || '—'}
+                {task.header?.warehouseName || '—'}
               </span>
             </div>
             <div>
@@ -527,74 +523,78 @@ export const PutawayTaskDetailPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="lg:col-span-4 p-4 rounded-lg border border-slate-200 bg-white space-y-3">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
-            Theo dõi tiến độ
-          </h3>
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Trạng thái:</span>
-              <Tag
-                color={
-                  isConfirmed
-                    ? 'success'
+        <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
+              Theo dõi tiến độ
+            </h3>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Trạng thái:</span>
+                <Tag
+                  color={
+                    isConfirmed
+                      ? 'success'
+                      : isCancelled
+                      ? 'error'
+                      : task.workflowStatus === 'PARTIAL'
+                      ? 'processing'
+                      : 'warning'
+                  }
+                >
+                  {isConfirmed
+                    ? 'Đã cất xong'
                     : isCancelled
-                    ? 'error'
+                    ? 'Đã hủy'
                     : task.workflowStatus === 'PARTIAL'
-                    ? 'processing'
-                    : 'warning'
-                }
-              >
-                {isConfirmed
-                  ? 'Đã cất xong'
-                  : isCancelled
-                  ? 'Đã hủy'
-                  : task.workflowStatus === 'PARTIAL'
-                  ? 'Đang cất một phần'
-                  : 'Đang chờ cất'}
-              </Tag>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Tiến độ:</span>
-              <span className="font-bold tabular-nums text-slate-900">
-                {totalDone} / {totalNeeded} ({percentDone}%)
-              </span>
-            </div>
-            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-              <div
-                className="bg-brand h-full rounded-full transition-all"
-                style={{ width: `${percentDone}%` }}
-              />
+                    ? 'Đang cất một phần'
+                    : 'Đang chờ cất'}
+                </Tag>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Tiến độ:</span>
+                <span className="font-bold tabular-nums text-slate-900">
+                  {totalDone} / {totalNeeded} ({percentDone}%)
+                </span>
+              </div>
+              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                <div
+                  className="bg-brand h-full rounded-full transition-all"
+                  style={{ width: `${percentDone}%` }}
+                />
+              </div>
             </div>
           </div>
         </Card>
       </div>
 
       {/* Bảng Chi Tiết Cất Hàng Lên Kệ */}
-      <Card className="p-4 rounded-lg border border-slate-200 bg-white space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-          <h3 className="text-sm font-bold text-slate-800">Chi tiết cất hàng lên kệ</h3>
-          {!readOnly && (
-            <Button
-              size="small"
-              variant="outline"
-              leftIcon={<ThunderboltOutlined />}
-              onClick={handleFillAll}
-              disabled={isConfirming || confirmCommand.retry}
-            >
-              Điền đủ SL còn lại
-            </Button>
-          )}
-        </div>
+      <Card className="rounded-lg border border-slate-200 bg-white">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-800">Chi tiết cất hàng lên kệ</h3>
+            {!readOnly && (
+              <Button
+                size="small"
+                variant="outline"
+                leftIcon={<ThunderboltOutlined />}
+                onClick={handleFillAll}
+                disabled={isConfirming || confirmCommand.retry}
+              >
+                Điền đủ SL còn lại
+              </Button>
+            )}
+          </div>
 
-        <Table<(typeof task.lines)[number]>
-          columns={confirmColumns}
-          dataSource={task.lines}
-          rowKey="_id"
-          pagination={false}
-          size="small"
-          scroll={{ x: 800 }}
-        />
+          <Table<(typeof task.lines)[number]>
+            columns={confirmColumns}
+            dataSource={task.lines}
+            rowKey="_id"
+            pagination={false}
+            size="small"
+            scroll={{ x: 800 }}
+          />
+        </div>
       </Card>
 
       {cancelOpen && <CancelDraftModal title="Hủy phần chưa cất" onClose={() => setCancelOpen(false)}
@@ -603,7 +603,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
           message.success('Đã hủy phần chưa cất');
         }} />}
       {!closed && (canCancel || canConfirm) && (
-        <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 rounded-lg border border-slate-200 bg-white/95 p-3.5 shadow-lg backdrop-blur-xs">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {canCancel && <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setCancelOpen(true)}
             disabled={isConfirming || confirmCommand.retry}>Hủy phần dư</Button>}
           {canConfirm && <Button

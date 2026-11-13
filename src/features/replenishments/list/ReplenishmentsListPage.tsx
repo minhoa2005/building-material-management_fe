@@ -20,6 +20,7 @@ import {
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
 import { useCurrentRole } from "@shared/hooks";
+import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
   decisionMeta,
@@ -49,7 +50,8 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(10);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [appliedSearch, setAppliedSearch] = useState<string>("");
+  const debouncedSearch = useDebounce(searchTerm.trim(), 300);
+  const effectiveSearch = searchTerm.trim() ? debouncedSearch : "";
   const [decisionFilter, setDecisionFilter] = useState<
     ReplenishmentApprovalDecision | "ALL"
   >("ALL");
@@ -91,8 +93,8 @@ export const ReplenishmentsListPage: React.FC = () => {
       limit,
     };
 
-    if (appliedSearch.trim()) {
-      params.search = appliedSearch.trim();
+    if (effectiveSearch) {
+      params.search = effectiveSearch;
     }
     if (statusParam) {
       params.status = statusParam;
@@ -111,7 +113,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   }, [
     page,
     limit,
-    appliedSearch,
+    effectiveSearch,
     statusParam,
     decisionFilter,
     createdFrom,
@@ -125,15 +127,8 @@ export const ReplenishmentsListPage: React.FC = () => {
   const items = data?.data?.items || [];
   const total = data?.data?.total || 0;
 
-  // Handle search submit
-  const handleSearch = () => {
-    setPage(1);
-    setAppliedSearch(searchTerm);
-  };
-
   const handleClearFilters = () => {
     setSearchTerm("");
-    setAppliedSearch("");
     setDecisionFilter("ALL");
     setCreatedFrom("");
     setCreatedTo("");
@@ -316,21 +311,20 @@ export const ReplenishmentsListPage: React.FC = () => {
       <PageHeader title="Yêu cầu bổ sung hàng" />
 
       {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="w-64">
             <Input
               placeholder="Tìm mã yêu cầu (RR-2026...)"
               prefix={<SearchOutlined className="text-text-muted" />}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               allowClear
             />
           </div>
-          <Button icon={<SearchOutlined />} onClick={handleSearch}>
-            Tìm kiếm
-          </Button>
 
           <div className="flex items-center gap-2">
             <span className="text-sm text-text-muted">Từ ngày:</span>
@@ -355,7 +349,8 @@ export const ReplenishmentsListPage: React.FC = () => {
             />
           </div>
 
-          {(appliedSearch ||
+          {(searchTerm ||
+            effectiveSearch ||
             decisionFilter !== "ALL" ||
             createdFrom ||
             createdTo) && (
@@ -393,10 +388,11 @@ export const ReplenishmentsListPage: React.FC = () => {
       </div>
 
       {/* Main card with status tabs and table */}
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
         {/* Status navigation tabs */}
         <Tabs
           activeKey={activeTab}
+          className="[&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
           items={[
             { key: "all", label: "Tất cả" },
@@ -453,7 +449,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               <div className="flex flex-col items-center justify-center min-h-[380px] w-full py-8">
                 <EmptyState
                   description={
-                    appliedSearch ||
+                    effectiveSearch ||
                     statusParam ||
                     decisionFilter !== "ALL" ||
                     createdFrom ||

@@ -23,7 +23,7 @@ export const putawayApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getAwaitingPutawayQueue: builder.query<
       ApiResponse<{ items: ReceivingDocument[]; total: number; page: number; limit: number }>,
-      { page?: number; limit?: number; warehouseId?: string } | void
+      { page?: number; limit?: number; warehouseId?: string; purchaseOrderId?: string; q?: string } | void
     >({
       query: (params) => ({
         url: '/purchase-receiving/queue',
@@ -46,7 +46,7 @@ export const putawayApi = baseApi.injectEndpoints({
     }),
 
     listPutawayTasks: builder.query<ApiResponse<{ items: PutawayListItem[]; total: number; page: number; limit: number }>,
-      { page?: number; limit?: number; warehouseId?: string; status?: string; receiptId?: string; purchaseOrderId?: string }>({
+      { page?: number; limit?: number; warehouseId?: string; status?: string; receiptId?: string; purchaseOrderId?: string; q?: string }>({
       query: params => ({ url: '/putaway-tasks', params }),
       providesTags: ['PurchaseOrders'],
     }),

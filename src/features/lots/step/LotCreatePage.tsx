@@ -51,23 +51,6 @@ export const LotCreatePage: React.FC = () => {
     try {
       const values = await form.validateFields();
 
-      if (identificationStatus === 'VERIFIED') {
-        let hasCustomError = false;
-        if (!values.tone?.trim()) {
-          form.setFields([{ name: 'tone', errors: ['Bắt buộc nhập Tone màu khi lô đã xác minh.'] }]);
-          hasCustomError = true;
-        }
-        if (!values.calibre?.trim()) {
-          form.setFields([{ name: 'calibre', errors: ['Bắt buộc nhập Cỡ kích thước khi lô đã xác minh.'] }]);
-          hasCustomError = true;
-        }
-        if (!values.verificationReference?.trim()) {
-          form.setFields([{ name: 'verificationReference', errors: ['Bắt buộc nhập căn cứ xác minh văn bản.'] }]);
-          hasCustomError = true;
-        }
-        if (hasCustomError) return;
-      }
-
       if (values.manufacturedOn) {
         const selectedDate = new Date(values.manufacturedOn);
         if (selectedDate > new Date()) {
@@ -79,16 +62,16 @@ export const LotCreatePage: React.FC = () => {
       const payload: CreateLotInput = {
         productId: values.productId,
         manufacturerLot: values.manufacturerLot.trim(),
-        tone: values.tone?.trim() || (identificationStatus === 'UNKNOWN' ? 'UNKNOWN' : ''),
-        calibre: values.calibre?.trim() || (identificationStatus === 'UNKNOWN' ? 'UNKNOWN' : ''),
         identificationStatus,
         manufacturedOn: values.manufacturedOn || undefined,
-        verificationReference: values.verificationReference?.trim() || undefined,
-        notes: values.notes?.trim() || undefined,
+        piecesPerCarton: Number(values.piecesPerCarton),
+        cartonLengthMm: String(values.cartonLengthMm).trim(),
+        cartonWidthMm: String(values.cartonWidthMm).trim(),
+        cartonHeightMm: String(values.cartonHeightMm).trim(),
       };
 
       const res = await createLot(payload).unwrap();
-      message.success(`Đã tạo định danh lô hàng thành công (Phiên bản 1).`);
+      message.success('Đã tạo lô hàng thành công.');
       navigate(`/lots/${res.data.id}`);
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'errorFields' in err) {
@@ -100,7 +83,7 @@ export const LotCreatePage: React.FC = () => {
         form.setFields([
           {
             name: 'manufacturerLot',
-            errors: ['Định danh lô hàng (Sản phẩm + Lô NSX + Tone + Calibre) đã tồn tại trong hệ thống.'],
+            errors: ['Số lô nhà máy này đã tồn tại cho sản phẩm đã chọn.'],
           },
         ]);
         return;
@@ -185,7 +168,7 @@ export const LotCreatePage: React.FC = () => {
 
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            2. Trạng thái xác minh & Thuộc tính mẻ nung (Tone / Cỡ)
+            2. Trạng thái xác minh & Ngày sản xuất
           </h3>
 
           <div className="space-y-2">
@@ -202,7 +185,7 @@ export const LotCreatePage: React.FC = () => {
                   onChange={() => setIdentificationStatus('VERIFIED')}
                 />
                 <span className="text-sm font-medium text-status-success">
-                  VERIFIED (Đã xác minh đầy đủ Tone, Cỡ và căn cứ thực tế)
+                  VERIFIED (Đã xác minh nhận diện và quy cách thùng)
                 </span>
               </label>
 
@@ -224,60 +207,55 @@ export const LotCreatePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3 pt-3">
+          <Form.Item name="manufacturedOn" label="Ngày sản xuất (NSX)" className="sm:max-w-xs">
+            <Input type="date" />
+          </Form.Item>
+        </Card>
+
+        <Card className="p-5 space-y-4">
+          <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
+            3. Quy cách thùng (carton)
+          </h3>
+          <p className="text-xs text-text-secondary">
+            Mỗi thùng chứa một sản phẩm của một lô. Lô VERIFIED sẽ dùng số viên/thùng này để tạo hệ số quy đổi.
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-4">
             <Form.Item
-              name="tone"
-              label={`Sắc độ / Tone màu ${identificationStatus === 'VERIFIED' ? '(*)' : ''}`}
+              name="piecesPerCarton"
+              label="Số viên / thùng (*)"
               rules={[
-                {
-                  required: identificationStatus === 'VERIFIED',
-                  message: 'Tone màu là bắt buộc với lô VERIFIED.',
-                },
+                { required: true, message: 'Nhập số viên mỗi thùng.' },
+                { pattern: /^[1-9]\d*$/, message: 'Phải là số nguyên ≥ 1.' },
               ]}
             >
-              <Input placeholder="Ví dụ: A1, B2, T01..." className="font-mono" />
+              <Input inputMode="numeric" placeholder="Ví dụ: 4" />
             </Form.Item>
 
-            <Form.Item
-              name="calibre"
-              label={`Cỡ kích thước thực tế (Calibre) ${identificationStatus === 'VERIFIED' ? '(*)' : ''}`}
-              rules={[
-                {
-                  required: identificationStatus === 'VERIFIED',
-                  message: 'Cỡ kích thước (Calibre) là bắt buộc với lô VERIFIED.',
-                },
-              ]}
-            >
-              <Input placeholder="Ví dụ: 01, 02..." className="font-mono" />
-            </Form.Item>
-
-            <Form.Item name="manufacturedOn" label="Ngày sản xuất (NSX)">
-              <Input type="date" />
-            </Form.Item>
+            {(
+              [
+                ['cartonLengthMm', 'Dài thùng (mm)'],
+                ['cartonWidthMm', 'Rộng thùng (mm)'],
+                ['cartonHeightMm', 'Cao thùng (mm)'],
+              ] as const
+            ).map(([name, label]) => (
+              <Form.Item
+                key={name}
+                name={name}
+                label={`${label} (*)`}
+                rules={[
+                  { required: true, message: 'Bắt buộc nhập.' },
+                  { pattern: /^\d+(\.\d{1,3})?$/, message: 'Số dương, tối đa 3 chữ số thập phân.' },
+                  {
+                    validator: (_, v) =>
+                      v && Number(v) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
+                  },
+                ]}
+              >
+                <Input inputMode="decimal" placeholder="Ví dụ: 620" />
+              </Form.Item>
+            ))}
           </div>
-
-          <Form.Item
-            name="verificationReference"
-            label={`Căn cứ xác minh văn bản ${identificationStatus === 'VERIFIED' ? '(*)' : ''}`}
-            rules={[
-              {
-                required: identificationStatus === 'VERIFIED',
-                whitespace: true,
-                message: 'Bắt buộc nhập căn cứ xác minh văn bản cho lô VERIFIED.',
-              },
-            ]}
-          >
-            <Input.TextArea
-              rows={2}
-              maxLength={500}
-              showCount
-              placeholder="Ghi rõ số tem nhãn pallet, số biên bản giao nhận kiểm hàng hoặc phiếu xuất xưởng NSX..."
-            />
-          </Form.Item>
-
-          <Form.Item name="notes" label="Ghi chú nội bộ lô hàng">
-            <Input.TextArea rows={2} maxLength={500} placeholder="Ghi chú thêm về quy cách đóng gói, ngoại quan..." />
-          </Form.Item>
         </Card>
 
         <div className="flex items-center justify-end gap-3 pt-2">
@@ -285,7 +263,7 @@ export const LotCreatePage: React.FC = () => {
             Hủy bỏ
           </Button>
           <Button type="primary" loading={isLoading} onClick={handleSubmit}>
-            Lưu định danh lô (Version 1)
+            Lưu lô hàng
           </Button>
         </div>
       </Form>
