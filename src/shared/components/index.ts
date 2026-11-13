@@ -10,4 +10,5 @@ export * from './Tabs';
 export * from './SectionCard';
 export * from './ScreenSkeleton';
 export * from './InboundProcessBar';
+export * from './CartonQtyInput';
 

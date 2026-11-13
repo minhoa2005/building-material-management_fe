@@ -5,6 +5,7 @@ import type {
   PurchaseOrderDetail,
   ReceivingSummaryQuantity,
 } from '../../api/purchaseOrdersApi';
+import { orderUnitQuantity } from '../../api/purchasePresentation';
 
 export interface PurchaseOrderProgressTableProps {
   order: PurchaseOrderDetail;
@@ -18,6 +19,9 @@ interface DisplayLine {
   productName: string;
   sku: string | null;
   uom: string;
+  note: string | null;
+  /** "100 M2" when ordered in a non-base unit; other quantities stay in the base unit. */
+  orderUnitQty: string | null;
   orderedQty: string;
   receivedQty: string;
   draftCommitmentQty: string;
@@ -66,6 +70,12 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           productName,
           sku: line?.product.sku ?? null,
           uom,
+          note: (snapshot?.note as string | null | undefined) ?? line?.note ?? null,
+          orderUnitQty: orderUnitQuantity(
+            (snapshot?.enteredQty as string | undefined) ?? line?.enteredQty,
+            (snapshot?.enteredUnit as string | undefined) ?? line?.enteredUnit,
+            uom,
+          ),
           orderedQty,
           receivedQty,
           draftCommitmentQty,
@@ -88,6 +98,8 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         productName: line.product.name ?? line.product.sku ?? `Dòng ${idx + 1}`,
         sku: line.product.sku ?? null,
         uom: line.baseUom?.name ?? line.baseUom?.code ?? '—',
+        note: line.note ?? null,
+        orderUnitQty: orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code),
         orderedQty,
         receivedQty,
         draftCommitmentQty: '0',
@@ -104,9 +116,14 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       title: 'Mặt hàng',
       key: 'product',
       render: (_, r) => (
-        <div>
+        <div className="space-y-0.5">
           <div className="font-medium text-slate-900">{r.productName}</div>
-          {r.sku && <div className="text-[11px] font-mono text-slate-500">{r.sku}</div>}
+          {r.sku && <div className="text-xs font-mono text-slate-500">{r.sku}</div>}
+          {r.note && (
+            <div className="text-xs text-slate-600">
+              Ghi chú: {r.note}
+            </div>
+          )}
         </div>
       ),
     },
@@ -122,9 +139,15 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'orderedQty',
       key: 'orderedQty',
       align: 'right',
-      render: (val) => (
-        <span className="font-semibold tabular-nums text-slate-800">{val}</span>
-      ),
+      render: (val, r) =>
+        r.orderUnitQty ? (
+          <div className="tabular-nums">
+            <div className="font-semibold text-slate-800">{r.orderUnitQty}</div>
+            <div className="text-[11px] text-slate-500">= {val} {r.uom}</div>
+          </div>
+        ) : (
+          <span className="font-semibold tabular-nums text-slate-800">{val}</span>
+        ),
     },
     {
       title: 'Đã nhập',

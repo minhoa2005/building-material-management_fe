@@ -27,6 +27,10 @@ export interface PurchaseOrderLinePreview {
   receivedQtyBase: string | null;
   outstandingQtyBase: string | null;
   quantityState: 'KNOWN' | 'INCOMPLETE';
+  /** Quantity in the unit the line was ordered in (e.g. M2); orderedQtyBase is the same amount in the base unit. */
+  enteredQty?: string | null;
+  enteredUnit?: string | null;
+  note?: string | null;
 }
 
 export interface PurchaseOrderListItem {
@@ -51,6 +55,7 @@ export interface PurchaseOrderListItem {
 
 export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCount' | 'linePreview'> {
   version: number;
+  replenishmentRequestId?: string | null;
   outstandingStatus: 'YES' | 'NO' | 'UNKNOWN';
   lines: PurchaseOrderLinePreview[];
   draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
@@ -62,6 +67,7 @@ export interface PurchaseOrderDraftLine {
   approvalId: string | null;
   enteredQty: string;
   enteredUomCode: string | null;
+  note?: string | null;
 }
 
 export interface ListPurchaseOrdersParams {
@@ -89,6 +95,7 @@ export interface CreatePurchaseOrderLineInput {
   approvalId: string;
   enteredQty: string;
   unitPurchasePrice?: string;
+  note?: string;
 }
 
 export interface CreatePurchaseOrderInput {
@@ -138,6 +145,7 @@ export interface ReceivingSummaryQuantity {
     baseUnitSnapshot?: string;
     qtyBase: string;
     unitPurchasePrice?: string;
+    note?: string | null;
     [key: string]: unknown;
   };
 }
@@ -202,7 +210,7 @@ type NativeOrderFields = {
   } | null;
   items?: Array<{
     _id: string; lineNo: number; productId: string; productNameSnapshot?: string;
-    baseUnitSnapshot?: string; qtyBase: string; requestItemId?: string; enteredQty?: string; enteredUnit?: string;
+    baseUnitSnapshot?: string; qtyBase: string; requestItemId?: string; enteredQty?: string; enteredUnit?: string; note?: string | null;
   }>;
   quantities?: Array<{
     lineId: string; receivedQtyBase: string; outstandingQtyBase: string;
@@ -221,6 +229,21 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
       orderedQtyBase: item.qtyBase, confirmedQtyBase: null,
       receivedQtyBase: quantity?.receivedQtyBase ?? null, outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
       quantityState: quantity?.quantityState ?? 'INCOMPLETE',
+      enteredQty: item.enteredQty ?? null, enteredUnit: item.enteredUnit ?? null, note: item.note ?? null,
+    };
+  });
+}
+
+function serializeOrderLines(lines: CreatePurchaseOrderLineInput[] = []) {
+  return lines.map((line) => {
+    const trimmedNote = typeof line.note === 'string' ? line.note.trim() : '';
+    return {
+      ...(line.id ? { id: line.id } : {}),
+      rrLineId: line.rrLineId,
+      approvalId: line.approvalId,
+      enteredQty: String(line.enteredQty),
+      unitPurchasePrice: String(line.unitPurchasePrice || '0'),
+      ...(trimmedNote ? { note: trimmedNote } : {}),
     };
   });
 }
@@ -237,17 +260,11 @@ function nativeOrderHeader(order: NativeOrderFields & Pick<PurchaseOrderListItem
 export const purchaseOrdersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     updatePurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, UpdatePurchaseOrderInput>({
-      query: ({ id, ...rawBody }: any) => {
+      query: ({ id, ...rawBody }: UpdatePurchaseOrderInput) => {
         const body = {
           ...rawBody,
           currency: rawBody.currency || 'VND',
-          lines: (rawBody.lines || []).map((line: any) => ({
-            ...(line.id ? { id: line.id } : {}),
-            rrLineId: line.rrLineId,
-            approvalId: line.approvalId,
-            enteredQty: String(line.enteredQty),
-            unitPurchasePrice: String(line.unitPurchasePrice || '0'),
-          })),
+          lines: serializeOrderLines(rawBody.lines),
         };
         return { url: `/purchase-orders/${encodeURIComponent(id)}`, method: 'PUT', body };
       },
@@ -353,17 +370,11 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       ApiResponse<CreatePurchaseOrderResult>,
       CreatePurchaseOrderInput
     >({
-      query: (rawBody: any) => {
+      query: (rawBody: CreatePurchaseOrderInput) => {
         const body = {
           ...rawBody,
           currency: rawBody.currency || 'VND',
-          lines: (rawBody.lines || []).map((line: any) => ({
-            ...(line.id ? { id: line.id } : {}),
-            rrLineId: line.rrLineId,
-            approvalId: line.approvalId,
-            enteredQty: String(line.enteredQty),
-            unitPurchasePrice: String(line.unitPurchasePrice || '0'),
-          })),
+          lines: serializeOrderLines(rawBody.lines),
         };
         return {
           url: '/purchase-orders',
