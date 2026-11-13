@@ -59,32 +59,35 @@ describe('LotCreatePage', () => {
     expect(screen.getByText('1. Sản phẩm & Lô sản xuất nhà máy')).toBeInTheDocument();
   });
 
-  it('renders required field labels and inputs for VERIFIED lot', async () => {
+  it('renders the fields the backend accepts', async () => {
     renderPage();
 
     expect(await screen.findByText(/Sản phẩm gạch áp dụng/i)).toBeInTheDocument();
     expect(screen.getByText(/Số lô nhà máy \/ Lô NSX/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sắc độ \/ Tone màu/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cỡ kích thước thực tế/i)).toBeInTheDocument();
-    expect(screen.getByText(/Căn cứ xác minh văn bản/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lưu định danh lô/i })).toBeInTheDocument();
+    expect(screen.getByText(/Số viên \/ thùng/i)).toBeInTheDocument();
+    expect(screen.getByText(/Dài thùng \(mm\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rộng thùng \(mm\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cao thùng \(mm\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Tone màu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Căn cứ xác minh/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu lô hàng/i })).toBeInTheDocument();
   });
 
   it('shows inline validation when required fields are empty on submit', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const submitBtn = await screen.findByRole('button', { name: /Lưu định danh lô/i });
+    const submitBtn = await screen.findByRole('button', { name: /Lưu lô hàng/i });
     await user.click(submitBtn);
 
     await waitFor(() => {
       expect(screen.getByText('Vui lòng chọn sản phẩm đang kinh doanh.')).toBeInTheDocument();
       expect(screen.getByText('Nhập số lô do nhà máy in trên vỏ bao bì.')).toBeInTheDocument();
-      expect(screen.getByText('Tone màu là bắt buộc với lô VERIFIED.')).toBeInTheDocument();
+      expect(screen.getByText('Nhập số viên mỗi thùng.')).toBeInTheDocument();
     });
   });
 
-  it('switches to UNKNOWN identification status without requiring tone or calibre', async () => {
+  it('switches to UNKNOWN identification status', async () => {
     const user = userEvent.setup();
     renderPage();
 

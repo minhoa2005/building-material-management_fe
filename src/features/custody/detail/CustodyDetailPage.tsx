@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
@@ -60,11 +60,14 @@ export function CustodyDetailPage() {
   const status = doc.workflowStatus === 'DRAFT' ? 'Chờ đưa vào khu' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
   return <PageContainer>
     <InboundProcessBar activeKeyOverride="custody" />
-    <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} extra={<Button to="/custody-receipts">Về danh sách</Button>} />
+    <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/custody-receipts">Về danh sách</Button>
+    </div>
     <Steps current={0} items={[{ title: 'Đưa vào khu tạm giữ', status: doc.workflowStatus === 'DRAFT' ? 'process' : 'finish' }]} />
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-3">
           <div><dt className="text-slate-500">Đơn mua hàng</dt><dd>{doc.header.purchaseOrderNo || doc.header.purchaseOrderId || '—'}</dd></div>
           <div><dt className="text-slate-500">Nhà cung cấp</dt><dd>{doc.header.supplierName ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Kho</dt><dd>{doc.header.warehouseName ?? '—'}</dd></div>

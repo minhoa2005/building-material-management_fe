@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { Alert, Button, Input, Table } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetUsersQuery, useUpdateUserMutation } from '../api/accountsApi';
 import type { StaffAccount } from '../types';
 
 export function BulkRoleAssignment({ roleCode }: { roleCode: string }) {
   const allowed = useHasPermission('user:update');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<StaffAccount[]>([]);
   const [result, setResult] = useState('');
   const [busy, setBusy] = useState(false);
-  const { data, isFetching, error } = useGetUsersQuery({ search, page, limit: 10 });
+  const { data, isFetching, error } = useGetUsersQuery({ search: effectiveSearch, page, limit: 10 });
   const [update] = useUpdateUserMutation();
   if (!allowed) return null;
   const rows = data?.data.items ?? [];

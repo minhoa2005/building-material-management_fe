@@ -52,7 +52,7 @@ it('does not expose the location form without its create permission',()=>{
  expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
  expect(screen.queryByRole('button',{name:'Lưu vị trí'})).not.toBeInTheDocument();
 });
-it('opens one warehouse without loading all locations on the catalogue',()=>{
+it('opens one warehouse without loading all locations on the catalogue',async()=>{
  render(<MemoryRouter initialEntries={['/warehouses']}><Routes><Route path="/warehouses" element={<NativeWarehousesPage/>}/><Route path="/warehouses/:id" element={<NativeWarehouseDetailPage/>}/></Routes></MemoryRouter>);
  expect(mocks.locations).not.toHaveBeenCalled();
  expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -60,5 +60,5 @@ it('opens one warehouse without loading all locations on the catalogue',()=>{
  expect(screen.getByRole('heading',{name:'Vị trí lưu trữ trong Kho thật'})).toBeInTheDocument();
  expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',page:1});
  fireEvent.change(screen.getByLabelText('Tìm vị trí trong kho'),{target:{value:'A1'}});
- expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',q:'A1',page:1});
+ await waitFor(()=>expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',q:'A1',page:1}));
 });

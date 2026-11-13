@@ -155,14 +155,14 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
   const warehouseName = isTransfer ? transfer?.destinationWarehouse?.name : doc?.warehouseName;
   const locked = busy || command.retry || confirmed;
   return <>
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-3">
           <div><dt className="text-slate-500">{source.party}</dt><dd>{party || '—'}</dd></div>
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{warehouseName || warehouseId || '—'}</dd></div>
           <div><dt className="text-slate-500">Thời điểm nhập</dt><dd>{arrival}</dd></div>
         </dl>
-        {!isTransfer && <label className="mt-3 block">Ghi chú<Input className="mt-1" maxLength={2000}
+        {!isTransfer && <label className="mt-4 block">Ghi chú<Input className="mt-1" maxLength={2000}
           value={note} disabled={locked} onChange={e => setNote(e.target.value)} /></label>}
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">

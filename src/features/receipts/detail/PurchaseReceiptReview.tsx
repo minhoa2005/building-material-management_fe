@@ -137,10 +137,23 @@ export function PurchaseReceiptReview({
     },
   ];
 
+  const hasAlerts =
+    actions.uncertain ||
+    Boolean(actions.error) ||
+    Boolean(
+      receipt.workflowStatus === 'DRAFT' &&
+        (actions.canPost || actions.canCancel) &&
+        actions.source.error &&
+        !actions.uncertain &&
+        !actions.error
+    ) ||
+    receipt.workflowStatus === 'CANCELLED' ||
+    receipt.workflowStatus === 'REVERSED';
+
   return (
     <div className="space-y-6">
       {/* Thông tin chứng từ: Descriptions */}
-      <div className="border border-border-divider bg-bg-card p-5">
+      <div className="rounded-lg border border-border-divider bg-bg-card p-6">
         <Descriptions
           items={descriptionItems}
           size="middle"
@@ -149,55 +162,57 @@ export function PurchaseReceiptReview({
       </div>
 
       {/* Vùng thông báo duy nhất */}
-      <div className="space-y-3">
-        {actions.uncertain && (
-          <Alert
-            type="warning"
-            message="Chưa xác định kết quả. Thử lại đúng lệnh đang chờ."
-            action={
-              <Button
-                icon={<ReloadOutlined />}
-                disabled={actions.isLoading}
-                onClick={() =>
-                  actions.pending.current && void actions.run(actions.pending.current.action)
-                }
-              >
-                Thử lại
-              </Button>
-            }
-          />
-        )}
-
-        {actions.error && !actions.uncertain && (
-          <Alert type="error" message={getCommandErrorMessage(actions.error)} />
-        )}
-
-        {receipt.workflowStatus === 'DRAFT' &&
-          (actions.canPost || actions.canCancel) &&
-          actions.source.error &&
-          !actions.uncertain &&
-          !actions.error && (
+      {hasAlerts && (
+        <div className="space-y-3">
+          {actions.uncertain && (
             <Alert
-              type="error"
-              message="Không tải được phiên bản đơn mua hàng"
+              type="warning"
+              message="Chưa xác định kết quả. Thử lại đúng lệnh đang chờ."
               action={
-                <Button icon={<ReloadOutlined />} onClick={() => void actions.source.refetch()}>
+                <Button
+                  icon={<ReloadOutlined />}
+                  disabled={actions.isLoading}
+                  onClick={() =>
+                    actions.pending.current && void actions.run(actions.pending.current.action)
+                  }
+                >
                   Thử lại
                 </Button>
               }
             />
           )}
 
-        {receipt.workflowStatus === 'CANCELLED' && (
-          <Alert type="warning" message="Phiếu nhập kho đã hủy." />
-        )}
+          {actions.error && !actions.uncertain && (
+            <Alert type="error" message={getCommandErrorMessage(actions.error)} />
+          )}
 
-        {receipt.workflowStatus === 'REVERSED' && (
-          <Alert type="warning" message="Phiếu đã được đảo nhập." />
-        )}
-      </div>
+          {receipt.workflowStatus === 'DRAFT' &&
+            (actions.canPost || actions.canCancel) &&
+            actions.source.error &&
+            !actions.uncertain &&
+            !actions.error && (
+              <Alert
+                type="error"
+                message="Không tải được phiên bản đơn mua hàng"
+                action={
+                  <Button icon={<ReloadOutlined />} onClick={() => void actions.source.refetch()}>
+                    Thử lại
+                  </Button>
+                }
+              />
+            )}
 
-      <div className="border border-border-divider bg-bg-card">
+          {receipt.workflowStatus === 'CANCELLED' && (
+            <Alert type="warning" message="Phiếu nhập kho đã hủy." />
+          )}
+
+          {receipt.workflowStatus === 'REVERSED' && (
+            <Alert type="warning" message="Phiếu đã được đảo nhập." />
+          )}
+        </div>
+      )}
+
+      <div className="rounded-lg border border-border-divider bg-bg-card p-6">
         <Table dataSource={receipt.lines ?? []} columns={lineColumns} rowKey="_id" pagination={false} size="middle" />
       </div>
 

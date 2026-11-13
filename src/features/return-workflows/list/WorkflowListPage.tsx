@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClearOutlined, EyeOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Empty, Form, PageContainer, PageHeader, Input, Select, Table, Tabs, Tag } from '@shared/ui';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import { type WorkflowDocument, useWorkflowListQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowFilterFields } from './components/WorkflowFilterFields';
 import { workflowStatuses } from './workflowStatuses';
@@ -13,7 +14,8 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
   const navigate = useNavigate();
   const optionQuery = useWorkflowOptionsQuery();
   const [searchTerm, setSearchTerm] = useState('');
-  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(searchTerm.trim(), 300);
+  const search = searchTerm.trim() ? debouncedSearch : '';
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const query = useWorkflowListQuery({ resource, page, filters, ...(search && { search }) });
@@ -70,12 +72,13 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
           <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
             <Form.Item label={`Tìm ${recordNames[resource]}`}>
               <Input
+                allowClear
+                prefix={<SearchOutlined className="text-slate-400" />}
                 value={searchTerm}
                 onChange={(event) => {
                   setSearchTerm(event.target.value);
-                  if (!event.target.value) { setSearch(''); setPage(1); }
+                  setPage(1);
                 }}
-                onPressEnter={() => { setSearch(searchTerm.trim()); setPage(1); }}
                 placeholder={`Tìm theo mã ${recordNames[resource]} hoặc ghi chú`}
               />
             </Form.Item>
@@ -104,16 +107,13 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="primary" icon={<SearchOutlined />} onClick={() => { setSearch(searchTerm.trim()); setPage(1); }}>
-              Tìm kiếm
-            </Button>
             {resource === 'defects' && (
               <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
                 Bộ lọc khác
               </Button>
             )}
             <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
-              filterForm.resetFields(); setFilters({}); setSearch(''); setSearchTerm(''); setPage(1);
+              filterForm.resetFields(); setFilters({}); setSearchTerm(''); setPage(1);
             }}>Xóa bộ lọc</Button>
           </div>
         </Form>

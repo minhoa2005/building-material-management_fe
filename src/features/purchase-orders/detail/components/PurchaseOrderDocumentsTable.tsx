@@ -138,75 +138,77 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   ];
 
   return (
-    <Card className="rounded-lg border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-      <Table<ReceivingSummaryDocument>
-        columns={columns}
-        dataSource={documents}
-        rowKey="id"
-        pagination={false}
-        loading={isLoading}
-        locale={{
-          emptyText: (
-            <div className="py-6 text-center text-sm text-slate-500">
-              Chưa có phiếu kiểm hoặc nhập kho nào được tạo cho PO này.
-            </div>
-          ),
-        }}
-        expandable={{
-          expandedRowRender: (record) => {
-            const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
-              {
-                title: 'Mặt hàng',
-                key: 'product',
-                render: (_, line) => {
-                  const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                  return (
-                    <span className="font-medium text-slate-800 text-xs">
-                      {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
-                    </span>
-                  );
-                },
-              },
-              {
-                title: 'Đơn vị',
-                key: 'uom',
-                width: 100,
-                render: (_, line) => {
-                  const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                  return <span className="text-slate-600 text-xs">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
-                },
-              },
-              {
-                title: 'Số lượng nhận',
-                key: 'qtyBase',
-                width: 140,
-                align: 'right',
-                render: (_, line) => (
-                  <span className="font-semibold tabular-nums text-slate-900 text-xs">
-                    {line.qtyBase}
-                  </span>
-                ),
-              },
-            ];
-
-            return (
-              <div className="bg-slate-50 p-3 rounded border border-slate-200">
-                <div className="text-xs font-semibold text-slate-700 mb-2">
-                  Chi tiết các dòng trong phiếu:
-                </div>
-                <Table
-                  columns={nestedColumns}
-                  dataSource={record.lines}
-                  rowKey={(_, idx) => String(idx)}
-                  pagination={false}
-                  size="small"
-                />
+    <Card className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+      <div className="space-y-4">
+        <Table<ReceivingSummaryDocument>
+          columns={columns}
+          dataSource={documents}
+          rowKey="id"
+          pagination={false}
+          loading={isLoading}
+          locale={{
+            emptyText: (
+              <div className="py-6 text-center text-sm text-slate-500">
+                Chưa có phiếu kiểm hoặc nhập kho nào được tạo cho PO này.
               </div>
-            );
-          },
-          rowExpandable: (record) => (record.lines?.length || 0) > 0,
-        }}
-      />
+            ),
+          }}
+          expandable={{
+            expandedRowRender: (record) => {
+              const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
+                {
+                  title: 'Mặt hàng',
+                  key: 'product',
+                  render: (_, line) => {
+                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                    return (
+                      <span className="font-medium text-slate-800 text-xs">
+                        {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  title: 'Đơn vị',
+                  key: 'uom',
+                  width: 100,
+                  render: (_, line) => {
+                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                    return <span className="text-slate-600 text-xs">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                  },
+                },
+                {
+                  title: 'Số lượng nhận',
+                  key: 'qtyBase',
+                  width: 140,
+                  align: 'right',
+                  render: (_, line) => (
+                    <span className="font-semibold tabular-nums text-slate-900 text-xs">
+                      {line.qtyBase}
+                    </span>
+                  ),
+                },
+              ];
+
+              return (
+                <div className="bg-slate-50 p-3 rounded border border-slate-200">
+                  <div className="text-xs font-semibold text-slate-700 mb-2">
+                    Chi tiết các dòng trong phiếu:
+                  </div>
+                  <Table
+                    columns={nestedColumns}
+                    dataSource={record.lines}
+                    rowKey={(_, idx) => String(idx)}
+                    pagination={false}
+                    size="small"
+                  />
+                </div>
+              );
+            },
+            rowExpandable: (record) => (record.lines?.length || 0) > 0,
+          }}
+        />
+      </div>
     </Card>
   );
 };

@@ -5,6 +5,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import { Input, type InputRef } from '@shared/ui';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import type { ReplenishmentOptionProduct } from '../replenishmentTypes';
 
 export interface ReplenishmentProductSearchProps {
@@ -21,21 +22,15 @@ export const ReplenishmentProductSearch = ({
   onSelectProduct,
 }: ReplenishmentProductSearchProps) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [instantSearchTerm, setInstantSearchTerm] = useState<string | null>(null);
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const effectiveSearchTerm = instantSearchTerm !== null ? instantSearchTerm : (searchTerm.trim() ? debouncedSearchTerm : '');
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<InputRef>(null);
 
-  // Debounce 300ms cho tìm kiếm sản phẩm
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
   const filteredProducts = useMemo(() => {
-    const term = debouncedSearchTerm.trim().toLowerCase();
+    const term = effectiveSearchTerm.trim().toLowerCase();
     if (!term) {
       return [];
     }
@@ -48,7 +43,7 @@ export const ReplenishmentProductSearch = ({
         return matchSku || matchName || matchDim;
       })
       .slice(0, 20);
-  }, [products, debouncedSearchTerm]);
+  }, [products, effectiveSearchTerm]);
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
@@ -67,12 +62,12 @@ export const ReplenishmentProductSearch = ({
   const handleSelect = (product: ReplenishmentOptionProduct) => {
     onSelectProduct(product);
     setSearchTerm('');
-    setDebouncedSearchTerm('');
+    setInstantSearchTerm(null);
     setIsOpen(false);
     inputRef.current?.blur();
   };
 
-  const hasSearchTerm = Boolean(debouncedSearchTerm.trim());
+  const hasSearchTerm = Boolean(effectiveSearchTerm.trim());
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -83,10 +78,10 @@ export const ReplenishmentProductSearch = ({
           onChange={(e) => {
             const nextValue = e.target.value;
             setSearchTerm(nextValue);
+            setInstantSearchTerm(null);
             if (nextValue.trim()) {
               setIsOpen(true);
             } else {
-              setDebouncedSearchTerm('');
               setIsOpen(false);
             }
           }}
@@ -98,7 +93,7 @@ export const ReplenishmentProductSearch = ({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              setDebouncedSearchTerm(searchTerm);
+              setInstantSearchTerm(searchTerm);
               if (searchTerm.trim()) {
                 setIsOpen(true);
               }
@@ -113,7 +108,7 @@ export const ReplenishmentProductSearch = ({
                 type="button"
                 onClick={() => {
                   setSearchTerm('');
-                  setDebouncedSearchTerm('');
+                  setInstantSearchTerm(null);
                   setIsOpen(false);
                 }}
                 className="text-text-tertiary hover:text-text-main transition-colors"

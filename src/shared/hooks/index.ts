@@ -1,3 +1,4 @@
+export * from './useDebounce';
 export * from './useInputField';
 export * from './useSearch';
 export * from './useStorage';

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
-import { Alert, Button, Card, PageHeader, Result, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, Card, PageContainer, PageHeader, Result, Tabs, Tag } from '@shared/ui';
 import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
@@ -106,34 +106,32 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-5 p-6">
+    <PageContainer>
       <PageHeader
         className="[&>div:last-child]:w-full md:[&>div:last-child]:w-auto"
         title={`Đơn mua hàng ${order.documentNo}`}
-        extra={
-          <div className="flex flex-wrap items-center gap-2">
-            <PurchaseOrderDraftActions key={order.id} order={order} />
-          </div>
-        }
       />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" leftIcon={<ArrowLeftOutlined />} to="/purchase-orders">
           Quay lại
         </Button>
-        {canReceive && (
-          <Button
-            type="primary"
-            leftIcon={<PlusOutlined />}
-            onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
-          >
-            Tạo phiếu kiểm hàng
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <PurchaseOrderDraftActions key={order.id} order={order} />
+          {canReceive && (
+            <Button
+              type="primary"
+              leftIcon={<PlusOutlined />}
+              onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
+            >
+              Tạo phiếu kiểm hàng
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-      <Card title="Thông tin chung" className="p-4 lg:col-span-8">
+      <div className="grid gap-6 lg:grid-cols-12">
+      <Card title="Thông tin chung" className="lg:col-span-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
           <div>
             Nhà cung cấp: <strong>{order.supplier?.name || order.supplier?.code || '—'}</strong>
@@ -200,6 +198,6 @@ export const PurchaseOrderDetailPage: React.FC = () => {
           onClose={() => setIsRescheduleOpen(false)}
         />
       )}
-    </div>
+    </PageContainer>
   );
 };

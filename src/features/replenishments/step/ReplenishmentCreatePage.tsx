@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { CheckSquareOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckSquareOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
-import { PageHeader, Result } from '@shared/ui';
+import { Button, PageContainer, PageHeader, Result } from '@shared/ui';
 import { ReplenishmentDraftEditor } from '../components/ReplenishmentDraftEditor';
 
 export const ReplenishmentCreatePage: React.FC = () => {
@@ -20,7 +20,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
+    <PageContainer>
       <PageHeader
         title="Tạo yêu cầu bổ sung hàng"
         icon={<CheckSquareOutlined />}
@@ -29,13 +29,22 @@ export const ReplenishmentCreatePage: React.FC = () => {
           'Tạo yêu cầu mới',
         ]}
       />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          leftIcon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/replenishments')}
+        >
+          Quay lại
+        </Button>
+      </div>
       <ReplenishmentDraftEditor
         onCancel={() => navigate('/replenishments')}
         onSaved={({ id }) => {
           navigate(`/replenishments/${id}`);
         }}
       />
-    </div>
+    </PageContainer>
   );
 };
 

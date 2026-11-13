@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Select } from '@shared/ui';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import { type LookupFilters, type LookupKind, type LookupRow, useWorkflowLookupQuery } from './api';
 
 export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(' · ');
@@ -11,8 +12,10 @@ export function RecordPicker({ kind, title, value, onChange, onSelect, filters =
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<LookupRow>();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [page, setPage] = useState(1);
-  const query = useWorkflowLookupQuery({ kind, ...filters, page, ...(search && { search }) }, { skip: !open || disabled });
+  const query = useWorkflowLookupQuery({ kind, ...filters, page, ...(effectiveSearch && { search: effectiveSearch }) }, { skip: !open || disabled });
   const rows = query.currentData?.items || [];
   const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase !== undefined ? `${row.qtyBase} ${row.unit || ''}` : '', row.availableQty !== undefined ? `Còn ${row.availableQty} ${row.unit || ''}` : ''].filter(Boolean).join(' · '), disabled: kind === 'sources' && row.availableQty === '0' }));
   if (value && selected?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(selected), disabled: false });

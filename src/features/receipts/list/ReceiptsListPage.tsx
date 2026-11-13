@@ -40,32 +40,35 @@ export function ReceiptsListPage() {
 
   return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
-    <PageHeader title="Phiếu nhập kho" extra={<div className="flex gap-2">
-      <Button leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Tải lại</Button>
-      {createActions.length > 0 && <ActionDropdown label="Tạo phiếu" icon={<PlusOutlined />} actions={createActions} />}
-    </div>} />
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <label className="space-y-1"><span className="block text-xs text-slate-600">Loại phiếu</span>
-        <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={GOODS_RECEIPT_KINDS}
-          value={kind} onChange={value => { setKind(value); setPage(1); }} /></label>
-      <label className="space-y-1"><span className="block text-xs text-slate-600">Trạng thái</span>
-        <Select aria-label="Trạng thái" allowClear className="w-40" placeholder="Tất cả trạng thái" value={status}
-          options={statuses.map(value => ({ value, label: getReceiptStatusTag(value).label }))}
-          onChange={value => { setStatus(value); setPage(1); }} /></label>
-      {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-slate-600">Kho nhập</span>
-        <Select aria-label="Kho nhập" allowClear className="w-44" placeholder="Tất cả kho" value={warehouseId}
-          options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
-          onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
-      <label className="space-y-1"><span className="block text-xs text-slate-600">Tháng lập phiếu</span>
-        <Input type="month" aria-label="Tháng lập phiếu" value={month} onChange={e => { setMonth(e.target.value); setPage(1); }} /></label>
-      <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-52" value={search}
-        onChange={e => { setSearch(e.target.value); setPage(1); }} />
-      {(kind || status || warehouseId || month || search) && <Button onClick={() => {
-        setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
-      }}>Xóa lọc</Button>}
+    <PageHeader title="Phiếu nhập kho" />
+    <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="space-y-1"><span className="block text-xs text-slate-600">Loại phiếu</span>
+          <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={GOODS_RECEIPT_KINDS}
+            value={kind} onChange={value => { setKind(value); setPage(1); }} /></label>
+        <label className="space-y-1"><span className="block text-xs text-slate-600">Trạng thái</span>
+          <Select aria-label="Trạng thái" allowClear className="w-40" placeholder="Tất cả trạng thái" value={status}
+            options={statuses.map(value => ({ value, label: getReceiptStatusTag(value).label }))}
+            onChange={value => { setStatus(value); setPage(1); }} /></label>
+        {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-slate-600">Kho nhập</span>
+          <Select aria-label="Kho nhập" allowClear className="w-44" placeholder="Tất cả kho" value={warehouseId}
+            options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
+            onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
+        <label className="space-y-1"><span className="block text-xs text-slate-600">Tháng lập phiếu</span>
+          <Input type="month" aria-label="Tháng lập phiếu" value={month} onChange={e => { setMonth(e.target.value); setPage(1); }} /></label>
+        <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-52" value={search}
+          onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        {(kind || status || warehouseId || month || search) && <Button onClick={() => {
+          setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
+        }}>Xóa lọc</Button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Tải lại</Button>
+        {createActions.length > 0 && <ActionDropdown label="Tạo phiếu" icon={<PlusOutlined />} actions={createActions} />}
+      </div>
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />}
-    <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+    <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
       <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching} dataSource={query.currentData?.data.items ?? []}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: 'Chưa có phiếu nhập kho phù hợp.' }}
