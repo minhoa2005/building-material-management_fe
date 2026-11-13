@@ -1,4 +1,4 @@
-import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,14 +81,15 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
     expect(draftTab).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('allows entering a search term for documentNo', async () => {
+  it('allows entering a debounced search term for documentNo without a search button', async () => {
     renderListPage('owner');
 
     const searchInput = await screen.findByPlaceholderText(/Tìm mã yêu cầu/);
-    fireEvent.change(searchInput, { target: { value: 'RR-2026' } });
-    expect(searchInput).toHaveValue('RR-2026');
-
-    const searchBtn = screen.getByRole('button', { name: /Tìm kiếm/ });
-    fireEvent.click(searchBtn);
+    expect(screen.queryByRole('button', { name: /Tìm kiếm/ })).not.toBeInTheDocument();
+    fireEvent.change(searchInput, { target: { value: 'RR-20261027-0001' } });
+    expect(searchInput).toHaveValue('RR-20261027-0001');
+    await waitFor(() => {
+      expect(screen.getByText('RR-20261027-0001')).toBeInTheDocument();
+    });
   });
 });

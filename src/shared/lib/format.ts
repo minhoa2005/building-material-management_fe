@@ -6,13 +6,14 @@ export function formatCurrency(amount?: number | string | null): string {
   return `${amountNumber.toLocaleString('vi-VN')} đ`;
 }
 
-export function formatDate(dateInput?: string | number | Date | null): string {
+export function formatDate(dateInput?: string | number | Date | null, timeZone?: string): string {
   if (!dateInput) return '';
   const date = new Date(dateInput);
   if (Number.isNaN(date.getTime())) {
     return 'N/A';
   }
   return new Intl.DateTimeFormat('vi-VN', {
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

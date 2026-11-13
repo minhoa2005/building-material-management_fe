@@ -1,0 +1,188 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
+import { afterEach, expect, it } from 'vitest';
+import { baseApi } from '@shared/lib';
+import { server } from '../../../test/msw/server';
+import { ReceiptCreatePage } from './ReceiptCreatePage';
+
+const wrap = (data: unknown) => HttpResponse.json({ success: true, data });
+function Location() { const location = useLocation(); return <p>at {location.pathname + location.search}</p>; }
+const locations = () => wrap({ items: [
+  { _id: 'yard', id: 'yard', code: 'RCV-1', locationType: 'RECEIVING' },
+  { _id: 'shelf', id: 'shelf', code: 'A-01', locationType: 'STORAGE' },
+  { _id: 'quarantine', id: 'quarantine', code: 'QA-1', locationType: 'QUARANTINE' },
+], total: 3 });
+
+function renderPage(entry: string, permissions: string[]) {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions }));
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  return render(<Provider store={store}><MemoryRouter initialEntries={[entry]}><Routes>
+    <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+    <Route path="/receipts/:id" element={<Location />} />
+  </Routes></MemoryRouter></Provider>);
+}
+
+async function choose(label: string, option: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(await screen.findByTitle(option));
+}
+
+afterEach(() => { cleanup(); localStorage.clear(); });
+
+it('receives a locked customer return with evidence and opens the generated receipt', async () => {
+  let body: unknown;
+  server.use(
+    http.get('*/customer-returns/cr1', () => wrap({
+      _id: 'cr1', documentNo: 'CR-1', version: 5, workflowStatus: 'ACCEPTED', counterpartyName: 'Khách A',
+      header: { warehouseId: 'wh' }, warehouseName: 'Kho A', evidence: [{ _id: 'ev1', originalName: 'anh-tra-hang.jpg' }],
+      items: [
+        { _id: 'line', productNameSnapshot: 'Gạch men', lotCode: 'L-01', baseUnitSnapshot: 'PIECE' },
+        { _id: 'closed', productNameSnapshot: 'Gạch đã nhận đủ', lotCode: 'L-02', baseUnitSnapshot: 'PIECE' },
+      ],
+      receivableLines: [{ lineId: 'line', remainingQtyBase: '6', allowedQualities: ['GOOD', 'DAMAGED', 'BLOCKED'] }],
+    })),
+    http.get('*/warehouse-locations', locations),
+    http.post('*/customer-returns/cr1/receipt', async ({ request }) => {
+      body = await request.json();
+      return wrap({ id: 'cr1', version: 6, workflowStatus: 'PARTIAL', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-9' }] });
+    }),
+  );
+  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read']);
+
+  expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeDisabled();
+  expect(await screen.findByLabelText('SL nhận Gạch men')).toHaveValue('6');
+  expect(screen.queryByText('Gạch đã nhận đủ')).not.toBeInTheDocument();
+  expect(screen.getByText('Khách A')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('SL nhận Gạch men'), { target: { value: '4' } });
+  await choose('Vị trí nhận', 'RCV-1');
+  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  expect(await screen.findByText('Chọn ít nhất một minh chứng.')).toBeInTheDocument();
+
+  await choose('Minh chứng', 'anh-tra-hang.jpg');
+  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Thao tác sẽ ghi tăng tồn ngay.')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi tồn' }));
+
+  await waitFor(() => expect(body).toMatchObject({
+    expectedVersion: 5, evidenceIds: ['ev1'],
+    lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
+  }));
+  expect(await screen.findByText('at /receipts/gr-9?kind=CUSTOMER_RETURN')).toBeInTheDocument();
+});
+
+it('requires a damage reason for transfer goods and sends dispatch line IDs', async () => {
+  let body: unknown;
+  server.use(
+    http.get('*/warehouse-transfers/dispatches/dispatch1', () => wrap({
+      _id: 'dispatch1', documentNo: 'XDC-1', version: 3, workflowStatus: 'POSTED',
+      header: { destinationWarehouseId: 'wh' }, sourceWarehouse: { name: 'Kho nguồn' }, destinationWarehouse: { name: 'Kho đích' },
+      items: [{ _id: 'dispatch-line', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', baseUnitSnapshot: 'PIECE' }],
+      receivableLines: [{ lineId: 'dispatch-line', remainingQtyBase: '8' }],
+    })),
+    http.get('*/warehouse-locations', locations),
+    http.post('*/warehouse-transfers/dispatches/dispatch1/receipts', async ({ request }) => {
+      body = await request.json();
+      return wrap({ id: 'gr-transfer', version: 1, workflowStatus: 'POSTED', resultRefs: [] });
+    }),
+  );
+  renderPage('/receipts/create?kind=TRANSFER&sourceId=dispatch1', ['stock_transfer:receive', 'stock_transfer:read']);
+
+  expect(await screen.findByLabelText('SL nhận Gạch men')).toHaveValue('8');
+  expect(screen.getByText('Kho nguồn')).toBeInTheDocument();
+  await choose('Chất lượng', 'Hư hỏng');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí nhận' }));
+  expect(await screen.findByTitle('QA-1')).toBeInTheDocument();
+  expect(screen.queryByTitle('RCV-1')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTitle('QA-1'));
+
+  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  expect(await screen.findByText('Nhập lý do hư hỏng cho Gạch men.')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Lý do hư hỏng'), { target: { value: 'Vỡ góc khi vận chuyển' } });
+  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ghi tồn' }));
+
+  await waitFor(() => expect(body).toMatchObject({
+    expectedVersion: 3,
+    lines: [{ dispatchLineId: 'dispatch-line', qtyBase: '8', qualityCode: 'DAMAGED', locationId: 'quarantine', damageReason: 'Vỡ góc khi vận chuyển' }],
+  }));
+  expect(body).not.toHaveProperty('evidenceIds');
+  expect(await screen.findByText('at /receipts/gr-transfer?kind=TRANSFER')).toBeInTheDocument();
+});
+
+it('refuses a receipt kind the user cannot create', async () => {
+  renderPage('/receipts/create?kind=FAILED_DELIVERY', ['goods_receipt_other:create']);
+  expect(await screen.findByText('Bạn không có quyền lập loại phiếu nhập này')).toBeInTheDocument();
+});
+
+it('edits an OTHER draft with its version and keeps the warehouse fixed', async () => {
+  let body: unknown;
+  server.use(
+    http.get('*/goods-receipts/other-1', () => wrap({
+      _id: 'other-1', documentNo: 'NK-1', documentKind: 'OTHER', workflowStatus: 'DRAFT', version: 2,
+      capabilities: { edit: true, submit: true }, header: { warehouseId: 'wh', reason: 'Kiểm kê thừa' },
+      items: [{ _id: 'line', productId: 'product', lotId: 'lot', enteredUnit: 'PIECE', enteredQty: '4',
+        destinationLocationId: 'yard', qualityCode: 'GOOD' }],
+    })),
+    http.get('*/warehouses', () => wrap({ warehouses: [{ id: 'wh', _id: 'wh', code: 'WH', name: 'Kho A' }] })),
+    http.get('*/warehouse-locations', locations),
+    http.put('*/goods-receipts/other/other-1', async ({ request }) => {
+      body = await request.json();
+      return wrap({ id: 'other-1', version: 3, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+  renderPage('/receipts/create?kind=OTHER&editId=other-1', ['goods_receipt_other:create', 'goods_receipt_other:read']);
+  expect(await screen.findByText('Sửa NK-1')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Kho nhập' })).toBeDisabled();
+  fireEvent.change(screen.getByDisplayValue('Kiểm kê thừa'), { target: { value: 'Kiểm kê thừa đợt 2' } });
+  fireEvent.change(screen.getByLabelText('Số lượng nhập'), { target: { value: '6' } });
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  await waitFor(() => expect(body).toMatchObject({
+    expectedVersion: 2, reason: 'Kiểm kê thừa đợt 2', originalReceiptId: null,
+    lines: [{ productId: 'product', lotId: 'lot', enteredUnit: 'PIECE', enteredQty: '6', destinationLocationId: 'yard', qualityCode: 'GOOD' }],
+  }));
+  expect(body).not.toHaveProperty('warehouseId');
+  expect(await screen.findByText('at /receipts/other-1?kind=OTHER')).toBeInTheDocument();
+});
+
+it('returns to the previous page on back/cancel or falls back to /receipts on direct entry', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_other:create'] }));
+  server.use(
+    http.get('*/warehouses', () => wrap({ warehouses: [{ id: 'wh', _id: 'wh', code: 'WH', name: 'Kho A' }] })),
+  );
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/returns/cr-9', '/receipts/create?kind=OTHER']}>
+        <Routes>
+          <Route path="/returns/:id" element={<Location />} />
+          <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+          <Route path="/receipts" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Hủy' }));
+  expect(await screen.findByText('at /returns/cr-9')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/receipts/create?kind=OTHER']}>
+        <Routes>
+          <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+          <Route path="/receipts" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('at /receipts')).toBeInTheDocument();
+});

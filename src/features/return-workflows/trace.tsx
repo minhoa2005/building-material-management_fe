@@ -11,7 +11,6 @@ import {
   Table,
   Tabs,
   Tag,
-  Typography,
   type ColumnsType,
   message,
 } from '@shared/ui';
@@ -135,10 +134,6 @@ export function WorkflowTracePage() {
       />
 
       <Card className="rounded-lg shadow-sm">
-        <Typography.Paragraph type="secondary" className="mb-4">
-          Các lượng tồn và biến động dùng đơn vị gốc của sản phẩm. Chọn từng nhóm để xem và đối chiếu lịch sử.
-        </Typography.Paragraph>
-
         <Tabs
           activeKey={section}
           items={sections}
@@ -171,7 +166,7 @@ export function WorkflowTracePage() {
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText: (
-              <Empty description="Chưa có bản ghi trong nhóm này ở phạm vi kho được phép xem." />
+              <Empty description="Chưa có bản ghi" />
             ),
           }}
           pagination={{

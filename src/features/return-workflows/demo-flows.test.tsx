@@ -33,6 +33,8 @@ const ALL_PERMISSIONS = [
   'customer_return:create',
   'customer_return:accept',
   'customer_return:approve_exception',
+  'failed_delivery:inspect',
+  'failed_delivery:post',
   'defect:create',
   'defect:execute',
   'defect:approve',
@@ -220,7 +222,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       const list = renderRoute(<DefectsListPage />, '/defective-goods', '/defective-goods');
       expect(screen.getAllByText('Hàng lỗi')[0]).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'DEF-2026-001' })).toBeInTheDocument();
-      expect(screen.getByText('Đang mở')).toBeInTheDocument();
+      expect(screen.getByRole('table')).toHaveTextContent('Đang mở');
       list.unmount();
 
       // 2. Warehouse views detail and proposes disposition
@@ -337,12 +339,14 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       // 4. Warehouse posts store receipt
       state.role = 'warehouse';
       state.document.workflowStatus = 'ACCEPTED';
+      state.document.receivableLines = [{ lineId: 'cr-line-1', remainingQtyBase: '20', allowedQualities: ['GOOD'] }];
       const detail3 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
-      expect(screen.getByRole('button', { name: 'Nhập hàng được chấp nhận' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Lập phiếu nhập' })).toHaveAttribute('href', '/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr-01');
       detail3.unmount();
 
       // 5. Custody handback when rejected
       state.document.workflowStatus = 'REJECTED';
+      state.document.receivableLines = [];
       const detail4 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
       expect(screen.getByRole('button', { name: 'Bàn giao lại hàng giữ hộ cho khách' })).toBeInTheDocument();
       detail4.unmount();
@@ -393,12 +397,13 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       detail1.unmount();
 
       state.document.workflowStatus = 'INSPECTED';
+      state.document.receivableLines = [{ lineId: 'fd-line-1', remainingQtyBase: '30', allowedQualities: ['GOOD'] }];
       const detail2 = renderRoute(
         <FailedDeliveriesDetailPage />,
         '/failed-deliveries/:id',
         '/failed-deliveries/fd-01'
       );
-      expect(screen.getByRole('button', { name: 'Nhập quay về và mở lại nhu cầu' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Lập phiếu nhập' })).toHaveAttribute('href', '/receipts/create?kind=FAILED_DELIVERY&sourceId=fd-01');
       detail2.unmount();
     });
   });

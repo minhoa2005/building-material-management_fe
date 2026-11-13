@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   EyeOutlined,
   PlusOutlined,
@@ -20,6 +20,7 @@ import {
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
 import { useCurrentRole } from "@shared/hooks";
+import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
   decisionMeta,
@@ -49,7 +50,8 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(10);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [appliedSearch, setAppliedSearch] = useState<string>("");
+  const debouncedSearch = useDebounce(searchTerm.trim(), 300);
+  const effectiveSearch = searchTerm.trim() ? debouncedSearch : "";
   const [decisionFilter, setDecisionFilter] = useState<
     ReplenishmentApprovalDecision | "ALL"
   >("ALL");
@@ -91,8 +93,8 @@ export const ReplenishmentsListPage: React.FC = () => {
       limit,
     };
 
-    if (appliedSearch.trim()) {
-      params.search = appliedSearch.trim();
+    if (effectiveSearch) {
+      params.search = effectiveSearch;
     }
     if (statusParam) {
       params.status = statusParam;
@@ -111,7 +113,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   }, [
     page,
     limit,
-    appliedSearch,
+    effectiveSearch,
     statusParam,
     decisionFilter,
     createdFrom,
@@ -125,15 +127,8 @@ export const ReplenishmentsListPage: React.FC = () => {
   const items = data?.data?.items || [];
   const total = data?.data?.total || 0;
 
-  // Handle search submit
-  const handleSearch = () => {
-    setPage(1);
-    setAppliedSearch(searchTerm);
-  };
-
   const handleClearFilters = () => {
     setSearchTerm("");
-    setAppliedSearch("");
     setDecisionFilter("ALL");
     setCreatedFrom("");
     setCreatedTo("");
@@ -160,8 +155,8 @@ export const ReplenishmentsListPage: React.FC = () => {
       width: 220,
       render: (_, record) => (
         <div className="flex flex-col min-w-0 pr-2">
-          <button
-            onClick={() => navigate(`/replenishments/${record.id}`)}
+          <Link
+            to={`/replenishments/${record.id}`}
             className="text-left font-bold text-brand hover:underline cursor-pointer inline-flex items-center flex-wrap gap-1 max-w-full"
           >
             <span className="break-all font-mono text-xs">{record.documentNo}</span>
@@ -171,7 +166,7 @@ export const ReplenishmentsListPage: React.FC = () => {
             >
               v{record.version}
             </Tag>
-          </button>
+          </Link>
           <span className="text-[11px] text-text-muted mt-0.5">
             {formatDate(record.createdAt)}
           </span>
@@ -316,46 +311,46 @@ export const ReplenishmentsListPage: React.FC = () => {
       <PageHeader title="Yêu cầu bổ sung hàng" />
 
       {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="w-64">
             <Input
               placeholder="Tìm mã yêu cầu (RR-2026...)"
               prefix={<SearchOutlined className="text-text-muted" />}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               allowClear
             />
           </div>
-          <Button icon={<SearchOutlined />} onClick={handleSearch}>
-            Tìm kiếm
-          </Button>
 
           <div className="flex items-center gap-2">
             <span className="text-sm text-text-muted">Từ ngày:</span>
-            <input
+            <Input
               type="date"
               value={createdFrom}
               onChange={(e) => {
                 setCreatedFrom(e.target.value);
                 setPage(1);
               }}
-              className="h-8 px-2 text-xs border border-border-divider rounded bg-white text-text-main focus:outline-brand"
+              className="w-36"
             />
             <span className="text-sm text-text-muted">Đến:</span>
-            <input
+            <Input
               type="date"
               value={createdTo}
               onChange={(e) => {
                 setCreatedTo(e.target.value);
                 setPage(1);
               }}
-              className="h-8 px-2 text-xs border border-border-divider rounded bg-white text-text-main focus:outline-brand"
+              className="w-36"
             />
           </div>
 
-          {(appliedSearch ||
+          {(searchTerm ||
+            effectiveSearch ||
             decisionFilter !== "ALL" ||
             createdFrom ||
             createdTo) && (
@@ -393,10 +388,11 @@ export const ReplenishmentsListPage: React.FC = () => {
       </div>
 
       {/* Main card with status tabs and table */}
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
         {/* Status navigation tabs */}
         <Tabs
           activeKey={activeTab}
+          className="[&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
           items={[
             { key: "all", label: "Tất cả" },
@@ -453,7 +449,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               <div className="flex flex-col items-center justify-center min-h-[380px] w-full py-8">
                 <EmptyState
                   description={
-                    appliedSearch ||
+                    effectiveSearch ||
                     statusParam ||
                     decisionFilter !== "ALL" ||
                     createdFrom ||

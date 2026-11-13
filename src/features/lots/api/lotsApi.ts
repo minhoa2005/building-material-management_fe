@@ -106,19 +106,16 @@ export interface ListLotsResponse {
   limit: number;
 }
 
+// Khớp createLotSchema của BE (strict): không có tone/calibre/căn cứ/ghi chú.
 export interface CreateLotInput {
   productId: string;
   manufacturerLot: string;
-  tone?: string;
-  calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN';
   manufacturedOn?: string | null;
-  piecesPerCarton?: number;
-  cartonLengthMm?: string;
-  cartonWidthMm?: string;
-  cartonHeightMm?: string;
-  verificationReference?: string;
-  notes?: string;
+  piecesPerCarton: number;
+  cartonLengthMm: string;
+  cartonWidthMm: string;
+  cartonHeightMm: string;
 }
 
 export interface UpdateLotInput {
@@ -183,23 +180,11 @@ export const lotsApi = baseApi.injectEndpoints({
     }),
 
     createLot: builder.mutation<ApiResponse<LotListItem>, CreateLotInput>({
-      query: (raw: any) => {
-        const body: Record<string, any> = {
-          productId: raw.productId,
-          manufacturerLot: raw.manufacturerLot,
-          identificationStatus: raw.identificationStatus || 'UNKNOWN',
-          piecesPerCarton: Number(raw.piecesPerCarton) || 1,
-          cartonLengthMm: String(raw.cartonLengthMm || '100'),
-          cartonWidthMm: String(raw.cartonWidthMm || '100'),
-          cartonHeightMm: String(raw.cartonHeightMm || '100'),
-        };
-        if (raw.manufacturedOn) body.manufacturedOn = raw.manufacturedOn;
-        return {
-          url: '/lots',
-          method: 'POST',
-          body,
-        };
-      },
+      query: (body) => ({
+        url: '/lots',
+        method: 'POST',
+        body: { ...body, manufacturedOn: body.manufacturedOn || undefined },
+      }),
       invalidatesTags: [{ type: 'Lots', id: 'LIST' }],
     }),
 

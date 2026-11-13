@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Upload, message } from '@shared/ui';
-import { type WorkflowDocument, useWorkflowCommandMutation } from './api';
+import { useWorkflowCommandMutation } from './api';
 
 export type Resource = 'defects' | 'customer-returns' | 'supplier-returns' | 'failed-deliveries';
 export const paths: Record<Resource, string> = { defects: '/defective-goods', 'customer-returns': '/returns', 'supplier-returns': '/supplier-returns', 'failed-deliveries': '/failed-deliveries' };
@@ -75,10 +75,3 @@ export function EvidenceUpload({ documentId, onUploaded }: { documentId: string;
   }}><Button type="default" loading={state.isLoading}>Thêm chứng cứ</Button></Upload>{filename && <p>Đã lưu: {filename}</p>}</div>;
 }
 export function historyNote(value: string) { try { const details = JSON.parse(value) as { note?: string; reason?: string; reconciliationNote?: string }; return details.note || details.reason || details.reconciliationNote || ''; } catch { return value; } }
-export function nextStep(resource: Resource, doc: WorkflowDocument): string {
-  if (['CLOSED','COMPLETED','RECEIVED'].includes(doc.workflowStatus)) return 'Hồ sơ đã hoàn tất. Có thể đối chiếu chứng cứ và lịch sử phía dưới.';
-  if (resource === 'defects') { const plan = doc.dispositions?.[0]?.document; return !plan ? 'Kho đã chặn hàng; bước tiếp theo là lập đề xuất xử lý khi đủ căn cứ.' : plan.workflowStatus === 'SUBMITTED' ? 'Chờ Owner độc lập xem chứng cứ và quyết định phương án.' : plan.workflowStatus === 'APPROVED' ? 'Kho ghi nhận lượng thực hiện theo phương án đã được duyệt.' : 'Kho có thể lập đề xuất mới khi cần xử lý phần còn lại.'; }
-  if (resource === 'supplier-returns') return doc.workflowStatus === 'AGREEMENT_PENDING' ? 'Kế toán xác minh thỏa thuận với NCC trước khi Kho xuất trả.' : ['READY','PARTIAL'].includes(doc.workflowStatus) ? 'Đối chiếu lượng đã thỏa thuận, lượng thực xuất và biên nhận trước bước tiếp theo.' : doc.workflowStatus === 'DISPATCHED' ? 'Hàng đã xuất. Kế toán ghi biên nhận thực tế của NCC.' : 'Kế toán đối chiếu biên nhận và đóng đề nghị trả hàng NCC khi đủ điều kiện.';
-  if (resource === 'failed-deliveries') return doc.workflowStatus === 'OPEN' ? 'Kho kiểm tra lượng thực quay về, sau đó nhập nhận và mở lại nhu cầu nguồn.' : 'Kho nhập lượng thực quay về theo kết quả kiểm tra; nhu cầu mở lại cùng giao dịch.';
-  return doc.workflowStatus === 'OPEN' ? 'Kho nhận giữ hộ và kiểm tra hàng thực tế. Chưa nhận sở hữu cửa hàng.' : doc.workflowStatus === 'INSPECTED' ? 'Sales xét ca thường; Owner xét ngoại lệ đủ điều kiện dựa trên kiểm tra hiện tại.' : doc.workflowStatus === 'REJECTED' ? 'Phần không nhận vẫn là hàng giữ hộ khách. Kho ghi nhận bàn giao lại thực tế.' : 'Kho nhập nhận phần đã được chấp nhận; phần giữ hộ còn lại phải được đối chiếu.';
-}

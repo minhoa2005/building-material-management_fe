@@ -20,7 +20,7 @@ import {
   HomeOutlined,
 } from '@ant-design/icons';
 
-import { useCurrentRole, useHasPermission } from '@shared/hooks';
+import { useCurrentRole, useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
   Button,
@@ -29,6 +29,7 @@ import {
   EmptyState,
   Input,
   Loader,
+  PageContainer,
   PageHeader,
   Result,
   Table,
@@ -60,6 +61,7 @@ import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbo
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
 import {
   useGetReplenishmentByIdQuery,
+  useGetReplenishmentOptionsQuery,
   useSubmitReplenishmentMutation,
   useReviewReplenishmentMutation,
   useCancelReplenishmentMutation,
@@ -82,6 +84,7 @@ const ReplenishmentDetailContent: React.FC<{
   role: ReturnType<typeof useCurrentRole>;
 }> = ({ id, role }) => {
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/replenishments');
   const isOwner = role === 'owner';
   const hasCreatePO = useHasPermission('purchase_order:create');
   const hasSupplierRead = useHasPermission('supplier:read');
@@ -131,6 +134,11 @@ const ReplenishmentDetailContent: React.FC<{
     skip: !id || isMockStoreId,
   });
 
+  const { data: optionsRes } = useGetReplenishmentOptionsQuery(
+    { mode: 'FILTER' },
+    { skip: !id || isMockStoreId },
+  );
+
   const reloadOrder = () => {
     if (id) {
       setStoreOrder(ownerStore.getReplenishmentById(id));
@@ -140,6 +148,22 @@ const ReplenishmentDetailContent: React.FC<{
 
   // Active replenishment data (prefer real API, fallback to storeOrder)
   const detailData: ReplenishmentDetail | null = apiResponse?.data || null;
+
+  const matchedWarehouse = optionsRes?.data?.warehouses?.find(
+    (w) => w.id === detailData?.warehouse?.id,
+  );
+
+  const productLookupMap = useMemo(() => {
+    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string }>();
+    (optionsRes?.data?.products || []).forEach((p) => {
+      map.set(p.id, {
+        sku: p.sku,
+        name: p.name,
+        imageUrl: p.imageUrls?.[0],
+      });
+    });
+    return map;
+  }, [optionsRes?.data?.products]);
 
   // Derive unified presentation fields
   const documentNo = detailData?.documentNo || storeOrder?.code || '';
@@ -156,8 +180,13 @@ const ReplenishmentDetailContent: React.FC<{
   }, [rawStatus]);
 
   const warehouseName =
-    detailData ? detailData.warehouse.name || detailData.warehouse.id : storeOrder?.warehouseName || 'Chưa xác định kho';
-  const warehouseCode = detailData?.warehouse?.code || '';
+    detailData?.warehouse?.name ||
+    matchedWarehouse?.name ||
+    (detailData ? detailData.warehouse.id : storeOrder?.warehouseName || 'Chưa xác định kho');
+  const warehouseCode =
+    detailData?.warehouse?.code ||
+    matchedWarehouse?.code ||
+    '';
 
   const [submitReplenishmentMutation, { isLoading: isSubmittingApi }] =
     useSubmitReplenishmentMutation();
@@ -202,7 +231,6 @@ const ReplenishmentDetailContent: React.FC<{
           expectedVersion: detailData.version,
           operationKey: crypto.randomUUID(),
           decision: 'APPROVE' as const,
-          ...(actionEvaluations.length && {evaluations:actionEvaluations}),
           reason: generalReason,
           lines,
         }, value => reviewReplenishmentMutation(value).unwrap());
@@ -245,7 +273,6 @@ const ReplenishmentDetailContent: React.FC<{
           id: detailData.id,
           expectedVersion: detailData.version,
           operationKey: crypto.randomUUID(),
-          ...(actionEvaluations.length && {evaluations:actionEvaluations}),
           decision: 'REJECT' as const,
           reason: rejectionReason.trim(),
         }, value => reviewReplenishmentMutation(value).unwrap());
@@ -350,14 +377,23 @@ const ReplenishmentDetailContent: React.FC<{
       <Result
         status={apiError ? 'error' : '404'}
         title={apiError ? 'Không thể tải yêu cầu' : 'Không tìm thấy yêu cầu bổ sung'}
-        extra={<Button onClick={() => navigate('/replenishments')}>Về danh sách</Button>}
+        extra={<Button onClick={goBack}>Quay lại</Button>}
       />
     );
   }
 
   // Handle line selection for source & snapshot modal
   const handleOpenSourceModal = (line: ReplenishmentLineDetail) => {
-    setSelectedModalLine(line);
+    const fallbackProd = productLookupMap.get(line.product.id);
+    setSelectedModalLine({
+      ...line,
+      product: {
+        ...line.product,
+        sku: line.product.sku || fallbackProd?.sku || null,
+        name: line.product.name || fallbackProd?.name || null,
+        imageUrl: line.product.imageUrl || fallbackProd?.imageUrl || null,
+      },
+    });
     setSourceModalOpen(true);
   };
 
@@ -413,22 +449,41 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Sản phẩm',
       key: 'product',
-      width: 260,
-      render: (_, line) => (
-        <div className="space-y-1 py-1 min-w-0">
-          <div className="font-bold text-brand font-mono text-sm tracking-wide break-all">
-            {line.product.sku || 'SKU N/A'}
+      width: 280,
+      render: (_, line) => {
+        const fallbackProd = productLookupMap.get(line.product.id);
+        const sku = line.product.sku || fallbackProd?.sku;
+        const name = line.product.name || fallbackProd?.name || 'Sản phẩm không rõ';
+        const imageUrl = line.product.imageUrl || fallbackProd?.imageUrl;
+        return (
+          <div className="flex items-center gap-3 py-1 min-w-0">
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={name}
+                className="w-10 h-10 rounded-lg object-cover border border-border-divider shrink-0 bg-white shadow-2xs"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-lg border border-border-divider bg-bg-app flex items-center justify-center text-text-muted shrink-0 text-xs font-mono font-bold">
+                {sku ? sku.slice(0, 3) : 'SP'}
+              </div>
+            )}
+            <div className="space-y-0.5 min-w-0">
+              <div className="font-bold text-brand font-mono text-sm tracking-wide break-all">
+                {sku || 'SKU N/A'}
+              </div>
+              <div className="font-semibold text-text-main text-sm break-words line-clamp-2">
+                {name}
+              </div>
+              {line.product.isActive === false && (
+                <Tag color="error" className="text-xs">
+                  Ngưng kinh doanh
+                </Tag>
+              )}
+            </div>
           </div>
-          <div className="font-semibold text-text-main text-sm break-words">
-            {line.product.name}
-          </div>
-          {line.product.isActive === false && (
-            <Tag color="error" className="text-xs">
-              Ngưng kinh doanh
-            </Tag>
-          )}
-        </div>
-      ),
+        );
+      },
     },
     {
       title: 'Lượng yêu cầu',
@@ -475,7 +530,7 @@ const ReplenishmentDetailContent: React.FC<{
                   type="number"
                   min={0}
                   step={1}
-                  aria-label={`Số lượng duyệt ${line.product.sku}`}
+                  aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
                   value={currentVal}
                   onChange={(e) => {
                     const val = Number(e.target.value);
@@ -573,7 +628,12 @@ const ReplenishmentDetailContent: React.FC<{
               Lý do sửa lượng: {line.quantityAdjustmentReason}
             </div>
           )}
-          {!line.reasonNote && !line.quantityAdjustmentReason && (
+          {line.independentNeedReason && (
+            <div className="text-[11px] text-blue-800 bg-blue-50 p-1.5 rounded border border-blue-200">
+              Giải trình cảnh báo: {line.independentNeedReason}
+            </div>
+          )}
+          {!line.reasonNote && !line.quantityAdjustmentReason && !line.independentNeedReason && (
             <span className="text-text-muted italic">—</span>
           )}
         </div>
@@ -704,26 +764,56 @@ const ReplenishmentDetailContent: React.FC<{
   const eligibleLines = detailData ? detailEligibleLines : storeEligibleLines;
 
   return (
-    <div className="w-full min-w-0 space-y-5 p-6">
-      {/* 1. Navigation & Command Header Bar (Dynamics 365 Action Bar style) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/replenishments')}
-            className="text-sm font-semibold"
-          >
-            Quay lại danh sách
-          </Button>
-          <div className="h-4 w-px bg-border-divider hidden sm:block" />
-          <Button icon={<ReloadOutlined />} onClick={reloadOrder} size="small">
-            Làm mới
-          </Button>
+    <PageContainer>
+      {/* 1. Document Title & Pipeline Status Ribbon */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-6 rounded-2xl border border-border-divider shadow-xs">
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={<span className="break-all font-mono">{documentNo}</span>}
+            subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
+            breadcrumbItems={[
+              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
+              documentNo,
+            ]}
+            className="p-0 border-0"
+          />
+          <div className="flex items-center gap-2 mt-2">
+            <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
+              {statusMeta.label}
+            </Tag>
+            <Tag color="blue" className="text-xs font-semibold">
+              Phiên bản v{version}
+            </Tag>
+          </div>
         </div>
 
+        {/* Status Pipeline Ribbon */}
+        <div className="lg:border-l lg:border-border-divider/70 lg:pl-6 shrink-0">
+          <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
+            Trạng thái
+          </div>
+          <ReplenishmentStatusRibbon
+            status={normalizedStatus}
+            hasPurchaseOrder={purchaseOrdersCount > 0}
+          />
+        </div>
+      </div>
+
+      {/* 2. Navigation & Command Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          leftIcon={<ArrowLeftOutlined />}
+          onClick={goBack}
+        >
+          Quay lại
+        </Button>
+
         {/* Action Buttons Hub */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
+            Làm mới
+          </Button>
           {canApprove && (
             <>
               <Button
@@ -777,40 +867,6 @@ const ReplenishmentDetailContent: React.FC<{
         </div>
       </div>
 
-      {/* 2. Document Title & Pipeline Status Ribbon */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-5 rounded-2xl border border-border-divider shadow-xs">
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={<span className="break-all font-mono">{documentNo}</span>}
-            subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
-            breadcrumbItems={[
-              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
-              documentNo,
-            ]}
-            className="p-0 border-0"
-          />
-          <div className="flex items-center gap-2 mt-2">
-            <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
-              {statusMeta.label}
-            </Tag>
-            <Tag color="blue" className="text-xs font-semibold">
-              Phiên bản v{version}
-            </Tag>
-          </div>
-        </div>
-
-        {/* Status Pipeline Ribbon */}
-        <div className="lg:border-l lg:border-border-divider/70 lg:pl-6 shrink-0">
-          <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-            Tiến trình luồng duyệt (Workflow Lifecycle)
-          </div>
-          <ReplenishmentStatusRibbon
-            status={normalizedStatus}
-            hasPurchaseOrder={purchaseOrdersCount > 0}
-          />
-        </div>
-      </div>
-
       {/* 3. Top Smart KPI Cards */}
       <ReplenishmentSmartCards
         totalLines={totalLines}
@@ -822,7 +878,7 @@ const ReplenishmentDetailContent: React.FC<{
       />
 
       {/* 4. Document Information Strip (FastTabs 4-column grid) */}
-      <Card className="border-border-divider shadow-xs p-4">
+      <Card className="border-border-divider shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           {/* Kho tiếp nhận */}
           <div className="space-y-1 min-w-0">
@@ -830,7 +886,7 @@ const ReplenishmentDetailContent: React.FC<{
               <HomeOutlined /> Kho Tiếp Nhận
             </div>
             <div className="font-bold text-text-main text-sm break-words">
-              {warehouseName} ({warehouseCode})
+              {warehouseCode ? `${warehouseName} (${warehouseCode})` : warehouseName}
             </div>
           </div>
 
@@ -855,7 +911,7 @@ const ReplenishmentDetailContent: React.FC<{
             <div className="font-bold text-text-main text-sm break-words">
               {detailData?.createdBy?.fullName || storeOrder?.createdBy || 'Hệ thống'}
             </div>
-            {detailData?.submittedBy && (
+            {detailData?.submittedBy?.fullName && (
               <div className="text-[11px] text-text-muted break-words">
                 Gửi duyệt: {detailData.submittedBy.fullName}
               </div>
@@ -895,7 +951,7 @@ const ReplenishmentDetailContent: React.FC<{
       )}
 
       {/* 5. Main Tabbed Content Area */}
-      <Card className="shadow-xs border-border-divider p-4 sm:p-5">
+      <Card className="shadow-xs border-border-divider">
         <Tabs
           activeKey={activeTab}
           onChange={(key) => {
@@ -1102,16 +1158,22 @@ const ReplenishmentDetailContent: React.FC<{
                                   Chi tiết lượng duyệt từng dòng:
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                  {approval.lines.map((l) => (
-                                    <Tag
-                                      key={l.lineId}
-                                      color={l.outcome === 'APPROVE' ? 'green' : 'red'}
-                                      className="text-xs font-semibold px-2 py-0.5"
-                                    >
-                                      Dòng {l.lineId.slice(-4)}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
-                                      ({l.outcome})
-                                    </Tag>
-                                  ))}
+                                  {approval.lines.map((l, index) => {
+                                    const matchingLine = detailData?.lines?.find((line) => line.id === l.lineId);
+                                    const lineDisplay = matchingLine
+                                      ? `#${matchingLine.lineNo}`
+                                      : (l.lineId ? l.lineId.slice(-4) : `#${index + 1}`);
+                                    return (
+                                      <Tag
+                                        key={l.lineId || index}
+                                        color={l.outcome === 'APPROVE' ? 'green' : 'red'}
+                                        className="text-xs font-semibold px-2 py-0.5"
+                                      >
+                                        Dòng {lineDisplay}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
+                                        ({l.outcome})
+                                      </Tag>
+                                    );
+                                  })}
                                 </div>
                               </div>
                             )}
@@ -1357,7 +1419,7 @@ const ReplenishmentDetailContent: React.FC<{
               className="text-sm"
             />
           </div>
-          {detailData && <ReplenishmentActionAssessment disabled={actionUncertain} key={`approve:${detailData.id}:${approveOpen}`} request={detailData} onConfirmed={setActionEvaluations} />}
+          {detailData && <ReplenishmentActionAssessment disabled={actionUncertain} key={`approve:${detailData.id}:${approveOpen}`} request={detailData} mode="review" />}
         </div>
       </Dialog>
 
@@ -1443,6 +1505,6 @@ const ReplenishmentDetailContent: React.FC<{
         try{await runStableCommand('cancel',{id:detailData.id,expectedVersion:detailData.version,operationKey:crypto.randomUUID(),reason:cancelReason.trim()},value=>cancelRequest(value).unwrap());setCancelOpen(false);setCancelReason('');reloadOrder();}
         catch(cause){const failure=cause as {data?:{message?:string}};message.error(failure.data?.message || 'Không thể hủy yêu cầu.');}
       }}>Xác nhận hủy</Button>}><Input.TextArea disabled={actionUncertain} aria-label="Lý do rút hoặc hủy yêu cầu" rows={3} maxLength={2000} value={cancelReason} onChange={event=>setCancelReason(event.target.value)}/></Dialog>
-    </div>
+    </PageContainer>
   );
 };

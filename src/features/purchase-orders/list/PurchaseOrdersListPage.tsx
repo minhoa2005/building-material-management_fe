@@ -2,11 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingOutlined, ReloadOutlined, ClearOutlined, PlusOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   Alert,
   Button,
   Card,
   Input,
+  PageContainer,
   PageHeader,
   Select,
   Table,
@@ -32,7 +34,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [supplierId, setSupplierId] = useState<string | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [outstandingFilter, setOutstandingFilter] = useState<'YES' | 'NO' | 'UNKNOWN' | undefined>(undefined);
@@ -47,7 +50,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const { data, isLoading, isFetching, error, refetch } = useGetPurchaseOrdersQuery({
     page,
     limit,
-    search: appliedSearch || undefined,
+    search: effectiveSearch || undefined,
     supplierId,
     status: statusFilter,
     outstanding: outstandingFilter,
@@ -58,14 +61,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const orders = data?.data?.items || [];
   const total = data?.data?.total || 0;
 
-  const handleSearch = () => {
-    setPage(1);
-    setAppliedSearch(search.trim());
-  };
-
   const handleClearFilters = () => {
     setSearch('');
-    setAppliedSearch('');
     setSupplierId(undefined);
     setStatusFilter(undefined);
     setOutstandingFilter(undefined);
@@ -82,12 +79,13 @@ export const PurchaseOrdersListPage: React.FC = () => {
       width: 170,
       render: (_, order) => (
         <div className="flex flex-col">
-          <button
-            onClick={() => navigate(`/purchase-orders/${order.id}`)}
-            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer"
+          <Button
+            type="link"
+            to={`/purchase-orders/${order.id}`}
+            className="!p-0 !h-auto text-left font-mono font-bold text-brand hover:underline cursor-pointer"
           >
             {order.documentNo}
-          </button>
+          </Button>
           <span className="text-[11px] text-text-muted mt-0.5">
             Ngày lập: {order.createdAt ? new Date(order.createdAt).toLocaleDateString('vi-VN') : '—'}
           </span>
@@ -197,23 +195,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
   if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem đơn mua hàng." />;
 
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
+    <PageContainer>
       <PageHeader
         title="Danh sách đơn mua hàng"
         icon={<ShoppingOutlined />}
         subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng thực tế từ nhà cung cấp."
-        extra={
-          canCreate && canReadSuppliers && canReadRequests ? (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalOpen(true)}
-              className="font-bold shadow-xs"
-            >
-              Tạo đơn mua hàng
-            </Button>
-          ) : null
-        }
       />
 
       {error ? (
@@ -225,21 +211,27 @@ export const PurchaseOrdersListPage: React.FC = () => {
         />
       ) : null}
 
-      {/* Filter Bar */}
-      <Card className="p-4 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+      {/* Filter & Action Bar */}
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             placeholder="Tìm theo mã PO..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={handleSearch}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            allowClear
           />
 
           <Select
             allowClear
             placeholder="Lọc theo nhà cung cấp"
             value={supplierId}
-            onChange={setSupplierId}
+            onChange={(value) => {
+              setSupplierId(value);
+              setPage(1);
+            }}
             options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
           />
 
@@ -247,7 +239,10 @@ export const PurchaseOrdersListPage: React.FC = () => {
             allowClear
             placeholder="Tiến độ nhận hàng"
             value={outstandingFilter}
-            onChange={setOutstandingFilter}
+            onChange={(value) => {
+              setOutstandingFilter(value);
+              setPage(1);
+            }}
             options={[
               { value: 'YES', label: 'Chưa nhập đủ (Còn phải nhận)' },
               { value: 'NO', label: 'Đã nhận đủ' },
@@ -256,21 +251,31 @@ export const PurchaseOrdersListPage: React.FC = () => {
           />
 
           <div className="flex items-center gap-2">
-            <Button type="primary" onClick={handleSearch}>
-              Tìm kiếm
-            </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
-              Làm mới
-            </Button>
             <Button icon={<ClearOutlined />} onClick={handleClearFilters} variant="ghost">
               Xóa lọc
             </Button>
           </div>
         </div>
-      </Card>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button variant="outline" icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
+            Làm mới
+          </Button>
+          {canCreate && canReadSuppliers && canReadRequests ? (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setCreateModalOpen(true)}
+              className="font-bold shadow-xs"
+            >
+              Tạo đơn mua hàng
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       {/* Main Table */}
-      <Card className="p-4">
+      <Card>
         <Table
           columns={columns}
           dataSource={orders}
@@ -301,7 +306,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           }}
         />
       )}
-    </div>
+    </PageContainer>
   );
 };
 

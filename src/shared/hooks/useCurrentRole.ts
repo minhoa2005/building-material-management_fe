@@ -9,9 +9,9 @@ export interface CurrentUser {
   roles?: string[];
   email?: string;
   roleTitle?: string;
-  warehouseIds?: string[];
   /** Only used by unported demo screens; live APIs use warehouseIds. */
   warehouseId?: string;
+  warehouseIds?: string[];
   permissions?: string[];
 }
 
