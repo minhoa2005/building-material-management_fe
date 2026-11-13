@@ -23,6 +23,8 @@ import type {
   ReplenishmentSourceOption,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
+import { quantityConversions } from "./replenishmentUtils";
+import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
   ReplenishmentSourceSelectModal,
   type SourceSelectionResult,
@@ -36,6 +38,39 @@ interface DraftLine extends CreateReplenishmentLineInput {
     documentType: "stocktakes" | "sales_orders";
     itemLabel?: string;
   };
+}
+
+/** "≈ 28 Viên · 2,5 Thùng" under the quantity input. Shares the lot select's cached query. */
+function QuantityConversionHint({
+  line,
+  units,
+  warehouseId,
+  requestId,
+  allowed,
+}: {
+  line?: DraftLine;
+  units?: ReplenishmentOptionUnit[];
+  warehouseId?: string;
+  requestId?: string;
+  allowed: boolean;
+}) {
+  const lots = useGetReplenishmentLotOptionsInfiniteQuery(
+    {
+      productId: line?.productId ?? "",
+      warehouseId: warehouseId ?? "",
+      ...(requestId ? { requestId } : {}),
+    },
+    { skip: !allowed || !line?.productId || !warehouseId || !line?.lotId },
+  );
+  const lot = line?.lotId
+    ? (lots.currentData ?? lots.data)?.pages
+        ?.flatMap((page) => page?.data?.items ?? [])
+        .find((item) => item.id === line.lotId) ?? {}
+    : undefined;
+  const text = quantityConversions(line?.enteredQty, line?.enteredUnit, units, lot);
+  return text ? (
+    <div className="mt-1 text-[11px] text-text-muted tabular-nums">≈ {text}</div>
+  ) : null;
 }
 
 export interface ReplenishmentProductTableProps {
@@ -350,7 +385,11 @@ export const ReplenishmentProductTable = ({
       ),
       key: "enteredQty",
       width: 120,
-      render: (_, field) => (
+      render: (_, field, index) => {
+        const line = lines[index];
+        const product = products.find((p) => p.id === line?.productId);
+        return (
+        <>
         <Form.Item
           name={[field.name, "enteredQty"]}
           rules={[
@@ -375,7 +414,16 @@ export const ReplenishmentProductTable = ({
             className="w-full"
           />
         </Form.Item>
-      ),
+        <QuantityConversionHint
+          line={line}
+          units={product?.units}
+          warehouseId={warehouseId}
+          requestId={requestId}
+          allowed={authorized}
+        />
+        </>
+        );
+      },
     },
     {
       title: (

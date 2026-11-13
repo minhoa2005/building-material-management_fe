@@ -24,7 +24,7 @@ import { InboundProcessBar } from '@shared/components';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
-import { quantityError } from '@features/return-workflows/quantity';
+import { cartonSplitError, quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import {
@@ -132,6 +132,12 @@ export const PutawayTaskDetailPage: React.FC = () => {
       message.error('Chọn kệ và nhập số lượng trong phạm vi chưa lập lệnh.');
       return;
     }
+    const brokenCarton = payloadLines.map(row => ({ row, line: plannableLines.find(l => l._id === row.receiptLineId) }))
+      .find(({ row, line }) => cartonSplitError(row.qtyBase, line?.piecesPerCarton, line?.looseQtyBase));
+    if (!createCommand.retry && brokenCarton) {
+      message.error(`${brokenCarton.line?.productSkuSnapshot}: ${cartonSplitError(brokenCarton.row.qtyBase, brokenCarton.line?.piecesPerCarton, brokenCarton.line?.looseQtyBase)}`);
+      return;
+    }
     try {
       const { data } = await createCommand.run(() => ({
         receiptId: targetReceiptId, body: { expectedVersion: context.receiptVersion, creationKey: crypto.randomUUID(), lines: payloadLines },
@@ -194,6 +200,17 @@ export const PutawayTaskDetailPage: React.FC = () => {
         render: (_, line) => (
           <span className="font-bold tabular-nums text-slate-900 text-xs">
             {line.unplannedQtyBase}
+          </span>
+        ),
+      },
+      {
+        title: 'Quy cách',
+        key: 'carton',
+        width: 130,
+        render: (_, line) => (
+          <span className="text-[11px] text-slate-500">
+            {line.piecesPerCarton ? `${line.piecesPerCarton} viên/thùng` : '—'}
+            {Number(line.looseQtyBase) > 0 && `; lẻ ${line.looseQtyBase}`}
           </span>
         ),
       },
