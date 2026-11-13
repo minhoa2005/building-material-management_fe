@@ -153,3 +153,51 @@ it('renders "Mở phiếu nhập kho" and back button for a confirmed inspection
   expect(screen.queryByRole('button', { name: /Mở phiếu nhập mua/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Quay lại/ })).toBeInTheDocument();
 });
+
+it('returns to the previous page when history exists and falls back to /inspections on direct entry', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      header: { warehouseId: 'wh', purchaseOrderId: 'po' },
+      items: [
+        { _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '5', qtyBase: '20', details: {
+          qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
+        } },
+      ],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+  );
+
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/purchase-orders/po?tab=docs', '/inspections/confirmed']}>
+        <Routes>
+          <Route path="/purchase-orders/:id" element={<Destination />} />
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+          <Route path="/inspections" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('/purchase-orders/po?tab=docs')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/confirmed']}>
+        <Routes>
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+          <Route path="/inspections" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('/inspections')).toBeInTheDocument();
+});

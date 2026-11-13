@@ -11,7 +11,7 @@ import {
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '../components/CancelDraftModal';
 import { useGetPurchaseOrderQuery, useGetPurchaseOrdersQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
@@ -76,6 +76,7 @@ export const InspectionFormPage: React.FC = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/inspections');
   const canCreate = useHasPermission('goods_receipt_inspection:create');
   const canConfirm = useHasPermission('goods_receipt_inspection:update');
   const isCreate = !id || id === 'create';
@@ -260,11 +261,9 @@ export const InspectionFormPage: React.FC = () => {
         <Button
           variant="outline"
           leftIcon={<ArrowLeftOutlined />}
-          onClick={() =>
-            targetPoId ? navigate(`/purchase-orders/${targetPoId}`) : navigate('/inspections')
-          }
+          onClick={goBack}
         >
-          {targetPoId ? 'Quay lại đơn mua' : 'Quay lại'}
+          Quay lại
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           {isConfirmed && inspectionDoc?.goodsReceiptId && (

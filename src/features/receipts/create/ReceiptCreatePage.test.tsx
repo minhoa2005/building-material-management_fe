@@ -149,3 +149,40 @@ it('edits an OTHER draft with its version and keeps the warehouse fixed', async 
   expect(body).not.toHaveProperty('warehouseId');
   expect(await screen.findByText('at /receipts/other-1?kind=OTHER')).toBeInTheDocument();
 });
+
+it('returns to the previous page on back/cancel or falls back to /receipts on direct entry', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_other:create'] }));
+  server.use(
+    http.get('*/warehouses', () => wrap({ warehouses: [{ id: 'wh', _id: 'wh', code: 'WH', name: 'Kho A' }] })),
+  );
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/returns/cr-9', '/receipts/create?kind=OTHER']}>
+        <Routes>
+          <Route path="/returns/:id" element={<Location />} />
+          <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+          <Route path="/receipts" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Hủy' }));
+  expect(await screen.findByText('at /returns/cr-9')).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/receipts/create?kind=OTHER']}>
+        <Routes>
+          <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+          <Route path="/receipts" element={<Location />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
+  expect(await screen.findByText('at /receipts')).toBeInTheDocument();
+});

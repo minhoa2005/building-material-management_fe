@@ -1,12 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckSquareOutlined } from '@ant-design/icons';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { Button, PageContainer, PageHeader, Result } from '@shared/ui';
 import { ReplenishmentDraftEditor } from '../components/ReplenishmentDraftEditor';
 
 export const ReplenishmentCreatePage: React.FC = () => {
   const canCreate = useHasPermission('replenishment_request:create');
   const navigate = useNavigate();
+  const goBack = useNavigateBack('/replenishments');
 
 
   if (!canCreate) {
@@ -33,13 +34,13 @@ export const ReplenishmentCreatePage: React.FC = () => {
         <Button
           variant="outline"
           leftIcon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/replenishments')}
+          onClick={goBack}
         >
           Quay lại
         </Button>
       </div>
       <ReplenishmentDraftEditor
-        onCancel={() => navigate('/replenishments')}
+        onCancel={goBack}
         onSaved={({ id }) => {
           navigate(`/replenishments/${id}`);
         }}
