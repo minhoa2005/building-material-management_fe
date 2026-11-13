@@ -39,7 +39,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     id: "admin",
     roleName: "Quản trị viên",
     roleTitle: "Quản trị hệ thống",
-    email: "admin",
+    email: "admin@ceratile.vn",
     password: "Admin@123",
     icon: <CrownOutlined className="text-brand" />,
     desc: "Quản lý tài khoản nhân viên, vai trò và quyền; không tham gia nghiệp vụ kho",
@@ -48,7 +48,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     id: "owner",
     roleName: "Chủ cửa hàng",
     roleTitle: "Ban điều hành",
-    email: "chucuahang",
+    email: "owner@ceratile.vn",
     password: "Owner@123",
     icon: <ShopOutlined className="text-brand" />,
     desc: "Cấu hình sản phẩm & lô, phê duyệt bổ sung / chuyển kho / điều chỉnh tồn / trả hàng NCC, xem báo cáo",
@@ -57,7 +57,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     id: "sales",
     roleName: "Nhân viên Bán hàng",
     roleTitle: "Kinh doanh",
-    email: "banhang01",
+    email: "sales@ceratile.vn",
     password: "Sales@123",
     icon: <ShoppingOutlined className="text-brand" />,
     desc: "Tạo đơn bán, báo giá, quản lý tiền cọc và theo dõi công nợ khách",
@@ -66,7 +66,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     id: "warehouse",
     roleName: "Thủ kho & Điều phối",
     roleTitle: "Kho vận",
-    email: "thukho01",
+    email: "warehouse@ceratile.vn",
     password: "Kho@12345678",
     icon: <InboxOutlined className="text-brand" />,
     desc: "Nhập - kiểm - cất hàng, chuyển vị trí / chuyển kho, kiểm kê, soạn hàng xuất kho",
@@ -75,7 +75,7 @@ export const DEMO_ROLES: DemoRolePreset[] = [
     id: "accountant",
     roleName: "Kế toán công nợ",
     roleTitle: "Kế toán",
-    email: "ketoan01",
+    email: "accountant@ceratile.vn",
     password: "KeToan@123",
     icon: <AccountBookOutlined className="text-brand" />,
     desc: "Nhà cung cấp, yêu cầu bổ sung, đơn mua hàng, công nợ nhập và trả hàng NCC",
@@ -91,7 +91,7 @@ export const LoginPage: React.FC = () => {
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() =>
     Boolean(getAccessToken()),
   );
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState("admin@ceratile.vn");
   const [password, setPassword] = useState("Admin@123");
   const [rememberMe, setRememberMe] = useState(true);
   const [selectedRole, setSelectedRole] = useState<string>("admin");
@@ -317,7 +317,7 @@ export const LoginPage: React.FC = () => {
             size="large"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="admin"
+            placeholder="admin@ceratile.vn"
             prefix={<UserOutlined className="text-text-muted" />}
             autoComplete="username"
             allowClear
