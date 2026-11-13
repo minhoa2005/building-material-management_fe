@@ -57,7 +57,7 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
   | Body, table cells, inputs | `md` | 14px |
   | Form labels, captions, badges | `sm` | 12px |
 
-- Limit a page to four font sizes. Establish hierarchy through size and weight, not extra colors. Use weights 400, 500, and 600 only.
+- Limit a page to four font sizes. Establish hierarchy through size and weight, not extra colors. Use weights 400, 500, 600, and 700 only.
 - Minimum size for operational data (codes, quantities, lot/tone/calibre, statuses) is 12px. `xs` (11px) is allowed only for secondary metadata such as timestamps. Do not use 9–10px text.
 - Line-height is unitless: at least 1.5 for body and form text, at least 1.4 for dense table cells, 1.2–1.3 for headings.
 - Numeric columns and quantities use tabular figures (`tabular-nums`) so digits align.

@@ -53,6 +53,7 @@ import {
   formatDateTime,
   formatDecimalNumber,
   approvedBaseQuantity,
+  roundsUpToWhole,
 } from '../components/replenishmentUtils';
 import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDialog';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders';
@@ -212,7 +213,7 @@ const ReplenishmentDetailContent: React.FC<{
         const lines = (detailData.lines || []).map((line) => {
           const userQty = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const reqQty = Number(line.enteredQty || 0);
-          const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1');
+          const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1', roundsUpToWhole(line));
           return {
             lineId: line.id,
             approvedQtyBase: String(approvedBase),
@@ -408,7 +409,10 @@ const ReplenishmentDetailContent: React.FC<{
   // approvedQtys holds the approver's input in the entered unit; totals are in the base unit.
   const approvedLineBase = (l: ReplenishmentLineDetail) =>
     approvedQtys[l.id] != null
-      ? approvedQtys[l.id] * Number(l.conversionSnapshot || 1)
+      ? (() => {
+          const base = approvedQtys[l.id] * Number(l.conversionSnapshot || 1);
+          return roundsUpToWhole(l) ? Math.ceil(Number(base.toFixed(6))) : base;
+        })()
       : Number(l.approvedQtyBase ?? (normalizedStatus === 'APPROVED' ? l.qtyBase : 0) ?? 0);
 
   const totalApprovedQtyBase = detailData?.lines

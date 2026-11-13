@@ -44,12 +44,14 @@ interface DraftLine extends CreateReplenishmentLineInput {
 function QuantityConversionHint({
   line,
   units,
+  wholeBaseUnits,
   warehouseId,
   requestId,
   allowed,
 }: {
   line?: DraftLine;
   units?: ReplenishmentOptionUnit[];
+  wholeBaseUnits?: boolean;
   warehouseId?: string;
   requestId?: string;
   allowed: boolean;
@@ -67,7 +69,7 @@ function QuantityConversionHint({
         ?.flatMap((page) => page?.data?.items ?? [])
         .find((item) => item.id === line.lotId) ?? {}
     : undefined;
-  const text = quantityConversions(line?.enteredQty, line?.enteredUnit, units, lot);
+  const text = quantityConversions(line?.enteredQty, line?.enteredUnit, units, lot, wholeBaseUnits);
   return text ? (
     <div className="mt-1 text-[11px] text-text-muted tabular-nums">≈ {text}</div>
   ) : null;
@@ -417,6 +419,7 @@ export const ReplenishmentProductTable = ({
         <QuantityConversionHint
           line={line}
           units={product?.units}
+          wholeBaseUnits={product?.wholeBaseUnits}
           warehouseId={warehouseId}
           requestId={requestId}
           allowed={authorized}

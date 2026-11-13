@@ -122,6 +122,7 @@ const checkEvaluationWarnings = (
           line.enteredUnit,
           product?.units,
           line.lotId ? {} : undefined,
+          product?.wholeBaseUnits,
         ),
       });
     }

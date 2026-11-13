@@ -1,7 +1,7 @@
 import type { ReplenishmentDetail, ReplenishmentLineDetail, ReplenishmentListItem, ReplenishmentSourceInput, ReplenishmentWorkflowStatus } from '../replenishmentTypes';
 interface NativeItem {
   _id: string; productId: string; productNameSnapshot?: string; productSkuSnapshot?: string;
-  productIsActive?: boolean; productImageUrl?: string;
+  productIsActive?: boolean; productImageUrl?: string; productWholeBaseUnits?: boolean; enteredUomAreaMm2?: string | null;
   enteredUnit: string; enteredQty: string; qtyBase: string; baseUnitSnapshot: string;
   baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; lineNo: number;
   details?: { triggerType?: ReplenishmentSourceInput['triggerType']; reasonNote?: string; quantityAdjustmentReason?: string;
@@ -44,9 +44,10 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
       sku: item.productSkuSnapshot || null,
       isActive: item.productIsActive ?? null,
       imageUrl: item.productImageUrl || null,
+      wholeBaseUnits: item.productWholeBaseUnits,
     },
     enteredQty: item.enteredQty, enteredUnit: item.enteredUnit, lotId: item.lotId,
-    enteredUom: { id: item.enteredUnit, code: item.enteredUnit, name: item.enteredUnit },
+    enteredUom: { id: item.enteredUnit, code: item.enteredUnit, name: item.enteredUnit, areaMm2: item.enteredUomAreaMm2 ?? null },
     conversionId: '', conversionVersion: null, conversionSnapshot: item.baseUnitsPerUnit, qtyBase: item.qtyBase,
     baseUom: { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: item.baseUnitSnapshot },
     approvedQtyBase: item.approvedQtyBase || null, reasonNote: details?.reasonNote || null,

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery } from '@features/replenishments/api/replenishmentsApi';
@@ -12,7 +12,6 @@ import {
   formatScaledDecimal,
   MAX_LINE_NOTE_LENGTH,
   parseDecimalToScaled,
-  suggestRemainingQtyForSplit,
   sumScaledQuantitiesByGroup,
   validateLineNote,
 } from '../../components/purchaseOrderLineUtils';
@@ -172,35 +171,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     setDraftLines((prev) => prev.map((l) => (l.localKey === localKey ? { ...l, note } : l)));
   };
 
-  const handleSplitLine = (target: DraftLineState) => {
-    const groupMeta = groupMetaByRrLine.get(target.rrLineId);
-    const suggestedQty = suggestRemainingQtyForSplit(
-      groupMeta?.totalScaled ?? 0n,
-      groupMeta?.limitScaled ?? null,
-    );
-    const newLine: DraftLineState = {
-      localKey: `${target.rrLineId}__split_${crypto.randomUUID()}`,
-      persistedId: undefined,
-      rrLineId: target.rrLineId,
-      approvalId: target.approvalId,
-      enteredQty: suggestedQty,
-      enteredUomCode: target.enteredUomCode,
-      note: '',
-      productLabel: target.productLabel,
-      touchedQty: false,
-    };
-    setDraftLines((prev) => {
-      let insertIndex = -1;
-      for (let i = 0; i < prev.length; i += 1) {
-        if (prev[i].rrLineId === target.rrLineId) insertIndex = i;
-      }
-      if (insertIndex < 0) return prev;
-      const next = [...prev];
-      next.splice(insertIndex + 1, 0, newLine);
-      return next;
-    });
-  };
-
   const handleRemoveLine = (localKey: string) => {
     setDraftLines((prev) => {
       if (prev.length <= 1) return prev;
@@ -236,6 +206,13 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       const invalidNote = draftLines.some((line) => Boolean(validateLineNote(line.note)));
       if (invalidNote) {
         setError(`Ghi chú dòng tối đa ${MAX_LINE_NOTE_LENGTH} ký tự.`);
+        submitting.current = false;
+        return;
+      }
+
+      // One PO line per RR line; lots are split at inspection and receipt. Older drafts may still hold split lines.
+      if (Array.from(groupMetaByRrLine.values()).some((g) => g.count > 1)) {
+        setError('Mỗi dòng yêu cầu chỉ có một dòng PO. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
         submitting.current = false;
         return;
       }
@@ -403,18 +380,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {pos === 1 && (
-                      <Button
-                        size="small"
-                        variant="outline"
-                        icon={<PlusOutlined />}
-                        disabled={locked || !line.rrLineId}
-                        aria-label={`Tách dòng ${line.productLabel}`}
-                        onClick={() => handleSplitLine(line)}
-                      >
-                        Tách dòng
-                      </Button>
-                    )}
                     {pos > 1 && draftLines.length > 1 && (
                       <Button
                         size="small"

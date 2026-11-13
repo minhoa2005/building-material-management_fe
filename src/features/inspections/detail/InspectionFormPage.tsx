@@ -374,7 +374,7 @@ export const InspectionFormPage: React.FC = () => {
         {/* Khung Theo dõi tình trạng (4 cột) */}
         <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
               Theo dõi tình trạng
             </h3>
             <div className="space-y-3 text-sm">
