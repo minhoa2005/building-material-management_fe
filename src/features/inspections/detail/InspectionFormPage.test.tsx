@@ -130,3 +130,25 @@ it('reloads a saved draft from line details and updates it with its version', as
     lines: [{ id: 'saved-line', poLineId: 'po-line', lotId: 'lot', enteredQty: '3', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' }],
   }));
 });
+
+it('renders "Mở phiếu nhập kho" and back button for a confirmed inspection', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      goodsReceiptId: 'receipt-123',
+      header: { warehouseId: 'wh', purchaseOrderId: 'po' },
+      items: [
+        { _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '5', qtyBase: '20', details: {
+          qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard',
+        } },
+      ],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+  );
+  renderForm('/inspections/confirmed');
+  expect(await screen.findByRole('button', { name: /Mở phiếu nhập kho/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Mở phiếu nhập mua/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Quay lại/ })).toBeInTheDocument();
+});

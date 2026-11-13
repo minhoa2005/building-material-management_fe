@@ -1,9 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '@app/store';
 import { routesConfig } from '@app/routes.config';
+import { server } from '@test/msw/server';
 import { ProductListPage } from './list/ProductListPage';
 import { ProductDetailPage } from './detail/ProductDetailPage';
 import { LotsListPage } from '@features/lots';
@@ -87,6 +89,29 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
   });
 
   describe('M-N03: ProductDetailPage for warehouse', () => {
+    it('keeps historical conversions visible when their unit is missing', async () => {
+      server.use(http.get('*/products/prod-legacy/conversions', () => HttpResponse.json({
+        success: true,
+        data: {
+          items: [{
+            id: 'legacy-conversion',
+            version: 1,
+            uom: null,
+            basePerUnit: '4',
+            validFrom: '2020-02-01T00:00:00.000Z',
+            verificationReference: 'Quy cách lịch sử',
+          }],
+          total: 1,
+          page: 1,
+          limit: 50,
+        },
+      })));
+      renderWithRole(<ProductDetailPage />, '/products/prod-legacy');
+      fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử quy đổi' }));
+      expect(await screen.findByText('Không tìm thấy đơn vị tính')).toBeInTheDocument();
+      expect(screen.getByText('Quy cách lịch sử')).toBeInTheDocument();
+    });
+
     it('renders read-only product tabs and hides edit button', async () => {
       renderWithRole(<ProductDetailPage />, '/products/prod-01');
 

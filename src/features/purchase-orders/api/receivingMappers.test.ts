@@ -56,7 +56,7 @@ describe('receiving mappers', () => {
       documentNo: 'INS-2',
       workflowStatus: 'COMPLETED',
       version: 1,
-      header: {},
+      header: {} as any,
     });
     expect(result._id).toBe('inspection-no-arrival');
     expect(result.header.purchaseOrderId).toBe('');
@@ -71,13 +71,13 @@ describe('receiving mappers', () => {
             documentNo: 'INS-1',
             workflowStatus: 'COMPLETED',
             version: 1,
-            header: {},
+            header: {} as any,
           },
           null as never,
         ],
       },
     } as never);
     expect(listResult.data?.items).toHaveLength(1);
-    expect(listResult.data?.items[0]._id).toBe('ins-1');
+    expect(listResult.data?.items?.[0]._id).toBe('ins-1');
   });
 });

@@ -10,7 +10,7 @@ export const navigationCaption = (role: string) => ({
 export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
   const definitions = [
     { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/movements', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
-    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Nhập & bổ sung hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/receipts', '/suppliers'], prefixes: [] },
+    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/purchase-orders', '/replenishments', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'], prefixes: [] },
     { key: 'outbound', label: role === 'sales' ? 'Bán hàng & giao nhận' : 'Xuất & giao hàng', icon: <ExportOutlined />, paths: ['/issue-requests', '/orders', '/outbound-deliveries', '/warehouse/outbound-deliveries', '/picking-tasks'], prefixes: [] },
     { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/transfers'], prefixes: [] },
     { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktakes', '/adjustments'], prefixes: [] },
@@ -21,6 +21,7 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
   ];
   const priorities: Record<string, string[]> = {
     owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'administration'],
+    warehouse: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'administration'],
     sales: ['outbound', 'stock', 'receiving', 'returns', 'reports', 'movement', 'counting', 'settings', 'administration'],
     accountant: ['receiving', 'returns', 'reports', 'stock', 'outbound', 'movement', 'counting', 'settings', 'administration'],
     admin: ['administration', 'settings', 'stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports'],
@@ -31,8 +32,16 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
   const groups: MenuGroup[] = definitions.flatMap(definition => {
     const items = entries.filter(entry => !assigned.has(entry.key) && entry.path && (definition.paths.includes(entry.path) || definition.prefixes.some(prefix => entry.path!.startsWith(prefix))));
     items.forEach(item => assigned.add(item.key));
-    return items.length ? [{ key: `${role}-${definition.key}`, label: definition.label, icon: definition.icon,
-      items: items.map(item => ({ key: item.key, label: item.label, path: item.path!, badge: item.badge } satisfies MenuItem)) }] : [];
+    const sortedItems = [...items].sort((a, b) => {
+      const idxA = definition.paths.indexOf(a.path!);
+      const idxB = definition.paths.indexOf(b.path!);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return 0;
+    });
+    return sortedItems.length ? [{ key: `${role}-${definition.key}`, label: definition.label, icon: definition.icon,
+      items: sortedItems.map(item => ({ key: item.key, label: item.label, path: item.path!, badge: item.badge } satisfies MenuItem)) }] : [];
   });
   const overviewLabels: Record<string, string> = { '/owner': 'Tổng quan điều hành', '/warehouse': 'Tổng quan kho', '/sales': 'Tổng quan bán hàng' };
   const remaining = entries.filter(entry => !assigned.has(entry.key));

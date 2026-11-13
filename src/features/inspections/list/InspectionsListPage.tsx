@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { EyeOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Button, Card, PageHeader, Table, Tag } from '@shared/ui';
+import { Link, useNavigate } from 'react-router-dom';
+import { EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Input, PageContainer, PageHeader, Table, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
@@ -58,19 +58,20 @@ export const InspectionsListPage: React.FC = () => {
       title: 'Mã biên bản',
       dataIndex: 'documentNo',
       key: 'documentNo',
+      width: 170,
       render: (docNo: string, record) => (
-        <button
-          type="button"
-          onClick={() => record?._id && navigate(`/inspections/${record._id}`)}
-          className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
+        <Link
+          to={`/inspections/${record._id}`}
+          className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline text-left"
         >
           {docNo || record?.documentNo || '—'}
-        </button>
+        </Link>
       ),
     },
     {
       title: 'Đơn mua hàng',
       key: 'po',
+      width: 140,
       render: (_, record) => (
         <span className="font-mono text-xs text-slate-700">
           {record?.header?.purchaseOrderId || '—'}
@@ -80,6 +81,7 @@ export const InspectionsListPage: React.FC = () => {
     {
       title: 'Thời điểm nhận',
       key: 'arrivedAt',
+      width: 160,
       render: (_, record) => (
         <span className="tabular-nums text-xs text-slate-600">
           {formatDateTime(record?.header?.arrivedAt || record?.createdAt)}
@@ -89,6 +91,7 @@ export const InspectionsListPage: React.FC = () => {
     {
       title: 'Người giao hàng',
       key: 'deliverer',
+      width: 160,
       render: (_, record) => (
         <span className="text-xs font-medium text-slate-800">
           {record?.header?.delivererName || '—'}
@@ -98,6 +101,7 @@ export const InspectionsListPage: React.FC = () => {
     {
       title: 'Số phiếu giao',
       key: 'deliveryReference',
+      width: 140,
       render: (_, record) => (
         <span className="font-mono text-xs text-slate-600">
           {record?.header?.deliveryReference || '—'}
@@ -108,6 +112,7 @@ export const InspectionsListPage: React.FC = () => {
       title: 'Trạng thái',
       dataIndex: 'workflowStatus',
       key: 'workflowStatus',
+      width: 130,
       render: (st: string) => {
         let label = '—';
         let color: 'success' | 'warning' | 'error' | 'default' = 'default';
@@ -127,6 +132,7 @@ export const InspectionsListPage: React.FC = () => {
     {
       title: 'Phiếu nhập liên kết',
       key: 'gr',
+      width: 140,
       render: (_, record) =>
         record?.goodsReceiptId ? (
           <Button
@@ -143,6 +149,7 @@ export const InspectionsListPage: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'action',
+      width: 100,
       align: 'center',
       render: (_, record) => (
         <Button
@@ -157,7 +164,7 @@ export const InspectionsListPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-4 p-6">
+    <PageContainer>
       <InboundProcessBar activeKeyOverride="inspections" />
 
       <PageHeader
@@ -184,43 +191,35 @@ export const InspectionsListPage: React.FC = () => {
         }
       />
 
-      <Card className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
-        {/* Bộ lọc và Tìm kiếm */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              placeholder="Tìm theo số phiếu, người giao..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-64 rounded border border-slate-300 px-3 py-1.5 text-xs text-slate-800 focus:border-brand focus:outline-hidden"
-            />
-            <div className="flex items-center gap-1 rounded border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              {[
-                { label: 'Tất cả', val: undefined },
-                { label: 'Bản nháp', val: 'DRAFT' },
-                { label: 'Đã chốt kiểm', val: 'CONFIRMED' },
-                { label: 'Đã hủy', val: 'CANCELLED' },
-              ].map((tab) => (
-                <button
-                  key={tab.label}
-                  type="button"
-                  onClick={() => {
-                    setStatus(tab.val);
-                    setPage(1);
-                  }}
-                  className={`rounded px-2.5 py-1 font-medium transition-colors ${
-                    status === tab.val
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <span className="text-xs text-slate-500">Tổng số: {total} biên bản</span>
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
+        {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
+        <Tabs
+          activeKey={status ?? 'ALL'}
+          onChange={(key) => {
+            setStatus(key === 'ALL' ? undefined : key);
+            setPage(1);
+          }}
+          items={[
+            { key: 'ALL', label: 'Tất cả' },
+            { key: 'DRAFT', label: 'Bản nháp' },
+            { key: 'CONFIRMED', label: 'Đã chốt kiểm' },
+            { key: 'CANCELLED', label: 'Đã hủy' },
+          ]}
+        />
+
+        {/* Thanh tìm kiếm và tổng số lượng */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+          <Input
+            placeholder="Tìm theo số phiếu, người giao..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            allowClear
+            prefix={<SearchOutlined className="text-slate-400" />}
+            className="w-72"
+          />
+          <span className="text-xs text-slate-500">
+            Tổng số: <strong className="text-slate-800 font-semibold">{total}</strong> biên bản
+          </span>
         </div>
 
         <Table<InspectionDocument>
@@ -228,11 +227,13 @@ export const InspectionsListPage: React.FC = () => {
           dataSource={filteredItems}
           rowKey={(record) => record?._id || ''}
           loading={isLoading}
+          scroll={{ x: 1040 }}
           pagination={{
             current: page,
             pageSize: 10,
             total,
             onChange: (p) => setPage(p),
+            showSizeChanger: false,
           }}
           locale={{
             emptyText: (
@@ -242,7 +243,7 @@ export const InspectionsListPage: React.FC = () => {
             ),
           }}
         />
-      </Card>
-    </div>
+      </div>
+    </PageContainer>
   );
 };

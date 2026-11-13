@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -58,7 +58,7 @@ export function CustodyDetailPage() {
     }
   };
   const status = doc.workflowStatus === 'DRAFT' ? 'Chờ đưa vào khu' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="custody" />
     <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} extra={<Button to="/custody-receipts">Về danh sách</Button>} />
     <Steps current={0} items={[{ title: 'Đưa vào khu tạm giữ', status: doc.workflowStatus === 'DRAFT' ? 'process' : 'finish' }]} />
@@ -71,8 +71,19 @@ export function CustodyDetailPage() {
           <div><dt className="text-slate-500">Biên bản kiểm nguồn</dt><dd>{doc.sourceInspection ?
             <Link className="text-brand" to={`/inspections/${encodeURIComponent(doc.sourceInspection.id)}`}>{doc.sourceInspection.documentNo}</Link> : '—'}</dd></div>
           <div><label className="block text-slate-500" htmlFor="custody-handover">Người bàn giao{editable && ' *'}</label>
-            {editable ? <input id="custody-handover" className="rounded border border-slate-300 px-2 py-1" maxLength={160} required
-              disabled={locked} value={handedOverBy} onChange={e => setHandedOverBy(e.target.value)} /> : doc.header.handedOverBy ?? '—'}</div>
+            {editable ? (
+              <Input
+                id="custody-handover"
+                maxLength={160}
+                required
+                disabled={locked}
+                value={handedOverBy}
+                onChange={e => setHandedOverBy(e.target.value)}
+                className="mt-1"
+              />
+            ) : (
+              doc.header.handedOverBy ?? '—'
+            )}</div>
         </dl>
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
@@ -93,15 +104,27 @@ export function CustodyDetailPage() {
             options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
             onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
           row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
-        ...(editable && lines.some(measured) ? [{ title: 'Thể tích đo (mm³)', render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ?
-          <input aria-label="Thể tích thực đo" type="number" min="0" step="any" disabled={locked}
-            className="w-32 rounded border border-slate-300 px-2 py-1 text-right tabular-nums"
-            value={volumes[row._id] ?? ''} onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))} /> : '—' }] : []),
+        ...(editable && lines.some(measured) ? [{
+          title: 'Thể tích đo (mm³)',
+          render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ? (
+            <Input
+              aria-label="Thể tích thực đo"
+              type="number"
+              size="small"
+              min="0"
+              step="any"
+              disabled={locked}
+              className="w-32 text-right tabular-nums"
+              value={volumes[row._id] ?? ''}
+              onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))}
+            />
+          ) : '—',
+        }] : []),
       ]} />
     </Card>
     {editable && <div className="sticky bottom-0 flex justify-end border-t border-slate-200 bg-white p-3">
       <Button type="primary" leftIcon={<CheckOutlined />} disabled={!command.retry && (!valid || !locations.length)} loading={isLoading}
         onClick={() => void handlePost()}>{command.retry ? 'Thử lại' : 'Đưa vào khu tạm giữ'}</Button>
     </div>}
-  </div>;
+  </PageContainer>;
 }

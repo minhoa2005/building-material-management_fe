@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Button, Card, PageHeader, Tag } from '@shared/ui';
+import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
 import { InboundProcessBar } from '@shared/components';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
@@ -13,7 +13,7 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
   const reference = documentKind === 'CUSTOMER_RETURN' ? { id: header.returnId, route: '/returns' }
     : documentKind === 'FAILED_DELIVERY' ? { id: header.failedDeliveryId, route: '/failed-deliveries' }
     : { id: header.transferRequestId, route: '/transfers' };
-  return <div className="w-full min-w-0 space-y-4 p-6">
+  return <PageContainer>
     <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={receipt.documentNo} extra={<Button to="/receipts">Về danh sách</Button>} />
     <div className="grid gap-4 lg:grid-cols-12">
@@ -31,5 +31,5 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
       </Card>
     </div>
     <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
-  </div>;
+  </PageContainer>;
 }

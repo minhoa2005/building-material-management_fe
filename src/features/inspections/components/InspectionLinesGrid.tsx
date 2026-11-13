@@ -1,6 +1,7 @@
 import React from 'react';
 import { DeleteOutlined, PlusOutlined, ScissorOutlined } from '@ant-design/icons';
-import { Button } from '@shared/ui';
+import { Button, Input, Select, Table, Tag, Tooltip } from '@shared/ui';
+import type { ColumnsType } from '@shared/ui';
 import type {
   InspectionContextResponse,
   InspectionLineItem,
@@ -141,327 +142,400 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     .filter((l) => l.ownershipDecision === 'CUSTODY')
     .reduce((sum, l) => sum + (parseFloat(l.enteredQty) || 0), 0);
 
+  const columns: ColumnsType<InspectionLineItem> = [
+    {
+      title: '#',
+      key: 'index',
+      width: 50,
+      align: 'center',
+      render: (_, __, idx) => (
+        <span className="font-mono text-slate-400 text-xs">{idx + 1}</span>
+      ),
+    },
+    {
+      title: 'Mặt hàng',
+      key: 'poLineId',
+      width: 220,
+      render: (_, line, idx) => {
+        const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+        if (readOnly) {
+          return (
+            <div>
+              <div className="font-semibold text-slate-800 text-xs">
+                {line.productNameSnapshot || poLine?.productNameSnapshot || '—'}
+              </div>
+              <div className="font-mono text-[11px] text-slate-500">
+                {line.productSkuSnapshot || poLine?.productSkuSnapshot}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <Select
+            aria-label="Chọn mặt hàng"
+            disabled={Boolean(line.id)}
+            value={line.poLineId}
+            size="small"
+            className="w-full text-xs font-medium"
+            onChange={(newPoLineId) => {
+              const newPoLine = context?.lines?.find((l) => Boolean(l && l._id === newPoLineId));
+              const batches =
+                context?.batches?.filter((b) => Boolean(b && b.productId === newPoLine?.productId)) || [];
+              handleUpdateLine(idx, {
+                poLineId: newPoLineId as string,
+                lotId: batches[0]?.id || '',
+              });
+            }}
+            options={context?.lines?.filter(Boolean).map((p) => ({
+              value: p._id,
+              label: p.productNameSnapshot || p.productSkuSnapshot || p._id,
+            }))}
+          />
+        );
+      },
+    },
+    {
+      title: 'ĐVT',
+      key: 'uom',
+      width: 80,
+      render: (_, line) => {
+        const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+        return (
+          <span className="text-slate-600 text-xs">
+            {line.enteredUomCodeSnapshot || poLine?.enteredUnit || poLine?.baseUnitSnapshot || '—'}
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Còn phải giao',
+      key: 'outstanding',
+      width: 110,
+      align: 'right',
+      render: (_, line) => {
+        const qtyInfo = context?.quantities?.find((q) => Boolean(q && q.lineId === line.poLineId));
+        return (
+          <span className="font-medium tabular-nums text-slate-700 text-xs">
+            {qtyInfo?.outstandingQtyBase ?? '—'}
+          </span>
+        );
+      },
+    },
+    {
+      title: 'SL thực nhận *',
+      key: 'enteredQty',
+      width: 120,
+      align: 'right',
+      render: (_, line, idx) => {
+        const lineErr = errors[idx];
+        if (readOnly) {
+          return (
+            <span className="font-semibold tabular-nums text-slate-900 text-xs">
+              {line.enteredQty}
+            </span>
+          );
+        }
+        return (
+          <div>
+            <Input
+              type="number"
+              min="0"
+              step="any"
+              size="small"
+              value={line.enteredQty}
+              onChange={(e) => handleUpdateLine(idx, { enteredQty: e.target.value })}
+              status={lineErr?.enteredQty ? 'error' : undefined}
+              className="w-full text-right font-semibold text-xs tabular-nums"
+            />
+            {lineErr?.enteredQty && (
+              <span className="block text-[10px] text-red-600 mt-0.5">
+                {lineErr.enteredQty}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Số lô / HSD *',
+      key: 'lotId',
+      width: 180,
+      render: (_, line, idx) => {
+        const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+        const productBatches =
+          context?.batches?.filter((b) => Boolean(b && b.productId === poLine?.productId)) || [];
+        const lineErr = errors[idx];
+
+        if (readOnly) {
+          return (
+            <span className="font-mono text-slate-700 text-xs">
+              {line.lotLabelSnapshot || line.lotId || '—'}
+            </span>
+          );
+        }
+
+        if (productBatches.length > 0) {
+          return (
+            <div>
+              <Select
+                aria-label="Chọn số lô"
+                size="small"
+                value={line.lotId}
+                onChange={(val) => handleUpdateLine(idx, { lotId: val as string })}
+                status={lineErr?.lotId ? 'error' : undefined}
+                className="w-full font-mono text-xs"
+                options={productBatches.map((b) => ({
+                  value: b.id,
+                  label: `${b.manufacturerLot} (${b.piecesPerCarton}/thùng)`,
+                }))}
+              />
+              {lineErr?.lotId && (
+                <span className="block text-[10px] text-red-600 mt-0.5">
+                  {lineErr.lotId}
+                </span>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <div>
+            <Input
+              size="small"
+              placeholder="Nhập mã lô..."
+              value={line.lotId}
+              onChange={(e) => handleUpdateLine(idx, { lotId: e.target.value })}
+              status={lineErr?.lotId ? 'error' : undefined}
+              className="w-full font-mono text-xs"
+            />
+            {lineErr?.lotId && (
+              <span className="block text-[10px] text-red-600 mt-0.5">
+                {lineErr.lotId}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Chất lượng',
+      key: 'qualityCode',
+      width: 140,
+      render: (_, line, idx) => {
+        if (readOnly) {
+          const qualityLabel = QUALITY_OPTIONS.find((o) => o.value === line.qualityCode)?.label || line.qualityCode;
+          const color = line.qualityCode === 'GOOD' ? 'success' : line.qualityCode === 'DAMAGED' ? 'error' : line.qualityCode === 'BLOCKED' ? 'purple' : 'warning';
+          return <Tag color={color}>{qualityLabel}</Tag>;
+        }
+        return (
+          <Select
+            aria-label="Chất lượng"
+            size="small"
+            value={line.qualityCode}
+            onChange={(val) =>
+              handleUpdateLine(idx, {
+                qualityCode: val as InspectionLineItem['qualityCode'],
+              })
+            }
+            className="w-full text-xs"
+            options={QUALITY_OPTIONS}
+          />
+        );
+      },
+    },
+    {
+      title: 'Bao bì',
+      key: 'packagingCondition',
+      width: 140,
+      render: (_, line, idx) => {
+        if (readOnly) {
+          return (
+            <span className="text-slate-700 text-xs">
+              {PACKAGING_OPTIONS.find((o) => o.value === line.packagingCondition)?.label || line.packagingCondition}
+            </span>
+          );
+        }
+        return (
+          <Select
+            aria-label="Tình trạng bao bì"
+            size="small"
+            value={line.packagingCondition}
+            onChange={(val) =>
+              handleUpdateLine(idx, {
+                packagingCondition: val as InspectionLineItem['packagingCondition'],
+              })
+            }
+            className="w-full text-xs"
+            options={PACKAGING_OPTIONS}
+          />
+        );
+      },
+    },
+    {
+      title: 'Quyết định',
+      key: 'ownershipDecision',
+      width: 160,
+      render: (_, line, idx) => {
+        if (readOnly) {
+          const decisionLabel = DECISION_OPTIONS.find((o) => o.value === line.ownershipDecision)?.label || line.ownershipDecision;
+          const color = line.ownershipDecision === 'ACCEPT' ? 'success' : line.ownershipDecision === 'CUSTODY' ? 'warning' : 'error';
+          return <Tag color={color}>{decisionLabel}</Tag>;
+        }
+        return (
+          <Select
+            aria-label="Quyết định xử lý"
+            size="small"
+            value={line.ownershipDecision}
+            onChange={(val) =>
+              handleUpdateLine(idx, {
+                ownershipDecision: val as InspectionLineItem['ownershipDecision'],
+              })
+            }
+            className="w-full text-xs font-semibold"
+            options={DECISION_OPTIONS}
+          />
+        );
+      },
+    },
+    {
+      title: 'Bãi tiếp nhận',
+      key: 'destinationLocationId',
+      width: 170,
+      render: (_, line, idx) => {
+        const isAccept = line.ownershipDecision === 'ACCEPT';
+        const lineErr = errors[idx];
+
+        if (!isAccept) {
+          return (
+            <Tag color="warning" className="text-xs">
+              Kho tạm giữ
+            </Tag>
+          );
+        }
+
+        if (readOnly) {
+          return (
+            <span className="text-slate-800 font-medium text-xs">
+              {context?.locations?.find((l) => Boolean(l && l._id === line.destinationLocationId))?.code ||
+                line.destinationLocationId ||
+                '—'}
+            </span>
+          );
+        }
+
+        return (
+          <div>
+            <Select
+              aria-label="Vị trí tiếp nhận"
+              size="small"
+              value={line.destinationLocationId || undefined}
+              placeholder="-- Chọn bãi tiếp nhận --"
+              onChange={(val) => handleUpdateLine(idx, { destinationLocationId: (val as string) || undefined })}
+              status={lineErr?.destinationLocationId ? 'error' : undefined}
+              className="w-full text-xs"
+              options={receivingLocations}
+              allowClear
+            />
+            {lineErr?.destinationLocationId && (
+              <span className="block text-[10px] text-red-600 mt-0.5">
+                {lineErr.destinationLocationId}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Ghi chú',
+      key: 'handlingNote',
+      width: 180,
+      render: (_, line, idx) => {
+        if (readOnly) {
+          return <span className="text-slate-600 text-xs italic">{line.handlingNote || '—'}</span>;
+        }
+        return (
+          <Input
+            aria-label="Ghi chú dòng kiểm"
+            size="small"
+            maxLength={2000}
+            value={line.handlingNote ?? ''}
+            placeholder="Ghi chú..."
+            onChange={(e) => handleUpdateLine(idx, { handlingNote: e.target.value })}
+            className="w-full text-xs"
+          />
+        );
+      },
+    },
+  ];
+
+  if (!readOnly) {
+    columns.push({
+      title: 'Thao tác',
+      key: 'actions',
+      width: 90,
+      align: 'center',
+      render: (_, line, idx) => (
+        <div className="flex items-center justify-center gap-1">
+          <Tooltip title="Tách dòng này thành phần đạt và phần lỗi">
+            <Button
+              size="small"
+              variant="outline"
+              title="Tách dòng này thành phần đạt và phần lỗi"
+              icon={<ScissorOutlined />}
+              onClick={() => handleSplitLine(idx)}
+              disabled={Number(line.enteredQty) < 2}
+              className="text-slate-500 hover:text-brand"
+            />
+          </Tooltip>
+          <Tooltip title="Xóa dòng">
+            <Button
+              size="small"
+              variant="danger-outline"
+              title="Xóa dòng"
+              icon={<DeleteOutlined />}
+              onClick={() => handleRemoveLine(idx)}
+              disabled={lines.length <= 1}
+            />
+          </Tooltip>
+        </div>
+      ),
+    });
+  }
+
   return (
     <div className="w-full space-y-3">
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700">
-              <th className="py-2.5 px-3 w-10 text-center">#</th>
-              <th className="py-2.5 px-3 w-48">Mặt hàng</th>
-              <th className="py-2.5 px-3 w-20">ĐVT</th>
-              <th className="py-2.5 px-3 w-24 text-right">Còn phải giao</th>
-              <th className="py-2.5 px-3 w-28 text-right">SL thực nhận *</th>
-              <th className="py-2.5 px-3 w-40">Số lô / HSD *</th>
-              <th className="py-2.5 px-3 w-32">Chất lượng</th>
-              <th className="py-2.5 px-3 w-32">Bao bì</th>
-              <th className="py-2.5 px-3 w-36">Quyết định</th>
-              <th className="py-2.5 px-3 w-40">Bãi tiếp nhận</th>
-              <th className="py-2.5 px-3 w-40">Ghi chú</th>
-              {!readOnly && <th className="py-2.5 px-3 w-20 text-center">Thao tác</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {lines.map((line, idx) => {
-              const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
-              const qtyInfo = context?.quantities?.find((q) => Boolean(q && q.lineId === line.poLineId));
-              const productBatches =
-                context?.batches?.filter((b) => Boolean(b && b.productId === poLine?.productId)) || [];
-
-              const lineErr = errors[idx];
-
-              const isAccept = line.ownershipDecision === 'ACCEPT';
-
-              return (
-                <tr key={line.id || line._id || idx} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-2 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
-                  
-                  {/* Mặt hàng */}
-                  <td className="py-2 px-3">
-                    {readOnly ? (
-                      <div>
-                        <div className="font-semibold text-slate-800">
-                          {line.productNameSnapshot || poLine?.productNameSnapshot || '—'}
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-500">
-                          {line.productSkuSnapshot || poLine?.productSkuSnapshot}
-                        </div>
-                      </div>
-                    ) : (
-                      <select
-                        aria-label="Chọn mặt hàng"
-                        disabled={Boolean(line.id)}
-                        value={line.poLineId}
-                        onChange={(e) => {
-                          const newPoLineId = e.target.value;
-                          const newPoLine = context?.lines?.find((l) => Boolean(l && l._id === newPoLineId));
-                          const batches =
-                            context?.batches?.filter((b) => Boolean(b && b.productId === newPoLine?.productId)) || [];
-                          handleUpdateLine(idx, {
-                            poLineId: newPoLineId,
-                            lotId: batches[0]?.id || '',
-                          });
-                        }}
-                        className="w-full text-xs rounded border border-slate-300 py-1 px-2 font-medium text-slate-800 focus:border-brand focus:outline-hidden"
-                      >
-                        {context?.lines?.filter(Boolean).map((p) => (
-                          <option key={p._id} value={p._id}>
-                            {p.productNameSnapshot || p.productSkuSnapshot || p._id}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-
-                  {/* ĐVT */}
-                  <td className="py-2 px-3 text-slate-600">
-                    {line.enteredUomCodeSnapshot || poLine?.enteredUnit || poLine?.baseUnitSnapshot || '—'}
-                  </td>
-
-                  {/* Còn phải giao */}
-                  <td className="py-2 px-3 text-right font-medium tabular-nums text-slate-700">
-                    {qtyInfo?.outstandingQtyBase ?? '—'}
-                  </td>
-
-                  {/* SL thực nhận */}
-                  <td className="py-2 px-3 text-right">
-                    {readOnly ? (
-                      <span className="font-semibold tabular-nums text-slate-900">
-                        {line.enteredQty}
-                      </span>
-                    ) : (
-                      <div>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={line.enteredQty}
-                          onChange={(e) => handleUpdateLine(idx, { enteredQty: e.target.value })}
-                          className={`w-full text-right font-semibold text-xs tabular-nums rounded border py-1 px-2 focus:outline-hidden ${
-                            lineErr?.enteredQty
-                              ? 'border-red-500 bg-red-50 text-red-900'
-                              : 'border-slate-300 text-slate-900 focus:border-brand'
-                          }`}
-                        />
-                        {lineErr?.enteredQty && (
-                          <span className="block text-[10px] text-red-600 mt-0.5">
-                            {lineErr.enteredQty}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-
-                  {/* Số lô / HSD */}
-                  <td className="py-2 px-3">
-                    {readOnly ? (
-                      <span className="font-mono text-slate-700">
-                        {line.lotLabelSnapshot || line.lotId || '—'}
-                      </span>
-                    ) : productBatches.length > 0 ? (
-                      <select
-                        aria-label="Chọn số lô"
-                        value={line.lotId}
-                        onChange={(e) => handleUpdateLine(idx, { lotId: e.target.value })}
-                        className="w-full text-xs rounded border border-slate-300 py-1 px-2 font-mono text-slate-800 focus:border-brand focus:outline-hidden"
-                      >
-                        {productBatches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.manufacturerLot} ({b.piecesPerCarton}/thùng)
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        placeholder="Nhập mã lô..."
-                        value={line.lotId}
-                        onChange={(e) => handleUpdateLine(idx, { lotId: e.target.value })}
-                        className="w-full text-xs rounded border border-slate-300 py-1 px-2 font-mono text-slate-800 focus:border-brand focus:outline-hidden"
-                      />
-                    )}
-                  </td>
-
-                  {/* Chất lượng */}
-                  <td className="py-2 px-3">
-                    {readOnly ? (
-                      <span className="font-medium text-slate-800">
-                        {QUALITY_OPTIONS.find((o) => o.value === line.qualityCode)?.label || line.qualityCode}
-                      </span>
-                    ) : (
-                      <select
-                        aria-label="Chất lượng"
-                        value={line.qualityCode}
-                        onChange={(e) =>
-                          handleUpdateLine(idx, {
-                            qualityCode: e.target.value as InspectionLineItem['qualityCode'],
-                          })
-                        }
-                        className="w-full text-xs rounded border border-slate-300 py-1 px-2 text-slate-800 focus:border-brand focus:outline-hidden"
-                      >
-                        {QUALITY_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-
-                  {/* Bao bì */}
-                  <td className="py-2 px-3">
-                    {readOnly ? (
-                      <span className="text-slate-700">
-                        {PACKAGING_OPTIONS.find((o) => o.value === line.packagingCondition)?.label || line.packagingCondition}
-                      </span>
-                    ) : (
-                      <select
-                        aria-label="Tình trạng bao bì"
-                        value={line.packagingCondition}
-                        onChange={(e) =>
-                          handleUpdateLine(idx, {
-                            packagingCondition: e.target.value as InspectionLineItem['packagingCondition'],
-                          })
-                        }
-                        className="w-full text-xs rounded border border-slate-300 py-1 px-2 text-slate-800 focus:border-brand focus:outline-hidden"
-                      >
-                        {PACKAGING_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-
-                  {/* Quyết định */}
-                  <td className="py-2 px-3">
-                    {readOnly ? (
-                      <span
-                        className={`font-semibold text-xs ${
-                          line.ownershipDecision === 'ACCEPT'
-                            ? 'text-emerald-700'
-                            : line.ownershipDecision === 'CUSTODY'
-                            ? 'text-amber-700'
-                            : 'text-red-700'
-                        }`}
-                      >
-                        {DECISION_OPTIONS.find((o) => o.value === line.ownershipDecision)?.label ||
-                          line.ownershipDecision}
-                      </span>
-                    ) : (
-                      <select
-                        aria-label="Quyết định xử lý"
-                        value={line.ownershipDecision}
-                        onChange={(e) =>
-                          handleUpdateLine(idx, {
-                            ownershipDecision: e.target.value as InspectionLineItem['ownershipDecision'],
-                          })
-                        }
-                        className={`w-full text-xs font-semibold rounded border py-1 px-2 focus:outline-hidden ${
-                          line.ownershipDecision === 'ACCEPT'
-                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                            : line.ownershipDecision === 'CUSTODY'
-                            ? 'border-amber-300 bg-amber-50 text-amber-800'
-                            : 'border-red-300 bg-red-50 text-red-800'
-                        }`}
-                      >
-                        {DECISION_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-
-                  {/* Vị trí tiếp nhận */}
-                  <td className="py-2 px-3">
-                    {isAccept ? (
-                      readOnly ? (
-                        <span className="text-slate-800 font-medium">
-                          {context?.locations?.find((l) => Boolean(l && l._id === line.destinationLocationId))?.code ||
-                            line.destinationLocationId ||
-                            '—'}
-                        </span>
-                      ) : (
-                        <select
-                          aria-label="Vị trí tiếp nhận"
-                          value={line.destinationLocationId || ''}
-                          onChange={(e) => handleUpdateLine(idx, { destinationLocationId: e.target.value })}
-                          className="w-full text-xs rounded border border-slate-300 py-1 px-2 text-slate-800 focus:border-brand focus:outline-hidden"
-                        >
-                          <option value="">-- Chọn bãi tiếp nhận --</option>
-                          {receivingLocations.map((loc) => (
-                            <option key={loc.value} value={loc.value}>
-                              {loc.label}
-                            </option>
-                          ))}
-                        </select>
-                      )
-                    ) : (
-                      <span className="text-[11px] text-amber-700 italic bg-amber-50 px-2 py-0.5 rounded border border-amber-200 block text-center">
-                        Kho tạm giữ
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="py-2 px-3">
-                    {readOnly ? line.handlingNote || '—' : <input aria-label="Ghi chú dòng kiểm" maxLength={2000}
-                      className="w-full rounded border border-slate-300 px-2 py-1"
-                      value={line.handlingNote ?? ''} onChange={e => handleUpdateLine(idx, { handlingNote: e.target.value })} />}
-                  </td>
-                  {/* Thao tác */}
-                  {!readOnly && (
-                    <td className="py-2 px-3 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          title="Tách dòng này thành phần đạt và phần lỗi"
-                          onClick={() => handleSplitLine(idx)}
-                          disabled={Number(line.enteredQty) < 2}
-                          className="p-1 rounded text-slate-500 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
-                        >
-                          <ScissorOutlined />
-                        </button>
-                        <button
-                          type="button"
-                          title="Xóa dòng"
-                          onClick={() => handleRemoveLine(idx)}
-                          disabled={lines.length <= 1}
-                          className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30 cursor-pointer"
-                        >
-                          <DeleteOutlined />
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-
-          {/* Dòng tổng cộng */}
-          <tfoot>
-            <tr className="border-t-2 border-slate-300 bg-slate-100/80 font-bold text-slate-900">
-              <td colSpan={4} className="py-2.5 px-3 text-right">
+      <Table<InspectionLineItem>
+        rowKey={(record) => record.id || record._id || `${record.poLineId}-${record.qualityCode}-${record.ownershipDecision}`}
+        columns={columns}
+        dataSource={lines}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        size="small"
+        bordered
+        summary={() => (
+          <Table.Summary fixed>
+            <Table.Summary.Row className="bg-slate-50 font-bold text-slate-900">
+              <Table.Summary.Cell index={0} colSpan={4} align="right">
                 Tổng cộng:
-              </td>
-              <td className="py-2.5 px-3 text-right tabular-nums text-slate-900 font-bold">
-                {totalReceived.toLocaleString('vi-VN')}
-              </td>
-              <td colSpan={3} className="py-2.5 px-3 text-xs font-normal text-slate-600">
-                Đạt nhập kho:{' '}
-                <strong className="text-emerald-700">{totalAccepted.toLocaleString('vi-VN')}</strong> | Tạm
-                giữ: <strong className="text-amber-700">{totalCustody.toLocaleString('vi-VN')}</strong>
-              </td>
-              <td colSpan={readOnly ? 3 : 4}></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={1} align="right">
+                <span className="tabular-nums font-bold text-slate-900">
+                  {totalReceived.toLocaleString('vi-VN')}
+                </span>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={2} colSpan={3}>
+                <span className="text-xs font-normal text-slate-600">
+                  Đạt nhập kho:{' '}
+                  <strong className="text-emerald-700">{totalAccepted.toLocaleString('vi-VN')}</strong> | Tạm
+                  giữ: <strong className="text-amber-700">{totalCustody.toLocaleString('vi-VN')}</strong>
+                </span>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={3} colSpan={readOnly ? 3 : 4} />
+            </Table.Summary.Row>
+          </Table.Summary>
+        )}
+      />
 
-      {/* Toolbar dưới bảng */}
       {!readOnly && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2">
@@ -475,7 +549,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             </Button>
             <Button
               size="small"
-              variant="outline"
+              variant="danger-outline"
               leftIcon={<DeleteOutlined />}
               onClick={() => onChange([])}
               disabled={lines.length === 0}

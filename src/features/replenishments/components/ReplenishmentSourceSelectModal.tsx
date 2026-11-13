@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   Spin,
+  Table,
   Tabs,
   Tag,
 } from "@shared/ui";
@@ -267,158 +268,164 @@ export const ReplenishmentSourceSelectModal: React.FC<
 
         {/* Document List Table */}
         <div className="border border-border-divider rounded-lg overflow-hidden bg-white">
-          <div className="max-h-[340px] overflow-y-auto">
-            {isLoading ? (
-              <div className="p-12 text-center">
-                <Spin tip="Đang tải danh sách chứng từ..." />
-              </div>
-            ) : filteredDocs.length === 0 ? (
-              <div className="p-8">
-                <EmptyState
-                  description={
-                    searchText
-                      ? "Không tìm thấy chứng từ khớp với từ khóa tìm kiếm"
-                      : isSales
-                        ? "Không có đơn bán hàng đang mở cho sản phẩm này"
-                        : "Không có phiếu kiểm kê hợp lệ cho sản phẩm này"
+          {isLoading ? (
+            <div className="p-12 text-center">
+              <Spin tip="Đang tải danh sách chứng từ..." />
+            </div>
+          ) : filteredDocs.length === 0 ? (
+            <div className="p-8">
+              <EmptyState
+                description={
+                  searchText
+                    ? "Không tìm thấy chứng từ khớp với từ khóa tìm kiếm"
+                    : isSales
+                      ? "Không có đơn bán hàng đang mở cho sản phẩm này"
+                      : "Không có phiếu kiểm kê hợp lệ cho sản phẩm này"
+                }
+              />
+            </div>
+          ) : (
+            <Table<ReplenishmentSourceDocument>
+              dataSource={filteredDocs}
+              rowKey="id"
+              pagination={false}
+              scroll={{ y: 340 }}
+              onRow={(doc) => ({
+                onClick: () => {
+                  const isMultiLineSo =
+                    doc.documentType === "sales_orders" && (doc.items?.length || 0) > 1;
+                  if (!isMultiLineSo) {
+                    handleSelectDoc(doc);
                   }
-                />
-              </div>
-            ) : (
-              <table className="w-full text-left text-sm border-collapse">
-                <thead className="bg-[#f8f9fc] sticky top-0 z-10 border-b border-border-divider text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                  <tr>
-                    <th scope="col" className="px-3 py-2.5 w-[200px]">
-                      Mã chứng từ
-                    </th>
-                    <th scope="col" className="px-3 py-2.5 min-w-[260px]">
-                      Dòng mặt hàng khớp trong chứng từ
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-3 py-2.5 w-[90px] text-center"
-                    >
-                      Phiên bản
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-3 py-2.5 w-[80px] text-center"
-                    >
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider">
-                  {filteredDocs.map((doc) => {
+                },
+                className: "cursor-pointer hover:bg-[#f0f5ff]",
+              })}
+              columns={[
+                {
+                  title: "Mã chứng từ",
+                  key: "documentNo",
+                  width: 200,
+                  render: (_, doc) => {
+                    const items = doc.items || [];
+                    return (
+                      <div className="space-y-1">
+                        <span className="font-mono font-semibold text-text-main text-sm">
+                          {doc.documentNo}
+                          {doc.documentType === "stocktakes" && items[0]?.label
+                            ? ` · ${items[0].label}`
+                            : ""}
+                        </span>
+                        <div>
+                          <Tag
+                            color={
+                              doc.documentType === "stocktakes" ? "blue" : "purple"
+                            }
+                            className="text-[11px] font-medium m-0 px-1.5 py-0"
+                          >
+                            {doc.documentType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
+                          </Tag>
+                        </div>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  title: "Dòng mặt hàng khớp trong chứng từ",
+                  key: "items",
+                  render: (_, doc) => {
                     const items = doc.items || [];
                     const isMultiLineSo =
                       doc.documentType === "sales_orders" && items.length > 1;
 
-                    return (
-                      <React.Fragment key={doc.id}>
-                        <tr
-                          onClick={() => {
-                            if (!isMultiLineSo) {
-                              handleSelectDoc(doc);
-                            }
-                          }}
-                          className="cursor-pointer transition-colors hover:bg-[#f0f5ff] group"
-                        >
-                          <td className="px-3 py-3 align-top">
-                            <div className="space-y-1">
-                              <span className="font-mono font-semibold text-text-main text-sm group-hover:text-brand">
-                                {doc.documentNo}
-                                {doc.documentType === "stocktakes" &&
-                                items[0]?.label
-                                  ? ` · ${items[0].label}`
-                                  : ""}
-                              </span>
-                              <div>
-                                <Tag
-                                  color={
-                                    doc.documentType === "stocktakes"
-                                      ? "blue"
-                                      : "purple"
-                                  }
-                                  className="text-[11px] font-medium m-0 px-1.5 py-0"
-                                >
-                                  {doc.documentType === "stocktakes"
-                                    ? "Kiểm kê"
-                                    : "Đơn bán"}
-                                </Tag>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-3 py-3 align-top">
-                            {items.length === 0 ? (
-                              <span className="text-xs text-text-tertiary italic">
-                                Khớp theo bối cảnh kho / snapshot
-                              </span>
-                            ) : isMultiLineSo ? (
-                              <div className="space-y-1.5">
-                                <span className="text-xs text-text-secondary font-medium">
-                                  Chọn dòng đơn hàng cần bổ sung:
-                                </span>
-                                <div className="space-y-1">
-                                  {items.map((item) => (
-                                    <button
-                                      type="button"
-                                      key={item.id}
-                                      className="w-full flex items-center justify-between p-2 rounded border border-border-divider hover:border-brand hover:bg-brand/5 transition-colors text-left text-xs group/item"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleSelectDoc(doc, item);
-                                      }}
-                                    >
-                                      <span className="font-medium text-text-main group-hover/item:text-brand truncate">
-                                        {item.label}
-                                      </span>
-                                      <span className="text-[11px] text-brand font-semibold whitespace-nowrap ml-2">
-                                        Chọn dòng này →
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-0.5">
-                                <div className="text-text-main font-medium text-xs">
-                                  {items[0]?.label || productName}
-                                </div>
-                                <div className="text-[11px] text-text-tertiary">
-                                  Mặt hàng khớp trực tiếp với yêu cầu
-                                </div>
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-3 text-center align-top">
-                            <span className="text-xs text-text-secondary font-mono">
-                              v{doc.version}
-                            </span>
-                          </td>
-                          <td className="px-3 py-3 text-center align-middle">
-                            {!isMultiLineSo && (
+                    if (items.length === 0) {
+                      return (
+                        <span className="text-xs text-text-tertiary italic">
+                          Khớp theo bối cảnh kho / snapshot
+                        </span>
+                      );
+                    }
+
+                    if (isMultiLineSo) {
+                      return (
+                        <div className="space-y-1.5">
+                          <span className="text-xs text-text-secondary font-medium">
+                            Chọn dòng đơn hàng cần bổ sung:
+                          </span>
+                          <div className="space-y-1">
+                            {items.map((item) => (
                               <Button
-                                type="primary"
+                                type="default"
                                 size="small"
-                                className="text-xs font-medium"
+                                key={item.id}
+                                className="w-full flex items-center justify-between p-2 h-auto text-left text-xs"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleSelectDoc(doc);
+                                  handleSelectDoc(doc, item);
                                 }}
                               >
-                                Chọn
+                                <span className="font-medium text-text-main truncate">
+                                  {item.label}
+                                </span>
+                                <span className="text-[11px] text-brand font-semibold whitespace-nowrap ml-2">
+                                  Chọn dòng này →
+                                </span>
                               </Button>
-                            )}
-                          </td>
-                        </tr>
-                      </React.Fragment>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-0.5">
+                        <div className="text-text-main font-medium text-xs">
+                          {items[0]?.label || productName}
+                        </div>
+                        <div className="text-[11px] text-text-tertiary">
+                          Mặt hàng khớp trực tiếp với yêu cầu
+                        </div>
+                      </div>
                     );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+                  },
+                },
+                {
+                  title: "Phiên bản",
+                  key: "version",
+                  width: 90,
+                  align: "center",
+                  render: (_, doc) => (
+                    <span className="text-xs text-text-secondary font-mono">
+                      v{doc.version}
+                    </span>
+                  ),
+                },
+                {
+                  title: "Thao tác",
+                  key: "action",
+                  width: 80,
+                  align: "center",
+                  render: (_, doc) => {
+                    const isMultiLineSo =
+                      doc.documentType === "sales_orders" && (doc.items?.length || 0) > 1;
+                    if (isMultiLineSo) return null;
+                    return (
+                      <Button
+                        type="primary"
+                        size="small"
+                        className="text-xs font-medium"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectDoc(doc);
+                        }}
+                      >
+                        Chọn
+                      </Button>
+                    );
+                  },
+                },
+              ]}
+            />
+          )}
           {/* Summary footer */}
           <div className="px-4 py-2 bg-[#f8f9fc] border-t border-border-divider text-xs text-text-tertiary flex items-center justify-between">
             <span>Hiển thị {filteredDocs.length} chứng từ phù hợp</span>

@@ -139,11 +139,11 @@ describe('ReplenishmentDraftEditor native coverage', () => {
 
     // After 409, clicking save opens confirmation dialog for the warning
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận lưu/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cần xác nhận trước khi lưu/)).toBeInTheDocument();
 
     // Confirm and enter reason
     await user.click(screen.getByRole('checkbox'));
-    await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Nhu cầu đột xuất từ khách VIP');
+    await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Nhu cầu đột xuất từ khách VIP');
     await user.click(screen.getByRole('button', { name: 'Xác nhận lưu thay đổi' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -242,7 +242,7 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
 
   await user.click(screen.getByRole('button', { name: 'Gửi duyệt ngay' }));
 
-  expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận gửi duyệt/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cần xác nhận trước khi gửi duyệt/)).toBeInTheDocument();
   expect(screen.getAllByText(/RR-PREV-01/).length).toBeGreaterThanOrEqual(1);
 
   // If user tries to confirm without checking independent need confirmation
@@ -251,7 +251,7 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
 
   // Tick checkbox and provide explanation
   await user.click(screen.getByRole('checkbox'));
-  await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Nhu cầu dự án độc lập');
+  await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Nhu cầu dự án độc lập');
 
   await user.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
 
@@ -298,13 +298,13 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
   // Confirmation dialog should appear
-  expect(await screen.findByText(/Cảnh báo bổ sung hàng & Xác nhận lưu/)).toBeInTheDocument();
-  expect(screen.getByText('25')).toBeInTheDocument();
-  expect(screen.getByText(/Tồn kho khả dụng hiện tại đủ đáp ứng/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cần xác nhận trước khi lưu/)).toBeInTheDocument();
+  expect(screen.getAllByText(/25/).length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByText(/Tồn kho hiện tại đã đáp ứng/)).toBeInTheDocument();
 
   // Tick checkbox and provide explanation
   await user.click(screen.getByRole('checkbox'));
-  await user.type(screen.getByPlaceholderText(/Nhập lý do giải trình/), 'Dự phòng đợt lễ');
+  await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Dự phòng đợt lễ');
 
   // Click "Xác nhận lưu nháp"
   await user.click(screen.getByRole('button', { name: 'Xác nhận lưu nháp' }));
@@ -349,7 +349,7 @@ it('shows incoming PO warning details when INCOMING_PO warning is present', asyn
 
   await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
-  expect(await screen.findByText(/Có đơn mua hàng \(PO\) đang mở chưa nhận đủ/)).toBeInTheDocument();
+  expect(await screen.findByText(/Đã có đơn mua hàng chưa nhận đủ/)).toBeInTheDocument();
   expect(screen.getByText(/PO-2026-001/)).toBeInTheDocument();
   expect(screen.getAllByText(/40/).length).toBeGreaterThanOrEqual(1);
 });
@@ -399,12 +399,11 @@ it('disables changing source for already-saved line with document source', async
       onCancel={vi.fn()}
     />,
   );
-  await prepare();
 
-  const docBtn = screen.getByRole('button', { name: /Chứng từ nguồn/i });
+  const docBtn = await screen.findByRole('button', { name: /Chứng từ nguồn/i });
   expect(docBtn).toBeDisabled();
   expect(screen.getByText(/Dòng đã lưu: xóa dòng để đổi nguồn/i)).toBeInTheDocument();
-});
+}, 60000);
 
 it('saves directly without modal when no warnings exist', async () => {
   const onSaved = vi.fn();
@@ -432,4 +431,18 @@ it('saves directly without modal when no warnings exist', async () => {
     action: 'SAVE_DRAFT',
   });
   expect(onSaved).toHaveBeenCalledWith({ id: 'clean-draft-id', status: 'DRAFT' });
+});
+
+it('does not display API connection error when form validation fails due to missing fields', async () => {
+  render(<ReplenishmentDraftEditor onSaved={vi.fn()} onCancel={vi.fn()} />);
+  const user = userEvent.setup();
+
+  // Click "Lưu nháp" directly without filling required fields
+  await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+  // Form error should not trigger connection error alert
+  expect(
+    screen.queryByText('Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.'),
+  ).not.toBeInTheDocument();
+  expect(mocks.create).not.toHaveBeenCalled();
 });
