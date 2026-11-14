@@ -45,3 +45,35 @@ it('shows the rounded piece count for area units on whole-piece products', async
   expect(roundsUpToWhole({ enteredUom: { areaMm2: null }, product: { wholeBaseUnits: true } })).toBe(false);
   expect(roundsUpToWhole({ enteredUom: { areaMm2: '1000000' }, product: { wholeBaseUnits: false } })).toBe(false);
 });
+
+it('reports rounding metadata only when area conversion actually rounds up', async () => {
+  const { quantityConversionPreview, lineConversionRounding } = await import('./replenishmentUtils');
+  const units = [
+    { id: 'v', code: 'VIEN', name: 'Viên', basePerUnit: '1' },
+    { id: 'm', code: 'M2', name: 'M2', basePerUnit: '2.777777777778', areaMm2: '1000000' },
+  ];
+
+  expect(quantityConversionPreview('100', 'M2', units)).toMatchObject({
+    text: '278 Viên',
+    roundedUp: true,
+    rawBaseFormatted: '277,778',
+    roundedBaseFormatted: '278',
+    actualEnteredFormatted: '100,08',
+  });
+  expect(quantityConversionPreview('0.36', 'M2', units)).toMatchObject({
+    text: '1 Viên',
+    roundedUp: false,
+    actualEnteredFormatted: null,
+  });
+  expect(quantityConversionPreview('100', 'M2', units, undefined, false)?.roundedUp).toBe(false);
+
+  expect(lineConversionRounding('100', '2.777777777778', true)).toMatchObject({
+    roundedUp: true,
+    rawBaseFormatted: '277,778',
+    roundedBaseFormatted: '278',
+  });
+  expect(lineConversionRounding('0.36', '2.777777777778', true)).toMatchObject({
+    roundedUp: false,
+    roundedBaseFormatted: '1',
+  });
+});

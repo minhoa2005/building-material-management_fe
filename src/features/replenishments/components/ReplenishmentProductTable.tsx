@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   AppstoreOutlined,
   DeleteOutlined,
+  InfoCircleOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
 import {
@@ -12,6 +13,7 @@ import {
   Select,
   Table,
   Tag,
+  Tooltip,
   type ColumnsType,
 } from "@shared/ui";
 import type { FormListFieldData } from "antd";
@@ -23,7 +25,7 @@ import type {
   ReplenishmentSourceOption,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
-import { quantityConversions } from "./replenishmentUtils";
+import { quantityConversionPreview } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
   ReplenishmentSourceSelectModal,
@@ -69,10 +71,36 @@ function QuantityConversionHint({
         ?.flatMap((page) => page?.data?.items ?? [])
         .find((item) => item.id === line.lotId) ?? {}
     : undefined;
-  const text = quantityConversions(line?.enteredQty, line?.enteredUnit, units, lot, wholeBaseUnits);
-  return text ? (
-    <div className="mt-1 text-[11px] text-text-muted tabular-nums">≈ {text}</div>
-  ) : null;
+  const preview = quantityConversionPreview(
+    line?.enteredQty,
+    line?.enteredUnit,
+    units,
+    lot,
+    wholeBaseUnits,
+  );
+  if (!preview) return null;
+  if (!preview.roundedUp) {
+    return (
+      <div className="mt-1.5 text-xs text-text-secondary tabular-nums">
+        ≈ {preview.text}
+      </div>
+    );
+  }
+  const tooltipText = `${preview.enteredQtyFormatted} ${preview.enteredUnitLabel} × ${preview.factorFormatted} = ${preview.rawBaseFormatted} ${preview.baseUnitLabel} → làm tròn lên ${preview.roundedBaseFormatted} ${preview.baseUnitLabel} nguyên${preview.actualEnteredFormatted ? ` (≈ ${preview.actualEnteredFormatted} ${preview.enteredUnitLabel} thực tế)` : ""}`;
+  return (
+    <div className="mt-1.5 space-y-1 text-xs tabular-nums">
+      <div className="font-medium text-text-main">→ {preview.text}</div>
+      <Tooltip title={tooltipText}>
+        <span
+          tabIndex={0}
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-status-info-light text-status-info border border-status-info-border cursor-help focus:outline-2 focus:outline-offset-1 focus:outline-brand"
+        >
+          <InfoCircleOutlined />
+          <span>Làm tròn lên</span>
+        </span>
+      </Tooltip>
+    </div>
+  );
 }
 
 export interface ReplenishmentProductTableProps {
@@ -386,45 +414,47 @@ export const ReplenishmentProductTable = ({
         </span>
       ),
       key: "enteredQty",
-      width: 120,
+      width: 148,
       render: (_, field, index) => {
         const line = lines[index];
         const product = products.find((p) => p.id === line?.productId);
         return (
-        <>
-        <Form.Item
-          name={[field.name, "enteredQty"]}
-          rules={[
-            { required: true, message: "Nhập số lượng." },
-            {
-              pattern: /^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/,
-              message: "Nhập số dương, tối đa 6 số lẻ.",
-            },
-            {
-              validator: (_, value) =>
-                /^0(?:\.0+)?$/.test(String(value))
-                  ? Promise.reject(new Error("Số lượng phải lớn hơn 0."))
-                  : Promise.resolve(),
-            },
-          ]}
-          className="mb-0"
-        >
-          <Input
-            aria-label="Số lượng yêu cầu"
-            inputMode="decimal"
-            placeholder="0"
-            className="w-full"
-          />
-        </Form.Item>
-        <QuantityConversionHint
-          line={line}
-          units={product?.units}
-          wholeBaseUnits={product?.wholeBaseUnits}
-          warehouseId={warehouseId}
-          requestId={requestId}
-          allowed={authorized}
-        />
-        </>
+          <div>
+            <div>
+              <Form.Item
+                name={[field.name, "enteredQty"]}
+                rules={[
+                  { required: true, message: "Nhập số lượng." },
+                  {
+                    pattern: /^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/,
+                    message: "Nhập số dương, tối đa 6 số lẻ.",
+                  },
+                  {
+                    validator: (_, value) =>
+                      /^0(?:\.0+)?$/.test(String(value))
+                        ? Promise.reject(new Error("Số lượng phải lớn hơn 0."))
+                        : Promise.resolve(),
+                  },
+                ]}
+                className="mb-0"
+              >
+                <Input
+                  aria-label="Số lượng yêu cầu"
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="w-full"
+                />
+              </Form.Item>
+            </div>
+            <QuantityConversionHint
+              line={line}
+              units={product?.units}
+              wholeBaseUnits={product?.wholeBaseUnits}
+              warehouseId={warehouseId}
+              requestId={requestId}
+              allowed={authorized}
+            />
+          </div>
         );
       },
     },
@@ -459,10 +489,7 @@ export const ReplenishmentProductTable = ({
 
         const unitOptions = availableUnits.map((u) => ({
           value: u.code,
-          label:
-            u.name && u.name !== u.code
-              ? `${u.name} (${u.code})`
-              : u.name || u.code,
+          label: u.code,
         }));
 
         if (
@@ -599,7 +626,8 @@ export const ReplenishmentProductTable = ({
           columns={columns}
           rowKey={(field) => String(field.key)}
           pagination={false}
-          scroll={{ x: 1080 }}
+          scroll={{ x: 1108 }}
+          className="[&_tbody>tr>td.ant-table-cell]:align-top!"
           rowClassName={(_, index) =>
             invalidLineNos?.includes(index + 1)
               ? "bg-red-50/70 border-l-4 border-l-red-500"
