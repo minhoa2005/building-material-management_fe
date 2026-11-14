@@ -73,6 +73,18 @@ export const UomsListPage: React.FC = () => {
       ),
     },
     {
+      title: 'Diện tích',
+      dataIndex: 'areaMm2',
+      key: 'areaMm2',
+      width: 160,
+      render: (areaMm2?: string | null) =>
+        areaMm2 ? (
+          <span className="text-xs text-slate-700 tabular-nums">{Number(areaMm2).toLocaleString('vi-VN')} mm²</span>
+        ) : (
+          '—'
+        ),
+    },
+    {
       title: 'Trạng thái',
       dataIndex: 'isActive',
       key: 'isActive',

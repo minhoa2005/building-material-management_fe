@@ -843,7 +843,7 @@ export const ProductCreatePage: React.FC = () => {
                     loading={isLoadingOptions}
                     options={uoms.map((u) => ({
                       value: u.code,
-                      label: u.name === u.code ? u.name : `${u.name} (${u.code})`,
+                      label: u.code,
                     }))}
                   />
                 </Form.Item>
@@ -919,7 +919,7 @@ export const ProductCreatePage: React.FC = () => {
                               }
                               options={eligibleUoms.map((u) => ({
                                 value: u.id,
-                                label: u.name === u.code ? u.name : `${u.name} (${u.code})`,
+                                label: u.code,
                               }))}
                             />
                           </div>

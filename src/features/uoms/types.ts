@@ -3,6 +3,8 @@ export interface Uom {
   code: string;
   name: string;
   isActive: boolean;
+  /** mm² of one unit; null = not an area unit. Immutable after creation. */
+  areaMm2?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -18,6 +20,7 @@ export interface UomPaginationResult {
 export interface CreateUomDto {
   code: string;
   name: string;
+  areaMm2?: string;
 }
 
 export interface UpdateUomDto {

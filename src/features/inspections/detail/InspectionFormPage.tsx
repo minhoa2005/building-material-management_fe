@@ -28,7 +28,7 @@ import {
 } from '../api/inspectionsApi';
 import { InspectionLinesGrid } from '../components/InspectionLinesGrid';
 import {
-  describeQuantities, lineQuantities, splitLoose, sumQuantities,
+  describeQuantities, lineQuantities, sumQuantities,
 } from '../components/inspectionQuantities';
 
 type RowErrors = Record<number, { enteredQty?: string; lotId?: string; destinationLocationId?: string }>;
@@ -44,14 +44,13 @@ function defaultLines(context?: InspectionContextResponse): InspectionLineItem[]
   return (context.lines ?? []).filter(Boolean).flatMap(line => {
     const headroom = context.quantities?.find(row => row && row.lineId === line._id)?.acceptanceHeadroomQtyBase;
     if (!headroom || Number(headroom) <= 0) return [];
-    // The headroom is in base units; whole cartons and loose pieces become separate lines.
-    return splitLoose(context, {
+    return [{
       poLineId: line._id,
       lotId: context.batches?.find(row => row && row.productId === line.productId)?.id ?? '',
-      enteredQty: headroom,
+      enteredQty: '',
       enteredUnit: context.products?.find(row => row.id === line.productId)?.baseUnit ?? line.baseUnitSnapshot,
       qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', destinationLocationId: locationId,
-    });
+    }];
   });
 }
 
@@ -374,7 +373,7 @@ export const InspectionFormPage: React.FC = () => {
         {/* Khung Theo dõi tình trạng (4 cột) */}
         <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
               Theo dõi tình trạng
             </h3>
             <div className="space-y-3 text-sm">

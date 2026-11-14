@@ -112,7 +112,7 @@ export const ProductConversionModal: React.FC<Props> = ({
         >
           <Select
             placeholder="Chọn đơn vị đóng gói (Hộp, Pallet, Thùng...)"
-            options={eligibleUoms.map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }))}
+            options={eligibleUoms.map((u) => ({ value: u.id, label: u.code }))}
           />
         </Form.Item>
 
