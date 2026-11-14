@@ -1,3 +1,5 @@
+14 November 2026 — user decision: non-GOOD purchase inspection must use CUSTODY. Posted supplier custody detail exposes a per-line “Tạo đề nghị trả NCC” action through server capabilities. Enter quantity/reason, create the normal supplier-return proposal using the custody item/balance, then navigate to supplier agreement. Supplier dispatch generates CustodyRelease; no DefectReport is created. Canonical contract: ../building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md.
+
 > **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
 
 > 12/11/2026: /warehouses đã bổ sung quản lý danh mục kho cửa hàng từ API thật: xem số vị trí, tạo/cập nhật kho, đổi trạng thái; dùng warehouse_location:create/update, mã kho bất biến và expectedUpdatedAt/idempotencyKey.
