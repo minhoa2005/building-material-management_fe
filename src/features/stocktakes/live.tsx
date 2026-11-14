@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Descriptions, Spin, Table, Tag, type ColumnsType } from '@shared/ui';
+import { useMemo } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Descriptions, Spin, Tag } from '@shared/ui';
 import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
 import { ActionForm, errorText } from '@features/sales-execution';
-import { useStocktakeDetailQuery, useStocktakeListQuery, useStocktakePlanningOptionsQuery, type StocktakeSummary } from './api';
+import { useStocktakeDetailQuery, useStocktakePlanningOptionsQuery } from './api';
 import { useStocktakeLabels } from './labels';
 import { byPlanVersionDesc, coverage, hasDiscrepancy, isFullyExecuted, reconRows, selectedCountsOf, stocktakeStatusLabels } from './model';
 import { ClosePanel } from './components/ClosePanel';
@@ -17,47 +17,10 @@ import { ReconcileTable } from './components/ReconcileTable';
 import { ResolutionPlanForm } from './components/ResolutionPlanForm';
 
 export { stocktakeStatusLabels };
+export { LiveStocktakesPage } from './list/LiveStocktakesPage';
 
 const pageClass = 'operations-page w-full min-w-0 space-y-6 p-6';
 const pageStyle = { maxWidth: 'none' } as const;
-
-const dateTime = (s?: string | null) => (s ? new Date(s).toLocaleString('vi-VN') : '—');
-
-function buildListColumns(warehouse: (id: string) => string): ColumnsType<StocktakeSummary> {
-  return [
-    { title: 'Mã đợt', dataIndex: 'documentNo', fixed: 'left', width: 260, render: (v: string, d) => <Link to={'/stocktakes/' + d.id}>{v}</Link> },
-    { title: 'Trạng thái', dataIndex: 'workflowStatus', width: 210, render: (s: string) => <Tag>{stocktakeStatusLabels[s] ?? s}</Tag> },
-    { title: 'Kho', key: 'warehouse', width: 200, render: (_: unknown, d) => (d.header?.warehouseId ? warehouse(d.header.warehouseId) : '—') },
-    { title: 'Phạm vi', key: 'scope', width: 120, render: (_: unknown, d) => (d.header?.scopeLocationIds ? `${d.header.scopeLocationIds.length} vị trí` : '—') },
-    { title: 'Người đếm', key: 'counters', width: 120, render: (_: unknown, d) => (d.header?.assignedCounterIds ? `${d.header.assignedCounterIds.length} người` : '—') },
-    { title: 'Lịch dự kiến', key: 'plannedAt', width: 180, render: (_: unknown, d) => dateTime(d.header?.plannedAt) },
-    { title: 'Đối chiếu lúc', key: 'reconciledAt', width: 180, render: (_: unknown, d) => dateTime(d.header?.lastReconciledAt) },
-    { title: 'Lý do', key: 'reason', ellipsis: true, render: (_: unknown, d) => d.header?.reason ?? '—' },
-    { title: 'Ngày lập', dataIndex: 'createdAt', width: 180, render: (s: string) => dateTime(s) },
-  ];
-}
-
-export function LiveStocktakesPage() {
-  const [page, setPage] = useState(1);
-  const q = useStocktakeListQuery(page);
-  const canCreate = useHasPermission('stocktake:create');
-  const labels = useStocktakeLabels();
-  const columns = useMemo(() => buildListColumns(labels.warehouse), [labels]);
-  return <main className={pageClass} style={pageStyle}>
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">Kiểm kê</h1>
-      <div className="flex gap-4">
-        <Button onClick={() => q.refetch()}>Tải lại</Button>
-        {canCreate && <Button to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
-      </div>
-    </div>
-    {q.error ? <Alert type="error" showIcon message={errorText(q.error)}/> : <Table<StocktakeSummary>
-      loading={q.isLoading} rowKey="id" columns={columns} scroll={{ x: 1500 }}
-      locale={{ emptyText: 'Chưa có đợt kiểm kê nào' }}
-      dataSource={q.data?.items ?? []}
-      pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, onChange: setPage }}/>}
-  </main>;
-}
 
 export function LiveStocktakeCreatePage() {
   const navigate = useNavigate();

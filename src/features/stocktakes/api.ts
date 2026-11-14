@@ -97,11 +97,23 @@ export type StocktakeSummary = {
   header?: {
     warehouseId?: string;
     plannedAt?: string;
+    cutoffAt?: string | null;
     reason?: string;
     scopeLocationIds?: string[];
     assignedCounterIds?: string[];
     lastReconciledAt?: string | null;
   };
+};
+
+/** Query of `GET /stocktakes`; `from`/`to` are ISO instants bounding the activation cutoff. */
+export type StocktakeListParams = {
+  page: number;
+  q?: string;
+  warehouseId?: string;
+  locationId?: string;
+  status?: string;
+  from?: string;
+  to?: string;
 };
 
 export type PlanningOptions = {
@@ -132,8 +144,8 @@ const data = <T,>(r: Envelope<T>) => r.data;
 
 export const stocktakeApi = baseApi.injectEndpoints({
   endpoints: b => ({
-    stocktakeList: b.query<{ items: StocktakeSummary[]; total: number }, number>({
-      query: page => ({ url: '/stocktakes', params: { page, limit: 20 } }),
+    stocktakeList: b.query<{ items: StocktakeSummary[]; total: number }, StocktakeListParams>({
+      query: params => ({ url: '/stocktakes', params: { limit: 20, ...params } }),
       transformResponse: data,
       providesTags: ['Orders'],
     }),
