@@ -46,8 +46,15 @@ it('preserves quality and decision when splitting and confirms both accepted lin
   render(<Provider store={store}><MemoryRouter initialEntries={['/inspections/create?poId=po']}><Routes>
     <Route path="/inspections/create" element={<InspectionFormPage />} /><Route path="/receipts/:id" element={<Destination />} />
   </Routes></MemoryRouter></Provider>);
-  expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
+  const initialInput = await screen.findByLabelText('Thực nhận');
+  expect(initialInput).toHaveValue('');
+  fireEvent.change(initialInput, { target: { value: '10' } });
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
+  const qtyInputs = screen.getAllByLabelText('Thực nhận');
+  expect(qtyInputs).toHaveLength(2);
+  expect(qtyInputs[0]).toHaveValue('10');
+  expect(qtyInputs[1]).toHaveValue('');
+  fireEvent.change(qtyInputs[1], { target: { value: '6' } });
   fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   await waitFor(() => expect(confirmBody).toMatchObject({
     expectedVersion: 7, expectedPoVersion: 5, destinations: [
@@ -56,8 +63,8 @@ it('preserves quality and decision when splitting and confirms both accepted lin
     ],
   }));
   expect(createBody).toMatchObject({ lines: [
-    { enteredQty: '2', enteredUnit: 'Thùng', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
-    { enteredQty: '2', enteredUnit: 'Thùng', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+    { enteredQty: '10', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+    { enteredQty: '6', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
   ] });
   expect(await screen.findByText('/receipts/receipt?kind=PURCHASE')).toBeInTheDocument();
 });
@@ -100,17 +107,17 @@ it('retries an uncertain draft save with the same creation key, then opens the s
     http.post('*/purchase-orders/po/inspections', async ({ request }) => {
       const body = await request.json() as { creationKey: string; lines: Array<{ receivingLocationId?: string; enteredQty: string }> };
       keys.push(body.creationKey);
-      // 19 pieces at 4/carton: 4 whole cartons plus 3 loose pieces on their own line.
       expect(body.lines).toEqual([
-        expect.objectContaining({ enteredQty: '4', enteredUnit: 'Thùng', packagingCondition: 'SEALED', receivingLocationId: 'yard' }),
-        expect.objectContaining({ enteredQty: '3', enteredUnit: 'Viên', packagingCondition: 'OPENED', receivingLocationId: 'yard' }),
+        expect.objectContaining({ enteredQty: '19', enteredUnit: 'Viên', packagingCondition: 'SEALED', receivingLocationId: 'yard' }),
       ]);
       return keys.length === 1 ? HttpResponse.json({ message: 'Unavailable' }, { status: 503 })
         : wrap({ id: 'inspection', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
     }),
   );
   renderForm('/inspections/create?poId=po');
-  expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toHaveValue('');
+  fireEvent.change(qtyInput, { target: { value: '19' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   fireEvent.click(await screen.findByRole('button', { name: /Thử lại thao tác/ }));
   expect(await screen.findByText('/inspections/inspection')).toBeInTheDocument();
@@ -125,7 +132,16 @@ it('blocks a fractional carton count and asks for the loose part on its own line
     http.get('*/purchase-orders/po/inspection-context', () => context()),
   );
   renderForm('/inspections/create?poId=po');
-  fireEvent.change(await screen.findByDisplayValue('4'), { target: { value: '2.5' } });
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toHaveValue('');
+  fireEvent.change(qtyInput, { target: { value: '19' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị' }));
+  const unitOptions = await screen.findAllByText('Thùng');
+  fireEvent.click(unitOptions[unitOptions.length - 1]);
+  // 19 pieces at 4/carton converts on the same line to 4.75 cartons without auto-splitting.
+  expect(screen.getAllByLabelText('Thực nhận')).toHaveLength(1);
+  expect(screen.getByDisplayValue('4.75')).toBeInTheDocument();
+  fireEvent.change(screen.getByDisplayValue('4.75'), { target: { value: '2.5' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   expect(await screen.findByText(/Số thùng phải là số nguyên/)).toBeInTheDocument();
 });
@@ -280,7 +296,8 @@ it('does not pin the product column or render the add-loose-line action', async 
   );
   renderForm('/inspections/create?poId=po');
 
-  const qtyInput = await screen.findByDisplayValue('4');
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toHaveValue('');
   expect(screen.queryByTitle('Thêm dòng hàng lẻ')).not.toBeInTheDocument();
   expect(screen.getByTitle('Tách dòng hàng')).toBeInTheDocument();
 
@@ -294,13 +311,48 @@ it('does not pin the product column or render the add-loose-line action', async 
 
   expect(screen.getByRole('columnheader', { name: 'Thực nhận / Đặt mua' })).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: 'Đối chiếu PO' })).not.toBeInTheDocument();
-  expect(screen.getByText('16 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('0 / 40 Viên')).toBeInTheDocument();
 
-  fireEvent.change(qtyInput, { target: { value: '3' } });
+  fireEvent.change(qtyInput, { target: { value: '12' } });
   expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
   expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
   expect(screen.getByText('Gộp với dòng 1')).toBeInTheDocument();
+});
+
+it('leaves entered quantity blank on PO selection and requires manual input', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  expect(await screen.findByText(/Nhập số lớn hơn 0/)).toBeInTheDocument();
+});
+
+it('allows manual split on a line with quantity 1 without halving it', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('1')),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toHaveValue('');
+  fireEvent.change(qtyInput, { target: { value: '1' } });
+  const splitButton = screen.getByTitle('Tách dòng hàng');
+  expect(splitButton).toBeEnabled();
+  fireEvent.click(splitButton);
+
+  const qtyInputs = screen.getAllByLabelText('Thực nhận');
+  expect(qtyInputs).toHaveLength(2);
+  expect(qtyInputs[0]).toHaveValue('1');
+  expect(qtyInputs[1]).toHaveValue('');
 });
 
 it('keeps only status and non-zero decision totals in the status summary card', async () => {
@@ -348,4 +400,22 @@ it('shows custody and rejected totals only when lines have non-zero quantities',
   expect(await screen.findByText('Nhận nhập kho:')).toBeInTheDocument();
   expect(screen.getByText('Tạm giữ:')).toBeInTheDocument();
   expect(screen.getByText('Từ chối nhận:')).toBeInTheDocument();
+});
+
+it('renders "+ Thêm lô mới" at the top of the lot selector without changing the selected lot on click', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const lotSelect = await screen.findByRole('combobox', { name: 'Chọn số lô' });
+  fireEvent.mouseDown(lotSelect);
+
+  const addLotBtn = await screen.findByRole('button', { name: /Thêm lô mới/ });
+  expect(addLotBtn).toBeInTheDocument();
+  fireEvent.click(addLotBtn);
+
+  expect(lotSelect.closest('.ant-select-content')).toHaveTextContent('Lô A (4/thùng)');
 });

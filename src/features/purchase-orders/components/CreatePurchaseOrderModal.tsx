@@ -2,10 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
 import {
   CalendarOutlined,
-  DeleteOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
-  PlusOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
   WarningOutlined,
@@ -31,11 +29,11 @@ import {
   useGetReplenishmentByIdQuery,
 } from '@features/replenishments/api/replenishmentsApi';
 import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
+import { roundsUpToWhole } from '@features/replenishments/components/replenishmentUtils';
 import {
   formatScaledDecimal,
   MAX_LINE_NOTE_LENGTH,
   parseDecimalToScaled,
-  suggestRemainingQtyForSplit,
   sumScaledQuantitiesByGroup,
   validateLineNote,
 } from './purchaseOrderLineUtils';
@@ -166,7 +164,9 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
         const roundedLinkedEntered = Math.round(linkedEntered * 1000) / 1000;
 
         const remainingEntered = conv > 0 ? remainingBase / conv : remainingBase;
-        const roundedRemainingEntered = Math.round(remainingEntered * 1000) / 1000;
+        // Area units (M2) are capped by the BE at remainingBase / factor rounded to 6 places; match it exactly.
+        const remainingScale = roundsUpToWhole(line) ? 1_000_000 : 1000;
+        const roundedRemainingEntered = Math.round(remainingEntered * remainingScale) / remainingScale;
 
         const uomName =
           line.enteredUom?.name ||
@@ -248,17 +248,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     return result;
   }, [lineRows, selectedLines]);
 
-  const rowPositionMap = useMemo(() => {
-    const seen = new Map<string, number>();
-    const positions = new Map<string, number>();
-    for (const row of lineRows) {
-      const next = (seen.get(row.rrLineId) ?? 0) + 1;
-      seen.set(row.rrLineId, next);
-      positions.set(row.rowKey, next);
-    }
-    return positions;
-  }, [lineRows]);
-
   const getRowValidation = (row: LineRowState) => {
     const noteError = row.selected ? validateLineNote(row.note) : undefined;
     if (!row.selected) return { qtyError: undefined, noteError: undefined };
@@ -273,12 +262,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
         qtyError = 'Số lượng phải lớn hơn 0 (tối đa 6 chữ số thập phân)';
       }
     } else if (groupMeta?.exceedsLimit && groupMeta.limitScaled !== null) {
-      const limitStr = formatScaledDecimal(groupMeta.limitScaled);
-      if (groupMeta.count > 1) {
-        qtyError = `Tổng các dòng cùng yêu cầu (${formatScaledDecimal(groupMeta.totalScaled)}) vượt phần còn lại (${limitStr} ${row.uomName})`;
-      } else {
-        qtyError = `Tối đa ${limitStr} ${row.uomName}`;
-      }
+      qtyError = `Tối đa ${formatScaledDecimal(groupMeta.limitScaled)} ${row.uomName}`;
     }
     return { qtyError, noteError };
   };
@@ -304,43 +288,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
         };
       }),
     );
-  };
-
-  const handleSplitRow = (targetRow: LineRowState) => {
-    const groupMeta = groupMetaByRrLine.get(targetRow.rrLineId);
-    const suggestedQty = suggestRemainingQtyForSplit(
-      groupMeta?.totalScaled ?? 0n,
-      groupMeta?.limitScaled ?? null,
-    );
-    const newRowKey = `${targetRow.rrLineId}__split_${crypto.randomUUID()}`;
-    setLineRows((prev) => {
-      let insertIndex = -1;
-      for (let i = 0; i < prev.length; i += 1) {
-        if (prev[i].rrLineId === targetRow.rrLineId) insertIndex = i;
-      }
-      if (insertIndex < 0) return prev;
-      const cloned: LineRowState = {
-        ...targetRow,
-        rowKey: newRowKey,
-        enteredQty: suggestedQty,
-        note: '',
-        selected: targetRow.remainingEnteredQty > 0,
-        touchedQty: false,
-      };
-      const next = [...prev];
-      next.splice(insertIndex + 1, 0, cloned);
-      return next;
-    });
-  };
-
-  const handleRemoveSplitRow = (rowKey: string) => {
-    setLineRows((prev) => {
-      const target = prev.find((r) => r.rowKey === rowKey);
-      if (!target) return prev;
-      const sameGroupCount = prev.filter((r) => r.rrLineId === target.rrLineId).length;
-      if (sameGroupCount <= 1) return prev;
-      return prev.filter((r) => r.rowKey !== rowKey);
-    });
   };
 
   const handleSelectAll = (checked: boolean) => {
@@ -468,45 +415,33 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       key: 'select',
       width: 44,
       align: 'center',
-      render: (_, row) => {
-        const pos = rowPositionMap.get(row.rowKey) ?? 1;
-        return (
-          <div className="flex items-center justify-center">
-            <Checkbox
-              aria-label={pos > 1 ? `Chọn mặt hàng ${row.productSku} (dòng ${pos})` : `Chọn mặt hàng ${row.productSku}`}
-              checked={row.selected}
-              disabled={row.remainingEnteredQty <= 0}
-              onChange={(e) => handleRowSelect(row.rowKey, e.target.checked)}
-            />
-          </div>
-        );
-      },
+      render: (_, row) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            aria-label={`Chọn mặt hàng ${row.productSku}`}
+            checked={row.selected}
+            disabled={row.remainingEnteredQty <= 0}
+            onChange={(e) => handleRowSelect(row.rowKey, e.target.checked)}
+          />
+        </div>
+      ),
     },
     {
       title: 'Mặt hàng',
       key: 'product',
       width: 210,
-      render: (_, row) => {
-        const pos = rowPositionMap.get(row.rowKey) ?? 1;
-        const groupCount = groupMetaByRrLine.get(row.rrLineId)?.count ?? 1;
-        return (
-          <div className="space-y-0.5 py-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono font-semibold text-text-main text-xs tracking-tight">
-                {row.productSku}
-              </span>
-              {groupCount > 1 && (
-                <Tag color={pos > 1 ? 'blue' : 'default'} className="text-xs m-0">
-                  Dòng {pos}/{groupCount}
-                </Tag>
-              )}
-            </div>
-            <div className="text-xs text-text-secondary line-clamp-1 font-normal" title={row.productName}>
-              {row.productName}
-            </div>
+      render: (_, row) => (
+        <div className="space-y-0.5 py-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-mono font-semibold text-text-main text-xs tracking-tight">
+              {row.productSku}
+            </span>
           </div>
-        );
-      },
+          <div className="text-xs text-text-secondary line-clamp-1 font-normal" title={row.productName}>
+            {row.productName}
+          </div>
+        </div>
+      ),
     },
     {
       title: 'ĐVT',
@@ -546,47 +481,28 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       key: 'remaining',
       width: 112,
       align: 'right',
-      render: (_, row) => {
-        const groupMeta = groupMetaByRrLine.get(row.rrLineId);
-        return (
-          <div className="space-y-1">
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold tabular-nums ${
-                row.remainingEnteredQty > 0
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-neutral-100 text-neutral-400'
-              }`}
-            >
-              {row.remainingEnteredQty.toLocaleString('vi-VN')}
-            </span>
-            {groupMeta && groupMeta.count > 1 && (
-              <div
-                className={`text-xs tabular-nums ${
-                  groupMeta.exceedsLimit ? 'text-rose-600 font-medium' : 'text-text-secondary'
-                }`}
-              >
-                Tổng: {formatScaledDecimal(groupMeta.totalScaled)}
-              </div>
-            )}
-          </div>
-        );
-      },
+      render: (_, row) => (
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold tabular-nums ${
+            row.remainingEnteredQty > 0
+              ? 'bg-emerald-50 text-emerald-700'
+              : 'bg-neutral-100 text-neutral-400'
+          }`}
+        >
+          {row.remainingEnteredQty.toLocaleString('vi-VN')}
+        </span>
+      ),
     },
     {
       title: 'Số lượng đặt mua',
       key: 'orderQty',
       width: 170,
       render: (_, row) => {
-        const pos = rowPositionMap.get(row.rowKey) ?? 1;
         const { qtyError } = getRowValidation(row);
         return (
           <div className="py-1">
             <Input
-              aria-label={
-                pos > 1
-                  ? `Số lượng đặt mua ${row.productSku} (dòng ${pos})`
-                  : `Số lượng đặt mua ${row.productSku}`
-              }
+              aria-label={`Số lượng đặt mua ${row.productSku}`}
               type="number"
               min={0.000001}
               max={row.remainingEnteredQty}
@@ -612,12 +528,11 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       key: 'note',
       width: 190,
       render: (_, row) => {
-        const pos = rowPositionMap.get(row.rowKey) ?? 1;
         const { noteError } = getRowValidation(row);
         return (
           <div className="py-1">
             <Input
-              aria-label={pos > 1 ? `Ghi chú ${row.productSku} (dòng ${pos})` : `Ghi chú ${row.productSku}`}
+              aria-label={`Ghi chú ${row.productSku}`}
               value={row.note}
               maxLength={MAX_LINE_NOTE_LENGTH}
               placeholder="VD: Lô TA2311..."
@@ -627,40 +542,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
             />
             {noteError && <div className="text-xs text-rose-600 mt-1 leading-tight">{noteError}</div>}
           </div>
-        );
-      },
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 112,
-      align: 'center',
-      render: (_, row) => {
-        const pos = rowPositionMap.get(row.rowKey) ?? 1;
-        if (pos === 1) {
-          return (
-            <Button
-              size="small"
-              variant="outline"
-              icon={<PlusOutlined />}
-              disabled={row.remainingEnteredQty <= 0}
-              aria-label={`Tách dòng ${row.productSku}`}
-              onClick={() => handleSplitRow(row)}
-            >
-              Tách dòng
-            </Button>
-          );
-        }
-        return (
-          <Button
-            size="small"
-            variant="danger-outline"
-            icon={<DeleteOutlined />}
-            aria-label={`Xóa dòng ${row.productSku} (dòng ${pos})`}
-            onClick={() => handleRemoveSplitRow(row.rowKey)}
-          >
-            Xóa dòng
-          </Button>
         );
       },
     },

@@ -183,4 +183,53 @@ describe("ReplenishmentProductTable", () => {
       screen.getByRole("button", { name: "Xóa chứng từ nguồn" }),
     ).toBeInTheDocument();
   });
+
+  it("shows rounding indicator only when an area quantity is rounded up", () => {
+    const areaProduct = {
+      id: "p-area",
+      sku: "GAC-60",
+      name: "Gạch 60x60",
+      baseUnit: "PIECE",
+      wholeBaseUnits: true,
+      units: [
+        { id: "u1", code: "PIECE", name: "Viên", basePerUnit: "1" },
+        { id: "u2", code: "M2", name: "m²", basePerUnit: "2.777777777778", areaMm2: "1000000" },
+      ],
+    };
+
+    function AreaWrapper({ enteredQty }: { enteredQty: string }) {
+      const [form] = Form.useForm();
+      const lines = [{ productId: "p-area", enteredUnit: "M2", enteredQty }];
+      return (
+        <Provider store={store}>
+          <Form form={form} initialValues={{ lines }}>
+            <Form.List name="lines">
+              {(fields, { remove }) => (
+                <ReplenishmentProductTable
+                  fields={fields}
+                  remove={remove}
+                  form={form}
+                  lines={lines}
+                  products={[areaProduct]}
+                  sources={[]}
+                  evaluations={[]}
+                  warehouseId="w"
+                  authorized={true}
+                  onInvalidate={vi.fn()}
+                />
+              )}
+            </Form.List>
+          </Form>
+        </Provider>
+      );
+    }
+
+    const { rerender } = render(<AreaWrapper enteredQty="100" />);
+    expect(screen.getByText("→ 278 Viên")).toBeInTheDocument();
+    expect(screen.getByText("Làm tròn lên")).toBeInTheDocument();
+
+    rerender(<AreaWrapper enteredQty="0.36" />);
+    expect(screen.getByText("≈ 1 Viên")).toBeInTheDocument();
+    expect(screen.queryByText("Làm tròn lên")).not.toBeInTheDocument();
+  });
 });

@@ -50,26 +50,6 @@ export function lineQuantities(context: Ctx, line: LineRef) {
   };
 }
 
-/**
- * Re-express a counted line as whole cartons (SEALED) plus loose base units (OPENED), e.g. 278 Viên at 4/carton
- * = 69 Thùng + 2 Viên. Lines whose lot has no carton size (or whose quantity is unknown) are returned unchanged.
- */
-export function splitLoose(context: Ctx, line: InspectionLineItem): InspectionLineItem[] {
-  const q = lineQuantities(context, line);
-  if (!q.base || !q.cartonUnit || !context?.batches?.find(row => row?.id === line.lotId)?.piecesPerCarton) return [line];
-  const rows: InspectionLineItem[] = [];
-  if (q.cartons > 0) {
-    rows.push({ ...line, enteredQty: String(q.cartons), enteredUnit: q.cartonUnit, packagingCondition: 'SEALED' });
-  }
-  if (q.loose > 0) {
-    rows.push({
-      ...line, enteredQty: String(q.loose), enteredUnit: q.baseUnit, packagingCondition: 'OPENED',
-      ...(rows.length && { id: undefined, _id: undefined }),
-    });
-  }
-  return rows;
-}
-
 export const formatQty =(value: number | undefined, digits = 2) =>
   value === undefined ? '—' : value.toLocaleString('vi-VN', { maximumFractionDigits: digits });
 
