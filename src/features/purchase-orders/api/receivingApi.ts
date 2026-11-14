@@ -34,6 +34,8 @@ export interface PackagingSnapshot {
 }
 
 export interface ReceivingDocumentLine {
+  custodyBalanceId?: string;
+  returnAvailableQty?: string;
   _id: string;
   lineNo?: number;
   note?: string;
@@ -112,6 +114,7 @@ export function buildDefaultReceiptPackaging(receipt: ReceivingDocument) {
 }
 
 export interface ReceivingDocumentCapabilities {
+  createSupplierReturn?: boolean;
   writeWarehouse?: boolean;
   edit?: boolean;
   confirm?: boolean;
