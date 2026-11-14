@@ -11,8 +11,8 @@ import {
   formatQty,
   lineQuantities,
   lineUnit,
-  splitLoose,
   sumQuantities,
+  unitFactor,
 } from './inspectionQuantities';
 
 export interface InspectionLinesGridProps {
@@ -65,16 +65,24 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     return Boolean(cartonUnit) && lineUnit(context, line) === cartonUnit;
   };
 
-  const replaceLine = (index: number, rows: InspectionLineItem[]) =>
-    onChange([...lines.slice(0, index), ...rows, ...lines.slice(index + 1)]);
-
-  // Keep the total number of pieces, then re-express it in the chosen unit (cartons + a separate loose line).
+  // Keep the total number of pieces on the same line, re-expressed in the chosen unit.
   const handleUnitChange = (index: number, unit: string) => {
     const current = lines[index];
+    if (!current) return;
+    if (!current.enteredQty.trim()) {
+      handleUpdateLine(index, { enteredUnit: unit });
+      return;
+    }
     const base = lineQuantities(context, current).base;
-    if (!current || base === undefined) return;
-    const rebased = { ...current, enteredQty: String(Number(base.toFixed(6))), enteredUnit: baseUnitOf(current.poLineId) };
-    replaceLine(index, unit === rebased.enteredUnit ? [rebased] : splitLoose(context, rebased));
+    const factor = unitFactor(context, current, unit);
+    if (base === undefined || !factor) {
+      handleUpdateLine(index, { enteredUnit: unit });
+      return;
+    }
+    handleUpdateLine(index, {
+      enteredQty: String(Number((base / factor).toFixed(6))),
+      enteredUnit: unit,
+    });
   };
 
   // A lot without carton size cannot be counted in cartons, so fall back to base units with the same total.
@@ -129,23 +137,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     const current = lines[index];
     if (!current) return;
 
-    const currentQty = parseFloat(current.enteredQty) || 0;
-    if (currentQty < 2) return;
-    // Split in the line's own unit, so a carton line stays whole cartons.
-    const splitQty = Math.floor(currentQty / 2);
-    const remainQty = Number((currentQty - splitQty).toFixed(6));
-
     const updated = [...lines];
-    updated[index] = {
-      ...current,
-      enteredQty: String(remainQty),
-    };
-
     updated.splice(index + 1, 0, {
       ...current,
       id: undefined,
       _id: undefined,
-      enteredQty: String(splitQty),
+      enteredQty: '',
     });
 
     onChange(updated);
@@ -160,7 +157,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     const newLine: InspectionLineItem = {
       poLineId: firstPoLine._id,
       lotId: availableBatches[0]?.id || '',
-      enteredQty: '1',
+      enteredQty: '',
       enteredUnit: baseUnitOf(firstPoLine._id),
       qualityCode: 'GOOD',
       ownershipDecision: 'ACCEPT',
@@ -260,39 +257,41 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           );
         }
 
-        if (productBatches.length > 0) {
-          return (
-            <div>
-              <Select
-                aria-label="Chọn số lô"
-                size="small"
-                value={line.lotId}
-                onChange={(val) => handleLotChange(idx, val as string)}
-                status={lineErr?.lotId ? 'error' : undefined}
-                className="w-full font-mono text-xs"
-                options={productBatches.map((b) => ({
-                  value: b.id,
-                  label: `${b.manufacturerLot} (${b.piecesPerCarton}/thùng)`,
-                }))}
-              />
-              {lineErr?.lotId && (
-                <span className="block text-xs text-red-600 mt-0.5">
-                  {lineErr.lotId}
-                </span>
-              )}
-            </div>
-          );
-        }
-
         return (
           <div>
-            <Input
+            <Select
+              aria-label="Chọn số lô"
               size="small"
-              placeholder="Nhập mã lô..."
-              value={line.lotId}
-              onChange={(e) => handleUpdateLine(idx, { lotId: e.target.value })}
+              value={line.lotId || undefined}
+              placeholder="Chọn số lô..."
+              notFoundContent="Chưa có lô"
+              popupMatchSelectWidth={false}
+              onChange={(val) => handleLotChange(idx, val as string)}
               status={lineErr?.lotId ? 'error' : undefined}
               className="w-full font-mono text-xs"
+              options={productBatches.map((b) => ({
+                value: b.id,
+                label: `${b.manufacturerLot} (${b.piecesPerCarton}/thùng)`,
+              }))}
+              popupRender={(menu) => (
+                <>
+                  <div
+                    className="border-b border-border-divider p-1"
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      block
+                      leftIcon={<PlusOutlined />}
+                      className="!justify-start text-xs font-medium text-brand"
+                    >
+                      Thêm lô mới
+                    </Button>
+                  </div>
+                  {menu}
+                </>
+              )}
             />
             {lineErr?.lotId && (
               <span className="block text-xs text-red-600 mt-0.5">
@@ -319,6 +318,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 aria-label="Thực nhận"
                 inputMode="decimal"
                 size="small"
+                placeholder="0"
                 status={lineErr?.enteredQty ? 'error' : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
@@ -524,7 +524,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 90,
       align: 'center',
       fixed: 'right',
-      render: (_, line, idx) => (
+      render: (_, _line, idx) => (
         <div className="flex items-center justify-center gap-1">
           <Tooltip title="Tách dòng hàng">
             <Button
@@ -533,7 +533,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               title="Tách dòng hàng"
               icon={<ScissorOutlined />}
               onClick={() => handleSplitLine(idx)}
-              disabled={Number(line.enteredQty) < 2}
               className="text-slate-500 hover:text-brand"
             />
           </Tooltip>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InspectionContextResponse } from '../api/inspectionsApi';
 import {
-  describeQuantities, describeVariance, lineQuantities, outstandingLines, quantityVariance, splitLoose, sumQuantities,
+  describeQuantities, describeVariance, lineQuantities, outstandingLines, quantityVariance, sumQuantities,
 } from './inspectionQuantities';
 
 const context = {
@@ -32,18 +32,6 @@ describe('inspection quantity conversion', () => {
     expect(describeVariance(quantityVariance(sumQuantities(withDue, [{ ...line, enteredQty: '9', enteredUnit: 'Viên' }]), due), false)).toBe('Thiếu 0,36 m²');
     expect(describeVariance(quantityVariance(sumQuantities(withDue, [{ ...line, enteredQty: '9', enteredUnit: 'Viên' }]), due), true, false)).toBe('Thiếu 1 Viên');
     expect(describeVariance(quantityVariance(sumQuantities(withDue, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]), due))).toBe('Khớp PO');
-  });
-  it('splits a base-unit line into whole cartons (sealed) and a loose line (opened)', () => {
-    const full = { ...line, qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', id: 'saved' } as const;
-    const rows = splitLoose(context, { ...full, enteredQty: '278', enteredUnit: 'Viên' });
-    expect(rows).toMatchObject([
-      { id: 'saved', enteredQty: '69', enteredUnit: 'Thùng', packagingCondition: 'SEALED' },
-      { id: undefined, enteredQty: '2', enteredUnit: 'Viên', packagingCondition: 'OPENED' },
-    ]);
-    expect(splitLoose(context, { ...full, enteredQty: '276', enteredUnit: 'Viên' })).toMatchObject([{ enteredQty: '69', enteredUnit: 'Thùng' }]);
-    const noCarton = { ...context, batches: [{ id: 'b1', productId: 'p1', manufacturerLot: 'L1', piecesPerCarton: 0 }] } as unknown as InspectionContextResponse;
-    const plain = { ...full, enteredQty: '278', enteredUnit: 'Viên' };
-    expect(splitLoose(noCarton, plain)).toEqual([plain]);
   });
   it('sums mixed units into one base amount', () => {
     expect(sumQuantities(context, [line, { ...line, enteredQty: '3', enteredUnit: 'Viên' }]).base).toBe(11);
