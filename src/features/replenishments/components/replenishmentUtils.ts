@@ -137,6 +137,75 @@ export function replenishmentDateInput(value: string): string {
   return Number.isNaN(instant.getTime()) ? '' : new Date(instant.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
 
+export interface QuantityConversionPreview {
+  text: string;
+  enteredQtyFormatted: string;
+  enteredUnitLabel: string;
+  baseUnitLabel: string;
+  factorFormatted: string;
+  rawBaseFormatted: string;
+  roundedBaseFormatted: string;
+  actualEnteredFormatted: string | null;
+  roundedUp: boolean;
+}
+
+export interface LineConversionRounding {
+  rawBase: number;
+  roundedBase: number;
+  rawBaseFormatted: string;
+  roundedBaseFormatted: string;
+  roundedUp: boolean;
+}
+
+/**
+ * Structured preview of an entered quantity in every other unit of the product,
+ * including whether area-to-piece rounding up occurred.
+ */
+export function quantityConversionPreview(
+  enteredQty: string | undefined,
+  enteredUnit: string | undefined,
+  units: ReplenishmentOptionUnit[] = [],
+  lot?: { piecesPerCarton?: number | null },
+  wholeBaseUnits = true,
+): QuantityConversionPreview | null {
+  const qty = Number(enteredQty);
+  const factor = (u: ReplenishmentOptionUnit) =>
+    u.isCarton && lot ? Number(lot.piecesPerCarton) : Number(u.basePerUnit);
+  const entered = units.find((u) => u.code === enteredUnit);
+  if (!entered || !(qty > 0)) return null;
+  const enteredFactor = factor(entered);
+  if (!(enteredFactor > 0) || !Number.isFinite(qty * enteredFactor)) return null;
+
+  const rawBase = qty * enteredFactor;
+  const rawRounded6 = Number(rawBase.toFixed(6));
+  const shouldRoundUp = entered.areaMm2 != null && wholeBaseUnits;
+  // Area units round up to whole pieces, as the BE does (toBaseQuantity).
+  const base = shouldRoundUp ? Math.ceil(rawRounded6) : rawBase;
+  if (!(base > 0) || !Number.isFinite(base)) return null;
+
+  const parts = units
+    .filter((u) => u.code !== enteredUnit && factor(u) > 0)
+    .map((u) => `${(base / factor(u)).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} ${u.name || u.code}`);
+  if (!parts.length) return null;
+
+  const roundedUp = shouldRoundUp && base > rawRounded6;
+  const baseUnit = units.find((u) => Number(u.basePerUnit) === 1 && !u.isCarton);
+
+  return {
+    text: parts.join(' · '),
+    enteredQtyFormatted: qty.toLocaleString('vi-VN', { maximumFractionDigits: 6 }),
+    enteredUnitLabel: entered.name || entered.code,
+    baseUnitLabel: baseUnit?.name || baseUnit?.code || 'đơn vị chuẩn',
+    factorFormatted: enteredFactor.toLocaleString('vi-VN', { maximumFractionDigits: 6 }),
+    rawBaseFormatted: rawRounded6.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
+    roundedBaseFormatted: base.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
+    actualEnteredFormatted: roundedUp
+      ? (base / enteredFactor).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+      : null,
+    roundedUp,
+  };
+}
+
 /**
  * "28 Viên · 2,5 Thùng": the entered quantity expressed in every other unit of the product.
  * `lot` is the chosen lot: it fixes the carton size, as on the BE (resolveConversion).
@@ -149,19 +218,31 @@ export function quantityConversions(
   lot?: { piecesPerCarton?: number | null },
   wholeBaseUnits = true,
 ): string | null {
+  return quantityConversionPreview(enteredQty, enteredUnit, units, lot, wholeBaseUnits)?.text ?? null;
+}
+
+/** Computes raw vs rounded-up base quantity for a document line with a fixed conversion snapshot. */
+export function lineConversionRounding(
+  enteredQty: string | number | undefined | null,
+  conversionSnapshot: string | number | undefined | null,
+  roundUpToWhole: boolean,
+): LineConversionRounding | null {
   const qty = Number(enteredQty);
-  const factor = (u: ReplenishmentOptionUnit) =>
-    u.isCarton && lot ? Number(lot.piecesPerCarton) : Number(u.basePerUnit);
-  const entered = units.find((u) => u.code === enteredUnit);
-  if (!entered || !(qty > 0)) return null;
-  let base = qty * factor(entered);
-  // Area units round up to whole pieces, as the BE does (toBaseQuantity).
-  if (entered.areaMm2 != null && wholeBaseUnits) base = Math.ceil(Number(base.toFixed(6)));
-  if (!(base > 0) || !Number.isFinite(base)) return null;
-  const parts = units
-    .filter((u) => u.code !== enteredUnit && factor(u) > 0)
-    .map((u) => `${(base / factor(u)).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} ${u.name || u.code}`);
-  return parts.length ? parts.join(' · ') : null;
+  const conv = Number(conversionSnapshot ?? 1);
+  if (!(qty > 0) || !(conv > 0) || !Number.isFinite(qty * conv)) return null;
+
+  const rawBase = qty * conv;
+  const rawRounded6 = Number(rawBase.toFixed(6));
+  const roundedBase = roundUpToWhole ? Math.ceil(rawRounded6) : rawBase;
+  const roundedUp = roundUpToWhole && roundedBase > rawRounded6;
+
+  return {
+    rawBase: rawRounded6,
+    roundedBase,
+    rawBaseFormatted: rawRounded6.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
+    roundedBaseFormatted: roundedBase.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
+    roundedUp,
+  };
 }
 
 /** Area unit on a whole-piece product: the BE rounds the base quantity up to whole pieces. */

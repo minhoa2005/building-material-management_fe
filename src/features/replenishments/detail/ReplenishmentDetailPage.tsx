@@ -53,6 +53,7 @@ import {
   formatDateTime,
   formatDecimalNumber,
   approvedBaseQuantity,
+  lineConversionRounding,
   roundsUpToWhole,
 } from '../components/replenishmentUtils';
 import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDialog';
@@ -504,29 +505,51 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Quy đổi chuẩn',
       key: 'conversion',
-      width: 170,
-      render: (_, line) => (
-        <div className="space-y-0.5 py-1">
-          <div className="font-bold text-brand text-sm">
-            {formatDecimalNumber(line.qtyBase)}{' '}
-            {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
-          </div>
-          {line.conversionSnapshot && (
-            <div className="text-xs text-text-muted">
-              (Tỷ lệ quy đổi: {line.conversionSnapshot})
+      width: 190,
+      render: (_, line) => {
+        const rounding = lineConversionRounding(
+          line.enteredQty,
+          line.conversionSnapshot,
+          roundsUpToWhole(line),
+        );
+        return (
+          <div className="space-y-0.5 py-1">
+            <div className="font-bold text-brand text-sm tabular-nums">
+              {formatDecimalNumber(line.qtyBase)}{' '}
+              {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
             </div>
-          )}
-        </div>
-      ),
+            {rounding?.roundedUp && (
+              <div className="inline-flex items-center gap-1 text-xs font-medium text-status-info tabular-nums">
+                <InfoCircleOutlined />
+                <span>Làm tròn lên từ {rounding.rawBaseFormatted}</span>
+              </div>
+            )}
+            {line.conversionSnapshot && (
+              <div className="text-xs text-text-secondary">
+                (Tỷ lệ quy đổi: {line.conversionSnapshot})
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Lượng duyệt',
       key: 'approvedQty',
-      width: 190,
+      width: 210,
       render: (_, line) => {
         if (canApprove) {
           const currentVal = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const isModified = currentVal !== Number(line.enteredQty || 0);
+          const approvalRounding = lineConversionRounding(
+            currentVal,
+            line.conversionSnapshot,
+            roundsUpToWhole(line),
+          );
+          const baseUomLabel = line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn';
+          const showBasePreview =
+            approvalRounding !== null &&
+            (line.enteredUom?.code !== line.baseUom?.code || approvalRounding.roundedUp);
           return (
             <div className="space-y-1 py-1">
               <div className="flex items-center gap-1.5">
@@ -549,6 +572,19 @@ const ReplenishmentDetailContent: React.FC<{
                   {line.enteredUom?.name || ''}
                 </span>
               </div>
+              {showBasePreview && (
+                <div className="text-xs tabular-nums space-y-0.5">
+                  <div className="text-text-secondary font-medium">
+                    → {approvalRounding.roundedBaseFormatted} {baseUomLabel}
+                  </div>
+                  {approvalRounding.roundedUp && (
+                    <div className="inline-flex items-center gap-1 text-status-info font-medium">
+                      <InfoCircleOutlined />
+                      <span>Làm tròn lên từ {approvalRounding.rawBaseFormatted}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {isModified && (
                 <div className="text-xs text-amber-700 font-medium">
                   Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
@@ -1008,6 +1044,7 @@ const ReplenishmentDetailContent: React.FC<{
                       rowKey="id"
                       pagination={false}
                       scroll={{ x: 1050 }}
+                      className="[&_tbody>tr>td.ant-table-cell]:align-top!"
                       locale={{ emptyText: <EmptyState description="Chưa có dòng hàng nào" /> }}
                       summary={(pageData) => {
                         let totalReq = 0;
