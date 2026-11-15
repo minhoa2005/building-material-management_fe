@@ -88,4 +88,27 @@ describe('SupplierCreatePage', () => {
       expect(screen.getByTestId('detail-page')).toBeInTheDocument();
     });
   });
+
+  it('navigates back to the previous page or falls back to /suppliers when opened directly', async () => {
+    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant', warehouseId: 'wh-01' }));
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/purchase-orders/create', '/suppliers/create']}>
+          <Routes>
+            <Route path="/purchase-orders/create" element={<div data-testid="prev-po-create">Prev PO Create</div>} />
+            <Route path="/suppliers/create" element={<SupplierCreatePage />} />
+            <Route path="/suppliers" element={<div data-testid="list-page">Suppliers List Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Quay lại/i }));
+    expect(await screen.findByTestId('prev-po-create')).toBeInTheDocument();
+
+    cleanup();
+    renderPage('accountant');
+    await userEvent.click(screen.getByRole('button', { name: /Hủy bỏ/i }));
+    expect(await screen.findByTestId('list-page')).toBeInTheDocument();
+  });
 });

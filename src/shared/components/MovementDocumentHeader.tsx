@@ -1,30 +1,164 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeftOutlined, RightOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+  ExclamationCircleOutlined,
+  HomeOutlined,
+  SyncOutlined,
+} from '@ant-design/icons';
+import { Breadcrumb, Button, Descriptions, Tag } from '@shared/ui';
+import { SectionCard } from './SectionCard';
 import { movementStatuses } from './MovementList';
 
-export function MovementStatus({ status }: { status: string }) {
-  return <span className={'movement-status status-' + status.toLowerCase()}>{movementStatuses[status] ?? status}</span>;
-}
-const stageNotes: Record<string, string> = {
-  OPEN: 'Chờ thực chuyển · Đối chiếu hàng hóa và vị trí trước khi xác nhận.',
-  PENDING_APPROVAL: 'Chờ duyệt · Yêu cầu chưa được phép xuất hàng.',
-  REVISION_REQUIRED: 'Cần chỉnh sửa · Người lập kiểm tra và cập nhật lại yêu cầu.',
-  APPROVED: 'Đang thực hiện · Theo dõi xuất, nhận và cất hàng trước khi hoàn tất đơn.',
-  CONFIRMED: 'Đã hoàn thành · Xem chi tiết hàng hóa và lịch sử cập nhật tồn bên dưới.',
-  COMPLETED: 'Đã hoàn thành · Xem chứng từ xuất, nhận và nhiệm vụ liên quan bên dưới.',
-  CANCELLED: 'Đã hủy · Hồ sơ được giữ lại để tra cứu.',
-  REJECTED: 'Đã từ chối · Xem thông tin yêu cầu và các chứng từ liên quan.',
+const STATUS_STYLE: Record<string, { color: string; icon: ReactNode }> = {
+  OPEN: { color: 'processing', icon: <ClockCircleOutlined /> },
+  PENDING_APPROVAL: { color: 'warning', icon: <ClockCircleOutlined /> },
+  REVISION_REQUIRED: { color: 'orange', icon: <ExclamationCircleOutlined /> },
+  APPROVED: { color: 'blue', icon: <SyncOutlined /> },
+  DRAFT: { color: 'default', icon: <ClockCircleOutlined /> },
+  PARTIAL: { color: 'processing', icon: <SyncOutlined /> },
+  POSTED: { color: 'success', icon: <CheckCircleOutlined /> },
+  CONFIRMED: { color: 'success', icon: <CheckCircleOutlined /> },
+  COMPLETED: { color: 'success', icon: <CheckCircleOutlined /> },
+  CANCELLED: { color: 'default', icon: <CloseCircleOutlined /> },
+  REJECTED: { color: 'error', icon: <CloseCircleOutlined /> },
 };
-export function MovementDocumentHeader({ kind, title, subtitle, backTo, backLabel, status, actions }: {
-  kind: 'move' | 'transfer'; title: string; subtitle: string; backTo: string; backLabel: string; status?: string; actions?: ReactNode;
-}) {
-  return <header className="movement-document-header">
-    <nav aria-label="Đường dẫn trang" className="movement-breadcrumb"><Link to={kind === 'move' ? '/location-moves' : '/transfers'}>{kind === 'move' ? 'Chuyển vị trí' : 'Chuyển kho'}</Link><RightOutlined aria-hidden="true" /><span>{title}</span></nav>
-    <div className="movement-document-title"><div><div className="movement-title-line"><h1>{title}</h1>{status && <MovementStatus status={status} />}</div><p>{subtitle}</p></div><div className="movement-document-actions"><Link className="movement-back" to={backTo}><ArrowLeftOutlined aria-hidden="true" />{backLabel}</Link>{actions}</div></div>
-    {status && stageNotes[status] && <div className="movement-stage-note"><span className="movement-stage-label">Tiến độ đơn</span><p>{stageNotes[status]}</p></div>}
-  </header>;
+
+export function MovementStatus({ status }: { status: string }) {
+  const meta = STATUS_STYLE[status] ?? { color: 'default', icon: undefined };
+  return (
+    <Tag color={meta.color} icon={meta.icon} className="m-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+      {movementStatuses[status] ?? status}
+    </Tag>
+  );
 }
+
+const stageNotes: Record<string, { boxClass: string; labelClass: string; text: string }> = {
+  OPEN: {
+    boxClass: 'border-status-info-border bg-status-info-light',
+    labelClass: 'text-status-info',
+    text: 'Chờ thực chuyển · Đối chiếu hàng hóa và vị trí trước khi xác nhận.',
+  },
+  PENDING_APPROVAL: {
+    boxClass: 'border-status-warning-border bg-status-warning-light',
+    labelClass: 'text-status-warning',
+    text: 'Chờ duyệt · Yêu cầu chưa được phép xuất hàng.',
+  },
+  REVISION_REQUIRED: {
+    boxClass: 'border-status-warning-border bg-status-warning-light',
+    labelClass: 'text-status-warning',
+    text: 'Cần chỉnh sửa · Người lập kiểm tra và cập nhật lại yêu cầu.',
+  },
+  APPROVED: {
+    boxClass: 'border-status-info-border bg-status-info-light',
+    labelClass: 'text-status-info',
+    text: 'Đang thực hiện · Theo dõi xuất, nhận và cất hàng trước khi hoàn tất đơn.',
+  },
+  CONFIRMED: {
+    boxClass: 'border-status-success-border bg-status-success-light',
+    labelClass: 'text-text-success',
+    text: 'Đã hoàn thành · Xem chi tiết hàng hóa và lịch sử cập nhật tồn bên dưới.',
+  },
+  COMPLETED: {
+    boxClass: 'border-status-success-border bg-status-success-light',
+    labelClass: 'text-text-success',
+    text: 'Đã hoàn thành · Xem chứng từ xuất, nhận và nhiệm vụ liên quan bên dưới.',
+  },
+  CANCELLED: {
+    boxClass: 'border-border-divider bg-bg-surface',
+    labelClass: 'text-text-secondary',
+    text: 'Đã hủy · Hồ sơ được giữ lại để tra cứu.',
+  },
+  REJECTED: {
+    boxClass: 'border-status-danger-border bg-status-danger-light',
+    labelClass: 'text-text-danger',
+    text: 'Đã từ chối · Xem thông tin yêu cầu và các chứng từ liên quan.',
+  },
+};
+
+export function MovementDocumentHeader({
+  kind,
+  title,
+  subtitle,
+  backTo,
+  backLabel,
+  status,
+  actions,
+}: {
+  kind: 'move' | 'transfer';
+  title: string;
+  subtitle: string;
+  backTo: string;
+  backLabel: string;
+  status?: string;
+  actions?: ReactNode;
+}) {
+  const listPath = kind === 'move' ? '/location-moves' : '/transfers';
+  const listLabel = kind === 'move' ? 'Chuyển vị trí' : 'Chuyển kho';
+  const stage = status ? stageNotes[status] : undefined;
+
+  return (
+    <header className="space-y-4 border-b border-border-divider pb-5">
+      <Breadcrumb
+        aria-label="Đường dẫn trang"
+        items={[
+          {
+            title: (
+              <Link to="/" className="inline-flex items-center gap-1">
+                <HomeOutlined /> Trang chủ
+              </Link>
+            ),
+          },
+          { title: <Link to={listPath}>{listLabel}</Link> },
+          { title },
+        ]}
+      />
+
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-text-main">{title}</h1>
+            {status && <MovementStatus status={status} />}
+          </div>
+          <p className="m-0 text-sm text-text-secondary">{subtitle}</p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center md:shrink-0">
+          <Button to={backTo} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden="true" />} className="w-full sm:w-auto">
+            {backLabel}
+          </Button>
+          {actions}
+        </div>
+      </div>
+
+      {stage && (
+        <div role="status" className={`flex flex-col gap-1 rounded-lg border px-4 py-3 sm:flex-row sm:items-baseline sm:gap-3 ${stage.boxClass}`}>
+          <span className={`shrink-0 text-xs font-bold uppercase tracking-wider ${stage.labelClass}`}>
+            Tiến độ đơn
+          </span>
+          <p className="m-0 text-sm text-text-main">{stage.text}</p>
+        </div>
+      )}
+    </header>
+  );
+}
+
 export function MovementFacts({ items }: { items: { label: string; value: ReactNode }[] }) {
-  return <section className="movement-facts" aria-label="Thông tin chung"><h2>Thông tin chung</h2><dl>{items.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value ?? '—'}</dd></div>)}</dl></section>;
+  return (
+    <SectionCard title={<h2 className="m-0 text-base font-semibold text-text-main">Thông tin chung</h2>} className="mb-0!">
+      <Descriptions
+        column={{ xs: 1, sm: 2, lg: 4 }}
+        size="small"
+        layout="vertical"
+        items={items.map((item, idx) => ({
+          key: `${item.label}-${idx}`,
+          label: <span className="text-xs font-medium text-text-secondary">{item.label}</span>,
+          children: <span className="text-sm font-medium text-text-main">{item.value ?? '—'}</span>,
+        }))}
+      />
+    </SectionCard>
+  );
 }

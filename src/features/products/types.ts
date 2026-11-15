@@ -42,7 +42,7 @@ export interface TileProductDetail {
   brand: string; // compat alias
   origin?: string;
   color?: string;
-  baseUnit: string; // Mã Uom (VD: 'VIEN', 'BOX', 'M2')
+  baseUnit: string; // Mã UOM như 'Viên', 'Thùng', 'M2'
   wholeBaseUnits?: boolean;
   nominalSize?: string; // Read-only computed string '600 × 600 mm'
   sqmPerPiece: number; // mm * mm / 1,000,000

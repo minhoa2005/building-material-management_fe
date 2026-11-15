@@ -1,10 +1,10 @@
-import { PurchaseCoverageReview, purchaseCoverageConflict, type PurchaseCoverageEvaluation } from '../../components/PurchaseCoverageReview';
 import { useRef, useState } from 'react';
-import { CheckOutlined, EditOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckOutlined, EditOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
 import { useConfirmPurchaseOrderMutation, type PurchaseOrderCommandInput, type PurchaseOrderDetail } from '../../api/purchaseOrdersApi';
 import { EditPurchaseOrderDraftModal } from './EditPurchaseOrderDraftModal';
+import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
@@ -13,21 +13,21 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const canReadSuppliers = useHasPermission('supplier:read');
   const [editing, setEditing] = useState<PurchaseOrderDetail | null>(null);
   const [confirming, setConfirming] = useState<PurchaseOrderDetail | null>(null);
+  const [rescheduling, setRescheduling] = useState<boolean>(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
   const [error, setError] = useState('');
-  const [coverageRows,setCoverageRows]=useState<PurchaseCoverageEvaluation[]>([]);
-  const [coverageAcknowledgments,setCoverageAcknowledgments]=useState<Array<{lineId:string;evaluationKey:string}>>([]);
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
   const submitting = useRef(false);
   const canManage = role === 'accountant' && hasUpdate && order.workflowStatus === 'DRAFT'
-    && !!order.draftEdit && !!order.warehouse && !!order.supplier;
+    && !!order.warehouse && !!order.supplier;
+  const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
 
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
     submitting.current = true;
     setError('');
-    const payload = pending.current ?? { id: confirming.id, expectedVersion: confirming.version, operationKey: crypto.randomUUID(), ...(coverageAcknowledgments.length && {evaluations:coverageAcknowledgments}) };
+    const payload = pending.current ?? { id: confirming.id, expectedVersion: confirming.version, operationKey: crypto.randomUUID() };
     pending.current = payload;
     try {
       await confirm(payload).unwrap();
@@ -36,7 +36,6 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       setConfirming(null);
       message.success('Đã xác nhận PO. Nhân viên kho có thể tiếp nhận hàng.');
     } catch (failure) {
-      setCoverageRows(purchaseCoverageConflict(failure));
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
@@ -46,10 +45,28 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
 
   return <>
     {canManage && <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
-      {canReadSuppliers && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa PO nháp</Button>}
+      {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa PO nháp</Button>}
       <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={() => { setError(''); setConfirming(order); }}>Xác nhận PO</Button>
     </div>}
+    {canReschedule && (
+      <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+        <Button
+          className="w-full md:w-auto"
+          variant="outline"
+          leftIcon={<CalendarOutlined aria-hidden />}
+          onClick={() => setRescheduling(true)}
+        >
+          Đổi ngày dự kiến
+        </Button>
+      </div>
+    )}
     {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
+    {hasUpdate && rescheduling && (
+      <RescheduleExpectedOnModal
+        order={order}
+        onClose={() => setRescheduling(false)}
+      />
+    )}
     {hasUpdate && confirming && <Dialog open title={`Xác nhận PO ${confirming.documentNo}`}
       onClose={() => { if (!submitting.current && !uncertain) setConfirming(null); }}
       footer={<div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -64,7 +81,6 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong> · {confirming.lines.length} dòng hàng.</p>
         <p>PO sẽ chuyển từ Nháp sang Mở để kho tiếp nhận hàng. Sau xác nhận, thay đổi PO phải theo luồng điều chỉnh. Thao tác này chưa tăng tồn kho.</p>
         {error && <Alert type="error" showIcon message={error} />}
-      <PurchaseCoverageReview rows={coverageRows} onConfirm={rows=>{setCoverageAcknowledgments(rows);setCoverageRows([]);setError('');}}/>
         {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả xác nhận. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />}
       </div>
     </Dialog>}

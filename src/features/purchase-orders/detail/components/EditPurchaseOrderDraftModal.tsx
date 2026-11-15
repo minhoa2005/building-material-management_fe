@@ -1,4 +1,3 @@
-import { PurchaseCoverageReview, purchaseCoverageConflict, type PurchaseCoverageEvaluation } from '../../components/PurchaseCoverageReview';
 import { useRef, useState } from 'react';
 import { Alert, Button, Dialog, Form, Input, Select, message } from '@shared/ui';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
@@ -26,8 +25,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const [update, { isLoading }] = useUpdatePurchaseOrderMutation();
   const suppliers = useGetSupplierNamesQuery();
   const [error, setError] = useState('');
-  const [coverageRows,setCoverageRows]=useState<PurchaseCoverageEvaluation[]>([]);
-  const [coverageAcknowledgments,setCoverageAcknowledgments]=useState<Array<{lineId:string;evaluationKey:string}>>([]);
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<UpdatePurchaseOrderInput | null>(null);
   const submitting = useRef(false);
@@ -49,7 +46,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       try { values = await form.validateFields(); } catch { submitting.current = false; return; }
       payload = {
         id: order.id,
-        ...(coverageAcknowledgments.length && {evaluations:coverageAcknowledgments}),
         expectedVersion: order.version,
         operationKey: crypto.randomUUID(),
         warehouseId: order.warehouse!.id,
@@ -67,7 +63,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       message.success('Đã lưu PO nháp. Bạn có thể xác nhận PO khi thông tin đã đúng.');
       onClose();
     } catch (failure) {
-      setCoverageRows(purchaseCoverageConflict(failure));
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
@@ -88,7 +83,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       <p>Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ PO ở trạng thái Nháp.</p>
       {missingSource && <Alert type="warning" showIcon message="Thiếu liên kết RR hoặc phê duyệt. Đóng form và tải lại PO để kiểm tra nguồn." />}
       {error && <Alert type="error" showIcon message={error} />}
-      <PurchaseCoverageReview rows={coverageRows} onConfirm={rows=>{setCoverageAcknowledgments(rows);setCoverageRows([]);setError('');}}/>
       {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả lưu. Thử lại cùng yêu cầu trước khi sửa tiếp hoặc đóng form." />}
       <Form form={form} layout="vertical" disabled={locked} initialValues={{
         supplierId: order.supplier?.id, expectedOn: initialDate,
