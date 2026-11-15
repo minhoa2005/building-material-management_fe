@@ -21,6 +21,7 @@ import {
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useCurrentRole } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetSuppliersQuery,
   type SupplierListItem,
@@ -36,14 +37,15 @@ export const SuppliersListPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [statusFilter, setStatusFilter] = useState<SupplierCooperationStatus | 'ALL'>('ALL');
 
   const { data, isLoading, isFetching, error, refetch } = useGetSuppliersQuery(
     {
       page,
       limit,
-      search: appliedSearch || undefined,
+      search: effectiveSearch || undefined,
       cooperationStatus: statusFilter !== 'ALL' ? statusFilter : undefined,
     },
     { skip: !isAuthorized }
@@ -64,14 +66,8 @@ export const SuppliersListPage: React.FC = () => {
     );
   }
 
-  const handleSearch = () => {
-    setPage(1);
-    setAppliedSearch(search.trim());
-  };
-
   const handleClearFilters = () => {
     setSearch('');
-    setAppliedSearch('');
     setStatusFilter('ALL');
     setPage(1);
   };
@@ -187,17 +183,23 @@ export const SuppliersListPage: React.FC = () => {
 
       {/* Filter Bar */}
       <Card className="p-4 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <Input
             placeholder="Tìm theo mã hoặc tên NCC..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={handleSearch}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            allowClear
           />
 
           <Select
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
             options={[
               { value: 'ALL', label: 'Tất cả trạng thái' },
               { value: 'ACTIVE', label: 'ACTIVE - Đang hợp tác' },
@@ -207,9 +209,6 @@ export const SuppliersListPage: React.FC = () => {
           />
 
           <div className="flex items-center gap-2">
-            <Button type="primary" onClick={handleSearch}>
-              Tìm kiếm
-            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
               Làm mới
             </Button>

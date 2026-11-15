@@ -20,6 +20,7 @@ import {
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useCurrentRole } from '@shared/hooks';
+import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetProductsQuery,
   type ProductListItem,
@@ -34,7 +35,8 @@ export const ProductListPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [nominalSize, setNominalSize] = useState<string>('all');
   const [selectedProductForStatus, setSelectedProductForStatus] = useState<ProductListItem | null>(null);
@@ -45,7 +47,7 @@ export const ProductListPage: React.FC = () => {
   const { data, isLoading, isFetching, error, refetch } = useGetProductsQuery({
     page,
     limit,
-    search: appliedSearch || undefined,
+    search: effectiveSearch || undefined,
     nominalSize: nominalSize !== 'all' ? nominalSize : undefined,
     isActive: isActiveParam,
     sortBy: 'createdAt',
@@ -55,14 +57,8 @@ export const ProductListPage: React.FC = () => {
   const products = data?.data?.items || [];
   const total = data?.data?.total || 0;
 
-  const handleSearch = () => {
-    setPage(1);
-    setAppliedSearch(search.trim());
-  };
-
   const handleClearFilters = () => {
     setSearch('');
-    setAppliedSearch('');
     setStatusFilter('all');
     setNominalSize('all');
     setPage(1);
@@ -208,13 +204,19 @@ export const ProductListPage: React.FC = () => {
           <Input
             placeholder="Tìm theo SKU hoặc tên..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={handleSearch}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            allowClear
           />
 
           <Select
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
             options={[
               { value: 'all', label: 'Tất cả trạng thái' },
               { value: 'active', label: 'Đang kinh doanh' },
@@ -224,7 +226,10 @@ export const ProductListPage: React.FC = () => {
 
           <Select
             value={nominalSize}
-            onChange={setNominalSize}
+            onChange={(value) => {
+              setNominalSize(value);
+              setPage(1);
+            }}
             options={[
               { value: 'all', label: 'Tất cả kích thước' },
               { value: '600x600', label: 'Kích thước 600×600' },
@@ -235,9 +240,6 @@ export const ProductListPage: React.FC = () => {
           />
 
           <div className="flex items-center gap-2">
-            <Button type="primary" onClick={handleSearch}>
-              Tìm kiếm
-            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
               Làm mới
             </Button>

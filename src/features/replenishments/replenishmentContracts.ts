@@ -24,33 +24,33 @@ export type ReplenishmentSource =
   | { triggerType: 'MANUAL_OTHER' };
 
 export interface ReplenishmentEvaluation {
-  source: Exclude<ReplenishmentSource, { triggerType: 'MANUAL_OTHER' }>;
+  lineNo: number;
   productId: string;
-  warehouseId: string;
-  evaluationKey: string;
+  source: ReplenishmentSource;
+  availableQtyBase: DecimalString;
+  minimumQtyBase?: DecimalString | null;
+  targetQtyBase?: DecimalString | null;
+  pendingRequestQtyBase: DecimalString;
+  relatedRequests: Array<{ id: string; documentNo: string; workflowStatus: string; qtyBase: string }>;
+  incomingQtyBase: DecimalString;
+  incomingPurchaseOrders: Array<{ id: string; documentNo: string; workflowStatus: string; expectedOn: string | null; outstandingQtyBase: string }>;
+  otherWarehouseAvailableQtyBase: DecimalString;
+  restrictedOtherWarehouseQtyBase: DecimalString;
+  otherWarehouseOptions: Array<{ warehouseId: string; qtyBase: string }>;
+  warnings: Array<'OPEN_REQUEST' | 'INCOMING_PO' | 'STOCK_SUFFICIENT'>;
+  warningRequired: boolean;
   evaluatedAt: string;
-  availableQty: DecimalString;
-  otherWarehouseCoverageQty: DecimalString;
-  incomingCoverageQty: DecimalString;
-  pendingRequestCoverageQty: DecimalString;
-  suggestedQty: DecimalString;
-  minimumQty?: DecimalString;
-  targetQty?: DecimalString;
-  reason: string;
-  /** Low physical stock may already be covered; do not offer duplicate RR creation. */
-  coverageSatisfied: boolean;
 }
 
 export type CreateReplenishmentLineInput = {
   productId: string;
-  conversionId: string;
+  conversionId?: string;
   enteredQty: DecimalString;
-  reasonNote: string;
-  quantityAdjustmentReason?: string;
-} & (
-  | (Exclude<ReplenishmentSource, { triggerType: 'MANUAL_OTHER' }> & { evaluationKey: string })
-  | Extract<ReplenishmentSource, { triggerType: 'MANUAL_OTHER' }>
-);
+  reasonNote?: string;
+  independentNeedConfirmed?: boolean;
+  independentNeedReason?: string;
+  source?: ReplenishmentSource;
+};
 
 export interface CreateReplenishmentInput {
   action: ReplenishmentSaveAction;

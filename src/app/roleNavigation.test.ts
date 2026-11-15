@@ -27,3 +27,35 @@ it('prioritizes daily workflows per role without duplicating units or account su
   expect(groupRoleNavigation(entries, 'accountant')[0].label).toBe('Mua hàng & nhập kho');
   expect(navigationCaption('custom_auditor')).toBe('KHÔNG GIAN LÀM VIỆC');
 });
+
+it('places purchasing and inbound items into receiving group rather than other functions', () => {
+  const inboundPaths = ['/purchase-orders', '/replenishments', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'];
+  const entries: MenuGroup[] = inboundPaths.map(path => ({ key: path, path, label: path }));
+
+  const ownerGroups = groupRoleNavigation(entries, 'owner');
+  const ownerReceiving = ownerGroups.find(g => g.key === 'owner-receiving');
+  expect(ownerReceiving?.label).toBe('Mua & nhập hàng');
+  expect(ownerReceiving?.items?.map(i => i.path)).toEqual(inboundPaths);
+  expect(ownerGroups.some(g => g.key === 'owner-other')).toBe(false);
+
+  const warehouseGroups = groupRoleNavigation(entries, 'warehouse');
+  const warehouseReceiving = warehouseGroups.find(g => g.key === 'warehouse-receiving');
+  expect(warehouseReceiving?.label).toBe('Mua & nhập hàng');
+  expect(warehouseReceiving?.items?.map(i => i.path)).toEqual(inboundPaths);
+  expect(warehouseGroups.some(g => g.key === 'warehouse-other')).toBe(false);
+
+  const accountantGroups = groupRoleNavigation(entries, 'accountant');
+  const accountantReceiving = accountantGroups.find(g => g.key === 'accountant-receiving');
+  expect(accountantReceiving?.label).toBe('Mua hàng & nhập kho');
+  expect(accountantReceiving?.items?.map(i => i.path)).toEqual(inboundPaths);
+  expect(accountantGroups.some(g => g.key === 'accountant-other')).toBe(false);
+});
+
+it('ensures all sidebar routes are classified into proper categories with nothing in other functions', () => {
+  for (const role of ['owner', 'warehouse', 'accountant', 'admin']) {
+    const groups = groupRoleNavigation(allEntries, role);
+    const otherGroup = groups.find(g => g.key === `${role}-other`);
+    expect(otherGroup).toBeUndefined();
+  }
+});
+
