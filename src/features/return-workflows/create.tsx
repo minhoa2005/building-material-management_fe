@@ -1,3 +1,4 @@
+import { WorkflowQuantityInput } from './WorkflowQuantity';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -17,7 +18,7 @@ import {
 } from '@shared/ui';
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
-import { quantityError } from './quantity';
+import { quantityError, quantityUnits } from './quantity';
 import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
@@ -27,7 +28,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
-        rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><Input inputMode="decimal" disabled={!selected} /></Form.Item>
+        rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} line={selected && { ...selected, baseUnitSnapshot: selected.unit }} disabled={!selected} /></Form.Item>
       {supplier && <Form.Item name={[name, 'defectHoldId']} label="Báo cáo hàng lỗi đang giữ hàng (nếu có)"><RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={!filters.balanceId} /></Form.Item>}
       {filters.purpose === 'customer-returns' && <Form.Item name={[name, 'reason']} label="Lý do trả của dòng hàng"><Input /></Form.Item>}
     </div>
@@ -46,7 +47,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
         try {
           const values = await draft.validateFields();
           if (!selected) return;
-          if (Object.values(selectedLines).some(row => row._id === selected._id)) { setError('Dòng nguồn đã có trong danh sách. Xóa dòng cũ nếu cần thay đổi số lượng.'); return; }
+          if (filters.purpose !== 'customer-returns' && Object.values(selectedLines).some(row => row._id === selected._id)) { setError('Dòng nguồn đã có trong danh sách. Xóa dòng cũ nếu cần thay đổi số lượng.'); return; }
           onSelect(fields.length, selected); add(values[0]); draft.resetFields(); draftPending.current = false; setSelected(undefined); setError('');
         } catch { /* Field validation shows the input to correct. */ }
       }}>Thêm vào danh sách</Button>
@@ -55,11 +56,11 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
     <Typography.Title level={4}>Danh sách hàng đề nghị</Typography.Title>
     <Table rowKey="key" pagination={false} scroll={{ x: 'max-content' }} dataSource={fields} locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
       { title: 'Nguồn hàng', render: (_, field) => selectedLines[field.name] ? recordLabel(selectedLines[field.name]) : '—' },
-      { title: 'Số lượng đề nghị', render: (_, field) => <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => `${getFieldValue(['lines', field.name, 'qtyBase']) || ''} ${selectedLines[field.name]?.unit || ''}`}</Form.Item> },
-      ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lý do trả', render: (_: unknown, field: { name: number }) => <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => getFieldValue(['lines', field.name, 'reason']) || '—'}</Form.Item> }] : []),
-      { title: 'Thao tác', render: (_, field) => <Button danger onClick={() => { remove(field.name); onRemove(field.name); }}>Xóa dòng</Button> },
+      { title: 'Số lượng đề nghị', render: (_, field) => <Form.Item name={[field.name, 'qtyBase']} rules={required}><WorkflowQuantityInput label={`Số lượng phần ${field.name + 1}`} line={{ ...selectedLines[field.name], baseUnitSnapshot: selectedLines[field.name]?.unit }} /></Form.Item> },
+      ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lý do trả', render: (_: unknown, field: { name: number }) => <Form.Item name={[field.name, 'reason']}><Input aria-label={`Lý do phần ${field.name + 1}`} /></Form.Item> }] : []),
+      { title: 'Thao tác', render: (_, field) => <div className="flex gap-2">{filters.purpose === 'customer-returns' && <Button onClick={() => { const row = selectedLines[field.name]; onSelect(fields.length, row); add({ salesIssueLineId: row._id, qtyBase: '' }); }}>Chia thêm phần</Button>}<Button danger onClick={() => { remove(field.name); onRemove(field.name); }}>Xóa dòng</Button></div> },
     ]} />
-    {fields.map(field => <div key={field.key} hidden>{['originLineId', 'salesIssueLineId', 'qtyBase', 'reason', 'defectHoldId'].map(key => <Form.Item key={key} name={[field.name, key]}><Input /></Form.Item>)}</div>)}
+    {fields.map(field => <div key={field.key} hidden>{['originLineId', 'salesIssueLineId', 'defectHoldId'].map(key => <Form.Item key={key} name={[field.name, key]}><Input /></Form.Item>)}</div>)}
     <Form.ErrorList errors={errors} />
   </div>}</Form.List>;
 }
@@ -95,6 +96,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           ...(proposal === 'yes' && sourceKind !== 'STOCKTAKE' && { disposition: { outcome: values.outcome, quantity: values.quantity, reason: values.note, ...(values.outcome !== 'SCRAP' && { targetQuality: values.targetQuality }) } }) };
         const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data;
       } else {
+        for (const selected of Object.values(selectedLines)) { const total = (values.lines || []).filter(line => (line.originLineId || line.salesIssueLineId) === selected._id).reduce((sum, line) => sum + (quantityUnits(line.qtyBase) ?? 0n), 0n); if (total > (quantityUnits(selected.availableQty || '') ?? 0n)) throw new Error('Tổng các phần vượt lượng nguồn còn được đề nghị.'); }
         const lines = (values.lines || []).map((line, index) => {
           const selected = selectedLines[index];
           if (!selected || selected._id !== (line.originLineId || line.salesIssueLineId)) throw new Error('Chọn lại dòng nguồn sau khi đổi kho hoặc đối tác.');
@@ -196,7 +198,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     },
                   ]}
                 >
-                  <Input inputMode="decimal" disabled={!balance} />
+                  <WorkflowQuantityInput label="Số lượng nghi lỗi" line={balance && { ...balance, baseUnitSnapshot: balance.unit }} disabled={!balance} />
                 </Form.Item>
                 <Form.Item name="sourceKind" label="Nguồn phát hiện" rules={required}>
                   <Select

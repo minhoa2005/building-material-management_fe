@@ -1,3 +1,4 @@
+import { QuantityProgressTable } from '../QuantityProgressTable';
 import { useState } from 'react';
 import { receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
 import { Link, useParams } from 'react-router-dom';
@@ -33,17 +34,17 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const actions: [Action, string][] = [];
   const s = doc.workflowStatus;
   if (resource === 'defects') {
-    const proposal = doc.dispositions?.[0]?.document;
-    if (can('defect:create') && ['OPEN', 'PARTIAL'].includes(s)) actions.push(['proposals', 'Đề xuất xử lý mới']);
-    if (can('defect:approve') && proposal?.workflowStatus === 'SUBMITTED')
+    const proposals = doc.dispositions ?? [];
+    if (can('defect:create') && ['OPEN', 'PARTIAL'].includes(s) && doc.lines?.some(line => line.progress?.proposable === undefined || Number(line.progress.proposable) > 0)) actions.push(['proposals', 'Đề xuất xử lý mới']);
+    if (can('defect:approve') && proposals.some(plan => plan.document.workflowStatus === 'SUBMITTED'))
       actions.push(['decision', 'Duyệt / từ chối xử lý']);
-    if (can('defect:execute') && proposal?.workflowStatus === 'APPROVED')
+    if (can('defect:execute') && proposals.some(plan => plan.document.workflowStatus === 'APPROVED' && plan.lines.some(line => (line.remainingQtyBase ?? line.qtyBase) !== '0')))
       actions.push(['execute', 'Ghi nhận thực hiện xử lý']);
   } else if (resource === 'customer-returns') {
     if (can('customer_return:inspect') && s === 'OPEN') actions.push(['inspect', 'Ghi nhận kiểm tra']);
     if (can('customer_return:inspect') && s === 'INSPECTED')
       actions.push(['reassess', 'Bổ sung đánh giá kiểm tra']);
-    if (can('customer_return:post') && s === 'REJECTED')
+    if (can('customer_return:post') && (s === 'REJECTED' || doc.lines?.some(line => Number(line.progress?.handbackAvailable || '0') > 0)))
       actions.push(['handback', 'Bàn giao lại hàng giữ hộ cho khách']);
     if (can('customer_return:accept') && s === 'INSPECTED')
       actions.push(['decision', 'Chấp nhận / từ chối trả hàng']);
@@ -182,6 +183,8 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
           ]}
         />
       </Card>
+
+      <QuantityProgressTable resource={resource} document={doc} />
 
       {doc.dispositions?.map((x) => (
         <Card

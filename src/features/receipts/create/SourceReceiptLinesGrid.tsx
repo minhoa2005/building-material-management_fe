@@ -11,8 +11,8 @@ export type EligibleLine = {
   variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
 };
 export type Entry = { quantity: string; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
-export const initialEntry = (line: EligibleLine): Entry => ({
-  quantity: line.variants[0].remaining, quality: line.variants[0].quality,
+export const initialEntry = (line: EligibleLine, blank = false): Entry => ({
+  quantity: blank ? '' : line.variants[0].remaining, quality: line.variants[0].quality,
   packaging: line.variants[0].packaging, volume: '', damageReason: '',
 });
 export const qualityLabels: Record<SourceQuality, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', BLOCKED: 'Cách ly' };
@@ -26,7 +26,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;
   locations: WarehouseLocationOption[]; disabled: boolean;
 }) {
-  const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row);
+  const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Số lô', dataIndex: 'lot' },
@@ -40,7 +40,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}
         onChange={quality => {
           const variant = row.variants.find(variant => variant.quality === quality)!;
-          onChange(row.id, { ...entry(row), quality, quantity: variant.remaining, packaging: variant.packaging,
+          onChange(row.id, { ...entry(row), quality, quantity: kind === 'CUSTOMER_RETURN' ? '' : variant.remaining, packaging: variant.packaging,
             locationId: undefined, volume: '', damageReason: '' });
         }} /> },
     { title: 'Vị trí nhận', render: (_, row) =>

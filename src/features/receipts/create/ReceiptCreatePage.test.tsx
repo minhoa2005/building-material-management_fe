@@ -54,7 +54,7 @@ it('receives a locked customer return with evidence and opens the generated rece
 
   expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeDisabled();
-  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('6');
+  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('');
   expect(screen.queryByText('Gạch đã nhận đủ')).not.toBeInTheDocument();
   expect(screen.getByText('Khách A')).toBeInTheDocument();
 

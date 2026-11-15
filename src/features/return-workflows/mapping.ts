@@ -6,7 +6,7 @@ export function mapDocument(value: NativeDocument): WorkflowDocument {
   const latest = new Map<string, Inspection>();
   value.inspections?.forEach((inspection) => { if (inspection.returnLineId && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection); });
   return { ...value, acknowledgements: value.acknowledgements?.map(mapDocument), lines: value.items || [],
-    dispositions: value.resolutionPlans?.slice().reverse().map((plan) => ({ document: mapDocument(plan), lines: plan.items || [], approval: plan.reviewDecisions?.at(-1) })),
+    dispositions: value.resolutionPlans?.slice().reverse().map((plan) => ({ document: mapDocument(plan), lines: (plan.items || []).map(item => ({ ...value.items?.find(source => source._id === item.details?.defectLineId), ...item })), approval: plan.reviewDecisions?.at(-1) })),
     assessments: [...latest.values()].flatMap((inspection) => inspection.portions.map((portion) => ({ returnLineId: inspection.returnLineId, eligibilityStatus: portion.eligibilityStatus, damageCause: portion.damageCause, assessmentReason: portion.reason }))),
     assessmentHistory: value.inspections?.filter(i => i.returnLineId && Array.isArray(i.portions)).flatMap(i => i.portions.map(p => ({ ...p, returnLineId: i.returnLineId, inspectionNo: i.inspectionNo, inspectedAt: i.inspectedAt, inspectedBy: i.inspectedBy }))),
     linkedDocuments: related.map((doc) => ({ document: mapDocument(doc), lines: doc.items || [], relationCode: ['GI_SUPPLIER_RETURN', 'CUSTODY_RELEASE'].includes(doc.documentKind) ? 'SUPPLIER_RETURN_DISPATCH' : doc.documentKind })),
