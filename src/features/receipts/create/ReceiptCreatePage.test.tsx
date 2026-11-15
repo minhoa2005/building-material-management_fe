@@ -54,11 +54,11 @@ it('receives a locked customer return with evidence and opens the generated rece
 
   expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeDisabled();
-  expect(await screen.findByLabelText('SL nhận Gạch men')).toHaveValue('6');
+  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('6');
   expect(screen.queryByText('Gạch đã nhận đủ')).not.toBeInTheDocument();
   expect(screen.getByText('Khách A')).toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText('SL nhận Gạch men'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '4' } });
   await choose('Vị trí nhận', 'RCV-1');
   fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
   expect(await screen.findByText('Chọn ít nhất một minh chứng.')).toBeInTheDocument();
@@ -93,7 +93,7 @@ it('requires a damage reason for transfer goods and sends dispatch line IDs', as
   );
   renderPage('/receipts/create?kind=TRANSFER&sourceId=dispatch1', ['stock_transfer:receive', 'stock_transfer:read']);
 
-  expect(await screen.findByLabelText('SL nhận Gạch men')).toHaveValue('8');
+  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
   expect(screen.getByText('Kho nguồn')).toBeInTheDocument();
   await choose('Chất lượng', 'Hư hỏng');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí nhận' }));
@@ -140,7 +140,7 @@ it('edits an OTHER draft with its version and keeps the warehouse fixed', async 
   expect(await screen.findByText('Sửa NK-1')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Kho nhập' })).toBeDisabled();
   fireEvent.change(screen.getByDisplayValue('Kiểm kê thừa'), { target: { value: 'Kiểm kê thừa đợt 2' } });
-  fireEvent.change(screen.getByLabelText('Số lượng nhập'), { target: { value: '6' } });
+  fireEvent.change(screen.getByLabelText(/^Số lượng nhập - số .* lẻ$/), { target: { value: '6' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 2, reason: 'Kiểm kê thừa đợt 2', originalReceiptId: null,

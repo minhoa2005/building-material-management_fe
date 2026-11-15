@@ -1,4 +1,5 @@
 import { Input, Select, Table } from '@shared/ui';
+import { CartonQtyInput, formatCartons } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
 import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
@@ -30,10 +31,10 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Số lô', dataIndex: 'lot' },
     { title: 'ĐVT gốc', render: (_, row) => row.unit || '—' },
-    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{row.variants.find(v => v.quality === entry(row).quality)?.remaining ?? '—'}</span> },
+    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
-      <Input aria-label={`SL nhận ${row.productName}`} inputMode="decimal" className="w-24 text-right tabular-nums" disabled={disabled}
-        value={entry(row).quantity} onChange={e => onChange(row.id, { ...entry(row), quantity: e.target.value })} /> },
+      <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? 'Viên'} disabled={disabled}
+        value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} /> },
     { title: 'Chất lượng', render: (_, row) =>
       <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}

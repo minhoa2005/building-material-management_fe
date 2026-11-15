@@ -584,7 +584,9 @@ body,
    (bảng không đặt `scroll`) và `.ant-table-body` (bảng có `scroll`). */
 .eclaim-data-table,
 .eclaim-data-table .ant-table-content,
-.eclaim-data-table .ant-table-body {
+.eclaim-data-table .ant-table-body,
+.visible-table-scroll .ant-table-content,
+.visible-table-scroll .ant-table-body {
   scrollbar-width: thin !important;
   scrollbar-color: var(--color-text-muted) transparent;
   -ms-overflow-style: auto !important;
@@ -592,7 +594,9 @@ body,
 
 .eclaim-data-table::-webkit-scrollbar,
 .eclaim-data-table .ant-table-content::-webkit-scrollbar,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar {
+.eclaim-data-table .ant-table-body::-webkit-scrollbar,
+.visible-table-scroll .ant-table-content::-webkit-scrollbar,
+.visible-table-scroll .ant-table-body::-webkit-scrollbar {
   display: block !important;
   width: 10px !important;
   height: 10px !important;
@@ -600,14 +604,18 @@ body,
 
 .eclaim-data-table::-webkit-scrollbar-track,
 .eclaim-data-table .ant-table-content::-webkit-scrollbar-track,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar-track {
+.eclaim-data-table .ant-table-body::-webkit-scrollbar-track,
+.visible-table-scroll .ant-table-content::-webkit-scrollbar-track,
+.visible-table-scroll .ant-table-body::-webkit-scrollbar-track {
   background: #f1f5f9;
   border-radius: 5px;
 }
 
 .eclaim-data-table::-webkit-scrollbar-thumb,
 .eclaim-data-table .ant-table-content::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar-thumb {
+.eclaim-data-table .ant-table-body::-webkit-scrollbar-thumb,
+.visible-table-scroll .ant-table-content::-webkit-scrollbar-thumb,
+.visible-table-scroll .ant-table-body::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
   border-radius: 5px;
 }

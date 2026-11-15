@@ -17,7 +17,11 @@ import type {
   ReplenishmentSourceInput,
   UpdateReplenishmentInput,
 } from '../replenishmentTypes';
-import { replenishmentDateInput } from './replenishmentUtils';
+import {
+  quantityConversionPreview,
+  replenishmentDateInput,
+  type QuantityConversionPreview,
+} from './replenishmentUtils';
 import { ReplenishmentProductSearch } from './ReplenishmentProductSearch';
 import { ReplenishmentProductTable } from './ReplenishmentProductTable';
 import { ReplenishmentSidebarInfo } from './ReplenishmentSidebarInfo';
@@ -79,6 +83,8 @@ export interface EvaluationWarningItem {
   enteredQty?: string;
   enteredUnit?: string;
   baseUnit?: string;
+  enteredQtyConversions?: string | null;
+  enteredQtyPreview?: QuantityConversionPreview | null;
 }
 
 const checkEvaluationWarnings = (
@@ -94,6 +100,14 @@ const checkEvaluationWarnings = (
     const product = productList.find((p) => p.id === line.productId);
 
     if (evalItem.warningRequired || (evalItem.warnings && evalItem.warnings.length > 0)) {
+      // No lot data here: an empty lot skips carton units rather than guess their size.
+      const enteredQtyPreview = quantityConversionPreview(
+        line.enteredQty,
+        line.enteredUnit,
+        product?.units,
+        line.lotId ? {} : undefined,
+        product?.wholeBaseUnits,
+      );
       warnings.push({
         lineIndex: index,
         productName: product?.name || `Sản phẩm ${index + 1}`,
@@ -115,6 +129,8 @@ const checkEvaluationWarnings = (
         enteredQty: line.enteredQty,
         enteredUnit: line.enteredUnit,
         baseUnit: product?.baseUnit,
+        enteredQtyConversions: enteredQtyPreview?.text ?? null,
+        enteredQtyPreview,
       });
     }
   });
@@ -765,9 +781,6 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                         <WarningOutlined />
                         <span>Đã có yêu cầu bổ sung khác cho sản phẩm này</span>
                       </div>
-                      <p className="pl-6 text-text-secondary tabular-nums">
-                        Tổng lượng đang chờ xử lý: <strong className="text-text-main">{qty(item.pendingRequestQtyBase)}</strong>
-                      </p>
                       {item.relatedRequests.length > 0 ? (
                         <ul className="list-disc pl-10 text-text-secondary space-y-1 tabular-nums">
                           {item.relatedRequests.map((rr) => (
@@ -828,6 +841,14 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                             <strong className="text-text-main">
                               {item.enteredQty} {item.enteredUnit || ''}
                             </strong>{' '}
+                            {item.enteredQtyPreview?.roundedUp ? (
+                              <span className="text-status-info font-medium">
+                                (→ {item.enteredQtyPreview.text}, làm tròn lên từ{' '}
+                                {item.enteredQtyPreview.rawBaseFormatted} {item.enteredQtyPreview.baseUnitLabel}){' '}
+                              </span>
+                            ) : (
+                              item.enteredQtyConversions && `(≈ ${item.enteredQtyConversions}) `
+                            )}
                             (tồn khả dụng đã đủ cho lượng này)
                           </p>
                         ) : null}

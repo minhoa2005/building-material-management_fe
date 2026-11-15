@@ -10,6 +10,7 @@ import { commandError } from '@shared/lib/commandReceipt';
 import { quantityError } from '@features/return-workflows/quantity';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
 import { useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
+import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';
 
 const qualities: Record<string, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', PENDING: 'Chờ kiểm', BLOCKED: 'Cách ly' };
 
@@ -89,7 +90,6 @@ export function CustodyDetailPage() {
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color={doc.workflowStatus === 'DRAFT' ? 'warning' : 'success'}>{status}</Tag>
-        {doc.workflowStatus === 'POSTED' && <p className="mt-2 text-slate-500">Chờ quyết định xử lý</p>}
       </Card>
     </div>
     {editable && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
@@ -99,6 +99,7 @@ export function CustodyDetailPage() {
         { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
         { title: 'SL theo ĐVT gốc', dataIndex: 'qtyBase', align: 'right' },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
+        ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
           <Select aria-label="Vị trí tạm giữ" className="min-w-40" loading={loadingLocations} disabled={locked}
             value={target(row)} placeholder="Chọn vị trí"

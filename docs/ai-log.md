@@ -35,6 +35,20 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-14 — Area-unit (M2) display and rounding in UOM and replenishment screens; one PO line per RR line (UC-02–UC-04, UC-06, UC-09)
+
+- **Work item:** Follow the BE change that makes M2 convert itself and round up to whole pieces:
+  - **UOM catalogue (`features/uoms`)**: the form has a "Diện tích (mm²)" field with a positive-number check; it is read-only when editing. The list has a "Diện tích" column. Types carry `areaMm2`.
+  - **Replenishment**: `approvedBaseQuantity` takes a round-up flag (round to 6 places, then up to a whole piece) and `roundsUpToWhole` decides when; the approval request and the approved total on `ReplenishmentDetailPage` use them. The "≈ N Viên" hint in `quantityConversions` shows the rounded piece count. The options and detail mappers carry `areaMm2` and `wholeBaseUnits`.
+  - **PO**: `CreatePurchaseOrderModal` no longer offers "Tách dòng"/"Xóa dòng" and drops the "Dòng n/m" tag and the group total; the remaining quantity of an area line uses 6 decimals to match the BE limit. `EditPurchaseOrderDraftModal` drops "Tách dòng"; an older draft with two lines for one RR line cannot be saved until the extra line is removed. `suggestRemainingQtyForSplit` was deleted. The 13/11 split-line behaviour was removed on the user's decision; a first attempt that checked split lines in pieces was reverted.
+- **Tool and model:** Claude Code (Claude Sonnet 5.5 and Opus 5.5).
+- **Prompt summary:** Implement the FE part of the M2 plan; handle splitting one RR line across PO lines; compare in the RR entered unit; remove PO line splitting.
+- **Result used:** The FE changes above with their tests.
+- **Intervention:** Edited.
+- **Human changes:** The user chose the not-exceed rule, then decided to remove PO line splitting and asked for the split code to be reverted.
+- **Files affected:** `fe/src/features/uoms/{types.ts,components/UomFormModal.tsx,components/UomFormModal.test.tsx,list/UomsListPage.tsx}`, `fe/src/features/replenishments/{replenishmentTypes.ts,api/nativeReplenishmentMapping.ts,components/{replenishmentUtils.ts,replenishmentDecimal.test.ts,ReplenishmentProductTable.tsx,ReplenishmentDraftEditor.tsx},detail/ReplenishmentDetailPage.tsx}`, `fe/src/features/purchase-orders/components/{CreatePurchaseOrderModal.tsx,CreatePurchaseOrderModal.test.tsx,purchaseOrderLineUtils.ts}`, `fe/src/features/purchase-orders/detail/{components/EditPurchaseOrderDraftModal.tsx,PurchaseOrderDraftActions.test.tsx}`, `fe/docs/ai-log.md`, `fe/docs/rtm.md`.
+- **Validation:** `tsc --noEmit` is clean. The 63 purchase-order tests and the replenishment and UOM form tests pass. The full suite reports six failing tests (`IssueRequestsListPage` ×2, `LotTracePage`, `warehouseAccess` M-N04, `return-workflows/usability`, `MovementList`); the same six fail on a clean worktree of HEAD, so this change does not cause them. ESLint reports no new errors in the changed files. `DESIGN.md` was read and the changed screens reuse existing shared components and markup. Not performed: browser checks at 1440px and 390px, and `ui:check`/`ui:cleanup` with the ui-visual-test skill (the scripts and skill are absent, and there was no login for the local app). Two unrelated working-copy edits (`DESIGN.md`, `InspectionFormPage.tsx`) were present and left untouched.
+
 ### 2026-11-13 — Inbound & Procurement Spacing Standardization, Transparent Filter Bars, and Sub-Header Action Bar Alignment (UC-01–UC-08, UC-14–UC-16, UC-37, UC-45, UC-46)
 
 - **Work item:** Standardize block spacing, filter styling, and action button placement across `/purchase-orders`, `/replenishments`, `/inspections`, `/receipts`, `/putaway-tasks`, `/custody-receipts`, and their inner create/detail pages per `fe/DESIGN.md`:

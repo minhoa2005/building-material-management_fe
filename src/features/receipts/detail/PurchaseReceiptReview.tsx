@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Descriptions, Input, Modal, Table, Tag } from '@shared/ui';
 import { formatDate } from '@shared/lib';
+import { formatCartons } from '@shared/components';
 import type {
   ReceivingDocument,
   ReceivingDocumentLine,
@@ -52,6 +53,11 @@ export function PurchaseReceiptReview({
               {line.qtyBase}
               {line.baseUnitSnapshot ? ` ${line.baseUnitSnapshot}` : (uom && line.enteredQty === line.qtyBase ? ` ${uom}` : '')}
             </span>
+            {line.baseUnitSnapshot && line.packagingSnapshot?.baseUnitsPerPackage && (
+              <div className="text-xs text-text-muted tabular-nums">
+                {formatCartons(line.qtyBase, line.packagingSnapshot.baseUnitsPerPackage, line.baseUnitSnapshot, line.packagingSnapshot.packageUnit)}
+              </div>
+            )}
             {line.enteredQty !== undefined && line.enteredQty !== line.qtyBase && (
               <div className="text-xs text-text-muted tabular-nums">
                 {line.enteredQty}

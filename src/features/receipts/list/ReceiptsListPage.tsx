@@ -80,7 +80,9 @@ export function ReceiptsListPage() {
           { title: 'Kho nhập', render: (_, row) => row.header.warehouseName ?? '—' },
           { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
           { title: 'Số dòng', dataIndex: 'lineCount', align: 'right' },
-          { title: 'Tổng SL theo ĐVT gốc', dataIndex: 'totalQtyBase', align: 'right' },
+          { title: 'Tổng số lượng', align: 'right', render: (_, row) => row.totalsByBaseUnit?.length
+            ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>)
+            : '—' },
           { title: 'Trạng thái', render: (_, row) => {
             const status = getReceiptStatusTag(row.workflowStatus);
             return <Tag color={status.color}>{status.label}</Tag>;
