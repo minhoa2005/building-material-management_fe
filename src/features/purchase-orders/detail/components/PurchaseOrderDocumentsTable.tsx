@@ -145,10 +145,18 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   key: 'product',
                   render: (_, line) => {
                     const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                    const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
                     return (
-                      <span className="font-medium text-slate-800 text-xs">
-                        {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
-                      </span>
+                      <div className="space-y-0.5">
+                        <div className="font-medium text-slate-800 text-xs">
+                          {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
+                        </div>
+                        {note && (
+                          <div className="text-xs text-slate-600">
+                            Ghi chú: {note}
+                          </div>
+                        )}
+                      </div>
                     );
                   },
                 },

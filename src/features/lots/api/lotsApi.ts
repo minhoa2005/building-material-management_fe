@@ -26,6 +26,7 @@ export interface LotListItem {
     name: string;
   };
   manufacturerLot: string;
+  piecesPerCarton?: number;
   tone?: string;
   calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN' | string;

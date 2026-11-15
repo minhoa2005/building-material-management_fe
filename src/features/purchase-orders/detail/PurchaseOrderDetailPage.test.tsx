@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PurchaseOrderDetailPage } from './PurchaseOrderDetailPage';
 import { Provider } from 'react-redux';
+import { baseApi } from '@shared/lib';
 import { store } from '@app/store';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
@@ -72,6 +73,7 @@ function renderPage(permissions = ['purchase_order:read'], role = 'accountant') 
 }
 
 beforeEach(() => {
+  store.dispatch(baseApi.util.resetApiState());
   server.use(
     http.get('*/po-inspections', () => HttpResponse.json({ success: true, data: { items: [], total: 0 } })),
     http.get('*/goods-inspections', () => HttpResponse.json({ success: true, data: { items: [], total: 0 } })),
@@ -349,5 +351,105 @@ describe('purchase order detail', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
     expect(await screen.findByText('Purchase Orders List Page')).toBeInTheDocument();
+  });
+
+  it('displays line note beside each split PO line in progress table', async () => {
+    server.use(
+      http.get('*/purchase-orders/:id/receiving-summary', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockSummary,
+            quantities: [
+              {
+                lineId: 'line-1',
+                orderedQtyBase: '400',
+                receivedQtyBase: '0',
+                cancelledQtyBase: '0',
+                outstandingQtyBase: '400',
+                openDraftCommitmentQtyBase: '0',
+                acceptanceHeadroomQtyBase: '400',
+                snapshot: {
+                  _id: 'line-1',
+                  lineNo: 1,
+                  productId: 'p',
+                  productNameSnapshot: 'Gạch A',
+                  baseUnitSnapshot: 'm2',
+                  qtyBase: '400',
+                  note: 'Lô TA2311',
+                },
+              },
+              {
+                lineId: 'line-2',
+                orderedQtyBase: '200',
+                receivedQtyBase: '0',
+                cancelledQtyBase: '0',
+                outstandingQtyBase: '200',
+                openDraftCommitmentQtyBase: '0',
+                acceptanceHeadroomQtyBase: '200',
+                snapshot: {
+                  _id: 'line-2',
+                  lineNo: 2,
+                  productId: 'p',
+                  productNameSnapshot: 'Gạch A',
+                  baseUnitSnapshot: 'm2',
+                  qtyBase: '200',
+                  note: 'Lô TB2311',
+                },
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    query.mockReturnValue({
+      data: {
+        data: {
+          id: 'abc',
+          documentNo: 'PO-123',
+          supplier: { name: 'NCC A' },
+          warehouse: { name: 'Kho A' },
+          workflowStatus: 'OPEN',
+          createdAt: null,
+          expectedOn: null,
+          version: 1,
+          outstandingStatus: 'YES',
+          lines: [
+            {
+              lineId: 'line-1',
+              lineNo: 1,
+              product: { id: 'p', name: 'Gạch A', sku: 'GACHA' },
+              baseUom: { name: 'm2' },
+              orderedQtyBase: '400',
+              confirmedQtyBase: null,
+              receivedQtyBase: '0',
+              outstandingQtyBase: '400',
+              quantityState: 'KNOWN',
+              note: 'Lô TA2311',
+            },
+            {
+              lineId: 'line-2',
+              lineNo: 2,
+              product: { id: 'p', name: 'Gạch A', sku: 'GACHA' },
+              baseUom: { name: 'm2' },
+              orderedQtyBase: '200',
+              confirmedQtyBase: null,
+              receivedQtyBase: '0',
+              outstandingQtyBase: '200',
+              quantityState: 'KNOWN',
+              note: 'Lô TB2311',
+            },
+          ],
+        },
+      },
+      refetch: vi.fn(),
+    });
+
+    renderPage(['purchase_order:read', 'goods_receipt_inspection:read']);
+
+    expect(await screen.findByText('Tiến độ nhận hàng theo dòng (2)')).toBeInTheDocument();
+    expect(screen.getByText('Ghi chú: Lô TA2311')).toBeInTheDocument();
+    expect(screen.getByText('Ghi chú: Lô TB2311')).toBeInTheDocument();
   });
 });

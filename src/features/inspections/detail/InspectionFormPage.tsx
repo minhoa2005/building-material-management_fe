@@ -27,19 +27,15 @@ import {
   type InspectionLineItem,
 } from '../api/inspectionsApi';
 import { InspectionLinesGrid } from '../components/InspectionLinesGrid';
+import {
+  describeQuantities, lineQuantities, sumQuantities,
+} from '../components/inspectionQuantities';
 
 type RowErrors = Record<number, { enteredQty?: string; lotId?: string; destinationLocationId?: string }>;
 type Draft = { deliveryReference: string; deliveredBy: string; delivererContact: string; arrivedAt: string; lines: InspectionLineItem[] };
 
 export function toLocalInputValue(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
-function enteredHeadroom(base: string, factor: string) {
-  const [quantity, fraction = ''] = base.split('.');
-  const [conversion, scale = ''] = factor.split('.');
-  const denominator = BigInt(conversion + scale) * 10n ** BigInt(fraction.length);
-  return denominator > 0 ? String(BigInt(quantity + fraction) * 10n ** BigInt(scale.length) / denominator) : '';
 }
 
 function defaultLines(context?: InspectionContextResponse): InspectionLineItem[] {
@@ -51,7 +47,8 @@ function defaultLines(context?: InspectionContextResponse): InspectionLineItem[]
     return [{
       poLineId: line._id,
       lotId: context.batches?.find(row => row && row.productId === line.productId)?.id ?? '',
-      enteredQty: enteredHeadroom(headroom, line.conversionSnapshot),
+      enteredQty: '',
+      enteredUnit: context.products?.find(row => row.id === line.productId)?.baseUnit ?? line.baseUnitSnapshot,
       qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', destinationLocationId: locationId,
     }];
   });
@@ -121,7 +118,7 @@ export const InspectionFormPage: React.FC = () => {
     delivererContact: inspectionDoc?.header.delivererContact ?? '',
     arrivedAt: inspectionDoc?.header.arrivedAt ? toLocalInputValue(new Date(inspectionDoc.header.arrivedAt)) : initialDate,
     lines: isCreate ? defaultLines(context) : (inspectionDoc?.lines ?? []).filter(Boolean).map(line => ({
-      ...line, id: line._id, poLineId: line.details?.poLineId ?? '', enteredQty: String(line.enteredQty ?? '0'),
+      ...line, id: line._id, poLineId: line.details?.poLineId ?? '', enteredQty: String(line.enteredQty ?? line.qtyBase ?? '0'), enteredUnit: line.enteredUnit ?? line.baseUnitSnapshot ?? line.enteredUomCodeSnapshot,
       qualityCode: line.details?.qualityCode ?? 'GOOD',
       ownershipDecision: line.details?.ownershipDecision ?? (line.details?.disposition === 'PENDING' ? 'CUSTODY' : line.details?.disposition ?? 'ACCEPT'),
       packagingCondition: line.details?.packagingCondition ?? 'SEALED', handlingNote: line.details?.handlingNote,
@@ -151,7 +148,10 @@ export const InspectionFormPage: React.FC = () => {
       if (!activeContext || !targetPoId || expectedPoVersion == null || !lines.length || !arrivedAt) return;
       const errors: RowErrors = {};
       lines.forEach((row, i) => {
-        const enteredQty = quantityError(row.enteredQty);
+        const { cartonUnit } = lineQuantities(activeContext, row);
+        const enteredQty = quantityError(row.enteredQty)
+          ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
+            ? 'Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng' : undefined);
         const lotId = !row.lotId ? 'Chưa chọn lô' : undefined;
         const destinationLocationId = row.ownershipDecision === 'ACCEPT' && (confirm || row.destinationLocationId)
           && !activeContext.locations.some(loc => loc.kind === 'RECEIVING' && loc._id === row.destinationLocationId)
@@ -166,7 +166,7 @@ export const InspectionFormPage: React.FC = () => {
           expectedPoVersion, arrivedAt: new Date(arrivedAt).toISOString(),
           deliveryReference: deliveryReference.trim() || undefined, deliveredBy: [deliveredBy.trim(), delivererContact.trim()].filter(Boolean).join(' - ') || undefined, // BE stores one field; receivingMappers splits "name - phone"
           lines: lines.map(row => ({
-            id: row.id, poLineId: row.poLineId, lotId: row.lotId, enteredQty: row.enteredQty,
+            id: row.id, poLineId: row.poLineId, lotId: row.lotId, enteredQty: row.enteredQty, enteredUnit: row.enteredUnit,
             qualityCode: row.qualityCode, ownershipDecision: row.ownershipDecision, packagingCondition: row.packagingCondition,
             handlingNote: row.handlingNote?.trim() || undefined,
             receivingLocationId: row.ownershipDecision === 'ACCEPT' ? row.destinationLocationId || undefined : undefined,
@@ -233,13 +233,18 @@ export const InspectionFormPage: React.FC = () => {
   if (!isCreate && inspectionDetailQuery.isLoading) return <div className="p-6">Đang tải biên bản kiểm hàng…</div>;
   if (!isCreate && !inspectionDoc) return <Alert type="error" message="Không tải được biên bản kiểm hàng" />;
 
-  const totalReceived = lines.reduce((s, l) => s + (parseFloat(l.enteredQty) || 0), 0);
-  const totalAccepted = lines
-    .filter((l) => l.ownershipDecision === 'ACCEPT')
-    .reduce((s, l) => s + (parseFloat(l.enteredQty) || 0), 0);
-  const totalCustody = lines
-    .filter((l) => l.ownershipDecision === 'CUSTODY')
-    .reduce((s, l) => s + (parseFloat(l.enteredQty) || 0), 0);
+  // Counted units differ per line, so totals are shown as cartons + loose pieces, base units and m².
+  const summarizeDecision = (decision: InspectionLineItem['ownershipDecision']) => {
+    const matched = lines.filter((l) => l.ownershipDecision === decision);
+    const total = sumQuantities(context, matched);
+    const hasQty = matched.length > 0 && (total.base > 0 || matched.some((l) => Number(l.enteredQty) > 0));
+    return { matched, hasQty, text: describeQuantities(total) };
+  };
+  const acceptedSummary = summarizeDecision('ACCEPT');
+  const custodySummary = summarizeDecision('CUSTODY');
+  const rejectedSummary = summarizeDecision('REJECT');
+  // After posting, the PO's outstanding quantity already excludes this document, so the comparison stops making sense.
+  const compareWithPo = !isConfirmed && !isCancelled;
 
   return (
     <PageContainer>
@@ -371,8 +376,8 @@ export const InspectionFormPage: React.FC = () => {
             <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
               Theo dõi tình trạng
             </h3>
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-700">Trạng thái:</span>
                 <Tag
                   color={
@@ -390,25 +395,28 @@ export const InspectionFormPage: React.FC = () => {
                     : 'Đang kiểm (Nháp)'}
                 </Tag>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-slate-700">Chứng từ gốc:</span>
-                <span className="font-mono font-semibold text-slate-800">
-                  {poData?.documentNo || targetPoId || '—'}
-                </span>
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <span className="font-medium text-slate-700">Nhận nhập kho:</span>
+                <strong className="text-right text-emerald-700 font-semibold tabular-nums">
+                  {acceptedSummary.matched.length ? acceptedSummary.text : lines.length ? '0' : '—'}
+                </strong>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-slate-700">Tổng SL nhận:</span>
-                <span className="font-bold tabular-nums text-slate-900 text-sm">
-                  {totalReceived.toLocaleString('vi-VN')}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-slate-700">Đạt / Tạm giữ:</span>
-                <span className="text-sm">
-                  <strong className="text-emerald-700 font-semibold">{totalAccepted.toLocaleString('vi-VN')}</strong> Đạt /{' '}
-                  <strong className="text-amber-700 font-semibold">{totalCustody.toLocaleString('vi-VN')}</strong> Tạm giữ
-                </span>
-              </div>
+              {custodySummary.hasQty && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-slate-700">Tạm giữ:</span>
+                  <strong className="text-right text-amber-700 font-semibold tabular-nums">
+                    {custodySummary.text}
+                  </strong>
+                </div>
+              )}
+              {rejectedSummary.hasQty && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-slate-700">Từ chối nhận:</span>
+                  <strong className="text-right text-status-danger font-semibold tabular-nums">
+                    {rejectedSummary.text}
+                  </strong>
+                </div>
+              )}
             </div>
           </div>
         </Card>
@@ -431,6 +439,7 @@ export const InspectionFormPage: React.FC = () => {
             lines={lines}
             context={context}
             readOnly={locked}
+            compareWithPo={compareWithPo}
             onChange={next => change({ lines: next })}
             errors={formErrors}
           />}

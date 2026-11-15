@@ -16,6 +16,7 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [areaMm2, setAreaMm2] = useState('');
   const [formError, setFormError] = useState('');
 
   const [createUom, { isLoading: isCreating }] = useCreateUomMutation();
@@ -28,9 +29,11 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
     if (editingUom) {
       setCode(editingUom.code);
       setName(editingUom.name);
+      setAreaMm2(editingUom.areaMm2 ?? '');
     } else {
       setCode('');
       setName('');
+      setAreaMm2('');
     }
     setFormError('');
   }, [editingUom, open]);
@@ -50,6 +53,11 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
       setFormError('Vui lòng nhập tên đơn vị tính.');
       return;
     }
+    const trimmedArea = areaMm2.trim();
+    if (!isEdit && trimmedArea && !(/^\d{1,14}(\.\d{1,6})?$/.test(trimmedArea) && Number(trimmedArea) > 0)) {
+      setFormError('Diện tích (mm²) phải là số dương, tối đa 6 chữ số thập phân.');
+      return;
+    }
 
     try {
       if (isEdit && editingUom) {
@@ -64,6 +72,7 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
         await createUom({
           code: trimmedCode,
           name: trimmedName,
+          ...(trimmedArea && { areaMm2: trimmedArea }),
         }).unwrap();
       }
       onClose();
@@ -119,6 +128,25 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
             placeholder="VD: Viên, Thùng, Mét vuông, Cuộn"
             maxLength={160}
           />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+            Diện tích (mm²) {isEdit && <span className="text-slate-400 font-normal">(Không thể đổi)</span>}
+          </label>
+          <Input
+            value={areaMm2}
+            onChange={(e) => setAreaMm2(e.target.value)}
+            disabled={isEdit || isLoading}
+            placeholder="VD: 1000000 cho M2"
+            inputMode="decimal"
+            maxLength={21}
+          />
+          {!isEdit && (
+            <p className="mt-1 text-xs text-slate-500">
+              Chỉ nhập cho đơn vị diện tích (M2 = 1.000.000). Hệ thống tự sinh quy đổi theo kích thước sản phẩm; không thể đổi sau khi tạo.
+            </p>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">

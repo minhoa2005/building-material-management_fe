@@ -1,8 +1,10 @@
+14 November 2026 — user decision: non-GOOD purchase inspection must use CUSTODY. Posted supplier custody detail exposes a per-line “Tạo đề nghị trả NCC” action through server capabilities. Enter quantity/reason, create the normal supplier-return proposal using the custody item/balance, then navigate to supplier agreement. Supplier dispatch generates CustodyRelease; no DefectReport is created. Canonical contract: ../building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md.
+
 > **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
 
 > 12/11/2026: /warehouses đã bổ sung quản lý danh mục kho cửa hàng từ API thật: xem số vị trí, tạo/cập nhật kho, đổi trạng thái; dùng warehouse_location:create/update, mã kho bất biến và expectedUpdatedAt/idempotencyKey.
 
-> 12/11/2026: Backend chứng từ mới dùng _id=documentNo dạng [Loại Phiếu] - [Mã kho/Bộ phận] - [YYMMDD] - [Số thứ tự]; FE phải coi id chứng từ là string opaque, hiển thị documentNo, không parse ObjectId. ID kho/sản phẩm/lô/vị trí và ID dòng vẫn ObjectId. Chứng từ cũ có thể tiếp tục trả ObjectId.
+> Chứng từ mới dùng `_id = documentNo` theo [hợp đồng định danh](../be/git_doc/docs/08_api/DOCUMENT_IDENTITIES.md). FE hiển thị `documentNo` và gửi nguyên ID chứng từ do BE trả về. ID kho, sản phẩm, lô, vị trí và dòng vẫn là ObjectId. Chứng từ cũ có thể tiếp tục trả ObjectId.
 
 > 12/11/2026: [Phạm vi HieuDT 20 UC theo bảng mới](../../BE/building-material-management/git_doc/docs/08_api/HIEUDT_WAREHOUSE_SCOPE.md). Routes kho/vị trí, tồn và nhật ký đọc API warehouse-stock; bỏ fallback seed/localStorage ở các màn đang dùng. Tạo/sửa/trạng thái vị trí có quyền thật/version/idempotency; BF04 có trả sửa/gửi lại, giữ hàng từ phiếu xuất nháp, hủy nháp, nhận hỗn hợp từng phần và review chênh lệch bằng chứng từ thật. Các tính năng 18 UC trước giữ nguyên, không dùng bảng cũ làm phạm vi giao mới.
 

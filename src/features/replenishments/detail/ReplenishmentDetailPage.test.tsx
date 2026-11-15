@@ -262,6 +262,46 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     fireEvent.click(await screen.findByRole('button', { name: /Quay lại/i }));
     expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
+
+  it('shows rounding preview on detail conversion and approval input for area units', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000099',
+            documentNo: 'RR-AREA-001',
+            lines: [
+              {
+                ...mockReplenishmentDetail.lines[0],
+                id: 'line-area-1',
+                product: {
+                  id: 'prod-area-1',
+                  sku: 'GAC-60',
+                  name: 'Gạch lát 60x60',
+                  isActive: true,
+                  wholeBaseUnits: true,
+                },
+                enteredQty: '100',
+                enteredUom: { id: 'uom-m2', code: 'M2', name: 'm²', areaMm2: '1000000' },
+                conversionSnapshot: '2.777777777778',
+                qtyBase: '278',
+                baseUom: { id: 'uom-piece', code: 'PIECE', name: 'Viên' },
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
+
+    expect(await screen.findByText('278 Viên')).toBeInTheDocument();
+    expect(screen.getByText('→ 278 Viên')).toBeInTheDocument();
+    expect(screen.getAllByText('Làm tròn lên từ 277,778')).toHaveLength(2);
+  });
 });
 
 

@@ -80,9 +80,38 @@ it('shows a posted receipt read-only without resolution actions', async () => {
     items: [{ ...draft.items[0], holdingLocationCode: 'QA-1' }],
   })));
   renderPage();
-  expect(await screen.findByText('Chờ quyết định xử lý')).toBeInTheDocument();
+  expect(await screen.findByText('Đang tạm giữ')).toBeInTheDocument();
   expect(screen.getByText('QA-1')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Đưa vào khu|Quyết định|Kiểm định lại|Trả NCC/ })).not.toBeInTheDocument();
+});
+
+it('starts a supplier return from the posted custody source without a defect report', async () => {
+  let body: unknown;
+  server.use(
+    http.get('*/custody-receipts/hold', () => wrap({
+      ...draft, workflowStatus: 'POSTED', header: { ...draft.header, supplierId: 'supplier' },
+      capabilities: { post: false, createSupplierReturn: true },
+      items: [{ ...draft.items[0], custodyBalanceId: 'balance', returnAvailableQty: '5', baseUnitSnapshot: 'Viên' }],
+    })),
+    http.post('*/supplier-returns', async ({ request }) => { body = await request.json(); return wrap({ id: 'SR-1' }); }),
+  );
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/custody-receipts/hold']}><Routes>
+    <Route path="/custody-receipts/:id" element={<CustodyDetailPage />} />
+    <Route path="/supplier-returns/:id" element={<div>Supplier agreement stage</div>} />
+  </Routes></MemoryRouter></Provider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Tạo đề nghị trả NCC' }));
+  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '6' } });
+  fireEvent.change(screen.getByLabelText('Lý do trả'), { target: { value: 'Gạch nứt khi kiểm nhận' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Tạo đề nghị$/ }));
+  expect(await screen.findByText('Số lượng vượt mức 5 được hiển thị.')).toBeInTheDocument();
+  expect(body).toBeUndefined();
+  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '4' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Tạo đề nghị$/ }));
+  expect(await screen.findByText('Supplier agreement stage')).toBeInTheDocument();
+  expect(body).toMatchObject({ warehouseId: 'wh', supplierId: 'supplier', note: 'Gạch nứt khi kiểm nhận',
+    lines: [{ originLineId: 'sealed', balanceId: 'balance', qtyBase: '4' }], idempotencyKey: expect.any(String) });
+  expect(body).not.toHaveProperty('defectHoldId');
 });
 
 it('navigates back to the previous page or falls back to /custody-receipts when opened directly', async () => {
