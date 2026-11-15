@@ -451,7 +451,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               })
             }
             className="w-full text-xs font-semibold"
-            options={DECISION_OPTIONS}
+            options={line.qualityCode === 'GOOD' ? DECISION_OPTIONS : DECISION_OPTIONS.filter(option => option.value === 'CUSTODY')}
           />
         );
       },
