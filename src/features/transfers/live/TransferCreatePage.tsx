@@ -1,96 +1,572 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AppstoreOutlined, CheckOutlined, DeleteOutlined, EnvironmentOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  PlusOutlined,
+  SaveOutlined,
+  SwapOutlined,
+} from '@ant-design/icons';
+import {
+  Alert,
+  Button,
+  Input,
+  Select,
+  Table,
+  Tag,
+  type ColumnsType,
+} from '@shared/ui';
+import {
+  EmptyState,
+  Loader,
+  MovementDocumentHeader,
+  PageContainer,
+  SectionCard,
+} from '@shared/components';
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
-import { MovementDocumentHeader } from '@shared/components/MovementDocumentHeader';
-import { useCreateTransferMutation, useUpdateTransferMutation, useLiveTransferQuery, useTransferOptionsQuery, type TransferDetail } from './api';
+import {
+  useCreateTransferMutation,
+  useUpdateTransferMutation,
+  useLiveTransferQuery,
+  useTransferOptionsQuery,
+  type TransferDetail,
+  type TransferOptions,
+} from './api';
 
 export function TransferCreatePage() {
-  const {id}=useParams();const query=useLiveTransferQuery(id??'',{skip:!id,refetchOnMountOrArgChange:true});
-  if(id&&!query.currentData)return <main className="operations-page"><p>{query.error?'Không tải được yêu cầu điều chuyển.':'Đang tải…'}</p></main>;
-  return <TransferForm key={id??'create'} initial={id?query.currentData:undefined}/>;
+  const { id } = useParams();
+  const query = useLiveTransferQuery(id ?? '', { skip: !id, refetchOnMountOrArgChange: true });
+
+  if (id && !query.currentData) {
+    return (
+      <PageContainer>
+        {query.error ? (
+          <Alert type="error" showIcon title="Không tải được yêu cầu điều chuyển." />
+        ) : (
+          <Loader text="Đang tải yêu cầu điều chuyển…" />
+        )}
+      </PageContainer>
+    );
+  }
+
+  return <TransferForm key={id ?? 'create'} initial={id ? query.currentData : undefined} />;
 }
-function TransferForm({initial}:{initial?:TransferDetail}) {
+
+type DraftLine = {
+  productId: string;
+  lotId?: string;
+  name: string;
+  lotLabel?: string;
+  enteredUnit: string;
+  enteredUnitLabel?: string;
+  enteredQty: string;
+};
+
+function TransferForm({ initial }: { initial?: TransferDetail }) {
   const navigate = useNavigate();
-  const canCreate = useHasPermission(initial?'stock_transfer:update':'stock_transfer:create');
-  const [form, setForm] = useState({ sourceWarehouseId: initial?.sourceWarehouseId??'', destinationWarehouseId: initial?.destinationWarehouseId??'', productId: '', enteredQty: '', reason: initial?.reason??'' });
+  const canCreate = useHasPermission(initial ? 'stock_transfer:update' : 'stock_transfer:create');
+  const [form, setForm] = useState({
+    sourceWarehouseId: initial?.sourceWarehouseId ?? '',
+    destinationWarehouseId: initial?.destinationWarehouseId ?? '',
+    productId: '',
+    lotId: '',
+    enteredUnit: '',
+    enteredQty: '',
+    reason: initial?.reason ?? '',
+  });
+
   const catalogue = useTransferOptionsQuery(undefined, { skip: !canCreate });
-  const options = useTransferOptionsQuery(form.sourceWarehouseId || undefined, { skip: !canCreate || !form.sourceWarehouseId });
-  const [create, state] = useCreateTransferMutation();const [update,updating]=useUpdateTransferMutation();
-  const [lines,setLines]=useState<{productId:string;lotId?:string;name:string;enteredUnit:string;enteredUnitLabel?:string;enteredQty:string;locationLabel?:string}[]>(initial?.lines.map(l=>({productId:l.productId,lotId:l.lotId??undefined,name:l.productName,enteredUnit:l.enteredUnit,enteredUnitLabel:l.enteredUnit==='BOX'?'Thùng':l.enteredUnit,enteredQty:l.enteredQty}))??[]);
-  const [locationId,setLocationId]=useState('');
-  const [locationSearch,setLocationSearch]=useState('');
-  const [productSearch,setProductSearch]=useState('');
-  const [draftQty,setDraftQty]=useState('');
+  const options = useTransferOptionsQuery(form.sourceWarehouseId || undefined, {
+    skip: !canCreate || !form.sourceWarehouseId,
+  });
+  const optionsData: TransferOptions | undefined =
+    options.currentData ?? options.data ?? catalogue.currentData ?? catalogue.data;
+
+  const [create, state] = useCreateTransferMutation();
+  const [update, updating] = useUpdateTransferMutation();
+  const [lines, setLines] = useState<DraftLine[]>(
+    initial?.lines.map((line) => ({
+      productId: line.productId,
+      lotId: line.lotId ?? undefined,
+      name: line.productName,
+      enteredUnit: line.enteredUnit,
+      enteredQty: line.enteredQty,
+    })) ?? [],
+  );
   const retry = useRetryableCommand();
   const [error, setError] = useState('');
-  const products = options.currentData?.products ?? [];
-  const product = products.find(item => item.id === form.productId);
-  const stockRows = useMemo(() => (options.currentData?.balances ?? []).flatMap(balance => {
-    const point = options.currentData?.holdingPoints.find(item => item.id === balance.holdingPointId);
-    const location = options.currentData?.locations.find(item => item.id === point?.locationId);
-    const batch = options.currentData?.batches.find(item => item.id === balance.batchId);
-    const item = options.currentData?.products.find(value => value.id === batch?.productId);
-    if (!location || location.locationType !== 'STORAGE' || !batch || !item || balance.qualityStatus !== 'GOOD' || balance.ownerType !== 'STORE') return [];
-    const availableBase = Number(balance.availableQtyBase ?? balance.quantityBase);
-    const sealedOnly = Boolean(balance.packagingPortions?.length) && balance.packagingPortions?.every(portion => portion.packagingState === 'SEALED');
-    const cartonUnit = options.currentData?.units?.find(unit => unit.isCarton);
-    const enteredUnit = sealedOnly ? (cartonUnit?.code ?? item.baseUnit) : item.baseUnit;
-    const enteredUnitLabel = sealedOnly ? (cartonUnit?.name ?? 'Thùng') : item.baseUnit;
-    const available = sealedOnly ? Math.floor(availableBase / batch.piecesPerCarton) : availableBase;
-    return [{ balance, location, batch, product: item, availableBase, available, sealedOnly, enteredUnit, enteredUnitLabel }];
-  }), [options.currentData]);
-  const locations = useMemo(() => Array.from(new Map(stockRows.map(row => [row.location.id, row.location])).values()), [stockRows]);
-  const visibleLocations = locations.filter(location => `${location.code} ${location.id}`.toLocaleLowerCase('vi').includes(locationSearch.trim().toLocaleLowerCase('vi')));
-  const selectedRows = stockRows.filter(row => row.location.id === locationId);
-  const visibleProducts = selectedRows.filter(row => `${row.product.sku} ${row.product.name} ${row.batch.manufacturerLot}`.toLocaleLowerCase('vi').includes(productSearch.trim().toLocaleLowerCase('vi')));
-  const selectedLocation = locations.find(location => location.id === locationId);
-  const addLine = (row: typeof stockRows[number], quantity: string) => {
-    if (!quantity.trim() || Number(quantity) <= 0) return;
-    setLines(current => {
-      const existing = current.find(line => line.productId === row.product.id && line.lotId === row.batch.id);
-      if (existing) return current.map(line => line.productId === row.product.id && line.lotId === row.batch.id ? { ...line, enteredQty: String(Number(line.enteredQty) + Number(quantity)), locationLabel: `${line.locationLabel ?? ''}${line.locationLabel ? ', ' : ''}${row.location.code}` } : line);
-      return [...current, { productId: row.product.id, lotId: row.batch.id, name: row.product.name, enteredUnit: row.enteredUnit, enteredUnitLabel: row.enteredUnitLabel, enteredQty: quantity.trim(), locationLabel: row.location.code }];
-    });
-    setForm(current => ({ ...current, productId: '', enteredQty: '' }));
-    setDraftQty('');
+
+  const products = optionsData?.products ?? [];
+  const product = products.find((item) => item.id === form.productId);
+  const batches = useMemo(
+    () => (optionsData?.batches ?? []).filter((batch) => batch.productId === form.productId),
+    [optionsData, form.productId],
+  );
+  const selectedBatch = batches.find((batch) => batch.id === form.lotId);
+  const units = useMemo(() => {
+    if (!product) return [];
+    const choices = [{ code: product.baseUnit, name: product.baseUnit, factor: '1' }];
+    for (const conversion of optionsData?.conversions ?? []) {
+      if (
+        conversion.productId !== product.id ||
+        (conversion.productBatchId && conversion.productBatchId !== form.lotId)
+      ) {
+        continue;
+      }
+      const code = conversion.uom?.code;
+      if (code && !choices.some((choice) => choice.code === code)) {
+        choices.push({ code, name: conversion.uom?.name || code, factor: conversion.basePerUnit });
+      }
+    }
+    return choices;
+  }, [form.lotId, optionsData?.conversions, product]);
+
+  const selectedUnit = units.find((unit) => unit.code === form.enteredUnit) ?? units[0];
+
+  const setProduct = (productId: string) => {
+    const nextProduct = products.find((item) => item.id === productId);
+    setForm((current) => ({
+      ...current,
+      productId,
+      lotId: '',
+      enteredUnit: nextProduct?.baseUnit ?? '',
+      enteredQty: '',
+    }));
   };
-  const addWholeLocation = () => {
-    if (!selectedRows.length) return;
-    selectedRows.reduce((_, row) => { addLine(row, String(row.available)); return _; }, undefined);
+
+  const addLine = () => {
+    if (!product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0) return;
+    if (lines.some((line) => line.productId === product.id)) {
+      setError('Mỗi sản phẩm chỉ được có một dòng trong yêu cầu.');
+      return;
+    }
+    setError('');
+    setLines((current) => [
+      ...current,
+      {
+        productId: product.id,
+        ...(selectedBatch && { lotId: selectedBatch.id, lotLabel: selectedBatch.manufacturerLot }),
+        name: product.name,
+        enteredUnit: selectedUnit?.code ?? product.baseUnit,
+        enteredUnitLabel: selectedUnit?.name,
+        enteredQty: form.enteredQty.trim(),
+      },
+    ]);
+    setForm((current) => ({ ...current, productId: '', lotId: '', enteredUnit: '', enteredQty: '' }));
   };
+
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); setError('');
-    if (!retry.uncertain && ((!product && !lines.length) || !form.sourceWarehouseId || !form.destinationWarehouseId || form.sourceWarehouseId === form.destinationWarehouseId)) { setError('Chọn hai kho khác nhau và sản phẩm hợp lệ tại kho nguồn.'); return; }
-    const requested=[...lines,...(product&&form.enteredQty.trim()?[{productId:form.productId,name:product.name,enteredUnit:product.baseUnit,enteredQty:form.enteredQty.trim()}]:[])];
-    if(!retry.uncertain&&(new Set(requested.map(l=>`${l.productId}:${l.lotId??''}`)).size!==requested.length||!requested.length)){setError('Chọn ít nhất một sản phẩm/lô, không thêm trùng dòng.');return;}
-    const body = { idempotencyKey: crypto.randomUUID(), sourceWarehouseId: form.sourceWarehouseId, destinationWarehouseId: form.destinationWarehouseId, reason: form.reason.trim(), ...(initial&&{expectedVersion:initial.version}), lines: requested.map(({productId,lotId,enteredUnit,enteredQty})=>({productId, ...(lotId&&{lotId}), enteredUnit,enteredQty})) };
+    event.preventDefault();
+    setError('');
+    if (
+      !retry.uncertain &&
+      (!form.sourceWarehouseId ||
+        !form.destinationWarehouseId ||
+        form.sourceWarehouseId === form.destinationWarehouseId ||
+        !lines.length)
+    ) {
+      setError('Chọn hai kho khác nhau và ít nhất một sản phẩm.');
+      return;
+    }
+    if (!retry.uncertain && !form.reason.trim()) {
+      setError('Vui lòng nhập lý do điều chuyển.');
+      return;
+    }
+
+    const body = {
+      idempotencyKey: crypto.randomUUID(),
+      sourceWarehouseId: form.sourceWarehouseId,
+      destinationWarehouseId: form.destinationWarehouseId,
+      reason: form.reason.trim(),
+      ...(initial && { expectedVersion: initial.version }),
+      lines: lines.map(({ productId, lotId, enteredUnit, enteredQty }) => ({
+        productId,
+        ...(lotId && { lotId }),
+        enteredUnit,
+        enteredQty,
+      })),
+    };
+
     try {
-      const result = await retry.run('create-transfer', body, payload => initial?update({id:initial.id,body:{...payload,expectedVersion:initial.version}}).unwrap():create(payload).unwrap()) as { id: string };
+      const result = (await retry.run('create-transfer', body, (payload) =>
+        initial
+          ? update({ id: initial.id, body: { ...payload, expectedVersion: initial.version } }).unwrap()
+          : create(payload).unwrap(),
+      )) as { id: string };
       navigate('/transfers/' + result.id, { replace: true });
-    } catch (cause) { setError((cause as { data?: { message?: string } })?.data?.message || 'Không lưu được đơn. Vui lòng kiểm tra và thử lại.'); }
+    } catch (cause) {
+      setError(
+        (cause as { data?: { message?: string } })?.data?.message ||
+          'Không lưu được đơn. Vui lòng kiểm tra và thử lại.',
+      );
+    }
   };
-  return <main className="operations-page movement-editor space-y-5">
-    <MovementDocumentHeader kind="transfer" title={initial?'Cập nhật yêu cầu chuyển kho':'Tạo đơn chuyển kho'} subtitle="Lập yêu cầu điều chuyển hàng giữa hai kho. Đơn được gửi duyệt trước khi thực hiện xuất hàng." backTo="/transfers" backLabel="Danh sách đơn" />
-    {!canCreate || initial && (initial.createdBy!==getCurrentUser()?.id || !['PENDING_APPROVAL','REVISION_REQUIRED'].includes(initial.status)) ? <p role="alert">Bạn không có quyền tạo đơn chuyển kho.</p> : <form className="movement-editor-form space-y-6" onSubmit={submit}>
-      <fieldset disabled={state.isLoading || updating.isLoading || retry.uncertain} className="space-y-6">
-        <section className="movement-form-section"><h2><span>01</span> Thông tin điều chuyển</h2><p>Chọn kho nguồn và kho nhận hàng.</p><div className="grid gap-5 md:grid-cols-2">
-          <label>Kho nguồn <select required disabled={!!initial} value={form.sourceWarehouseId} onChange={event => {setLines([]);setForm({ ...form, sourceWarehouseId: event.target.value, productId: '', enteredQty: '', destinationWarehouseId: form.destinationWarehouseId === event.target.value ? '' : form.destinationWarehouseId });}}><option value="">Chọn kho nguồn</option>{catalogue.data?.warehouses.filter(w => catalogue.data?.sourceWarehouseIds.includes(w.id)).map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
-          <label>Kho đích <select required disabled={!!initial} value={form.destinationWarehouseId} onChange={event => setForm({ ...form, destinationWarehouseId: event.target.value })}><option value="">Chọn kho nhận hàng</option>{catalogue.data?.warehouses.filter(w => w.id !== form.sourceWarehouseId).map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
-        </div></section>
-        <section className="movement-form-section transfer-source-picker"><h2><span>02</span> Chọn ô và hàng hóa cần chuyển</h2><p>Chọn một ô đặt hàng để xem tồn trong ô. Bạn có thể chuyển toàn bộ ô hoặc chọn từng sản phẩm.</p>
-          <div className="transfer-picker-grid">
-            <div className="transfer-picker-card"><div className="transfer-picker-heading"><div><strong><EnvironmentOutlined aria-hidden="true" /> Ô đặt hàng</strong><span>{locations.length} ô có tồn khả dụng</span></div></div><label className="sr-only" htmlFor="transfer-location-search">Tìm ô đặt hàng</label><div className="transfer-search"><SearchOutlined aria-hidden="true" /><input id="transfer-location-search" placeholder="Tìm theo mã ô…" value={locationSearch} onChange={event=>setLocationSearch(event.target.value)} /></div><div className="transfer-location-list" role="listbox" aria-label="Danh sách ô đặt hàng">{visibleLocations.map(location=><button type="button" className={location.id===locationId?'is-selected':''} key={location.id} onClick={()=>{setLocationId(location.id);setProductSearch('');setDraftQty('');}}><span><AppstoreOutlined aria-hidden="true" /><b>{location.code}</b></span><small>{stockRows.filter(row=>row.location.id===location.id).length} sản phẩm</small></button>)}{!visibleLocations.length&&<p className="transfer-picker-empty">Chưa có ô phù hợp.</p>}</div></div>
-            <div className="transfer-picker-card transfer-products-card"><div className="transfer-picker-heading"><div><strong><CheckOutlined aria-hidden="true" /> Sản phẩm trong ô</strong><span>{selectedLocation ? `${selectedLocation.code} · ${selectedRows.length} dòng tồn` : 'Chưa chọn ô'}</span></div><label className="transfer-whole-location"><input type="checkbox" disabled={!selectedRows.length} onChange={event=>{if(event.target.checked)addWholeLocation();}} /> <span>Chuyển toàn bộ ô</span></label></div>{selectedLocation&&<><div className="transfer-search"><SearchOutlined aria-hidden="true" /><input aria-label="Tìm sản phẩm trong ô" placeholder="Tìm SKU, tên sản phẩm hoặc lô…" value={productSearch} onChange={event=>setProductSearch(event.target.value)} /></div><div className="transfer-product-dropdown" role="listbox" aria-label="Sản phẩm trong ô">{visibleProducts.map(row=><button type="button" key={row.balance.id} onClick={()=>{setForm(current=>({...current,productId:row.product.id,enteredQty:''}));setDraftQty(String(row.available));}}><span><b>{row.product.sku} · {row.product.name}</b><small>Lô {row.batch.manufacturerLot} · Có thể chuyển {row.available} {row.enteredUnitLabel}{row.sealedOnly?' · Nguyên thùng':' · Đã bóc thùng'}</small></span><span className="transfer-product-add">Chọn</span></button>)}{!visibleProducts.length&&<p className="transfer-picker-empty">Không tìm thấy sản phẩm trong ô này.</p>}</div>{product&&selectedRows.some(row=>row.product.id===product.id)&&<div className="transfer-quantity-row"><label>Số lượng {selectedRows.find(row=>row.product.id===product.id)?.enteredUnitLabel}<input inputMode="numeric" pattern="[0-9]*" value={draftQty} onChange={event=>setDraftQty(event.target.value)} /></label><button type="button" className="movement-primary" onClick={()=>{const row=selectedRows.find(item=>item.product.id===product.id);if(row)addLine(row,draftQty);}}>Thêm vào đơn</button></div>}</>}</div>
+
+  const warehouses = catalogue.data?.warehouses ?? catalogue.currentData?.warehouses ?? [];
+  const sourceWarehouseIds = catalogue.data?.sourceWarehouseIds ?? catalogue.currentData?.sourceWarehouseIds ?? [];
+  const disabled = state.isLoading || updating.isLoading || retry.uncertain;
+  const blocked =
+    !canCreate ||
+    (initial &&
+      (initial.createdBy !== getCurrentUser()?.id ||
+        !['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(initial.status)));
+
+  const lineColumns: ColumnsType<DraftLine> = [
+    {
+      title: 'STT',
+      key: 'index',
+      width: 60,
+      align: 'right',
+      render: (_val, _row, index) => <span className="tabular-nums text-text-secondary">{index + 1}</span>,
+    },
+    {
+      title: 'Sản phẩm',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => <span className="font-medium text-text-main">{name}</span>,
+    },
+    {
+      title: 'Lô',
+      dataIndex: 'lotLabel',
+      key: 'lotLabel',
+      render: (lotLabel?: string) => (lotLabel ? <Tag>{lotLabel}</Tag> : <span className="text-text-secondary">—</span>),
+    },
+    {
+      title: 'Số lượng',
+      dataIndex: 'enteredQty',
+      key: 'enteredQty',
+      align: 'right',
+      render: (qty: string) => <span className="font-semibold tabular-nums">{qty}</span>,
+    },
+    {
+      title: 'Đơn vị',
+      key: 'unit',
+      render: (_val, line) => <Tag color="blue">{line.enteredUnitLabel || line.enteredUnit}</Tag>,
+    },
+    {
+      title: 'Thao tác',
+      key: 'actions',
+      width: 90,
+      align: 'center',
+      render: (_val, line, index) => (
+        <Button
+          htmlType="button"
+          variant="danger-outline"
+          size="sm"
+          aria-label={`Bỏ dòng ${line.name}`}
+          title="Bỏ dòng"
+          disabled={disabled}
+          leftIcon={<DeleteOutlined aria-hidden="true" />}
+          onClick={() => setLines(lines.filter((_, rowIndex) => rowIndex !== index))}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <PageContainer>
+      <MovementDocumentHeader
+        kind="transfer"
+        title={initial ? 'Cập nhật yêu cầu chuyển kho' : 'Tạo đơn chuyển kho'}
+        subtitle="Chọn kho, hàng hóa và số lượng cần điều chuyển. Đơn được gửi duyệt trước khi thực hiện xuất hàng."
+        backTo="/transfers"
+        backLabel="Danh sách đơn"
+      />
+
+      {blocked ? (
+        <Alert type="error" showIcon title="Bạn không có quyền tạo đơn chuyển kho." />
+      ) : (
+        <form className="space-y-6" onSubmit={submit}>
+          <fieldset disabled={disabled} className="m-0 min-w-0 space-y-6 border-0 p-0">
+            <SectionCard
+              className="mb-0!"
+              title={
+                <div className="flex items-center gap-2">
+                  <SwapOutlined className="text-brand" />
+                  <div>
+                    <h2 className="m-0 text-base font-semibold text-text-main">Kho điều chuyển</h2>
+                    <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
+                      Chọn kho nguồn xuất hàng và kho đích nhận hàng.
+                    </p>
+                  </div>
+                </div>
+              }
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="min-w-0">
+                  <label htmlFor="transfer-source-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                    Kho nguồn <span className="text-text-danger">*</span>
+                  </label>
+                  <Select
+                    id="transfer-source-wh"
+                    aria-label="Kho nguồn"
+                    className="w-full"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="Chọn kho nguồn"
+                    disabled={disabled || !!initial}
+                    value={form.sourceWarehouseId || undefined}
+                    onChange={(value) => {
+                      const next = (value as string) ?? '';
+                      setForm((current) => ({
+                        ...current,
+                        sourceWarehouseId: next,
+                        productId: '',
+                        lotId: '',
+                        enteredUnit: '',
+                        enteredQty: '',
+                        destinationWarehouseId: current.destinationWarehouseId === next ? '' : current.destinationWarehouseId,
+                      }));
+                    }}
+                    options={warehouses
+                      .filter((warehouse) => sourceWarehouseIds.includes(warehouse.id))
+                      .map((warehouse) => ({
+                        value: warehouse.id,
+                        label: `${warehouse.code} · ${warehouse.name}`,
+                      }))}
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label htmlFor="transfer-dest-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                    Kho đích <span className="text-text-danger">*</span>
+                  </label>
+                  <Select
+                    id="transfer-dest-wh"
+                    aria-label="Kho đích"
+                    className="w-full"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="Chọn kho đích"
+                    disabled={disabled || !!initial}
+                    value={form.destinationWarehouseId || undefined}
+                    onChange={(value) =>
+                      setForm((current) => ({ ...current, destinationWarehouseId: (value as string) ?? '' }))
+                    }
+                    options={warehouses
+                      .filter((warehouse) => warehouse.id !== form.sourceWarehouseId)
+                      .map((warehouse) => ({
+                        value: warehouse.id,
+                        label: `${warehouse.code} · ${warehouse.name}`,
+                      }))}
+                  />
+                </div>
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              className="mb-0!"
+              title={
+                <div>
+                  <h2 className="m-0 text-base font-semibold text-text-main">Hàng hóa và số lượng</h2>
+                  <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
+                    Chọn sản phẩm, lô nếu cần, rồi nhập theo đơn vị được cấu hình như viên, thùng hoặc pallet.
+                  </p>
+                </div>
+              }
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-product-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Sản phẩm {!lines.length && <span className="text-text-danger">*</span>}
+                    </label>
+                    <Select
+                      id="transfer-product-select"
+                      aria-label="Sản phẩm"
+                      className="w-full"
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn sản phẩm"
+                      disabled={disabled || !form.sourceWarehouseId || !products.length}
+                      value={form.productId || undefined}
+                      onChange={(value) => setProduct((value as string) ?? '')}
+                      options={products
+                        .filter((item) => item.isActive !== false)
+                        .map((item) => ({
+                          value: item.id,
+                          label: `${item.sku} · ${item.name}`,
+                        }))}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-lot-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Lô hàng
+                    </label>
+                    <Select
+                      id="transfer-lot-select"
+                      aria-label="Lô hàng"
+                      className="w-full"
+                      showSearch
+                      allowClear
+                      optionFilterProp="label"
+                      placeholder="Không chỉ định lô"
+                      disabled={disabled || !product || !batches.length}
+                      value={form.lotId || undefined}
+                      onChange={(value) =>
+                        setForm((current) => ({ ...current, lotId: (value as string | undefined) ?? '', enteredUnit: '' }))
+                      }
+                      options={batches.map((batch) => ({
+                        value: batch.id,
+                        label: batch.manufacturerLot,
+                      }))}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-unit-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Đơn vị
+                    </label>
+                    <Select
+                      id="transfer-unit-select"
+                      aria-label="Đơn vị"
+                      className="w-full"
+                      disabled={disabled || !product || !units.length}
+                      value={selectedUnit?.code || undefined}
+                      onChange={(value) =>
+                        setForm((current) => ({ ...current, enteredUnit: (value as string) ?? '' }))
+                      }
+                      options={units.map((unit) => ({
+                        value: unit.code,
+                        label: `${unit.name} (${unit.code})`,
+                      }))}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-qty-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Số lượng ({selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})
+                    </label>
+                    <Input
+                      id="transfer-qty-input"
+                      aria-label={`Số lượng (${selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})`}
+                      className="tabular-nums"
+                      disabled={disabled || !product}
+                      inputMode="decimal"
+                      placeholder="Nhập số lượng"
+                      value={form.enteredQty}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, enteredQty: event.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                {product && selectedUnit && (
+                  <Alert
+                    type="info"
+                    showIcon
+                    title={`1 ${selectedUnit.name} = ${selectedUnit.factor} ${product.baseUnit}. ${
+                      selectedBatch
+                        ? `Đang chọn lô ${selectedBatch.manufacturerLot}.`
+                        : 'Chọn lô nếu quy đổi phụ thuộc theo lô.'
+                    }`}
+                  />
+                )}
+
+                <div>
+                  <Button
+                    htmlType="button"
+                    aria-label="Thêm dòng hàng"
+                    variant="secondary"
+                    disabled={disabled || !product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0}
+                    leftIcon={<PlusOutlined aria-hidden="true" />}
+                    className="w-full sm:w-auto"
+                    onClick={addLine}
+                  >
+                    Thêm dòng hàng
+                  </Button>
+                </div>
+
+                <Table<DraftLine>
+                  rowKey={(line) => `${line.productId}-${line.lotId ?? ''}`}
+                  columns={lineColumns}
+                  dataSource={lines}
+                  pagination={false}
+                  scroll={{ x: 'max-content' }}
+                  locale={{
+                    emptyText: (
+                      <EmptyState
+                        variant="simple"
+                        description="Chưa có sản phẩm trong đơn. Chọn sản phẩm ở trên và bấm Thêm dòng hàng."
+                      />
+                    ),
+                  }}
+                />
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              className="mb-0!"
+              title={<h2 className="m-0 text-base font-semibold text-text-main">Lý do điều chuyển</h2>}
+            >
+              <div>
+                <label htmlFor="transfer-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                  Lý do <span className="text-text-danger">*</span>
+                </label>
+                <Input.TextArea
+                  id="transfer-reason-input"
+                  aria-label="Lý do"
+                  rows={3}
+                  maxLength={2000}
+                  showCount
+                  placeholder="Mô tả nhu cầu và mục đích chuyển hàng…"
+                  value={form.reason}
+                  onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))}
+                />
+              </div>
+            </SectionCard>
+          </fieldset>
+
+          <div className="space-y-3">
+            {(catalogue.error || options.error) && (
+              <Alert type="error" showIcon title="Không tải được lựa chọn kho hoặc sản phẩm. Vui lòng tải lại trang." />
+            )}
+            {error && <Alert type="error" showIcon title={error} />}
+            {retry.uncertain && (
+              <Alert
+                type="warning"
+                showIcon
+                title="Chưa xác định kết quả. Dữ liệu đã gửi được giữ nguyên khi kiểm tra / thử lại."
+              />
+            )}
           </div>
-          {!locations.length&&<div className="transfer-manual-fallback"><label>Sản phẩm<select required={!lines.length} disabled={!form.sourceWarehouseId || options.isFetching} value={form.productId} onChange={event => setForm({ ...form, productId: event.target.value, enteredQty: '' })}><option value="">{options.isFetching ? 'Đang tải sản phẩm…' : 'Chọn sản phẩm'}</option>{products.map(p => <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>)}</select></label><label>Số lượng ({product?.baseUnit ?? 'đơn vị gốc'})<input required={!lines.length} disabled={!product} inputMode="decimal" placeholder="Nhập số lượng cần chuyển" value={form.enteredQty} onChange={event => setForm({ ...form, enteredQty: event.target.value })} /></label><button type="button" disabled={!product||!form.enteredQty.trim()} onClick={()=>{if(product)setLines([...lines,{productId:product.id,name:product.name,enteredUnit:product.baseUnit,enteredQty:form.enteredQty.trim()}]);setForm({...form,productId:'',enteredQty:''});}}>Thêm dòng hàng</button></div>}
-          <div className="overflow-x-auto"><table className="w-full"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Ô nguồn</th><th>Lượng yêu cầu</th><th>Đơn vị</th><th>Thao tác</th></tr></thead><tbody>{lines.map((line,i)=><tr key={`${line.productId}-${line.lotId??''}`}><td>{i+1}</td><td>{line.name}</td><td>{line.locationLabel||'—'}</td><td>{line.enteredQty}</td><td>{line.enteredUnitLabel||line.enteredUnit}</td><td><button type="button" className="movement-icon-button danger" aria-label={`Bỏ dòng ${line.name}`} title="Bỏ dòng" onClick={()=>setLines(lines.filter((_,index)=>index!==i))}><DeleteOutlined aria-hidden="true" /></button></td></tr>)}{!lines.length&&<tr><td colSpan={6}><div className="transfer-picker-empty">Chưa có sản phẩm trong đơn. Chọn ô để bắt đầu.</div></td></tr>}</tbody></table></div></section>
-        <section className="movement-form-section"><h2><span>03</span> Lý do điều chuyển</h2><label>Lý do<textarea required rows={3} maxLength={2000} placeholder="Mô tả nhu cầu và mục đích chuyển hàng…" value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} /></label></section>
-      </fieldset>
-      {(catalogue.error || options.error) && <p role="alert">Không tải được lựa chọn kho hoặc sản phẩm. Vui lòng tải lại trang.</p>}
-      {error && <p role="alert">{error}</p>}{retry.uncertain && <p role="alert">Chưa xác định kết quả. Dữ liệu đã gửi được giữ nguyên khi kiểm tra / thử lại.</p>}
-      <footer className="movement-form-footer"><p>Tạo đơn chưa làm thay đổi tồn kho.</p><div><button type="button" disabled={state.isLoading || retry.uncertain} onClick={() => navigate('/transfers')}>Quay lại danh sách</button><button type="submit" className="movement-primary" disabled={state.isLoading || !!catalogue.error || !!options.error}>{state.isLoading ? 'Đang lưu…' : retry.uncertain ? 'Kiểm tra / thử lại' : initial?'Lưu và gửi duyệt lại':'Tạo đơn chuyển kho'}</button></div></footer>
-    </form>}
-  </main>;
+
+          <SectionCard className="mb-0!">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="m-0 text-xs text-text-secondary">Tạo đơn chưa làm thay đổi tồn kho.</p>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                <Button
+                  htmlType="button"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => navigate('/transfers')}
+                  className="w-full sm:w-auto"
+                >
+                  Quay lại danh sách
+                </Button>
+                <Button
+                  htmlType="submit"
+                  variant="primary"
+                  loading={state.isLoading || updating.isLoading}
+                    disabled={state.isLoading || updating.isLoading || !!catalogue.error || !!options.error}
+                  leftIcon={<SaveOutlined aria-hidden="true" />}
+                  className="w-full sm:w-auto"
+                >
+                  {state.isLoading || updating.isLoading
+                    ? 'Đang lưu…'
+                    : retry.uncertain
+                      ? 'Kiểm tra / thử lại'
+                      : initial
+                        ? 'Lưu và gửi duyệt lại'
+                        : 'Tạo đơn chuyển kho'}
+                </Button>
+              </div>
+            </div>
+          </SectionCard>
+        </form>
+      )}
+    </PageContainer>
+  );
 }
