@@ -524,14 +524,14 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **UC-09 Create Purchase Order** — Accountant: Select approved RR lines with remaining allowance and supplier/warehouse. Save PO without inventory or payment posting.
 - **UC-10 Update Unreceived PO Remainder** — Accountant: Select current PO version and unreceived quantities. Changes beyond approved authority require renewed approval and never overwrite receipts.
 - **UC-11 Record Supplier Order Confirmation** — Accountant: Record supplier confirmed quantities/dates/evidence against saved PO lines. Preserve earlier confirmations and actual receipts.
-- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason and appropriate authority after resolving linked commitments. Preserve received history.
-- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure needs appropriate authorization. Keep unresolved quantities open.
+- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason after resolving linked commitments. Preserve received history. 16/11/2026: one step `POST /purchase-orders/:id/close-remainder`, no Owner approval, evidence optional; screen "Chốt thiếu" on PO detail. Whole-PO cancel `POST /purchase-orders/:id/cancel` for DRAFT or OPEN without arrival/receipt (`cancellable`), frees the RR for a new PO.
+- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure is the Accountant's one-step close-remainder (16/11/2026). Keep unresolved quantities open.
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Accountant — Perform.
 - **Mã quyền trong seed hiện tại:** `purchase_order:create`→ACCOUNTANT; `purchase_order:update`→ACCOUNTANT.
 - **Đầu vào/điều kiện:** Approved RR lines còn lượng, NCC/kho, supplier qty/date confirmation.
-- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval/short closure cần Owner authorization. Không payment/post stock.
+- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval cần Owner authorization; chốt thiếu do Accountant tự thực hiện (16/11/2026). Không payment/post stock.
 - **Thiết kế FE:** Editor theo remaining approved qty; confirmation history không overwrite; không nút thu/chuyển tiền.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PO100 nhận60 còn40; không xóa GR đã post khi cancel remainder.

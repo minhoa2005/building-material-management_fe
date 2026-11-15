@@ -48,8 +48,8 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
     if (!evidenceId || evidenceBusy || (!uncertain && !isEligible)) return;
 
     const trimmedReason = reason.trim();
-    if (!trimmedReason || trimmedReason.length < 10) {
-      setErrorMsg('Vui lòng nhập lý do đảo nhập kho chi tiết (tối thiểu 10 ký tự).');
+    if (!trimmedReason || trimmedReason.length > 2000) {
+      setErrorMsg('Vui lòng nhập lý do đảo nhập kho (tối đa 2.000 ký tự).');
       return;
     }
 

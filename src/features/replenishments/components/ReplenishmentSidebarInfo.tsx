@@ -1,5 +1,6 @@
 import { AuditOutlined } from '@ant-design/icons';
 import { Button, Card, Form, Input, Select } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import type { ReplenishmentOptionWarehouse } from '../replenishmentTypes';
 
 export interface ReplenishmentSidebarInfoProps {
@@ -9,6 +10,8 @@ export interface ReplenishmentSidebarInfoProps {
   saving: boolean;
   uncertain: boolean;
   isInitialData: boolean;
+  /** Saved neededOn (YYYY-MM-DD); an unchanged past date stays editable. */
+  savedNeededOn?: string;
   onSave: (submit: boolean) => void;
   onCancel: () => void;
 }
@@ -20,6 +23,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
   saving,
   uncertain,
   isInitialData,
+  savedNeededOn,
   onSave,
   onCancel,
 }) => {
@@ -53,9 +57,16 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           name="neededOn"
           label="Ngày cần hàng"
           required
-          rules={[{ required: true, message: 'Chọn ngày cần hàng.' }]}
+          rules={[
+            { required: true, message: 'Chọn ngày cần hàng.' },
+            {
+              validator: (_, value?: string) => value && value !== savedNeededOn && value < vnToday()
+                ? Promise.reject(new Error('Ngày cần hàng không được trước hôm nay.'))
+                : Promise.resolve(),
+            },
+          ]}
         >
-          <Input type="date" />
+          <Input type="date" min={vnToday()} />
         </Form.Item>
 
         <Form.Item

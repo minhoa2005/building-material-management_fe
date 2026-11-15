@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CalendarOutlined, ExclamationCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import {
   useReschedulePurchaseOrderExpectedOnMutation,
   type PurchaseOrderDetail,
@@ -40,6 +41,10 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
   const handleSubmit = async () => {
     if (!expectedDate) {
       setError('Vui lòng chọn ngày dự kiến giao mới.');
+      return;
+    }
+    if (expectedDate < vnToday()) {
+      setError('Ngày dự kiến giao mới không được trước hôm nay.');
       return;
     }
     const trimmedReason = reason.trim();
@@ -133,6 +138,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
             id="expected-on-input"
             type="date"
             value={expectedDate}
+            min={vnToday()}
             onChange={(e) => {
               setExpectedDate(e.target.value);
               setError('');

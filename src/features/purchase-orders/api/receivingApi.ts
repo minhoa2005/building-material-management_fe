@@ -61,58 +61,6 @@ export interface ReceivingDocumentLine {
   putaway?: PutawayLineProgress;
 }
 
-export function buildDefaultReceiptPackaging(receipt: ReceivingDocument) {
-  const rows: Array<{
-    lineId: string;
-    portions: Array<{
-      packagingState: 'SEALED' | 'OPEN' | 'LOOSE';
-      sealedPackCount?: number;
-      quantityBase: string;
-      measuredVolumeMm3?: string;
-      packagingSnapshot?: PackagingSnapshot;
-    }>;
-  }> = [];
-
-  for (const line of receipt.lines ?? []) {
-    const snap = line.packagingSnapshot;
-    const cond = line.details?.packagingCondition;
-    if (!snap || !cond || cond === 'SEALED') continue;
-    const qtyBase = Number(line.qtyBase);
-    const perPack = Number(snap.baseUnitsPerPackage);
-    const l = Number(snap.outerLengthMm);
-    const w = Number(snap.outerWidthMm);
-    const h = Number(snap.outerHeightMm);
-    if (!Number.isFinite(qtyBase) || qtyBase <= 0 || !Number.isFinite(perPack) || perPack <= 0) continue;
-    const cartonVol = Number.isFinite(l) && Number.isFinite(w) && Number.isFinite(h) && l > 0 && w > 0 && h > 0
-      ? l * w * h
-      : 1000;
-    const measuredVol = Math.max(1, Math.round((cartonVol * qtyBase) / perPack));
-    rows.push({
-      lineId: line._id,
-      portions: [
-        {
-          packagingState: 'OPEN',
-          quantityBase: String(line.qtyBase),
-          measuredVolumeMm3: String(measuredVol),
-          ...(Number.isFinite(l) && Number.isFinite(w) && Number.isFinite(h)
-            ? {
-                packagingSnapshot: {
-                  packageUnit: snap.packageUnit || 'Thùng',
-                  baseUnitsPerPackage: String(snap.baseUnitsPerPackage),
-                  outerLengthMm: String(snap.outerLengthMm),
-                  outerWidthMm: String(snap.outerWidthMm),
-                  outerHeightMm: String(snap.outerHeightMm),
-                },
-              }
-            : {}),
-        },
-      ],
-    });
-  }
-
-  return rows.length > 0 ? rows : undefined;
-}
-
 export interface ReceivingDocumentCapabilities {
   createSupplierReturn?: boolean;
   writeWarehouse?: boolean;
@@ -169,6 +117,7 @@ export interface PutawayContextLine extends ReceivingDocumentLine {
   sourceBalanceId: string | null;
   sourceBalanceVersion: number | null;
   piecesPerCarton?: number | string;
+  wholeBaseUnits?: boolean;
   looseQtyBase?: string;
 }
 
@@ -215,6 +164,7 @@ export interface PutawayTaskLine {
   qtyBase: string;
   actualQtyBase: string;
   remainingQtyBase: string;
+  wholeBaseUnits?: boolean;
   details: {
     fromLocationId: string;
     toLocationId: string;
@@ -246,7 +196,15 @@ export interface ReceivingContext {
     note?: string | null;
   }>;
   locations: Array<{ _id: string; code: string; name?: string; kind: string }>;
-  batches?: Array<{ id: string; productId: string; manufacturerLot: string; piecesPerCarton: number }>;
+  batches?: Array<{
+    id: string;
+    productId: string;
+    manufacturerLot: string;
+    piecesPerCarton: number;
+    cartonLengthMm?: string;
+    cartonWidthMm?: string;
+    cartonHeightMm?: string;
+  }>;
   products?: Array<{ id: string; baseUnit: string; lengthMm: string | null; widthMm: string | null }>;
   cartonUnits?: string[];
   quantities: Array<{

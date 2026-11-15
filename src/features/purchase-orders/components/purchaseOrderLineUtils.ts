@@ -55,6 +55,25 @@ export function sumScaledQuantitiesByGroup<T>(
   return map;
 }
 
+/** Required unit purchase price: non-negative, up to 6 decimals (BE decimalStringSchema). */
+export function validateUnitPrice(raw: string): string | undefined {
+  return parseDecimalToScaled(raw) === null
+    ? 'Nhập đơn giá từ 0 trở lên, tối đa 6 chữ số thập phân'
+    : undefined;
+}
+
+/** Order total (price × entered quantity), exact; invalid rows count as 0. */
+export function sumLineAmounts(lines: readonly { unitPurchasePrice: string; enteredQty: string }[]): string {
+  let total = 0n;
+  for (const line of lines) {
+    const price = parseDecimalToScaled(line.unitPurchasePrice);
+    const qty = parseDecimalToScaled(line.enteredQty);
+    if (price !== null && qty !== null) total += price * qty;
+  }
+  // price × qty is at scale 12; round half-up back to scale 6 for display.
+  return formatScaledDecimal((total + DECIMAL_SCALE / 2n) / DECIMAL_SCALE);
+}
+
 /** Validate an optional line note against BE's trimmed 2000-character maximum. */
 export function validateLineNote(note: string | undefined | null): string | undefined {
   if (!note) return undefined;

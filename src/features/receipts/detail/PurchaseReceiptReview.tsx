@@ -8,6 +8,7 @@ import type {
   ReceivingDocumentLine,
 } from '@features/purchase-orders/api/receivingApi';
 import { PurchaseReceiptReverseModal } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal';
+import { PackagingEditor } from '@features/purchase-orders/detail/components/receiving/PackagingEditor';
 import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
 import { getCommandErrorMessage, getQualityTag } from './utils';
 
@@ -222,6 +223,21 @@ export function PurchaseReceiptReview({
         <Table dataSource={receipt.lines ?? []} columns={lineColumns} rowKey="_id" pagination={false} size="middle" />
       </div>
 
+      {receipt.workflowStatus === 'DRAFT' && actions.canPost && actions.openedLines.length > 0 && (
+        <div className="space-y-2 rounded-lg border border-border-divider bg-bg-card p-6">
+          <h3 className="text-sm font-semibold text-text-main">Thể tích thực đo hàng không nguyên thùng</h3>
+          <PackagingEditor
+            lines={actions.openedLines}
+            value={actions.measurements}
+            onChange={actions.setMeasurements}
+            disabled={actions.isLoading || actions.uncertain}
+          />
+          {actions.measurementError && (
+            <span className="block text-xs text-red-500">{actions.measurementError}</span>
+          )}
+        </div>
+      )}
+
       {/* Reverse Modal */}
       {actions.canReverse && actions.reverseModalOpen && (
         <PurchaseReceiptReverseModal
@@ -275,6 +291,7 @@ export function PurchaseReceiptReview({
             <div>
               <Input
                 aria-label="Lý do hủy phiếu nháp"
+                maxLength={2000}
                 status={actions.reasonError ? 'error' : undefined}
                 disabled={actions.uncertain || actions.isLoading}
                 value={actions.reason}

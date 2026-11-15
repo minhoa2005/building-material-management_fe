@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { DeleteOutlined, PlusOutlined, ScissorOutlined } from '@ant-design/icons';
-import { Button, Input, Select, Table, Tag, Tooltip } from '@shared/ui';
+import { Button, Input, Select, Table, Tag, Tooltip, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui';
+import { useHasPermission } from '@shared/hooks';
+import { CreateLotDialog } from '@features/lots';
+import type { LotListItem } from '@features/lots/api/lotsApi';
 import type {
   InspectionContextResponse,
   InspectionLineItem,
@@ -15,6 +18,9 @@ import {
   unitFactor,
 } from './inspectionQuantities';
 
+/** API limit for one inspection record. */
+export const MAX_INSPECTION_LINES = 100;
+
 export interface InspectionLinesGridProps {
   lines: InspectionLineItem[];
   context?: InspectionContextResponse;
@@ -22,6 +28,8 @@ export interface InspectionLinesGridProps {
   /** Compare counts with the PO's outstanding quantity; off once posting has consumed it. */
   compareWithPo?: boolean;
   onChange: (lines: InspectionLineItem[]) => void;
+  /** Reloads the context so a lot created from the grid shows up in the lot options. */
+  refreshContext?: () => Promise<unknown>;
   errors?: Record<number, { enteredQty?: string; lotId?: string; destinationLocationId?: string }>;
 }
 
@@ -51,8 +59,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   readOnly = false,
   compareWithPo = true,
   onChange,
+  refreshContext,
   errors = {},
 }) => {
+  const canCreateLot = useHasPermission('product_lot:create');
+  const [lotDialogIndex, setLotDialogIndex] = useState<number | null>(null);
+  const [lotMenuRow, setLotMenuRow] = useState<number | null>(null);
   const receivingLocations = (context?.locations ?? [])
     .filter((location): location is NonNullable<typeof location> => Boolean(location && location.kind === 'RECEIVING'))
     .map(location => ({ value: location._id, label: location.name ? `${location.name} · ${location.code}` : location.code }));
@@ -128,6 +140,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     onChange(updated);
   };
 
+  // A new lot always has piecesPerCarton, so the line keeps its unit (no fallback as in handleLotChange).
+  const handleLotCreated = async (index: number, lot: LotListItem) => {
+    await refreshContext?.();
+    handleUpdateLine(index, { lotId: lot.id });
+    setLotDialogIndex(null);
+    message.success(`Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`);
+  };
+
   const handleRemoveLine = (index: number) => {
     const updated = lines.filter((_, i) => i !== index);
     onChange(updated);
@@ -135,7 +155,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   const handleSplitLine = (index: number) => {
     const current = lines[index];
-    if (!current) return;
+    if (!current || lines.length >= MAX_INSPECTION_LINES) return;
 
     const updated = [...lines];
     updated.splice(index + 1, 0, {
@@ -149,14 +169,15 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   };
 
   const handleAddLine = () => {
-    if (!context?.lines || context.lines.length === 0) return;
+    if (!context?.lines || context.lines.length === 0 || lines.length >= MAX_INSPECTION_LINES) return;
     const firstPoLine = context.lines[0];
     const availableBatches =
       context.batches?.filter((b) => b.productId === firstPoLine.productId) || [];
 
     const newLine: InspectionLineItem = {
       poLineId: firstPoLine._id,
-      lotId: availableBatches[0]?.id || '',
+      // Only an unambiguous lot is preselected; staff pick the printed lot otherwise.
+      lotId: availableBatches.length === 1 ? availableBatches[0].id : '',
       enteredQty: '',
       enteredUnit: baseUnitOf(firstPoLine._id),
       qualityCode: 'GOOD',
@@ -217,7 +238,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   context?.batches?.filter((b) => Boolean(b && b.productId === newPoLine?.productId)) || [];
                 handleUpdateLine(idx, {
                   poLineId: newPoLineId as string,
-                  lotId: batches[0]?.id || '',
+                  lotId: batches.length === 1 ? batches[0].id : '',
                   enteredUnit: baseUnitOf(newPoLineId as string),
                 });
               }}
@@ -266,6 +287,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               placeholder="Chọn số lô..."
               notFoundContent="Chưa có lô"
               popupMatchSelectWidth={false}
+              // Controlled so "Thêm lô mới" can close the menu; focus stays in the Select, so blur never fires.
+              open={lotMenuRow === idx}
+              onOpenChange={(next) => setLotMenuRow(next ? idx : null)}
               onChange={(val) => handleLotChange(idx, val as string)}
               status={lineErr?.lotId ? 'error' : undefined}
               className="w-full font-mono text-xs"
@@ -275,20 +299,26 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               }))}
               popupRender={(menu) => (
                 <>
-                  <div
-                    className="border-b border-border-divider p-1"
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    <Button
-                      type="text"
-                      size="small"
-                      block
-                      leftIcon={<PlusOutlined />}
-                      className="!justify-start text-xs font-medium text-brand"
+                  {canCreateLot && poLine && (
+                    <div
+                      className="border-b border-border-divider p-1"
+                      onMouseDown={(e) => e.preventDefault()}
                     >
-                      Thêm lô mới
-                    </Button>
-                  </div>
+                      <Button
+                        type="text"
+                        size="small"
+                        block
+                        leftIcon={<PlusOutlined />}
+                        className="!justify-start text-xs font-medium text-brand"
+                        onClick={() => {
+                          setLotMenuRow(null);
+                          setLotDialogIndex(idx);
+                        }}
+                      >
+                        Thêm lô mới
+                      </Button>
+                    </div>
+                  )}
                   {menu}
                 </>
               )}
@@ -517,6 +547,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     },
   ];
 
+  const lotDialogPoLine = lotDialogIndex === null ? undefined
+    : context?.lines?.find((l) => Boolean(l && l._id === lines[lotDialogIndex]?.poLineId));
+  // Batches come back in insertion order, so the last one is the newest spec for this product.
+  const lotDialogDefaults = context?.batches?.filter((b) => b?.productId === lotDialogPoLine?.productId).at(-1);
+
   if (!readOnly) {
     columns.push({
       title: 'Thao tác',
@@ -571,6 +606,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               variant="outline"
               leftIcon={<PlusOutlined />}
               onClick={handleAddLine}
+              disabled={lines.length >= MAX_INSPECTION_LINES}
             >
               Thêm dòng
             </Button>
@@ -586,6 +622,25 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           </div>
           <span className="text-xs text-slate-500">Tổng số: {lines.length} dòng</span>
         </div>
+      )}
+
+      {lotDialogPoLine && lotDialogIndex !== null && (
+        <CreateLotDialog
+          product={{
+            id: lotDialogPoLine.productId,
+            label: [lotDialogPoLine.productNameSnapshot, lotDialogPoLine.productSkuSnapshot].filter(Boolean).join(' · ')
+              || lotDialogPoLine.productId,
+          }}
+          defaults={lotDialogDefaults && {
+            fromLot: lotDialogDefaults.manufacturerLot,
+            piecesPerCarton: lotDialogDefaults.piecesPerCarton,
+            cartonLengthMm: lotDialogDefaults.cartonLengthMm,
+            cartonWidthMm: lotDialogDefaults.cartonWidthMm,
+            cartonHeightMm: lotDialogDefaults.cartonHeightMm,
+          }}
+          onClose={() => setLotDialogIndex(null)}
+          onCreated={(lot) => handleLotCreated(lotDialogIndex, lot)}
+        />
       )}
     </div>
   );

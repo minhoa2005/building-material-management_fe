@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
-import { CalendarOutlined, CheckOutlined, EditOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, StopOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
 import { useConfirmPurchaseOrderMutation, type PurchaseOrderCommandInput, type PurchaseOrderDetail } from '../../api/purchaseOrdersApi';
 import { EditPurchaseOrderDraftModal } from './EditPurchaseOrderDraftModal';
 import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
+import { CancelPurchaseOrderModal } from './CancelPurchaseOrderModal';
+import { ClosePurchaseOrderRemainderModal } from './ClosePurchaseOrderRemainderModal';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
@@ -14,6 +16,8 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const [editing, setEditing] = useState<PurchaseOrderDetail | null>(null);
   const [confirming, setConfirming] = useState<PurchaseOrderDetail | null>(null);
   const [rescheduling, setRescheduling] = useState<boolean>(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
@@ -22,6 +26,9 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const canManage = role === 'accountant' && hasUpdate && order.workflowStatus === 'DRAFT'
     && !!order.warehouse && !!order.supplier;
   const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const isAccountant = role === 'accountant' && hasUpdate;
+  const canCancel = isAccountant && order.cancellable === true;
+  const canClose = isAccountant && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
 
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
@@ -60,6 +67,14 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         </Button>
       </div>
     )}
+    {(canCancel || canClose) && (
+      <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+        {canClose && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<StopOutlined aria-hidden />} onClick={() => setClosing(true)}>Chốt thiếu</Button>}
+        {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming} onClick={() => setCancelling(true)}>Hủy PO</Button>}
+      </div>
+    )}
+    {canCancel && cancelling && <CancelPurchaseOrderModal order={order} onClose={() => setCancelling(false)} />}
+    {canClose && closing && <ClosePurchaseOrderRemainderModal order={order} onClose={() => setClosing(false)} />}
     {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
     {hasUpdate && rescheduling && (
       <RescheduleExpectedOnModal

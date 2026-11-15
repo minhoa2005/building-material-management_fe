@@ -162,13 +162,30 @@ describe('CreatePurchaseOrderModal', () => {
 
     fireEvent.change(qty, { target: { value: '600' } });
     fireEvent.change(screen.getByLabelText('Ghi chú TILE-PRIM-80'), { target: { value: '   ' } });
+    // The purchase price is required; the form never sends a silent 0.
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    expect(await screen.findByText('Vui lòng nhập đơn giá mua cho các mặt hàng đã chọn.')).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000.5' } });
+    expect(screen.getByText(/75\.000\.300 VND/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
-    expect(sentLines[0]).toMatchObject({ rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '600' });
+    expect(sentLines[0]).toMatchObject({
+      rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '600', unitPurchasePrice: '125000.5',
+    });
     expect(sentLines[0]).not.toHaveProperty('note');
     expect(onSuccess).toHaveBeenCalledWith('po-1');
+  });
+
+  it('prefills the expected date from the RR needed date in Vietnam time, not UTC', async () => {
+    // RR stores 10/12/2026 as local midnight UTC+7 = 2026-12-09T17:00:00Z.
+    const rrDetail = { ...mockApprovedReplenishmentDetail, neededOn: '2026-12-09T17:00:00.000Z' } as unknown as ReplenishmentDetail;
+    renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('input[type="date"]')).toHaveValue('2026-12-10'));
   });
 
   it('prefills an area-unit RR line with the remaining m2 the BE accepts', async () => {
@@ -215,6 +232,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(qty, { target: { value: '100.08' } });
+    fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ lines: [{ enteredQty: '100.08' }] });
