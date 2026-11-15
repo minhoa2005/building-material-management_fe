@@ -12,4 +12,5 @@ export * from './ScreenSkeleton';
 export * from './InboundProcessBar';
 export * from './MovementDocumentHeader';
 export * from './MovementList';
+export * from './CartonQtyInput';
 

@@ -137,4 +137,49 @@ describe('API-backed PO draft actions', () => {
     expect(payloads[1]).toEqual(payloads[0]);
     expect(screen.getByRole('button', { name: action === 'save' ? 'Hủy' : 'Quay lại' })).toBeDisabled();
   });
+
+  it('blocks a legacy draft with two lines for one RR line until the extra line is removed', async () => {
+    const extraId = 'po-line-extra';
+    order = {
+      ...order,
+      replenishmentRequestId: 'rr-1',
+      draftEdit: {
+        lines: [
+          { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '40', enteredUomCode: 'BOX', note: 'Lô TA2311' },
+          { id: extraId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '30', enteredUomCode: 'BOX', note: 'Lô TB2311' },
+        ],
+      },
+    };
+    server.use(
+      http.get('*/replenishments/rr-1', () =>
+        HttpResponse.json({
+          success: true,
+          data: { id: 'rr-1', documentNo: 'RR-1', lines: [{ id: 'rr-line', approvedQtyBase: '70', conversionSnapshot: '1' }], purchaseLineLinks: [] },
+        }),
+      ),
+      http.put('*/purchase-orders/:id', async ({ request }) => {
+        payloads.push((await request.json()) as Record<string, unknown>);
+        order = { ...order, version: 5 };
+        return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'DRAFT' } });
+      }),
+    );
+
+    mount('accountant', ['purchase_order:update', 'supplier:read', 'purchase_order:read', 'replenishment_request:read']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa PO nháp' }));
+    const qty1 = await screen.findByLabelText('Số lượng đặt mua Gạch A');
+    // Lots are split at inspection and receipt, so the PO offers no split action.
+    expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await screen.findByText(/chỉ có một dòng PO/i);
+    expect(payloads).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Xóa dòng .*\(dòng 2\)/ }));
+    fireEvent.change(qty1, { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
+    expect(sentLines).toHaveLength(1);
+    expect(sentLines[0]).toMatchObject({ id: lineId, rrLineId: 'rr-line', enteredQty: '70', note: 'Lô TA2311' });
+  });
 });
