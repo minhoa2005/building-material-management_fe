@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Alert, Button, Select } from '@shared/ui';
+import { PaperClipOutlined } from '@ant-design/icons';
+import { Alert, Button, Select, Upload } from '@shared/ui';
 import { useRetryableCommand } from '@shared/hooks';
 import {
   useAttachPurchaseEvidenceMutation,
@@ -62,9 +63,14 @@ export function PurchaseEvidenceField({ documentId, version, value, canAttach, d
       loading={evidence.isFetching} disabled={disabled || busy || retry.uncertain}
       placeholder="Chọn tệp bằng chứng" className="w-full" />
     {canAttach && <div className="flex flex-wrap items-center gap-2">
-      <input type="file" accept="image/jpeg,image/png,application/pdf" aria-label="Tệp bằng chứng mới"
+      {/* Only picks the file; the attach button uploads and attaches it. */}
+      <Upload accept="image/jpeg,image/png,application/pdf" showUploadList={false} maxCount={1}
         disabled={disabled || busy || retry.uncertain}
-        onChange={event => { setFile(event.target.files?.[0]); setUploadedId(undefined); }} />
+        beforeUpload={picked => { setFile(picked); setUploadedId(undefined); setError(''); return false; }}>
+        <Button size="small" htmlType="button" variant="outline" leftIcon={<PaperClipOutlined aria-hidden />}
+          aria-label="Chọn tệp bằng chứng mới" disabled={disabled || busy || retry.uncertain}>Chọn tệp</Button>
+      </Upload>
+      <span className="text-sm text-text-secondary break-all">{file ? file.name : 'Chưa chọn tệp'}</span>
       <Button size="small" htmlType="button" loading={busy} disabled={disabled || (!file && !uploadedId)}
         onClick={() => void attachFile()}>{retry.uncertain ? 'Thử gắn lại tệp' : 'Tải lên và gắn tệp'}</Button>
     </div>}

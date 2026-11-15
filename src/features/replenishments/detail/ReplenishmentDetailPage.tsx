@@ -113,6 +113,8 @@ const ReplenishmentDetailContent: React.FC<{
     ),
   );
   const [notes, setNotes] = useState('');
+  // H01: each reduced line carries its own explanation.
+  const [lineReasons, setLineReasons] = useState<Record<string, string>>({});
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
   const [approveOpen, setApproveOpen] = useState(false);
@@ -211,16 +213,30 @@ const ReplenishmentDetailContent: React.FC<{
     if (detailData) {
       try {
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
-        const lines = (detailData.lines || []).map((line) => {
+        const sourceLines = detailData.lines || [];
+        const invalidQty = sourceLines.find((line) => {
+          const value = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
+          return !Number.isFinite(value) || value < 0 || value > Number(line.enteredQty || 0);
+        });
+        if (invalidQty) {
+          message.error(`Dòng ${invalidQty.lineNo}: nhập lượng duyệt từ 0 đến lượng đề nghị.`);
+          return;
+        }
+        const lines = sourceLines.map((line) => {
           const userQty = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const reqQty = Number(line.enteredQty || 0);
           const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1', roundsUpToWhole(line));
           return {
             lineId: line.id,
             approvedQtyBase: String(approvedBase),
-            reason: Number(approvedBase) < Number(line.qtyBase) ? (notes.trim() || 'Điều chỉnh giảm số lượng duyệt') : undefined,
+            reason: Number(approvedBase) < Number(line.qtyBase) ? lineReasons[line.id]?.trim() || '' : undefined,
           };
         });
+        const missingReason = lines.findIndex((line) => line.reason === '');
+        if (missingReason >= 0) {
+          message.error(`Dòng ${sourceLines[missingReason].lineNo}: nhập lý do duyệt giảm số lượng.`);
+          return;
+        }
 
         const hasPositive = lines.some((l) => Number(l.approvedQtyBase) > 0);
         if (!hasPositive) {
@@ -239,6 +255,7 @@ const ReplenishmentDetailContent: React.FC<{
 
         setApproveOpen(false);
         setNotes('');
+        setLineReasons({});
         reloadOrder();
         message.success('Đã duyệt yêu cầu và chuyển cho kế toán lập đơn mua hàng.');
       } catch (cause: unknown) {
@@ -558,11 +575,14 @@ const ReplenishmentDetailContent: React.FC<{
                   min={0}
                   step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
-                  value={currentVal}
+                  max={Number(line.enteredQty || 0)}
+                  value={Number.isNaN(currentVal) ? '' : currentVal}
+                  status={Number.isNaN(currentVal) || currentVal > Number(line.enteredQty || 0) ? 'error' : undefined}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
+                    // An empty box is "not entered" (NaN), never an implicit 0.
+                    const val = e.target.value === '' ? Number.NaN : Number(e.target.value);
                     // Non-base units (e.g. M2) can be fractional; the BE rejects non-integer base qty for whole-unit products.
-                    if (Number.isFinite(val) && val >= 0) {
+                    if (Number.isNaN(val) || val >= 0) {
                       setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
                     }
                   }}
@@ -589,6 +609,23 @@ const ReplenishmentDetailContent: React.FC<{
                 <div className="text-xs text-amber-700 font-medium">
                   Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
                 </div>
+              )}
+              {Number.isNaN(currentVal) && (
+                <div className="text-xs text-status-error">Nhập lượng duyệt</div>
+              )}
+              {currentVal > Number(line.enteredQty || 0) && (
+                <div className="text-xs text-status-error">Không vượt lượng đề nghị</div>
+              )}
+              {currentVal < Number(line.enteredQty || 0) && (
+                <Input
+                  size="small"
+                  maxLength={2000}
+                  placeholder="Lý do duyệt giảm (bắt buộc)"
+                  aria-label={`Lý do duyệt giảm dòng ${line.lineNo}`}
+                  value={lineReasons[line.id] ?? ''}
+                  status={lineReasons[line.id]?.trim() ? undefined : 'error'}
+                  onChange={(e) => setLineReasons((prev) => ({ ...prev, [line.id]: e.target.value }))}
+                />
               )}
             </div>
           );

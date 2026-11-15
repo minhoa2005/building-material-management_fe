@@ -35,6 +35,21 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-16 — PO unit price, one-step short closure, PO cancellation and PO UI fixes (UC-08, UC-09, UC-12, UC-13)
+
+- **Work item:** Follow the BE purchase changes and fix the issues found in the browser check:
+  - **Unit price:** the create and draft-edit PO dialogs require `Đơn giá (VND)` per line and show the order total; the API serializer no longer substitutes `0`. Draft edit prefills the saved price.
+  - **Short closure:** new `ClosePurchaseOrderRemainderModal` (`Chốt thiếu`) with a per-line quantity capped by outstanding minus draft receipts, required reason, optional evidence and an irreversible warning.
+  - **PO cancellation:** the unused legacy `CancelPurchaseOrderModal` was rewritten for `POST /purchase-orders/:id/cancel`; `Hủy PO` shows only when the server returns `cancellable`.
+  - **UI fixes:** the expected date prefills from the RR needed date in Vietnam time (10/12 showed as 09/12); the shared `Dialog` title reserves space for the close button and wraps long codes; the PO evidence field uses the shared `Upload` with Vietnamese text instead of a native file input; a short-closed line shows `Đã chốt thiếu` in the progress table.
+- **Tool and model:** Claude Code (Claude Fable 5.2, then Claude Opus 5.5).
+- **Prompt summary:** Add PO price entry; implement one-step short closure and PO cancellation; check the UI in the browser; fix the four UI issues found, in Vietnamese and with the project UI library; update this log and the RTM.
+- **Result used:** FE code and tests listed below.
+- **Intervention:** Edited.
+- **Human changes:** The user chose the short-closure option, optional evidence and the PO cancellation scope, and asked for the UI fixes to use Vietnamese text and the project UI library.
+- **Files affected:** `fe/src/features/purchase-orders/api/purchaseOrdersApi.ts`, `fe/src/features/purchase-orders/components/{CreatePurchaseOrderModal.tsx,CreatePurchaseOrderModal.test.tsx,purchaseOrderLineUtils.ts}`, `fe/src/features/purchase-orders/detail/components/{EditPurchaseOrderDraftModal,PurchaseOrderDraftActions,CancelPurchaseOrderModal,ClosePurchaseOrderRemainderModal,PurchaseOrderProgressTable}.tsx`, `fe/src/features/purchase-orders/detail/components/PurchaseOrderProgressTable.test.tsx`, `fe/src/features/purchase-orders/detail/components/receiving/modals/PurchaseEvidenceField.tsx`, `fe/src/features/purchase-orders/detail/PurchaseOrderDraftActions.test.tsx`, `fe/src/shared/ui/Dialog.tsx`, `fe/context.md`, `fe/docs/ai-log.md`, `fe/docs/rtm.md`.
+- **Validation:** 68 purchase-order Vitest tests and `tsc --noEmit` passed; ESLint on the changed files reports warnings only, and the feature folder keeps its 9 existing errors outside the changed lines. The full suite has 10 failing tests in 7 unrelated files (inventory, issue requests, lots, warehouse access, RR editor, return workflows, supplier returns); the same files fail with the original `Dialog.tsx`. Browser check on a local scratch backend and database, desktop and 375px: price required and saved, draft price prefilled, draft and issued cancel, RR freed for a new PO, partial and full short closure, date prefill, wrapped dialog titles, Upload picker, new status label, and Warehouse Staff without the Accountant actions. Not performed: `pnpm ui:check`/`ui:cleanup` (scripts absent in this checkout).
+
 ### 2026-11-14 — Area-unit (M2) display and rounding in UOM and replenishment screens; one PO line per RR line (UC-02–UC-04, UC-06, UC-09)
 
 - **Work item:** Follow the BE change that makes M2 convert itself and round up to whole pieces:

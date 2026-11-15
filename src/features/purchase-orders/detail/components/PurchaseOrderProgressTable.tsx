@@ -218,6 +218,10 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         if (r.quantityState === 'INCOMPLETE') {
           return <Tag color="orange">Chưa đủ căn cứ</Tag>;
         }
+        // Nothing left to receive because the remainder was short-closed, fully or after a partial receipt.
+        if (Number(r.cancelledQty) > 0 && Number(r.outstandingQty) <= 0 && Number(r.draftCommitmentQty) <= 0) {
+          return <Tag color="default">Đã chốt thiếu</Tag>;
+        }
         if (r.isCompleted) {
           return <Tag color="green">Nhập đủ</Tag>;
         }

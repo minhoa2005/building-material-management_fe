@@ -110,9 +110,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
     if (!task || !canConfirm) return;
     const selected = task.lines.map(row => ({
       taskLineId: row._id, actualQtyBase: actualQuantities[row._id] ?? row.remainingQtyBase,
-      maximum: row.remainingQtyBase,
+      maximum: row.remainingQtyBase, whole: row.wholeBaseUnits !== false,
     })).filter(row => row.actualQtyBase !== '' && Number(row.actualQtyBase) !== 0);
-    if (!confirmCommand.retry && (!selected.length || selected.some(row => quantityError(row.actualQtyBase, row.maximum)))) {
+    if (!confirmCommand.retry && (!selected.length || selected.some(row => quantityError(row.actualQtyBase, row.maximum, false, row.whole)))) {
       message.error('Nhập số lượng thực cất trong phạm vi còn lại.');
       return;
     }
@@ -138,7 +138,8 @@ export const PutawayTaskDetailPage: React.FC = () => {
       toLocationId: planDestinations[row._id] ?? storageLocations[0]?._id ?? '',
     })).filter(row => row.qtyBase !== '' && Number(row.qtyBase) !== 0);
     if (!createCommand.retry && (!payloadLines.length || payloadLines.some(row => !storageLocations.some(loc => loc._id === row.toLocationId)
-      || quantityError(row.qtyBase, plannableLines.find(line => line._id === row.receiptLineId)?.unplannedQtyBase)))) {
+      || quantityError(row.qtyBase, plannableLines.find(line => line._id === row.receiptLineId)?.unplannedQtyBase, false,
+        plannableLines.find(line => line._id === row.receiptLineId)?.wholeBaseUnits !== false)))) {
       message.error('Chọn kệ và nhập số lượng trong phạm vi chưa lập lệnh.');
       return;
     }

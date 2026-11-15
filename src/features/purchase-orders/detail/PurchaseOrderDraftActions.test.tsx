@@ -24,7 +24,7 @@ beforeEach(() => {
     lines: [{ lineId, lineNo: 1, product: { id: 'product-a', name: 'Gạch A', sku: 'GACHA' },
       baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' }, orderedQtyBase: '280',
       confirmedQtyBase: null, receivedQtyBase: '0', outstandingQtyBase: '280', quantityState: 'KNOWN' }],
-    draftEdit: { lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '70', enteredUomCode: 'BOX' }] },
+    draftEdit: { lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '70', enteredUomCode: 'BOX', unitPurchasePrice: '15000' }] },
   };
   server.use(
     http.get('*/purchase-orders/:id', () => HttpResponse.json({ success: true, data: order })),
@@ -66,7 +66,7 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, warehouseId: 'warehouse-a', supplierId: 'supplier-a',
-      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678' }] });
+      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', unitPurchasePrice: '15000' }] });
     expect(payloads[0]).not.toHaveProperty('id');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await screen.findByText('Phiên bản: 5');
@@ -145,8 +145,8 @@ describe('API-backed PO draft actions', () => {
       replenishmentRequestId: 'rr-1',
       draftEdit: {
         lines: [
-          { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '40', enteredUomCode: 'BOX', note: 'Lô TA2311' },
-          { id: extraId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '30', enteredUomCode: 'BOX', note: 'Lô TB2311' },
+          { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '40', enteredUomCode: 'BOX', unitPurchasePrice: '15000', note: 'Lô TA2311' },
+          { id: extraId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '30', enteredUomCode: 'BOX', unitPurchasePrice: '15000', note: 'Lô TB2311' },
         ],
       },
     };
@@ -181,5 +181,63 @@ describe('API-backed PO draft actions', () => {
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
     expect(sentLines[0]).toMatchObject({ id: lineId, rrLineId: 'rr-line', enteredQty: '70', note: 'Lô TA2311' });
+  });
+
+  it('cancels an issued PO without linked documents after a required reason', async () => {
+    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, cancellable: true };
+    server.use(http.post('*/purchase-orders/:id/cancel', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      order = { ...order, version: 5, workflowStatus: 'CANCELLED', cancellable: false };
+      return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'CANCELLED' } });
+    }));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Hủy PO' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/báo nhà cung cấp/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy PO' }));
+    expect(await within(dialog).findByText('Vui lòng nhập lý do hủy đơn mua hàng.')).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText(/Lý do hủy/), { target: { value: 'NCC hủy đơn' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy PO' }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC hủy đơn', operationKey: expect.any(String) });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hủy PO' })).not.toBeInTheDocument());
+  });
+
+  it('hides cancel once the PO has linked documents but still offers closing the remainder', async () => {
+    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, cancellable: false };
+    mount();
+    expect(await screen.findByRole('button', { name: 'Chốt thiếu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hủy PO' })).not.toBeInTheDocument();
+  });
+
+  it('closes the remainder in one step, capped by draft receipts, without requiring evidence', async () => {
+    order = { ...order, workflowStatus: 'PARTIAL', draftEdit: null, cancellable: false,
+      lines: [{ ...order.lines[0], receivedQtyBase: '200', outstandingQtyBase: '80', openDraftCommitmentQtyBase: '20' }] };
+    server.use(
+      http.get('*/purchase-documents/:id/evidence', () => HttpResponse.json({ success: true, data: { items: [] } })),
+      http.post('*/purchase-orders/:id/close-remainder', async ({ request }) => {
+        payloads.push(await request.json() as Record<string, unknown>);
+        order = { ...order, version: 5, workflowStatus: 'CLOSED' };
+        return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'CLOSED' } });
+      }),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Chốt thiếu' }));
+    const dialog = await screen.findByRole('dialog');
+    const qty = within(dialog).getByLabelText('Lượng chốt thiếu Gạch A');
+    expect(qty).toHaveValue('60');
+    fireEvent.change(qty, { target: { value: '61' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    expect(await within(dialog).findByText('Tối đa 60')).toBeInTheDocument();
+    fireEvent.change(qty, { target: { value: '60' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    expect(await within(dialog).findByText('Vui lòng nhập lý do chốt thiếu.')).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText(/Lý do chốt thiếu/), { target: { value: 'NCC ngừng sản xuất' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC ngừng sản xuất', lines: [{ poLineId: lineId, qtyBase: '60' }] });
+    expect(payloads[0]).not.toHaveProperty('evidenceIds');
   });
 });

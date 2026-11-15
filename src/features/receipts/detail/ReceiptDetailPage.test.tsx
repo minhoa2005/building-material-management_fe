@@ -28,7 +28,7 @@ const fixture = {
       lotId: 'lot-1',
       enteredQty: '5',
       qtyBase: '20',
-      details: { qualityCode: 'GOOD' },
+      details: { qualityCode: 'GOOD', packagingCondition: 'SEALED' },
     },
   ],
 };
@@ -155,6 +155,33 @@ it('confirms a DRAFT receipt in a single click', async () => {
   await waitFor(() => expect(postedBody).toBeDefined());
   expect(postedBody?.expectedVersion).toBe(1);
   expect(postedBody?.expectedPoVersion).toBe(3);
+});
+
+it('asks for the measured volume of an opened line before posting', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse', permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:post'],
+  }));
+  let postedBody: Record<string, unknown> | undefined;
+  server.use(
+    http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: {
+      ...fixture, workflowStatus: 'DRAFT', version: 1,
+      items: [{ ...fixture.items[0], details: { qualityCode: 'GOOD', packagingCondition: 'OPENED' } }],
+    } })),
+    http.post('*/goods-receipts/purchase/:id/post', async ({ request }) => {
+      postedBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ success: true, data: { id: 'receipt1', version: 2, workflowStatus: 'POSTED' } });
+    })
+  );
+  renderWithStore(<ReceiptDetailPage />);
+  const postBtn = await screen.findByRole('button', { name: /Xác nhận nhập kho/ });
+  await waitFor(() => expect(postBtn).not.toBeDisabled());
+  fireEvent.click(postBtn);
+  expect(await screen.findByText(/thực đo \(mm³\) lớn hơn 0/)).toBeInTheDocument();
+  expect(postedBody).toBeUndefined();
+  fireEvent.change(screen.getByLabelText('Thể tích line1'), { target: { value: '38440000' } });
+  fireEvent.click(postBtn);
+  await waitFor(() => expect(postedBody).toBeDefined());
+  expect(postedBody?.packaging).toEqual([{ lineId: 'line1', portions: [{ packagingState: 'OPEN', quantityBase: '20', measuredVolumeMm3: '38440000' }] }]);
 });
 
 it('cancels a DRAFT receipt via modal, and validates reason', async () => {

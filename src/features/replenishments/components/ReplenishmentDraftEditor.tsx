@@ -345,7 +345,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         enteredUnit: line.enteredUnit,
         ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
         enteredQty: String(line.enteredQty),
-        ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
+        ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : line.id ? { reasonNote: null } : {}),
         source: sourceFor(line),
         ...(line.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
         ...(line.independentNeedReason?.trim()
@@ -570,6 +570,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
   const handleAddProduct = (product: ReplenishmentOptionProduct) => {
     const currentLines: DraftLine[] = form.getFieldValue('lines') || [];
+    if (currentLines.length >= 100) {
+      message.warning('Một yêu cầu tối đa 100 dòng hàng.');
+      return;
+    }
     // If the only line in the table is an unassigned empty placeholder, replace it
     const isSingleEmptyLine = currentLines.length === 1 && !currentLines[0]?.productId;
 
@@ -702,6 +706,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               saving={saving}
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
+              savedNeededOn={initialData ? replenishmentDateInput(initialData.neededOn) : undefined}
               onSave={(submit) => void handleSave(submit)}
               onCancel={onCancel}
             />

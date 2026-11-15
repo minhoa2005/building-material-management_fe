@@ -26,7 +26,7 @@ import {
   useUpdateInspectionMutation,
   type InspectionLineItem,
 } from '../api/inspectionsApi';
-import { InspectionLinesGrid } from '../components/InspectionLinesGrid';
+import { InspectionLinesGrid, MAX_INSPECTION_LINES } from '../components/InspectionLinesGrid';
 import {
   describeQuantities, lineQuantities, sumQuantities,
 } from '../components/inspectionQuantities';
@@ -46,7 +46,7 @@ function defaultLines(context?: InspectionContextResponse): InspectionLineItem[]
     if (!headroom || Number(headroom) <= 0) return [];
     return [{
       poLineId: line._id,
-      lotId: context.batches?.find(row => row && row.productId === line.productId)?.id ?? '',
+      lotId: (() => { const lots = context.batches?.filter(row => row && row.productId === line.productId) ?? []; return lots.length === 1 ? lots[0].id : ''; })(),
       enteredQty: '',
       enteredUnit: context.products?.find(row => row.id === line.productId)?.baseUnit ?? line.baseUnitSnapshot,
       qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', destinationLocationId: locationId,
@@ -146,12 +146,36 @@ export const InspectionFormPage: React.FC = () => {
       }
       const expectedPoVersion = activeContext?.purchaseOrder.version;
       if (!activeContext || !targetPoId || expectedPoVersion == null || !lines.length || !arrivedAt) return;
+      const contact = delivererContact.trim();
+      const headerError = lines.length > MAX_INSPECTION_LINES ? `Tối đa ${MAX_INSPECTION_LINES} dòng mỗi biên bản.`
+        : deliveryReference.trim().length > 100 ? 'Số phiếu giao tối đa 100 ký tự.'
+        : contact && !/^\+?\d{7,15}$/.test(contact.replace(/[(). -]/g, '')) ? 'SĐT người giao cần 7–15 chữ số.'
+        : [deliveredBy.trim(), contact].filter(Boolean).join(' - ').length > 160 ? 'Tên và SĐT người giao tối đa 160 ký tự.'
+        : new Date(arrivedAt).getTime() > Date.now() ? 'Thời điểm nhận không được ở tương lai.' : '';
+      if (headerError) {
+        message.error(headerError);
+        return;
+      }
+      // Split rows share one PO line: compare their accepted total with what the PO still allows.
+      const accepted = new Map<string, number>();
+      lines.forEach(row => {
+        if (row.ownershipDecision !== 'ACCEPT') return;
+        accepted.set(row.poLineId, (accepted.get(row.poLineId) ?? 0) + (lineQuantities(activeContext, row).base ?? 0));
+      });
+      const overHeadroom = (poLineId: string) => {
+        const headroom = Number(activeContext.quantities?.find(row => row?.lineId === poLineId)?.acceptanceHeadroomQtyBase ?? 0);
+        return (accepted.get(poLineId) ?? 0) > headroom + 1e-9;
+      };
       const errors: RowErrors = {};
       lines.forEach((row, i) => {
-        const { cartonUnit } = lineQuantities(activeContext, row);
+        const { cartonUnit, loose } = lineQuantities(activeContext, row);
         const enteredQty = quantityError(row.enteredQty)
           ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
-            ? 'Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng' : undefined);
+            ? 'Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng' : undefined)
+          ?? (row.packagingCondition === 'SEALED' && loose > 0
+            ? 'Hàng nguyên thùng phải đủ số viên theo quy cách — phần lẻ ghi dòng riêng là hàng mở' : undefined)
+          ?? (row.ownershipDecision === 'ACCEPT' && overHeadroom(row.poLineId)
+            ? 'Tổng nhận của mặt hàng vượt phần PO còn được nhận' : undefined);
         const lotId = !row.lotId ? 'Chưa chọn lô' : undefined;
         const destinationLocationId = row.ownershipDecision === 'ACCEPT' && (confirm || row.destinationLocationId)
           && !activeContext.locations.some(loc => loc.kind === 'RECEIVING' && loc._id === row.destinationLocationId)
@@ -335,6 +359,7 @@ export const InspectionFormPage: React.FC = () => {
               <Input
                 disabled={locked}
                 placeholder="Ví dụ: GH-2026-001..."
+                maxLength={100}
                 value={deliveryReference}
                 onChange={(e) => change({ deliveryReference: e.target.value })}
               />
@@ -344,6 +369,7 @@ export const InspectionFormPage: React.FC = () => {
               <Input
                 disabled={locked}
                 placeholder="Tên tài xế..."
+                maxLength={140}
                 value={deliveredBy}
                 onChange={(e) => change({ deliveredBy: e.target.value })}
               />
@@ -354,6 +380,7 @@ export const InspectionFormPage: React.FC = () => {
                 type="tel"
                 disabled={locked}
                 placeholder="Ví dụ: 0901234567"
+                maxLength={17}
                 value={delivererContact}
                 onChange={(e) => change({ delivererContact: e.target.value.replace(/[^\d+().\- ]/g, '') })}
               />
@@ -363,6 +390,7 @@ export const InspectionFormPage: React.FC = () => {
               <Input
                 type="datetime-local"
                 disabled={locked}
+                max={toLocalInputValue(new Date())}
                 value={arrivedAt}
                 onChange={(e) => change({ arrivedAt: e.target.value })}
               />
@@ -441,6 +469,7 @@ export const InspectionFormPage: React.FC = () => {
             readOnly={locked}
             compareWithPo={compareWithPo}
             onChange={next => change({ lines: next })}
+            refreshContext={() => contextQuery.refetch()}
             errors={formErrors}
           />}
         </div>
