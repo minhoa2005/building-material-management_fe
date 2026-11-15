@@ -102,7 +102,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
       unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, variants }];
   });
-  const rows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row) }))
+  const rows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') }))
     .filter(({ entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n);
 
   function validate() {

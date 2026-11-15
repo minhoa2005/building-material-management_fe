@@ -69,7 +69,7 @@ it('stages validated source items in a table before creating the return request'
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01 · Gạch mẫu'));
-  expect(screen.getByRole('table')).toHaveTextContent('4 Viên');
+  expect(screen.getByRole('textbox', { name: 'Số lượng phần 1' })).toHaveValue('4');
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: 'Dòng chưa thêm' } });
@@ -87,8 +87,36 @@ it('does not silently propose scrapping or prefill an observed defect quantity',
   expect(screen.getByRole('textbox', { name: 'Số lượng nghi lỗi' })).toHaveValue('');
   expect(state.mutate).not.toHaveBeenCalled();
 });
+it('splits a customer source into independent blank parts while enforcing the combined source limit', async () => {
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Chia thêm phần' }));
+  expect(screen.getByRole('textbox', { name: 'Số lượng phần 2' })).toHaveValue('');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '3' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Chia phần kiểm hàng' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  expect(await screen.findByText('Tổng các phần vượt lượng nguồn còn được đề nghị.')).toBeInTheDocument();
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  expect(state.mutate.mock.calls[0][0].body.lines.map((line: Record<string, string>) => [line.salesIssueLineId, line.qtyBase])).toEqual([['source', '4'], ['source', '2']]);
+});
 const doc: WorkflowDocument = { _id: 'return', documentNo: 'SR-01', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 1, header: { warehouseId: 'w1' }, lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '10', baseUnitSnapshot: 'Viên' }], evidence: [] };
 const options = { locations: [] } as unknown as WorkflowOptions;
+it('resumes an older approved defect plan when the newest plan has already been executed', () => {
+  render(<CommandForm resource="defects" action="execute" o={options} onDone={vi.fn()} doc={{...doc,dispositions:[
+    {document:{...doc,_id:'new',workflowStatus:'APPROVED'},lines:[{_id:'finished',productId:'p',productNameSnapshot:'Phần đã xử lý',qtyBase:'4',remainingQtyBase:'0'}]},
+    {document:{...doc,_id:'old',workflowStatus:'APPROVED'},lines:[{_id:'pending',productId:'p',productNameSnapshot:'Phần chưa xử lý',qtyBase:'4',remainingQtyBase:'2'}]},
+  ]}} />);
+  expect(screen.getByText('Phần chưa xử lý')).toBeInTheDocument();
+  expect(screen.queryByText('Phần đã xử lý')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Số lượng thực tế (đơn vị gốc)' })).toHaveValue('');
+});
 it('shows an approval quantity only for acceptance and sets rejection quantity to zero', async () => {
   const defectDoc: WorkflowDocument = {
     ...doc,

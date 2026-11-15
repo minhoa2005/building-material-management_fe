@@ -1,3 +1,4 @@
+import { WorkflowQuantityInput } from '@features/return-workflows/WorkflowQuantity';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Form, Input, Modal } from '@shared/ui';
@@ -41,7 +42,7 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
         <Form.Item name="quantity" label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị gốc'})`} rules={[
           { required: true, message: 'Nhập số lượng trả' },
           { validator: async (_, value: string) => { const message = quantityError(value, available); if (message) throw new Error(message); } },
-        ]}><Input inputMode="decimal" disabled={isLoading} /></Form.Item>
+        ]}><WorkflowQuantityInput line={line} label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị gốc'})`} disabled={isLoading} /></Form.Item>
         <Form.Item name="reason" label="Lý do trả" rules={[{ required: true, whitespace: true, message: 'Nhập lý do trả' }]}>
           <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} disabled={isLoading} />
         </Form.Item>

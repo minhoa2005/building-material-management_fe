@@ -1,0 +1,21 @@
+import { Card, Table } from '@shared/ui';
+import type { Line, QuantityProgress, WorkflowDocument } from './api';
+import type { Resource } from './workflow-ui';
+import { quantityLabel } from './WorkflowQuantity';
+
+const stages: Partial<Record<Resource, [keyof QuantityProgress, string][]>> = {
+  'customer-returns': [['requested', 'Đề nghị'], ['inspected', 'Thực đến'], ['accepted', 'Chấp nhận'], ['received', 'Đã nhập'], ['remaining', 'Còn được nhập'], ['custodyRemaining', 'Còn giữ hộ']],
+  'supplier-returns': [['requested', 'Đề nghị'], ['agreed', 'Thỏa thuận'], ['dispatched', 'Đã bàn giao'], ['acknowledged', 'NCC nhận hợp lệ'], ['remaining', 'Còn bàn giao']],
+  defects: [['requested', 'Báo nghi lỗi'], ['processed', 'Đã xử lý'], ['remaining', 'Còn bị chặn']],
+};
+
+export function QuantityProgressTable({ resource, document }: { resource: Resource; document: WorkflowDocument }) {
+  if (!stages[resource] || !document.lines?.some(line => line.progress)) return null;
+  return <Card title="Tiến độ số lượng">
+    <Table<Line> rowKey="_id" dataSource={document.lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
+      { title: 'Sản phẩm / Lô', render: (_, line) => <div>{line.productNameSnapshot}<div>{line.lotCode || '—'}</div></div> },
+      ...stages[resource]!.map(([key, title]) => ({ title, align: 'right' as const,
+        render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line)}</span> })),
+    ]} />
+  </Card>;
+}
