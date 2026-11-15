@@ -19,3 +19,19 @@ describe('native return contracts',()=>{
   const result=mapTrace({lot:{_id:'lot'},documents:[],items:[],history:[],evidence:[],reservations:[],movements:[{_id:'movement',quantityBase:'0.000001',fromBefore:'1',fromAfter:'0.999999'}]});expect(result.movements[0].qtyBase).toBe('0.000001');
  });
 });
+
+import { cartonSplitError } from './quantity';
+describe('cartonSplitError', () => {
+  it('accepts whole cartons, optionally plus the whole loose lot', () => {
+    expect(cartonSplitError('500', 100, '50')).toBeUndefined();
+    expect(cartonSplitError('550', '100', '50')).toBeUndefined();
+    expect(cartonSplitError('1050', 100, '50')).toBeUndefined();
+  });
+  it('rejects cut cartons', () => {
+    expect(cartonSplitError('540', 100, '50')).toMatch(/bội số của 100/);
+    expect(cartonSplitError('30', 100, '0')).toMatch(/Không tự mở thùng/);
+  });
+  it('does not block when packaging is unknown', () => {
+    expect(cartonSplitError('7', undefined, undefined)).toBeUndefined();
+  });
+});

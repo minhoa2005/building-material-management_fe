@@ -10,6 +10,7 @@ export interface InspectionLineItem {
   poLineId: string;
   lotId: string;
   enteredQty: string;
+  enteredUnit?: string;
   qtyBase?: string;
   qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
   ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
@@ -74,6 +75,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
             poLineId: string;
             lotId: string;
             enteredQty: string;
+            enteredUnit?: string;
             qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
             ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
             packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
@@ -107,6 +109,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
             poLineId: string;
             lotId: string;
             enteredQty: string;
+            enteredUnit?: string;
             qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
             ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
             packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';

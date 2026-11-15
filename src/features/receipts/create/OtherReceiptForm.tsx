@@ -5,6 +5,7 @@ import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsTy
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
+import { CartonQtyInput } from '@shared/components';
 import { commandError } from '@shared/lib/commandReceipt';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
@@ -20,6 +21,14 @@ function LotSelect({ row, onChange, disabled }: { row: FormLine; onChange: (id: 
     value={row.lotId || undefined} placeholder="Chọn lô" disabled={disabled || !row.productId} loading={lots.isFetching}
     options={(lots.currentData?.data.items ?? []).map(lot => ({ value: lot.id, label: lot.manufacturerLot }))}
     onChange={onChange} />;
+}
+
+// Same query args as LotSelect, so RTK Query serves the cached lot list and exposes the lot's carton size.
+function QtyCell({ row, onChange, disabled }: { row: FormLine; onChange: (qty: string) => void; disabled: boolean }) {
+  const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
+  const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
+  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || 'Viên'}
+    disabled={disabled} onChange={onChange} />;
 }
 
 export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument }) {
@@ -119,17 +128,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     {
       title: 'SL nhập',
       key: 'qty',
-      width: 110,
-      render: (_, row) => (
-        <Input
-          aria-label="Số lượng nhập"
-          className="w-full text-right tabular-nums"
-          inputMode="decimal"
-          value={row.enteredQty}
-          disabled={locked}
-          onChange={(e) => patch(row.key, { enteredQty: e.target.value })}
-        />
-      ),
+      width: 230,
+      render: (_, row) => <QtyCell row={row} disabled={locked} onChange={(enteredQty) => patch(row.key, { enteredQty })} />,
     },
     {
       title: 'Chất lượng',

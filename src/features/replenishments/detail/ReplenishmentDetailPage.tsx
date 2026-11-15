@@ -53,6 +53,8 @@ import {
   formatDateTime,
   formatDecimalNumber,
   approvedBaseQuantity,
+  lineConversionRounding,
+  roundsUpToWhole,
 } from '../components/replenishmentUtils';
 import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDialog';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders';
@@ -212,7 +214,7 @@ const ReplenishmentDetailContent: React.FC<{
         const lines = (detailData.lines || []).map((line) => {
           const userQty = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const reqQty = Number(line.enteredQty || 0);
-          const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1');
+          const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1', roundsUpToWhole(line));
           return {
             lineId: line.id,
             approvedQtyBase: String(approvedBase),
@@ -405,14 +407,17 @@ const ReplenishmentDetailContent: React.FC<{
       ? storeOrder.items.reduce((sum, item) => sum + item.requestedQty * (item.sqmPerBox || 1), 0)
       : 0;
 
+  // approvedQtys holds the approver's input in the entered unit; totals are in the base unit.
+  const approvedLineBase = (l: ReplenishmentLineDetail) =>
+    approvedQtys[l.id] != null
+      ? (() => {
+          const base = approvedQtys[l.id] * Number(l.conversionSnapshot || 1);
+          return roundsUpToWhole(l) ? Math.ceil(Number(base.toFixed(6))) : base;
+        })()
+      : Number(l.approvedQtyBase ?? (normalizedStatus === 'APPROVED' ? l.qtyBase : 0) ?? 0);
+
   const totalApprovedQtyBase = detailData?.lines
-    ? detailData.lines.reduce((sum, l) => {
-        const approvedVal =
-          approvedQtys[l.id] ??
-          l.approvedQtyBase ??
-          (normalizedStatus === 'APPROVED' ? l.qtyBase : 0);
-        return sum + Number(approvedVal || 0);
-      }, 0)
+    ? detailData.lines.reduce((sum, l) => sum + approvedLineBase(l), 0)
     : storeOrder?.items
       ? storeOrder.items.reduce((sum, item) => {
           const approvedVal =
@@ -500,41 +505,64 @@ const ReplenishmentDetailContent: React.FC<{
     {
       title: 'Quy đổi chuẩn',
       key: 'conversion',
-      width: 170,
-      render: (_, line) => (
-        <div className="space-y-0.5 py-1">
-          <div className="font-bold text-brand text-sm">
-            {formatDecimalNumber(line.qtyBase)}{' '}
-            {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
-          </div>
-          {line.conversionSnapshot && (
-            <div className="text-xs text-text-muted">
-              (Tỷ lệ quy đổi: {line.conversionSnapshot})
+      width: 190,
+      render: (_, line) => {
+        const rounding = lineConversionRounding(
+          line.enteredQty,
+          line.conversionSnapshot,
+          roundsUpToWhole(line),
+        );
+        return (
+          <div className="space-y-0.5 py-1">
+            <div className="font-bold text-brand text-sm tabular-nums">
+              {formatDecimalNumber(line.qtyBase)}{' '}
+              {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
             </div>
-          )}
-        </div>
-      ),
+            {rounding?.roundedUp && (
+              <div className="inline-flex items-center gap-1 text-xs font-medium text-status-info tabular-nums">
+                <InfoCircleOutlined />
+                <span>Làm tròn lên từ {rounding.rawBaseFormatted}</span>
+              </div>
+            )}
+            {line.conversionSnapshot && (
+              <div className="text-xs text-text-secondary">
+                (Tỷ lệ quy đổi: {line.conversionSnapshot})
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Lượng duyệt',
       key: 'approvedQty',
-      width: 190,
+      width: 210,
       render: (_, line) => {
         if (canApprove) {
           const currentVal = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const isModified = currentVal !== Number(line.enteredQty || 0);
+          const approvalRounding = lineConversionRounding(
+            currentVal,
+            line.conversionSnapshot,
+            roundsUpToWhole(line),
+          );
+          const baseUomLabel = line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn';
+          const showBasePreview =
+            approvalRounding !== null &&
+            (line.enteredUom?.code !== line.baseUom?.code || approvalRounding.roundedUp);
           return (
             <div className="space-y-1 py-1">
               <div className="flex items-center gap-1.5">
                 <Input
                   type="number"
                   min={0}
-                  step={1}
+                  step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
                   value={currentVal}
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (Number.isInteger(val) && val >= 0) {
+                    // Non-base units (e.g. M2) can be fractional; the BE rejects non-integer base qty for whole-unit products.
+                    if (Number.isFinite(val) && val >= 0) {
                       setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
                     }
                   }}
@@ -544,6 +572,19 @@ const ReplenishmentDetailContent: React.FC<{
                   {line.enteredUom?.name || ''}
                 </span>
               </div>
+              {showBasePreview && (
+                <div className="text-xs tabular-nums space-y-0.5">
+                  <div className="text-text-secondary font-medium">
+                    → {approvalRounding.roundedBaseFormatted} {baseUomLabel}
+                  </div>
+                  {approvalRounding.roundedUp && (
+                    <div className="inline-flex items-center gap-1 text-status-info font-medium">
+                      <InfoCircleOutlined />
+                      <span>Làm tròn lên từ {approvalRounding.rawBaseFormatted}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {isModified && (
                 <div className="text-xs text-amber-700 font-medium">
                   Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
@@ -1003,17 +1044,14 @@ const ReplenishmentDetailContent: React.FC<{
                       rowKey="id"
                       pagination={false}
                       scroll={{ x: 1050 }}
+                      className="[&_tbody>tr>td.ant-table-cell]:align-top!"
                       locale={{ emptyText: <EmptyState description="Chưa có dòng hàng nào" /> }}
                       summary={(pageData) => {
                         let totalReq = 0;
                         let totalApp = 0;
                         pageData.forEach((l) => {
                           totalReq += Number(l.qtyBase || l.enteredQty || 0);
-                          totalApp += Number(
-                            approvedQtys[l.id] ??
-                              l.approvedQtyBase ??
-                              (normalizedStatus === 'APPROVED' ? l.qtyBase : 0),
-                          );
+                          totalApp += approvedLineBase(l);
                         });
                         return (
                           <Table.Summary fixed>
