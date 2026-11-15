@@ -5,7 +5,7 @@ import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
 export type TransferLine = { id: string; lineNo: number; productId: string; productName: string; lotId: string | null;
-  enteredUnit:string; enteredQty: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
+  enteredUnit:string; enteredQty: string; baseUnitsPerUnit?: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
   sourceBalanceId?: string; stagingLocationId?: string; dispatchLineId?: string; destinationBalanceId?: string;
   receivingLocationId?: string; qualityCode?: 'GOOD' | 'DAMAGED' };
 export type TransferDoc = { id: string; documentNo: string; status: string; version: number; lines: TransferLine[] };
@@ -27,10 +27,11 @@ export type TransferOptions = { warehouses: { id: string; code: string; name: st
   balances: { id: string; version: number; availableQtyBase?:string; holdingPointId: string; batchId: string; quantityBase: string; qualityStatus: string; ownerType: string; packagingPortions?: { packagingState: 'SEALED'|'OPEN'|'LOOSE' }[] }[];
   batches: { id: string; productId: string; manufacturerLot: string; piecesPerCarton: number; identificationStatus: string }[];
   products: { id: string; name: string; sku: string; baseUnit: string; isActive: boolean }[];
+  conversions?: { id: string; productId: string; productBatchId: string | null; uom: { code: string; name?: string } | null; basePerUnit: string }[];
   units?: { id: string; code: string; name?: string; isCarton?: boolean }[] };
 
 type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; destinationWarehouseId: string; reason: string;
-  lines: { productId: string; enteredUnit: string; enteredQty: string }[] };
+  lines: { productId: string; lotId?: string; enteredUnit: string; enteredQty: string }[] };
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({

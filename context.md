@@ -37,9 +37,12 @@ Contract native BF03/BF04 cập nhật 07/11/2026: xem
 [BF03](../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md)
 và [BF04](../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md).
 BF03 chỉ OPEN/CONFIRMED/CANCELLED, creator confirm trọn lệnh một lần. BF04 UI
-đã dùng form chọn kho/tồn/staging/nhận/putaway và quyền permission + kho;
-`options.sourceWarehouseIds` giới hạn kho thao tác, danh mục warehouses cho chọn
-kho đích. Payload dùng enteredUnit và decimal string, bỏ conversionId cũ.
+đã dùng form chỉ chọn kho nguồn/kho đích, sản phẩm/lô và số lượng theo đơn vị
+quy đổi; options trả quy đổi hiện hành để hỗ trợ viên/thùng/pallet. Sau khi
+duyệt, UI tách tạo phiếu xuất khỏi tạo TO lấy hàng, rồi giữ các bước nhận,
+cất hàng, đối soát và xuất bổ sung theo permission + kho. `options.sourceWarehouseIds`
+giới hạn kho thao tác, danh mục warehouses cho chọn kho đích. Payload dùng
+enteredUnit và decimal string, bỏ conversionId cũ.
 Các mô tả baseline bên dưới cần đối chiếu hợp đồng này khi có khác biệt.
 
 > Phạm vi file: frontend React tại src/fe. Dùng để code UC theo baseline 3.3.0, không phải tài liệu dịch ngược code thành SRS. **Không tự commit.**
