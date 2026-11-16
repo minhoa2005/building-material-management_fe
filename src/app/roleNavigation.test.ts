@@ -28,9 +28,9 @@ it('prioritizes daily workflows per role without duplicating units or account su
   expect(navigationCaption('custom_auditor')).toBe('KHÔNG GIAN LÀM VIỆC');
 });
 
-it('places purchasing and inbound items into receiving group rather than other functions', () => {
-  const inboundPaths = ['/purchase-orders', '/replenishments', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'];
-  const entries: MenuGroup[] = inboundPaths.map(path => ({ key: path, path, label: path }));
+it('groups and orders purchasing and inbound items by workflow', () => {
+  const inboundPaths = ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'];
+  const entries: MenuGroup[] = [...inboundPaths].reverse().map(path => ({ key: path, path, label: path }));
 
   const ownerGroups = groupRoleNavigation(entries, 'owner');
   const ownerReceiving = ownerGroups.find(g => g.key === 'owner-receiving');

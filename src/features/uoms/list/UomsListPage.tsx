@@ -150,9 +150,9 @@ export const UomsListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Danh Mục Đơn Vị Tính (UOM)</h1>
+          <h1 className="text-xl font-bold text-slate-900">Đơn vị tính</h1>
           <p className="text-sm text-slate-500">
-            Quản lý danh mục đơn vị chuẩn của hệ thống (Viên, Thùng, m², Pallet...)
+            Quản lý các đơn vị dùng khi nhập, xuất và kiểm hàng (Viên, Thùng, m²...).
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -172,7 +172,7 @@ export const UomsListPage: React.FC = () => {
                 setFormModalOpen(true);
               }}
             >
-              Thêm đơn vị mới
+              Thêm mới
             </Button>
           )}
         </div>

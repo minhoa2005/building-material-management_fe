@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useHasPermission } from '@shared/hooks';
 import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
 import {
-  buildDefaultReceiptPackaging,
   useReceivingCommandMutation,
   type ReceivingDocument,
 } from '@features/purchase-orders/api/receivingApi';
@@ -44,7 +43,6 @@ export function useReceiptActions(
     }
     setReasonError('');
     if (pending.current && pending.current.action !== action) return false;
-    const packaging = action === 'post' ? buildDefaultReceiptPackaging(receipt) : undefined;
     const payload = pending.current ?? {
       action,
       body: {
@@ -52,7 +50,6 @@ export function useReceiptActions(
         expectedPoVersion: source.data?.data.version,
         operationKey: crypto.randomUUID(),
         ...(action === 'cancel' ? { reason: reason.trim() } : {}),
-        ...(packaging ? { packaging } : {}),
       },
     };
     pending.current = payload;

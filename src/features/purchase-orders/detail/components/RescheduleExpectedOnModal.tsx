@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { CalendarOutlined, ExclamationCircleOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckOutlined, CloseOutlined, ExclamationCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import {
   useReschedulePurchaseOrderExpectedOnMutation,
   type PurchaseOrderDetail,
@@ -42,6 +43,10 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
       setError('Vui lòng chọn ngày dự kiến giao mới.');
       return;
     }
+    if (expectedDate < vnToday()) {
+      setError('Ngày dự kiến giao mới không được trước hôm nay.');
+      return;
+    }
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
       setError('Vui lòng nhập lý do đổi ngày dự kiến.');
@@ -71,7 +76,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
       if (failure && typeof failure === 'object' && 'status' in failure && failure.status === 409) {
         setIsConflict(true);
         setError(
-          'Phiên bản đơn mua hàng không khớp (dữ liệu đã thay đổi bởi thao tác khác). Vui lòng thử lại với phiên bản mới nhất.'
+          'Đơn mua hàng đã thay đổi bởi thao tác khác. Vui lòng tải lại trước khi thử lại.'
         );
       } else {
         setError(commandErrorMessage(failure));
@@ -93,15 +98,16 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
       }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" disabled={isLoading} onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} disabled={isLoading} onClick={onClose}>
             Hủy
           </Button>
           <Button
             type="primary"
+            leftIcon={<CheckOutlined />}
             loading={isLoading}
             onClick={() => void handleSubmit()}
           >
-            Xác nhận đổi ngày
+            Lưu
           </Button>
         </div>
       }
@@ -109,15 +115,9 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
       <div className="space-y-4 py-2">
         {/* PO context banner */}
         <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <span className="text-slate-500">Ngày dự kiến hiện tại:</span>{' '}
-              <strong className="text-slate-900">{currentDateDisplay}</strong>
-            </div>
-            <div>
-              <span className="text-slate-500">Phiên bản PO:</span>{' '}
-              <strong className="text-slate-900">v{order.version}</strong>
-            </div>
+          <div>
+            <span className="text-slate-500">Ngày dự kiến hiện tại:</span>{' '}
+            <strong className="text-slate-900">{currentDateDisplay}</strong>
           </div>
         </div>
 
@@ -133,6 +133,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
             id="expected-on-input"
             type="date"
             value={expectedDate}
+            min={vnToday()}
             onChange={(e) => {
               setExpectedDate(e.target.value);
               setError('');

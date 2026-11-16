@@ -60,7 +60,7 @@ export const SuppliersListPage: React.FC = () => {
         <Result
           status="403"
           title="Truy cập bị từ chối"
-          subTitle="Chỉ Chủ cửa hàng (Owner) hoặc Kế toán (Accountant) mới có quyền truy cập phân hệ Nhà cung cấp."
+          subTitle="Chỉ Chủ cửa hàng hoặc Kế toán mới có quyền xem Nhà cung cấp."
         />
       </div>
     );
@@ -84,9 +84,6 @@ export const SuppliersListPage: React.FC = () => {
             className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
           >
             <span>{s.code}</span>
-            <Tag color="blue" className="text-[10px] leading-tight px-1 py-0 m-0">
-              v{s.version}
-            </Tag>
           </button>
           <span className="text-xs text-text-main font-semibold mt-0.5">
             {s.name}
@@ -120,26 +117,26 @@ export const SuppliersListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Trạng thái hợp tác',
+      title: 'Trạng thái',
       dataIndex: 'cooperationStatus',
       key: 'cooperationStatus',
-      width: 170,
+      width: 150,
       render: (st: SupplierCooperationStatus) => {
         const color =
           st === 'ACTIVE' ? 'green' : st === 'SUSPENDED' ? 'orange' : 'red';
         const label =
           st === 'ACTIVE'
-            ? 'Đang hợp tác (ACTIVE)'
+            ? 'Đang hợp tác'
             : st === 'SUSPENDED'
-            ? 'Tạm dừng (SUSPENDED)'
-            : 'Chấm dứt (TERMINATED)';
+            ? 'Tạm dừng'
+            : 'Ngừng hợp tác';
         return <Tag color={color}>{label}</Tag>;
       },
     },
     {
       title: 'Thao tác',
       key: 'action',
-      width: 120,
+      width: 110,
       align: 'right',
       render: (_, s) => (
         <Button
@@ -148,7 +145,7 @@ export const SuppliersListPage: React.FC = () => {
           leftIcon={<EyeOutlined />}
           onClick={() => navigate(`/suppliers/${s.id}`)}
         >
-          Hồ sơ
+          Xem
         </Button>
       ),
     },
@@ -157,9 +154,9 @@ export const SuppliersListPage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
-        title="Danh sách nhà cung cấp"
+        title="Nhà cung cấp"
         icon={<ShopOutlined />}
-        subtitle="Quản lý hồ sơ pháp lý, thông tin liên hệ và trạng thái quan hệ hợp tác cung ứng."
+        subtitle="Quản lý thông tin liên hệ và trạng thái hợp tác nhà cung cấp."
         extra={
           isAccountant && (
             <Button
@@ -167,7 +164,7 @@ export const SuppliersListPage: React.FC = () => {
               leftIcon={<PlusOutlined />}
               onClick={() => navigate('/suppliers/create')}
             >
-              Thêm nhà cung cấp
+              Thêm mới
             </Button>
           )
         }
@@ -177,7 +174,7 @@ export const SuppliersListPage: React.FC = () => {
         <Alert
           type="error"
           message="Không thể tải danh sách nhà cung cấp"
-          action={<Button onClick={() => refetch()}>Thử lại</Button>}
+          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
         />
       ) : null}
 
@@ -185,7 +182,7 @@ export const SuppliersListPage: React.FC = () => {
       <Card className="p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <Input
-            placeholder="Tìm theo mã hoặc tên NCC..."
+            placeholder="Tìm theo mã hoặc tên nhà cung cấp..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -202,9 +199,9 @@ export const SuppliersListPage: React.FC = () => {
             }}
             options={[
               { value: 'ALL', label: 'Tất cả trạng thái' },
-              { value: 'ACTIVE', label: 'ACTIVE - Đang hợp tác' },
-              { value: 'SUSPENDED', label: 'SUSPENDED - Tạm dừng' },
-              { value: 'TERMINATED', label: 'TERMINATED - Chấm dứt' },
+              { value: 'ACTIVE', label: 'Đang hợp tác' },
+              { value: 'SUSPENDED', label: 'Tạm dừng' },
+              { value: 'TERMINATED', label: 'Ngừng hợp tác' },
             ]}
           />
 

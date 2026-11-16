@@ -26,6 +26,6 @@ it('lists custody receipts from the custody endpoint with source references', as
   expect(await screen.findByRole('link', { name: 'CRCV-1' })).toHaveAttribute('href', '/custody-receipts/hold');
   expect(screen.getByText('PO-1')).toBeInTheDocument();
   expect(screen.getByText('GIN-1')).toBeInTheDocument();
-  expect(screen.getAllByText('Chờ đưa vào khu').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Chờ cất giữ').length).toBeGreaterThan(0);
   await waitFor(() => expect(requests.some(url => url.searchParams.get('limit') === '10' && !url.searchParams.has('status'))).toBe(true));
 });

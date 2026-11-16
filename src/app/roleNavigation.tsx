@@ -10,7 +10,7 @@ export const navigationCaption = (role: string) => ({
 export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
   const definitions = [
     { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/movements', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
-    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/purchase-orders', '/replenishments', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'], prefixes: [] },
+    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'], prefixes: [] },
     { key: 'outbound', label: role === 'sales' ? 'Bán hàng & giao nhận' : 'Xuất & giao hàng', icon: <ExportOutlined />, paths: ['/issue-requests', '/orders', '/outbound-deliveries', '/warehouse/outbound-deliveries', '/picking-tasks'], prefixes: [] },
     { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/transfers'], prefixes: [] },
     { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktakes', '/adjustments'], prefixes: [] },

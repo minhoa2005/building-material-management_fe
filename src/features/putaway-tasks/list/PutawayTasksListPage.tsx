@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { ClearOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tabs, Tag } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useHasPermission, useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -64,8 +63,7 @@ export function PutawayTasksListPage() {
   };
 
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="putaway" />
-    <PageHeader title="Lệnh cất hàng" />
+    <PageHeader title="Cất hàng lên kệ" />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
       <div className="flex flex-wrap items-end gap-4">
         <Input
@@ -117,11 +115,11 @@ export function PutawayTasksListPage() {
             />
           </label>
         )}
-        {hasActiveFilters && <Button onClick={handleClearFilters}>Xóa lọc</Button>}
+        {hasActiveFilters && <Button icon={<ClearOutlined />} onClick={handleClearFilters}>Xóa lọc</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Tải lại</Button>
-        {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Lập lệnh cất</Button>}
+        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void (currentTab === 'queue' ? queue.refetch() : tasks.refetch())}>Làm mới</Button>
+        {canPlan && canReadQueue && <Button type="primary" leftIcon={<PlusOutlined />} to="/putaway-tasks/create">Tạo lệnh</Button>}
       </div>
     </div>
     <Tabs activeKey={currentTab} onChange={setTab} className="[&_.ant-tabs-nav]:mb-0" items={[
@@ -134,8 +132,8 @@ export function PutawayTasksListPage() {
             { title: 'Số phiếu nhập', dataIndex: 'documentNo', render: (number: string, row) => <Link className="text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=PURCHASE`}>{number}</Link> },
             { title: 'Đơn mua hàng', render: (_, row) => row.header.purchaseOrderId || '—' },
             { title: 'Số dòng', align: 'right', render: (_, row) => row.lines?.length ?? 0 },
-            { title: 'Thời điểm ghi tồn', render: (_, row) => row.header.postedAt ? new Date(row.header.postedAt).toLocaleString('vi-VN') : '—' },
-            ...(canPlan ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocument) => <Button size="small" to={`/putaway-tasks/create?receiptId=${encodeURIComponent(row._id)}`}>Lập lệnh cất</Button> }] : []),
+            { title: 'Ngày nhập kho', render: (_, row) => row.header.postedAt ? new Date(row.header.postedAt).toLocaleString('vi-VN') : '—' },
+            ...(canPlan ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocument) => <Button size="small" leftIcon={<PlusOutlined />} to={`/putaway-tasks/create?receiptId=${encodeURIComponent(row._id)}`}>Tạo lệnh</Button> }] : []),
           ]} />
       </div> }] : []),
       { key: 'tasks', label: 'Lệnh cất', children: <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">

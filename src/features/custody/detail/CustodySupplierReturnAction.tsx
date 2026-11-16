@@ -1,6 +1,7 @@
 import { WorkflowQuantityInput } from '@features/return-workflows/WorkflowQuantity';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { RollbackOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input, Modal } from '@shared/ui';
 import type { ReceivingDocument, ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
 import { useWorkflowCommandMutation } from '@features/return-workflows/api';
@@ -33,16 +34,16 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
   };
 
   return <>
-    <Button onClick={() => setOpen(true)}>Tạo đề nghị trả NCC</Button>
-    <Modal title="Trả hàng tạm giữ cho NCC" open={open} onCancel={() => { if (!isLoading) setOpen(false); }}
-      onOk={() => form.submit()} confirmLoading={isLoading} okText="Tạo đề nghị" cancelText="Đóng">
+    <Button leftIcon={<RollbackOutlined />} onClick={() => setOpen(true)}>Trả NCC</Button>
+    <Modal title="Trả hàng tạm giữ cho nhà cung cấp" open={open} onCancel={() => { if (!isLoading) setOpen(false); }}
+      onOk={() => form.submit()} confirmLoading={isLoading} okText="Gửi trả" cancelText="Đóng">
       <Form form={form} layout="vertical" className="flex flex-col gap-4" onFinish={submit}>
         <div>{document.documentNo} · {line.productNameSnapshot} · {line.lotLabelSnapshot}</div>
         <div>{document.header.supplierName} · {line.holdingLocationCode}</div>
-        <Form.Item name="quantity" label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị gốc'})`} rules={[
+        <Form.Item name="quantity" label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị cơ bản'})`} rules={[
           { required: true, message: 'Nhập số lượng trả' },
           { validator: async (_, value: string) => { const message = quantityError(value, available); if (message) throw new Error(message); } },
-        ]}><WorkflowQuantityInput line={line} label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị gốc'})`} disabled={isLoading} /></Form.Item>
+        ]}><WorkflowQuantityInput line={line} label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị cơ bản'})`} disabled={isLoading} /></Form.Item>
         <Form.Item name="reason" label="Lý do trả" rules={[{ required: true, whitespace: true, message: 'Nhập lý do trả' }]}>
           <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} disabled={isLoading} />
         </Form.Item>

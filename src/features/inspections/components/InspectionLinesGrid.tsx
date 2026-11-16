@@ -1,11 +1,26 @@
-import React from 'react';
-import { DeleteOutlined, PlusOutlined, ScissorOutlined } from '@ant-design/icons';
-import { Button, Input, Select, Table, Tag, Tooltip } from '@shared/ui';
-import type { ColumnsType } from '@shared/ui';
+import React, { useState } from "react";
+import {
+  DeleteOutlined,
+  PlusOutlined,
+  ScissorOutlined,
+} from "@ant-design/icons";
+import {
+  Button,
+  Input,
+  Select,
+  Table,
+  Tag,
+  Tooltip,
+  message,
+} from "@shared/ui";
+import type { ColumnsType } from "@shared/ui";
+import { useHasPermission } from "@shared/hooks";
+import { CreateLotDialog } from "@features/lots";
+import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
   InspectionContextResponse,
   InspectionLineItem,
-} from '../api/inspectionsApi';
+} from "../api/inspectionsApi";
 import {
   cartonUnitOf,
   formatQty,
@@ -13,7 +28,10 @@ import {
   lineUnit,
   sumQuantities,
   unitFactor,
-} from './inspectionQuantities';
+} from "./inspectionQuantities";
+
+/** API limit for one inspection record. */
+export const MAX_INSPECTION_LINES = 100;
 
 export interface InspectionLinesGridProps {
   lines: InspectionLineItem[];
@@ -22,27 +40,33 @@ export interface InspectionLinesGridProps {
   /** Compare counts with the PO's outstanding quantity; off once posting has consumed it. */
   compareWithPo?: boolean;
   onChange: (lines: InspectionLineItem[]) => void;
-  errors?: Record<number, { enteredQty?: string; lotId?: string; destinationLocationId?: string }>;
+  /** Reloads the context so a lot created from the grid shows up in the lot options. */
+  refreshContext?: () => Promise<unknown>;
+  errors?: Record<
+    number,
+    { enteredQty?: string; lotId?: string; destinationLocationId?: string }
+  >;
 }
 
 const QUALITY_OPTIONS = [
-  { value: 'GOOD', label: 'Đạt chuẩn' },
-  { value: 'DAMAGED', label: 'Hư hỏng - Lỗi' },
-  { value: 'PENDING', label: 'Chờ kiểm tra' },
-  { value: 'BLOCKED', label: 'Niêm phong cách ly' },
+  { value: "GOOD", label: "Đạt chuẩn" },
+  { value: "DAMAGED", label: "Hư hỏng - Lỗi" },
+  { value: "PENDING", label: "Chờ kiểm tra" },
+  { value: "BLOCKED", label: "Cách ly" },
 ];
 
 const PACKAGING_OPTIONS = [
-  { value: 'SEALED', label: 'Nguyên đai kiện' },
-  { value: 'OPENED', label: 'Đã khui mở' },
-  { value: 'TORN', label: 'Rách vỡ bao bì' },
-  { value: 'UNKNOWN', label: 'Chưa xác định' },
+  { value: "SEALED", label: "Nguyên thùng" },
+  { value: "LOOSE", label: "Hàng lẻ" },
+  { value: "OPENED", label: "Đã mở thùng" },
+  { value: "TORN", label: "Rách vỡ bao bì" },
+  { value: "UNKNOWN", label: "Chưa rõ" },
 ];
 
 const DECISION_OPTIONS = [
-  { value: 'ACCEPT', label: 'Nhận nhập kho' },
-  { value: 'CUSTODY', label: 'Tạm giữ chờ xử lý' },
-  { value: 'REJECT', label: 'Từ chối nhận' },
+  { value: "ACCEPT", label: "Nhận hàng" },
+  { value: "CUSTODY", label: "Tạm giữ" },
+  { value: "REJECT", label: "Từ chối" },
 ];
 
 export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
@@ -51,15 +75,28 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   readOnly = false,
   compareWithPo = true,
   onChange,
+  refreshContext,
   errors = {},
 }) => {
+  const canCreateLot = useHasPermission("product_lot:create");
+  const [lotDialogIndex, setLotDialogIndex] = useState<number | null>(null);
+  const [lotMenuRow, setLotMenuRow] = useState<number | null>(null);
   const receivingLocations = (context?.locations ?? [])
-    .filter((location): location is NonNullable<typeof location> => Boolean(location && location.kind === 'RECEIVING'))
-    .map(location => ({ value: location._id, label: location.name ? `${location.name} · ${location.code}` : location.code }));
-  const defaultReceivingLocationId = receivingLocations[0]?.value || '';
+    .filter((location): location is NonNullable<typeof location> =>
+      Boolean(location && location.kind === "RECEIVING"),
+    )
+    .map((location) => ({
+      value: location._id,
+      label: location.name
+        ? `${location.name} · ${location.code}`
+        : location.code,
+    }));
+  const defaultReceivingLocationId = receivingLocations[0]?.value || "";
   // Each line is counted in one unit (carton or base); loose pieces live on their own line.
-  const baseUnitOf = (poLineId: string) => lineQuantities(context, { poLineId, lotId: '', enteredQty: '0' }).baseUnit;
-  const perCartonOf = (lotId: string) => context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton;
+  const baseUnitOf = (poLineId: string) =>
+    lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" }).baseUnit;
+  const perCartonOf = (lotId: string) =>
+    context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton;
   const isCartonLine = (line: InspectionLineItem) => {
     const cartonUnit = cartonUnitOf(context, baseUnitOf(line.poLineId));
     return Boolean(cartonUnit) && lineUnit(context, line) === cartonUnit;
@@ -88,16 +125,24 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   // A lot without carton size cannot be counted in cartons, so fall back to base units with the same total.
   const handleLotChange = (index: number, lotId: string) => {
     const current = lines[index];
-    const noCarton = !context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton;
+    const noCarton = !context?.batches?.find((b) => b?.id === lotId)
+      ?.piecesPerCarton;
     const base = lineQuantities(context, current).base;
     if (current && noCarton && isCartonLine(current) && base !== undefined) {
-      handleUpdateLine(index, { lotId, enteredQty: String(Number(base.toFixed(6))), enteredUnit: baseUnitOf(current.poLineId) });
+      handleUpdateLine(index, {
+        lotId,
+        enteredQty: String(Number(base.toFixed(6))),
+        enteredUnit: baseUnitOf(current.poLineId),
+      });
     } else {
       handleUpdateLine(index, { lotId });
     }
   };
 
-  const handleUpdateLine = (index: number, patch: Partial<InspectionLineItem>) => {
+  const handleUpdateLine = (
+    index: number,
+    patch: Partial<InspectionLineItem>,
+  ) => {
     const updated = [...lines];
     const current = updated[index];
     if (!current) return;
@@ -106,26 +151,36 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
     // Smart logic: if quality changed
     if (patch.qualityCode) {
-      if (patch.qualityCode === 'GOOD') {
-        next.ownershipDecision = 'ACCEPT';
+      if (patch.qualityCode === "GOOD") {
+        next.ownershipDecision = "ACCEPT";
         if (!next.destinationLocationId) {
           next.destinationLocationId = defaultReceivingLocationId;
         }
       } else {
-        next.ownershipDecision = 'CUSTODY';
+        next.ownershipDecision = "CUSTODY";
         next.destinationLocationId = undefined;
       }
     }
 
     // Smart logic: if decision changed
     if (patch.ownershipDecision) {
-      if (patch.ownershipDecision === 'ACCEPT' && !next.destinationLocationId) {
+      if (patch.ownershipDecision === "ACCEPT" && !next.destinationLocationId) {
         next.destinationLocationId = defaultReceivingLocationId;
       }
     }
 
     updated[index] = next;
     onChange(updated);
+  };
+
+  // A new lot always has piecesPerCarton, so the line keeps its unit (no fallback as in handleLotChange).
+  const handleLotCreated = async (index: number, lot: LotListItem) => {
+    await refreshContext?.();
+    handleUpdateLine(index, { lotId: lot.id });
+    setLotDialogIndex(null);
+    message.success(
+      `Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`,
+    );
   };
 
   const handleRemoveLine = (index: number) => {
@@ -135,33 +190,40 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   const handleSplitLine = (index: number) => {
     const current = lines[index];
-    if (!current) return;
+    if (!current || lines.length >= MAX_INSPECTION_LINES) return;
 
     const updated = [...lines];
     updated.splice(index + 1, 0, {
       ...current,
       id: undefined,
       _id: undefined,
-      enteredQty: '',
+      enteredQty: "",
     });
 
     onChange(updated);
   };
 
   const handleAddLine = () => {
-    if (!context?.lines || context.lines.length === 0) return;
+    if (
+      !context?.lines ||
+      context.lines.length === 0 ||
+      lines.length >= MAX_INSPECTION_LINES
+    )
+      return;
     const firstPoLine = context.lines[0];
     const availableBatches =
-      context.batches?.filter((b) => b.productId === firstPoLine.productId) || [];
+      context.batches?.filter((b) => b.productId === firstPoLine.productId) ||
+      [];
 
     const newLine: InspectionLineItem = {
       poLineId: firstPoLine._id,
-      lotId: availableBatches[0]?.id || '',
-      enteredQty: '',
+      // Only an unambiguous lot is preselected; staff pick the printed lot otherwise.
+      lotId: availableBatches.length === 1 ? availableBatches[0].id : "",
+      enteredQty: "",
       enteredUnit: baseUnitOf(firstPoLine._id),
-      qualityCode: 'GOOD',
-      ownershipDecision: 'ACCEPT',
-      packagingCondition: 'SEALED',
+      qualityCode: "GOOD",
+      ownershipDecision: "ACCEPT",
+      packagingCondition: "SEALED",
       destinationLocationId: defaultReceivingLocationId,
     };
 
@@ -170,25 +232,27 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   const columns: ColumnsType<InspectionLineItem> = [
     {
-      title: '#',
-      key: 'index',
+      title: "#",
+      key: "index",
       width: 40,
-      align: 'center',
+      align: "center",
       render: (_, __, idx) => (
         <span className="font-mono text-slate-500 text-xs">{idx + 1}</span>
       ),
     },
     {
-      title: 'Mặt hàng',
-      key: 'poLineId',
+      title: "Mặt hàng",
+      key: "poLineId",
       width: 180,
       render: (_, line, idx) => {
-        const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+        const poLine = context?.lines?.find((l) =>
+          Boolean(l && l._id === line.poLineId),
+        );
         if (readOnly) {
           return (
             <div>
               <div className="font-semibold text-slate-800 text-xs">
-                {line.productNameSnapshot || poLine?.productNameSnapshot || '—'}
+                {line.productNameSnapshot || poLine?.productNameSnapshot || "—"}
               </div>
               {(line.productSkuSnapshot || poLine?.productSkuSnapshot) && (
                 <div className="font-mono text-xs text-slate-500">
@@ -197,7 +261,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               )}
               {poLine?.note && (
                 <div className="text-xs text-slate-600 mt-0.5">
-                  Ghi chú PO: {poLine.note}
+                  Ghi chú đơn: {poLine.note}
                 </div>
               )}
             </div>
@@ -212,17 +276,22 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               size="small"
               className="w-full text-xs font-medium"
               onChange={(newPoLineId) => {
-                const newPoLine = context?.lines?.find((l) => Boolean(l && l._id === newPoLineId));
+                const newPoLine = context?.lines?.find((l) =>
+                  Boolean(l && l._id === newPoLineId),
+                );
                 const batches =
-                  context?.batches?.filter((b) => Boolean(b && b.productId === newPoLine?.productId)) || [];
+                  context?.batches?.filter((b) =>
+                    Boolean(b && b.productId === newPoLine?.productId),
+                  ) || [];
                 handleUpdateLine(idx, {
                   poLineId: newPoLineId as string,
-                  lotId: batches[0]?.id || '',
+                  lotId: batches.length === 1 ? batches[0].id : "",
                   enteredUnit: baseUnitOf(newPoLineId as string),
                 });
               }}
               options={context?.lines?.filter(Boolean).map((p) => {
-                const baseLabel = p.productNameSnapshot || p.productSkuSnapshot || p._id;
+                const baseLabel =
+                  p.productNameSnapshot || p.productSkuSnapshot || p._id;
                 return {
                   value: p._id,
                   label: p.note ? `${baseLabel} · ${p.note}` : baseLabel,
@@ -231,7 +300,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             />
             {poLine?.note && (
               <div className="text-xs text-slate-600 leading-tight">
-                Ghi chú PO: {poLine.note}
+                Ghi chú đơn: {poLine.note}
               </div>
             )}
           </div>
@@ -240,19 +309,23 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     },
     {
       // Batches carry no expiry date; carton size is a property of the lot, so it stays on the lot label.
-      title: 'Số lô *',
-      key: 'lotId',
+      title: "Số lô *",
+      key: "lotId",
       width: 150,
       render: (_, line, idx) => {
-        const poLine = context?.lines?.find((l) => Boolean(l && l._id === line.poLineId));
+        const poLine = context?.lines?.find((l) =>
+          Boolean(l && l._id === line.poLineId),
+        );
         const productBatches =
-          context?.batches?.filter((b) => Boolean(b && b.productId === poLine?.productId)) || [];
+          context?.batches?.filter((b) =>
+            Boolean(b && b.productId === poLine?.productId),
+          ) || [];
         const lineErr = errors[idx];
 
         if (readOnly) {
           return (
             <span className="font-mono text-slate-700 text-xs">
-              {line.lotLabelSnapshot || line.lotId || '—'}
+              {line.lotLabelSnapshot || line.lotId || "—"}
             </span>
           );
         }
@@ -266,8 +339,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               placeholder="Chọn số lô..."
               notFoundContent="Chưa có lô"
               popupMatchSelectWidth={false}
+              // Controlled so "Thêm lô mới" can close the menu; focus stays in the Select, so blur never fires.
+              open={lotMenuRow === idx}
+              onOpenChange={(next) => setLotMenuRow(next ? idx : null)}
               onChange={(val) => handleLotChange(idx, val as string)}
-              status={lineErr?.lotId ? 'error' : undefined}
+              status={lineErr?.lotId ? "error" : undefined}
               className="w-full font-mono text-xs"
               options={productBatches.map((b) => ({
                 value: b.id,
@@ -275,20 +351,26 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               }))}
               popupRender={(menu) => (
                 <>
-                  <div
-                    className="border-b border-border-divider p-1"
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    <Button
-                      type="text"
-                      size="small"
-                      block
-                      leftIcon={<PlusOutlined />}
-                      className="!justify-start text-xs font-medium text-brand"
+                  {canCreateLot && poLine && (
+                    <div
+                      className="border-b border-border-divider p-1"
+                      onMouseDown={(e) => e.preventDefault()}
                     >
-                      Thêm lô mới
-                    </Button>
-                  </div>
+                      <Button
+                        type="text"
+                        size="small"
+                        block
+                        leftIcon={<PlusOutlined />}
+                        className="!justify-start text-xs font-medium text-brand"
+                        onClick={() => {
+                          setLotMenuRow(null);
+                          setLotDialogIndex(idx);
+                        }}
+                      >
+                        Thêm lô mới
+                      </Button>
+                    </div>
+                  )}
                   {menu}
                 </>
               )}
@@ -303,26 +385,30 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       },
     },
     {
-      title: 'Thực nhận *',
-      key: 'enteredQty',
+      title: "Thực nhận *",
+      key: "enteredQty",
       width: 110,
-      align: 'right',
+      align: "right",
       render: (_, line, idx) => {
         const lineErr = errors[idx];
         return (
           <div className="space-y-1">
             {readOnly ? (
-              <span className="font-semibold tabular-nums text-slate-900 text-xs">{line.enteredQty}</span>
+              <span className="font-semibold tabular-nums text-slate-900 text-xs">
+                {line.enteredQty}
+              </span>
             ) : (
               <Input
                 aria-label="Thực nhận"
                 inputMode="decimal"
                 size="small"
                 placeholder="0"
-                status={lineErr?.enteredQty ? 'error' : undefined}
+                status={lineErr?.enteredQty ? "error" : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
-                onChange={(e) => handleUpdateLine(idx, { enteredQty: e.target.value })}
+                onChange={(e) =>
+                  handleUpdateLine(idx, { enteredQty: e.target.value })
+                }
               />
             )}
             {lineErr?.enteredQty && (
@@ -335,16 +421,19 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       },
     },
     {
-      title: 'Đơn vị',
-      key: 'enteredUnit',
+      title: "Đơn vị",
+      key: "enteredUnit",
       width: 100,
       render: (_, line, idx) => {
         const unit = lineUnit(context, line);
-        if (readOnly) return <span className="text-xs text-slate-700">{unit || '—'}</span>;
+        if (readOnly)
+          return <span className="text-xs text-slate-700">{unit || "—"}</span>;
         const baseUnit = baseUnitOf(line.poLineId);
         const cartonUnit = cartonUnitOf(context, baseUnit);
-        const options = [...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []), baseUnit]
-          .map((value) => ({ value, label: value }));
+        const options = [
+          ...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []),
+          baseUnit,
+        ].map((value) => ({ value, label: value }));
         return (
           <Select
             aria-label="Đơn vị"
@@ -357,38 +446,71 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         );
       },
     },
-    ...(compareWithPo ? [{
-      title: <span className="whitespace-nowrap">Thực nhận / Đặt mua</span>,
-      key: 'outstanding',
-      width: 200,
-      align: 'right' as const,
-      render: (_: unknown, line: InspectionLineItem, idx: number) => {
-        // One PO line can be split over several rows; show the comparison once, on its first row.
-        const firstIdx = lines.findIndex((l) => l.poLineId === line.poLineId);
-        if (firstIdx !== idx) {
-          return <span className="text-xs text-slate-600">Gộp với dòng {firstIdx + 1}</span>;
-        }
-        const ordered = context?.quantities?.find((row) => row?.lineId === line.poLineId)?.orderedQtyBase;
-        const matchingLines = lines.filter((l) => l.poLineId === line.poLineId);
-        const actual = matchingLines.every((l) => lineQuantities(context, l).base !== undefined)
-          ? sumQuantities(context, matchingLines).base : undefined;
-        const orderedQty = ordered != null && ordered.trim() !== '' && Number.isFinite(Number(ordered))
-          ? Number(ordered) : undefined;
-        return (
-          <span className="tabular-nums text-sm text-text-main">
-            {formatQty(actual, 6)} / {formatQty(orderedQty, 6)} {baseUnitOf(line.poLineId)}
-          </span>
-        );
-      },
-    }] : []),
+    ...(compareWithPo
+      ? [
+          {
+            title: (
+              <span className="whitespace-nowrap">Thực nhận / Đặt mua</span>
+            ),
+            key: "outstanding",
+            width: 200,
+            align: "right" as const,
+            render: (_: unknown, line: InspectionLineItem, idx: number) => {
+              // One PO line can be split over several rows; show the comparison once, on its first row.
+              const firstIdx = lines.findIndex(
+                (l) => l.poLineId === line.poLineId,
+              );
+              if (firstIdx !== idx) {
+                return (
+                  <span className="text-xs text-slate-600">
+                    Gộp với dòng {firstIdx + 1}
+                  </span>
+                );
+              }
+              const ordered = context?.quantities?.find(
+                (row) => row?.lineId === line.poLineId,
+              )?.orderedQtyBase;
+              const matchingLines = lines.filter(
+                (l) => l.poLineId === line.poLineId,
+              );
+              const actual = matchingLines.every(
+                (l) => lineQuantities(context, l).base !== undefined,
+              )
+                ? sumQuantities(context, matchingLines).base
+                : undefined;
+              const orderedQty =
+                ordered != null &&
+                ordered.trim() !== "" &&
+                Number.isFinite(Number(ordered))
+                  ? Number(ordered)
+                  : undefined;
+              return (
+                <span className="tabular-nums text-sm text-text-main">
+                  {formatQty(actual, 6)} / {formatQty(orderedQty, 6)}{" "}
+                  {baseUnitOf(line.poLineId)}
+                </span>
+              );
+            },
+          },
+        ]
+      : []),
     {
-      title: 'Chất lượng',
-      key: 'qualityCode',
+      title: "Chất lượng",
+      key: "qualityCode",
       width: 140,
       render: (_, line, idx) => {
         if (readOnly) {
-          const qualityLabel = QUALITY_OPTIONS.find((o) => o.value === line.qualityCode)?.label || line.qualityCode;
-          const color = line.qualityCode === 'GOOD' ? 'success' : line.qualityCode === 'DAMAGED' ? 'error' : line.qualityCode === 'BLOCKED' ? 'purple' : 'warning';
+          const qualityLabel =
+            QUALITY_OPTIONS.find((o) => o.value === line.qualityCode)?.label ||
+            line.qualityCode;
+          const color =
+            line.qualityCode === "GOOD"
+              ? "success"
+              : line.qualityCode === "DAMAGED"
+                ? "error"
+                : line.qualityCode === "BLOCKED"
+                  ? "purple"
+                  : "warning";
           return <Tag color={color}>{qualityLabel}</Tag>;
         }
         return (
@@ -398,7 +520,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             value={line.qualityCode}
             onChange={(val) =>
               handleUpdateLine(idx, {
-                qualityCode: val as InspectionLineItem['qualityCode'],
+                qualityCode: val as InspectionLineItem["qualityCode"],
               })
             }
             className="w-full text-xs"
@@ -408,36 +530,45 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       },
     },
     {
-      title: 'Bao bì',
-      key: 'packagingCondition',
+      title: "Bao bì",
+      key: "packagingCondition",
       width: 140,
-      render: (_, line, idx) => readOnly ? (
-        <span className="text-slate-700 text-xs">
-          {PACKAGING_OPTIONS.find((o) => o.value === line.packagingCondition)?.label || line.packagingCondition}
-        </span>
-      ) : (
-        <Select
-          aria-label="Tình trạng bao bì"
-          size="small"
-          value={line.packagingCondition}
-          onChange={(val) =>
-            handleUpdateLine(idx, {
-              packagingCondition: val as InspectionLineItem['packagingCondition'],
-            })
-          }
-          className="w-full text-xs"
-          options={PACKAGING_OPTIONS}
-        />
-      ),
+      render: (_, line, idx) =>
+        readOnly ? (
+          <span className="text-slate-700 text-xs">
+            {PACKAGING_OPTIONS.find((o) => o.value === line.packagingCondition)
+              ?.label || line.packagingCondition}
+          </span>
+        ) : (
+          <Select
+            aria-label="Tình trạng bao bì"
+            size="small"
+            value={line.packagingCondition}
+            onChange={(val) =>
+              handleUpdateLine(idx, {
+                packagingCondition:
+                  val as InspectionLineItem["packagingCondition"],
+              })
+            }
+            className="w-full text-xs"
+            options={PACKAGING_OPTIONS}
+          />
+        ),
     },
     {
-      title: 'Quyết định',
-      key: 'ownershipDecision',
+      title: "Quyết định",
+      key: "ownershipDecision",
       width: 150,
       render: (_, line, idx) => {
-        const isAccept = line.ownershipDecision === 'ACCEPT';
-        const decisionLabel = DECISION_OPTIONS.find((o) => o.value === line.ownershipDecision)?.label || line.ownershipDecision;
-        const decisionColor = isAccept ? 'success' : line.ownershipDecision === 'CUSTODY' ? 'warning' : 'error';
+        const isAccept = line.ownershipDecision === "ACCEPT";
+        const decisionLabel =
+          DECISION_OPTIONS.find((o) => o.value === line.ownershipDecision)
+            ?.label || line.ownershipDecision;
+        const decisionColor = isAccept
+          ? "success"
+          : line.ownershipDecision === "CUSTODY"
+            ? "warning"
+            : "error";
         return readOnly ? (
           <Tag color={decisionColor}>{decisionLabel}</Tag>
         ) : (
@@ -447,30 +578,41 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             value={line.ownershipDecision}
             onChange={(val) =>
               handleUpdateLine(idx, {
-                ownershipDecision: val as InspectionLineItem['ownershipDecision'],
+                ownershipDecision:
+                  val as InspectionLineItem["ownershipDecision"],
               })
             }
             className="w-full text-xs font-semibold"
-            options={line.qualityCode === 'GOOD' ? DECISION_OPTIONS : DECISION_OPTIONS.filter(option => option.value === 'CUSTODY')}
+            options={
+              line.qualityCode === "GOOD"
+                ? DECISION_OPTIONS
+                : DECISION_OPTIONS.filter(
+                    (option) => option.value === "CUSTODY",
+                  )
+            }
           />
         );
       },
     },
     {
-      title: 'Bãi tiếp nhận',
-      key: 'destinationLocationId',
+      title: "Bãi tiếp nhận",
+      key: "destinationLocationId",
       width: 170,
       render: (_, line, idx) => {
-        const isAccept = line.ownershipDecision === 'ACCEPT';
+        const isAccept = line.ownershipDecision === "ACCEPT";
         const lineErr = errors[idx];
 
         return !isAccept ? (
-          <Tag color="warning" className="text-xs">Kho tạm giữ</Tag>
+          <Tag color="warning" className="text-xs">
+            Kho tạm giữ
+          </Tag>
         ) : readOnly ? (
           <div className="text-slate-800 font-medium text-xs">
-            {context?.locations?.find((l) => Boolean(l && l._id === line.destinationLocationId))?.code ||
+            {context?.locations?.find((l) =>
+              Boolean(l && l._id === line.destinationLocationId),
+            )?.code ||
               line.destinationLocationId ||
-              '—'}
+              "—"}
           </div>
         ) : (
           <div>
@@ -479,8 +621,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               size="small"
               value={line.destinationLocationId || undefined}
               placeholder="-- Chọn bãi tiếp nhận --"
-              onChange={(val) => handleUpdateLine(idx, { destinationLocationId: (val as string) || undefined })}
-              status={lineErr?.destinationLocationId ? 'error' : undefined}
+              onChange={(val) =>
+                handleUpdateLine(idx, {
+                  destinationLocationId: (val as string) || undefined,
+                })
+              }
+              status={lineErr?.destinationLocationId ? "error" : undefined}
               className="w-full text-xs"
               options={receivingLocations}
               allowClear
@@ -495,21 +641,27 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       },
     },
     {
-      title: 'Ghi chú',
-      key: 'handlingNote',
+      title: "Ghi chú",
+      key: "handlingNote",
       width: 140,
       render: (_, line, idx) => {
         if (readOnly) {
-          return <span className="text-slate-600 text-xs italic">{line.handlingNote || '—'}</span>;
+          return (
+            <span className="text-slate-600 text-xs italic">
+              {line.handlingNote || "—"}
+            </span>
+          );
         }
         return (
           <Input
             aria-label="Ghi chú dòng kiểm"
             size="small"
             maxLength={2000}
-            value={line.handlingNote ?? ''}
+            value={line.handlingNote ?? ""}
             placeholder="Ghi chú..."
-            onChange={(e) => handleUpdateLine(idx, { handlingNote: e.target.value })}
+            onChange={(e) =>
+              handleUpdateLine(idx, { handlingNote: e.target.value })
+            }
             className="w-full text-xs"
           />
         );
@@ -517,13 +669,24 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     },
   ];
 
+  const lotDialogPoLine =
+    lotDialogIndex === null
+      ? undefined
+      : context?.lines?.find((l) =>
+          Boolean(l && l._id === lines[lotDialogIndex]?.poLineId),
+        );
+  // Batches come back in insertion order, so the last one is the newest spec for this product.
+  const lotDialogDefaults = context?.batches
+    ?.filter((b) => b?.productId === lotDialogPoLine?.productId)
+    .at(-1);
+
   if (!readOnly) {
     columns.push({
-      title: 'Thao tác',
-      key: 'actions',
+      title: "Thao tác",
+      key: "actions",
       width: 90,
-      align: 'center',
-      fixed: 'right',
+      align: "center",
+      fixed: "right",
       render: (_, _line, idx) => (
         <div className="flex items-center justify-center gap-1">
           <Tooltip title="Tách dòng hàng">
@@ -554,11 +717,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   return (
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
       <Table<InspectionLineItem>
-        rowKey={(record) => record.id || record._id || `new-${lines.indexOf(record)}`}
+        rowKey={(record) =>
+          record.id || record._id || `new-${lines.indexOf(record)}`
+        }
         columns={columns}
         dataSource={lines}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: "max-content" }}
         size="small"
         bordered
       />
@@ -571,6 +736,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               variant="outline"
               leftIcon={<PlusOutlined />}
               onClick={handleAddLine}
+              disabled={lines.length >= MAX_INSPECTION_LINES}
             >
               Thêm dòng
             </Button>
@@ -584,8 +750,36 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               Xóa hết
             </Button>
           </div>
-          <span className="text-xs text-slate-500">Tổng số: {lines.length} dòng</span>
+          <span className="text-xs text-slate-500">
+            Tổng số: {lines.length} dòng
+          </span>
         </div>
+      )}
+
+      {lotDialogPoLine && lotDialogIndex !== null && (
+        <CreateLotDialog
+          product={{
+            id: lotDialogPoLine.productId,
+            label:
+              [
+                lotDialogPoLine.productNameSnapshot,
+                lotDialogPoLine.productSkuSnapshot,
+              ]
+                .filter(Boolean)
+                .join(" · ") || lotDialogPoLine.productId,
+          }}
+          defaults={
+            lotDialogDefaults && {
+              fromLot: lotDialogDefaults.manufacturerLot,
+              piecesPerCarton: lotDialogDefaults.piecesPerCarton,
+              cartonLengthMm: lotDialogDefaults.cartonLengthMm,
+              cartonWidthMm: lotDialogDefaults.cartonWidthMm,
+              cartonHeightMm: lotDialogDefaults.cartonHeightMm,
+            }
+          }
+          onClose={() => setLotDialogIndex(null)}
+          onCreated={(lot) => handleLotCreated(lotDialogIndex, lot)}
+        />
       )}
     </div>
   );

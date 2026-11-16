@@ -111,7 +111,7 @@ Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong 
 |---|---|
 | Warehouse / location | Kho vật lý khác receiving/storage/staging/quarantine/custody location trong cùng kho. |
 | Product / lot | SKU khác lô; nhận dạng lô gồm product + manufacturer lot + tone + actual calibre. Nominal size không chứng minh calibre. Lô UNKNOWN chưa đủ điều kiện cấp hàng. |
-| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN là chiều độc lập. |
+| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN/LOOSE là chiều độc lập. |
 | Ownership / custody | Hàng STORE thuộc tồn sở hữu; hàng khách/NCC giữ hộ theo owner riêng, ngoài owned/available. Quarantine không tự chuyển chủ hàng. |
 | On-hand / transit | On-hand STORE gồm receiving/storage/staging/quarantine. Transit theo từng TD line, không đồng thời cộng kho đi/kho đích. |
 | Reservation / allocation | Reservation giữ stock cụ thể; allocation liên kết nhu cầu với nguồn, có thể là PO/transfer chưa về. Không coi inbound dự kiến là hàng đang khả dụng. |
@@ -524,14 +524,14 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **UC-09 Create Purchase Order** — Accountant: Select approved RR lines with remaining allowance and supplier/warehouse. Save PO without inventory or payment posting.
 - **UC-10 Update Unreceived PO Remainder** — Accountant: Select current PO version and unreceived quantities. Changes beyond approved authority require renewed approval and never overwrite receipts.
 - **UC-11 Record Supplier Order Confirmation** — Accountant: Record supplier confirmed quantities/dates/evidence against saved PO lines. Preserve earlier confirmations and actual receipts.
-- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason and appropriate authority after resolving linked commitments. Preserve received history.
-- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure needs appropriate authorization. Keep unresolved quantities open.
+- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason after resolving linked commitments. Preserve received history. 16/11/2026: one step `POST /purchase-orders/:id/close-remainder`, no Owner approval, evidence optional; screen "Chốt thiếu" on PO detail. Whole-PO cancel `POST /purchase-orders/:id/cancel` for DRAFT or OPEN without arrival/receipt (`cancellable`), frees the RR for a new PO.
+- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure is the Accountant's one-step close-remainder (16/11/2026). Keep unresolved quantities open.
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Accountant — Perform.
 - **Mã quyền trong seed hiện tại:** `purchase_order:create`→ACCOUNTANT; `purchase_order:update`→ACCOUNTANT.
 - **Đầu vào/điều kiện:** Approved RR lines còn lượng, NCC/kho, supplier qty/date confirmation.
-- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval/short closure cần Owner authorization. Không payment/post stock.
+- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval cần Owner authorization; chốt thiếu do Accountant tự thực hiện (16/11/2026). Không payment/post stock.
 - **Thiết kế FE:** Editor theo remaining approved qty; confirmation history không overwrite; không nút thu/chuyển tiền.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PO100 nhận60 còn40; không xóa GR đã post khi cancel remainder.
@@ -612,6 +612,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Owner: product specs, active, positive factors và warehouse minimum hữu hạn.
 - **Logic/kết quả:** Tạo/cập nhật SKU; quy cách mới thành version, giữ factor đã dùng; whole piece; ngưỡng chỉ gợi ý, không auto PO.
 - **Thiết kế FE:** Product form/packaging editor phân biệt new version và edit metadata; cấm nhập factor thiếu/âm.
+- **Sửa và khóa sản phẩm:** Danh sách và chi tiết dùng `product:update` cho thao tác đổi trạng thái. Trang chi tiết cũng dùng quyền này cho form sửa. Hai hộp thoại gửi `expectedUpdatedAt` từ bản ghi lúc mở, giữ nội dung khi gặp 409 và yêu cầu tải lại. Hãng, SKU, màu và đơn vị gốc chỉ đọc trong form sửa. Xem [hợp đồng sản phẩm](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#sửa-và-đổi-trạng-thái-sản-phẩm).
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Đổi conversion version không đổi qtyBase lịch sử; fractional PIECE bị chặn.
 - **Truy vết:** Report 3 phần II, UC-19. Áp dụng BR chung và EX-01–05 khi liên quan.
@@ -835,6 +836,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Open TO, actual lot/quality/owner/qty/source/destination.
 - **Logic/kết quả:** Confirm placement bằng hai vế receiving→storage, reservation đi theo; partial để remainder. Tổng không đổi, GOOD eligible mới available.
 - **Thiết kế FE:** Confirm actual qty/location, hiện remainder; không gọi GR post lại.
+- Với phiếu nhập mua, FE hiển thị `putawayBlockedReason` ngay trên dòng và vô hiệu hóa nhập liệu dòng đó ở màn lập và xác nhận lệnh. BE kiểm quy cách theo kiện của từng dòng nguồn. Xem [hợp đồng mua và nhập](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#mua-và-nhập).
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Confirm retry không nhận tồn lần hai; partial giữ remainder. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
 - **Truy vết:** Report 3 phần II, UC-46; nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.

@@ -3,9 +3,11 @@ import { useNavigate } from "react-router-dom";
 import {
   AppstoreAddOutlined,
   ArrowLeftOutlined,
+  CloseOutlined,
   PlusOutlined,
   DeleteOutlined,
   PictureOutlined,
+  SaveOutlined,
 } from "@ant-design/icons";
 import { useCurrentRole } from "@shared/hooks";
 import {
@@ -136,7 +138,7 @@ export const ProductCreatePage: React.FC = () => {
       <Result
         status="403"
         title="Không có quyền truy cập"
-        subTitle="Chỉ Chủ cửa hàng (Owner) mới có quyền tạo sản phẩm mới vào danh mục."
+        subTitle="Chỉ Chủ cửa hàng mới có quyền thêm sản phẩm mới."
       />
     );
   }
@@ -318,7 +320,7 @@ export const ProductCreatePage: React.FC = () => {
               {
                 name: "thresholdMinQty",
                 errors: [
-                  "Sản phẩm nguyên chiếc yêu cầu số lượng tồn kho phải là số nguyên.",
+                  "Sản phẩm tính nguyên viên yêu cầu số lượng tồn kho phải là số nguyên.",
                 ],
               },
             ]);
@@ -329,7 +331,7 @@ export const ProductCreatePage: React.FC = () => {
               {
                 name: "thresholdTargetQty",
                 errors: [
-                  "Sản phẩm nguyên chiếc yêu cầu số lượng tồn kho phải là số nguyên.",
+                  "Sản phẩm tính nguyên viên yêu cầu số lượng tồn kho phải là số nguyên.",
                 ],
               },
             ]);
@@ -367,7 +369,7 @@ export const ProductCreatePage: React.FC = () => {
       };
 
       const res = await createProduct(payload).unwrap();
-      message.success("Đã tạo sản phẩm mới thành công (Phiên bản 1).");
+      message.success("Đã thêm sản phẩm mới thành công.");
       navigate(`/products/${res.data.id}`);
     } catch (err: unknown) {
       if (err && typeof err === "object" && "errorFields" in err) {
@@ -433,7 +435,7 @@ export const ProductCreatePage: React.FC = () => {
           {
             name: "sku",
             errors: [
-              "Mã SKU này đã tồn tại trong hệ thống. Vui lòng chọn SKU khác.",
+              "Mã hàng này đã tồn tại. Vui lòng nhập mã khác.",
             ],
           },
         ]);
@@ -468,7 +470,7 @@ export const ProductCreatePage: React.FC = () => {
   const currentBaseUomName =
     uoms.find((u) => u.code === selectedBaseUnit)?.name ||
     selectedBaseUnit ||
-    "Đơn vị gốc";
+    "Đơn vị cơ bản";
 
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
@@ -478,16 +480,16 @@ export const ProductCreatePage: React.FC = () => {
           icon={<ArrowLeftOutlined />}
           onClick={() => navigate("/products")}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
       </div>
 
       <PageHeader
-        title="Tạo sản phẩm"
+        title="Thêm sản phẩm"
         icon={<AppstoreAddOutlined />}
         breadcrumbItems={[
-          { title: "Sản phẩm & SKU", path: "/products" },
-          "Tạo mới",
+          { title: "Sản phẩm", path: "/products" },
+          "Thêm mới",
         ]}
       />
 
@@ -549,14 +551,14 @@ export const ProductCreatePage: React.FC = () => {
                 <div className="sm:col-span-5">
                   <Form.Item
                     name="sku"
-                    label="Mã sản phẩm (*)"
+                    label="Mã hàng (*)"
                     rules={[
                       {
                         required: true,
                         whitespace: true,
-                        message: "Vui lòng nhập mã SKU sản phẩm.",
+                        message: "Vui lòng nhập mã hàng.",
                       },
-                      { max: 60, message: "Mã SKU tối đa 60 ký tự." },
+                      { max: 60, message: "Mã hàng tối đa 60 ký tự." },
                     ]}
                   >
                     <Input
@@ -760,12 +762,12 @@ export const ProductCreatePage: React.FC = () => {
                 rules={[
                   {
                     required: true,
-                    message: "Vui lòng chọn danh mục sản phẩm.",
+                    message: "Vui lòng chọn phân loại sản phẩm.",
                   },
                 ]}
               >
                 <Select
-                  placeholder="Chọn phân loại danh mục"
+                  placeholder="Chọn phân loại"
                   loading={isLoadingOptions}
                   notFoundContent="Không có danh mục đang hoạt động"
                   options={categories.map(({ id, name }) => ({
@@ -828,18 +830,18 @@ export const ProductCreatePage: React.FC = () => {
 
               {/* Đơn vị cơ bản & Checkbox nguyên chiếc */}
               <div className="space-y-3 mb-4">
-                <Form.Item
+                  <Form.Item
                   name="baseUnit"
                   label="Đơn vị cơ bản (*)"
                   rules={[
                     {
                       required: true,
-                      message: "Vui lòng chọn đơn vị tính cơ bản.",
+                      message: "Vui lòng chọn đơn vị cơ bản.",
                     },
                   ]}
                 >
                   <Select
-                    placeholder="Chọn đơn vị gốc (Viên, Mét vuông...)"
+                    placeholder="Chọn đơn vị cơ bản (Viên, Mét vuông...)"
                     loading={isLoadingOptions}
                     options={uoms.map((u) => ({
                       value: u.code,
@@ -854,16 +856,16 @@ export const ProductCreatePage: React.FC = () => {
                   className="m-0"
                 >
                   <Checkbox>
-                    Đơn vị nguyên chiếc (không chia lẻ số lượng, ví dụ: Viên)
+                    Tính nguyên viên (không chia lẻ số lượng, ví dụ: Viên)
                   </Checkbox>
                 </Form.Item>
               </div>
 
-              {/* Đơn vị chuyển đổi (optional) */}
+              {/* Quy đổi đơn vị (optional) */}
               <div className="pt-3 border-t border-border-divider">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-text-main">
-                    Đơn vị chuyển đổi (tùy chọn)
+                    Quy đổi đơn vị (tùy chọn)
                   </span>
                   <Button
                     size="sm"
@@ -871,20 +873,19 @@ export const ProductCreatePage: React.FC = () => {
                     icon={<PlusOutlined />}
                     onClick={handleAddConversion}
                   >
-                    Thêm đơn vị chuyển đổi
+                    Thêm dòng
                   </Button>
                 </div>
 
                 {!selectedBaseUnit && (
                   <p className="text-xs text-text-muted italic mb-3">
-                    Vui lòng chọn đơn vị cơ bản ở trên trước khi thêm quy cách
-                    quy đổi.
+                    Hãy chọn đơn vị cơ bản ở trên trước khi thêm quy đổi đơn vị.
                   </p>
                 )}
 
                 {conversions.length === 0 ? (
                   <div className="rounded border border-dashed border-border-divider p-3 text-center text-xs text-text-muted">
-                    Chưa có đơn vị chuyển đổi nào được thiết lập.
+                    Chưa có quy đổi đơn vị nào.
                   </div>
                 ) : (
                   <div className="space-y-2 mt-2">
@@ -969,7 +970,7 @@ export const ProductCreatePage: React.FC = () => {
               Định mức tồn kho (tùy chọn)
             </h3>
             <span className="text-xs text-text-muted">
-              Cảnh báo thiếu hụt kho khi tồn kho thực tế chạm ngưỡng tối thiểu
+              Cảnh báo thiếu hàng khi tồn kho xuống dưới mức ít nhất
             </span>
           </div>
 
@@ -977,7 +978,7 @@ export const ProductCreatePage: React.FC = () => {
             <Form.Item
               name="thresholdWarehouseId"
               label="Kho áp dụng"
-              tooltip="Chọn kho hàng để thiết lập định mức an toàn cho sản phẩm này"
+              tooltip="Chọn kho hàng để cài định mức tồn cho sản phẩm này"
             >
               <Select
                 placeholder="Chọn kho áp dụng"
@@ -991,8 +992,8 @@ export const ProductCreatePage: React.FC = () => {
 
             <Form.Item
               name="thresholdMinQty"
-              label={`Định mức tồn min (${currentBaseUomName})`}
-              tooltip="Lượng tồn kho tối thiểu, chạm ngưỡng này hệ thống sẽ phát sinh cảnh báo bổ sung"
+              label={`Tồn ít nhất (${currentBaseUomName})`}
+              tooltip="Khi tồn kho dưới mức này, hệ thống sẽ báo cần nhập thêm hàng"
             >
               <Input
                 inputMode="decimal"
@@ -1003,8 +1004,8 @@ export const ProductCreatePage: React.FC = () => {
 
             <Form.Item
               name="thresholdTargetQty"
-              label={`Định mức tồn max (${currentBaseUomName})`}
-              tooltip="Lượng tồn kho mục tiêu / tối đa mong muốn duy trì"
+              label={`Mức tồn mong muốn (${currentBaseUomName})`}
+              tooltip="Số lượng tồn kho mong muốn giữ trong kho"
             >
               <Input
                 inputMode="decimal"
@@ -1019,11 +1020,11 @@ export const ProductCreatePage: React.FC = () => {
             ACTION BAR (Nút hành động góc dưới)
            ========================================================================= */}
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={() => navigate("/products")}>
-            Hủy bỏ
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => navigate("/products")}>
+            Hủy
           </Button>
-          <Button type="primary" loading={isLoading} onClick={handleSubmit}>
-            Tạo sản phẩm
+          <Button type="primary" leftIcon={<SaveOutlined />} loading={isLoading} onClick={handleSubmit}>
+            Lưu
           </Button>
         </div>
       </Form>

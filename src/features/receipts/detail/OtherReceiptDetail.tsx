@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
@@ -34,7 +33,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     try {
       await command.run(() => ({ action, input: base(crypto.randomUUID()) }), args =>
         (args.action === 'submit' ? submit(args.input) : post(args.input)).unwrap());
-      message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Đã ghi tồn');
+      message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Đã nhập kho');
       setRetryAction(undefined);
     } catch (error) {
       setRetryAction(action);
@@ -42,7 +41,6 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     }
   };
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
@@ -60,13 +58,13 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
         <Tag color={status.color}>{status.label}</Tag>
         {capabilities?.submit && <div className="mt-3 space-y-2">
           <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} />
-          <p className="text-slate-500">{evidenceIds?.length ?? 0} minh chứng · bắt buộc khi gửi duyệt</p>
+          <p className="text-slate-500">{evidenceIds?.length ?? 0} tệp đính kèm · bắt buộc khi gửi duyệt</p>
         </div>}
       </Card>
     </div>
     <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
     {command.retry && <Alert type="warning" message="Chưa xác định kết quả. Hãy thử lại thao tác."
-      action={<Button disabled={busy} onClick={() => retryAction && void run(retryAction)}>Thử lại</Button>} />}
+      action={<Button icon={<ReloadOutlined />} disabled={busy} onClick={() => retryAction && void run(retryAction)}>Thử lại</Button>} />}
     {!command.retry && <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white p-3">
       {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
       {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
@@ -74,10 +72,10 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={busy} disabled={!evidenceIds?.length}
         onClick={() => void run('submit')}>Gửi duyệt</Button>}
       {capabilities?.approve && <>
-        <Button danger onClick={() => setAction('reject')}>Từ chối</Button>
-        <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Phê duyệt</Button>
+        <Button danger leftIcon={<CloseOutlined />} onClick={() => setAction('reject')}>Từ chối</Button>
+        <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Duyệt</Button>
       </>}
-      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => void run('post')}>Ghi tồn</Button>}
+      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => void run('post')}>Nhập kho</Button>}
     </div>}
     {action && <CancelDraftModal title={titles[action]} onClose={() => setAction(undefined)}
       submit={async (reason, operationKey) => {

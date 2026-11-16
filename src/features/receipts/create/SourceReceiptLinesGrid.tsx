@@ -30,7 +30,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Số lô', dataIndex: 'lot' },
-    { title: 'ĐVT gốc', render: (_, row) => row.unit || '—' },
+    { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? 'Viên'} disabled={disabled}
@@ -53,9 +53,12 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     title: 'Quy cách thực nhận', render: (_, row) => <div className="space-y-2">
       <Select aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
         options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />
-      {entry(row).packaging !== 'SEALED' && <Input aria-label="Thể tích thực đo" placeholder="Thể tích (mm³)" inputMode="decimal"
-        className="w-36 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
-        onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />}
+      {entry(row).packaging !== 'SEALED' && <label className="grid gap-1">
+        <span className="text-sm">Thể tích thực đo (mm³, tùy chọn)</span>
+        <Input placeholder="Để trống = tự ước tính theo lô" inputMode="decimal"
+          className="min-w-56 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
+          onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />
+      </label>}
     </div>,
   });
   if (kind === 'TRANSFER') columns.push({

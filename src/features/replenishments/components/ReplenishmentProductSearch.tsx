@@ -99,7 +99,7 @@ export const ReplenishmentProductSearch = ({
               }
             }
           }}
-          placeholder="Tìm kiếm sản phẩm theo tên, mã SKU, kích thước để thêm vào bảng..."
+          placeholder="Tìm kiếm sản phẩm theo tên, mã hàng, kích thước để thêm vào bảng..."
           disabled={disabled}
           prefix={<SearchOutlined className="text-text-tertiary" />}
           suffix={

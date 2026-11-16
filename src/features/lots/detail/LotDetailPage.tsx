@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
+  CloseOutlined,
   EditOutlined,
   ReloadOutlined,
   LockOutlined,
+  SaveOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import {
@@ -73,8 +75,8 @@ export const LotDetailPage: React.FC = () => {
         <Result
           status="404"
           title="Không tìm thấy lô hàng"
-          subTitle="Lô hàng này không tồn tại hoặc đã bị gỡ bỏ khỏi hệ thống."
-          extra={<Button onClick={() => navigate('/lots')}>Về danh sách lô</Button>}
+          subTitle="Lô hàng này không tồn tại hoặc đã bị xóa."
+          extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/lots')}>Quay lại</Button>}
         />
       </div>
     );
@@ -139,7 +141,7 @@ export const LotDetailPage: React.FC = () => {
       ),
     },
     {
-      title: 'Loại biến động',
+      title: 'Loại giao dịch',
       dataIndex: 'movementType',
       key: 'type',
       width: 150,
@@ -159,7 +161,7 @@ export const LotDetailPage: React.FC = () => {
       ),
     },
     {
-      title: 'Thay đổi (Đơn vị gốc)',
+      title: 'Thay đổi (Đơn vị cơ bản)',
       dataIndex: 'changeQtyBase',
       key: 'change',
       width: 160,
@@ -178,7 +180,7 @@ export const LotDetailPage: React.FC = () => {
       },
     },
     {
-      title: 'Số dư sau biến động',
+      title: 'Tồn sau giao dịch',
       dataIndex: 'resultingBalanceQtyBase',
       key: 'balance',
       width: 160,
@@ -188,7 +190,7 @@ export const LotDetailPage: React.FC = () => {
       ),
     },
     {
-      title: 'Chứng từ liên quan',
+      title: 'Phiếu liên quan',
       key: 'doc',
       render: (_, m) => {
         if (!m.document || m.document.access === 'UNAVAILABLE') {
@@ -211,7 +213,7 @@ export const LotDetailPage: React.FC = () => {
           icon={<ArrowLeftOutlined />}
           onClick={() => navigate('/lots')}
         >
-          Quay lại danh sách lô
+          Quay lại
         </Button>
 
         <div className="flex items-center gap-2">
@@ -219,7 +221,7 @@ export const LotDetailPage: React.FC = () => {
             icon={<SearchOutlined />}
             onClick={() => navigate(`/lots/${lot.id}/trace`)}
           >
-            Truy xuất nguồn gốc
+            Truy xuất
           </Button>}
 
           <Button
@@ -238,7 +240,7 @@ export const LotDetailPage: React.FC = () => {
               icon={<EditOutlined />}
               onClick={handleOpenEdit}
             >
-              Chỉnh sửa thông tin lô
+              Sửa
             </Button>
           )}
         </div>
@@ -250,15 +252,14 @@ export const LotDetailPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
-                Lô NSX: {lot.manufacturerLot}
+                Số lô: {lot.manufacturerLot}
               </span>
-              <Tag color="blue">Phiên bản v{lot.version}</Tag>
               <Tag color={lot.identificationStatus === 'VERIFIED' ? 'green' : 'orange'}>
-                {lot.identificationStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN'}
+                {lot.identificationStatus === 'VERIFIED' ? 'Đã kiểm tra' : 'Chưa rõ'}
               </Tag>
               {lot.identityLocked && (
                 <Tag color="red" icon={<LockOutlined />}>
-                  Định danh đã khóa
+                  Đã khóa
                 </Tag>
               )}
             </div>
@@ -270,14 +271,14 @@ export const LotDetailPage: React.FC = () => {
 
           <div className="flex items-center gap-4 text-xs">
             <div>
-              <span className="text-text-muted">Tone màu:</span>
+              <span className="text-text-muted">Tông màu:</span>
               <div className="font-mono font-bold text-sm text-text-main mt-0.5">
                 {lot.tone || '—'}
               </div>
             </div>
             <div className="h-8 w-px bg-border-divider" />
             <div>
-              <span className="text-text-muted">Cỡ (Calibre):</span>
+              <span className="text-text-muted">Cỡ gạch:</span>
               <div className="font-mono font-bold text-sm text-text-main mt-0.5">
                 {lot.calibre || '—'}
               </div>
@@ -294,15 +295,15 @@ export const LotDetailPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <span className="text-text-muted">Người / Thời điểm xác minh:</span>
+            <span className="text-text-muted">Người / Ngày kiểm tra:</span>
             <div className="font-medium text-text-main mt-0.5">
-              {lot.verifiedBy?.fullName ? `${lot.verifiedBy.fullName} (${lot.verifiedAt ? new Date(lot.verifiedAt).toLocaleDateString('vi-VN') : ''})` : 'Chưa ghi nhận'}
+              {lot.verifiedBy?.fullName ? `${lot.verifiedBy.fullName} (${lot.verifiedAt ? new Date(lot.verifiedAt).toLocaleDateString('vi-VN') : ''})` : 'Chưa có'}
             </div>
           </div>
           <div>
-            <span className="text-text-muted">Căn cứ văn bản xác minh:</span>
+            <span className="text-text-muted">Ghi chú xác nhận:</span>
             <div className="font-medium text-text-main mt-0.5">
-              {lot.verificationReference || 'Chưa ghi nhận'}
+              {lot.verificationReference || 'Chưa có'}
             </div>
           </div>
         </div>
@@ -323,11 +324,11 @@ export const LotDetailPage: React.FC = () => {
           items={[
             {
               key: 'info',
-              label: 'Số dư tồn kho theo quyền hạn',
+              label: 'Tồn kho hiện tại',
             },
             ...(canReadMovements ? [{
               key: 'movements',
-              label: `Lịch sử biến động kho (${movements.length})`,
+              label: `Lịch sử xuất nhập (${movements.length})`,
             }] : []),
           ]}
         />
@@ -341,22 +342,22 @@ export const LotDetailPage: React.FC = () => {
                 pagination={false}
                 columns={[
                   {
-                    title: 'Kho lưu trữ',
+                    title: 'Kho hàng',
                     key: 'warehouse',
                     render: (_, s) => <strong>{s.warehouse.name} ({s.warehouse.code})</strong>,
                   },
                   {
-                    title: 'Vị trí kệ',
+                    title: 'Vị trí',
                     key: 'location',
                     render: (_, s) => s.location?.name || s.location?.code || '—',
                   },
                   {
-                    title: 'Phân loại chất lượng',
+                    title: 'Chất lượng',
                     dataIndex: 'quality',
                     key: 'quality',
                   },
                   {
-                    title: 'Số lượng tồn (Đơn vị gốc)',
+                    title: 'Số lượng (Đơn vị cơ bản)',
                     dataIndex: 'quantityBase',
                     key: 'qty',
                     align: 'right',
@@ -365,7 +366,7 @@ export const LotDetailPage: React.FC = () => {
                 ]}
               />
             ) : (
-              <EmptyState description="Không có số dư tồn kho nào trong các kho được phân công" />
+              <EmptyState description="Không có tồn kho trong các kho được phân công" />
             )}
           </div>
         ) : (
@@ -375,7 +376,7 @@ export const LotDetailPage: React.FC = () => {
             rowKey="id"
             loading={isLoadingMovements}
             pagination={{ pageSize: 10 }}
-            locale={{ emptyText: <EmptyState description="Chưa có dữ liệu biến động kho nào cho lô này" /> }}
+            locale={{ emptyText: <EmptyState description="Chưa có lịch sử xuất nhập nào cho lô này" /> }}
           />
         )}
       </Card>
@@ -384,7 +385,7 @@ export const LotDetailPage: React.FC = () => {
       <Dialog
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
-        title={`Chỉnh sửa định danh lô: ${lot.manufacturerLot} (v${lot.version})`}
+        title={`Sửa thông tin lô: ${lot.manufacturerLot}`}
         className="max-w-md"
       >
         <Form form={editForm} layout="vertical" className="space-y-4 p-4">
@@ -393,24 +394,24 @@ export const LotDetailPage: React.FC = () => {
           {lot.identityLocked && (
             <Alert
               type="warning"
-              message="Định danh lô đã bị khóa (đã phát sinh giao dịch/tồn kho). Không thể thay đổi Số lô NSX, Tone màu và Cỡ kích thước."
+              message="Lô đã phát sinh giao dịch hoặc tồn kho nên không thể sửa Số lô nhà máy, Tông màu và Cỡ gạch."
               showIcon
             />
           )}
 
           <Form.Item
             name="manufacturerLot"
-            label="Số lô NSX (*)"
-            rules={[{ required: true, message: 'Nhập số lô NSX.' }]}
+            label="Số lô nhà máy (*)"
+            rules={[{ required: true, message: 'Nhập số lô nhà máy.' }]}
           >
             <Input disabled={lot.identityLocked} className="font-mono uppercase" />
           </Form.Item>
 
           <div className="grid grid-cols-2 gap-3">
-            <Form.Item name="tone" label="Tone màu">
+            <Form.Item name="tone" label="Tông màu">
               <Input disabled={lot.identityLocked} className="font-mono" />
             </Form.Item>
-            <Form.Item name="calibre" label="Cỡ kích thước (Calibre)">
+            <Form.Item name="calibre" label="Cỡ gạch">
               <Input disabled={lot.identityLocked} className="font-mono" />
             </Form.Item>
           </div>
@@ -421,7 +422,7 @@ export const LotDetailPage: React.FC = () => {
 
           <Form.Item
             name="verificationReference"
-            label="Căn cứ xác minh văn bản"
+            label="Ghi chú xác nhận"
           >
             <Input.TextArea rows={2} placeholder="Số tem nhãn, biên bản kiểm hàng thực tế..." />
           </Form.Item>
@@ -431,11 +432,11 @@ export const LotDetailPage: React.FC = () => {
           </Form.Item>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => setEditModalOpen(false)}>
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setEditModalOpen(false)}>
               Hủy
             </Button>
-            <Button loading={isUpdating} onClick={handleSaveEdit}>
-              Lưu thay đổi
+            <Button leftIcon={<SaveOutlined />} loading={isUpdating} onClick={handleSaveEdit}>
+              Lưu
             </Button>
           </div>
         </Form>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CloseOutlined, SaveOutlined } from '@ant-design/icons';
 import { Dialog, Button, Form, Input, Select, Alert, message } from '@shared/ui';
 import {
   useConfigureWarehousePolicyMutation,
@@ -77,7 +78,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
         targetQtyBase: String(targetNum),
       }).unwrap();
 
-      message.success('Đã lưu cấu hình chính sách tồn kho.');
+      message.success('Đã lưu định mức tồn kho.');
       form.resetFields();
       onSuccess();
       onClose();
@@ -88,7 +89,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
       } else if (err instanceof Error) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Đã xảy ra lỗi khi cấu hình chính sách kho.');
+        setErrorMsg('Đã xảy ra lỗi khi lưu định mức tồn kho.');
       }
     }
   };
@@ -97,7 +98,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Cấu hình chính sách tồn kho: ${product.name || product.sku}`}
+      title={`Định mức tồn kho: ${product.name || product.sku}`}
       className="max-w-md"
       footer={null}
     >
@@ -127,25 +128,25 @@ export const WarehousePolicyModal: React.FC<Props> = ({
 
         <Form.Item
           name="minimumQtyBase"
-          label={`Tồn tối thiểu (${baseUomName}) (*)`}
-          rules={[{ required: true, message: 'Nhập tồn tối thiểu.' }]}
+          label={`Tồn ít nhất (${baseUomName}) (*)`}
+          rules={[{ required: true, message: 'Nhập mức tồn ít nhất.' }]}
         >
           <Input type="number" min="0" step="any" className="font-mono" />
         </Form.Item>
 
         <Form.Item
           name="targetQtyBase"
-          label={`Tồn mục tiêu (${baseUomName})`}
+          label={`Mức tồn mong muốn (${baseUomName})`}
         >
-          <Input type="number" min="0" step="any" placeholder="Mặc định bằng tồn tối thiểu" className="font-mono" />
+          <Input type="number" min="0" step="any" placeholder="Mặc định bằng mức ít nhất" className="font-mono" />
         </Form.Item>
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onClose}>
             Hủy
           </Button>
-          <Button loading={isLoading} onClick={handleSubmit}>
-            Lưu chính sách
+          <Button leftIcon={<SaveOutlined />} loading={isLoading} onClick={handleSubmit}>
+            Lưu
           </Button>
         </div>
       </Form>
