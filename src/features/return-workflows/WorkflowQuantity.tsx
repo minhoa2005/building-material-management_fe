@@ -15,10 +15,10 @@ export function quantityLabel(quantity: string | undefined, line: Entity) {
   return `${packs} ≈ ${area / 1000000n}${decimal ? `,${decimal}` : ''} m²`;
 }
 
-export function WorkflowQuantityInput({ value = '', onChange, line, label, id, disabled }: {
-  value?: string; onChange?: (value: string) => void; line?: Entity; label: string; id?: string; disabled?: boolean;
+export function WorkflowQuantityInput({ value = '', onChange, line, label, id, disabled, allowFractionalCartons }: {
+  value?: string; onChange?: (value: string) => void; line?: Entity; label: string; id?: string; disabled?: boolean; allowFractionalCartons?: boolean;
 }) {
   return (line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage) ? <CartonQtyInput value={value} onChange={next => onChange?.(next)}
-    perCarton={line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage} baseUnit={line?.baseUnitSnapshot || 'đơn vị gốc'} label={label} disabled={disabled} />
+    perCarton={line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage} baseUnit={line?.baseUnitSnapshot || 'đơn vị gốc'} label={label} disabled={disabled} allowFractionalCartons={allowFractionalCartons} />
     : <Input id={id} aria-label={label} inputMode="decimal" suffix={line?.baseUnitSnapshot} value={value} disabled={disabled} onChange={event => onChange?.(event.target.value)} />;
 }
