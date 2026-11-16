@@ -1119,11 +1119,24 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/goods-issues/create',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueCreatePage }))),
+    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:create' },
+  },
+  {
+    path: '/goods-issues/:id',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueDetailPage }))),
+    meta: { title: 'Chi tiết phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:read' },
+  },
+  {
+    path: '/goods-issues',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueListPage }))),
+    meta: { title: 'Phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:read', sidebar: { label: 'Phiếu xuất kho', key: '/goods-issues', order: 33 } },
+  },
+  {
     path: '/warehouse/outbound-deliveries',
     lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrdersPage }))),
-    meta: { title: 'Phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'], sidebar: {
-      label: 'Phiếu xuất kho', sectionTitle: 'PHÂN HỆ KHO VẬN', key: '/warehouse/outbound-deliveries', order: 33,
-    } },
+    meta: { title: 'Lệnh giao hàng', requiresAuth: true, allowedRoles: ['warehouse'] },
   },
   {
     path: '/warehouse/outbound-deliveries/:id',

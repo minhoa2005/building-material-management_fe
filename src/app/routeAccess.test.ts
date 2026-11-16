@@ -3,6 +3,12 @@ import { canOpenRoute, routePermission } from './routeAccess';
 import { canAccessAppRoute, routesConfig } from './routes.config';
 afterEach(() => localStorage.clear());
 describe('connected route permissions', () => {
+    it('uses Goods Issue grants independently from outbound delivery grants', () => {
+        expect(routePermission('/goods-issues')).toBe('goods_issue:read');
+        expect(routePermission('/goods-issues/create')).toBe('goods_issue:create');
+        expect(canOpenRoute('/goods-issues/id', undefined, 'custom', ['goods_issue:read'])).toBe(true);
+        expect(canOpenRoute('/goods-issues/id', undefined, 'warehouse', ['outbound_delivery:read'])).toBe(false);
+    });
     it('accepts custom roles with server grants and denies missing grants', () => { localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'custom_picker', permissions: ['picking_task:read'] })); expect(canOpenRoute('/picking-tasks/id', ['warehouse'], 'custom_picker')).toBe(true); expect(canOpenRoute('/orders', ['sales'], 'custom_picker')).toBe(false); });
     it('does not grant a warehouse role access without its current permissions', () => { localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: [] })); expect(canOpenRoute('/picking-tasks', ['warehouse'], 'warehouse')).toBe(false); });
     it('distinguishes order create, outbound aliases, reporting and stocktake reads', () => { expect(routePermission('/orders/create')).toBe('sales_order:create'); expect(routePermission('/warehouse/outbound-deliveries/id')).toBe('outbound_delivery:read'); expect(routePermission('/reports/stock-balance')).toBe('report:read'); expect(routePermission('/stocktakes/id')).toBe('stocktake:read'); });
