@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarcodeOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input } from '@shared/ui';
 import { useCreateLotMutation, type LotListItem } from '../api/lotsApi';
 
@@ -75,11 +75,11 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
       width={640} // --size-modal-md; Dialog only accepts a number.
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onClose} disabled={saving}>
             Hủy
           </Button>
-          <Button type="primary" loading={saving} onClick={handleSubmit}>
-            Tạo và chọn
+          <Button type="primary" leftIcon={<CheckOutlined />} loading={saving} onClick={handleSubmit}>
+            Chọn lô
           </Button>
         </div>
       }

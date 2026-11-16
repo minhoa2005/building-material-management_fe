@@ -15,10 +15,10 @@ export function ClosePanel({ doc, plan, selectedCounts }: Props) {
   return <ActionForm key={`${doc.version}-${plan?._id ?? 'none'}`} title="Chốt kiểm kê và mở khóa" url={`/stocktakes/${doc.id}/close`} version={doc.version}
     prepare={v => {
       const volumes = (v.measuredVolumes as Record<string, string | undefined> | undefined) ?? {};
-      const packaging = (plan?.items ?? []).filter(i => volumes[i._id]).map(i => {
+      const packaging = surplus.filter(i => volumes[i._id]).map(i => {
         const volume = volumes[i._id] ?? '';
         if (!isDecimal(volume) || compareDecimal(volume, '0') <= 0) throw new Error('Thể tích thực đo phải là số dương');
-        return { lineId: i._id, portions: [{ packagingState: 'LOOSE', quantityBase: i.qtyBase, measuredVolumeMm3: volumes[i._id] }] };
+        return { lineId: i._id, portions: [{ packagingState: 'LOOSE', quantityBase: i.qtyBase, measuredVolumeMm3: volume }] };
       });
       return {
         reason: v.reason,
@@ -29,7 +29,7 @@ export function ClosePanel({ doc, plan, selectedCounts }: Props) {
       ? 'Chốt sẽ ghi sổ chênh lệch đúng một lần theo phương án đã duyệt và mở khóa toàn bộ vị trí. Nếu kiểm tra không đạt, các vị trí tiếp tục bị khóa.'
       : 'Số đếm khớp sổ: chốt không tạo phiếu điều chỉnh, chỉ hoàn tất đợt và mở khóa các vị trí.'}/>
     {surplus.map(i => <Form.Item key={i._id} name={['measuredVolumes', i._id]} label={`${i.productNameSnapshot} · thể tích thực đo phần tăng (mm³, nếu hàng mở/lẻ)`}>
-      <Input inputMode="decimal" placeholder="Để trống nếu toàn bộ là thùng nguyên theo quy cách lô"/>
+      <Input inputMode="decimal" placeholder="Để trống = tự ước tính theo lô"/>
     </Form.Item>)}
     <Form.Item name="reason" label="Lý do chốt" rules={requiredRule}><Input aria-label="Lý do chốt"/></Form.Item>
   </ActionForm>;

@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
+  CheckOutlined,
+  CloseOutlined,
   EditOutlined,
   ReloadOutlined,
+  SaveOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 import {
@@ -99,7 +102,7 @@ export const SupplierDetailPage: React.FC = () => {
         <Result
           status="403"
           title="Truy cập bị từ chối"
-          subTitle="Chỉ Chủ cửa hàng (Owner) hoặc Kế toán (Accountant) mới có quyền xem chi tiết Nhà cung cấp."
+          subTitle="Chỉ Chủ cửa hàng hoặc Kế toán mới có quyền xem thông tin Nhà cung cấp."
         />
       </div>
     );
@@ -115,8 +118,8 @@ export const SupplierDetailPage: React.FC = () => {
         <Result
           status="404"
           title="Không tìm thấy nhà cung cấp"
-          subTitle="Hồ sơ nhà cung cấp không tồn tại hoặc đã bị xóa."
-          extra={<Button onClick={goBack}>Quay lại</Button>}
+          subTitle="Nhà cung cấp này không tồn tại hoặc đã bị xóa."
+          extra={<Button icon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>}
         />
       </div>
     );
@@ -193,16 +196,49 @@ export const SupplierDetailPage: React.FC = () => {
     }
   };
 
+  const DOC_STATUS_LABELS: Record<string, string> = {
+    DRAFT: 'Bản nháp',
+    OPEN: 'Chờ nhận',
+    PARTIALLY_RECEIVED: 'Nhận một phần',
+    COMPLETED: 'Hoàn tất',
+    CLOSED: 'Đã đóng',
+    CANCELLED: 'Đã hủy',
+    POSTED: 'Đã nhập kho',
+    PENDING_REVIEW: 'Chờ duyệt',
+    REVERSED: 'Đã hoàn tác',
+    RETURNED: 'Đã trả hàng',
+  };
+
+  const HISTORY_ACTION_LABELS: Record<string, string> = {
+    CREATE_SUPPLIER: 'Tạo nhà cung cấp',
+    UPDATE_SUPPLIER: 'Cập nhật thông tin',
+    CHANGE_COOPERATION_STATUS: 'Đổi trạng thái',
+    UPDATE_COOPERATION_STATUS: 'Đổi trạng thái',
+  };
+
+  const formatHistoryDetails = (details?: Record<string, unknown> | null) => {
+    if (!details) return '—';
+    if (typeof details.reason === 'string' && details.reason.trim()) {
+      return `Lý do: ${details.reason}`;
+    }
+    if (typeof details.name === 'string' && details.name.trim()) {
+      return `Tên: ${details.name}`;
+    }
+    const entries = Object.entries(details).filter(([, v]) => v !== null && v !== undefined && v !== '');
+    if (entries.length === 0) return '—';
+    return entries.map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ');
+  };
+
   const docColumns: ColumnsType<SupplierDocumentItem> = [
     {
-      title: 'Mã chứng từ',
+      title: 'Số phiếu',
       dataIndex: 'documentNo',
       key: 'documentNo',
       width: 170,
       render: (no: string) => <span className="font-mono font-bold text-brand">{no}</span>,
     },
     {
-      title: 'Kho nhận / phát sinh',
+      title: 'Kho',
       key: 'warehouse',
       width: 200,
       render: (_, d) => d.warehouse?.name || '—',
@@ -215,17 +251,17 @@ export const SupplierDetailPage: React.FC = () => {
       render: (dt: string) => (dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'),
     },
     {
-      title: 'Trạng thái chứng từ',
+      title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
       width: 150,
-      render: (st: string) => <Tag>{st}</Tag>,
+      render: (st: string) => <Tag>{DOC_STATUS_LABELS[st] || st}</Tag>,
     },
     {
-      title: 'Quy mô',
+      title: 'Số dòng',
       dataIndex: 'lineCount',
       key: 'lineCount',
-      render: (cnt?: number) => (cnt ? `${cnt} dòng sản phẩm` : '—'),
+      render: (cnt?: number) => (cnt ? `${cnt} mặt hàng` : '—'),
     },
   ];
 
@@ -238,11 +274,11 @@ export const SupplierDetailPage: React.FC = () => {
       render: (d: string) => new Date(d).toLocaleString('vi-VN'),
     },
     {
-      title: 'Hành động',
+      title: 'Thao tác',
       dataIndex: 'action',
       key: 'action',
       width: 180,
-      render: (a: string) => <Tag color="blue">{a}</Tag>,
+      render: (a: string) => <Tag color="blue">{HISTORY_ACTION_LABELS[a] || a}</Tag>,
     },
     {
       title: 'Người thực hiện',
@@ -251,11 +287,11 @@ export const SupplierDetailPage: React.FC = () => {
       render: (_, h) => h.actor?.fullName || 'Hệ thống',
     },
     {
-      title: 'Chi tiết thay đổi',
+      title: 'Nội dung',
       key: 'details',
       render: (_, h) => (
-        <span className="text-xs text-text-secondary font-mono">
-          {h.details ? JSON.stringify(h.details) : '—'}
+        <span className="text-xs text-text-secondary">
+          {formatHistoryDetails(h.details as Record<string, unknown> | undefined)}
         </span>
       ),
     },
@@ -290,7 +326,7 @@ export const SupplierDetailPage: React.FC = () => {
               icon={<EditOutlined />}
               onClick={handleOpenEdit}
             >
-              Chỉnh sửa hồ sơ
+              Sửa
             </Button>
           )}
 
@@ -300,7 +336,7 @@ export const SupplierDetailPage: React.FC = () => {
               icon={<SwapOutlined />}
               onClick={handleOpenStatusModal}
             >
-              Đổi trạng thái hợp tác
+              Trạng thái
             </Button>
           )}
         </div>
@@ -314,7 +350,6 @@ export const SupplierDetailPage: React.FC = () => {
               <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
                 Mã: {supplier.code}
               </span>
-              <Tag color="blue">Phiên bản v{supplier.version}</Tag>
               <Tag
                 color={
                   supplier.cooperationStatus === 'ACTIVE'
@@ -325,10 +360,10 @@ export const SupplierDetailPage: React.FC = () => {
                 }
               >
                 {supplier.cooperationStatus === 'ACTIVE'
-                  ? 'ACTIVE - Đang hợp tác'
+                  ? 'Đang hợp tác'
                   : supplier.cooperationStatus === 'SUSPENDED'
-                  ? 'SUSPENDED - Tạm dừng'
-                  : 'TERMINATED - Chấm dứt'}
+                  ? 'Tạm dừng'
+                  : 'Ngừng hợp tác'}
               </Tag>
             </div>
             <h1 className="text-xl font-bold text-text-main mt-1.5">{supplier.name}</h1>
@@ -384,15 +419,15 @@ export const SupplierDetailPage: React.FC = () => {
           items={[
             {
               key: 'info',
-              label: 'Hồ sơ chi tiết & Ghi chú',
+              label: 'Thông tin chung',
             },
             {
               key: 'documents',
-              label: `Chứng từ liên quan (${documents.length})`,
+              label: `Phiếu liên quan (${documents.length})`,
             },
             {
               key: 'history',
-              label: `Lịch sử kiểm toán (${historyEvents.length})`,
+              label: `Lịch sử thay đổi (${historyEvents.length})`,
             },
           ]}
         />
@@ -401,23 +436,23 @@ export const SupplierDetailPage: React.FC = () => {
           <div className="space-y-4 text-xs text-text-main p-2">
             <div>
               <span className="font-semibold text-text-muted uppercase tracking-wider">
-                Ghi chú điều khoản / nghiệp vụ:
+                Ghi chú:
               </span>
               <div className="mt-1 p-3 bg-bg-neutral rounded border border-border-divider">
-                {supplier.notes || 'Chưa ghi nhận ghi chú đặc biệt cho nhà cung cấp này.'}
+                {supplier.notes || 'Chưa có ghi chú cho nhà cung cấp này.'}
               </div>
             </div>
           </div>
         ) : activeTab === 'documents' ? (
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <span className="text-xs text-text-muted">Lọc loại chứng từ:</span>
+              <span className="text-xs text-text-muted">Loại phiếu:</span>
               <Select
                 value={docKind}
                 onChange={setDocKind}
                 options={[
-                  { value: 'PO', label: 'Đơn mua hàng (PO)', disabled: !canReadPO },
-                  { value: 'GR_PURCHASE', label: 'Phiếu nhập kho mua hàng (GR)', disabled: !canReadReceipts },
+                  { value: 'PO', label: 'Đơn mua hàng', disabled: !canReadPO },
+                  { value: 'GR_PURCHASE', label: 'Phiếu nhập kho', disabled: !canReadReceipts },
                   { value: 'SUPPLIER_RETURN', label: 'Phiếu trả hàng NCC', disabled: !canReadReturns },
                 ]}
               />
@@ -430,8 +465,8 @@ export const SupplierDetailPage: React.FC = () => {
               loading={isLoadingDocs}
               pagination={{ pageSize: 10 }}
               locale={{ emptyText: <EmptyState description={canReadDocuments
-                ? 'Không có chứng từ nào thuộc phạm vi kho được phân công'
-                : 'Bạn không có quyền xem loại chứng từ này'} /> }}
+                ? 'Không có phiếu nào trong các kho được phân công'
+                : 'Bạn không có quyền xem loại phiếu này'} /> }}
             />
           </div>
         ) : (
@@ -441,7 +476,7 @@ export const SupplierDetailPage: React.FC = () => {
             rowKey="id"
             loading={isLoadingHistory}
             pagination={{ pageSize: 10 }}
-            locale={{ emptyText: <EmptyState description="Chưa có bản ghi kiểm toán nào" /> }}
+            locale={{ emptyText: <EmptyState description="Chưa có lịch sử thay đổi nào" /> }}
           />
         )}
       </Card>
@@ -450,7 +485,7 @@ export const SupplierDetailPage: React.FC = () => {
       <Dialog
         open={editModalOpen && canUpdate}
         onClose={() => setEditModalOpen(false)}
-        title={`Chỉnh sửa hồ sơ nhà cung cấp: ${supplier.name} (v${supplier.version})`}
+        title={`Sửa thông tin: ${supplier.name}`}
         className="max-w-md"
       >
         <Form form={editForm} layout="vertical" className="space-y-4 p-4">
@@ -491,11 +526,11 @@ export const SupplierDetailPage: React.FC = () => {
           </Form.Item>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => setEditModalOpen(false)}>
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setEditModalOpen(false)}>
               Hủy
             </Button>
-            <Button loading={isUpdating} onClick={handleSaveEdit}>
-              Lưu thay đổi
+            <Button leftIcon={<SaveOutlined />} loading={isUpdating} onClick={handleSaveEdit}>
+              Lưu
             </Button>
           </div>
         </Form>
@@ -505,7 +540,7 @@ export const SupplierDetailPage: React.FC = () => {
       <Dialog
         open={statusModalOpen && canActivate}
         onClose={() => setStatusModalOpen(false)}
-        title={`Thay đổi trạng thái hợp tác: ${supplier.name} (v${supplier.version})`}
+        title={`Đổi trạng thái: ${supplier.name}`}
         className="max-w-md"
       >
         <div className="space-y-4 p-4">
@@ -513,7 +548,7 @@ export const SupplierDetailPage: React.FC = () => {
 
           <div className="space-y-2">
             <label className="text-sm font-semibold text-text-main">
-              Trạng thái hợp tác mới (*):
+              Trạng thái mới (*):
             </label>
             <div className="flex flex-col gap-2">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -525,7 +560,7 @@ export const SupplierDetailPage: React.FC = () => {
                   onChange={() => setNewStatus('ACTIVE')}
                 />
                 <span className="text-sm font-medium text-status-success">
-                  ACTIVE - Đang hợp tác (cho phép tạo PO mới)
+                  Đang hợp tác (cho phép tạo đơn mua mới)
                 </span>
               </label>
 
@@ -538,7 +573,7 @@ export const SupplierDetailPage: React.FC = () => {
                   onChange={() => setNewStatus('SUSPENDED')}
                 />
                 <span className="text-sm font-medium text-status-warning">
-                  SUSPENDED - Tạm dừng hợp tác (chặn tạo PO mới)
+                  Tạm dừng (tạm ngưng tạo đơn mua mới)
                 </span>
               </label>
 
@@ -551,7 +586,7 @@ export const SupplierDetailPage: React.FC = () => {
                   onChange={() => setNewStatus('TERMINATED')}
                 />
                 <span className="text-sm font-medium text-status-error">
-                  TERMINATED - Chấm dứt hợp tác (chặn tạo PO mới)
+                  Ngừng hợp tác (chặn tạo đơn mua mới)
                 </span>
               </label>
             </div>
@@ -559,24 +594,24 @@ export const SupplierDetailPage: React.FC = () => {
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-text-main">
-              Lý do thay đổi trạng thái (*):
+              Lý do thay đổi (*):
             </label>
             <Input.TextArea
               rows={3}
               maxLength={300}
               showCount
-              placeholder="Nhập nguyên nhân thay đổi (bảo trì nhà máy, vi phạm hợp đồng, tiếp tục hợp tác lại...)"
+              placeholder="Nhập lý do (ví dụ: nhà máy bảo trì, hết hợp đồng, hợp tác lại...)"
               value={statusReason}
               onChange={(e) => setStatusReason(e.target.value)}
             />
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => setStatusModalOpen(false)}>
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setStatusModalOpen(false)}>
               Hủy
             </Button>
-            <Button loading={isChangingStatus} onClick={handleSaveStatus}>
-              Cập nhật trạng thái
+            <Button leftIcon={<CheckOutlined />} loading={isChangingStatus} onClick={handleSaveStatus}>
+              Cập nhật
             </Button>
           </div>
         </div>

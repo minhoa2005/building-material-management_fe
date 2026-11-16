@@ -111,7 +111,7 @@ Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong 
 |---|---|
 | Warehouse / location | Kho vật lý khác receiving/storage/staging/quarantine/custody location trong cùng kho. |
 | Product / lot | SKU khác lô; nhận dạng lô gồm product + manufacturer lot + tone + actual calibre. Nominal size không chứng minh calibre. Lô UNKNOWN chưa đủ điều kiện cấp hàng. |
-| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN là chiều độc lập. |
+| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN/LOOSE là chiều độc lập. |
 | Ownership / custody | Hàng STORE thuộc tồn sở hữu; hàng khách/NCC giữ hộ theo owner riêng, ngoài owned/available. Quarantine không tự chuyển chủ hàng. |
 | On-hand / transit | On-hand STORE gồm receiving/storage/staging/quarantine. Transit theo từng TD line, không đồng thời cộng kho đi/kho đích. |
 | Reservation / allocation | Reservation giữ stock cụ thể; allocation liên kết nhu cầu với nguồn, có thể là PO/transfer chưa về. Không coi inbound dự kiến là hàng đang khả dụng. |
@@ -612,6 +612,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Owner: product specs, active, positive factors và warehouse minimum hữu hạn.
 - **Logic/kết quả:** Tạo/cập nhật SKU; quy cách mới thành version, giữ factor đã dùng; whole piece; ngưỡng chỉ gợi ý, không auto PO.
 - **Thiết kế FE:** Product form/packaging editor phân biệt new version và edit metadata; cấm nhập factor thiếu/âm.
+- **Sửa và khóa sản phẩm:** Danh sách và chi tiết dùng `product:update` cho thao tác đổi trạng thái. Trang chi tiết cũng dùng quyền này cho form sửa. Hai hộp thoại gửi `expectedUpdatedAt` từ bản ghi lúc mở, giữ nội dung khi gặp 409 và yêu cầu tải lại. Hãng, SKU, màu và đơn vị gốc chỉ đọc trong form sửa. Xem [hợp đồng sản phẩm](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#sửa-và-đổi-trạng-thái-sản-phẩm).
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Đổi conversion version không đổi qtyBase lịch sử; fractional PIECE bị chặn.
 - **Truy vết:** Report 3 phần II, UC-19. Áp dụng BR chung và EX-01–05 khi liên quan.
@@ -835,6 +836,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Open TO, actual lot/quality/owner/qty/source/destination.
 - **Logic/kết quả:** Confirm placement bằng hai vế receiving→storage, reservation đi theo; partial để remainder. Tổng không đổi, GOOD eligible mới available.
 - **Thiết kế FE:** Confirm actual qty/location, hiện remainder; không gọi GR post lại.
+- Với phiếu nhập mua, FE hiển thị `putawayBlockedReason` ngay trên dòng và vô hiệu hóa nhập liệu dòng đó ở màn lập và xác nhận lệnh. BE kiểm quy cách theo kiện của từng dòng nguồn. Xem [hợp đồng mua và nhập](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#mua-và-nhập).
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Confirm retry không nhận tồn lần hai; partial giữ remainder. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
 - **Truy vết:** Report 3 phần II, UC-46; nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.

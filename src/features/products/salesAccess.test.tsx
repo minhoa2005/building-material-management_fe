@@ -43,21 +43,21 @@ describe('sales product and route access (M-S01, M-S02, M-S03)', () => {
   it('shows read-only product list for sales and hides mutation controls', async () => {
     renderPage('list', 'sales');
 
-    expect(await screen.findByRole('columnheader', { name: /Mã SKU & Tên sản phẩm/i })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: /Mã hàng & Tên sản phẩm/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Phân loại/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Kích thước/i })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /Đơn vị gốc/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Đơn vị cơ bản/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Trạng thái/i })).toBeInTheDocument();
 
-    expect(screen.queryByRole('button', { name: /Thêm sản phẩm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm mới|Thêm sản phẩm/i })).not.toBeInTheDocument();
   });
 
   it('shows read-only product detail for sales without owner configuration tabs', async () => {
     renderPage('detail', 'sales');
 
-    expect(await screen.findByRole('tab', { name: /Quy cách đóng gói & Quy đổi/i })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Chính sách tồn an toàn theo kho/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /Quy đổi đơn vị/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Định mức tồn kho/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sửa$|Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
   });
 });

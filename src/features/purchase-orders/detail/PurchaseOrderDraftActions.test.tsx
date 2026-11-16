@@ -59,48 +59,47 @@ describe('API-backed PO draft actions', () => {
       return HttpResponse.json({ success: true, data: { id: poId, version: 6, workflowStatus: 'OPEN' } });
     }));
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa PO nháp' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa nháp' }));
     const input = await screen.findByLabelText('Số lượng đặt mua Gạch A');
     expect(input).toHaveValue('70');
     fireEvent.change(input, { target: { value: '12.345678' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, warehouseId: 'warehouse-a', supplierId: 'supplier-a',
       expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', unitPurchasePrice: '15000' }] });
     expect(payloads[0]).not.toHaveProperty('id');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await screen.findByText('Phiên bản: 5');
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận PO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở đơn' }));
     expect(payloads).toHaveLength(1);
     expect(within(screen.getByRole('dialog')).getByText(/Thao tác này chưa tăng tồn kho/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận và mở nhận hàng' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mở đơn' }));
     await waitFor(() => expect(payloads).toHaveLength(2));
     expect(payloads[1]).toMatchObject({ expectedVersion: 5 });
     expect(payloads[1].operationKey).not.toBe(payloads[0].operationKey);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mở đơn' })).not.toBeInTheDocument());
     expect(await screen.findByText('Chờ nhận hàng')).toBeInTheDocument();
     cleanup();
     mount('warehouse', ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create']);
-    expect(await screen.findByRole('button', { name: /Tạo phiếu kiểm hàng/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Kiểm hàng/ })).toBeInTheDocument();
   });
 
   it.each(['warehouse', 'owner', 'admin', 'sales'])('hides draft actions from %s even with update permission', async role => {
     mount(role);
     await screen.findByText('Bản nháp');
-    expect(screen.queryByRole('button', { name: 'Sửa PO nháp' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Tạo phiếu kiểm hàng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa nháp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mở đơn' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Kiểm hàng/ })).not.toBeInTheDocument();
   });
 
   it('hides actions without update permission or server draft access', async () => {
     mount('accountant', ['purchase_order:read']);
     await screen.findByText('Bản nháp');
-    expect(screen.queryByRole('button', { name: 'Xác nhận PO' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mở đơn' })).not.toBeInTheDocument();
     cleanup();
     order.draftEdit = null;
     mount();
     await screen.findByText('Bản nháp');
-    expect(screen.queryByRole('button', { name: 'Sửa PO nháp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa nháp' })).not.toBeInTheDocument();
   });
 
   it('validates positive quantities and keeps edits after a stale version error', async () => {
@@ -109,14 +108,14 @@ describe('API-backed PO draft actions', () => {
       return HttpResponse.json({ success: false, message: 'PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.' }, { status: 409 });
     }));
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa PO nháp' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa nháp' }));
     const input = await screen.findByLabelText('Số lượng đặt mua Gạch A');
     fireEvent.change(input, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await screen.findByText(/Nhập số lượng lớn hơn 0/);
     expect(payloads).toHaveLength(0);
     fireEvent.change(input, { target: { value: '80' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await screen.findByText('PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.');
     expect(input).toHaveValue('80');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -129,13 +128,13 @@ describe('API-backed PO draft actions', () => {
     };
     server.use(http.put('*/purchase-orders/:id', handler), http.post('*/purchase-orders/:id/confirm', handler));
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: action === 'save' ? 'Sửa PO nháp' : 'Xác nhận PO' }));
-    fireEvent.click(screen.getByRole('button', { name: action === 'save' ? 'Lưu thay đổi' : 'Xác nhận và mở nhận hàng' }));
-    const retry = await screen.findByRole('button', { name: action === 'save' ? 'Thử lưu lại cùng yêu cầu' : 'Thử xác nhận lại cùng yêu cầu' });
+    fireEvent.click(await screen.findByRole('button', { name: action === 'save' ? 'Sửa nháp' : 'Mở đơn' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? 'Lưu' : 'Mở đơn' }));
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
     fireEvent.click(retry);
     await waitFor(() => expect(payloads).toHaveLength(2));
     expect(payloads[1]).toEqual(payloads[0]);
-    expect(screen.getByRole('button', { name: action === 'save' ? 'Hủy' : 'Quay lại' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? /Hủy/ : /Quay lại/ })).toBeDisabled();
   });
 
   it('blocks a legacy draft with two lines for one RR line until the extra line is removed', async () => {
@@ -165,18 +164,18 @@ describe('API-backed PO draft actions', () => {
     );
 
     mount('accountant', ['purchase_order:update', 'supplier:read', 'purchase_order:read', 'replenishment_request:read']);
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa PO nháp' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa nháp' }));
     const qty1 = await screen.findByLabelText('Số lượng đặt mua Gạch A');
     // Lots are split at inspection and receipt, so the PO offers no split action.
     expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    await screen.findByText(/chỉ có một dòng PO/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByText(/chỉ có một dòng đơn mua/i);
     expect(payloads).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: /Xóa dòng .*\(dòng 2\)/ }));
     fireEvent.change(qty1, { target: { value: '70' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
@@ -191,24 +190,24 @@ describe('API-backed PO draft actions', () => {
       return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'CANCELLED' } });
     }));
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Hủy PO' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Hủy đơn/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/báo nhà cung cấp/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy PO' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Hủy đơn/ }));
     expect(await within(dialog).findByText('Vui lòng nhập lý do hủy đơn mua hàng.')).toBeInTheDocument();
     expect(payloads).toHaveLength(0);
     fireEvent.change(within(dialog).getByLabelText(/Lý do hủy/), { target: { value: 'NCC hủy đơn' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy PO' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Hủy đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC hủy đơn', operationKey: expect.any(String) });
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hủy PO' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Hủy đơn/ })).not.toBeInTheDocument());
   });
 
   it('hides cancel once the PO has linked documents but still offers closing the remainder', async () => {
     order = { ...order, workflowStatus: 'OPEN', draftEdit: null, cancellable: false };
     mount();
-    expect(await screen.findByRole('button', { name: 'Chốt thiếu' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Hủy PO' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Chốt thiếu/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hủy đơn/ })).not.toBeInTheDocument();
   });
 
   it('closes the remainder in one step, capped by draft receipts, without requiring evidence', async () => {
@@ -223,19 +222,19 @@ describe('API-backed PO draft actions', () => {
       }),
     );
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Chốt thiếu' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Chốt thiếu/ }));
     const dialog = await screen.findByRole('dialog');
     const qty = within(dialog).getByLabelText('Lượng chốt thiếu Gạch A');
     expect(qty).toHaveValue('60');
     fireEvent.change(qty, { target: { value: '61' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Chốt thiếu/ }));
     expect(await within(dialog).findByText('Tối đa 60')).toBeInTheDocument();
     fireEvent.change(qty, { target: { value: '60' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Chốt thiếu/ }));
     expect(await within(dialog).findByText('Vui lòng nhập lý do chốt thiếu.')).toBeInTheDocument();
     expect(payloads).toHaveLength(0);
     fireEvent.change(within(dialog).getByLabelText(/Lý do chốt thiếu/), { target: { value: 'NCC ngừng sản xuất' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Chốt thiếu' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Chốt thiếu/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC ngừng sản xuất', lines: [{ poLineId: lineId, qtyBase: '60' }] });
     expect(payloads[0]).not.toHaveProperty('evidenceIds');

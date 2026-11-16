@@ -5,7 +5,7 @@ export interface ApiResponse<T> {
   message?: string;
   data: T;
   code?: string;
-  fieldErrors?: Array<{ field: string; message: string }>;
+  fieldErrors?: Array<{ path: string; message: string }>;
   details?: Record<string, unknown>;
 }
 
@@ -138,31 +138,25 @@ export interface CreateProductInput {
 
 export interface UpdateProductInput {
   id: string;
-  expectedVersion?: number;
-  expectedUpdatedAt?: string;
+  expectedUpdatedAt: string;
   name: string;
-  lengthMm?: string;
-  widthMm?: string;
-  thicknessMm?: string;
-  heightMm?: string;
-  category?: string;
-  categoryId?: string;
-  brand?: string;
-  manufacturerCode?: string;
-  color?: string;
-  baseUnit?: string;
-  baseUomId?: string;
-  wholeBaseUnits?: boolean;
-  material?: string;
-  surface?: string;
-  origin?: string;
-  description?: string;
+  lengthMm: string;
+  widthMm: string;
+  heightMm: string;
+  categoryId: string;
+  manufacturerCode: string;
+  color: string;
+  baseUnit: string;
+  wholeBaseUnits: boolean;
+  material?: string | null;
+  surface?: string | null;
+  origin?: string | null;
+  description?: string | null;
 }
 
 export interface ChangeProductStatusInput {
   id: string;
-  expectedVersion?: number;
-  expectedUpdatedAt?: string;
+  expectedUpdatedAt: string;
   isActive: boolean;
   reason: string;
 }
@@ -324,29 +318,11 @@ export const productsApi = baseApi.injectEndpoints({
     }),
 
     updateProduct: builder.mutation<ApiResponse<ProductListItem>, UpdateProductInput>({
-      query: ({ id, ...raw }: any) => {
-        const body: Record<string, any> = {
-          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
-          name: raw.name,
-          manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
-          categoryId: raw.categoryId || raw.category || '600000000000000000000001',
-          baseUnit: raw.baseUnit || raw.baseUomId || 'Viên',
-          wholeBaseUnits: raw.wholeBaseUnits ?? true,
-          lengthMm: String(raw.lengthMm || '600'),
-          widthMm: String(raw.widthMm || '600'),
-          heightMm: String(raw.heightMm || raw.thicknessMm || '10'),
-          color: raw.color || 'Mặc định',
-        };
-        if (raw.material !== undefined) body.material = raw.material;
-        if (raw.surface !== undefined) body.surface = raw.surface;
-        if (raw.origin !== undefined) body.origin = raw.origin;
-        if (raw.description !== undefined) body.description = raw.description;
-        return {
-          url: `/products/${id}`,
-          method: 'PUT',
-          body,
-        };
-      },
+      query: ({ id, ...body }) => ({
+        url: `/products/${id}`,
+        method: 'PUT',
+        body,
+      }),
       transformResponse: (response: ApiResponse<ProductListItem>) => {
         if (!response?.data) return response;
         return {
@@ -357,18 +333,15 @@ export const productsApi = baseApi.injectEndpoints({
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Products', id },
         { type: 'Products', id: 'LIST' },
+        { type: 'Products', id: `CONVERSIONS_${id}` },
       ],
     }),
 
     changeProductStatus: builder.mutation<ApiResponse<ProductListItem>, ChangeProductStatusInput>({
-      query: ({ id, ...raw }: any) => ({
+      query: ({ id, ...body }) => ({
         url: `/products/${id}/status`,
         method: 'PATCH',
-        body: {
-          expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
-          isActive: Boolean(raw.isActive),
-          reason: raw.reason,
-        },
+        body,
       }),
       transformResponse: (response: ApiResponse<ProductListItem>) => {
         if (!response?.data) return response;

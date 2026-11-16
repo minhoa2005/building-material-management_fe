@@ -76,7 +76,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
             <span className="text-xs font-semibold text-text-secondary">{baseUomName}</span>
           </div>
           <div className="text-[11px] text-text-muted mt-1.5 border-t border-border-divider/60 pt-1.5 truncate">
-            Quy chuẩn theo đơn vị cơ sở kho
+            Quy đổi theo đơn vị cơ bản kho
           </div>
         </div>
       </Card>
@@ -115,7 +115,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1">
-            <ShoppingCartOutlined /> Đơn Mua Hàng (PO)
+            <ShoppingCartOutlined /> Đơn mua hàng
           </span>
           {onViewPurchaseOrders && (
             <span className="text-xs text-brand font-medium flex items-center gap-0.5">
@@ -132,7 +132,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
           </div>
           <div className="text-[11px] text-text-muted mt-1.5 border-t border-border-divider/60 pt-1.5 truncate">
             {purchaseOrdersCount > 0
-              ? 'Đã chuyển thành công sang PO'
+              ? 'Đã lập đơn mua hàng'
               : 'Chưa lập đơn mua hàng'}
           </div>
         </div>

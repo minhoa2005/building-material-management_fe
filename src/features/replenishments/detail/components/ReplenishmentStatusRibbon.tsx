@@ -51,7 +51,7 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
     { index: 1, label: 'Nháp', icon: <FileTextOutlined /> },
     { index: 2, label: 'Chờ duyệt', icon: <ClockCircleOutlined /> },
     { index: 3, label: 'Đã duyệt', icon: <CheckCircleOutlined /> },
-    { index: 4, label: 'Đã lập PO', icon: <ShoppingCartOutlined /> },
+    { index: 4, label: 'Đã tạo đơn', icon: <ShoppingCartOutlined /> },
   ];
 
   return (

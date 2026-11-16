@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Descriptions, Input, Modal, Table, Tag } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatCartons } from '@shared/components';
@@ -8,7 +8,6 @@ import type {
   ReceivingDocumentLine,
 } from '@features/purchase-orders/api/receivingApi';
 import { PurchaseReceiptReverseModal } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal';
-import { PackagingEditor } from '@features/purchase-orders/detail/components/receiving/PackagingEditor';
 import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
 import { getCommandErrorMessage, getQualityTag } from './utils';
 
@@ -134,12 +133,12 @@ export function PurchaseReceiptReview({
     },
     {
       key: 'postedAt',
-      label: 'Thời điểm ghi sổ',
+      label: 'Ngày nhập kho',
       children: formatDate(receipt.header?.postedAt, 'Asia/Ho_Chi_Minh') || '—',
     },
     {
       key: 'postedBy',
-      label: 'Người ghi sổ',
+      label: 'Người nhập kho',
       children: receipt.header?.postedByName || '—',
     },
   ];
@@ -200,7 +199,7 @@ export function PurchaseReceiptReview({
             !actions.error && (
               <Alert
                 type="error"
-                message="Không tải được phiên bản đơn mua hàng"
+                message="Không tải được thông tin đơn mua hàng"
                 action={
                   <Button icon={<ReloadOutlined />} onClick={() => void actions.source.refetch()}>
                     Thử lại
@@ -214,7 +213,7 @@ export function PurchaseReceiptReview({
           )}
 
           {receipt.workflowStatus === 'REVERSED' && (
-            <Alert type="warning" message="Phiếu đã được đảo nhập." />
+            <Alert type="warning" message="Phiếu đã được hoàn tác." />
           )}
         </div>
       )}
@@ -222,21 +221,6 @@ export function PurchaseReceiptReview({
       <div className="rounded-lg border border-border-divider bg-bg-card p-6">
         <Table dataSource={receipt.lines ?? []} columns={lineColumns} rowKey="_id" pagination={false} size="middle" />
       </div>
-
-      {receipt.workflowStatus === 'DRAFT' && actions.canPost && actions.openedLines.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-border-divider bg-bg-card p-6">
-          <h3 className="text-sm font-semibold text-text-main">Thể tích thực đo hàng không nguyên thùng</h3>
-          <PackagingEditor
-            lines={actions.openedLines}
-            value={actions.measurements}
-            onChange={actions.setMeasurements}
-            disabled={actions.isLoading || actions.uncertain}
-          />
-          {actions.measurementError && (
-            <span className="block text-xs text-red-500">{actions.measurementError}</span>
-          )}
-        </div>
-      )}
 
       {/* Reverse Modal */}
       {actions.canReverse && actions.reverseModalOpen && (
@@ -260,10 +244,11 @@ export function PurchaseReceiptReview({
           onCancel={() => actions.setCancelModalOpen(false)}
           footer={
             <div className="flex items-center justify-end gap-2">
-              <Button onClick={() => actions.setCancelModalOpen(false)}>Hủy bỏ</Button>
+              <Button leftIcon={<CloseOutlined />} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
               <Button
                 danger
                 type="primary"
+                leftIcon={<CloseOutlined />}
                 loading={actions.isLoading}
                 disabled={
                   actions.uncertain ||

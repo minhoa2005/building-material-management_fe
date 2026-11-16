@@ -9,7 +9,6 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { quantityError } from '@features/return-workflows/quantity';
@@ -147,7 +146,7 @@ export const InspectionFormPage: React.FC = () => {
       const expectedPoVersion = activeContext?.purchaseOrder.version;
       if (!activeContext || !targetPoId || expectedPoVersion == null || !lines.length || !arrivedAt) return;
       const contact = delivererContact.trim();
-      const headerError = lines.length > MAX_INSPECTION_LINES ? `Tối đa ${MAX_INSPECTION_LINES} dòng mỗi biên bản.`
+      const headerError = lines.length > MAX_INSPECTION_LINES ? `Tối đa ${MAX_INSPECTION_LINES} dòng mỗi phiếu.`
         : deliveryReference.trim().length > 100 ? 'Số phiếu giao tối đa 100 ký tự.'
         : contact && !/^\+?\d{7,15}$/.test(contact.replace(/[(). -]/g, '')) ? 'SĐT người giao cần 7–15 chữ số.'
         : [deliveredBy.trim(), contact].filter(Boolean).join(' - ').length > 160 ? 'Tên và SĐT người giao tối đa 160 ký tự.'
@@ -173,13 +172,13 @@ export const InspectionFormPage: React.FC = () => {
           ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
             ? 'Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng' : undefined)
           ?? (row.packagingCondition === 'SEALED' && loose > 0
-            ? 'Hàng nguyên thùng phải đủ số viên theo quy cách — phần lẻ ghi dòng riêng là hàng mở' : undefined)
+            ? 'Hàng nguyên thùng phải đủ số viên theo quy cách — phần lẻ ghi dòng riêng là hàng lẻ' : undefined)
           ?? (row.ownershipDecision === 'ACCEPT' && overHeadroom(row.poLineId)
-            ? 'Tổng nhận của mặt hàng vượt phần PO còn được nhận' : undefined);
+            ? 'Tổng nhận vượt số lượng đơn mua còn lại' : undefined);
         const lotId = !row.lotId ? 'Chưa chọn lô' : undefined;
         const destinationLocationId = row.ownershipDecision === 'ACCEPT' && (confirm || row.destinationLocationId)
           && !activeContext.locations.some(loc => loc.kind === 'RECEIVING' && loc._id === row.destinationLocationId)
-          ? 'Chưa chọn bãi tiếp nhận' : undefined;
+          ? 'Chưa chọn bãi nhận hàng' : undefined;
         if (enteredQty || lotId || destinationLocationId) errors[i] = { enteredQty, lotId, destinationLocationId };
       });
       setFormErrors(errors);
@@ -214,7 +213,7 @@ export const InspectionFormPage: React.FC = () => {
           ]);
           const persisted = [...(detail.data.lines ?? [])].sort((a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0));
           if (detail.data.version !== saved.version || persisted.length !== command.form.lines.length) {
-            throw { status: 409, data: { message: 'Biên bản đã thay đổi. Vui lòng kiểm tra lại bản nháp.' } };
+            throw { status: 409, data: { message: 'Phiếu đã thay đổi. Vui lòng kiểm tra lại bản nháp.' } };
           }
           command.confirmation = {
             expectedVersion: saved.version, expectedPoVersion: freshContext.data.purchaseOrder.version, operationKey: crypto.randomUUID(),
@@ -230,7 +229,7 @@ export const InspectionFormPage: React.FC = () => {
         else if (custodyId) navigate(`/custody-receipts/${encodeURIComponent(custodyId)}`);
         else navigate(`/inspections/${encodeURIComponent(saved.id)}`, { replace: true });
       } else {
-        message.success('Đã lưu nháp biên bản kiểm hàng');
+        message.success('Đã lưu nháp phiếu kiểm hàng');
         if (isCreate) navigate(`/inspections/${encodeURIComponent(saved.id)}`, { replace: true });
         else await inspectionDetailQuery.refetch().unwrap();
       }
@@ -248,14 +247,14 @@ export const InspectionFormPage: React.FC = () => {
           void inspectionDetailQuery.refetch();
         }
       }
-      message.error(commandError(error, uncertain ? 'Chưa xác định kết quả. Hãy thử lại thao tác.' : 'Không thể lưu biên bản'));
+      message.error(commandError(error, uncertain ? 'Chưa xác định kết quả. Hãy thử lại.' : 'Không thể lưu phiếu'));
     } finally {
       setWorking(false);
     }
   };
 
-  if (!isCreate && inspectionDetailQuery.isLoading) return <div className="p-6">Đang tải biên bản kiểm hàng…</div>;
-  if (!isCreate && !inspectionDoc) return <Alert type="error" message="Không tải được biên bản kiểm hàng" />;
+  if (!isCreate && inspectionDetailQuery.isLoading) return <div className="p-6">Đang tải phiếu kiểm hàng…</div>;
+  if (!isCreate && !inspectionDoc) return <Alert type="error" message="Không tải được phiếu kiểm hàng" />;
 
   // Counted units differ per line, so totals are shown as cartons + loose pieces, base units and m².
   const summarizeDecision = (decision: InspectionLineItem['ownershipDecision']) => {
@@ -272,17 +271,15 @@ export const InspectionFormPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <InboundProcessBar activeKeyOverride="inspections" />
-
       <PageHeader
         title={
           isCreate
-            ? 'Tiếp nhận & kiểm hàng mới'
-            : `Biên bản kiểm hàng #${inspectionDoc?.documentNo || id}`
+            ? 'Kiểm hàng mới'
+            : `Phiếu kiểm hàng #${inspectionDoc?.documentNo || id}`
         }
         breadcrumbItems={[
           { title: 'Kiểm hàng', path: '/inspections' },
-          isCreate ? 'Tiếp nhận & kiểm hàng mới' : (inspectionDoc?.documentNo || id || 'Chi tiết'),
+          isCreate ? 'Kiểm hàng mới' : (inspectionDoc?.documentNo || id || 'Chi tiết'),
         ]}
       />
 
@@ -301,7 +298,7 @@ export const InspectionFormPage: React.FC = () => {
               leftIcon={<FileAddOutlined />}
               onClick={() => navigate(`/receipts/${encodeURIComponent(inspectionDoc.goodsReceiptId!)}?kind=PURCHASE`)}
             >
-              Mở phiếu nhập kho
+              Phiếu nhập
             </Button>
           )}
           {isConfirmed && inspectionDoc?.custodyReceiptIds && inspectionDoc.custodyReceiptIds.length > 0 && (
@@ -310,7 +307,7 @@ export const InspectionFormPage: React.FC = () => {
               leftIcon={<SafetyCertificateOutlined />}
               onClick={() => navigate(`/custody-receipts/${inspectionDoc.custodyReceiptIds![0]}`)}
             >
-              Xử lý hàng tạm giữ
+              Tạm giữ
             </Button>
           )}
         </div>
@@ -420,11 +417,11 @@ export const InspectionFormPage: React.FC = () => {
                     ? 'Đã chốt kiểm'
                     : isCancelled
                     ? 'Đã hủy'
-                    : 'Đang kiểm (Nháp)'}
+                    : 'Bản nháp'}
                 </Tag>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <span className="font-medium text-slate-700">Nhận nhập kho:</span>
+                <span className="font-medium text-slate-700">Nhập kho:</span>
                 <strong className="text-right text-emerald-700 font-semibold tabular-nums">
                   {acceptedSummary.matched.length ? acceptedSummary.text : lines.length ? '0' : '—'}
                 </strong>
@@ -439,7 +436,7 @@ export const InspectionFormPage: React.FC = () => {
               )}
               {rejectedSummary.hasQty && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-700">Từ chối nhận:</span>
+                  <span className="font-medium text-slate-700">Từ chối:</span>
                   <strong className="text-right text-status-danger font-semibold tabular-nums">
                     {rejectedSummary.text}
                   </strong>
@@ -462,7 +459,7 @@ export const InspectionFormPage: React.FC = () => {
           {isCreate && !targetPoId ? <Alert type="info" showIcon
             message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
             description={!poListLoading && !poListError && purchaseOrders.length === 0
-              ? 'Hiện chưa có đơn mua nào ở trạng thái Đang mở hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
+              ? 'Hiện chưa có đơn mua nào ở trạng thái Chờ nhận hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
           : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
             lines={lines}
             context={context}
@@ -475,10 +472,10 @@ export const InspectionFormPage: React.FC = () => {
         </div>
       </Card>
 
-      {cancelOpen && inspectionDoc && <CancelDraftModal title="Hủy biên bản kiểm hàng" onClose={() => setCancelOpen(false)}
+      {cancelOpen && inspectionDoc && <CancelDraftModal title="Hủy phiếu kiểm hàng" onClose={() => setCancelOpen(false)}
         submit={async (reason, operationKey) => {
           await cancelInspection({ id: inspectionDoc._id, body: { expectedVersion: inspectionDoc.version, operationKey, reason } }).unwrap();
-          message.success('Đã hủy biên bản');
+          message.success('Đã hủy phiếu');
           void inspectionDetailQuery.refetch();
         }} />}
 
@@ -492,7 +489,7 @@ export const InspectionFormPage: React.FC = () => {
               onClick={() => setCancelOpen(true)}
               disabled={working || retry}
             >
-              Hủy biên bản
+              Hủy phiếu
             </Button>
           )}
           <Button
@@ -510,7 +507,7 @@ export const InspectionFormPage: React.FC = () => {
             loading={working}
             disabled={!retry && (!lines.length || (isCreate ? !canConfirm : !inspectionDoc?.capabilities?.confirm))}
           >
-            {retry ? 'Thử lại thao tác' : 'Chốt kiểm'}
+            {retry ? 'Thử lại' : 'Chốt kiểm'}
           </Button>
         </div>
       )}

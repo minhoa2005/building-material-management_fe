@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CheckCircleOutlined, CloseOutlined, StopOutlined } from '@ant-design/icons';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import { useToggleUomStatusMutation } from '../api/uomsApi';
 import type { Uom } from '../types';
@@ -27,7 +28,7 @@ export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
   if (!uom) return null;
 
   const nextStatus = !uom.isActive;
-  const actionLabel = nextStatus ? 'Kích hoạt lại' : 'Ngừng sử dụng';
+  const actionLabel = nextStatus ? 'Dùng lại' : 'Ngừng dùng';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,14 +72,13 @@ export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
 
         {!nextStatus ? (
           <p className="text-sm text-slate-600">
-            Khi ngừng sử dụng, đơn vị <strong className="text-slate-900">{uom.name}</strong> sẽ không
-            thể chọn cho sản phẩm hoặc chứng từ mới. Các chứng từ và sản phẩm đã tạo trước đây vẫn giữ
-            nguyên snapshot lịch sử.
+            Khi ngừng dùng, đơn vị <strong className="text-slate-900">{uom.name}</strong> sẽ không
+            chọn được cho sản phẩm hoặc phiếu mới. Các phiếu đã tạo trước đây vẫn giữ nguyên thông tin cũ.
           </p>
         ) : (
           <p className="text-sm text-slate-600">
-            Kích hoạt lại đơn vị <strong className="text-slate-900">{uom.name}</strong> để cho phép
-            chọn lại trong danh mục sản phẩm và chứng từ.
+            Mở lại đơn vị <strong className="text-slate-900">{uom.name}</strong> để cho phép
+            chọn lại trong sản phẩm và phiếu nhập xuất.
           </p>
         )}
 
@@ -97,16 +97,17 @@ export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-          <Button onClick={onClose} disabled={isLoading}>
+          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isLoading}>
             Hủy
           </Button>
           <Button
             type="primary"
             danger={!nextStatus}
             htmlType="submit"
+            leftIcon={nextStatus ? <CheckCircleOutlined /> : <StopOutlined />}
             loading={isLoading}
           >
-            Xác nhận {actionLabel}
+            {actionLabel}
           </Button>
         </div>
       </form>

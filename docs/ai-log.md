@@ -35,6 +35,32 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-16 - Inspect and receive loose pieces
+
+- **Work item:** Implement the approved packaging and volume changes for UC-15, UC-37 and the stocktake closure form.
+- **Tool and model:** Codex.
+- **Prompt summary:** Implement `PLAN_uoc_tinh_the_tich_hang_le.md`.
+- **Result used:** Inspection selects Hàng lẻ (viên rời). Purchase receipt posts without a volume field. Custody, return and stocktake forms accept an optional measured volume for applicable lines.
+- **Intervention:** Adopted.
+- **Human changes / reason for rejection:** None observed.
+- **Files affected:** Inspection, receiving and custody DTOs and forms, return command and quantity mapping, stocktake close panel and their test coverage.
+- **Validation performed / not performed:** Typecheck and 39 focused tests passed. The full FE suite passed 598 tests and reproduced the same 15 failures as the baseline. Chrome with mocked API responses verified inspection and receipt posting at 1440 px and 390 px, and denied inspection access without permissions. The repository's UI-check scripts were unavailable in this checkout.
+
+### 2026-11-16 — Analysis and plan: remove mandatory packaging volume entry; add "Hàng lẻ" packaging condition (UC-15, UC-37)
+
+- **Work item:** Analysis and implementation plan only. No code changed.
+  - **Finding:** `PackagingEditor` is never shown on the purchase receipt draft. `useReceiptActions` filters `receipt.lines` by `details.packagingCondition`, but the BE `copyItem` does not copy `details` onto receipt lines. So no loose-goods choice appears, and OPENED/TORN/UNKNOWN lines are rejected by the BE. `ReceiptDetailPage.test.tsx` mocks `details`, which hides the defect. This was inferred from the code and not reproduced in the browser.
+  - **Inconsistent mapping today:** `SourceReceiptForm` and `CustodyDetailPage` map TORN/UNKNOWN → LOOSE, while the purchase flow defaults to OPEN.
+  - **Decision (user):** the BE estimates the volume from the batch and product, so the FE does not require it. Add the inspection packaging condition `LOOSE` ("Hàng lẻ (viên rời)").
+  - **Planned changes:** add the option in `InspectionLinesGrid` and the return-workflow form. Unify the mapping to SEALED → SEALED, LOOSE → LOOSE, other → OPEN. Remove `PackagingEditor` and its validation from the purchase receipt. Make the volume fields optional in returns, custody and stocktake close.
+- **Tool and model:** Claude Code (Claude Opus 5.5).
+- **Prompt summary:** Same session as the BE entry. Check whether hand-entered volume is realistic, trace the inspection-to-portion mapping, explain the missing loose-goods choice, plan the change, and log it.
+- **Result used:** Plan file `PLAN_uoc_tinh_the_tich_hang_le.md` in the workspace root, outside the `be/` and `fe/` repositories.
+- **Intervention:** Edited.
+- **Human changes:** The user chose BE estimation with hand entry only as a fallback, and the new `LOOSE` condition.
+- **Files affected:** `fe/docs/ai-log.md`, `fe/docs/rtm.md`. Planned FE scope: `src/features/inspections/{components/InspectionLinesGrid.tsx,api/inspectionsApi.ts}`, `src/features/purchase-orders/{api/receivingApi.ts,detail/components/receiving/PackagingEditor.tsx}`, `src/features/receipts/{detail/hooks/useReceiptActions.ts,detail/PurchaseReceiptReview.tsx,create/SourceReceiptForm.tsx,api/receiptsApi.ts}`, `src/features/custody/`, `src/features/return-workflows/{command.tsx,quantity.ts}`, `src/features/stocktakes/components/ClosePanel.tsx`, related tests.
+- **Validation:** Code reading only. No tests or browser run, because no code changed.
+
 ### 2026-11-16 — PO unit price, one-step short closure, PO cancellation and PO UI fixes (UC-08, UC-09, UC-12, UC-13)
 
 - **Work item:** Follow the BE purchase changes and fix the issues found in the browser check:

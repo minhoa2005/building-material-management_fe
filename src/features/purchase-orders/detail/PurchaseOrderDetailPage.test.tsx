@@ -241,7 +241,7 @@ describe('purchase order detail', () => {
     const reasonInput = screen.getByLabelText(/Lý do đổi ngày/i);
     fireEvent.change(reasonInput, { target: { value: 'NCC hoãn giao do thời tiết' } });
 
-    const submitBtn = screen.getByRole('button', { name: 'Xác nhận đổi ngày' });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/ });
     fireEvent.click(submitBtn);
 
     await waitFor(() => expect(capturedBody).not.toBeNull());
@@ -294,8 +294,8 @@ describe('purchase order detail', () => {
     expect(screen.getByText('50')).toBeInTheDocument();
 
     // Documents list
-    fireEvent.click(screen.getByRole('tab', { name: /Chứng từ liên kết/ }));
-    expect(await screen.findByText('Biên bản kiểm')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Phiếu liên quan/ }));
+    expect(await screen.findByText('Phiếu kiểm hàng')).toBeInTheDocument();
     expect(screen.getByText('PNK-001')).toBeInTheDocument();
     expect(screen.getByText('PKH-001')).toBeInTheDocument();
     expect(screen.getByText('Phiếu nhập mua')).toBeInTheDocument();

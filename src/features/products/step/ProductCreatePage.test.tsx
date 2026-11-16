@@ -90,13 +90,13 @@ describe('ProductCreatePage validation and submission', () => {
   it('shows validation errors directly beneath required fields when empty', async () => {
     renderComponent();
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByText('Vui lòng nhập mã SKU sản phẩm.')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng nhập mã hàng.')).toBeInTheDocument();
     expect(await screen.findByText('Vui lòng nhập tên sản phẩm.')).toBeInTheDocument();
-    expect(await screen.findByText('Vui lòng chọn đơn vị tính cơ bản.')).toBeInTheDocument();
-    expect(await screen.findByText('Vui lòng chọn danh mục sản phẩm.')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng chọn đơn vị cơ bản.')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng chọn phân loại sản phẩm.')).toBeInTheDocument();
     expect(createMockProductMutation).not.toHaveBeenCalled();
   });
 
@@ -109,7 +109,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(lengthInput, { target: { value: '-10' } });
     fireEvent.change(thicknessInput, { target: { value: '0' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText('Dài phải là số dương lớn hơn 0.')).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe('ProductCreatePage validation and submission', () => {
     const lengthInput = container.querySelector('#lengthMm') as HTMLInputElement;
     fireEvent.change(lengthInput, { target: { value: '600' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
     expect(
@@ -151,7 +151,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -197,11 +197,11 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
     expect(
-      await screen.findByText('Mã SKU này đã tồn tại trong hệ thống. Vui lòng chọn SKU khác.')
+      await screen.findByText('Mã hàng này đã tồn tại. Vui lòng nhập mã khác.')
     ).toBeInTheDocument();
   });
 
@@ -227,7 +227,7 @@ describe('ProductCreatePage validation and submission', () => {
 
     await selectCatalogueOptions(container);
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.click(submitBtn);
 
     expect(
@@ -251,7 +251,7 @@ describe('ProductCreatePage validation and submission', () => {
     await selectCatalogueOptions(container);
 
     // Add conversion unit
-    const addConvBtn = screen.getByRole('button', { name: /Thêm đơn vị chuyển đổi/i });
+    const addConvBtn = screen.getByRole('button', { name: /Thêm dòng/i });
     fireEvent.click(addConvBtn);
 
     const convFactorInput = await screen.findByPlaceholderText('Hệ số');
@@ -270,7 +270,7 @@ describe('ProductCreatePage validation and submission', () => {
     fireEvent.change(minQtyInput, { target: { value: '20' } });
     fireEvent.change(targetQtyInput, { target: { value: '100' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Tạo sản phẩm/i });
+    const submitBtn = screen.getByRole('button', { name: /Lưu/i });
     fireEvent.change(convFactorInput, { target: { value: '4.5' } });
     fireEvent.click(submitBtn);
     expect(await screen.findByText('Đơn vị thùng yêu cầu hệ số quy đổi là số nguyên.')).toBeInTheDocument();

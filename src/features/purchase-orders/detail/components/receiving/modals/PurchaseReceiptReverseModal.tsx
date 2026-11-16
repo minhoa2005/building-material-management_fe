@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
 import { PurchaseEvidenceField } from './PurchaseEvidenceField';
 import { Modal, Input, Alert, Button } from '@shared/ui';
@@ -49,12 +50,12 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
 
     const trimmedReason = reason.trim();
     if (!trimmedReason || trimmedReason.length > 2000) {
-      setErrorMsg('Vui lòng nhập lý do đảo nhập kho (tối đa 2.000 ký tự).');
+      setErrorMsg('Vui lòng nhập lý do hoàn tác (tối đa 2.000 ký tự).');
       return;
     }
 
     if (poVersion === undefined) {
-      setErrorMsg('Thiếu thông tin phiên bản đơn mua hàng (expectedPoVersion).');
+      setErrorMsg('Chưa tải được thông tin đơn mua hàng. Vui lòng tải lại trang.');
       return;
     }
 
@@ -81,9 +82,9 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
         (err as { status: number }).status < 500
       ) {
         const errorData = (err as { data?: { message?: string } }).data;
-        setErrorMsg(errorData?.message || 'Không thể đảo phiếu nhập kho.');
+        setErrorMsg(errorData?.message || 'Không thể hoàn tác phiếu nhập kho.');
       } else {
-        setErrorMsg('Lỗi mạng trong quá trình đảo nhập. Bấm "Thử lại thao tác" để giữ nguyên phiên gửi.');
+        setErrorMsg('Lỗi mạng khi hoàn tác phiếu nhập. Bấm "Thử lại" để tiếp tục.');
       }
     }
   };
@@ -92,20 +93,20 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
     <Modal
       open={open}
       onCancel={onClose}
-      title={`Đảo phiếu nhập kho: ${receipt.documentNo}`}
+      title={`Hoàn tác phiếu nhập: ${receipt.documentNo}`}
       footer={null}
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-2">
         {/* Preflight warning */}
-        {preflightFailed && <Alert type="error" showIcon message="Không thể xác minh điều kiện đảo nhập." />}
+        {preflightFailed && <Alert type="error" showIcon message="Không thể kiểm tra điều kiện hoàn tác." />}
         {preflight?.eligible === false && (
           <Alert
             type="error"
             showIcon
-            message="Chứng từ không đủ điều kiện đảo nhập"
+            message="Phiếu nhập này chưa thể hoàn tác"
             description={
               preflight.reason ||
-              'Đã có giao dịch xuất phụ thuộc, hàng đã xếp kệ hoặc kho đang bị khóa kiểm kê.'
+              'Đã có giao dịch xuất hàng liên quan, hàng đã xếp kệ hoặc kho đang kiểm kê.'
             }
           />
         )}
@@ -113,19 +114,18 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
         {errorMsg && <Alert type={uncertain ? 'warning' : 'error'} showIcon message={errorMsg} />}
 
         <p className="text-sm text-slate-600">
-          Thao tác đảo nhập sẽ <strong className="text-rose-600">thu hồi toàn bộ số dư tồn kho</strong> đã
-          ghi nhận từ phiếu nhập này về trạng thái trước khi nhập, và tự động khôi phục hạn mức của đơn mua hàng (PO).
+          Thao tác hoàn tác sẽ <strong className="text-rose-600">trừ lại toàn bộ số lượng tồn kho</strong> đã
+          nhập từ phiếu này và khôi phục phần chưa nhận trên đơn mua hàng.
         </p>
 
         <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 text-slate-700">
-          <div>• Phiên bản phiếu nhập: <span className="font-mono font-semibold">{receipt.version}</span></div>
-          <div>• Phiên bản PO: <span className="font-mono font-semibold">{poVersion ?? '—'}</span></div>
-          <div>• Số dòng mặt hàng ảnh hưởng: <span className="font-semibold">{receipt.lines?.length ?? 0} dòng</span></div>
+          <div>• Số phiếu nhập: <span className="font-mono font-semibold">{receipt.documentNo}</span></div>
+          <div>• Số mặt hàng ảnh hưởng: <span className="font-semibold">{receipt.lines?.length ?? 0} dòng</span></div>
         </div>
 
         <div>
           <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Lý do đảo nhập kho <span className="text-rose-500">*</span>
+            Lý do hoàn tác <span className="text-rose-500">*</span>
           </label>
           <Input.TextArea
             value={reason}
@@ -148,17 +148,18 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
           }} />}
 
         <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-          <Button onClick={onClose} disabled={isReversing}>
+          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isReversing}>
             Hủy
           </Button>
           <Button
             type="primary"
             danger
             htmlType="submit"
+            leftIcon={uncertain ? <ReloadOutlined /> : <RollbackOutlined />}
             loading={isReversing || isCheckingPreflight}
             disabled={!evidenceId || evidenceBusy || (!uncertain && (!isEligible || poVersion === undefined))}
           >
-            {uncertain ? 'Thử lại thao tác' : 'Xác nhận đảo nhập'}
+            {uncertain ? 'Thử lại' : 'Hoàn tác'}
           </Button>
         </div>
       </form>

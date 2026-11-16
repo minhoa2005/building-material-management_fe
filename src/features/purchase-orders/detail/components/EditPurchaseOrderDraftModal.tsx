@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { DeleteOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
 import { vnToday } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
@@ -228,7 +228,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
 
       // One PO line per RR line; lots are split at inspection and receipt. Older drafts may still hold split lines.
       if (Array.from(groupMetaByRrLine.values()).some((g) => g.count > 1)) {
-        setError('Mỗi dòng yêu cầu chỉ có một dòng PO. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
+        setError('Mỗi dòng đề nghị chỉ có một dòng đơn mua. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
         submitting.current = false;
         return;
       }
@@ -269,7 +269,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     try {
       await update(payload).unwrap();
       pending.current = null;
-      message.success('Đã lưu PO nháp. Bạn có thể xác nhận PO khi thông tin đã đúng.');
+      message.success('Đã lưu nháp đơn mua. Bạn có thể mở đơn khi thông tin đã đúng.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -285,37 +285,38 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   return (
     <Dialog
       open
-      title={`Sửa PO nháp ${order.documentNo}`}
+      title={`Sửa đơn nháp ${order.documentNo}`}
       width={880}
       onClose={() => {
         if (!submitting.current && !uncertain) onClose();
       }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" disabled={locked} onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} disabled={locked} onClick={onClose}>
             Hủy
           </Button>
           <Button
             type="primary"
+            leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
             loading={isLoading}
             disabled={missingSource}
-            aria-label={uncertain ? 'Thử lưu lại cùng yêu cầu' : 'Lưu thay đổi'}
+            aria-label={uncertain ? 'Thử lại' : 'Lưu'}
             onClick={() => void save()}
           >
-            {uncertain ? 'Thử lưu lại cùng yêu cầu' : 'Lưu thay đổi'}
+            {uncertain ? 'Thử lại' : 'Lưu'}
           </Button>
         </div>
       }
     >
       <div className="space-y-4 py-4">
         <p>
-          Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ PO ở trạng thái Nháp.
+          Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ đơn mua ở trạng thái Nháp.
         </p>
         {missingSource && (
           <Alert
             type="warning"
             showIcon
-            message="Thiếu liên kết RR hoặc phê duyệt. Đóng form và tải lại PO để kiểm tra nguồn."
+            message="Thiếu liên kết đề nghị nhập hàng. Đóng cửa sổ và tải lại đơn mua."
           />
         )}
         {error && <Alert type="error" showIcon message={error} />}
@@ -359,8 +360,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
           {suppliers.isError && (
             <Alert
               type="warning"
-              message="Không tải được danh sách nhà cung cấp. Có thể giữ NCC hiện tại hoặc thử tải lại."
-              action={<Button onClick={() => void suppliers.refetch()}>Tải lại NCC</Button>}
+              message="Không tải được danh sách nhà cung cấp. Có thể giữ nhà cung cấp hiện tại hoặc thử lại."
+              action={<Button icon={<ReloadOutlined />} onClick={() => void suppliers.refetch()}>Thử lại</Button>}
             />
           )}
         </Form>

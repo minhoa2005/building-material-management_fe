@@ -1,4 +1,4 @@
-import { AuditOutlined } from '@ant-design/icons';
+import { AuditOutlined, CloseOutlined, ReloadOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Form, Input, Select } from '@shared/ui';
 import { vnToday } from '@shared/lib';
 import type { ReplenishmentOptionWarehouse } from '../replenishmentTypes';
@@ -110,35 +110,38 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
         {!isInitialData && !uncertain && (
           <Button
             className="w-full justify-center bg-brand-primary text-white hover:bg-brand-primary/90"
+            leftIcon={<SendOutlined />}
             disabled={evaluating}
             loading={saving}
             onClick={() => onSave(true)}
           >
-            Gửi duyệt ngay
+            Gửi duyệt
           </Button>
         )}
 
         <Button
           variant="outline"
           className="w-full justify-center"
+          leftIcon={uncertain ? <ReloadOutlined /> : <SaveOutlined />}
           disabled={evaluating}
           loading={saving}
           onClick={() => onSave(false)}
         >
           {uncertain
-            ? 'Thử lại lần lưu trước'
+            ? 'Thử lại'
             : isInitialData
-            ? 'Lưu thay đổi'
+            ? 'Lưu'
             : 'Lưu nháp'}
         </Button>
 
         <Button
           variant="ghost"
           className="w-full justify-center text-text-secondary hover:text-text-main"
+          leftIcon={<CloseOutlined />}
           disabled={saving || uncertain}
           onClick={onCancel}
         >
-          Hủy bỏ
+          Hủy
         </Button>
       </div>
     </Card>

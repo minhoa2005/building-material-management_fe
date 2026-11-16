@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ActionDropdown, Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -39,7 +38,6 @@ export function ReceiptsListPage() {
     .map(({ value, label }) => ({ key: value, label, onClick: () => navigate(value === 'PURCHASE' ? '/inspections/create' : `/receipts/create?kind=${value}`) }));
 
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title="Phiếu nhập kho" />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
       <div className="flex flex-wrap items-end gap-4">
@@ -58,16 +56,16 @@ export function ReceiptsListPage() {
           <Input type="month" aria-label="Tháng lập phiếu" value={month} onChange={e => { setMonth(e.target.value); setPage(1); }} /></label>
         <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-52" value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />
-        {(kind || status || warehouseId || month || search) && <Button onClick={() => {
+        {(kind || status || warehouseId || month || search) && <Button icon={<ClearOutlined />} onClick={() => {
           setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
         }}>Xóa lọc</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Tải lại</Button>
+        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Làm mới</Button>
         {createActions.length > 0 && <ActionDropdown label="Tạo phiếu" icon={<PlusOutlined />} actions={createActions} />}
       </div>
     </div>
-    {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />}
+    {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
     <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
       <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching} dataSource={query.currentData?.data.items ?? []}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}

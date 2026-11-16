@@ -45,24 +45,24 @@ describe('SupplierDetailPage', () => {
     // Header info
     expect(await screen.findByRole('heading', { name: /Công ty Cổ phần Prime Group/i })).toBeInTheDocument();
     expect(screen.getByText(/Mã: SUP-PRIME/)).toBeInTheDocument();
-    expect(screen.getByText(/ACTIVE - Đang hợp tác/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đang hợp tác/i)).toBeInTheDocument();
 
     // Action buttons
-    expect(screen.getByRole('button', { name: /Chỉnh sửa hồ sơ/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Đổi trạng thái hợp tác/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /(?:edit\s+)?Sửa$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Trạng thái/i })).not.toBeInTheDocument();
 
     // Tabs
-    expect(screen.getByRole('tab', { name: /Hồ sơ chi tiết & Ghi chú/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Chứng từ liên quan/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Lịch sử kiểm toán/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Thông tin chung/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Phiếu liên quan/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Lịch sử thay đổi/i })).toBeInTheDocument();
   });
 
   it('renders read-only view for owner and allows status change', async () => {
     renderPage('sup-01', 'owner');
 
     expect(await screen.findByRole('heading', { name: /Công ty Cổ phần Prime Group/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Chỉnh sửa hồ sơ/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Đổi trạng thái hợp tác/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /(?:edit\s+)?Sửa$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Trạng thái/i })).toBeInTheDocument();
   });
 
   it('blocks unauthorized roles with 403 Result', () => {
@@ -70,13 +70,13 @@ describe('SupplierDetailPage', () => {
     expect(screen.getByText(/Truy cập bị từ chối/i)).toBeInTheDocument();
   });
 
-  it('opens edit modal when accountant clicks Chỉnh sửa hồ sơ', async () => {
+  it('opens edit modal when accountant clicks Sửa', async () => {
     renderPage('sup-01', 'accountant');
 
-    const editBtn = await screen.findByRole('button', { name: /Chỉnh sửa hồ sơ/i });
+    const editBtn = await screen.findByRole('button', { name: /(?:edit\s+)?Sửa$/i });
     await userEvent.click(editBtn);
 
-    expect(screen.getByText(/Chỉnh sửa hồ sơ nhà cung cấp: Công ty Cổ phần Prime Group/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sửa thông tin: Công ty Cổ phần Prime Group/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Công ty Cổ phần Prime Group')).toBeInTheDocument();
   });
 
@@ -86,14 +86,14 @@ describe('SupplierDetailPage', () => {
     expect(await screen.findByRole('heading', { name: /Công ty Cổ phần Prime Group/i })).toBeInTheDocument();
 
     // Click Documents tab
-    const docsTab = screen.getByRole('tab', { name: /Chứng từ liên quan/i });
+    const docsTab = screen.getByRole('tab', { name: /Phiếu liên quan/i });
     await userEvent.click(docsTab);
     expect(await screen.findByText('PO-202610-001')).toBeInTheDocument();
 
     // Click History tab
-    const historyTab = screen.getByRole('tab', { name: /Lịch sử kiểm toán/i });
+    const historyTab = screen.getByRole('tab', { name: /Lịch sử thay đổi/i });
     await userEvent.click(historyTab);
-    expect(await screen.findByText('CREATE_SUPPLIER')).toBeInTheDocument();
+    expect(await screen.findByText('Tạo nhà cung cấp')).toBeInTheDocument();
   });
 
   it('navigates back to the previous page or falls back to /suppliers on direct entry', async () => {
