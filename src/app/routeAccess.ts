@@ -11,6 +11,7 @@ export function routePermission(path: string): string | undefined {
         return 'sales_order:' + (create ? 'create' : 'read');
     if (area === 'picking-tasks')
         return 'picking_task:read';
+    if (area === 'goods-issues') return 'goods_issue:' + (create ? 'create' : 'read');
     if (area === 'outbound-deliveries')
         return 'outbound_delivery:read';
     if (area === 'reports')

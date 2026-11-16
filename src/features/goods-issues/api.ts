@@ -1,0 +1,31 @@
+import { baseApi } from '@shared/lib';
+
+export type IssueItem = { _id: string; productId: string; productNameSnapshot: string; baseUnitSnapshot: string; qtyBase: string; note?: string;
+  enteredQty: string; enteredUnit: string; lotLabel: string; sourceLocations: string[]; stagingLocations: string[]; preparedQtyBase: string | null; issuedQtyBase: string };
+type DocumentRef = { id: string; documentNo: string };
+export type IssueTask = DocumentRef & { workflowStatus: string; version: number; canConfirm: boolean;
+  items: { _id: string; productNameSnapshot: string; lotLabel: string; sourceLocation: string; stagingLocation: string; qtyBase: string; actualQtyBase: string; baseUnitSnapshot: string }[] };
+export type GoodsIssue = DocumentRef & { workflowStatus: string; version: number; createdAt: string; occurredAt?: string; postedAt?: string; note?: string; cancelReason?: string;
+  header: { issueKind: 'SALE' | 'OTHER'; referenceNo?: string; reasonText?: string }; manualReference?: boolean;
+  warehouse: { id: string; code: string; name: string }; deliveryOrder: DocumentRef | null; issueRequest: DocumentRef | null; salesOrder: DocumentRef | null;
+  stockSources?: { id: string; productId: string; lotLabel: string; location: string; availableQtyBase: string }[];
+  items: IssueItem[]; tasks: IssueTask[]; stagingLocations: { id: string; code: string }[];
+  capabilities: { canEdit: boolean; canCancel: boolean; canApprove?: boolean; canCreatePicking: boolean; canPost: boolean };
+  handovers?: { documentNo: string; header: { recipientName: string; vehiclePlate?: string; handedOverAt: string } }[] };
+export type IssueOptions = { deliveries?: DocumentRef[]; delivery?: DocumentRef & { version: number };
+  salesOnly?: boolean; warehouses?: { id: string; code: string; name: string }[]; products?: { id: string; sku: string; name: string; baseUnit: string; wholeBaseUnits: boolean }[];
+  conversions?: { id: string; productId: string; unit: string; basePerUnit: string; isArea?: boolean }[];
+  lines: { reservationId: string; productName: string; lotLabel: string; sourceLocation: string; baseUnit: string; remainingQtyBase: string }[] };
+export type IssueFilters = { page: number; q?: string; sourceRequest?: string; status?: string; from?: string; to?: string };
+export type Versioned = { idempotencyKey: string; expectedVersion: number };
+type Envelope<T> = { data: T };
+const api = baseApi.injectEndpoints({ endpoints: b => ({
+  goodsIssues: b.query<{ items: GoodsIssue[]; total: number }, IssueFilters>({ query: params => ({ url: '/goods-issues', params: { ...params, limit: 20 } }), transformResponse: (r: Envelope<{ items: GoodsIssue[]; total: number }>) => r.data, providesTags: ['Orders'] }),
+  goodsIssue: b.query<GoodsIssue, string>({ query: id => `/goods-issues/${encodeURIComponent(id)}`, transformResponse: (r: Envelope<GoodsIssue>) => r.data, providesTags: ['Orders'] }),
+  goodsIssueOptions: b.query<IssueOptions, { deliveryOrderId?: string; q?: string }>({ query: params => ({ url: '/goods-issues/options', params }), transformResponse: (r: Envelope<IssueOptions>) => r.data, providesTags: ['Orders'] }),
+  createGoodsIssue: b.mutation<{ id: string }, Versioned & { warehouseId: string; issueKind: 'SALE' | 'OTHER'; referenceNo: string; reasonText?: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] }>({ query: body => ({ url: '/goods-issues', method: 'POST', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),
+  updateGoodsIssue: b.mutation<{ id: string }, { id: string; body: Versioned & { note: string; lines: { lineId: string; qtyBase: string }[] } }>({ query: ({ id, body }) => ({ url: `/goods-issues/${encodeURIComponent(id)}`, method: 'PUT', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),
+  goodsIssueCommand: b.mutation<{ id: string }, { id: string; action: 'post' | 'cancel' | 'picking-tasks' | 'approve'; body: Versioned & { recipientName?: string; vehiclePlate?: string; reason?: string; destinations?: { lineId: string; locationId: string }[]; allocations?: { lineId: string; sourceBalanceId: string; locationId: string; qtyBase: string }[] } }>({ query: ({ id, action, body }) => ({ url: `/goods-issues/${encodeURIComponent(id)}/${action}`, method: 'POST', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),
+  confirmIssuePicking: b.mutation<{ id: string }, { id: string; body: Versioned & { lines: { lineId: string; qtyBase: string }[] } }>({ query: ({ id, body }) => ({ url: `/picking-tasks/${encodeURIComponent(id)}/confirm`, method: 'POST', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),
+}) });
+export const { useGoodsIssuesQuery, useGoodsIssueQuery, useGoodsIssueOptionsQuery, useCreateGoodsIssueMutation, useUpdateGoodsIssueMutation, useGoodsIssueCommandMutation, useConfirmIssuePickingMutation } = api;

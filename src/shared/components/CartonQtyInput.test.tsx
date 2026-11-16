@@ -17,6 +17,12 @@ describe('carton quantity helpers', () => {
     expect(joinCartons('', '', 40)).toBe('');
     expect(joinCartons('2', '1', undefined)).toBe('');
   });
+  it('accepts fractional cartons only when the outbound flow opts in, with exact base conversion', () => {
+    expect(joinCartons('1.5', '', '4', true)).toBe('6');
+    expect(joinCartons('1.5', '1', '4', true)).toBe('7');
+    expect(joinCartons('1.5', '', '4')).toBe('');
+    expect(joinCartons('0.000001', '', '0.000001', true)).toBe('');
+  });
   it('formats read-only text and falls back without a carton size', () => {
     expect(formatCartons('435', 40, 'Viên')).toBe('10 Thùng + 35 Viên');
     expect(formatCartons('80', 40, 'Viên')).toBe('2 Thùng');
