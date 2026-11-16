@@ -76,14 +76,14 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
       renderWithRole(<ProductListPage />, '/products');
 
       // Product columns
-      expect(await screen.findByRole('columnheader', { name: /Mã SKU & Tên sản phẩm/i })).toBeInTheDocument();
+      expect(await screen.findByRole('columnheader', { name: /Mã hàng & Tên sản phẩm/i })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: /Phân loại/i })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: /Kích thước/i })).toBeInTheDocument();
-      expect(screen.getByRole('columnheader', { name: /Đơn vị gốc/i })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: /Đơn vị cơ bản/i })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: /Trạng thái/i })).toBeInTheDocument();
 
       // Mutation controls hidden for warehouse
-      expect(screen.queryByRole('button', { name: /Thêm sản phẩm/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Thêm mới|Thêm sản phẩm/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Tạo Sản Phẩm Mới/i })).not.toBeInTheDocument();
     });
   });
@@ -116,20 +116,20 @@ describe('Warehouse access permissions and screens alignment (inventory-staff.md
       renderWithRole(<ProductDetailPage />, '/products/prod-01');
 
       // Product tabs
-      expect(await screen.findByRole('tab', { name: /Quy cách đóng gói & Quy đổi/i })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: /Chính sách tồn an toàn theo kho/i })).not.toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: /Quy đổi đơn vị/i })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: /Định mức tồn kho/i })).not.toBeInTheDocument();
 
       // Hides edit button
-      expect(screen.queryByRole('button', { name: /Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Sửa$|Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
     });
   });
 
   describe('M-N04: LotsListPage for warehouse', () => {
-    it('has "+ Tạo lô" button, hides "Sửa" button on rows, and filters to assigned warehouse', () => {
+    it('has "Thêm mới" button, hides "Sửa" button on rows, and filters to assigned warehouse', () => {
       renderWithRole(<LotsListPage />, '/lots', 'wh-01');
 
       // Create lot button present for warehouse (UC-16)
-      expect(screen.getByRole('button', { name: /\+ Tạo lô/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Thêm mới|\+ Tạo lô/i })).toBeInTheDocument();
 
       // Row-level edit button hidden for warehouse
       expect(screen.queryByRole('button', { name: /^Sửa$/i })).not.toBeInTheDocument();

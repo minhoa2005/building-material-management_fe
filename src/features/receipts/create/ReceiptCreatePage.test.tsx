@@ -60,20 +60,59 @@ it('receives a locked customer return with evidence and opens the generated rece
 
   fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '4' } });
   await choose('Vị trí nhận', 'RCV-1');
-  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
-  expect(await screen.findByText('Chọn ít nhất một minh chứng.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
+  expect(await screen.findByText('Chọn ít nhất một tệp đính kèm.')).toBeInTheDocument();
 
-  await choose('Minh chứng', 'anh-tra-hang.jpg');
-  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  await choose('Tệp đính kèm', 'anh-tra-hang.jpg');
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText('Thao tác sẽ ghi tăng tồn ngay.')).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi tồn' }));
+  expect(within(dialog).getByText('Thao tác sẽ cộng hàng vào tồn kho ngay.')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Nhập kho' }));
 
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 5, evidenceIds: ['ev1'],
     lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
   }));
   expect(await screen.findByText('at /receipts/gr-9?kind=CUSTOMER_RETURN')).toBeInTheDocument();
+});
+
+it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volume', async () => {
+  let body: { lines?: unknown[] } | undefined;
+  server.use(
+    http.get('*/failed-deliveries/fd1', () => wrap({
+      _id: 'fd1', documentNo: 'FD-1', version: 2, workflowStatus: 'INSPECTED',
+      header: { warehouseId: 'wh' }, warehouseName: 'Kho A', evidence: [{ _id: 'ev1', originalName: 'anh-giao.jpg' }],
+      items: [
+        { _id: 'torn', productNameSnapshot: 'Gạch rách', lotCode: 'L-01', baseUnitSnapshot: 'PIECE', baseUnitsPerPackage: '4' },
+        { _id: 'loose', productNameSnapshot: 'Gạch lẻ', lotCode: 'L-01', baseUnitSnapshot: 'PIECE', baseUnitsPerPackage: '4' },
+      ],
+      receivableLines: [
+        { lineId: 'torn', remainingQtyBase: '3', allowedQualities: ['GOOD'], packagingCondition: 'TORN' },
+        { lineId: 'loose', remainingQtyBase: '3', allowedQualities: ['GOOD'], packagingCondition: 'LOOSE' },
+      ],
+    })),
+    http.get('*/warehouse-locations', locations),
+    http.post('*/failed-deliveries/fd1/receipt', async ({ request }) => {
+      body = await request.json() as { lines?: unknown[] };
+      return wrap({ id: 'fd1', version: 3, workflowStatus: 'RECEIVED', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-fd' }] });
+    }),
+  );
+  renderPage('/receipts/create?kind=FAILED_DELIVERY&sourceId=fd1', ['failed_delivery:post', 'failed_delivery:read']);
+
+  expect(await screen.findByText('Gạch lẻ')).toBeInTheDocument();
+  for (const combobox of screen.getAllByRole('combobox', { name: 'Vị trí nhận' })) {
+    fireEvent.mouseDown(combobox);
+    const options = await screen.findAllByTitle('RCV-1');
+    fireEvent.click(options[options.length - 1]);
+  }
+  await choose('Tệp đính kèm', 'anh-giao.jpg');
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Nhập kho' }));
+
+  await waitFor(() => expect(body?.lines).toEqual([
+    expect.objectContaining({ lineId: 'torn', portions: [{ packagingState: 'OPEN', quantityBase: '3' }] }),
+    expect.objectContaining({ lineId: 'loose', portions: [{ packagingState: 'LOOSE', quantityBase: '3' }] }),
+  ]));
 });
 
 it('requires a damage reason for transfer goods and sends dispatch line IDs', async () => {
@@ -101,11 +140,11 @@ it('requires a damage reason for transfer goods and sends dispatch line IDs', as
   expect(screen.queryByTitle('RCV-1')).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle('QA-1'));
 
-  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
   expect(await screen.findByText('Nhập lý do hư hỏng cho Gạch men.')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Lý do hư hỏng'), { target: { value: 'Vỡ góc khi vận chuyển' } });
-  fireEvent.click(screen.getByRole('button', { name: /Ghi tồn/ }));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ghi tồn' }));
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Nhập kho' }));
 
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 3,
@@ -168,7 +207,7 @@ it('returns to the previous page on back/cancel or falls back to /receipts on di
     </Provider>,
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Hủy' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Hủy/ }));
   expect(await screen.findByText('at /returns/cr-9')).toBeInTheDocument();
 
   cleanup();

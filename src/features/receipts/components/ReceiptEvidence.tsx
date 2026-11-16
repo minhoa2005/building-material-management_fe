@@ -16,10 +16,10 @@ export function ReceiptEvidence({ id, disabled, onUploaded }: { id: string; disa
         onUploaded?.(data._id);
         message.success(`Đã đính kèm ${file.name}`);
       } catch (error) {
-        message.error(commandError(error, 'Không tải được minh chứng'));
+        message.error(commandError(error, 'Không tải được tệp đính kèm'));
       }
       return false;
     }}>
-    <Button leftIcon={<PaperClipOutlined />} loading={isLoading} disabled={disabled}>Đính kèm minh chứng</Button>
+    <Button leftIcon={<PaperClipOutlined />} loading={isLoading} disabled={disabled}>Đính kèm</Button>
   </Upload>;
 }

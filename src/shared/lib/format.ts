@@ -22,3 +22,8 @@ export function formatDate(dateInput?: string | number | Date | null, timeZone?:
   }).format(date);
 }
 
+
+/** Today as YYYY-MM-DD in Vietnam time, for date-input bounds. */
+export function vnToday(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+}

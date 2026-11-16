@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { DeleteOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery } from '@features/replenishments/api/replenishmentsApi';
 import {
@@ -12,8 +13,10 @@ import {
   formatScaledDecimal,
   MAX_LINE_NOTE_LENGTH,
   parseDecimalToScaled,
+  sumLineAmounts,
   sumScaledQuantitiesByGroup,
   validateLineNote,
+  validateUnitPrice,
 } from '../../components/purchaseOrderLineUtils';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
@@ -29,6 +32,7 @@ interface DraftLineState {
   approvalId: string;
   enteredQty: string;
   enteredUomCode: string;
+  unitPurchasePrice: string;
   note: string;
   productLabel: string;
   touchedQty?: boolean;
@@ -59,6 +63,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         approvalId: line.approvalId ?? '',
         enteredQty: line.enteredQty,
         enteredUomCode: line.enteredUomCode ?? 'đơn vị đặt mua',
+        unitPurchasePrice: line.unitPurchasePrice ?? '',
         note: line.note ?? '',
         productLabel: product?.name ?? product?.sku ?? line.id,
       };
@@ -158,7 +163,12 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
           ? `Tổng các dòng cùng yêu cầu (${formatScaledDecimal(groupMeta.totalScaled)}) vượt phần còn lại (${limitStr} ${line.enteredUomCode}).`
           : `Tối đa ${limitStr} ${line.enteredUomCode}.`;
     }
-    return { qtyError, noteError: validateLineNote(line.note) };
+    const priceError = submitAttempted || line.unitPurchasePrice ? validateUnitPrice(line.unitPurchasePrice) : undefined;
+    return { qtyError, noteError: validateLineNote(line.note), priceError };
+  };
+
+  const handlePriceChange = (localKey: string, unitPurchasePrice: string) => {
+    setDraftLines((prev) => prev.map((l) => (l.localKey === localKey ? { ...l, unitPurchasePrice } : l)));
   };
 
   const handleQtyChange = (localKey: string, enteredQty: string) => {
@@ -203,6 +213,12 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         return;
       }
 
+      if (draftLines.some((line) => Boolean(validateUnitPrice(line.unitPurchasePrice)))) {
+        setError('Vui lòng nhập đơn giá mua cho từng dòng.');
+        submitting.current = false;
+        return;
+      }
+
       const invalidNote = draftLines.some((line) => Boolean(validateLineNote(line.note)));
       if (invalidNote) {
         setError(`Ghi chú dòng tối đa ${MAX_LINE_NOTE_LENGTH} ký tự.`);
@@ -212,7 +228,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
 
       // One PO line per RR line; lots are split at inspection and receipt. Older drafts may still hold split lines.
       if (Array.from(groupMetaByRrLine.values()).some((g) => g.count > 1)) {
-        setError('Mỗi dòng yêu cầu chỉ có một dòng PO. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
+        setError('Mỗi dòng đề nghị chỉ có một dòng đơn mua. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
         submitting.current = false;
         return;
       }
@@ -243,6 +259,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             rrLineId: line.rrLineId,
             approvalId: line.approvalId,
             enteredQty: line.enteredQty.trim(),
+            unitPurchasePrice: line.unitPurchasePrice.trim(),
             ...(trimmedNote ? { note: trimmedNote } : {}),
           };
         }),
@@ -252,7 +269,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     try {
       await update(payload).unwrap();
       pending.current = null;
-      message.success('Đã lưu PO nháp. Bạn có thể xác nhận PO khi thông tin đã đúng.');
+      message.success('Đã lưu nháp đơn mua. Bạn có thể mở đơn khi thông tin đã đúng.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -268,37 +285,38 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   return (
     <Dialog
       open
-      title={`Sửa PO nháp ${order.documentNo}`}
+      title={`Sửa đơn nháp ${order.documentNo}`}
       width={880}
       onClose={() => {
         if (!submitting.current && !uncertain) onClose();
       }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" disabled={locked} onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} disabled={locked} onClick={onClose}>
             Hủy
           </Button>
           <Button
             type="primary"
+            leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
             loading={isLoading}
             disabled={missingSource}
-            aria-label={uncertain ? 'Thử lưu lại cùng yêu cầu' : 'Lưu thay đổi'}
+            aria-label={uncertain ? 'Thử lại' : 'Lưu'}
             onClick={() => void save()}
           >
-            {uncertain ? 'Thử lưu lại cùng yêu cầu' : 'Lưu thay đổi'}
+            {uncertain ? 'Thử lại' : 'Lưu'}
           </Button>
         </div>
       }
     >
       <div className="space-y-4 py-4">
         <p>
-          Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ PO ở trạng thái Nháp.
+          Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ đơn mua ở trạng thái Nháp.
         </p>
         {missingSource && (
           <Alert
             type="warning"
             showIcon
-            message="Thiếu liên kết RR hoặc phê duyệt. Đóng form và tải lại PO để kiểm tra nguồn."
+            message="Thiếu liên kết đề nghị nhập hàng. Đóng cửa sổ và tải lại đơn mua."
           />
         )}
         {error && <Alert type="error" showIcon message={error} />}
@@ -326,28 +344,40 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             >
               <Select loading={suppliers.isLoading} options={options} showSearch optionFilterProp="label" />
             </Form.Item>
-            <Form.Item name="expectedOn" label="Ngày dự kiến giao">
-              <Input type="date" />
+            <Form.Item
+              name="expectedOn"
+              label="Ngày dự kiến giao"
+              rules={[{
+                // A saved date stays as is; a newly chosen one may not be in the past.
+                validator: (_, value?: string) => value && value !== initialDate && value < vnToday()
+                  ? Promise.reject(new Error('Không được trước hôm nay.'))
+                  : Promise.resolve(),
+              }]}
+            >
+              <Input type="date" min={vnToday()} />
             </Form.Item>
           </div>
           {suppliers.isError && (
             <Alert
               type="warning"
-              message="Không tải được danh sách nhà cung cấp. Có thể giữ NCC hiện tại hoặc thử tải lại."
-              action={<Button onClick={() => void suppliers.refetch()}>Tải lại NCC</Button>}
+              message="Không tải được danh sách nhà cung cấp. Có thể giữ nhà cung cấp hiện tại hoặc thử lại."
+              action={<Button icon={<ReloadOutlined />} onClick={() => void suppliers.refetch()}>Thử lại</Button>}
             />
           )}
         </Form>
 
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-semibold text-text-main m-0">Số lượng &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
+          <h3 className="font-semibold text-text-main m-0">Số lượng, đơn giá &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
+          <span className="text-sm text-text-secondary tabular-nums">
+            Tổng tiền: <strong className="text-brand">{Number(sumLineAmounts(draftLines)).toLocaleString('vi-VN')} VND</strong>
+          </span>
         </div>
         <div className="max-h-[48vh] overflow-y-auto space-y-3 pr-1">
           {draftLines.map((line) => {
             const pos = linePositionMap.get(line.localKey) ?? 1;
             const groupMeta = groupMetaByRrLine.get(line.rrLineId);
             const groupCount = groupMeta?.count ?? 1;
-            const { qtyError, noteError } = getLineValidation(line);
+            const { qtyError, noteError, priceError } = getLineValidation(line);
             const qtyAria =
               pos > 1 ? `Số lượng đặt mua ${line.productLabel} (dòng ${pos})` : `Số lượng đặt mua ${line.productLabel}`;
             const noteAria =
@@ -396,7 +426,22 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-3">
+                    <label className="block text-xs font-medium text-text-secondary mb-1">
+                      Đơn giá (VND)
+                    </label>
+                    <Input
+                      inputMode="decimal"
+                      aria-label={`Đơn giá mua ${line.productLabel}${pos > 1 ? ` (dòng ${pos})` : ''}`}
+                      placeholder="Nhập giá..."
+                      value={line.unitPurchasePrice}
+                      disabled={locked}
+                      onChange={(e) => handlePriceChange(line.localKey, e.target.value)}
+                      className={`tabular-nums ${priceError ? 'border-rose-500! focus:border-rose-500!' : ''}`}
+                    />
+                    {priceError && <div className="text-xs text-rose-600 mt-1">{priceError}</div>}
+                  </div>
+                  <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-text-secondary mb-1">
                       Số lượng ({line.enteredUomCode})
                     </label>
@@ -411,7 +456,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     />
                     {qtyError && <div className="text-xs text-rose-600 mt-1">{qtyError}</div>}
                   </div>
-                  <div className="sm:col-span-7">
+                  <div className="sm:col-span-6">
                     <label className="block text-xs font-medium text-text-secondary mb-1">
                       Ghi chú (tùy chọn)
                     </label>

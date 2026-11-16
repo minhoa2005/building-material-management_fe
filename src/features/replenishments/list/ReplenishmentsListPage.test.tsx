@@ -28,9 +28,9 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
   it('renders page header without subtitle and renders action buttons for warehouse', async () => {
     renderListPage('warehouse');
 
-    expect(await screen.findByRole('heading', { name: /Yêu cầu bổ sung hàng/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Đề nghị nhập hàng/ })).toBeInTheDocument();
     expect(screen.queryByText(/Quản lý và theo dõi danh sách các phiếu/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tạo yêu cầu/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tạo mới/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Làm mới/ })).toBeInTheDocument();
   });
 
@@ -49,7 +49,7 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
   it('renders search and filter date controls in top toolbar', async () => {
     renderListPage('owner');
 
-    expect(await screen.findByPlaceholderText(/Tìm mã yêu cầu/)).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/Tìm theo số đề nghị/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tất cả' })).toBeInTheDocument();
     expect(screen.getByText('Từ ngày:')).toBeInTheDocument();
     expect(screen.getByText('Đến:')).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
   it('allows entering a debounced search term for documentNo without a search button', async () => {
     renderListPage('owner');
 
-    const searchInput = await screen.findByPlaceholderText(/Tìm mã yêu cầu/);
+    const searchInput = await screen.findByPlaceholderText(/Tìm theo số đề nghị/);
     expect(screen.queryByRole('button', { name: /Tìm kiếm/ })).not.toBeInTheDocument();
     fireEvent.change(searchInput, { target: { value: 'RR-20261027-0001' } });
     expect(searchInput).toHaveValue('RR-20261027-0001');

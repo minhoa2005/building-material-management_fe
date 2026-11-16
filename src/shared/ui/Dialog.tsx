@@ -42,10 +42,12 @@ export const Dialog: FC<DialogProps> = ({
   const titleRow = hasTitle ? (
     <div
       data-testid="dialog-title-row"
-      className="flex items-center gap-2 text-text-main font-bold text-base pb-2 border-b border-dialog-header-border"
+      // pr-8 keeps the title clear of the absolutely positioned close button;
+      // long document codes wrap instead of running under it on phones.
+      className="flex items-center gap-2 pr-8 text-text-main font-bold text-base pb-2 border-b border-dialog-header-border"
     >
       {icon ? <span className="text-dialog-icon">{icon}</span> : null}
-      {title ? <span>{title}</span> : null}
+      {title ? <span className="min-w-0 break-words">{title}</span> : null}
     </div>
   ) : undefined;
 

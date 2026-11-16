@@ -99,7 +99,7 @@ type Evidence = { _id: string; originalName?: string };
 type SourceKind = 'CUSTOMER_RETURN' | 'FAILED_DELIVERY';
 export type SourceQuality = 'GOOD' | 'DAMAGED' | 'BLOCKED';
 type SourceReceiptLineInput = { lineId: string; qtyBase: string; locationId: string; qualityCode: SourceQuality;
-  portions?: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3: string }> };
+  portions?: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }> };
 export type SourceReceiptInput = { kind: SourceKind; id: string; body: {
   expectedVersion: number; idempotencyKey: string; note?: string; evidenceIds: string[]; lines: SourceReceiptLineInput[];
 } };

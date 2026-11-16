@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EyeOutlined } from '@ant-design/icons';
+import { EyeOutlined, FileTextOutlined } from '@ant-design/icons';
 import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import {
@@ -92,16 +92,17 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       },
     },
     {
-      title: 'Phiếu nhập liên kết',
+      title: 'Phiếu nhập',
       key: 'gr',
       render: (_, record) =>
         record.goodsReceiptId ? (
           <Button
             size="small"
             variant="outline"
+            leftIcon={<FileTextOutlined />}
             onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
           >
-            Mở phiếu nhập
+            Phiếu nhập
           </Button>
         ) : (
           <span className="text-xs text-slate-400">Chưa tạo</span>
@@ -117,7 +118,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
           leftIcon={<EyeOutlined />}
           onClick={() => navigate(`/inspections/${record._id}`)}
         >
-          Chi tiết
+          Xem
         </Button>
       ),
     },
@@ -135,7 +136,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
               Lịch sử các lần nhận & kiểm hàng ({total})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Các đợt giao hàng thực tế của nhà cung cấp kèm biên bản kiểm tra chất lượng.
+              Các đợt giao hàng thực tế của nhà cung cấp kèm phiếu kiểm tra chất lượng.
             </p>
           </div>
         </div>

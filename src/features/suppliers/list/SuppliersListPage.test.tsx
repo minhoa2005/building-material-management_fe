@@ -23,7 +23,7 @@ describe('supplier list access', () => {
       </Provider>,
     );
 
-    expect(screen.getByRole('button', { name: /Thêm nhà cung cấp/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thêm mới/i })).toBeInTheDocument();
     expect(await screen.findByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
     expect(screen.getByText('SUP-PRIME')).toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ describe('supplier list access', () => {
       </Provider>,
     );
 
-    expect(screen.queryByRole('button', { name: /Thêm nhà cung cấp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm mới|Thêm nhà cung cấp/i })).not.toBeInTheDocument();
   });
 
   it('blocks unauthorized roles', () => {

@@ -16,12 +16,12 @@ describe('UomFormModal area field', () => {
     fireEvent.change(screen.getByPlaceholderText(/VD: VIEN/), { target: { value: 'm2' } });
     fireEvent.change(screen.getByPlaceholderText(/VD: Viên/), { target: { value: 'Mét vuông' } });
     fireEvent.change(screen.getByPlaceholderText(/1000000 cho M2/), { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn vị/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo mới/ }));
     expect(await screen.findByText(/phải là số dương/)).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByPlaceholderText(/1000000 cho M2/), { target: { value: '1000000' } });
-    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn vị/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo mới/ }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ code: 'M2', name: 'Mét vuông', areaMm2: '1000000' }));
   });
 
@@ -29,7 +29,7 @@ describe('UomFormModal area field', () => {
     const { unmount } = render(<UomFormModal open onClose={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText(/VD: VIEN/), { target: { value: 'box' } });
     fireEvent.change(screen.getByPlaceholderText(/VD: Viên/), { target: { value: 'Hộp' } });
-    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn vị/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo mới/ }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ code: 'BOX', name: 'Hộp' }));
     unmount();
 
