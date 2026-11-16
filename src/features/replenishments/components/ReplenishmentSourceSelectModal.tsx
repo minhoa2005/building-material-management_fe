@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
   ApartmentOutlined,
+  CheckOutlined,
   SearchOutlined,
   ReloadOutlined,
   ShoppingOutlined,
@@ -188,7 +189,7 @@ export const ReplenishmentSourceSelectModal: React.FC<
             </div>
             <div className="flex items-center gap-2 text-text-secondary">
               <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-border-divider font-semibold text-text-main">
-                SKU: {productSku || "---"}
+                Mã hàng: {productSku || "---"}
               </span>
               {warehouseName && (
                 <span>
@@ -389,20 +390,9 @@ export const ReplenishmentSourceSelectModal: React.FC<
                   },
                 },
                 {
-                  title: "Phiên bản",
-                  key: "version",
-                  width: 90,
-                  align: "center",
-                  render: (_, doc) => (
-                    <span className="text-xs text-text-secondary font-mono">
-                      v{doc.version}
-                    </span>
-                  ),
-                },
-                {
                   title: "Thao tác",
                   key: "action",
-                  width: 80,
+                  width: 90,
                   align: "center",
                   render: (_, doc) => {
                     const isMultiLineSo =
@@ -412,6 +402,7 @@ export const ReplenishmentSourceSelectModal: React.FC<
                       <Button
                         type="primary"
                         size="small"
+                        leftIcon={<CheckOutlined />}
                         className="text-xs font-medium"
                         onClick={(e) => {
                           e.stopPropagation();

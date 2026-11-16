@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
@@ -36,7 +35,7 @@ export function CustodyDetailPage() {
   const target = (line: ReceivingDocumentLine) => destinations[line._id] ?? locations[0]?._id;
   const measured = (line: ReceivingDocumentLine) => line.details.packagingCondition !== 'SEALED';
   const valid = lines.length > 0
-    && lines.every(row => target(row) && (!measured(row) || !quantityError(volumes[row._id])));
+    && lines.every(row => target(row) && (!measured(row) || !volumes[row._id] || !quantityError(volumes[row._id])));
 
   const handlePost = async () => {
     if (!editable || (!command.retry && !valid)) return;
@@ -48,8 +47,9 @@ export function CustodyDetailPage() {
           destinations: lines.map(line => ({ lineId: line._id, locationId: target(line)! })),
           packaging: lines.filter(measured).map(line => ({
             lineId: line._id, portions: [{
-              packagingState: line.details.packagingCondition === 'OPENED' ? 'OPEN' : 'LOOSE',
-              quantityBase: line.qtyBase, measuredVolumeMm3: volumes[line._id],
+              packagingState: line.details.packagingCondition === 'LOOSE' ? 'LOOSE' : 'OPEN',
+              quantityBase: line.qtyBase,
+              ...(volumes[line._id] ? { measuredVolumeMm3: volumes[line._id] } : {}),
             }],
           })),
         },
@@ -59,18 +59,17 @@ export function CustodyDetailPage() {
       message.error(commandError(error, 'Chưa ghi nhận được thao tác đưa hàng vào khu tạm giữ'));
     }
   };
-  const status = doc.workflowStatus === 'DRAFT' ? 'Chờ đưa vào khu' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
+  const status = doc.workflowStatus === 'DRAFT' ? 'Chờ cất giữ' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="custody" />
     <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>
-    <Steps current={0} items={[{ title: 'Đưa vào khu tạm giữ', status: doc.workflowStatus === 'DRAFT' ? 'process' : 'finish' }]} />
+    <Steps current={0} items={[{ title: 'Lưu vào khu tạm giữ', status: doc.workflowStatus === 'DRAFT' ? 'process' : 'finish' }]} />
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-slate-500">Chứng từ nguồn</dt>
+          <div><dt className="text-slate-500">Phiếu liên quan</dt>
             <dd className="space-y-1">
               {doc.header.purchaseOrderId && <div>
                 <span className="text-slate-500">Đơn mua: </span>
@@ -79,7 +78,7 @@ export function CustodyDetailPage() {
                 </Link>
               </div>}
               {doc.sourceInspection && <div>
-                <span className="text-slate-500">Biên bản kiểm: </span>
+                <span className="text-slate-500">Phiếu kiểm: </span>
                 <Link className="text-brand" to={`/inspections/${encodeURIComponent(doc.sourceInspection.id)}`}>{doc.sourceInspection.documentNo}</Link>
               </div>}
               {!doc.header.purchaseOrderId && !doc.sourceInspection && '—'}
@@ -88,16 +87,16 @@ export function CustodyDetailPage() {
           <div><dt className="text-slate-500">Kho</dt><dd>{doc.header.warehouseName ?? '—'}</dd></div>
         </dl>
       </Card>
-      <Card title="Theo dõi tình trạng" className="lg:col-span-4">
+      <Card title="Tình trạng" className="lg:col-span-4">
         <Tag color={doc.workflowStatus === 'DRAFT' ? 'warning' : 'success'}>{status}</Tag>
       </Card>
     </div>
     {editable && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
     <Card title="Hàng tạm giữ">
-      <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} columns={[
+      <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
         { title: 'Mặt hàng', render: (_, row) => row.productNameSnapshot ?? row.productId ?? '—' },
         { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
-        { title: 'SL theo ĐVT gốc', dataIndex: 'qtyBase', align: 'right' },
+        { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right' },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
         ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
@@ -107,16 +106,15 @@ export function CustodyDetailPage() {
             onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
           row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
         ...(editable && lines.some(measured) ? [{
-          title: 'Thể tích đo (mm³)',
+          title: 'Thể tích thực đo (mm³, tùy chọn)',
           render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ? (
             <Input
               aria-label="Thể tích thực đo"
-              type="number"
+              placeholder="Để trống = tự ước tính theo lô"
+              inputMode="decimal"
               size="small"
-              min="0"
-              step="any"
               disabled={locked}
-              className="w-32 text-right tabular-nums"
+              className="min-w-56 text-right tabular-nums"
               value={volumes[row._id] ?? ''}
               onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))}
             />
@@ -126,7 +124,7 @@ export function CustodyDetailPage() {
     </Card>
     {editable && <div className="sticky bottom-0 flex justify-end border-t border-slate-200 bg-white p-3">
       <Button type="primary" leftIcon={<CheckOutlined />} disabled={!command.retry && (!valid || !locations.length)} loading={isLoading}
-        onClick={() => void handlePost()}>{command.retry ? 'Thử lại' : 'Đưa vào khu tạm giữ'}</Button>
+        onClick={() => void handlePost()}>{command.retry ? 'Thử lại' : 'Cất giữ'}</Button>
     </div>}
   </PageContainer>;
 }

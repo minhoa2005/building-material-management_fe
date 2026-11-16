@@ -27,7 +27,7 @@ export function getReceiptStatusTag(status: string): {
     case 'POSTED':
       return { label: 'Đã nhập kho', color: 'success' };
     case 'REVERSED':
-      return { label: 'Đã đảo nhập', color: 'error' };
+      return { label: 'Đã hoàn tác', color: 'error' };
     case 'CANCELLED':
       return { label: 'Đã hủy', color: 'error' };
     default:
@@ -47,7 +47,7 @@ export function getQualityTag(qualityCode?: string): {
     case 'PENDING':
       return { label: 'Chờ kiểm tra', color: 'warning' };
     case 'BLOCKED':
-      return { label: 'Phong tỏa', color: 'error' };
+      return { label: 'Cách ly', color: 'error' };
     default:
       return { label: qualityCode || '—', color: 'default' };
   }

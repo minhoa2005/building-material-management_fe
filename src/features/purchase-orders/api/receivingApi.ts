@@ -12,7 +12,7 @@ export interface IntakeLine {
   keptOnSite: boolean;
   holdingLocationId?: string;
   plannedReceiptLocationId?: string;
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
+  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
   handlingNote?: string;
 }
 
@@ -119,6 +119,7 @@ export interface PutawayContextLine extends ReceivingDocumentLine {
   piecesPerCarton?: number | string;
   wholeBaseUnits?: boolean;
   looseQtyBase?: string;
+  putawayBlockedReason?: string;
 }
 
 export interface PutawayTaskSummary {
@@ -165,6 +166,7 @@ export interface PutawayTaskLine {
   actualQtyBase: string;
   remainingQtyBase: string;
   wholeBaseUnits?: boolean;
+  putawayBlockedReason?: string;
   details: {
     fromLocationId: string;
     toLocationId: string;

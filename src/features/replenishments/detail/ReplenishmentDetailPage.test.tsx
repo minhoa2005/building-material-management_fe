@@ -35,16 +35,16 @@ describe('replenishment role actions', () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'pending')!;
     renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
     await screen.findByRole('heading', { name: request.code });
-    expect(screen.queryByRole('button', { name: /Phê duyệt/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duyệt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Từ chối/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo đơn/ })).not.toBeInTheDocument();
   });
 
   it('allows owner approval and quantity adjustment on pending requests', async () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'pending')!;
     renderDetail('owner', request);
-    expect(await screen.findByRole('button', { name: /Phê duyệt/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Từ chối/ })).toBeInTheDocument();
     expect(screen.getAllByRole('spinbutton')).toHaveLength(request.items.length);
   });
@@ -88,7 +88,7 @@ describe('replenishment role actions', () => {
     const approved = ownerStore.getReplenishments().find((order) => order.status === 'approved')!;
     const request = { ...approved, status: 'po_created' as const, items: [{ ...approved.items[0], approvedQty: 4, purchaseOrderId: undefined }] };
     renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
-    expect(await screen.findByRole('button', { name: /Tạo đơn mua hàng/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tạo đơn/ })).toBeInTheDocument();
   });
 
   it('does not offer PO creation for consumed or zero approved lines', async () => {
@@ -96,7 +96,7 @@ describe('replenishment role actions', () => {
     const request = { ...approved, items: [{ ...approved.items[0], approvedQty: 4, purchaseOrderId: 'po-existing' }, { ...approved.items[0], id: 'zero', approvedQty: 0 }] };
     renderDetail('accountant', request, ['purchase_order:create', 'supplier:read']);
     await screen.findByRole('heading', { name: request.code });
-    expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo đơn/ })).not.toBeInTheDocument();
   });
 
   it('starts accountants on approved requests without batch approval', async () => {
@@ -110,7 +110,7 @@ describe('replenishment role actions', () => {
     );
     const tab = await screen.findByRole('tab', { name: /Đã duyệt/ });
     expect(tab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('button', { name: /Tạo yêu cầu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo mới|Tạo yêu cầu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt hàng loạt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -139,11 +139,11 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     );
   }
 
-  it('renders document header, version, status, and warehouse info from API', async () => {
+  it('renders document header, status, and warehouse info from API', async () => {
     renderApiDetail();
 
     expect(await screen.findByRole('heading', { name: 'RR-20261027-0001' })).toBeInTheDocument();
-    expect(screen.getAllByText('Phiên bản v1').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Phiên bản v/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Kho Hà Nội \(Kho Tổng\)/)[0]).toBeInTheDocument();
     expect(screen.getAllByText('Chờ duyệt').length).toBeGreaterThanOrEqual(1);
   });
@@ -168,11 +168,11 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     renderApiDetail();
 
     // Approval history
-    expect(await screen.findByText('Lịch sử phê duyệt theo phiên bản')).toBeInTheDocument();
+    expect(await screen.findByText('Lịch sử duyệt')).toBeInTheDocument();
     expect(screen.getByText('Đã duyệt theo yêu cầu tiến độ')).toBeInTheDocument();
 
     // Related PO reference
-    expect(screen.getByText('Chứng từ liên quan & Phân bổ chuỗi cung ứng')).toBeInTheDocument();
+    expect(screen.getByText('Đơn hàng & giữ chỗ')).toBeInTheDocument();
     expect(screen.getByText('PO-202610-001')).toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(
       await screen.findByText(/Chi tiết Nguồn nhu cầu & Đánh giá hệ thống · Dòng #1/),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Thiếu hàng đơn bán (SO)').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Thiếu hàng đơn bán').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Lượng hệ thống gợi ý:')).toBeInTheDocument();
   });
@@ -194,7 +194,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
   it('allows accountant to open create purchase order modal from approved API replenishment', async () => {
     renderApiDetail('671e00000000000000000002', 'accountant', ['purchase_order:create', 'supplier:read']);
 
-    const createPoBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
+    const createPoBtn = await screen.findByRole('button', { name: /Tạo đơn/i });
     expect(createPoBtn).toBeInTheDocument();
 
     fireEvent.click(createPoBtn);
@@ -213,11 +213,11 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     );
 
     renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
-    const approveBtn = await screen.findByRole('button', { name: /Phê duyệt/ });
+    const approveBtn = await screen.findByRole('button', { name: /Duyệt$/ });
     fireEvent.click(approveBtn);
 
     const dialog = await screen.findByRole('dialog');
-    const confirmApproveBtn = within(dialog).getByRole('button', { name: /Xác nhận duyệt/ });
+    const confirmApproveBtn = within(dialog).getByRole('button', { name: /Duyệt/ });
     fireEvent.click(confirmApproveBtn);
 
     await waitFor(() => expect(capturedReviewBody).not.toBeNull());

@@ -29,14 +29,14 @@ describe('ReplenishmentCreatePage', () => {
   it('blocks accountant role with 403', () => {
     renderCreatePage('accountant');
     expect(
-      screen.getByText('Bạn chưa được cấp quyền tạo yêu cầu bổ sung hàng.'),
+      screen.getByText('Bạn chưa có quyền tạo đề nghị nhập hàng.'),
     ).toBeInTheDocument();
   });
 
   it('blocks owner role with 403', () => {
     renderCreatePage('owner');
     expect(
-      screen.getByText('Bạn chưa được cấp quyền tạo yêu cầu bổ sung hàng.'),
+      screen.getByText('Bạn chưa có quyền tạo đề nghị nhập hàng.'),
     ).toBeInTheDocument();
   });
 
@@ -46,7 +46,7 @@ describe('ReplenishmentCreatePage', () => {
     expect(screen.getByText('Ngày cần hàng')).toBeInTheDocument();
     expect(screen.getByText('Lý do bổ sung chung')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lưu nháp/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Gửi duyệt ngay/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Gửi duyệt/i })).toBeInTheDocument();
   });
 
   it('renders creation form for sales role', async () => {

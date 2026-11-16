@@ -15,7 +15,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
       <Result
         status="403"
         title="Truy cập bị từ chối"
-        subTitle="Bạn chưa được cấp quyền tạo yêu cầu bổ sung hàng."
+        subTitle="Bạn chưa có quyền tạo đề nghị nhập hàng."
       />
     );
   }
@@ -23,11 +23,11 @@ export const ReplenishmentCreatePage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader
-        title="Tạo yêu cầu bổ sung hàng"
+        title="Tạo đề nghị nhập hàng"
         icon={<CheckSquareOutlined />}
         breadcrumbItems={[
-          { title: 'Bổ sung hàng', path: '/replenishments' },
-          'Tạo yêu cầu mới',
+          { title: 'Đề nghị nhập', path: '/replenishments' },
+          'Tạo mới',
         ]}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">

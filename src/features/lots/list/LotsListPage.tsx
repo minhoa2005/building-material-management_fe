@@ -74,7 +74,7 @@ export const LotsListPage: React.FC = () => {
 
   const columns: ColumnsType<LotListItem> = [
     {
-      title: 'Số lô NSX',
+      title: 'Số lô nhà máy',
       dataIndex: 'manufacturerLot',
       key: 'manufacturerLot',
       width: 170,
@@ -85,9 +85,6 @@ export const LotsListPage: React.FC = () => {
             className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
           >
             <span>{mfg}</span>
-            <Tag color="blue" className="text-[10px] leading-tight px-1 py-0 m-0">
-              v{lot.version}
-            </Tag>
           </button>
           <span className="text-[11px] text-text-muted mt-0.5">
             Tạo: {lot.createdAt ? new Date(lot.createdAt).toLocaleDateString('vi-VN') : '—'}
@@ -106,7 +103,7 @@ export const LotsListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Tone màu',
+      title: 'Tông màu',
       dataIndex: 'tone',
       key: 'tone',
       width: 110,
@@ -115,7 +112,7 @@ export const LotsListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Cỡ (Calibre)',
+      title: 'Cỡ gạch',
       dataIndex: 'calibre',
       key: 'calibre',
       width: 120,
@@ -124,23 +121,23 @@ export const LotsListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Trạng thái xác minh',
+      title: 'Xác minh',
       dataIndex: 'identificationStatus',
       key: 'identificationStatus',
-      width: 160,
+      width: 140,
       render: (st: string) => (
         <Tag color={st === 'VERIFIED' ? 'green' : 'orange'}>
-          {st === 'VERIFIED' ? 'Đã xác minh (VERIFIED)' : 'Chưa rõ (UNKNOWN)'}
+          {st === 'VERIFIED' ? 'Đã kiểm tra' : 'Chưa rõ'}
         </Tag>
       ),
     },
     {
-      title: 'Tồn trong kho phân công',
+      title: 'Tồn kho',
       key: 'stock',
-      width: 170,
+      width: 140,
       render: (_, lot) => (
         <Tag color={lot.hasScopedStock ? 'blue' : 'default'}>
-          {lot.hasScopedStock ? 'Có tồn kho' : 'Không có tồn'}
+          {lot.hasScopedStock ? 'Còn hàng' : 'Hết hàng'}
         </Tag>
       ),
     },
@@ -156,7 +153,7 @@ export const LotsListPage: React.FC = () => {
           leftIcon={<EyeOutlined />}
           onClick={() => navigate(`/lots/${lot.id}`)}
         >
-          Chi tiết
+          Xem
         </Button>
       ),
     },
@@ -165,9 +162,9 @@ export const LotsListPage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
-        title="Danh mục định danh lô hàng"
+        title="Lô hàng"
         icon={<BarcodeOutlined />}
-        subtitle="Quản lý định danh lô gạch theo Lô NSX, Tone màu, Cỡ kích thước và tham chiếu xác minh."
+        subtitle="Quản lý lô sản xuất theo số lô nhà máy, tông màu và cỡ gạch."
         extra={
           canCreate && (
             <Button
@@ -175,7 +172,7 @@ export const LotsListPage: React.FC = () => {
               leftIcon={<PlusOutlined />}
               onClick={() => navigate('/lots/create')}
             >
-              + Tạo lô
+              Thêm mới
             </Button>
           )
         }
@@ -185,7 +182,7 @@ export const LotsListPage: React.FC = () => {
         <Alert
           type="error"
           message="Không thể tải danh sách lô hàng"
-          action={<Button onClick={() => refetch()}>Thử lại</Button>}
+          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
         />
       ) : null}
 
@@ -194,7 +191,7 @@ export const LotsListPage: React.FC = () => {
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
           <Select
             allowClear
-            placeholder="Lọc theo sản phẩm..."
+            placeholder="Chọn sản phẩm..."
             value={productId}
             onChange={(value) => {
               setProductId(value);
@@ -205,7 +202,7 @@ export const LotsListPage: React.FC = () => {
 
           <Input
             allowClear
-            placeholder="Số lô NSX..."
+            placeholder="Số lô nhà máy..."
             value={manufacturerLot}
             onChange={(e) => {
               setManufacturerLot(e.target.value);
@@ -215,7 +212,7 @@ export const LotsListPage: React.FC = () => {
 
           <Input
             allowClear
-            placeholder="Tone màu..."
+            placeholder="Tông màu..."
             value={tone}
             onChange={(e) => {
               setTone(e.target.value);
@@ -225,7 +222,7 @@ export const LotsListPage: React.FC = () => {
 
           <Input
             allowClear
-            placeholder="Cỡ (Calibre)..."
+            placeholder="Cỡ gạch..."
             value={calibre}
             onChange={(e) => {
               setCalibre(e.target.value);
@@ -235,15 +232,15 @@ export const LotsListPage: React.FC = () => {
 
           <Select
             allowClear
-            placeholder="Trạng thái xác minh"
+            placeholder="Trạng thái"
             value={statusFilter}
             onChange={(value) => {
               setStatusFilter(value);
               setPage(1);
             }}
             options={[
-              { value: 'VERIFIED', label: 'VERIFIED (Đã xác minh)' },
-              { value: 'UNKNOWN', label: 'UNKNOWN (Chưa rõ)' },
+              { value: 'VERIFIED', label: 'Đã kiểm tra' },
+              { value: 'UNKNOWN', label: 'Chưa rõ' },
             ]}
           />
         </div>
@@ -253,7 +250,7 @@ export const LotsListPage: React.FC = () => {
             Làm mới
           </Button>
           <Button icon={<ClearOutlined />} onClick={handleClearFilters} variant="ghost">
-            Xóa bộ lọc
+            Xóa lọc
           </Button>
         </div>
       </Card>

@@ -50,39 +50,39 @@ describe('LotCreatePage', () => {
   it('renders header, breadcrumbs, back button and form', async () => {
     renderPage();
 
-    expect(await screen.findByText('Tạo định danh lô hàng mới')).toBeInTheDocument();
+    expect(await screen.findByText('Thêm lô hàng')).toBeInTheDocument();
     expect(screen.getByText('Lô hàng')).toBeInTheDocument();
-    expect(screen.getByText('Tạo mới')).toBeInTheDocument();
+    expect(screen.getByText('Thêm mới')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Quay lại danh sách/i }),
+      screen.getByRole('button', { name: /Quay lại/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('1. Sản phẩm & Lô sản xuất nhà máy')).toBeInTheDocument();
+    expect(screen.getByText('1. Sản phẩm & Số lô nhà máy')).toBeInTheDocument();
   });
 
   it('renders the fields the backend accepts', async () => {
     renderPage();
 
-    expect(await screen.findByText(/Sản phẩm gạch áp dụng/i)).toBeInTheDocument();
-    expect(screen.getByText(/Số lô nhà máy \/ Lô NSX/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Sản phẩm \(\*\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Số lô nhà máy/i)).toBeInTheDocument();
     expect(screen.getByText(/Số viên \/ thùng/i)).toBeInTheDocument();
     expect(screen.getByText(/Dài thùng \(mm\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Rộng thùng \(mm\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Cao thùng \(mm\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Tone màu/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Căn cứ xác minh/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lưu lô hàng/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Tông màu|Tone màu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ghi chú xác nhận|Căn cứ xác minh/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu/i })).toBeInTheDocument();
   });
 
   it('shows inline validation when required fields are empty on submit', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const submitBtn = await screen.findByRole('button', { name: /Lưu lô hàng/i });
+    const submitBtn = await screen.findByRole('button', { name: /Lưu/i });
     await user.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Vui lòng chọn sản phẩm đang kinh doanh.')).toBeInTheDocument();
-      expect(screen.getByText('Nhập số lô do nhà máy in trên vỏ bao bì.')).toBeInTheDocument();
+      expect(screen.getByText('Vui lòng chọn sản phẩm đang bán.')).toBeInTheDocument();
+      expect(screen.getByText('Nhập số lô in trên bao bì.')).toBeInTheDocument();
       expect(screen.getByText('Nhập số viên mỗi thùng.')).toBeInTheDocument();
     });
   });
@@ -96,7 +96,7 @@ describe('LotCreatePage', () => {
 
     expect(unknownRadio).toBeChecked();
     expect(
-      screen.getByText(/Lô ở trạng thái UNKNOWN sẽ không thể phân bổ/i),
+      screen.getByText(/Lô chưa rõ thông số sẽ chưa thể xuất bán/i),
     ).toBeInTheDocument();
   });
 });

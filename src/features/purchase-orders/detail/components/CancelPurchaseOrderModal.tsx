@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ArrowLeftOutlined, CloseCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import {
   useCancelPurchaseOrderMutation,
@@ -33,7 +34,7 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
     try {
       await cancel(payload).unwrap();
       pending.current = null;
-      message.success('Đã hủy PO. Yêu cầu bổ sung có thể lập đơn mua mới.');
+      message.success('Đã hủy đơn mua. Đề nghị nhập hàng có thể lập đơn mua mới.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -47,13 +48,13 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
   return (
     <Dialog
       open
-      title={`Hủy PO ${order.documentNo}`}
+      title={`Hủy đơn mua ${order.documentNo}`}
       onClose={() => { if (!locked) onClose(); }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" disabled={locked} onClick={onClose}>Quay lại</Button>
-          <Button variant="danger" loading={isLoading} onClick={() => void submit()}>
-            {uncertain ? 'Thử hủy lại cùng yêu cầu' : 'Hủy PO'}
+          <Button variant="outline" leftIcon={<ArrowLeftOutlined />} disabled={locked} onClick={onClose}>Quay lại</Button>
+          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <CloseCircleOutlined />} loading={isLoading} onClick={() => void submit()}>
+            {uncertain ? 'Thử lại' : 'Hủy đơn'}
           </Button>
         </div>
       }
@@ -61,11 +62,11 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
       <div className="space-y-4 py-4">
         <p>
           Nhà cung cấp: <strong>{order.supplier?.name ?? '—'}</strong> · Kho nhận:{' '}
-          <strong>{order.warehouse?.name ?? '—'}</strong> · {order.lines.length} dòng hàng.
+          <strong>{order.warehouse?.name ?? '—'}</strong> · {order.lines.length} mặt hàng.
         </p>
         <p>
-          PO chuyển sang Đã hủy và không thể khôi phục. Yêu cầu bổ sung gốc được giải phóng để lập đơn mua mới.
-          {order.workflowStatus === 'OPEN' && ' PO đã gửi nhà cung cấp: hãy báo nhà cung cấp về việc hủy.'}
+          Đơn mua sẽ chuyển sang Đã hủy và không thể khôi phục. Đề nghị nhập hàng gốc được mở lại để lập đơn mới.
+          {order.workflowStatus === 'OPEN' && ' Đơn đã gửi nhà cung cấp: hãy báo nhà cung cấp về việc hủy.'}
         </p>
         <div>
           <label htmlFor="po-cancel-reason" className="mb-1 block text-sm font-medium text-text-secondary">

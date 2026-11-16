@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplenishmentDraftEditor } from './ReplenishmentDraftEditor';
@@ -132,19 +132,19 @@ describe('ReplenishmentDraftEditor native coverage', () => {
 
     render(<ReplenishmentDraftEditor initialData={initialData} onSaved={onSaved} onCancel={vi.fn()} />);
     const user = await prepare();
-    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await user.click(screen.getByRole('button', { name: /^Lưu$/ }));
     expect(await screen.findByText('Cần xác nhận và giải trình các cảnh báo bổ sung hàng')).toBeInTheDocument();
     expect(screen.getByLabelText('Số lượng yêu cầu')).toHaveValue('20');
     expect(onSaved).not.toHaveBeenCalled();
 
     // After 409, clicking save opens confirmation dialog for the warning
-    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await user.click(screen.getByRole('button', { name: /^Lưu$/ }));
     expect(await screen.findByText(/Cần xác nhận trước khi lưu/)).toBeInTheDocument();
 
     // Confirm and enter reason
     await user.click(screen.getByRole('checkbox'));
     await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Nhu cầu đột xuất từ khách VIP');
-    await user.click(screen.getByRole('button', { name: 'Xác nhận lưu thay đổi' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Lưu$/ }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(mocks.update.mock.calls[1][0].lines[0]).toMatchObject({
@@ -163,8 +163,8 @@ describe('ReplenishmentDraftEditor native coverage', () => {
       .mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'rr', workflowStatus: 'DRAFT' } }) });
     render(<ReplenishmentDraftEditor initialData={initialData} onSaved={vi.fn()} onCancel={vi.fn()} />);
     const user = await prepare();
-    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    await user.click(await screen.findByRole('button', { name: 'Thử lại lần lưu trước' }));
+    await user.click(screen.getByRole('button', { name: /^Lưu$/ }));
+    await user.click(await screen.findByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
     expect(mocks.update.mock.calls[1][0]).toEqual(mocks.update.mock.calls[0][0]);
   });
@@ -240,20 +240,20 @@ it('shows confirmation dialog on "Gửi duyệt ngay" when open requests exist, 
 
   await waitFor(() => expect(mocks.evaluate).toHaveBeenCalled(), { timeout: 5000 });
 
-  await user.click(screen.getByRole('button', { name: 'Gửi duyệt ngay' }));
+  await user.click(screen.getByRole('button', { name: 'Gửi duyệt' }));
 
   expect(await screen.findByText(/Cần xác nhận trước khi gửi duyệt/)).toBeInTheDocument();
   expect(screen.getAllByText(/RR-PREV-01/).length).toBeGreaterThanOrEqual(1);
 
   // If user tries to confirm without checking independent need confirmation
-  await user.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi duyệt' }));
   expect(await screen.findByText(/Vui lòng xác nhận nhu cầu độc lập và nhập lý do giải trình/)).toBeInTheDocument();
 
   // Tick checkbox and provide explanation
   await user.click(screen.getByRole('checkbox'));
   await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Nhu cầu dự án độc lập');
 
-  await user.click(screen.getByRole('button', { name: 'Xác nhận gửi duyệt' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi duyệt' }));
 
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
@@ -306,8 +306,8 @@ it('shows confirmation dialog on "Lưu nháp" when warnings exist, and saves dra
   await user.click(screen.getByRole('checkbox'));
   await user.type(screen.getByPlaceholderText(/Ví dụ: có đơn hàng mới/), 'Dự phòng đợt lễ');
 
-  // Click "Xác nhận lưu nháp"
-  await user.click(screen.getByRole('button', { name: 'Xác nhận lưu nháp' }));
+  // Click "Lưu nháp" in dialog
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu nháp' }));
 
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   expect(mocks.create.mock.calls[0][0]).toMatchObject({

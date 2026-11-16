@@ -81,7 +81,7 @@ it.each(['owner', 'accountant'])('allows %s to review a posted purchase receipt'
   expect(await screen.findByRole('heading', { name: /PNK-2026-001/ })).toBeInTheDocument();
   expect(screen.getByText('Gạch đã nhận')).toBeInTheDocument();
   expect(screen.getByText('Đạt chuẩn')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Xác nhận nhập kho|Lập lệnh cất/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Xác nhận nhập kho|Nhập kho|Cất hàng/ })).not.toBeInTheDocument();
 });
 
 it('opens the dedicated put-away creation page for warehouse staff', async () => {
@@ -90,7 +90,7 @@ it('opens the dedicated put-away creation page for warehouse staff', async () =>
   }));
   server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: fixture })));
   renderWithStore(<ReceiptDetailPage />, '/receipt/receipt1');
-  expect(await screen.findByRole('link', { name: /Lập lệnh cất hàng/ }))
+  expect(await screen.findByRole('link', { name: /Cất hàng/ }))
     .toHaveAttribute('href', '/putaway-tasks/create?receiptId=receipt1');
 });
 
@@ -157,7 +157,7 @@ it('confirms a DRAFT receipt in a single click', async () => {
   expect(postedBody?.expectedPoVersion).toBe(3);
 });
 
-it('asks for the measured volume of an opened line before posting', async () => {
+it('posts an opened line without sending measured packaging', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({
     role: 'warehouse', permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:post'],
   }));
@@ -176,12 +176,8 @@ it('asks for the measured volume of an opened line before posting', async () => 
   const postBtn = await screen.findByRole('button', { name: /Xác nhận nhập kho/ });
   await waitFor(() => expect(postBtn).not.toBeDisabled());
   fireEvent.click(postBtn);
-  expect(await screen.findByText(/thực đo \(mm³\) lớn hơn 0/)).toBeInTheDocument();
-  expect(postedBody).toBeUndefined();
-  fireEvent.change(screen.getByLabelText('Thể tích line1'), { target: { value: '38440000' } });
-  fireEvent.click(postBtn);
   await waitFor(() => expect(postedBody).toBeDefined());
-  expect(postedBody?.packaging).toEqual([{ lineId: 'line1', portions: [{ packagingState: 'OPEN', quantityBase: '20', measuredVolumeMm3: '38440000' }] }]);
+  expect(postedBody).not.toHaveProperty('packaging');
 });
 
 it('cancels a DRAFT receipt via modal, and validates reason', async () => {
@@ -234,7 +230,7 @@ it('cancels a DRAFT receipt via modal, and validates reason', async () => {
   expect(await screen.findByText('Hủy phiếu nháp PNK-2026-001')).toBeInTheDocument();
 
   // Try to submit without entering reason
-  const modalCancelBtn = screen.getByRole('button', { name: 'Hủy phiếu' });
+  const modalCancelBtn = screen.getByRole('button', { name: /Hủy phiếu/ });
   fireEvent.click(modalCancelBtn);
 
   expect(
@@ -319,7 +315,7 @@ it('drives an OTHER receipt from its capabilities and submits with the current v
   const view = renderWithStore(<ReceiptDetailPage />, '/receipts/other-1');
   expect(await screen.findByRole('button', { name: /Gửi duyệt/ })).toBeDisabled();
   expect(screen.getByRole('link', { name: /Sửa nháp/ })).toHaveAttribute('href', '/receipts/create?kind=OTHER&editId=other-1');
-  expect(screen.queryByRole('button', { name: /Phê duyệt|Ghi tồn/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Duyệt|Nhập kho/ })).not.toBeInTheDocument();
   view.unmount();
 
   server.use(
@@ -341,9 +337,9 @@ it('shows approval actions only to the approver capability', async () => {
     header: {}, items: [], capabilities: { approve: true },
   } })));
   renderWithStore(<ReceiptDetailPage />, '/receipts/other-1');
-  expect(await screen.findByRole('button', { name: /Phê duyệt/ })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: /Duyệt/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Từ chối/ })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Gửi duyệt|Ghi tồn|Sửa nháp/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Gửi duyệt|Nhập kho|Sửa nháp/ })).not.toBeInTheDocument();
 });
 
 it('navigates back to the previous page or falls back to /receipts when opened directly', async () => {

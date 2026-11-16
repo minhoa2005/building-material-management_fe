@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Input, Tag } from '@shared/ui';
 import type { EvaluationAcknowledgment, ReplenishmentDetail, ReplenishmentEvaluation, ReplenishmentSourceInput } from '../replenishmentTypes';
 import { useEvaluateReplenishmentMutation } from '../api/replenishmentsApi';
@@ -83,10 +83,24 @@ export function ReplenishmentActionAssessment({
     setError('');
   };
 
+  const workflowStatusLabel = (st?: string) => {
+    const map: Record<string, string> = {
+      DRAFT: 'Bản nháp',
+      SUBMITTED: 'Chờ duyệt',
+      APPROVED: 'Đã duyệt',
+      OPEN: 'Chờ nhận',
+      PARTIAL: 'Nhận một phần',
+      COMPLETED: 'Đã nhận đủ',
+      CLOSED: 'Đã đóng',
+      CANCELLED: 'Đã hủy',
+    };
+    return (st && map[st]) || st || '';
+  };
+
   return (
     <section className="space-y-4 border-t border-border-divider py-4">
-      <Button variant="outline" disabled={disabled} loading={isLoading} onClick={() => void check()}>
-        Kiểm tra lại nguồn bổ sung
+      <Button variant="outline" leftIcon={<ReloadOutlined />} disabled={disabled} loading={isLoading} onClick={() => void check()}>
+        Kiểm tra
       </Button>
       {error && <Alert type="error" showIcon message={error} />}
 
@@ -119,7 +133,7 @@ export function ReplenishmentActionAssessment({
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
                     {row.relatedRequests.map((rr) => (
                       <li key={`${rr.id}-${rr.qtyBase}`}>
-                        Mã phiếu: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{rr.qtyBase}</strong> ({rr.workflowStatus})
+                        Số đề nghị: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{rr.qtyBase}</strong> ({workflowStatusLabel(rr.workflowStatus)})
                       </li>
                     ))}
                   </ul>
@@ -132,7 +146,7 @@ export function ReplenishmentActionAssessment({
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-warning-text font-medium text-xs">
                   <WarningOutlined />
-                  <span>Có đơn mua hàng (PO) đang mở chưa nhận đủ:</span>
+                  <span>Có đơn mua hàng đang mở chưa nhận đủ:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2">
                   Tổng lượng hàng đang về: <strong className="text-text-main">{row.incomingQtyBase}</strong> {line?.baseUom?.code}.
@@ -141,7 +155,7 @@ export function ReplenishmentActionAssessment({
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5">
                     {row.incomingPurchaseOrders.map((po) => (
                       <li key={`${po.id}-${po.outstandingQtyBase}`}>
-                        Số PO: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{po.outstandingQtyBase}</strong> ({po.workflowStatus})
+                        Đơn mua: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{po.outstandingQtyBase}</strong> ({workflowStatusLabel(po.workflowStatus)})
                         {po.expectedOn ? ` - Dự kiến: ${po.expectedOn.slice(0, 10)}` : ' - Chưa có ngày dự kiến'}
                       </li>
                     ))}
@@ -221,8 +235,8 @@ export function ReplenishmentActionAssessment({
       })}
 
       {mode === 'submit' && rows.length > 0 && (
-        <Button variant="outline" disabled={confirmed || disabled} onClick={confirm}>
-          {confirmed ? 'Đã xác nhận số liệu' : 'Xác nhận số liệu đã kiểm tra'}
+        <Button variant="outline" leftIcon={<CheckCircleOutlined />} disabled={confirmed || disabled} onClick={confirm}>
+          {confirmed ? 'Đã xác nhận' : 'Xác nhận'}
         </Button>
       )}
     </section>

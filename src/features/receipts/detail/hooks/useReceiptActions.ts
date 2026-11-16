@@ -5,11 +5,6 @@ import {
   useReceivingCommandMutation,
   type ReceivingDocument,
 } from '@features/purchase-orders/api/receivingApi';
-import {
-  packagingPayload,
-  type PackagingMeasurements,
-} from '@features/purchase-orders/detail/components/receiving/PackagingEditor';
-import { quantityError } from '@features/return-workflows/quantity';
 
 export function useReceiptActions(
   receipt?: ReceivingDocument,
@@ -36,12 +31,6 @@ export function useReceiptActions(
   const [uncertain, setUncertain] = useState(false);
   const [reverseModalOpen, setReverseModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  // Opened/torn/unknown lines are posted with the volume staff actually measured, never an estimate.
-  const [measurements, setMeasurements] = useState<PackagingMeasurements>({});
-  const [measurementError, setMeasurementError] = useState('');
-  const openedLines = (receipt?.lines ?? []).filter(
-    (line) => line.details?.packagingCondition && line.details.packagingCondition !== 'SEALED'
-  );
 
   const pending = useRef<{ action: 'post' | 'cancel'; body: Record<string, unknown> } | null>(null);
 
@@ -54,16 +43,6 @@ export function useReceiptActions(
     }
     setReasonError('');
     if (pending.current && pending.current.action !== action) return false;
-    if (action === 'post' && !pending.current) {
-      const missing = openedLines.find((line) => quantityError(measurements[line._id]?.volume));
-      if (missing) {
-        setMeasurementError(`${missing.productNameSnapshot ?? 'Dòng hàng'}: nhập thể tích thực đo (mm³) lớn hơn 0.`);
-        return false;
-      }
-      setMeasurementError('');
-    }
-    const measured = action === 'post' ? packagingPayload(openedLines, measurements) : [];
-    const packaging = measured.length ? measured : undefined;
     const payload = pending.current ?? {
       action,
       body: {
@@ -71,7 +50,6 @@ export function useReceiptActions(
         expectedPoVersion: source.data?.data.version,
         operationKey: crypto.randomUUID(),
         ...(action === 'cancel' ? { reason: reason.trim() } : {}),
-        ...(packaging ? { packaging } : {}),
       },
     };
     pending.current = payload;
@@ -122,10 +100,6 @@ export function useReceiptActions(
     setReasonError,
     cancelModalOpen,
     setCancelModalOpen,
-    openedLines,
-    measurements,
-    setMeasurements,
-    measurementError,
     reverseModalOpen,
     setReverseModalOpen,
   };

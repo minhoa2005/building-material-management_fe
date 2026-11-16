@@ -44,7 +44,7 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
 
     expect(await screen.findByText('Không tìm thấy lô hàng')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Về danh sách lô/i }),
+      screen.getByRole('button', { name: /Quay lại/i }),
     ).toBeInTheDocument();
   });
 
@@ -60,22 +60,22 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
     expect(screen.getByText('CAL-A')).toBeInTheDocument();
 
     // Verification status tag
-    expect(screen.getByText('VERIFIED')).toBeInTheDocument();
+    expect(screen.getByText('Đã kiểm tra')).toBeInTheDocument();
   });
 
   it('renders movement history table when switching tabs', async () => {
     renderPage('lot-01');
 
     expect(await screen.findByText(/Gạch Prime 80x80/i)).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Lịch sử biến động kho/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Lịch sử xuất nhập/i })).toBeInTheDocument();
   });
 
-  it('navigates to Trace page when clicking "Truy xuất nguồn gốc"', async () => {
+  it('navigates to Trace page when clicking "Truy xuất"', async () => {
     const user = userEvent.setup();
     renderPage('lot-01');
 
     const traceBtn = await screen.findByRole('button', {
-      name: /Truy xuất nguồn gốc/i,
+      name: /Truy xuất/i,
     });
     await user.click(traceBtn);
 
@@ -94,7 +94,7 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
 
     expect(await screen.findByText(/Gạch Prime 80x80/i)).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Chỉnh sửa thông tin lô/i }),
+      screen.queryByRole('button', { name: /^Sửa$/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe('LotDetailPage (M-N05 · UC-15, 109, 17 · Chi Tiết Lô Hàng)', () =
     renderPage('lot-01');
 
     const editBtn = await screen.findByRole('button', {
-      name: /Chỉnh sửa thông tin lô/i,
+      name: /^Sửa$/i,
     });
     await user.click(editBtn);
 

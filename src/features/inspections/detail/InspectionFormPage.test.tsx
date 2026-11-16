@@ -119,7 +119,7 @@ it('retries an uncertain draft save with the same creation key, then opens the s
   expect(qtyInput).toHaveValue('');
   fireEvent.change(qtyInput, { target: { value: '16' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Thử lại thao tác/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Thử lại/ }));
   expect(await screen.findByText('/inspections/inspection')).toBeInTheDocument();
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
@@ -194,7 +194,7 @@ it('renders "Mở phiếu nhập kho" and back button for a confirmed inspection
     http.get('*/purchase-orders/po/inspection-context', () => context()),
   );
   renderForm('/inspections/confirmed');
-  expect(await screen.findByRole('button', { name: /Mở phiếu nhập kho/ })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: /Phiếu nhập/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Mở phiếu nhập mua/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Quay lại/ })).toBeInTheDocument();
 });
@@ -274,8 +274,8 @@ it('displays PO line notes for split lines and does not constrain actual lotId s
 
   renderForm('/inspections/create?poId=po');
 
-  expect(await screen.findByText('Ghi chú PO: Lô TA2311')).toBeInTheDocument();
-  expect(screen.getByText('Ghi chú PO: Lô TB2311')).toBeInTheDocument();
+  expect(await screen.findByText('Ghi chú đơn: Lô TA2311')).toBeInTheDocument();
+  expect(screen.getByText('Ghi chú đơn: Lô TB2311')).toBeInTheDocument();
   expect(screen.getAllByText(/Gạch A · Lô TA2311/).length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText(/Gạch A · Lô TB2311/).length).toBeGreaterThanOrEqual(1);
   // Several lots exist, so none is preselected: staff pick the lot printed on the cartons.
@@ -356,6 +356,27 @@ it('allows manual split on a line with quantity 1 without halving it', async () 
   expect(qtyInputs[1]).toHaveValue('');
 });
 
+it('saves an odd quantity under the loose-pieces packaging condition', async () => {
+  user();
+  let saved: { lines: unknown[] } | undefined;
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+    http.post('*/purchase-orders/po/inspections', async ({ request }) => {
+      saved = await request.json() as { lines: unknown[] };
+      return wrap({ id: 'saved', version: 1, workflowStatus: 'DRAFT' });
+    }),
+  );
+  renderForm('/inspections/create?poId=po');
+  fireEvent.change(await screen.findByLabelText('Thực nhận'), { target: { value: '3' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tình trạng bao bì' }));
+  fireEvent.click(await screen.findByText('Hàng lẻ', { selector: '.ant-select-item-option-content' }));
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  await waitFor(() => expect(saved?.lines).toEqual([
+    expect.objectContaining({ enteredQty: '3', packagingCondition: 'LOOSE' }),
+  ]));
+});
+
 it('keeps only status and non-zero decision totals in the status summary card', async () => {
   user();
   server.use(
@@ -366,7 +387,7 @@ it('keeps only status and non-zero decision totals in the status summary card', 
 
   expect(await screen.findByText('Theo dõi tình trạng')).toBeInTheDocument();
   expect(screen.getByText('Trạng thái:')).toBeInTheDocument();
-  expect(screen.getByText('Nhận nhập kho:')).toBeInTheDocument();
+  expect(screen.getByText('Nhập kho:')).toBeInTheDocument();
   expect(screen.queryByText('Chứng từ gốc:')).not.toBeInTheDocument();
   expect(screen.queryByText('Còn phải giao (PO):')).not.toBeInTheDocument();
   expect(screen.queryByText('Tổng thực nhận:')).not.toBeInTheDocument();
@@ -398,9 +419,9 @@ it('shows custody and rejected totals only when lines have non-zero quantities',
   );
   renderForm('/inspections/mixed');
 
-  expect(await screen.findByText('Nhận nhập kho:')).toBeInTheDocument();
+  expect(await screen.findByText('Nhập kho:')).toBeInTheDocument();
   expect(screen.getByText('Tạm giữ:')).toBeInTheDocument();
-  expect(screen.getByText('Từ chối nhận:')).toBeInTheDocument();
+  expect(screen.getByText('Từ chối:')).toBeInTheDocument();
 });
 
 it('creates a lot from the lot selector, reloads the context and selects the new lot on that line', async () => {
@@ -435,14 +456,14 @@ it('creates a lot from the lot selector, reloads the context and selects the new
   expect(screen.getByLabelText('Dài (mm)')).toHaveValue('620');
   fireEvent.change(screen.getByLabelText('Số lô nhà máy'), { target: { value: ' L-NEW ' } });
   fireEvent.change(screen.getByLabelText('Viên / thùng'), { target: { value: '6' } });
-  fireEvent.click(screen.getByRole('button', { name: /Tạo và chọn/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Chọn lô/ }));
 
   await waitFor(() => expect(lotSelect.closest('.ant-select-content')).toHaveTextContent('L-NEW (6/thùng)'));
   expect(created).toEqual({
     productId: 'product', manufacturerLot: 'L-NEW', identificationStatus: 'VERIFIED', piecesPerCarton: 6,
     cartonLengthMm: '620', cartonWidthMm: '620', cartonHeightMm: '90',
   });
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Tạo và chọn/ })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Chọn lô/ })).not.toBeInTheDocument());
 });
 
 it('hides "Thêm lô mới" without product_lot:create', async () => {

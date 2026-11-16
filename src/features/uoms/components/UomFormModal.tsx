@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CloseOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import { useCreateUomMutation, useUpdateUomMutation } from '../api/uomsApi';
 import type { Uom } from '../types';
@@ -90,7 +91,7 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
     <Modal
       open={open}
       onCancel={onClose}
-      title={isEdit ? 'Chỉnh sửa đơn vị tính' : 'Thêm đơn vị tính mới'}
+      title={isEdit ? 'Sửa đơn vị tính' : 'Thêm đơn vị tính'}
       footer={null}
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-2">
@@ -112,7 +113,7 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
           />
           {!isEdit && (
             <p className="mt-1 text-xs text-slate-500">
-              Mã viết hoa, không dấu, duy nhất trên toàn hệ thống và không thể thay đổi sau khi tạo.
+              Viết hoa, không dấu, không trùng và không đổi được sau khi tạo.
             </p>
           )}
         </div>
@@ -144,17 +145,17 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
           />
           {!isEdit && (
             <p className="mt-1 text-xs text-slate-500">
-              Chỉ nhập cho đơn vị diện tích (M2 = 1.000.000). Hệ thống tự sinh quy đổi theo kích thước sản phẩm; không thể đổi sau khi tạo.
+              Chỉ nhập cho đơn vị đo diện tích (m² = 1.000.000). Tự quy đổi theo kích thước gạch; không đổi được sau khi tạo.
             </p>
           )}
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-          <Button onClick={onClose} disabled={isLoading}>
+          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isLoading}>
             Hủy
           </Button>
-          <Button type="primary" htmlType="submit" loading={isLoading}>
-            {isEdit ? 'Lưu thay đổi' : 'Tạo đơn vị'}
+          <Button type="primary" htmlType="submit" leftIcon={isEdit ? <SaveOutlined /> : <PlusOutlined />} loading={isLoading}>
+            {isEdit ? 'Lưu' : 'Tạo mới'}
           </Button>
         </div>
       </form>

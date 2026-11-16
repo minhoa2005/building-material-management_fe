@@ -35,7 +35,7 @@ describe('PurchaseOrdersListPage', () => {
   it('renders table columns and loads purchase orders from API', async () => {
     renderPage();
 
-    expect(screen.getByRole('columnheader', { name: /Mã PO/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Số đơn mua/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Nhà cung cấp/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Kho nhận/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Ngày dự kiến giao/i })).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('PurchaseOrdersListPage', () => {
   it('renders filter controls properly', () => {
     renderPage();
 
-    expect(screen.getByPlaceholderText(/Tìm theo mã PO/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Tìm theo số đơn mua/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tìm kiếm/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Làm mới/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Xóa lọc/i })).toBeInTheDocument();
@@ -67,13 +67,13 @@ describe('PurchaseOrdersListPage', () => {
   it('renders Create Purchase Order button for accountant and opens modal', async () => {
     renderPage('/purchase-orders', 'accountant');
 
-    const createBtn = await screen.findByRole('button', { name: /Tạo đơn mua hàng/i });
+    const createBtn = await screen.findByRole('button', { name: /Tạo đơn/i });
     expect(createBtn).toBeInTheDocument();
 
     await userEvent.click(createBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getAllByText(/Phiếu yêu cầu mua hàng/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Đề nghị nhập hàng/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('does not render Create Purchase Order button for warehouse role', async () => {

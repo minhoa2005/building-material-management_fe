@@ -7,6 +7,9 @@ import {
   ReloadOutlined,
   CopyOutlined,
   CheckOutlined,
+  EditOutlined,
+  CheckCircleOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
 import {
   Button,
@@ -19,18 +22,20 @@ import {
   Tooltip,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { useCurrentRole } from "@shared/hooks";
+import { useCurrentRole, useHasPermission } from "@shared/hooks";
 import {
   useGetProductByIdQuery,
   useGetProductOptionsQuery,
   useGetProductConversionsQuery,
   useGetWarehousePoliciesQuery,
   type ProductConversionItem,
+  type ProductDetailItem,
   type WarehousePolicyItem,
 } from "@features/products/api/productsApi";
 import { ProductConversionModal } from "./components/ProductConversionModal";
 import { WarehousePolicyModal } from "./components/WarehousePolicyModal";
 import { ProductImageGallery } from "./components/ProductImageGallery";
+import { ProductEditModal } from "./components/ProductEditModal";
 import { ProductToggleStatusModal } from "../list/components/ProductToggleStatusModal";
 
 export const ProductDetailPage: React.FC = () => {
@@ -38,6 +43,7 @@ export const ProductDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const role = useCurrentRole();
   const isOwner = role === "owner";
+  const canUpdate = useHasPermission("product:update");
 
   const [activeTab, setActiveTab] = useState<
     "conversions" | "conversionHistory" | "policies"
@@ -46,7 +52,8 @@ export const ProductDetailPage: React.FC = () => {
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [editingPolicy, setEditingPolicy] =
     useState<WarehousePolicyItem | null>(null);
-  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusProduct, setStatusProduct] = useState<ProductDetailItem | null>(null);
+  const [editProduct, setEditProduct] = useState<ProductDetailItem | null>(null);
   const [copiedSku, setCopiedSku] = useState(false);
 
   const {
@@ -144,7 +151,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: `Hệ số quy đổi (${baseUomName})`,
+      title: `Tỷ lệ quy đổi (${baseUomName})`,
       dataIndex: "basePerUnit",
       key: "basePerUnit",
       width: 200,
@@ -156,7 +163,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: "Có hiệu lực từ",
+      title: "Áp dụng từ",
       dataIndex: "validFrom",
       key: "validFrom",
       width: 180,
@@ -167,7 +174,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: "Căn cứ xác minh quy cách",
+      title: "Ghi chú xác nhận",
       dataIndex: "verificationReference",
       key: "verificationReference",
       render: (ref?: string) => (
@@ -175,15 +182,15 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: "Phiên bản",
+      title: "Trạng thái",
       key: "version",
-      width: 100,
+      width: 110,
       render: (_, item) => (
         <Tag
           color={item.isCurrent ? "green" : "default"}
           className="text-xs px-2 py-0.5"
         >
-          v{item.version} {item.isCurrent ? "(Hiện hành)" : ""}
+          {item.isCurrent ? "Đang dùng" : "Cũ"}
         </Tag>
       ),
     },
@@ -191,7 +198,7 @@ export const ProductDetailPage: React.FC = () => {
 
   const policyColumns: ColumnsType<WarehousePolicyItem> = [
     {
-      title: "Kho lưu trữ",
+      title: "Kho hàng",
       key: "warehouse",
       width: 220,
       render: (_, item) => (
@@ -206,7 +213,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: `Tồn tối thiểu (${baseUomName})`,
+      title: `Tồn ít nhất (${baseUomName})`,
       dataIndex: "minimumQtyBase",
       key: "minimumQtyBase",
       width: 180,
@@ -216,7 +223,7 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: `Tồn mục tiêu (${baseUomName})`,
+      title: `Mức mong muốn (${baseUomName})`,
       dataIndex: "targetQtyBase",
       key: "targetQtyBase",
       width: 180,
@@ -226,14 +233,14 @@ export const ProductDetailPage: React.FC = () => {
       ),
     },
     {
-      title: "Cập nhật lần cuối",
+      title: "Cập nhật",
       key: "updated",
       render: (_, item) => (
         <span className="text-sm text-text-muted">
           {item.updatedAt
             ? new Date(item.updatedAt).toLocaleDateString("vi-VN")
             : "—"}
-          {item.updatedBy?.fullName ? ` bởi ${item.updatedBy.fullName}` : ""}
+          {item.updatedBy?.fullName ? ` · ${item.updatedBy.fullName}` : ""}
         </span>
       ),
     },
@@ -246,12 +253,13 @@ export const ProductDetailPage: React.FC = () => {
         <Button
           size="sm"
           variant="outline"
+          icon={<EditOutlined aria-hidden="true" />}
           onClick={() => {
             setEditingPolicy(item);
             setPolicyModalOpen(true);
           }}
         >
-          Chỉnh sửa
+          Sửa
         </Button>
       ),
     },
@@ -259,16 +267,16 @@ export const ProductDetailPage: React.FC = () => {
 
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           variant="ghost"
           icon={<ArrowLeftOutlined />}
           onClick={() => navigate("/products")}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             icon={<ReloadOutlined />}
             onClick={() => {
@@ -280,20 +288,28 @@ export const ProductDetailPage: React.FC = () => {
             Làm mới
           </Button>
 
-          {isOwner && (
+          {canUpdate && (
             <>
+              <Button variant="outline" icon={<EditOutlined aria-hidden="true" />} onClick={() => setEditProduct(product)}>
+                Sửa
+              </Button>
               <Button
                 variant={product.isActive ? "danger-outline" : "outline"}
-                onClick={() => setStatusModalOpen(true)}
+                icon={product.isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+                onClick={() => setStatusProduct(product)}
               >
-                {product.isActive ? "Ngừng kinh doanh" : "Kích hoạt lại"}
+                {product.isActive ? "Ngừng bán" : "Mở bán"}
               </Button>
+            </>
+          )}
+          {isOwner && (
+            <>
               <Button
                 variant="outline"
                 icon={<SwapOutlined />}
                 onClick={() => setConversionModalOpen(true)}
               >
-                Thêm quy cách quy đổi
+                Quy đổi
               </Button>
               <Button
                 type="primary"
@@ -303,7 +319,7 @@ export const ProductDetailPage: React.FC = () => {
                   setPolicyModalOpen(true);
                 }}
               >
-                Cấu hình chính sách kho
+                Định mức
               </Button>
             </>
           )}
@@ -329,13 +345,13 @@ export const ProductDetailPage: React.FC = () => {
                 <div className="inline-flex items-center gap-2 font-mono text-sm font-bold text-text-main bg-bg-neutral px-3 py-1.5 rounded-lg border border-border-divider/80 shadow-2xs">
                   <span>{product.sku}</span>
                   <Tooltip
-                    title={copiedSku ? "Đã sao chép!" : "Sao chép mã SKU"}
+                    title={copiedSku ? "Đã sao chép!" : "Sao chép mã hàng"}
                   >
                     <button
                       type="button"
                       onClick={handleCopySku}
                       className="text-text-muted hover:text-brand transition-colors p-0.5 rounded cursor-pointer"
-                      aria-label="Sao chép SKU"
+                      aria-label="Sao chép mã hàng"
                     >
                       {copiedSku ? (
                         <CheckOutlined className="text-green-600 text-sm" />
@@ -350,7 +366,7 @@ export const ProductDetailPage: React.FC = () => {
                   color={product.isActive ? "green" : "default"}
                   className="text-xs sm:text-sm px-2.5 py-0.5"
                 >
-                  {product.isActive ? "Đang kinh doanh" : "Ngừng kinh doanh"}
+                  {product.isActive ? "Đang bán" : "Ngừng bán"}
                 </Tag>
               </div>
 
@@ -365,18 +381,18 @@ export const ProductDetailPage: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 p-4 rounded-xl bg-neutral-50/80 border border-border-divider/70">
                 <div>
                   <span className="text-text-muted text-xs sm:text-sm block font-medium">
-                    Đơn vị tính gốc
+                    Đơn vị cơ bản
                   </span>
                   <span className="font-bold text-base sm:text-lg text-brand mt-1 block">
                     {baseUomName}{" "}
                     <span className="text-xs sm:text-sm font-normal text-text-muted">
-                      ({product.wholeBaseUnits ? "Nguyên chiếc" : "Chia lẻ"})
+                      ({product.wholeBaseUnits ? "Tính nguyên viên" : "Cho phép lẻ"})
                     </span>
                   </span>
                 </div>
                 <div>
                   <span className="text-text-muted text-xs sm:text-sm block font-medium">
-                    Kích thước danh định
+                    Kích thước
                   </span>
                   <span className="font-mono font-bold text-text-main text-sm sm:text-base mt-1 block">
                     {product.lengthMm && product.widthMm
@@ -404,7 +420,7 @@ export const ProductDetailPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-divider/70 bg-white">
                   <div className="p-3 sm:p-3.5 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
-                      Phân loại / Danh mục
+                      Phân loại
                     </span>
                     <span
                       className="font-semibold text-sm sm:text-base text-text-main block truncate"
@@ -503,7 +519,7 @@ export const ProductDetailPage: React.FC = () => {
           items={[
             {
               key: "conversions",
-              label: `Quy cách đóng gói & Quy đổi (${currentConversions.length})`,
+              label: `Quy đổi đơn vị (${currentConversions.length})`,
             },
             {
               key: "conversionHistory",
@@ -513,7 +529,7 @@ export const ProductDetailPage: React.FC = () => {
               ? [
                   {
                     key: "policies",
-                    label: `Chính sách tồn an toàn theo kho (${policies.length})`,
+                    label: `Định mức tồn kho (${policies.length})`,
                   },
                 ]
               : []),
@@ -533,7 +549,7 @@ export const ProductDetailPage: React.FC = () => {
             pagination={false}
             locale={{
               emptyText: (
-                <EmptyState description="Chưa có quy cách quy đổi bổ sung nào" />
+                <EmptyState description="Chưa có quy đổi đơn vị nào" />
               ),
             }}
           />
@@ -546,7 +562,7 @@ export const ProductDetailPage: React.FC = () => {
             pagination={false}
             locale={{
               emptyText: (
-                <EmptyState description="Chưa cấu hình chính sách kho nào cho sản phẩm này" />
+                <EmptyState description="Chưa cài định mức tồn kho nào cho sản phẩm này" />
               ),
             }}
           />
@@ -574,14 +590,16 @@ export const ProductDetailPage: React.FC = () => {
         }}
       />
 
-      <ProductToggleStatusModal
-        open={statusModalOpen}
-        product={product}
-        onClose={() => setStatusModalOpen(false)}
-        onSuccess={() => {
-          refetchProduct();
-        }}
-      />
+      {canUpdate && editProduct && editProduct.id === id && (
+        <ProductEditModal
+          product={editProduct}
+          categories={optionsRes?.data?.categories ?? []}
+          onClose={() => setEditProduct(null)}
+        />
+      )}
+      {canUpdate && statusProduct && statusProduct.id === id && (
+        <ProductToggleStatusModal product={statusProduct} onClose={() => setStatusProduct(null)} />
+      )}
     </div>
   );
 };

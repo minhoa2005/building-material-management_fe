@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { ArrowLeftOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import {
   useClosePurchaseOrderRemainderMutation,
@@ -75,7 +76,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
     try {
       await close(payload).unwrap();
       pending.current = null;
-      message.success('Đã chốt thiếu phần chưa nhận của PO.');
+      message.success('Đã chốt thiếu phần chưa nhận của đơn mua.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -89,13 +90,13 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
   return (
     <Dialog
       open
-      title={`Chốt thiếu PO ${order.documentNo}`}
+      title={`Chốt thiếu ${order.documentNo}`}
       onClose={() => { if (!locked) onClose(); }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" disabled={locked} onClick={onClose}>Quay lại</Button>
-          <Button variant="danger" loading={isLoading} disabled={!lines.length || evidenceBusy} onClick={() => void submit()}>
-            {uncertain ? 'Thử chốt lại cùng yêu cầu' : 'Chốt thiếu'}
+          <Button variant="outline" leftIcon={<ArrowLeftOutlined />} disabled={locked} onClick={onClose}>Quay lại</Button>
+          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <StopOutlined />} loading={isLoading} disabled={!lines.length || evidenceBusy} onClick={() => void submit()}>
+            {uncertain ? 'Thử lại' : 'Chốt thiếu'}
           </Button>
         </div>
       }
@@ -104,7 +105,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
         <Alert
           type="warning"
           showIcon
-          message="Phần chốt thiếu bị hủy vĩnh viễn và không đặt lại được từ yêu cầu bổ sung này. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng."
+          message="Phần chốt thiếu bị hủy vĩnh viễn và không đặt lại được từ đề nghị nhập hàng này. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng."
         />
         {!lines.length && <Alert type="info" showIcon message="Không còn lượng chưa nhận nào có thể chốt thiếu." />}
         <div className="space-y-3">

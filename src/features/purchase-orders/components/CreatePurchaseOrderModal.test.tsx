@@ -49,7 +49,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.queryByText(/UC-\d+/i)).not.toBeInTheDocument();
 
     // Verify proper ERP labels
-    expect(screen.getAllByText(/Phiếu yêu cầu mua hàng/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Đề nghị nhập hàng/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Nhà cung cấp/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Ngày giao hàng dự kiến/i)).toBeInTheDocument();
   });
@@ -63,7 +63,7 @@ describe('CreatePurchaseOrderModal', () => {
     });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Căn cứ theo phiếu yêu cầu:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Theo đề nghị nhập hàng:/i)).toBeInTheDocument();
     expect(screen.getByText('RR-20261027-0002')).toBeInTheDocument();
     expect(screen.getByText(/Kho nhập hàng:/i)).toBeInTheDocument();
     expect(screen.getByText('Kho Hà Nội (Kho Tổng)')).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     // Submit button is disabled when supplier is not chosen
-    const submitBtn = screen.getByRole('button', { name: 'Tạo đơn mua hàng' });
+    const submitBtn = screen.getByRole('button', { name: /Tạo đơn/ });
     expect(submitBtn).toBeDisabled();
   });
 
@@ -156,20 +156,20 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
 
     fireEvent.change(qty, { target: { value: '650' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     expect((await screen.findAllByText(/Tối đa 600/)).length).toBeGreaterThan(0);
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(qty, { target: { value: '600' } });
     fireEvent.change(screen.getByLabelText('Ghi chú TILE-PRIM-80'), { target: { value: '   ' } });
     // The purchase price is required; the form never sends a silent 0.
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     expect(await screen.findByText('Vui lòng nhập đơn giá mua cho các mặt hàng đã chọn.')).toBeInTheDocument();
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000.5' } });
     expect(screen.getByText(/75\.000\.300 VND/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
@@ -227,13 +227,13 @@ describe('CreatePurchaseOrderModal', () => {
     // 278 approved pieces = 100.08 m2; the BE rounds 100.08 m2 back up to 278 pieces.
     expect(qty).toHaveValue(100.08);
     fireEvent.change(qty, { target: { value: '100.09' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     expect((await screen.findAllByText(/Tối đa 100.08/)).length).toBeGreaterThan(0);
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(qty, { target: { value: '100.08' } });
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn mua hàng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ lines: [{ enteredQty: '100.08' }] });
   });

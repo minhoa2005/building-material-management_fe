@@ -77,11 +77,11 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               </div>
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-sm font-bold text-brand font-mono bg-brand/5 px-2 py-0.5 rounded border border-brand/15">
-                  SKU: {product.sku || 'N/A'}
+                  Mã hàng: {product.sku || 'N/A'}
                 </span>
                 {product.isActive === false && (
                   <Tag color="error" className="text-xs">
-                    Ngưng kinh doanh
+                    Ngừng bán
                   </Tag>
                 )}
               </div>
@@ -133,7 +133,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
             {line.quantityAdjustmentReason && (
               <div className="text-sm p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800">
-                <span className="font-semibold">Lý do điều chỉnh số lượng (RR cũ): </span>
+                <span className="font-semibold">Lý do sửa số lượng: </span>
                 <span>{line.quantityAdjustmentReason}</span>
               </div>
             )}
@@ -156,7 +156,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
             {source?.references && source.references.length > 0 ? (
               <div className="mt-3.5 space-y-2 border-t border-border-divider/50 pt-3">
                 <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  Chứng từ tham chiếu liên kết:
+                  Phiếu liên kết:
                 </div>
                 <div className="space-y-2">
                   {source.references.map((ref, idx) => (
@@ -166,7 +166,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     >
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-mono font-bold text-brand text-xs px-2.5 py-0.5 bg-brand/10 rounded-md">
-                          {ref.documentKind || 'CHỨNG TỪ'}
+                          {ref.documentKind || 'PHIẾU'}
                         </span>
                         <span className="font-semibold text-text-main text-sm">
                           {ref.document?.documentNo || ref.lineId || ref.id}
@@ -175,9 +175,6 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                           <Tag color="blue" className="text-xs font-medium">
                             {ref.document.workflowStatus}
                           </Tag>
-                        )}
-                        {ref.document?.version && (
-                          <span className="text-xs text-text-muted">v{ref.document.version}</span>
                         )}
                       </div>
                     </div>
@@ -277,7 +274,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
               <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
                 <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  Hàng đang về (Incoming PO):
+                  Hàng đang đặt về kho:
                 </div>
                 <div className="text-base font-bold text-text-main mt-1">
                   {evaluationSnapshot.incomingCoverageQtyBase != null ? (

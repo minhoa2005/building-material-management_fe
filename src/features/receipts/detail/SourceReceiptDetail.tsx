@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useNavigateBack } from '@shared/hooks';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
@@ -17,7 +16,6 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     : documentKind === 'FAILED_DELIVERY' ? { id: header.failedDeliveryId, route: '/failed-deliveries' }
     : { id: header.transferRequestId, route: '/transfers' };
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>

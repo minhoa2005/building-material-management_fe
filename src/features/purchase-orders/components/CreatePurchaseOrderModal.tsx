@@ -3,8 +3,11 @@ import { useRetryableCommand } from '@shared/hooks';
 import { vnToday } from '@shared/lib';
 import {
   CalendarOutlined,
+  CheckOutlined,
+  CloseOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
+  ReloadOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
   WarningOutlined,
@@ -641,24 +644,25 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={onClose} disabled={isSubmitting} variant="outline">
-              Hủy bỏ
+            <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isSubmitting} variant="outline">
+              Hủy
             </Button>
             <Button
               type="primary"
+              leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
               onClick={handleSubmit}
               loading={isSubmitting}
               disabled={!selectedSupplierId || selectedLines.length === 0}
               className="font-semibold shadow-xs px-5"
             >
-              Tạo đơn mua hàng
+              {uncertain ? 'Thử lại' : 'Tạo đơn'}
             </Button>
           </div>
         </div>
       }
     >
       <div className="space-y-5 py-2">
-        {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả lần tạo PO. Thử lại để nhận đúng kết quả lần gửi trước."/>}
+        {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả tạo đơn mua. Thử lại để giữ nguyên yêu cầu trước."/>}
         {formError && (
           <Alert
             type="error"
@@ -679,10 +683,10 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
           {!isRrPreSelected ? (
             <div>
               <label className="block text-xs font-semibold text-text-main mb-1.5">
-                Phiếu yêu cầu mua hàng <span className="text-rose-500">*</span>
+                Đề nghị nhập hàng <span className="text-rose-500">*</span>
               </label>
               <Select
-                placeholder="Chọn phiếu yêu cầu mua hàng đã duyệt..."
+                placeholder="Chọn đề nghị nhập hàng đã duyệt..."
                 value={selectedRrId}
                 onChange={(val) => {
                   setSelectedRrId(val);
@@ -698,18 +702,18 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               />
               <div className="text-[11px] text-text-muted mt-1.5 flex items-center gap-1">
                 <InfoCircleOutlined className="text-text-muted" />
-                <span>Chỉ hiển thị các phiếu yêu cầu đã được phê duyệt và chưa lập đơn mua hàng.</span>
+                <span>Chỉ hiển thị các đề nghị đã được duyệt và chưa lập đơn mua hàng.</span>
               </div>
               {eligibleRrs.length === 0 && !isLoadingApprovedRrs && (
                 <div className="text-xs text-amber-600 mt-2 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-                  Hiện không có phiếu yêu cầu mua hàng nào ở trạng thái đã duyệt chưa lập đơn.
+                  Hiện không có đề nghị nhập hàng nào đã duyệt và chưa lập đơn.
                 </div>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-white rounded-lg border border-border-divider text-xs">
               <div>
-                <span className="text-text-muted block mb-0.5">Căn cứ theo phiếu yêu cầu:</span>
+                <span className="text-text-muted block mb-0.5">Theo đề nghị nhập hàng:</span>
                 <span className="font-mono font-bold text-brand text-sm">
                   {activeReplenishment?.documentNo || initialReplenishment?.documentNo || '—'}
                 </span>
@@ -810,7 +814,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               </div>
             ) : (
               <EmptyState
-                description="Phiếu yêu cầu này không còn mặt hàng nào cần lập đơn mua (tất cả đã được đặt mua đủ số lượng duyệt)."
+                description="Đề nghị này không còn mặt hàng nào cần lập đơn mua."
               />
             )}
           </div>

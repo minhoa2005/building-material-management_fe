@@ -1,7 +1,6 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Alert, Button, PageContainer, PageHeader, Select } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery, type GoodsReceiptKind } from '../api/receiptsApi';
 import { OtherReceiptForm } from './OtherReceiptForm';
@@ -34,7 +33,6 @@ export function ReceiptCreatePage() {
   const selection = <Select aria-label="Loại phiếu nhập" options={options} value={kind} disabled={Boolean(editId) || locked}
     className="min-w-44" onChange={value => setParams({ kind: value })} />;
   return <PageContainer>
-    <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title={<div className="flex flex-wrap items-center gap-3">
       <span>{editing ? `Sửa ${editing.documentNo}` : titles[kind]}</span>{selection}
       {kind !== 'OTHER' && <SourceReceiptPicker key={kind} kind={kind} id={id} locked={locked}
