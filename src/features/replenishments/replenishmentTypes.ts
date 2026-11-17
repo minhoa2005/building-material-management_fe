@@ -59,6 +59,8 @@ export interface ReplenishmentApprovalDTO {
   lines?: Array<{
     lineId: string;
     approvedQtyBase: string | null;
+    /** Approved amount in the line's entered unit; null for decisions saved before it existed. */
+    approvedEnteredQty?: string | null;
     outcome: string;
   }>;
 }
@@ -160,6 +162,7 @@ export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
   lotId?: string;
   sourceInput?: ReplenishmentSourceInput;
   approvedQtyBase: string | null;
+  approvedEnteredQty?: string | null;
   reasonNote: string | null;
   quantityAdjustmentReason: string | null;
   independentNeedConfirmed?: boolean | null;
@@ -347,7 +350,9 @@ export interface SubmitReplenishmentInput {
 
 export interface ReviewReplenishmentLineInput {
   lineId: string;
-  approvedQtyBase: string;
+  /** Server derives the base amount from approvedEnteredQty when it is sent. */
+  approvedEnteredQty?: string;
+  approvedQtyBase?: string;
   reason?: string;
 }
 

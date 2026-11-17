@@ -1,0 +1,350 @@
+import React from 'react';
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  CloseOutlined,
+  ExclamationCircleOutlined,
+  SendOutlined,
+} from '@ant-design/icons';
+import { Button, Dialog, Input } from '@shared/ui';
+import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type {
+  EvaluationAcknowledgment,
+  ReplenishmentDetail,
+} from '@features/replenishments/replenishmentTypes';
+import { CreatePurchaseOrderModal } from '@features/purchase-orders';
+import { ReplenishmentActionAssessment } from '../../components/ReplenishmentActionAssessment';
+import { ReplenishmentSourceModal } from '../../components/ReplenishmentSourceModal';
+import { CreatePurchaseOrdersDialog } from './CreatePurchaseOrdersDialog';
+import type { ReplenishmentLineDetail } from '@features/replenishments/replenishmentTypes';
+
+export interface ReplenishmentActionDialogsProps {
+  detailData: ReplenishmentDetail | null;
+  storeOrder?: ReplenishmentOrder;
+  documentNo: string;
+  warehouseName: string;
+  totalLines: number;
+  canApprove: boolean;
+  canEdit: boolean;
+  canCreatePO: boolean;
+  actionUncertain: boolean;
+  isReviewingApi: boolean;
+  isSubmittingApi: boolean;
+  cancelling: boolean;
+
+  selectedModalLine: ReplenishmentLineDetail | null;
+  sourceModalOpen: boolean;
+  onCloseSourceModal: () => void;
+
+  purchaseOpen: boolean;
+  onClosePurchase: () => void;
+  onPurchaseSuccess: (newPoId: string) => void;
+
+  approveOpen: boolean;
+  onCloseApprove: () => void;
+  notes: string;
+  onNotesChange: (value: string) => void;
+  onApprove: () => void;
+
+  rejectOpen: boolean;
+  onCloseReject: () => void;
+  rejectionReason: string;
+  onRejectionReasonChange: (value: string) => void;
+  rejectionError: string;
+  onClearRejectionError: () => void;
+  onReject: () => void;
+
+  submitOpen: boolean;
+  onCloseSubmit: () => void;
+  onActionEvaluationsChange: (value: EvaluationAcknowledgment[]) => void;
+  onSubmit: () => void;
+
+  cancelOpen: boolean;
+  onCloseCancel: () => void;
+  cancelReason: string;
+  onCancelReasonChange: (value: string) => void;
+  cancelError: string;
+  onClearCancelError: () => void;
+  onCancelReplenishment: () => void;
+
+  onReloadOrder: () => void;
+}
+
+export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProps> = ({
+  detailData,
+  storeOrder,
+  documentNo,
+  warehouseName,
+  totalLines,
+  canApprove,
+  canEdit,
+  canCreatePO,
+  actionUncertain,
+  isReviewingApi,
+  isSubmittingApi,
+  cancelling,
+  selectedModalLine,
+  sourceModalOpen,
+  onCloseSourceModal,
+  purchaseOpen,
+  onClosePurchase,
+  onPurchaseSuccess,
+  approveOpen,
+  onCloseApprove,
+  notes,
+  onNotesChange,
+  onApprove,
+  rejectOpen,
+  onCloseReject,
+  rejectionReason,
+  onRejectionReasonChange,
+  rejectionError,
+  onClearRejectionError,
+  onReject,
+  submitOpen,
+  onCloseSubmit,
+  onActionEvaluationsChange,
+  onSubmit,
+  cancelOpen,
+  onCloseCancel,
+  cancelReason,
+  onCancelReasonChange,
+  cancelError,
+  onClearCancelError,
+  onCancelReplenishment,
+  onReloadOrder,
+}) => {
+  return (
+    <>
+      <ReplenishmentSourceModal
+        line={selectedModalLine}
+        open={sourceModalOpen}
+        onClose={onCloseSourceModal}
+      />
+
+      {canCreatePO && purchaseOpen && (
+        detailData ? (
+          <CreatePurchaseOrderModal
+            open={purchaseOpen}
+            onClose={onClosePurchase}
+            replenishmentId={detailData.id}
+            initialReplenishment={detailData}
+            onSuccess={onPurchaseSuccess}
+          />
+        ) : storeOrder ? (
+          <CreatePurchaseOrdersDialog
+            order={storeOrder}
+            onClose={onClosePurchase}
+            onCreated={onReloadOrder}
+          />
+        ) : null
+      )}
+
+      <Dialog
+        open={canApprove && approveOpen}
+        onClose={onCloseApprove}
+        title="Xác nhận phê duyệt"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseApprove}>
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              leftIcon={<CheckCircleOutlined />}
+              loading={isReviewingApi}
+              onClick={onApprove}
+            >
+              Duyệt
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-3">
+          <p className="text-sm text-text-secondary">
+            Xác nhận duyệt đề nghị nhập hàng{' '}
+            <strong className="text-text-main font-mono /* taste-skill-ignore */">
+              {documentNo}
+            </strong>
+            . Sau khi duyệt, kế toán có thể tạo đơn mua hàng.
+          </p>
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Ghi chú / Lý do duyệt:
+            </label>
+            <Input.TextArea
+              disabled={actionUncertain}
+              aria-label="Ghi chú phê duyệt"
+              value={notes}
+              onChange={(event) => onNotesChange(event.target.value)}
+              rows={3}
+              placeholder="Nhập ghi chú cho kế toán / người lập (hoặc duyệt theo đề xuất)..."
+              className="text-sm"
+            />
+          </div>
+          {detailData && (
+            <ReplenishmentActionAssessment
+              disabled={actionUncertain}
+              key={`approve:${detailData.id}:${approveOpen}`}
+              request={detailData}
+              mode="review"
+            />
+          )}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={canApprove && rejectOpen}
+        onClose={onCloseReject}
+        title="Từ chối đề nghị"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseReject}>
+              Hủy
+            </Button>
+            <Button
+              variant="danger"
+              leftIcon={<CloseCircleOutlined />}
+              loading={isReviewingApi}
+              onClick={onReject}
+            >
+              Từ chối
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-3">
+          <p className="text-sm text-text-secondary">
+            Nhập lý do từ chối để người tạo nắm rõ và sửa lại nếu cần.
+          </p>
+          <div>
+            <label className="block text-xs font-semibold text-text-main mb-1.5">
+              Lý do từ chối <span className="text-status-danger">*</span>:
+            </label>
+            <Input.TextArea
+              disabled={actionUncertain}
+              aria-label="Lý do từ chối"
+              value={rejectionReason}
+              onChange={(event) => {
+                onRejectionReasonChange(event.target.value);
+                if (rejectionError) onClearRejectionError();
+              }}
+              status={rejectionError ? 'error' : undefined}
+              rows={3}
+              maxLength={500}
+              placeholder="Lý do từ chối..."
+              className="text-sm"
+            />
+            {rejectionError && (
+              <span className="mt-1 block text-xs text-status-danger">{rejectionError}</span>
+            )}
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={canEdit && submitOpen}
+        onClose={onCloseSubmit}
+        title="Gửi đề nghị cho chủ cửa hàng duyệt"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseSubmit}>
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              leftIcon={<SendOutlined />}
+              loading={isSubmittingApi}
+              onClick={onSubmit}
+            >
+              Gửi duyệt
+            </Button>
+          </div>
+        }
+      >
+        <p className="py-4 text-sm text-text-secondary">
+          Đề nghị <strong className="text-text-main">{documentNo}</strong> sẽ chuyển sang trạng
+          thái <strong className="text-brand">Chờ duyệt</strong> để chủ cửa hàng xem xét.
+        </p>
+        {detailData && (
+          <ReplenishmentActionAssessment
+            disabled={actionUncertain}
+            key={`submit:${detailData.id}:${submitOpen}`}
+            request={detailData}
+            onConfirmed={onActionEvaluationsChange}
+          />
+        )}
+      </Dialog>
+
+      <Dialog
+        open={cancelOpen}
+        onClose={onCloseCancel}
+        title={`Hủy đề nghị nhập hàng: ${documentNo}`}
+        footer={
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              leftIcon={<CloseOutlined />}
+              disabled={cancelling}
+              onClick={onCloseCancel}
+            >
+              Quay lại
+            </Button>
+            <Button
+              variant="danger"
+              leftIcon={<CloseCircleOutlined />}
+              loading={cancelling}
+              disabled={!cancelReason.trim()}
+              onClick={onCancelReplenishment}
+            >
+              Xác nhận hủy
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-2">
+          <div className="rounded-md bg-status-danger-light border border-status-danger-border p-3 text-status-danger text-xs flex items-center gap-2">
+            <ExclamationCircleOutlined className="shrink-0 text-base" />
+            <span className="font-semibold">Hành động này không thể hoàn tác.</span>
+          </div>
+
+          <div className="text-xs text-text-secondary bg-bg-app border border-border-divider rounded-md p-2.5 flex items-center justify-between tabular-nums">
+            <span>
+              Kho tiếp nhận: <strong className="text-text-main">{warehouseName}</strong>
+            </span>
+            <span>
+              Số mặt hàng: <strong className="text-text-main">{totalLines}</strong>
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="replenishment-cancel-reason"
+              className="block text-xs font-semibold text-text-main"
+            >
+              Lý do hủy đề nghị <span className="text-status-danger">*</span>:
+            </label>
+            <Input.TextArea
+              id="replenishment-cancel-reason"
+              disabled={actionUncertain || cancelling}
+              rows={3}
+              maxLength={500}
+              showCount
+              value={cancelReason}
+              onChange={(event) => {
+                onCancelReasonChange(event.target.value);
+                if (cancelError) onClearCancelError();
+              }}
+              status={cancelError ? 'error' : undefined}
+              placeholder="Ví dụ: Đã cân đối đủ tồn từ nguồn khác, thay đổi kế hoạch kinh doanh, sai thông tin sản phẩm..."
+              className="text-sm"
+            />
+            {cancelError && (
+              <span className="mt-1 block text-xs text-status-danger">{cancelError}</span>
+            )}
+          </div>
+        </div>
+      </Dialog>
+    </>
+  );
+};

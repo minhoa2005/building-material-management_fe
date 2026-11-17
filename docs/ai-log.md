@@ -35,6 +35,28 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-18 - PO quantity hint and limit stop at the approved amount in the RR unit (UC-09)
+
+- **Work item:** Make the create and draft-edit PO dialogs match the backend rule that a line in the RR's own unit cannot exceed the approved amount.
+- **Tool and model:** Claude Code (Sonnet 5.5).
+- **Prompt summary:** The dialog showed "Tối đa 5 M2" for an RR approved at 4 M2; cap it at the approved amount when the unit is the same.
+- **Result used:** New `capToApprovedEntered` in `purchaseOrderLineUtils.ts`, applied to the limit, the error text and the unit-change prefill in both dialogs when the selected unit is the RR unit. A different unit keeps the whole-package allowance. The expectation in `CreatePurchaseOrderModal.test.tsx` changed to "Tối đa 4 M2" and a unit test was added.
+- **Intervention:** Edited.
+- **Human changes / reason for rejection:** The user decided the rule.
+- **Files affected:** `src/features/purchase-orders/components/{purchaseOrderLineUtils.ts,purchaseOrderLineUtils.test.ts,CreatePurchaseOrderModal.tsx,CreatePurchaseOrderModal.test.tsx}`, `src/features/purchase-orders/detail/components/EditPurchaseOrderDraftModal.tsx`, `docs/rtm.md`.
+- **Validation performed / not performed:** `vitest src/features/purchase-orders` ran 80 tests with 3 failing: `maxEnteredQty` for 278 pieces (100.079999 instead of 100.08), `orderedBaseQuantity` (29 instead of 28), and the m² prefill case still expecting the old "Tối đa 101 m²" text. These do not come from the new cap; I did not run the suite before the change, so whether they failed earlier is unconfirmed, and the earlier 75/75 report conflicts with them. Not performed: type check, browser check, lint, the full FE suite. Older approvals without `approvedEnteredQty` use a derived amount that can be stricter than the backend.
+
+### 2026-11-18 - Approved amount in the line unit on approval and PO dialogs (UC-06, UC-09)
+
+- **Work item:** Send and show the approved amount in the line's entered unit, and show the piece equivalent and rounding overrun on the PO line.
+- **Tool and model:** Claude Code (Sonnet 5.5, then Opus 5.5 for the analysis).
+- **Prompt summary:** Fix the PO create dialog showing 4.14–4.32 m² for a 4 m² approval, and add a note when rounding up to whole pieces or cartons exceeds the approved amount.
+- **Result used:** The approval sends `approvedEnteredQty`. Lines and history show "4 m² (12 viên)" when the line unit differs from the base unit. The PO create dialog prefills and shows the approved amount in the line unit; older approvals made in full use the requested quantity. The create and draft-edit PO dialogs add "= N viên" and "vượt lượng duyệt M viên do làm tròn" through `orderedBaseQuantity` / `orderedBaseNote`.
+- **Intervention:** Edited.
+- **Human changes / reason for rejection:** The user chose the approach and asked for the PO part and the fix for the 4.14 m² mismatch.
+- **Files affected:** `src/features/replenishments/{replenishmentTypes.ts,api/nativeReplenishmentMapping.ts,api/nativeReplenishmentMapping.test.ts,detail/ReplenishmentDetailPage.tsx,detail/components/ReplenishmentLinesTab.tsx,detail/components/ReplenishmentHistoryTab.tsx}`, `src/features/purchase-orders/components/{purchaseOrderLineUtils.ts,purchaseOrderLineUtils.test.ts,CreatePurchaseOrderModal.tsx,CreatePurchaseOrderModal.test.tsx}`, `src/features/purchase-orders/detail/components/EditPurchaseOrderDraftModal.tsx`.
+- **Validation performed / not performed:** Replenishment API and detail tests passed 25/25, the purchase-order tests passed 75/75 including a regression for 4 m² and the rounding note, and `tsc --noEmit` reported no errors. Not performed: browser check, lint, the full FE suite. Older approvals reduced below the request still show a converted-back amount that can differ in the decimals.
+
 ### 2026-11-16 - Inspect and receive loose pieces
 
 - **Work item:** Implement the approved packaging and volume changes for UC-15, UC-37 and the stocktake closure form.
