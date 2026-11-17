@@ -11,7 +11,7 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Select, Table, Tag, type ColumnsType } from '@shared/ui';
+import { Alert, Button, Input, Select, Table, Tag, type ColumnsType } from '@shared/ui';
 import type { MovementListData, useMovementFilters } from '@shared/hooks/useMovementFilters';
 import { EmptyState } from './EmptyState';
 import { MovementStatus } from './MovementDocumentHeader';
@@ -41,15 +41,13 @@ export const movementStatuses: Record<string, string> = {
   COMPLETED: 'Đã hoàn thành',
 };
 
-const formatDateTime = (value?: string) =>
+const formatDate = (value?: string) =>
   value
-    ? new Date(value).toLocaleString('vi-VN', {
+    ? new Date(value).toLocaleDateString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh',
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
       })
     : '—';
 
@@ -77,7 +75,7 @@ export function MovementList({
   const { filters, update, reset, invalidDates } = controls;
   const statuses =
     mode === 'move'
-      ? ['OPEN', 'CONFIRMED', 'CANCELLED']
+      ? ['OPEN', 'PARTIAL', 'CONFIRMED', 'CANCELLED']
       : ['PENDING_APPROVAL', 'APPROVED', 'REVISION_REQUIRED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
   const summary = error ? undefined : data?.summary;
   const options = data?.warehouses ?? [];
@@ -99,14 +97,41 @@ export function MovementList({
   );
 
   const statItems = [
-    { label: 'Tổng số đơn', value: summary?.total, icon: <InboxOutlined />, toneClass: 'text-text-main bg-bg-surface' },
-    { label: 'Chưa hoàn thành', value: summary?.incomplete, icon: <ClockCircleOutlined />, toneClass: 'text-status-warning bg-status-warning-light' },
-    { label: 'Đã hoàn thành', value: summary?.completed, icon: <CheckCircleOutlined />, toneClass: 'text-status-success bg-status-success-light' },
+    {
+      label: 'Chưa hoàn thành',
+      value: summary?.incomplete,
+      icon: <ClockCircleOutlined />,
+      cardClass: 'border-status-warning-border bg-status-warning-light',
+      iconClass: 'bg-white text-amber-800 border border-status-warning-border',
+      labelClass: 'text-amber-900 font-semibold',
+      highlight: true,
+    },
+    {
+      label: 'Tổng số đơn',
+      value: summary?.total,
+      icon: <InboxOutlined />,
+      cardClass: 'border-border-divider bg-bg-card',
+      iconClass: 'bg-bg-surface text-text-main',
+      labelClass: 'text-text-secondary font-medium',
+      highlight: false,
+    },
+    {
+      label: 'Đã hoàn thành',
+      value: summary?.completed,
+      icon: <CheckCircleOutlined />,
+      cardClass: 'border-border-divider bg-bg-card',
+      iconClass: 'bg-status-success-light text-emerald-800',
+      labelClass: 'text-text-secondary font-medium',
+      highlight: false,
+    },
     {
       label: mode === 'move' ? 'Đã hủy' : 'Đã hủy / từ chối',
       value: summary?.cancelled,
       icon: <CloseCircleOutlined />,
-      toneClass: 'text-text-secondary bg-bg-surface',
+      cardClass: 'border-border-divider bg-bg-card',
+      iconClass: 'bg-bg-surface text-text-secondary',
+      labelClass: 'text-text-secondary font-medium',
+      highlight: false,
     },
   ];
 
@@ -148,7 +173,12 @@ export function MovementList({
       title: mode === 'move' ? 'Kho' : 'Kho nguồn',
       dataIndex: 'warehouse',
       key: 'warehouse',
-      render: (value: string | null) => value || '—',
+      render: (value: string | null) =>
+        mode === 'transfer' ? (
+          <span className="font-medium text-text-main">{value || '—'}</span>
+        ) : (
+          value || '—'
+        ),
     },
     ...(mode === 'transfer'
       ? [
@@ -156,7 +186,12 @@ export function MovementList({
             title: 'Kho đích',
             dataIndex: 'destination',
             key: 'destination',
-            render: (value?: string) => value || '—',
+            render: (value?: string) => (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-text-brand">
+                <ArrowRightOutlined className="text-xs text-text-secondary" aria-hidden="true" />
+                {value || '—'}
+              </span>
+            ),
           },
         ]
       : []),
@@ -170,7 +205,7 @@ export function MovementList({
       title: 'Ngày tạo',
       dataIndex: 'createdAt',
       key: 'createdAt',
-      render: (value?: string) => <span className="tabular-nums text-text-secondary">{formatDateTime(value)}</span>,
+      render: (value?: string) => <span className="tabular-nums text-text-secondary">{formatDate(value)}</span>,
     },
     {
       title: 'Thao tác',
@@ -194,26 +229,33 @@ export function MovementList({
   const totalPages = data ? Math.max(1, Math.ceil(data.total / 20)) : 1;
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Tổng quan đơn trong phạm vi được xem" className="space-y-2">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-5">
+      <section aria-label="Tổng quan đơn trong phạm vi được xem">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {statItems.map((stat) => (
-            <Card key={stat.label} size="small" className="h-full">
-              <div className="flex items-center gap-3">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg ${stat.toneClass}`} aria-hidden="true">
-                  {stat.icon}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-text-secondary">{stat.label}</div>
-                  <div className="text-2xl font-bold tabular-nums text-text-main">{stat.value ?? '—'}</div>
+            <div
+              key={stat.label}
+              className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${stat.cardClass}`}
+            >
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base ${stat.iconClass}`}
+                aria-hidden="true"
+              >
+                {stat.icon}
+              </span>
+              <div className="min-w-0">
+                <div className={`text-xs ${stat.labelClass}`}>{stat.label}</div>
+                <div
+                  className={`tabular-nums text-text-main ${
+                    stat.highlight ? 'text-2xl font-bold' : 'text-xl font-bold'
+                  }`}
+                >
+                  {stat.value ?? '—'}
                 </div>
               </div>
-            </Card>
+            </div>
           ))}
         </div>
-        <p className="m-0 text-xs text-text-secondary">
-          Tổng quan toàn bộ đơn được phép xem, không thay đổi theo bộ lọc bên dưới. Ưu tiên theo dõi đơn chưa hoàn thành.
-        </p>
       </section>
 
       {extra}
@@ -222,18 +264,25 @@ export function MovementList({
         aria-label="Danh sách đơn"
         className="mb-0!"
         title={
-          <div>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="m-0 text-base font-semibold text-text-main">
               Danh sách đơn {mode === 'move' ? 'chuyển vị trí' : 'chuyển kho'}
             </h2>
-            <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
-              Tra cứu, lọc và theo dõi tiến độ xử lý.
-            </p>
+            <span className="text-xs font-medium text-text-secondary" aria-live="polite">
+              {invalidDates
+                ? 'Khoảng ngày không hợp lệ'
+                : error
+                  ? 'Không tải được danh sách'
+                  : loading
+                    ? 'Đang tải danh sách…'
+                    : `${data?.total ?? 0} đơn phù hợp`}
+            </span>
           </div>
         }
         extra={
           <Button
             variant="outline"
+            size="sm"
             onClick={onRefresh}
             disabled={refreshing || invalidDates}
             loading={refreshing}
@@ -244,9 +293,34 @@ export function MovementList({
         }
       >
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="w-full lg:max-w-sm">
-              <label htmlFor="movement-search-input" className="mb-1 block text-xs font-medium text-text-secondary">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc nhanh theo trạng thái">
+            <Button
+              size="sm"
+              variant={!filters.status ? 'primary' : 'outline'}
+              aria-pressed={!filters.status}
+              onClick={() => update({ status: '' })}
+            >
+              Tất cả
+            </Button>
+            {statuses.map((status) => {
+              const active = filters.status === status;
+              return (
+                <Button
+                  key={status}
+                  size="sm"
+                  variant={active ? 'primary' : 'outline'}
+                  aria-pressed={active}
+                  onClick={() => update({ status: active ? '' : status })}
+                >
+                  {movementStatuses[status]}
+                </Button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+            <div className={mode === 'move' ? 'md:col-span-5' : 'md:col-span-4'}>
+              <label htmlFor="movement-search-input" className="mb-1 block text-xs font-semibold text-text-main">
                 Tìm mã đơn
               </label>
               <Input
@@ -261,29 +335,12 @@ export function MovementList({
               />
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <span className="text-sm font-medium text-text-secondary" aria-live="polite">
-                {invalidDates
-                  ? 'Khoảng ngày không hợp lệ'
-                  : error
-                    ? 'Không tải được danh sách'
-                    : loading
-                      ? 'Đang tải danh sách…'
-                      : `${data?.total ?? 0} đơn phù hợp`}
-              </span>
-              <Button variant="outline" size="sm" leftIcon={<ClearOutlined aria-hidden="true" />} onClick={reset} className="w-full sm:w-auto">
-                Xóa bộ lọc
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {warehouseFilterKeys.map((key) => {
               const labelText = key === 'warehouseId' ? 'Kho' : key === 'sourceWarehouseId' ? 'Kho nguồn' : 'Kho đích';
               const selectId = `movement-filter-${key}`;
               return (
-                <div key={key} className="min-w-0">
-                  <label htmlFor={selectId} className="mb-1 block text-xs font-medium text-text-secondary">
+                <div key={key} className={mode === 'move' ? 'min-w-0 md:col-span-3' : 'min-w-0 md:col-span-2'}>
+                  <label htmlFor={selectId} className="mb-1 block text-xs font-semibold text-text-main">
                     {labelText}
                   </label>
                   <Select
@@ -298,15 +355,15 @@ export function MovementList({
                     onChange={(value) => update({ [key]: (value as string | undefined) ?? '' })}
                     options={options.map((warehouse) => ({
                       value: warehouse.id,
-                      label: `${warehouse.code} · ${warehouse.name}`,
+                      label: warehouse.name || warehouse.code,
                     }))}
                   />
                 </div>
               );
             })}
 
-            <div className="min-w-0">
-              <label htmlFor="movement-filter-status" className="mb-1 block text-xs font-medium text-text-secondary">
+            <div className="min-w-0 md:col-span-2">
+              <label htmlFor="movement-filter-status" className="mb-1 block text-xs font-semibold text-text-main">
                 Trạng thái
               </label>
               <Select
@@ -324,6 +381,20 @@ export function MovementList({
               />
             </div>
 
+            <div className="md:col-span-2">
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<ClearOutlined aria-hidden="true" />}
+                onClick={reset}
+                className="w-full"
+              >
+                Xóa bộ lọc
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 rounded-lg bg-bg-surface/70 px-3 py-2.5 sm:grid-cols-3">
             <div className="min-w-0">
               <label htmlFor="movement-filter-from" className="mb-1 block text-xs font-medium text-text-secondary">
                 Từ ngày
@@ -331,6 +402,7 @@ export function MovementList({
               <Input
                 id="movement-filter-from"
                 type="date"
+                size="small"
                 aria-label="Từ ngày tạo"
                 max={filters.to || undefined}
                 value={filters.from}
@@ -345,6 +417,7 @@ export function MovementList({
               <Input
                 id="movement-filter-to"
                 type="date"
+                size="small"
                 aria-label="Đến ngày tạo"
                 min={filters.from || undefined}
                 value={filters.to}
@@ -358,6 +431,7 @@ export function MovementList({
               </label>
               <Select
                 id="movement-filter-sort"
+                size="small"
                 aria-label="Sắp xếp"
                 className="w-full"
                 value={filters.sort}
@@ -429,7 +503,7 @@ export function MovementList({
                           <div className="text-xs text-text-secondary">
                             {loading
                               ? 'Vui lòng chờ trong giây lát.'
-                              : 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem thêm đơn.'}
+                              : 'Thử chọn trạng thái khác hoặc xóa bộ lọc để xem thêm đơn.'}
                           </div>
                         </div>
                       }
