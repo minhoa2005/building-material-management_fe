@@ -9,12 +9,13 @@ import {
   PlusOutlined,
   ReloadOutlined,
   SwapOutlined,
+  FileTextOutlined,ProfileOutlined,ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
+  Dialog,
   Button,
   Input,
-  Select,
   Steps,
   Table,
   Tag,
@@ -43,7 +44,6 @@ import {
   useReviewTransferMutation,
   useCreateRequirementMutation,
   useConfirmTransferTaskMutation,
-  useCloseTransferMutation,
   useClosePartialTransferMutation,
   useCancelTransferMutation,
 } from './api';
@@ -101,14 +101,10 @@ export function TransferFlowPage() {
   const canDispatch = dispatchPermission && sourceAccess;
   const canReceive = receivePermission && destinationAccess;
 
-  const destinationOptions = useTransferOptionsQuery({warehouseId:detail.data?.destinationWarehouseId??'',mode:'locations'}, {
-    skip: !id || !canReceive || !detail.data?.destinationWarehouseId || detail.data.status!=='APPROVED',
-  });
 
   const [review] = useReviewTransferMutation();
   const [requirement] = useCreateRequirementMutation();
   const [confirm] = useConfirmTransferTaskMutation();
-  const [close] = useCloseTransferMutation();
   const [closePartial] = useClosePartialTransferMutation();
   const [cancelTransfer] = useCancelTransferMutation();
   const [cancelDispatch] = useCancelDraftDispatchMutation();
@@ -121,7 +117,8 @@ export function TransferFlowPage() {
   const [message, setMessage] = useState('');
   const [reviewReason, setReviewReason] = useState('');
   const [recipientNames, setRecipientNames] = useState<Record<string, string>>({});
-  const [putawayLocations, setPutawayLocations] = useState<Record<string, string>>({});
+  const [panel,setPanel]=useState<'documents'|'tasks'|'reports'|null>(null);
+  const reportPermission=useHasPermission('stock_transfer:update'),reviewReports=useHasPermission('stock_transfer:approve_variance');
   const [partialCloseReason, setPartialCloseReason] = useState('');
   const [cancelRequestReason, setCancelRequestReason] = useState('');
 
@@ -223,10 +220,8 @@ export function TransferFlowPage() {
     );
   }
 
-  const destination = destinationOptions.data;
   const hasRequirement = (documentId: string) =>
     transfer.internalRequirements.some((row) => row.sourceDocumentId === documentId);
-  const storageLocations = (destination?.locations ?? []).filter((row) => row.locationType === 'STORAGE');
   const missingLines = transfer.lines.filter(
     (line) =>
       Number(transfer.lineProgress?.find((progress) => progress.lineId === line.id)?.dispatchedQtyBase ?? 0) <
@@ -330,17 +325,15 @@ export function TransferFlowPage() {
     (row) => row.status === 'DRAFT' && !hasRequirement(row.id),
   );
   const draftDispatches = transfer.dispatches.filter((d) => d.status === 'DRAFT');
-  const receivableDispatches = transfer.dispatches.filter(
-    (d) =>
-      d.status === 'POSTED' &&
-      transfer.progress?.find((p) => p.dispatchId === d.id)?.lines.some((l) => l.remainingQtyBase !== '0'),
-  );
   const putawayReceipts = transfer.receipts.filter(
     (row) => row.status === 'POSTED' && row.lines.some((l) => l.qualityCode !== 'DAMAGED') && !hasRequirement(row.id),
   );
-  const openTasks = transfer.tasks.filter(
-    (task) => task.status === 'OPEN' && (task.taskKind === 'PICK' ? canDispatch : canReceive),
+  const openPickTasks = transfer.tasks.filter(
+    (task) => task.status === 'OPEN' && task.taskKind === 'PICK' && canDispatch,
   );
+  const destinationAssigned=Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+  const showReports=destinationAssigned && (reportPermission && transfer.status==='APPROVED' || Boolean(transfer.differences?.length)) || reviewReports && destinationAccess && Boolean(transfer.differences?.length);
+  const partialReady=transfer.status==='APPROVED'&&canReceive&&missingLines.length>0&&!inTransit&&hasPostedReceipt&&!hasUnresolvedDifference&&!draftDispatches.length&&!putawayReceipts.length&&transfer.tasks.every(task=>task.status==='CONFIRMED');
 
   const combinedDocuments = [
     ...transfer.dispatches.map((doc) => ({ ...doc, docKind: 'DISPATCH' as const })),
@@ -396,6 +389,12 @@ export function TransferFlowPage() {
           ]}
         />
       </SectionCard>
+
+      <div className="flex flex-wrap gap-2">
+        <Button htmlType="button" variant="outline" leftIcon={<FileTextOutlined aria-hidden="true" />} onClick={()=>setPanel('documents')}>Đơn phiếu ({combinedDocuments.length})</Button>
+        <Button htmlType="button" variant="outline" leftIcon={<ProfileOutlined aria-hidden="true" />} onClick={()=>setPanel('tasks')}>Nhiệm vụ ({transfer.tasks.length})</Button>
+        {showReports&&<Button htmlType="button" variant="outline" leftIcon={<ExclamationCircleOutlined aria-hidden="true" />} onClick={()=>setPanel('reports')}>Báo cáo</Button>}
+      </div>
 
       <SectionCard className="mb-0!" title={<h2 className="m-0 text-base font-semibold text-text-main">Thông tin chung</h2>}>
         <dl className="m-0 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -539,40 +538,19 @@ export function TransferFlowPage() {
         </SectionCard>
       )}
 
-      {transfer.status === 'APPROVED' && canReceive && (
-        <Alert
-          type={missingLines.length || inTransit ? 'info' : 'success'}
-          showIcon
-          title={
-            missingLines.length
-              ? `Còn thiếu ${missingLines.length} dòng hàng. Kho nguồn có thể tạo thêm phiếu xuất bổ sung.`
-              : inTransit
-                ? 'Hàng đã xuất nhưng vẫn còn số lượng đang vận chuyển.'
-                : 'Đã xuất đủ lượng yêu cầu; tiếp tục nhận hàng, cất hàng rồi hoàn tất đơn.'
-          }
-        />
-      )}
-
-      {transfer.status === 'APPROVED' && canDispatch && !canReceive && !missingLines.length && (
-        <Alert
-          type="info"
-          showIcon
-          title="Đã xuất đủ và bàn giao cho vận chuyển. Nhân viên tại kho đích sẽ tiếp tục kiểm nhận."
-        />
-      )}
-
-      {transfer.status === 'APPROVED' && canDispatch && missingLines.length > 0 && (
-        <SectionCard className="mb-0!">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="m-0 text-sm text-text-main">Lập phiếu tại Tạo phiếu xuất kho. Các phiếu xuất sẽ được liên kết và theo dõi trong đơn chuyển này.</p>
-            <Button htmlType="button" variant="primary" leftIcon={<ExportOutlined aria-hidden="true" />} className="w-full sm:w-auto"
-              onClick={() => navigate('/goods-issues/create?reason=TRANSFER&transferId=' + encodeURIComponent(transfer.id))}>
-              Mở tạo phiếu xuất kho
-            </Button>
-          </div>
-        </SectionCard>
-      )}
-
+      <Dialog open={panel === 'documents'} onClose={() => setPanel(null)} title="Đơn phiếu" width={640}>
+        <div className="space-y-4">
+          {transfer.status==='APPROVED'&&canDispatch&&missingLines.length>0&&<Button htmlType="button" variant="primary" leftIcon={<ExportOutlined aria-hidden="true" />} className="w-full sm:w-auto" onClick={()=>navigate('/goods-issues/create?reason=TRANSFER&transferId='+encodeURIComponent(transfer.id))}>Mở tạo phiếu xuất kho</Button>}
+          {!combinedDocuments.length && <EmptyState variant="simple" description="Chưa có phiếu xuất hoặc nhận." />}
+          {combinedDocuments.map(document => <SectionCard key={document.id} title={document.documentNo}>
+            <div className="mb-3 flex flex-wrap items-center gap-2"><Tag>{document.docKind === 'DISPATCH' ? 'Phiếu xuất' : 'Phiếu nhận'}</Tag><MovementStatus status={document.status} />
+              {document.docKind === 'RECEIPT' && <Button htmlType="button" variant="outline" onClick={() => navigate('/receipts/'+encodeURIComponent(document.id)+'?kind=TRANSFER')}>Xem</Button>}</div>
+            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{baseQuantity(line.qtyBase,line)}{line.qualityCode === 'DAMAGED' ? ' · Hàng hỏng' : ''}</strong></li>)}</ul>
+          </SectionCard>)}
+        </div>
+      </Dialog>
+      <Dialog open={panel === 'tasks'} onClose={() => {if(!commandBusy && !uncertain)setPanel(null);}} title="Nhiệm vụ" width={640}>
+        <div className="space-y-4">
       {transfer.status === 'APPROVED' &&
         canDispatch &&
         draftDispatchesWithoutReq.map((row) => (
@@ -599,99 +577,7 @@ export function TransferFlowPage() {
         ))}
 
       {transfer.status === 'APPROVED' &&
-        canReceive &&
-        receivableDispatches.map((document) => {
-          const draftReceipt = transfer.receipts.find(
-            (r) => r.status === 'DRAFT' && r.dispatchId === document.id,
-          );
-          return (
-            <SectionCard
-              key={document.id}
-              className="mb-0! border-brand/25"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Kiểm nhận {document.documentNo}</h2>}
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="m-0 text-sm text-text-secondary">
-                  {draftReceipt
-                    ? `Phiếu nhập kho ${draftReceipt.documentNo} đã được tạo sẵn tại trang Phiếu nhập kho để kiểm nhận tại kho đích.`
-                    : 'Phiếu nhập kho đã được tạo sẵn tại trang Phiếu nhập kho để kiểm nhận tại kho đích.'}
-                </p>
-                <Button
-                  variant="primary"
-                  to="/receipts"
-                  className="w-full sm:w-auto"
-                >
-                  Xem
-                </Button>
-              </div>
-            </SectionCard>
-          );
-        })}
-
-      {transfer.status === 'APPROVED' &&
-        canReceive &&
-        putawayReceipts.map((document) => {
-          const goodLines = document.lines.filter((line) => line.qualityCode !== 'DAMAGED');
-          return (
-            <SectionCard
-              key={document.id}
-              className="mb-0! border-brand/25"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Cất hàng {document.documentNo}</h2>}
-            >
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {goodLines.map((line) => (
-                    <div key={line.id} className="min-w-0">
-                      <label className="mb-1.5 block text-xs font-semibold text-text-main">
-                        {line.productName} <span className="text-text-danger">*</span>
-                      </label>
-                      <Select
-                        className="w-full"
-                        showSearch
-                        optionFilterProp="label"
-                        placeholder="Chọn vị trí lưu trữ"
-                        value={putawayLocations[line.id] || undefined}
-                        onChange={(value) =>
-                          setPutawayLocations({ ...putawayLocations, [line.id]: (value as string) ?? '' })
-                        }
-                        options={storageLocations.map((location) => ({
-                          value: location.id,
-                          label: (location as { name?: string; code: string }).name?.trim() || location.code,
-                        }))}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <Button
-                  variant="primary"
-                  disabled={commandBusy}
-                  className="w-full sm:w-auto"
-                  onClick={() => {
-                    const destinations = goodLines.map((line) => ({
-                      receiptLineId: line.id,
-                      locationId: putawayLocations[line.id],
-                    }));
-                    if (destinations.some((row) => !row.locationId)) {
-                      setMessage('Chọn vị trí lưu trữ cho mọi dòng hàng tốt.');
-                      return;
-                    }
-                    void run(`putaway-requirement-${document.id}`, (idempotencyKey) =>
-                      requirement({
-                        id: document.id,
-                        body: { idempotencyKey, expectedVersion: document.version, destinations },
-                      }).unwrap(),
-                    );
-                  }}
-                >
-                  {goodLines.length ? 'Tạo nhiệm vụ xếp hàng' : 'Hoàn tất TO hàng hỏng'}
-                </Button>
-              </div>
-            </SectionCard>
-          );
-        })}
-
-      {transfer.status === 'APPROVED' &&
-        openTasks.map((task) => (
+        openPickTasks.map((task) => (
           <SectionCard key={task.id} className="mb-0! border-brand/25">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -730,112 +616,29 @@ export function TransferFlowPage() {
           </SectionCard>
         ))}
 
-      {transfer.status === 'APPROVED' && canReceive && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-divider bg-bg-card px-4 py-3">
-          <span className="text-sm text-text-secondary">
-            Khi kho đích đã nhận và cất xong hàng, bấm nút để đóng đơn chuyển kho.
-          </span>
-          <Button
-            variant="primary"
-            disabled={commandBusy}
-            leftIcon={<CheckCircleOutlined aria-hidden="true" />}
-            className="w-full sm:w-auto"
-            onClick={() =>
-              void run('close', (idempotencyKey) =>
-                close({ id: transfer.id, body: { idempotencyKey, expectedVersion: transfer.version } }).unwrap(),
-              )
-            }
-          >
-            Hoàn tất đơn chuyển kho
-          </Button>
+          {!transfer.tasks.length && !putawayReceipts.length && !draftDispatchesWithoutReq.length && <EmptyState variant="simple" description="Chưa có nhiệm vụ nội bộ." />}
+          {transfer.tasks.filter(task => task.taskKind === 'PUTAWAY' || task.status !== 'OPEN').map(task => <SectionCard key={task.id} title={task.documentNo}>
+            <div className="flex flex-wrap items-center justify-between gap-3"><Tag>{task.taskKind === 'PUTAWAY' ? 'Cất hàng' : 'Lấy hàng'}</Tag><MovementStatus status={task.status} />
+              {task.taskKind === 'PUTAWAY' && canReceive && <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-tasks/' + encodeURIComponent(task.id))}>{task.status === 'CONFIRMED' ? 'Xem TO' : 'Chọn vị trí đích'}</Button>}</div>
+          </SectionCard>)}
+          {canReceive && putawayReceipts.map(receipt => <SectionCard key={receipt.id} title={'Cất hàng · ' + receipt.documentNo}>
+            <p>Phiếu nhận cũ chưa có TO. Mở cất hàng để hệ thống bổ sung nhiệm vụ, sau đó chọn vị trí đích.</p>
+            <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-putaway/' + encodeURIComponent(receipt.id) + '?version=' + receipt.version + '&requestId=' + encodeURIComponent(transfer.id))}>Mở cất hàng</Button>
+          </SectionCard>)}
         </div>
-      )}
+      </Dialog>
+      <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Báo cáo chênh lệch" width={640}>
+        <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
+      </Dialog>
 
-      <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <SectionCard
-          className="mb-0!"
-          title={<h2 className="m-0 text-base font-semibold text-text-main">Phiếu xuất và nhận</h2>}
-        >
-          {combinedDocuments.length === 0 ? (
-            <EmptyState variant="simple" description="Chưa có phiếu xuất hoặc nhận." />
-          ) : (
-            <div className="space-y-3">
-              {combinedDocuments.map((document) => (
-                <div key={document.id} className="space-y-2 rounded-lg border border-border-divider bg-bg-card p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <strong className="text-sm text-text-main">{document.documentNo}</strong>
-                      <Tag color={document.docKind === 'DISPATCH' ? 'blue' : 'green'} className="m-0">
-                        {document.docKind === 'DISPATCH' ? 'Phiếu xuất' : 'Phiếu nhận'}
-                      </Tag>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {document.docKind === 'RECEIPT' && (
-                        <Button size="small" variant="outline" to="/receipts">
-                          Xem
-                        </Button>
-                      )}
-                      <MovementStatus status={document.status} />
-                    </div>
-                  </div>
-                  {document.lines.length > 0 && (
-                    <ul className="m-0 list-none space-y-1 p-0 text-xs text-text-secondary">
-                      {document.lines.map((line) => (
-                        <li key={line.id} className="flex flex-wrap items-center justify-between gap-2">
-                          <span>{line.productName}</span>
-                          <span className="tabular-nums font-medium text-text-main">
-                            {baseQuantity(line.qtyBase, line)}
-                            {line.qualityCode === 'GOOD'
-                              ? ' · Hàng tốt'
-                              : line.qualityCode === 'DAMAGED'
-                                ? ' · Hàng hỏng'
-                                : ''}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard
-          className="mb-0!"
-          title={<h2 className="m-0 text-base font-semibold text-text-main">Nhiệm vụ nội bộ</h2>}
-        >
-          {transfer.tasks.length === 0 ? (
-            <EmptyState variant="simple" description="Chưa có nhiệm vụ nội bộ." />
-          ) : (
-            <div className="space-y-2">
-              {transfer.tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-divider px-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <strong className="text-sm text-text-main">{task.documentNo}</strong>
-                    <Tag className="m-0">{task.taskKind === 'PICK' ? 'Lấy hàng' : 'Xếp hàng'}</Tag>
-                  </div>
-                  <MovementStatus status={task.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </SectionCard>
-      </div>
-
-      {((transfer.status === 'APPROVED' && canReceive && Boolean(missingLines.length) && !inTransit && hasPostedReceipt) ||
+      {((partialReady) ||
         (canUpdate &&
           transfer.createdBy === getCurrentUser()?.id &&
           ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) &&
           !transfer.dispatches.length) ||
         (transfer.status === 'APPROVED' && canDispatch && draftDispatches.length > 0)) && (
         <div className="space-y-3">
-          {transfer.status === 'APPROVED' && canReceive && Boolean(missingLines.length) && !inTransit && hasPostedReceipt && (
+          {partialReady && (
             <details className="rounded-lg border border-status-warning-border bg-status-warning-light p-4">
               <summary className="cursor-pointer text-sm font-semibold text-text-main">
                 Dừng chuyển tiếp và hoàn tất theo thực tế
