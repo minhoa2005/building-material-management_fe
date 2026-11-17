@@ -1,6 +1,6 @@
 import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
-import { presentTransfer } from './presentation';
+import { presentTransfer,presentTransferSummary } from './presentation';
 import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
@@ -35,13 +35,13 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
-  liveTransfers: b.query<MovementListData<TransferDetail>, MovementQuery>({
-    query: (params) => ({ url: '/warehouse-transfers', params }),
-    transformResponse: (r: Envelope<MovementListData<Parameters<typeof presentTransfer>[0]>>) => ({ ...r.data, items: r.data.items.map(presentTransfer) }),
+  liveTransfers: b.query<MovementListData<ReturnType<typeof presentTransferSummary>>, MovementQuery>({
+    query: (params) => ({ url: '/warehouse-transfers', params:{...params,view:'summary'} }),
+    transformResponse: (r: Envelope<MovementListData<Parameters<typeof presentTransferSummary>[0]>>) => ({ ...r.data, items: r.data.items.map(presentTransferSummary) }),
     providesTags: ['Transfers'],
   }),
   receivableDispatches: b.query<{ items: DispatchReceiptSource[]; total: number }, { page: number; q?: string; destinationWarehouseId?: string }>({
-    query: params => ({ url: '/warehouse-transfers/dispatches', params: { ...params, limit: 20, receivable: true } }),
+    query: params => ({ url: '/warehouse-transfers/dispatches', params: { ...params, limit: 20, receivable: true,view:'summary' } }),
     transformResponse: (response: Envelope<{ items: DispatchReceiptSource[]; total: number }>) => response.data,
     providesTags: ['Transfers'],
   }),
