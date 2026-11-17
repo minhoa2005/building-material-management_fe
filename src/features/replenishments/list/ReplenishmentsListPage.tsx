@@ -304,7 +304,6 @@ export const ReplenishmentsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Đề nghị nhập hàng" />
-      <ExcelExportButton url="/replenishments" title="Yeu cau bo sung" params={queryArgs} disabled={!!error || isFetching} />
 
       {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -363,7 +362,7 @@ export const ReplenishmentsListPage: React.FC = () => {
         </div>
 
         {/* 2 Action Buttons on the right */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             icon={<ReloadOutlined />}
             onClick={() => refetch()}
@@ -380,6 +379,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               Tạo mới
             </Button>
           )}
+          <ExcelExportButton url="/replenishments" title="Yeu cau bo sung" params={queryArgs} disabled={!!error || isFetching} />
         </div>
       </div>
 

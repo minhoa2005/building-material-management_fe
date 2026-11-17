@@ -1,8 +1,8 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { ActionDropdown, Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
+import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
 import { useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -22,7 +22,6 @@ function monthRange(month: string) {
 }
 
 export function ReceiptsListPage() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
@@ -35,8 +34,10 @@ export function ReceiptsListPage() {
   const canListWarehouses = permissions.includes('warehouse_location:read');
   const warehouses = useGetWarehouseOptionsQuery(undefined, { skip: !canListWarehouses });
   const query = useGetReceiptsListQuery({ page, limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) });
-  const createActions = GOODS_RECEIPT_KINDS.filter(kind => permissions.includes(receiptCreatePermission[kind.value]))
-    .map(({ value, label }) => ({ key: value, label, onClick: () => navigate(value === 'PURCHASE' ? '/inspections/create' : `/receipts/create?kind=${value}`) }));
+  const canCreateDirect = GOODS_RECEIPT_KINDS.some(
+    item => item.value !== 'PURCHASE' && permissions.includes(receiptCreatePermission[item.value]),
+  );
+  const canCreatePurchase = permissions.includes(receiptCreatePermission.PURCHASE);
 
   return <PageContainer>
     <PageHeader title="Phiếu nhập kho" />
@@ -62,9 +63,17 @@ export function ReceiptsListPage() {
           setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
         }}>Xóa lọc</Button>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full max-[768px]:[&>a]:w-full">
         <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Làm mới</Button>
-        {createActions.length > 0 && <ActionDropdown label="Tạo phiếu" icon={<PlusOutlined />} actions={createActions} />}
+        {canCreateDirect ? (
+          <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/receipts/create">
+            Tạo phiếu
+          </Button>
+        ) : canCreatePurchase ? (
+          <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/inspections/create">
+            Kiểm hàng mua
+          </Button>
+        ) : null}
       </div>
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}

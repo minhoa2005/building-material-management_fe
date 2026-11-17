@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Result, Skeleton, Tag } from '@shared/ui';
 import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
 import { ActionForm, errorText } from '@features/sales-execution';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useStocktakeDetailQuery, useStocktakePlanningOptionsQuery } from './api';
 import { useStocktakeLabels } from './labels';
 import { byPlanVersionDesc, coverage, hasDiscrepancy, isFullyExecuted, reconRows, selectedCountsOf, stocktakeStatusLabels } from './model';
@@ -89,6 +90,7 @@ export function LiveStocktakePage() {
   return <main className={pageClass} style={pageStyle}>
     <Button to="/stocktakes">Kiểm kê</Button>
     <h1 className="flex flex-wrap items-center gap-4 !text-2xl !leading-tight font-semibold">{doc.documentNo} <Tag>{stocktakeStatusLabels[status] ?? status}</Tag></h1>
+    {canPrintSheet && <ExcelDocumentExportButton document={{ ...doc, items: rows }} title={doc.documentNo} />}
     {canPrintSheet && <CountSheetPrint stocktakeId={doc.id}/>}
     <StocktakeOverview doc={doc} labels={labels}/>
     {q.isFetching && <Alert type="info" message="Đang cập nhật…"/>}

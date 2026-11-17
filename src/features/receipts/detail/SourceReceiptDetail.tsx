@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useNavigateBack } from '@shared/hooks';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
@@ -19,6 +20,7 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
     </div>
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
