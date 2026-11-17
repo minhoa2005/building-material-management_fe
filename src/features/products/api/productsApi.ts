@@ -59,7 +59,7 @@ export interface ProductDetailItem extends ProductListItem {
   currentConversions: ProductConversionItem[];
 }
 
-function normalizeProductItem<T extends Record<string, any>>(raw: T): T & {
+function normalizeProductItem<T extends Partial<ProductListItem> & { baseUomId?: string }>(raw: T): T & {
   name: string;
   brand: string | null;
   baseUom: ProductUom;
@@ -172,6 +172,7 @@ export interface CreateConversionInput {
 }
 
 export interface WarehousePolicyItem {
+  warehouseId?: string;
   id?: string;
   warehouse: {
     id: string;
@@ -247,12 +248,12 @@ export const productsApi = baseApi.injectEndpoints({
       query: (id) => `/products/${id}`,
       transformResponse: (response: ApiResponse<ProductDetailItem>) => {
         if (!response?.data) return response;
-        const normalized = normalizeProductItem(response.data as any);
+        const normalized = normalizeProductItem(response.data);
         return {
           ...response,
           data: {
             ...normalized,
-            currentConversions: (response.data as any).currentConversions || [],
+            currentConversions: response.data.currentConversions || [],
           },
         };
       },
@@ -265,7 +266,7 @@ export const productsApi = baseApi.injectEndpoints({
 
     createProduct: builder.mutation<ApiResponse<ProductListItem>, CreateProductInput>({
       query: (raw) => {
-        const body: Record<string, any> = {
+        const body: Record<string, unknown> = {
           sku: raw.sku,
           name: raw.name,
           manufacturerCode: raw.manufacturerCode || raw.brand || 'OEM',
@@ -311,7 +312,7 @@ export const productsApi = baseApi.injectEndpoints({
         if (!response?.data) return response;
         return {
           ...response,
-          data: normalizeProductItem(response.data as any),
+          data: normalizeProductItem(response.data),
         };
       },
       invalidatesTags: [{ type: 'Products', id: 'LIST' }],
@@ -327,7 +328,7 @@ export const productsApi = baseApi.injectEndpoints({
         if (!response?.data) return response;
         return {
           ...response,
-          data: normalizeProductItem(response.data as any),
+          data: normalizeProductItem(response.data),
         };
       },
       invalidatesTags: (_res, _err, { id }) => [
@@ -347,7 +348,7 @@ export const productsApi = baseApi.injectEndpoints({
         if (!response?.data) return response;
         return {
           ...response,
-          data: normalizeProductItem(response.data as any),
+          data: normalizeProductItem(response.data),
         };
       },
       invalidatesTags: (_res, _err, { id }) => [
@@ -384,9 +385,8 @@ export const productsApi = baseApi.injectEndpoints({
 
     getWarehousePolicies: builder.query<ApiResponse<WarehousePolicyItem[]>, string>({
       query: (productId) => `/products/${productId}/warehouse-policies`,
-      transformResponse: (response: any) => {
-        if (!response?.data) return response;
-        const items = Array.isArray(response.data) ? response.data : response.data.items || [];
+      transformResponse: (response: ApiResponse<WarehousePolicyItem[] | { items: WarehousePolicyItem[] }>) => {
+        const items = Array.isArray(response?.data) ? response.data : response?.data?.items || [];
         return {
           ...response,
           data: items,
@@ -396,7 +396,7 @@ export const productsApi = baseApi.injectEndpoints({
     }),
 
     configureWarehousePolicy: builder.mutation<ApiResponse<WarehousePolicyItem>, ConfigurePolicyInput>({
-      query: ({ productId, warehouseId, ...raw }: any) => ({
+      query: ({ productId, warehouseId, ...raw }) => ({
         url: `/products/${productId}/warehouse-policies/${warehouseId}`,
         method: 'PUT',
         body: {

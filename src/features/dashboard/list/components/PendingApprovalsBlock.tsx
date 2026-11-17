@@ -212,7 +212,7 @@ export const PendingApprovalsBlock: React.FC<PendingApprovalsBlockProps> = React
                 Gán tài khoản CP
               </Button>
               <Link
-                to="/adjustments?status=pending"
+                to="/adjustments"
                 className="text-text-muted hover:text-brand flex items-center gap-0.5 font-bold text-xs"
               >
                 Xem chi tiết <RightOutlined className="text-[10px]" />

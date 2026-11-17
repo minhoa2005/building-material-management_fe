@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -177,6 +178,7 @@ export const LotsListPage: React.FC = () => {
           )
         }
       />
+      <ExcelExportButton url="/lots" title="Lo hang" params={{ limit, productId, manufacturerLot: effectiveManufacturerLot || undefined, identificationStatus: statusFilter }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert

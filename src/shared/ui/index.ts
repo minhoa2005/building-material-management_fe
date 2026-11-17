@@ -29,6 +29,7 @@ export * from './SearchFilterInput';
 export * from './Select';
 export * from './Space';
 export * from './Spin';
+export * from './Skeleton';
 export * from './Switch';
 export * from './Table';
 export * from './Steps';

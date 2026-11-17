@@ -264,7 +264,7 @@ export const LotDetailPage: React.FC = () => {
               )}
             </div>
             <h1 className="text-xl font-bold text-text-main mt-1.5">
-              {lot.product?.name || lot.product?.sku || (lot as any).productId || 'Lô hàng'}
+              {lot.product?.name || lot.product?.sku || lot.productId || 'Lô hàng'}
               {lot.product?.sku && lot.product?.name ? ` (${lot.product.sku})` : ''}
             </h1>
           </div>

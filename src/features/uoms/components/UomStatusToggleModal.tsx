@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircleOutlined, CloseOutlined, StopOutlined } from '@ant-design/icons';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import { useToggleUomStatusMutation } from '../api/uomsApi';
@@ -10,7 +10,10 @@ interface UomStatusToggleModalProps {
   uom: Uom | null;
 }
 
-export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
+export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = (props) =>
+  props.open && props.uom ? <UomStatusSession key={props.uom._id} {...props} /> : null;
+
+const UomStatusSession: React.FC<UomStatusToggleModalProps> = ({
   open,
   onClose,
   uom,
@@ -20,10 +23,11 @@ export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
 
   const [toggleStatus, { isLoading }] = useToggleUomStatusMutation();
 
+  const active = useRef(false);
   useEffect(() => {
-    setReason('');
-    setErrorMsg('');
-  }, [open, uom]);
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   if (!uom) return null;
 
@@ -49,8 +53,9 @@ export const UomStatusToggleModal: React.FC<UomStatusToggleModalProps> = ({
           reason: trimmedReason,
         },
       }).unwrap();
-      onClose();
+      if (active.current) onClose();
     } catch (err: unknown) {
+      if (!active.current) return;
       if (err && typeof err === 'object' && 'data' in err) {
         const errorData = (err as { data?: { message?: string } }).data;
         setErrorMsg(errorData?.message || 'Có lỗi xảy ra khi cập nhật trạng thái.');

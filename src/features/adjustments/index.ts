@@ -1,5 +1,3 @@
 export * from './types';
-export * from './adjustmentsStore';
-export { AdjustmentsListPage } from './list/AdjustmentsListPage';
-export { AdjustmentDetailPage } from './detail/AdjustmentDetailPage';
-export * from './components';
+export { LiveAdjustmentsPage } from './list/LiveAdjustmentsPage';
+export { LiveAdjustmentDetailPage } from './detail/LiveAdjustmentDetailPage';

@@ -1,3 +1,4 @@
+import { DirectIssueForm } from './DirectSales';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
@@ -21,10 +22,10 @@ export function GoodsIssueCreatePage() {
     ...(transfer ? [{ value: 'TRANSFER', label: 'Xuất điều chuyển' }] : []), ...(supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : []),
     ...(scrap ? [{ value: 'SCRAP', label: 'Hủy hàng' }] : []), { value: 'OTHER', label: 'Xuất khác' },
   ] : [])];
-  return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Chọn lý do xuất và ghi chứng từ tham chiếu." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
+  return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Xuất bán theo đơn bán, hoặc chọn lý do xuất khác." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
     {!allowed ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
       <SectionCard title="Lý do xuất"><label className="block space-y-2"><span>Lý do xuất *</span><Select aria-label="Lý do xuất" className="w-full" value={selected} disabled={locked || catalogue.isFetching} options={reasons} onChange={value => setReason(value as Reason)} /></label></SectionCard>
-      {catalogue.error ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /> : selected === 'SALE' || selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} setLocked={setLocked} /> : <NativeIssueForm key={selected} reason={selected} />}
+      {catalogue.error ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /> : selected === 'SALE' ? options?.salesOnly ? <Alert type="info" title="Sales lập đơn bán; Kho lập phiếu xuất theo đơn." action={<Button to="/orders/create">Tạo đơn bán</Button>} /> : <DirectIssueForm setLocked={setLocked} /> : selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} setLocked={setLocked} /> : <NativeIssueForm key={selected} reason={selected} />}
     </>}
   </PageContainer>;
 }

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Form, Input } from '@shared/ui';
 import { ActionForm, SalesOrdersPage, SalesOrderPage } from './pages';
@@ -7,12 +8,30 @@ const mocks = vi.hoisted(() => ({ send: vi.fn(), list: vi.fn(), document: vi.fn(
 vi.mock('./api', () => ({ useExecutionCommandMutation: () => [mocks.send, { isLoading: false }], useExecutionListQuery: mocks.list, useExecutionDocumentQuery: mocks.document, useSalesExecutionOptionsQuery: () => ({}), useLazySalesEvidenceQuery: () => [vi.fn(), {}], useSalesSourceUploadMutation: vi.fn() }));
 vi.mock('@shared/hooks/useCurrentRole', () => ({ useHasPermission: () => true }));
 beforeEach(() => { vi.clearAllMocks(); mocks.list.mockReturnValue({ data: { items: [], total: 0 }, isLoading: false, refetch: vi.fn() }); });
+afterEach(cleanup);
+
 describe('connected sales workspace', () => {
     it('shows real downstream document history on the sales order', () => {
         mocks.document.mockReturnValue({data:{id:'so',documentNo:'SO-SERVER',version:1,workflowStatus:'OPEN',header:{},items:[],goodsIssues:[{id:'gi',documentNo:'GI-FROM-API',workflowStatus:'PICKED',items:[]}],failedDeliveryReceipts:[{id:'return',documentNo:'FD-FROM-API',workflowStatus:'POSTED',items:[]}],deliveryConfirmations:[]}});
         render(<MemoryRouter><SalesOrderPage /></MemoryRouter>);
         expect(screen.getByText(/GI-FROM-API/)).toBeInTheDocument();
-        expect(screen.getByText(/FD-FROM-API/)).toBeInTheDocument();
+        expect(screen.getByText(/FD-FROM-API/)).toHaveTextContent('nhập lại hàng chưa giao');
+        expect(screen.getByRole('link', { name: 'Xem phiếu nhập' })).toHaveAttribute('href', '/receipts/return');
+        expect(screen.queryByText(/giao thất bại/i)).not.toBeInTheDocument();
+    });
+    it('keeps retired delivery controls out of the sales order, including cancellation', () => {
+        mocks.document.mockReturnValue({ data: { id: 'so', documentNo: 'SO-1', version: 1, workflowStatus: 'OPEN', header: {}, items: [],
+            issueRequests: [{ id: 'wir', documentNo: 'WIR-OLD', items: [] }],
+            outboundDeliveries: [{ id: 'od', documentNo: 'OD-OLD' }],
+            reopenedSources: [{ receiptLineId: 'returned-line', receiptDocumentNo: 'RETURN-1', availableQtyBase: '4' }] } });
+        render(<MemoryRouter><SalesOrderPage /></MemoryRouter>);
+        expect(screen.getByRole('link', { name: 'Lập phiếu xuất kho' })).toBeInTheDocument();
+        expect(screen.queryByText('WIR-OLD')).not.toBeInTheDocument();
+        expect(screen.queryByText('OD-OLD')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Tạo lệnh giao|Tạo yêu cầu xuất/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Hủy phần còn lại' }));
+        expect(screen.getByLabelText('Nguồn hàng chưa giao đã nhập lại (nếu hủy phần này)')).toBeInTheDocument();
+        expect(screen.queryByText(/giao thất bại/i)).not.toBeInTheDocument();
     });
     it('renders only API documents and an empty list has no demo orders', () => {
         const { rerender } = render(<MemoryRouter><SalesOrdersPage /></MemoryRouter>);

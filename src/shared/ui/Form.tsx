@@ -5,6 +5,7 @@ import {
   type FormProps as AntFormProps,
 } from 'antd';
 import type { Rule as AntRule } from 'antd/es/form';
+export type { FormListFieldData } from 'antd';
 import clsx from 'clsx';
 import type { FC, ReactElement } from 'react';
 

@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -64,6 +65,7 @@ export function PutawayTasksListPage() {
 
   return <PageContainer>
     <PageHeader title="Cất hàng lên kệ" />
+      <ExcelExportButton url={currentTab === "queue" ? "/purchase-receiving/queue" : "/putaway-tasks"} title={currentTab === "queue" ? "Hang cho cat" : "Lenh cat hang"} params={{ limit: 10, warehouseId, purchaseOrderId, q, ...(currentTab === "tasks" ? { status, receiptId } : { stage: "AWAITING_PUTAWAY" }) }} />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
       <div className="flex flex-wrap items-end gap-4">
         <Input

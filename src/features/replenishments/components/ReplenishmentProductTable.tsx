@@ -9,6 +9,7 @@ import {
   Button,
   Form,
   type FormInstance,
+  type FormListFieldData,
   Input,
   Select,
   Table,
@@ -16,7 +17,6 @@ import {
   Tooltip,
   type ColumnsType,
 } from "@shared/ui";
-import type { FormListFieldData } from "antd";
 import type {
   CreateReplenishmentLineInput,
   ReplenishmentEvaluation,
