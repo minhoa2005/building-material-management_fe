@@ -30,3 +30,9 @@ it('uses the receipt kind grants declared on the route', () => {
   }
   expect(canAccessAppRoute(path, meta, 'warehouse', ['goods_receipt_inspection:read'])).toBe(false);
 });
+it('opens issue creation for transfer dispatch grants without granting unrelated issue actions', () => {
+  const path='/goods-issues/create',meta=routesConfig.find(route=>route.path===path)?.meta;
+  expect(canAccessAppRoute(path,meta,'custom',['stock_transfer:dispatch'])).toBe(true);
+  expect(canAccessAppRoute(path,meta,'warehouse',['stock_transfer:read'])).toBe(false);
+  expect(canAccessAppRoute(path,meta,'warehouse',[])).toBe(false);
+});
