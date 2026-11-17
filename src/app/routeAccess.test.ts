@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { canOpenRoute, routePermission } from './routeAccess';
 import { canAccessAppRoute, routesConfig } from './routes.config';
 afterEach(() => localStorage.clear());
+it('restricts opening stock to Owner even when other roles have stale grants', () => {
+  for (const path of ['/opening-stocks', '/opening-stocks/:id']) {
+    const meta = routesConfig.find(route => route.path === path)?.meta;
+    expect(canAccessAppRoute(path, meta, 'owner', ['opening_stock:read'])).toBe(true);
+    for (const role of ['warehouse', 'sales', 'accountant', 'admin', 'custom']) expect(canAccessAppRoute(path, meta, role, ['opening_stock:read'])).toBe(false);
+  }
+});
 describe('connected route permissions', () => {
     it('uses Goods Issue grants independently from outbound delivery grants', () => {
         expect(routePermission('/goods-issues')).toBe('goods_issue:read');

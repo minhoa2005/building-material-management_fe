@@ -14,7 +14,7 @@ export function QuantityProgressTable({ resource, document }: { resource: Resour
   return <Card title="Tiến độ số lượng">
     <Table<Line> rowKey="_id" dataSource={document.lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
       { title: 'Sản phẩm / Lô', render: (_, line) => <div>{line.productNameSnapshot}<div>{line.lotCode || '—'}</div></div> },
-      ...stages[resource]!.map(([key, title]) => ({ title, align: 'right' as const,
+      ...stages[resource]!.map(([key, title]) => [key, key === 'custodyRemaining' && document.header?.intakeMode === 'DIRECT' ? 'Còn chờ xử lý' : title] as [keyof QuantityProgress, string]).map(([key, title]) => ({ title, align: 'right' as const,
         render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line)}</span> })),
     ]} />
   </Card>;

@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -15,6 +16,7 @@ export function CustodyListPage() {
   const { data, isFetching, isError, refetch } = useListCustodyReceiptsQuery({ page, limit: 10, status });
   return <PageContainer>
     <PageHeader title="Hàng tạm giữ" />
+      <ExcelExportButton url="/custody-receipts" title="Hang tam giu" params={{ limit: 10, status }} disabled={isFetching || isError} />
     <div className="flex flex-wrap items-center justify-between gap-4">
       <Select aria-label="Trạng thái phiếu tạm giữ" allowClear placeholder="Trạng thái" className="w-52"
         value={status} options={Object.entries(labels).slice(0, 2).map(([value, label]) => ({ value, label }))}

@@ -37,7 +37,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
   describe('getFirstSidebarRouteForRole mapping', () => {
     it('maps correctly to the first route in sidebar for each role', () => {
-      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'purchase_order:read'] }));
+      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'purchase_order:read', 'sales_order:read'] }));
       // Admin: mục đầu tiên trong sidebar là Quản lý tài khoản
       expect(getFirstSidebarRouteForRole('admin')).toBe('/accounts');
       expect(getFirstSidebarRouteForRole('ADMIN')).toBe('/accounts');
@@ -49,17 +49,17 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
       // Warehouse: mục đầu tiên trong sidebar là Kho Vận & Lô Gạch
       expect(getFirstSidebarRouteForRole('warehouse')).toBe('/warehouse');
 
-      // Sales: mục đầu tiên trong sidebar là Yêu Cầu Xuất Kho
-      expect(getFirstSidebarRouteForRole('sales')).toBe('/issue-requests');
+      // Sales: mục đầu tiên trong sidebar là Đơn bán
+      expect(getFirstSidebarRouteForRole('sales')).toBe('/orders');
 
       // Accountant: mục đầu tiên trong sidebar là Đơn Mua Hàng
       expect(getFirstSidebarRouteForRole('accountant')).toBe('/purchase-orders');
     });
 
     it('getTargetRouteByRole alias behaves identically', () => {
-      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read'] }));
+      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'sales_order:read'] }));
       expect(getTargetRouteByRole('warehouse')).toBe('/warehouse');
-      expect(getTargetRouteByRole('sales')).toBe('/issue-requests');
+      expect(getTargetRouteByRole('sales')).toBe('/orders');
       expect(getTargetRouteByRole('admin')).toBe('/accounts');
     });
   });
@@ -126,7 +126,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
                 fullName: 'Lê Bán Hàng',
                 roles: ['sales'],
                 primaryRole: 'sales',
-                permissions: ['orders.create'],
+                permissions: ['sales_order:read', 'sales_order:create'],
               },
             },
           }),
@@ -139,7 +139,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
       await waitFor(() => {
         expect(mockLogin).toHaveBeenCalled();
-        expect(mockNavigate).toHaveBeenCalledWith('/issue-requests', { replace: true });
+        expect(mockNavigate).toHaveBeenCalledWith('/orders', { replace: true });
       });
 
       expect(localStorage.getItem('claim_access_token')).toBe('new-token-123');
