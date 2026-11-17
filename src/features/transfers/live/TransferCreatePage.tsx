@@ -25,6 +25,7 @@ import {
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { transferStockSummary } from './stockSummary';
+import { transferUnitChoices } from './unitChoices';
 import {
   useCreateTransferMutation,
   useUpdateTransferMutation,
@@ -69,6 +70,7 @@ const QUICK_TRANSFER_REASONS = [
   'Gom lô cùng tone màu',
   'Cân đối sức chứa kho',
 ];
+const validQuantity = (value: string) => /^\d{1,14}(\.\d{1,6})?$/.test(value.trim()) && /[1-9]/.test(value);
 
 function TransferForm({ initial }: { initial?: TransferDetail }) {
   const navigate = useNavigate();
@@ -112,23 +114,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   const selectedBatch = batches.find((batch) => batch.id === form.lotId);
   const stockSummary = useMemo(() => optionsData && product
     ? transferStockSummary(optionsData, product.id, form.lotId) : [], [optionsData, product, form.lotId]);
-  const units = useMemo(() => {
-    if (!product) return [];
-    const choices = [{ code: product.baseUnit, name: product.baseUnit, factor: '1' }];
-    for (const conversion of optionsData?.conversions ?? []) {
-      if (
-        conversion.productId !== product.id ||
-        (conversion.productBatchId && conversion.productBatchId !== form.lotId)
-      ) {
-        continue;
-      }
-      const code = conversion.uom?.code;
-      if (code && !choices.some((choice) => choice.code === code)) {
-        choices.push({ code, name: conversion.uom?.name || code, factor: conversion.basePerUnit });
-      }
-    }
-    return choices;
-  }, [form.lotId, optionsData?.conversions, product]);
+  const units = useMemo(() => transferUnitChoices(optionsData, form.productId, form.lotId), [form.productId, form.lotId, optionsData]);
 
   const selectedUnit = units.find((unit) => unit.code === form.enteredUnit) ?? units[0];
 
@@ -144,7 +130,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   };
 
   const addLine = () => {
-    if (!product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0) return;
+    if (!product || !validQuantity(form.enteredQty)) return;
     if (lines.some((line) => line.productId === product.id)) {
       setError('Mỗi sản phẩm chỉ được có một dòng trong yêu cầu.');
       return;
@@ -181,6 +167,14 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       setError('Vui lòng nhập lý do điều chuyển.');
       return;
     }
+    if (!retry.uncertain) {
+      const invalid = lines.find(line => !validQuantity(line.enteredQty)
+        || !transferUnitChoices(optionsData, line.productId, line.lotId).some(unit => unit.code === line.enteredUnit));
+      if (invalid) {
+        setError(`Kiểm tra ${invalid.name}: nhập số lượng lớn hơn 0, tối đa 6 số thập phân và chọn đơn vị còn khả dụng.`);
+        return;
+      }
+    }
 
     const body = {
       idempotencyKey: crypto.randomUUID(),
@@ -192,7 +186,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
         productId,
         ...(lotId && { lotId }),
         enteredUnit,
-        enteredQty,
+        enteredQty: enteredQty.trim(),
       })),
     };
 
@@ -247,12 +241,21 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       dataIndex: 'enteredQty',
       key: 'enteredQty',
       align: 'right',
-      render: (qty: string) => <span className="font-semibold tabular-nums">{qty}</span>,
+      render: (qty: string, line, index) => <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
+        disabled={disabled} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
     },
     {
       title: 'Đơn vị',
       key: 'unit',
-      render: (_val, line) => <Tag color="blue">{line.enteredUnitLabel || line.enteredUnit}</Tag>,
+      render: (_val, line, index) => {
+        const choices = transferUnitChoices(optionsData, line.productId, line.lotId);
+        const available = choices.some(unit => unit.code === line.enteredUnit);
+        return <Select aria-label={`Đơn vị ${line.name}`} className="w-full min-w-40" value={line.enteredUnit}
+          disabled={disabled || options.isFetching || !choices.length} optionFilterProp="label"
+          options={[...choices.map(unit => ({value: unit.code, label: unit.name === unit.code ? unit.name : `${unit.name} (${unit.code})`, disabled: false})),
+            ...(!available ? [{value: line.enteredUnit, label: `${line.enteredUnit} (không còn khả dụng)`, disabled: true}] : [])]}
+          onChange={value => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredUnit: value as string, enteredUnitLabel: choices.find(unit => unit.code === value)?.name} : row))} />;
+      },
     },
     {
       title: 'Thao tác',
@@ -285,7 +288,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       />
 
       {blocked ? (
-        <Alert type="error" showIcon title="Bạn không có quyền tạo đơn chuyển kho." />
+        <Alert type="error" showIcon title={initial ? 'Đơn này không còn được phép cập nhật hoặc bạn không phải người lập.' : 'Bạn không có quyền tạo đơn chuyển kho.'} />
       ) : (
         <form className="space-y-6" onSubmit={submit}>
           <fieldset disabled={disabled} className="m-0 min-w-0 space-y-6 border-0 p-0">
@@ -382,7 +385,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                 <div className="whitespace-normal">
                   <h2 className="m-0 text-base font-semibold text-text-main">Bước 2 · Chọn gạch đưa vào đơn</h2>
                   <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
-                    Chọn sản phẩm, lô nếu cần, nhập số lượng rồi bấm &quot;Thêm dòng hàng&quot; để đưa vào bảng bên dưới.
+                    {initial ? 'Sửa số lượng và đơn vị trực tiếp trong bảng. Có thể thêm hoặc bỏ sản phẩm trước khi gửi duyệt lại.' : <>Chọn sản phẩm, lô nếu cần, nhập số lượng rồi bấm &quot;Thêm dòng hàng&quot; để đưa vào bảng bên dưới.</>}
                   </p>
                 </div>
               }
@@ -517,7 +520,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                       htmlType="button"
                       aria-label="Thêm dòng hàng"
                       variant="secondary"
-                      disabled={disabled || !product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0}
+                      disabled={disabled || !product || !validQuantity(form.enteredQty)}
                       leftIcon={<PlusOutlined aria-hidden="true" />}
                       className="w-full sm:w-auto"
                       onClick={addLine}
@@ -614,7 +617,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                   htmlType="submit"
                   variant="primary"
                   loading={state.isLoading || updating.isLoading}
-                    disabled={state.isLoading || updating.isLoading || !!catalogue.error || !!options.error}
+                    disabled={state.isLoading || updating.isLoading || !!catalogue.error || !!options.error || (!retry.uncertain && (options.isFetching || !optionsData))}
                   leftIcon={<SaveOutlined aria-hidden="true" />}
                   className="w-full sm:w-auto"
                 >
