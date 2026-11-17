@@ -2,22 +2,22 @@ vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButt
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NativeInventoryPage, NativeLocationEditor, NativeMovementsPage, NativeWarehousesPage, NativeWarehouseDetailPage } from './pages';
+import { NativeInventoryPage, NativeLocationEditor, NativeLocationPage, NativeMovementsPage, NativeWarehousesPage, NativeWarehouseDetailPage } from './pages';
 
-const mocks=vi.hoisted(()=>({allowed:true,error:undefined as unknown,save:vi.fn(),inventory:vi.fn(),movements:vi.fn(),locations:vi.fn()}));
+const mocks=vi.hoisted(()=>({allowed:true,error:undefined as unknown,save:vi.fn(),inventory:vi.fn(),movements:vi.fn(),locations:vi.fn(),locationItems:[] as unknown[],locationDetail:undefined as unknown}));
 vi.mock('@shared/hooks',()=>({useHasPermission:()=>mocks.allowed}));
 vi.mock('./api',()=>({
  useWarehouseOptionsQuery:()=>({data:{warehouses:[{id:'wh',code:'K1',name:'Kho thật'}],products:[{id:'product',sku:'SKU',name:'Gạch thật'}],batches:[{id:'lot',productId:'product',manufacturerLot:'LOT-01'}],locations:[{id:'loc',warehouseId:'wh',code:'A1',name:'Ô A1'}],operations:['TRANSFER_RECEIPT']}}),
  useWarehouseCatalogueQuery:()=>({error:mocks.error,data:{items:[{id:'wh',code:'K1',name:'Kho thật',address:'',description:'',lengthMm:'10000',widthMm:'8000',clearHeightMm:'3000',isActive:true,updatedAt:'2026-11-12T00:00:00.000Z',locationCount:1,activeLocationCount:1}],total:1}}),
- useWarehouseDetailQuery:()=>({data:{id:'wh',code:'K1',name:'Kho thật',locations:[]}}),useSaveWarehouseMutation:()=>[mocks.save,{isLoading:false}],
- useNativeLocationsQuery:(query:unknown)=>{mocks.locations(query);return {error:mocks.error,currentData:{items:[],total:0}};},
- useNativeLocationQuery:()=>({}),
+ useWarehouseDetailQuery:()=>({data:{id:'wh',code:'K1',name:'Kho thật',locations:[]},refetch:vi.fn()}),useSaveWarehouseMutation:()=>[mocks.save,{isLoading:false}],
+ useNativeLocationsQuery:(query:unknown)=>{mocks.locations(query);return {error:mocks.error,currentData:{items:mocks.locationItems,total:mocks.locationItems.length},refetch:vi.fn()};},
+ useNativeLocationQuery:()=>({data:mocks.locationDetail,refetch:vi.fn()}),
  useSaveNativeLocationMutation:()=>[mocks.save,{isLoading:false}],
  useNativeInventoryQuery:(query:unknown)=>{mocks.inventory(query);return {currentData:{items:[],total:0}};},
  useNativeMovementsQuery:(query:unknown)=>{mocks.movements(query);return {currentData:{items:[],total:0}};},
 }));
 afterEach(cleanup);
-beforeEach(()=>{mocks.allowed=true;mocks.error=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'saved'})});mocks.inventory.mockClear();mocks.movements.mockClear();mocks.locations.mockClear();});
+beforeEach(()=>{mocks.allowed=true;mocks.error=undefined;mocks.locationItems=[];mocks.locationDetail=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'saved'})});mocks.inventory.mockClear();mocks.movements.mockClear();mocks.locations.mockClear();});
 it('shows API failure without populating a demo location list',()=>{
  mocks.error={data:{message:'Máy chủ chưa sẵn sàng'}};
  render(<MemoryRouter><NativeWarehousesPage/></MemoryRouter>);
@@ -62,4 +62,16 @@ it('opens one warehouse without loading all locations on the catalogue',async()=
  expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',page:1});
  fireEvent.change(screen.getByLabelText('Tìm vị trí trong kho'),{target:{value:'A1'}});
  await waitFor(()=>expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',q:'A1',page:1}));
+});
+it('toggles storage location status from warehouse detail locations table',async()=>{
+ mocks.locationItems=[{id:'loc1',warehouseId:'wh',warehouse:'Kho thật',code:'A1',name:'Ô A1',areaCode:'A',locationType:'STORAGE',isPickable:true,isActive:true,version:2,usableLengthMm:'2000',usableWidthMm:'2000'}];
+ render(<MemoryRouter initialEntries={['/warehouses/wh']}><Routes><Route path="/warehouses/:id" element={<NativeWarehouseDetailPage/>}/></Routes></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Ngừng hoạt động'}));
+ await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith({id:'loc1',body:expect.objectContaining({isActive:false,expectedVersion:2})}));
+});
+it('toggles storage location status from location detail page',async()=>{
+ mocks.locationDetail={id:'loc1',warehouseId:'wh',warehouse:{id:'wh',code:'K1',name:'Kho thật',isActive:true},code:'A1',name:'Ô A1',areaCode:'A',locationType:'STORAGE',isPickable:true,isActive:false,version:3,usableLengthMm:'2000',usableWidthMm:'2000',locked:false,openTaskCount:0,capacity:null,stock:[]};
+ render(<MemoryRouter initialEntries={['/warehouses/locations/loc1']}><Routes><Route path="/warehouses/locations/:id" element={<NativeLocationPage/>}/></Routes></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Kích hoạt'}));
+ await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith({id:'loc1',body:expect.objectContaining({isActive:true,expectedVersion:3})}));
 });

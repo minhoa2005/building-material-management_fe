@@ -24,6 +24,8 @@ import {
 } from '@shared/components';
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
+import { transferStockSummary } from './stockSummary';
+import { transferUnitChoices } from './unitChoices';
 import {
   useCreateTransferMutation,
   useUpdateTransferMutation,
@@ -62,6 +64,14 @@ type DraftLine = {
   enteredQty: string;
 };
 
+const QUICK_TRANSFER_REASONS = [
+  'Bổ sung gạch cho kho đích',
+  'Điều phối tồn kho bán lẻ',
+  'Gom lô cùng tone màu',
+  'Cân đối sức chứa kho',
+];
+const validQuantity = (value: string) => /^\d{1,14}(\.\d{1,6})?$/.test(value.trim()) && /[1-9]/.test(value);
+
 function TransferForm({ initial }: { initial?: TransferDetail }) {
   const navigate = useNavigate();
   const canCreate = useHasPermission(initial ? 'stock_transfer:update' : 'stock_transfer:create');
@@ -79,8 +89,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   const options = useTransferOptionsQuery(form.sourceWarehouseId || undefined, {
     skip: !canCreate || !form.sourceWarehouseId,
   });
-  const optionsData: TransferOptions | undefined =
-    options.currentData ?? options.data ?? catalogue.currentData ?? catalogue.data;
+  const optionsData: TransferOptions | undefined = form.sourceWarehouseId ? options.currentData : undefined;
 
   const [create, state] = useCreateTransferMutation();
   const [update, updating] = useUpdateTransferMutation();
@@ -103,23 +112,9 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     [optionsData, form.productId],
   );
   const selectedBatch = batches.find((batch) => batch.id === form.lotId);
-  const units = useMemo(() => {
-    if (!product) return [];
-    const choices = [{ code: product.baseUnit, name: product.baseUnit, factor: '1' }];
-    for (const conversion of optionsData?.conversions ?? []) {
-      if (
-        conversion.productId !== product.id ||
-        (conversion.productBatchId && conversion.productBatchId !== form.lotId)
-      ) {
-        continue;
-      }
-      const code = conversion.uom?.code;
-      if (code && !choices.some((choice) => choice.code === code)) {
-        choices.push({ code, name: conversion.uom?.name || code, factor: conversion.basePerUnit });
-      }
-    }
-    return choices;
-  }, [form.lotId, optionsData?.conversions, product]);
+  const stockSummary = useMemo(() => optionsData && product
+    ? transferStockSummary(optionsData, product.id, form.lotId) : [], [optionsData, product, form.lotId]);
+  const units = useMemo(() => transferUnitChoices(optionsData, form.productId, form.lotId), [form.productId, form.lotId, optionsData]);
 
   const selectedUnit = units.find((unit) => unit.code === form.enteredUnit) ?? units[0];
 
@@ -135,7 +130,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   };
 
   const addLine = () => {
-    if (!product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0) return;
+    if (!product || !validQuantity(form.enteredQty)) return;
     if (lines.some((line) => line.productId === product.id)) {
       setError('Mỗi sản phẩm chỉ được có một dòng trong yêu cầu.');
       return;
@@ -172,6 +167,14 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       setError('Vui lòng nhập lý do điều chuyển.');
       return;
     }
+    if (!retry.uncertain) {
+      const invalid = lines.find(line => !validQuantity(line.enteredQty)
+        || !transferUnitChoices(optionsData, line.productId, line.lotId).some(unit => unit.code === line.enteredUnit));
+      if (invalid) {
+        setError(`Kiểm tra ${invalid.name}: nhập số lượng lớn hơn 0, tối đa 6 số thập phân và chọn đơn vị còn khả dụng.`);
+        return;
+      }
+    }
 
     const body = {
       idempotencyKey: crypto.randomUUID(),
@@ -183,7 +186,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
         productId,
         ...(lotId && { lotId }),
         enteredUnit,
-        enteredQty,
+        enteredQty: enteredQty.trim(),
       })),
     };
 
@@ -204,6 +207,8 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
   const warehouses = catalogue.data?.warehouses ?? catalogue.currentData?.warehouses ?? [];
   const sourceWarehouseIds = catalogue.data?.sourceWarehouseIds ?? catalogue.currentData?.sourceWarehouseIds ?? [];
+  const sourceWh = warehouses.find((w) => w.id === form.sourceWarehouseId);
+  const destWh = warehouses.find((w) => w.id === form.destinationWarehouseId);
   const disabled = state.isLoading || updating.isLoading || retry.uncertain;
   const blocked =
     !canCreate ||
@@ -236,12 +241,21 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       dataIndex: 'enteredQty',
       key: 'enteredQty',
       align: 'right',
-      render: (qty: string) => <span className="font-semibold tabular-nums">{qty}</span>,
+      render: (qty: string, line, index) => <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
+        disabled={disabled} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
     },
     {
       title: 'Đơn vị',
       key: 'unit',
-      render: (_val, line) => <Tag color="blue">{line.enteredUnitLabel || line.enteredUnit}</Tag>,
+      render: (_val, line, index) => {
+        const choices = transferUnitChoices(optionsData, line.productId, line.lotId);
+        const available = choices.some(unit => unit.code === line.enteredUnit);
+        return <Select aria-label={`Đơn vị ${line.name}`} className="w-full min-w-40" value={line.enteredUnit}
+          disabled={disabled || options.isFetching || !choices.length} optionFilterProp="label"
+          options={[...choices.map(unit => ({value: unit.code, label: unit.name === unit.code ? unit.name : `${unit.name} (${unit.code})`, disabled: false})),
+            ...(!available ? [{value: line.enteredUnit, label: `${line.enteredUnit} (không còn khả dụng)`, disabled: true}] : [])]}
+          onChange={value => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredUnit: value as string, enteredUnitLabel: choices.find(unit => unit.code === value)?.name} : row))} />;
+      },
     },
     {
       title: 'Thao tác',
@@ -274,7 +288,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       />
 
       {blocked ? (
-        <Alert type="error" showIcon title="Bạn không có quyền tạo đơn chuyển kho." />
+        <Alert type="error" showIcon title={initial ? 'Đơn này không còn được phép cập nhật hoặc bạn không phải người lập.' : 'Bạn không có quyền tạo đơn chuyển kho.'} />
       ) : (
         <form className="space-y-6" onSubmit={submit}>
           <fieldset disabled={disabled} className="m-0 min-w-0 space-y-6 border-0 p-0">
@@ -283,8 +297,8 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
               title={
                 <div className="flex items-center gap-2">
                   <SwapOutlined className="text-brand" />
-                  <div>
-                    <h2 className="m-0 text-base font-semibold text-text-main">Kho điều chuyển</h2>
+                  <div className="whitespace-normal">
+                    <h2 className="m-0 text-base font-semibold text-text-main">Bước 1 · Chọn tuyến kho điều chuyển</h2>
                     <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
                       Chọn kho nguồn xuất hàng và kho đích nhận hàng.
                     </p>
@@ -292,191 +306,228 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                 </div>
               }
             >
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="min-w-0">
-                  <label htmlFor="transfer-source-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
-                    Kho nguồn <span className="text-text-danger">*</span>
-                  </label>
-                  <Select
-                    id="transfer-source-wh"
-                    aria-label="Kho nguồn"
-                    className="w-full"
-                    showSearch
-                    optionFilterProp="label"
-                    placeholder="Chọn kho nguồn"
-                    disabled={disabled || !!initial}
-                    value={form.sourceWarehouseId || undefined}
-                    onChange={(value) => {
-                      const next = (value as string) ?? '';
-                      setForm((current) => ({
-                        ...current,
-                        sourceWarehouseId: next,
-                        productId: '',
-                        lotId: '',
-                        enteredUnit: '',
-                        enteredQty: '',
-                        destinationWarehouseId: current.destinationWarehouseId === next ? '' : current.destinationWarehouseId,
-                      }));
-                    }}
-                    options={warehouses
-                      .filter((warehouse) => sourceWarehouseIds.includes(warehouse.id))
-                      .map((warehouse) => ({
-                        value: warehouse.id,
-                        label: `${warehouse.code} · ${warehouse.name}`,
-                      }))}
-                  />
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-source-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Kho nguồn <span className="text-text-danger">*</span>
+                    </label>
+                    <Select
+                      id="transfer-source-wh"
+                      aria-label="Kho nguồn"
+                      className="w-full"
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn kho nguồn"
+                      disabled={disabled || !!initial}
+                      value={form.sourceWarehouseId || undefined}
+                      onChange={(value) => {
+                        const next = (value as string) ?? '';
+                        setForm((current) => ({
+                          ...current,
+                          sourceWarehouseId: next,
+                          productId: '',
+                          lotId: '',
+                          enteredUnit: '',
+                          enteredQty: '',
+                          destinationWarehouseId: current.destinationWarehouseId === next ? '' : current.destinationWarehouseId,
+                        }));
+                      }}
+                      options={warehouses
+                        .filter((warehouse) => sourceWarehouseIds.includes(warehouse.id))
+                        .map((warehouse) => ({
+                          value: warehouse.id,
+                          label: warehouse.name || warehouse.code,
+                        }))}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="transfer-dest-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Kho đích <span className="text-text-danger">*</span>
+                    </label>
+                    <Select
+                      id="transfer-dest-wh"
+                      aria-label="Kho đích"
+                      className="w-full"
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn kho đích"
+                      disabled={disabled || !!initial}
+                      value={form.destinationWarehouseId || undefined}
+                      onChange={(value) =>
+                        setForm((current) => ({ ...current, destinationWarehouseId: (value as string) ?? '' }))
+                      }
+                      options={warehouses
+                        .filter((warehouse) => warehouse.id !== form.sourceWarehouseId)
+                        .map((warehouse) => ({
+                          value: warehouse.id,
+                          label: warehouse.name || warehouse.code,
+                        }))}
+                    />
+                  </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="transfer-dest-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
-                    Kho đích <span className="text-text-danger">*</span>
-                  </label>
-                  <Select
-                    id="transfer-dest-wh"
-                    aria-label="Kho đích"
-                    className="w-full"
-                    showSearch
-                    optionFilterProp="label"
-                    placeholder="Chọn kho đích"
-                    disabled={disabled || !!initial}
-                    value={form.destinationWarehouseId || undefined}
-                    onChange={(value) =>
-                      setForm((current) => ({ ...current, destinationWarehouseId: (value as string) ?? '' }))
-                    }
-                    options={warehouses
-                      .filter((warehouse) => warehouse.id !== form.sourceWarehouseId)
-                      .map((warehouse) => ({
-                        value: warehouse.id,
-                        label: `${warehouse.code} · ${warehouse.name}`,
-                      }))}
-                  />
-                </div>
+                {sourceWh && destWh && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border-brand-soft bg-bg-brand-soft/60 px-3.5 py-2 text-sm text-text-main">
+                    <span className="text-xs font-medium text-text-secondary">Tuyến chuyển:</span>
+                    <strong>{sourceWh.name || sourceWh.code}</strong>
+                    <span className="text-text-brand">→</span>
+                    <strong className="text-text-brand">{destWh.name || destWh.code}</strong>
+                  </div>
+                )}
               </div>
             </SectionCard>
 
             <SectionCard
               className="mb-0!"
               title={
-                <div>
-                  <h2 className="m-0 text-base font-semibold text-text-main">Hàng hóa và số lượng</h2>
+                <div className="whitespace-normal">
+                  <h2 className="m-0 text-base font-semibold text-text-main">Bước 2 · Chọn gạch đưa vào đơn</h2>
                   <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
-                    Chọn sản phẩm, lô nếu cần, rồi nhập theo đơn vị được cấu hình như viên, thùng hoặc pallet.
+                    {initial ? 'Sửa số lượng và đơn vị trực tiếp trong bảng. Có thể thêm hoặc bỏ sản phẩm trước khi gửi duyệt lại.' : <>Chọn sản phẩm, lô nếu cần, nhập số lượng rồi bấm &quot;Thêm dòng hàng&quot; để đưa vào bảng bên dưới.</>}
                   </p>
                 </div>
               }
             >
               <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="min-w-0">
-                    <label htmlFor="transfer-product-select" className="mb-1.5 block text-xs font-semibold text-text-main">
-                      Sản phẩm {!lines.length && <span className="text-text-danger">*</span>}
-                    </label>
-                    <Select
-                      id="transfer-product-select"
-                      aria-label="Sản phẩm"
-                      className="w-full"
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Chọn sản phẩm"
-                      disabled={disabled || !form.sourceWarehouseId || !products.length}
-                      value={form.productId || undefined}
-                      onChange={(value) => setProduct((value as string) ?? '')}
-                      options={products
-                        .filter((item) => item.isActive !== false)
-                        .map((item) => ({
-                          value: item.id,
-                          label: `${item.sku} · ${item.name}`,
-                        }))}
-                    />
+                {!form.sourceWarehouseId && (
+                  <div className="rounded-lg border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
+                    Vui lòng chọn <strong className="text-text-main">Kho nguồn</strong> ở Bước 1 trước để nạp danh sách gạch của kho.
                   </div>
-
-                  <div className="min-w-0">
-                    <label htmlFor="transfer-lot-select" className="mb-1.5 block text-xs font-semibold text-text-main">
-                      Lô hàng
-                    </label>
-                    <Select
-                      id="transfer-lot-select"
-                      aria-label="Lô hàng"
-                      className="w-full"
-                      showSearch
-                      allowClear
-                      optionFilterProp="label"
-                      placeholder="Không chỉ định lô"
-                      disabled={disabled || !product || !batches.length}
-                      value={form.lotId || undefined}
-                      onChange={(value) =>
-                        setForm((current) => ({ ...current, lotId: (value as string | undefined) ?? '', enteredUnit: '' }))
-                      }
-                      options={batches.map((batch) => ({
-                        value: batch.id,
-                        label: batch.manufacturerLot,
-                      }))}
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label htmlFor="transfer-unit-select" className="mb-1.5 block text-xs font-semibold text-text-main">
-                      Đơn vị
-                    </label>
-                    <Select
-                      id="transfer-unit-select"
-                      aria-label="Đơn vị"
-                      className="w-full"
-                      disabled={disabled || !product || !units.length}
-                      value={selectedUnit?.code || undefined}
-                      onChange={(value) =>
-                        setForm((current) => ({ ...current, enteredUnit: (value as string) ?? '' }))
-                      }
-                      options={units.map((unit) => ({
-                        value: unit.code,
-                        label: `${unit.name} (${unit.code})`,
-                      }))}
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label htmlFor="transfer-qty-input" className="mb-1.5 block text-xs font-semibold text-text-main">
-                      Số lượng ({selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})
-                    </label>
-                    <Input
-                      id="transfer-qty-input"
-                      aria-label={`Số lượng (${selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})`}
-                      className="tabular-nums"
-                      disabled={disabled || !product}
-                      inputMode="decimal"
-                      placeholder="Nhập số lượng"
-                      value={form.enteredQty}
-                      onChange={(event) =>
-                        setForm((current) => ({ ...current, enteredQty: event.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                {product && selectedUnit && (
-                  <Alert
-                    type="info"
-                    showIcon
-                    title={`1 ${selectedUnit.name} = ${selectedUnit.factor} ${product.baseUnit}. ${
-                      selectedBatch
-                        ? `Đang chọn lô ${selectedBatch.manufacturerLot}.`
-                        : 'Chọn lô nếu quy đổi phụ thuộc theo lô.'
-                    }`}
-                  />
                 )}
 
-                <div>
-                  <Button
-                    htmlType="button"
-                    aria-label="Thêm dòng hàng"
-                    variant="secondary"
-                    disabled={disabled || !product || !form.enteredQty.trim() || Number(form.enteredQty) <= 0}
-                    leftIcon={<PlusOutlined aria-hidden="true" />}
-                    className="w-full sm:w-auto"
-                    onClick={addLine}
-                  >
-                    Thêm dòng hàng
-                  </Button>
+                <div className="space-y-3 rounded-lg border border-border-divider bg-bg-surface/50 p-4">
+                  <div className="text-xs font-semibold text-text-main">
+                    Chọn gạch &amp; số lượng rồi bấm &quot;Thêm dòng hàng&quot;
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="min-w-0">
+                      <label htmlFor="transfer-product-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                        Sản phẩm {!lines.length && <span className="text-text-danger">*</span>}
+                      </label>
+                      <Select
+                        id="transfer-product-select"
+                        aria-label="Sản phẩm"
+                        className="w-full"
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Chọn sản phẩm"
+                        disabled={disabled || !form.sourceWarehouseId || !products.length}
+                        value={form.productId || undefined}
+                        onChange={(value) => setProduct((value as string) ?? '')}
+                        options={products
+                          .filter((item) => item.isActive !== false)
+                          .map((item) => ({
+                            value: item.id,
+                            label: `${item.sku} · ${item.name}`,
+                          }))}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label htmlFor="transfer-lot-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                        Lô hàng
+                      </label>
+                      <Select
+                        id="transfer-lot-select"
+                        aria-label="Lô hàng"
+                        className="w-full"
+                        showSearch
+                        allowClear
+                        optionFilterProp="label"
+                        placeholder="Không chỉ định lô"
+                        disabled={disabled || !product || !batches.length}
+                        value={form.lotId || undefined}
+                        onChange={(value) =>
+                          setForm((current) => ({ ...current, lotId: (value as string | undefined) ?? '', enteredUnit: '' }))
+                        }
+                        options={batches.map((batch) => ({
+                          value: batch.id,
+                          label: batch.manufacturerLot,
+                        }))}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label htmlFor="transfer-unit-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                        Đơn vị
+                      </label>
+                      <Select
+                        id="transfer-unit-select"
+                        aria-label="Đơn vị"
+                        className="w-full"
+                        disabled={disabled || !product || !units.length}
+                        value={selectedUnit?.code || undefined}
+                        onChange={(value) =>
+                          setForm((current) => ({ ...current, enteredUnit: (value as string) ?? '' }))
+                        }
+                        options={units.map((unit) => ({
+                          value: unit.code,
+                          label: `${unit.name} (${unit.code})`,
+                        }))}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label htmlFor="transfer-qty-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                        Số lượng ({selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})
+                      </label>
+                      <Input
+                        id="transfer-qty-input"
+                        aria-label={`Số lượng (${selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})`}
+                        className="tabular-nums"
+                        disabled={disabled || !product}
+                        inputMode="decimal"
+                        placeholder="Nhập số lượng"
+                        value={form.enteredQty}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, enteredQty: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {form.sourceWarehouseId && options.isFetching && <Loader text="Đang tải tồn kho nguồn…" />}
+                  {product && !options.isFetching && !options.error && (
+                    <section aria-label="Tồn kho nguồn" className="min-w-0 space-y-2" aria-live="polite">
+                      <h3 className="m-0 text-sm font-semibold text-text-main">
+                        Tồn kho nguồn · {selectedBatch ? `Lô ${selectedBatch.manufacturerLot}` : 'Tất cả lô'}
+                      </h3>
+                      <Table rowKey="unit" size="small" pagination={false} dataSource={stockSummary} tableLayout="fixed"
+                        columns={[
+                          { title: <span className="whitespace-normal">Đơn vị</span>, dataIndex: 'unit', width: '22%' },
+                          { title: <span className="whitespace-normal">Tồn trong kho</span>, dataIndex: 'onHand', width: '39%', align: 'right', render: (value: string | null) => <span className="wrap-anywhere whitespace-normal tabular-nums text-text-main">{value ?? 'Chưa cấu hình'}</span> },
+                          { title: <span className="whitespace-normal">Có thể chuyển</span>, dataIndex: 'available', width: '39%', align: 'right', render: (value: string | null) => <strong className="wrap-anywhere whitespace-normal tabular-nums text-text-main">{value ?? 'Chưa cấu hình'}</strong> },
+                        ]} scroll={{ x: '100%' }} />
+                      <p className="m-0 text-sm text-text-secondary">
+                        Chỉ tính hàng tốt thuộc cửa hàng tại ô lưu trữ. Thùng/Pallet là số lượng quy đổi, không phải số kiện nguyên hoặc pallet thực tế. Dấu ≈ là giá trị gần đúng.
+                      </p>
+                    </section>
+                  )}
+
+                  {product && selectedUnit && (
+                    <div className="rounded-md border border-status-info-border bg-status-info-light px-3 py-2 text-xs text-text-main">
+                      1 {selectedUnit.name} = <strong>{selectedUnit.factor} {product.baseUnit}</strong>.{' '}
+                      {selectedBatch
+                        ? `Đang chọn lô ${selectedBatch.manufacturerLot}.`
+                        : 'Chọn lô nếu quy đổi phụ thuộc theo lô.'}
+                    </div>
+                  )}
+
+                  <div>
+                    <Button
+                      htmlType="button"
+                      aria-label="Thêm dòng hàng"
+                      variant="secondary"
+                      disabled={disabled || !product || !validQuantity(form.enteredQty)}
+                      leftIcon={<PlusOutlined aria-hidden="true" />}
+                      className="w-full sm:w-auto"
+                      onClick={addLine}
+                    >
+                      Thêm dòng hàng
+                    </Button>
+                  </div>
                 </div>
 
                 <Table<DraftLine>
@@ -499,22 +550,38 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
             <SectionCard
               className="mb-0!"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Lý do điều chuyển</h2>}
+              title={<h2 className="m-0 text-base font-semibold text-text-main">Bước 3 · Lý do điều chuyển</h2>}
             >
-              <div>
-                <label htmlFor="transfer-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
-                  Lý do <span className="text-text-danger">*</span>
-                </label>
-                <Input.TextArea
-                  id="transfer-reason-input"
-                  aria-label="Lý do"
-                  rows={3}
-                  maxLength={2000}
-                  showCount
-                  placeholder="Mô tả nhu cầu và mục đích chuyển hàng…"
-                  value={form.reason}
-                  onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))}
-                />
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_TRANSFER_REASONS.map((sample) => (
+                    <Button
+                      key={sample}
+                      htmlType="button"
+                      size="sm"
+                      variant={form.reason === sample ? 'primary' : 'outline'}
+                      disabled={disabled}
+                      onClick={() => setForm((current) => ({ ...current, reason: sample }))}
+                    >
+                      {sample}
+                    </Button>
+                  ))}
+                </div>
+                <div>
+                  <label htmlFor="transfer-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                    Lý do <span className="text-text-danger">*</span>
+                  </label>
+                  <Input.TextArea
+                    id="transfer-reason-input"
+                    aria-label="Lý do"
+                    rows={3}
+                    maxLength={2000}
+                    showCount
+                    placeholder="Mô tả nhu cầu và mục đích chuyển hàng…"
+                    value={form.reason}
+                    onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))}
+                  />
+                </div>
               </div>
             </SectionCard>
           </fieldset>
@@ -550,7 +617,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                   htmlType="submit"
                   variant="primary"
                   loading={state.isLoading || updating.isLoading}
-                    disabled={state.isLoading || updating.isLoading || !!catalogue.error || !!options.error}
+                    disabled={state.isLoading || updating.isLoading || !!catalogue.error || !!options.error || (!retry.uncertain && (options.isFetching || !optionsData))}
                   leftIcon={<SaveOutlined aria-hidden="true" />}
                   className="w-full sm:w-auto"
                 >

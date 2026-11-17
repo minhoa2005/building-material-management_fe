@@ -1,41 +1,46 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
+import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
-import { useNavigateBack } from '@shared/hooks';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
+import { SourceReceiptForm } from '../create/SourceReceiptForm';
 import { ReceiptLinesTable } from './ReceiptLinesTable';
 import { getReceiptStatusTag } from './utils';
 
 export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
   const goBack = useNavigateBack('/receipts');
+  const canReceiveTransfer = useHasPermission('stock_transfer:receive');
   const { header, documentKind } = receipt;
   const kind = GOODS_RECEIPT_KINDS.find(kind => kind.value === documentKind)?.label;
   const status = getReceiptStatusTag(receipt.workflowStatus);
   const reference = documentKind === 'CUSTOMER_RETURN' ? { id: header.returnId, route: '/returns' }
     : documentKind === 'FAILED_DELIVERY' ? header.goodsIssueId ? { id: header.goodsIssueId, route: '/goods-issues' } : { id: header.failedDeliveryId, route: '/failed-deliveries' }
     : { id: header.transferRequestId, route: '/transfers' };
+  const inspectTransferDraft = documentKind === 'TRANSFER' && receipt.workflowStatus === 'DRAFT' && Boolean(header.dispatchId) && canReceiveTransfer;
   return <PageContainer>
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
       <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
     </div>
-    <div className="grid gap-6 lg:grid-cols-12">
-      <Card title="Thông tin chung" className="lg:col-span-8">
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-slate-500">Loại phiếu</dt><dd>{kind}</dd></div>
-          <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
-          <div><dt className="text-slate-500">Ngày nhập</dt><dd>{formatDate(header.receivedAt ?? receipt.occurredAt ?? receipt.createdAt, 'Asia/Ho_Chi_Minh') || '—'}</dd></div>
-        </dl>
-      </Card>
-      <Card title="Theo dõi tình trạng" className="lg:col-span-4">
-        <Tag color={status.color}>{status.label}</Tag>
-        <div className="mt-2"><span className="block text-slate-500">Tham chiếu</span>
-          {reference.id ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? '—'}</div>
-      </Card>
-    </div>
-    <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
+    {inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card title="Thông tin chung" className="lg:col-span-8">
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <div><dt className="text-slate-500">Loại phiếu</dt><dd>{kind}</dd></div>
+            <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
+            <div><dt className="text-slate-500">Ngày nhập</dt><dd>{formatDate(header.receivedAt ?? receipt.occurredAt ?? receipt.createdAt, 'Asia/Ho_Chi_Minh') || '—'}</dd></div>
+          </dl>
+        </Card>
+        <Card title="Theo dõi tình trạng" className="lg:col-span-4">
+          <Tag color={status.color}>{status.label}</Tag>
+          <div className="mt-2"><span className="block text-slate-500">Tham chiếu</span>
+            {reference.id ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? '—'}</div>
+        </Card>
+      </div>
+      <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
+    </>}
   </PageContainer>;
 }

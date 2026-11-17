@@ -1,7 +1,6 @@
-import { allocateSourceLines, sourceBalances, type LineInputs } from './dispatchAllocation';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -10,13 +9,13 @@ import {
   PlusOutlined,
   ReloadOutlined,
   SwapOutlined,
+  FileTextOutlined,ProfileOutlined,ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
+  Dialog,
   Button,
-  Card,
   Input,
-  Select,
   Steps,
   Table,
   Tag,
@@ -26,7 +25,6 @@ import {
   EmptyState,
   Loader,
   MovementDocumentHeader,
-  MovementFacts,
   MovementList,
   MovementStatus,
   PageContainer,
@@ -44,10 +42,8 @@ import {
   useTransferOptionsQuery,
   useCancelDraftDispatchMutation,
   useReviewTransferMutation,
-  useCreateDispatchMutation,
   useCreateRequirementMutation,
   useConfirmTransferTaskMutation,
-  useCloseTransferMutation,
   useClosePartialTransferMutation,
   useCancelTransferMutation,
 } from './api';
@@ -61,6 +57,9 @@ const errorText = (error: unknown) => {
   }
   return 'Không thực hiện được thao tác. Hãy tải lại dữ liệu và thử lại.';
 };
+
+const baseQuantity = (value: string | null | undefined, line: TransferLine) => value == null
+  ? '—' : `${value} ${line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc'}`;
 
 function getTransferStep(transfer: TransferDetail): { current: number; status: 'process' | 'finish' | 'error' } {
   if (transfer.status === 'REJECTED' || transfer.status === 'CANCELLED') {
@@ -82,6 +81,7 @@ function getTransferStep(transfer: TransferDetail): { current: number; status: '
 }
 
 export function TransferFlowPage() {
+  const navigate = useNavigate();
   const { id } = useParams();
   const canCreate = useHasPermission('stock_transfer:create');
   const canUpdate = useHasPermission('stock_transfer:update');
@@ -101,18 +101,10 @@ export function TransferFlowPage() {
   const canDispatch = dispatchPermission && sourceAccess;
   const canReceive = receivePermission && destinationAccess;
 
-  const sourceOptions = useTransferOptionsQuery(detail.data?.sourceWarehouseId, {
-    skip: !sourceAccess || !id || !detail.data?.sourceWarehouseId,
-  });
-  const destinationOptions = useTransferOptionsQuery(id ? detail.data?.destinationWarehouseId : undefined, {
-    skip: !id || !destinationAccess || !detail.data?.destinationWarehouseId,
-  });
 
   const [review] = useReviewTransferMutation();
-  const [dispatch] = useCreateDispatchMutation();
   const [requirement] = useCreateRequirementMutation();
   const [confirm] = useConfirmTransferTaskMutation();
-  const [close] = useCloseTransferMutation();
   const [closePartial] = useClosePartialTransferMutation();
   const [cancelTransfer] = useCancelTransferMutation();
   const [cancelDispatch] = useCancelDraftDispatchMutation();
@@ -124,9 +116,9 @@ export function TransferFlowPage() {
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState('');
   const [reviewReason, setReviewReason] = useState('');
-  const [dispatchLines, setDispatchLines] = useState<LineInputs>({});
   const [recipientNames, setRecipientNames] = useState<Record<string, string>>({});
-  const [putawayLocations, setPutawayLocations] = useState<Record<string, string>>({});
+  const [panel,setPanel]=useState<'documents'|'tasks'|'reports'|null>(null);
+  const reportPermission=useHasPermission('stock_transfer:update'),reviewReports=useHasPermission('stock_transfer:approve_variance');
   const [partialCloseReason, setPartialCloseReason] = useState('');
   const [cancelRequestReason, setCancelRequestReason] = useState('');
 
@@ -148,7 +140,6 @@ export function TransferFlowPage() {
     setCommandBusy(true);
     try {
       await saved.execute();
-      if (operation === 'dispatch') setDispatchLines({});
       pendingCommand.current = null;
       setUncertain(false);
       setMessage('Đã lưu thay đổi.');
@@ -173,7 +164,7 @@ export function TransferFlowPage() {
       <PageContainer>
         <PageHeader
           title="Chuyển kho"
-          subtitle="Theo dõi đơn điều chuyển, từ yêu cầu đến nhận và cất hàng tại kho đích."
+          subtitle="Theo dõi đơn điều chuyển gạch giữa các kho, từ duyệt đến xuất và nhận hàng."
           icon={<SwapOutlined />}
           breadcrumbItems={['Chuyển kho']}
           extra={
@@ -229,11 +220,8 @@ export function TransferFlowPage() {
     );
   }
 
-  const source = sourceOptions.data;
-  const destination = destinationOptions.data;
   const hasRequirement = (documentId: string) =>
     transfer.internalRequirements.some((row) => row.sourceDocumentId === documentId);
-  const storageLocations = (destination?.locations ?? []).filter((row) => row.locationType === 'STORAGE');
   const missingLines = transfer.lines.filter(
     (line) =>
       Number(transfer.lineProgress?.find((progress) => progress.lineId === line.id)?.dispatchedQtyBase ?? 0) <
@@ -241,13 +229,16 @@ export function TransferFlowPage() {
   );
   const inTransit = (transfer.lineProgress ?? []).some((line) => Number(line.transitQtyBase) > 0);
   const hasPostedReceipt = transfer.receipts.some((receipt) => receipt.status === 'POSTED');
+  const hasUnresolvedDifference = (transfer.lineProgress ?? []).some(
+    (line) => Number(line.unresolvedQtyBase) > 0,
+  );
   const stepInfo = getTransferStep(transfer);
 
   const lineColumns: ColumnsType<TransferLine> = [
     {
       title: 'STT',
       key: 'index',
-      width: 60,
+      width: 56,
       align: 'right',
       render: (_val, _row, index) => <span className="tabular-nums text-text-secondary">{index + 1}</span>,
     },
@@ -255,21 +246,21 @@ export function TransferFlowPage() {
       title: 'Sản phẩm',
       dataIndex: 'productName',
       key: 'productName',
-      render: (name: string) => <span className="font-medium text-text-main">{name}</span>,
+      render: (name: string) => <span className="font-semibold text-text-main">{name}</span>,
     },
     {
-      title: 'Yêu cầu (gốc)',
+      title: 'SL yêu cầu',
       dataIndex: 'qtyBase',
       key: 'qtyBase',
       align: 'right',
-      render: (val: string) => <span className="tabular-nums">{val}</span>,
+      render: (val: string, line) => <span className="tabular-nums text-text-main">{line.enteredQty && line.enteredUnit ? `${line.enteredQty} ${line.enteredUnit}` : baseQuantity(val, line)}</span>,
     },
     {
-      title: 'Đã duyệt (gốc)',
+      title: 'SL duyệt',
       dataIndex: 'approvedQtyBase',
       key: 'approvedQtyBase',
       align: 'right',
-      render: (val: string | null) => <span className="tabular-nums">{val ?? '—'}</span>,
+      render: (val: string | null, line) => <span className="tabular-nums text-text-main">{baseQuantity(val, line)}</span>,
     },
     {
       title: 'Đã xuất',
@@ -277,7 +268,7 @@ export function TransferFlowPage() {
       align: 'right',
       render: (_val, line) => {
         const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-        return <span className="tabular-nums font-medium">{progress?.dispatchedQtyBase ?? '—'}</span>;
+        return <span className="tabular-nums font-semibold text-text-main">{baseQuantity(progress?.dispatchedQtyBase, line)}</span>;
       },
     },
     ...(canReceive
@@ -289,7 +280,7 @@ export function TransferFlowPage() {
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
               return (
-                <span className="tabular-nums text-status-success">{progress?.receivedGoodQtyBase ?? '—'}</span>
+                <span className="tabular-nums font-medium text-text-main">{baseQuantity(progress?.receivedGoodQtyBase, line)}</span>
               );
             },
           },
@@ -300,7 +291,7 @@ export function TransferFlowPage() {
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
               return (
-                <span className="tabular-nums text-status-danger">{progress?.receivedDamagedQtyBase ?? '—'}</span>
+                <span className="tabular-nums text-text-danger">{baseQuantity(progress?.receivedDamagedQtyBase, line)}</span>
               );
             },
           },
@@ -312,48 +303,55 @@ export function TransferFlowPage() {
       align: 'right',
       render: (_val, line) => {
         const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-        return <span className="tabular-nums">{progress?.transitQtyBase ?? '—'}</span>;
+        return <span className="tabular-nums">{baseQuantity(progress?.transitQtyBase, line)}</span>;
       },
     },
-    {
-      title: 'Chênh lệch mở',
-      key: 'unresolved',
-      align: 'right',
-      render: (_val, line) => {
-        const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-        return <span className="tabular-nums">{progress?.unresolvedQtyBase ?? '—'}</span>;
-      },
-    },
+    ...(hasUnresolvedDifference
+      ? [
+          {
+            title: 'Chênh lệch mở',
+            key: 'unresolved',
+            align: 'right' as const,
+            render: (_val: unknown, line: TransferLine) => {
+              const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
+              return <span className="tabular-nums font-semibold text-text-main">{baseQuantity(progress?.unresolvedQtyBase, line)}</span>;
+            },
+          },
+        ]
+      : []),
   ];
 
   const draftDispatchesWithoutReq = transfer.dispatches.filter(
     (row) => row.status === 'DRAFT' && !hasRequirement(row.id),
   );
   const draftDispatches = transfer.dispatches.filter((d) => d.status === 'DRAFT');
-  const receivableDispatches = transfer.dispatches.filter(
-    (d) =>
-      d.status === 'POSTED' &&
-      transfer.progress?.find((p) => p.dispatchId === d.id)?.lines.some((l) => l.remainingQtyBase !== '0'),
-  );
   const putawayReceipts = transfer.receipts.filter(
     (row) => row.status === 'POSTED' && row.lines.some((l) => l.qualityCode !== 'DAMAGED') && !hasRequirement(row.id),
   );
-  const openTasks = transfer.tasks.filter(
-    (task) => task.status === 'OPEN' && (task.taskKind === 'PICK' ? canDispatch : canReceive),
+  const openPickTasks = transfer.tasks.filter(
+    (task) => task.status === 'OPEN' && task.taskKind === 'PICK' && canDispatch,
   );
+  const destinationAssigned=Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+  const showReports=destinationAssigned && (reportPermission && transfer.status==='APPROVED' || Boolean(transfer.differences?.length)) || reviewReports && destinationAccess && Boolean(transfer.differences?.length);
+  const partialReady=transfer.status==='APPROVED'&&canReceive&&missingLines.length>0&&!inTransit&&hasPostedReceipt&&!hasUnresolvedDifference&&!draftDispatches.length&&!putawayReceipts.length&&transfer.tasks.every(task=>task.status==='CONFIRMED');
+
+  const combinedDocuments = [
+    ...transfer.dispatches.map((doc) => ({ ...doc, docKind: 'DISPATCH' as const })),
+    ...(canReceive ? transfer.receipts.map((doc) => ({ ...doc, docKind: 'RECEIPT' as const })) : []),
+  ];
 
   return (
     <PageContainer>
       <MovementDocumentHeader
         kind="transfer"
         title={transfer.documentNo}
-        subtitle="Chi tiết đơn chuyển kho · Theo dõi và cập nhật các bước thực hiện."
+        subtitle="Chi tiết đơn chuyển kho · Xem bước cần thực hiện và đối chiếu số lượng."
         backTo="/transfers"
         backLabel="Danh sách đơn"
         status={transfer.status}
         actions={
           <>
-            {['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(transfer.status) &&
+            {canUpdate && ['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(transfer.status) &&
               transfer.createdBy === getCurrentUser()?.id && (
                 <Button
                   to={'/transfers/' + id + '/edit'}
@@ -392,19 +390,41 @@ export function TransferFlowPage() {
         />
       </SectionCard>
 
-      <MovementFacts
-        items={[
-          { label: 'Kho nguồn', value: transfer.sourceWarehouseName },
-          { label: 'Kho đích', value: transfer.destinationWarehouseName },
+      <div className="flex flex-wrap gap-2">
+        <Button htmlType="button" variant="outline" leftIcon={<FileTextOutlined aria-hidden="true" />} onClick={()=>setPanel('documents')}>Đơn phiếu ({combinedDocuments.length})</Button>
+        <Button htmlType="button" variant="outline" leftIcon={<ProfileOutlined aria-hidden="true" />} onClick={()=>setPanel('tasks')}>Nhiệm vụ ({transfer.tasks.length})</Button>
+        {showReports&&<Button htmlType="button" variant="outline" leftIcon={<ExclamationCircleOutlined aria-hidden="true" />} onClick={()=>setPanel('reports')}>Báo cáo</Button>}
+      </div>
+
+      <SectionCard className="mb-0!" title={<h2 className="m-0 text-base font-semibold text-text-main">Thông tin chung</h2>}>
+        <dl className="m-0 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {[
+          { label: 'Kho nguồn', value: <span className="font-semibold text-text-main">{transfer.sourceWarehouseName}</span> },
+          { label: 'Kho đích', value: <span className="font-semibold text-text-brand">{transfer.destinationWarehouseName}</span> },
+          { label: 'Lý do chuyển', value: transfer.reason || '—' },
           {
             label: 'Ngày tạo',
             value: transfer.createdAt
               ? new Date(transfer.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
               : '—',
           },
-          { label: 'Trạng thái', value: <MovementStatus status={transfer.status} /> },
-        ]}
-      />
+        ].map(item => <div key={item.label} className="min-w-0">
+          <dt className="text-sm font-medium text-text-secondary">{item.label}</dt>
+          <dd className="m-0 mt-1 wrap-anywhere text-sm font-medium text-text-main">{item.value}</dd>
+        </div>)}
+        </dl>
+        <div className="mt-5 border-t border-border-divider pt-5">
+          <h3 className="m-0 mb-3 text-sm font-semibold text-text-main">Hàng hóa yêu cầu điều chuyển</h3>
+          <Table<TransferLine>
+            rowKey="id"
+            columns={lineColumns}
+            dataSource={transfer.lines}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }}
+          />
+        </div>
+      </SectionCard>
 
       {message && (
         <Alert
@@ -429,29 +449,9 @@ export function TransferFlowPage() {
         />
       )}
 
-      <SectionCard
-        className="mb-0!"
-        title={<h2 className="m-0 text-base font-semibold text-text-main">Hàng hóa yêu cầu điều chuyển</h2>}
-      >
-        <div className="space-y-4">
-          <Table<TransferLine>
-            rowKey="id"
-            columns={lineColumns}
-            dataSource={transfer.lines}
-            pagination={false}
-            scroll={{ x: 'max-content' }}
-            locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }}
-          />
-          <div className="rounded-lg bg-bg-surface px-4 py-3 text-sm text-text-main">
-            <span className="font-semibold text-text-secondary">Lý do chuyển: </span>
-            {transfer.reason || '—'}
-          </div>
-        </div>
-      </SectionCard>
-
       {transfer.status === 'PENDING_APPROVAL' && canApprove && (
         <SectionCard
-          className="mb-0!"
+          className="mb-0! border-brand/25"
           title={<h2 className="m-0 text-base font-semibold text-text-main">Duyệt yêu cầu</h2>}
         >
           <div className="space-y-4">
@@ -473,7 +473,7 @@ export function TransferFlowPage() {
                 variant="primary"
                 loading={commandBusy}
                 disabled={!reviewReason.trim() || commandBusy}
-                leftIcon={<CheckCircleOutlined />}
+                leftIcon={<CheckCircleOutlined aria-hidden="true" />}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run('review', (idempotencyKey) =>
@@ -494,7 +494,7 @@ export function TransferFlowPage() {
               <Button
                 variant="danger-outline"
                 disabled={!reviewReason.trim() || commandBusy}
-                leftIcon={<CloseCircleOutlined />}
+                leftIcon={<CloseCircleOutlined aria-hidden="true" />}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run('review', (idempotencyKey) =>
@@ -515,7 +515,7 @@ export function TransferFlowPage() {
               <Button
                 variant="outline"
                 disabled={!reviewReason.trim() || commandBusy}
-                leftIcon={<EditOutlined />}
+                leftIcon={<EditOutlined aria-hidden="true" />}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run('review', (idempotencyKey) =>
@@ -538,136 +538,23 @@ export function TransferFlowPage() {
         </SectionCard>
       )}
 
-      {transfer.status === 'APPROVED' && canDispatch && (
-        <SectionCard
-          className="mb-0!"
-          title={
-            <div>
-              <h2 className="m-0 text-base font-semibold text-text-main">Tạo phiếu xuất</h2>
-              <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
-                Hệ thống tự lấy hàng đã chọn trong đơn từ tồn nguồn và chọn ô tập kết đang hoạt động. Bạn chỉ cần nhập số lượng cho đợt xuất này; có thể tạo thêm đợt nếu còn thiếu.
-              </p>
-            </div>
-          }
-        >
-          <div className="space-y-3">
-            {transfer.lines.map((line) => {
-              const input = dispatchLines[line.id] ?? {};
-              const candidates = sourceBalances(source, line.productId).filter(
-                (row) => !line.lotId || row.batch.id === line.lotId,
-              );
-              const alreadyDispatched = Number(
-                transfer.lineProgress?.find((row) => row.lineId === line.id)?.dispatchedQtyBase ?? 0,
-              );
-              const remainingApproved = Math.max(0, Number(line.approvedQtyBase ?? line.qtyBase) - alreadyDispatched);
-              const totalAvailable = candidates.reduce(
-                (sum, c) => sum + Number(c.availableQtyBase ?? c.quantityBase ?? 0),
-                0,
-              );
-              const maxDispatchable = Math.min(remainingApproved, totalAvailable);
-
-              return (
-                <div
-                  key={line.id}
-                  className="grid grid-cols-1 items-center gap-3 rounded-lg border border-border-divider p-3 md:grid-cols-12"
-                >
-                  <div className="md:col-span-6">
-                    <div className="font-medium text-text-main">{line.productName}</div>
-                    <div className="mt-0.5 text-xs text-text-secondary">
-                      Còn phải xuất: <strong className="tabular-nums text-text-main">{remainingApproved}</strong> ·{' '}
-                      {candidates.length
-                        ? `Có ${candidates.length} tồn nguồn phù hợp (khả dụng ${totalAvailable})`
-                        : 'Chưa có tồn nguồn phù hợp'}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center md:col-span-6">
-                    <Input
-                      className="flex-1 tabular-nums"
-                      inputMode="decimal"
-                      disabled={!remainingApproved}
-                      placeholder="Số lượng xuất đợt này"
-                      value={input.qtyBase ?? ''}
-                      onChange={(event) =>
-                        setDispatchLines({
-                          ...dispatchLines,
-                          [line.id]: { ...input, qtyBase: event.target.value },
-                        })
-                      }
-                    />
-                    {maxDispatchable > 0 && (
-                      <Button
-                        htmlType="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setDispatchLines({
-                            ...dispatchLines,
-                            [line.id]: { ...input, qtyBase: String(maxDispatchable) },
-                          })
-                        }
-                      >
-                        Điền tối đa ({maxDispatchable})
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-
-            <div className="pt-2">
-              <Button
-                variant="primary"
-                loading={commandBusy}
-                disabled={commandBusy}
-                leftIcon={<ExportOutlined />}
-                className="w-full sm:w-auto"
-                onClick={() => {
-                  const allocation = allocateSourceLines(source, transfer, dispatchLines);
-                  if (!allocation.lines.length || allocation.error) {
-                    setMessage(allocation.error || 'Nhập ít nhất một số lượng xuất.');
-                    return;
-                  }
-                  void run('dispatch', (idempotencyKey) =>
-                    dispatch({
-                      id: transfer.id,
-                      body: { idempotencyKey, expectedVersion: transfer.version, lines: allocation.lines },
-                    }).unwrap(),
-                  );
-                }}
-              >
-                {commandBusy ? 'Đang tạo phiếu xuất…' : 'Tạo phiếu xuất'}
-              </Button>
-            </div>
-          </div>
-        </SectionCard>
-      )}
-
-      {transfer.status === 'APPROVED' && canReceive && (
-        <Alert
-          type={missingLines.length || inTransit ? 'info' : 'success'}
-          showIcon
-          title={
-            missingLines.length
-              ? `Còn thiếu ${missingLines.length} dòng hàng. Sau khi xác nhận nhận hàng, tạo tiếp phiếu xuất bổ sung ở bước trên.`
-              : inTransit
-                ? 'Hàng đã xuất nhưng vẫn còn số lượng đang vận chuyển.'
-                : 'Đã xuất đủ lượng yêu cầu; tiếp tục nhận hàng, cất hàng rồi đóng đơn.'
-          }
-        />
-      )}
-
-      {transfer.status === 'APPROVED' && canDispatch && !canReceive && (
-        <Alert
-          type="info"
-          showIcon
-          title="Đã bàn giao cho vận chuyển. Chỉ nhân viên được phân công tại kho đích mới xem và thực hiện bước kiểm nhận."
-        />
-      )}
-
+      <Dialog open={panel === 'documents'} onClose={() => setPanel(null)} title="Đơn phiếu" width={640}>
+        <div className="space-y-4">
+          {transfer.status==='APPROVED'&&canDispatch&&missingLines.length>0&&<Button htmlType="button" variant="primary" leftIcon={<ExportOutlined aria-hidden="true" />} className="w-full sm:w-auto" onClick={()=>navigate('/goods-issues/create?reason=TRANSFER&transferId='+encodeURIComponent(transfer.id))}>Mở tạo phiếu xuất kho</Button>}
+          {!combinedDocuments.length && <EmptyState variant="simple" description="Chưa có phiếu xuất hoặc nhận." />}
+          {combinedDocuments.map(document => <SectionCard key={document.id} title={document.documentNo}>
+            <div className="mb-3 flex flex-wrap items-center gap-2"><Tag>{document.docKind === 'DISPATCH' ? 'Phiếu xuất' : 'Phiếu nhận'}</Tag><MovementStatus status={document.status} />
+              {document.docKind === 'RECEIPT' && <Button htmlType="button" variant="outline" onClick={() => navigate('/receipts/'+encodeURIComponent(document.id)+'?kind=TRANSFER')}>Xem</Button>}</div>
+            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{baseQuantity(line.qtyBase,line)}{line.qualityCode === 'DAMAGED' ? ' · Hàng hỏng' : ''}</strong></li>)}</ul>
+          </SectionCard>)}
+        </div>
+      </Dialog>
+      <Dialog open={panel === 'tasks'} onClose={() => {if(!commandBusy && !uncertain)setPanel(null);}} title="Nhiệm vụ" width={640}>
+        <div className="space-y-4">
       {transfer.status === 'APPROVED' &&
         canDispatch &&
         draftDispatchesWithoutReq.map((row) => (
-          <SectionCard key={row.id} className="mb-0!">
+          <SectionCard key={row.id} className="mb-0! border-brand/25">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <strong className="text-sm text-text-main">{row.documentNo}</strong>
@@ -690,91 +577,8 @@ export function TransferFlowPage() {
         ))}
 
       {transfer.status === 'APPROVED' &&
-        canReceive &&
-        receivableDispatches.map((document) => (
-          <SectionCard
-            key={document.id}
-            className="mb-0!"
-            title={<h2 className="m-0 text-base font-semibold text-text-main">Goods Receipt {document.documentNo}</h2>}
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="m-0 text-sm text-text-secondary">Kiểm nhận hàng tại kho đích trên module Goods Receipt.</p>
-              <Button
-                variant="primary"
-                to={`/receipts?transferId=${encodeURIComponent(transfer.id)}&dispatchId=${encodeURIComponent(document.id)}`}
-                className="w-full sm:w-auto"
-              >
-                Mở Goods Receipt để kiểm nhận
-              </Button>
-            </div>
-          </SectionCard>
-        ))}
-
-      {transfer.status === 'APPROVED' &&
-        canReceive &&
-        putawayReceipts.map((document) => {
-          const goodLines = document.lines.filter((line) => line.qualityCode !== 'DAMAGED');
-          return (
-            <SectionCard
-              key={document.id}
-              className="mb-0!"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Cất hàng {document.documentNo}</h2>}
-            >
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {goodLines.map((line) => (
-                    <div key={line.id} className="min-w-0">
-                      <label className="mb-1.5 block text-xs font-semibold text-text-main">
-                        {line.productName} <span className="text-text-danger">*</span>
-                      </label>
-                      <Select
-                        className="w-full"
-                        showSearch
-                        optionFilterProp="label"
-                        placeholder="Chọn vị trí lưu trữ"
-                        value={putawayLocations[line.id] || undefined}
-                        onChange={(value) =>
-                          setPutawayLocations({ ...putawayLocations, [line.id]: (value as string) ?? '' })
-                        }
-                        options={storageLocations.map((location) => ({
-                          value: location.id,
-                          label: location.code,
-                        }))}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <Button
-                  variant="primary"
-                  disabled={commandBusy}
-                  className="w-full sm:w-auto"
-                  onClick={() => {
-                    const destinations = goodLines.map((line) => ({
-                      receiptLineId: line.id,
-                      locationId: putawayLocations[line.id],
-                    }));
-                    if (destinations.some((row) => !row.locationId)) {
-                      setMessage('Chọn vị trí lưu trữ cho mọi dòng hàng tốt.');
-                      return;
-                    }
-                    void run(`putaway-requirement-${document.id}`, (idempotencyKey) =>
-                      requirement({
-                        id: document.id,
-                        body: { idempotencyKey, expectedVersion: document.version, destinations },
-                      }).unwrap(),
-                    );
-                  }}
-                >
-                  {goodLines.length ? 'Tạo nhiệm vụ xếp hàng' : 'Hoàn tất TO hàng hỏng'}
-                </Button>
-              </div>
-            </SectionCard>
-          );
-        })}
-
-      {transfer.status === 'APPROVED' &&
-        openTasks.map((task) => (
-          <SectionCard key={task.id} className="mb-0!">
+        openPickTasks.map((task) => (
+          <SectionCard key={task.id} className="mb-0! border-brand/25">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-sm text-text-main">{task.documentNo}</strong>
@@ -812,226 +616,155 @@ export function TransferFlowPage() {
           </SectionCard>
         ))}
 
-      {transfer.status === 'APPROVED' && canReceive && (
-        <div>
-          <Button
-            variant="primary"
-            disabled={commandBusy}
-            leftIcon={<CheckCircleOutlined />}
-            className="w-full sm:w-auto"
-            onClick={() =>
-              void run('close', (idempotencyKey) =>
-                close({ id: transfer.id, body: { idempotencyKey, expectedVersion: transfer.version } }).unwrap(),
-              )
-            }
-          >
-            Hoàn tất đơn chuyển kho
-          </Button>
+          {!transfer.tasks.length && !putawayReceipts.length && !draftDispatchesWithoutReq.length && <EmptyState variant="simple" description="Chưa có nhiệm vụ nội bộ." />}
+          {transfer.tasks.filter(task => task.taskKind === 'PUTAWAY' || task.status !== 'OPEN').map(task => <SectionCard key={task.id} title={task.documentNo}>
+            <div className="flex flex-wrap items-center justify-between gap-3"><Tag>{task.taskKind === 'PUTAWAY' ? 'Cất hàng' : 'Lấy hàng'}</Tag><MovementStatus status={task.status} />
+              {task.taskKind === 'PUTAWAY' && canReceive && <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-tasks/' + encodeURIComponent(task.id))}>{task.status === 'CONFIRMED' ? 'Xem TO' : 'Chọn vị trí đích'}</Button>}</div>
+          </SectionCard>)}
+          {canReceive && putawayReceipts.map(receipt => <SectionCard key={receipt.id} title={'Cất hàng · ' + receipt.documentNo}>
+            <p>Phiếu nhận cũ chưa có TO. Mở cất hàng để hệ thống bổ sung nhiệm vụ, sau đó chọn vị trí đích.</p>
+            <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-putaway/' + encodeURIComponent(receipt.id) + '?version=' + receipt.version + '&requestId=' + encodeURIComponent(transfer.id))}>Mở cất hàng</Button>
+          </SectionCard>)}
+        </div>
+      </Dialog>
+      <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Báo cáo chênh lệch" width={640}>
+        <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
+      </Dialog>
+
+      {((partialReady) ||
+        (canUpdate &&
+          transfer.createdBy === getCurrentUser()?.id &&
+          ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) &&
+          !transfer.dispatches.length) ||
+        (transfer.status === 'APPROVED' && canDispatch && draftDispatches.length > 0)) && (
+        <div className="space-y-3">
+          {partialReady && (
+            <details className="rounded-lg border border-status-warning-border bg-status-warning-light p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-text-main">
+                Dừng chuyển tiếp và hoàn tất theo thực tế
+              </summary>
+              <div className="space-y-3 pt-3">
+                <p className="m-0 text-sm text-text-secondary">
+                  Đơn còn thiếu hàng nhưng bạn có thể ngưng các đợt tiếp theo. Hệ thống sẽ giữ lại số đã xuất/đã nhận và ghi lý do phần còn thiếu.
+                </p>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                    Lý do dừng chuyển tiếp <span className="text-text-danger">*</span>
+                  </label>
+                  <Input
+                    value={partialCloseReason}
+                    maxLength={2000}
+                    onChange={(event) => setPartialCloseReason(event.target.value)}
+                    placeholder="Ví dụ: Kho nguồn hết hàng, khách chấp nhận giao thiếu…"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={commandBusy || !partialCloseReason.trim()}
+                  className="w-full sm:w-auto"
+                  onClick={() =>
+                    void run('close-partial', (key) =>
+                      closePartial({
+                        id: transfer.id,
+                        body: {
+                          idempotencyKey: key,
+                          expectedVersion: transfer.version,
+                          reason: partialCloseReason.trim(),
+                        },
+                      }).unwrap(),
+                    )
+                  }
+                >
+                  Dừng chuyển tiếp &amp; ghi nhận hoàn tất
+                </Button>
+              </div>
+            </details>
+          )}
+
+          {canUpdate &&
+            transfer.createdBy === getCurrentUser()?.id &&
+            ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) &&
+            !transfer.dispatches.length && (
+              <details className="rounded-lg border border-status-danger-border bg-status-danger-light p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-text-danger">
+                  Hủy yêu cầu điều chuyển
+                </summary>
+                <div className="space-y-3 pt-3">
+                  <p className="m-0 text-sm text-text-secondary">
+                    Chỉ hủy được yêu cầu chưa phát sinh phiếu xuất. Hãy nhập lý do để lưu lịch sử.
+                  </p>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Lý do hủy <span className="text-text-danger">*</span>
+                    </label>
+                    <Input
+                      value={cancelRequestReason}
+                      maxLength={2000}
+                      onChange={(event) => setCancelRequestReason(event.target.value)}
+                      placeholder="Nhập lý do hủy yêu cầu"
+                    />
+                  </div>
+                  <Button
+                    variant="danger"
+                    disabled={commandBusy || !cancelRequestReason.trim()}
+                    className="w-full sm:w-auto"
+                    onClick={() =>
+                      void run('cancel-request', (key) =>
+                        cancelTransfer({
+                          id: transfer.id,
+                          body: {
+                            idempotencyKey: key,
+                            expectedVersion: transfer.version,
+                            reason: cancelRequestReason.trim(),
+                          },
+                        }).unwrap(),
+                      )
+                    }
+                  >
+                    Hủy yêu cầu
+                  </Button>
+                </div>
+              </details>
+            )}
+
+          {transfer.status === 'APPROVED' &&
+            canDispatch &&
+            draftDispatches.map((d) => (
+              <details key={'cancel-' + d.id} className="rounded-lg border border-status-danger-border bg-bg-card p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-text-danger">
+                  Hủy phiếu xuất nháp {d.documentNo}
+                </summary>
+                <div className="space-y-3 pt-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                      Lý do hủy <span className="text-text-danger">*</span>
+                    </label>
+                    <Input
+                      value={cancelReasons[d.id] ?? ''}
+                      placeholder="Nhập lý do hủy phiếu xuất nháp…"
+                      onChange={(e) => setCancelReasons({ ...cancelReasons, [d.id]: e.target.value })}
+                    />
+                  </div>
+                  <Button
+                    variant="danger-outline"
+                    disabled={commandBusy || !cancelReasons[d.id]?.trim()}
+                    className="w-full sm:w-auto"
+                    onClick={() =>
+                      void run('cancel-' + d.id, (key) =>
+                        cancelDispatch({
+                          id: d.id,
+                          body: { idempotencyKey: key, expectedVersion: d.version, reason: cancelReasons[d.id].trim() },
+                        }).unwrap(),
+                      )
+                    }
+                  >
+                    Hủy nháp &amp; trả giữ hàng
+                  </Button>
+                </div>
+              </details>
+            ))}
         </div>
       )}
-
-      {transfer.status === 'APPROVED' && canReceive && Boolean(missingLines.length) && !inTransit && hasPostedReceipt && (
-        <SectionCard
-          className="mb-0! border-status-warning-border bg-status-warning-light"
-          title={
-            <h2 className="m-0 text-base font-semibold text-text-main">
-              Dừng chuyển tiếp và hoàn tất theo thực tế
-            </h2>
-          }
-        >
-          <div className="space-y-3">
-            <p className="m-0 text-sm text-text-secondary">
-              Đơn còn thiếu hàng nhưng bạn có thể ngưng các đợt tiếp theo. Hệ thống sẽ giữ lại số đã xuất/đã nhận và ghi lý do phần còn thiếu.
-            </p>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-text-main">
-                Lý do dừng chuyển tiếp <span className="text-text-danger">*</span>
-              </label>
-              <Input
-                value={partialCloseReason}
-                maxLength={2000}
-                onChange={(event) => setPartialCloseReason(event.target.value)}
-                placeholder="Ví dụ: Kho nguồn hết hàng, khách chấp nhận giao thiếu…"
-              />
-            </div>
-            <Button
-              variant="outline"
-              disabled={commandBusy || !partialCloseReason.trim()}
-              className="w-full sm:w-auto"
-              onClick={() =>
-                void run('close-partial', (key) =>
-                  closePartial({
-                    id: transfer.id,
-                    body: {
-                      idempotencyKey: key,
-                      expectedVersion: transfer.version,
-                      reason: partialCloseReason.trim(),
-                    },
-                  }).unwrap(),
-                )
-              }
-            >
-              Dừng chuyển tiếp & ghi nhận hoàn tất
-            </Button>
-          </div>
-        </SectionCard>
-      )}
-
-      {canUpdate &&
-        transfer.createdBy === getCurrentUser()?.id &&
-        ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) &&
-        !transfer.dispatches.length && (
-          <SectionCard
-            className="mb-0! border-status-danger-border bg-status-danger-light"
-            title={<h2 className="m-0 text-base font-semibold text-text-danger">Hủy yêu cầu điều chuyển</h2>}
-          >
-            <div className="space-y-3">
-              <p className="m-0 text-sm text-text-secondary">
-                Chỉ hủy được yêu cầu chưa phát sinh phiếu xuất. Hãy nhập lý do để lưu lịch sử.
-              </p>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-text-main">
-                  Lý do hủy <span className="text-text-danger">*</span>
-                </label>
-                <Input
-                  value={cancelRequestReason}
-                  maxLength={2000}
-                  onChange={(event) => setCancelRequestReason(event.target.value)}
-                  placeholder="Nhập lý do hủy yêu cầu"
-                />
-              </div>
-              <Button
-                variant="danger"
-                disabled={commandBusy || !cancelRequestReason.trim()}
-                className="w-full sm:w-auto"
-                onClick={() =>
-                  void run('cancel-request', (key) =>
-                    cancelTransfer({
-                      id: transfer.id,
-                      body: {
-                        idempotencyKey: key,
-                        expectedVersion: transfer.version,
-                        reason: cancelRequestReason.trim(),
-                      },
-                    }).unwrap(),
-                  )
-                }
-              >
-                Hủy yêu cầu
-              </Button>
-            </div>
-          </SectionCard>
-        )}
-
-      {transfer.status === 'APPROVED' &&
-        canDispatch &&
-        draftDispatches.map((d) => (
-          <SectionCard
-            key={'cancel-' + d.id}
-            className="mb-0! border-status-danger-border"
-            title={<h2 className="m-0 text-base font-semibold text-text-main">Hủy phiếu xuất nháp {d.documentNo}</h2>}
-          >
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-text-main">
-                  Lý do hủy <span className="text-text-danger">*</span>
-                </label>
-                <Input
-                  value={cancelReasons[d.id] ?? ''}
-                  placeholder="Nhập lý do hủy phiếu xuất nháp…"
-                  onChange={(e) => setCancelReasons({ ...cancelReasons, [d.id]: e.target.value })}
-                />
-              </div>
-              <Button
-                variant="danger-outline"
-                disabled={commandBusy || !cancelReasons[d.id]?.trim()}
-                className="w-full sm:w-auto"
-                onClick={() =>
-                  void run('cancel-' + d.id, (key) =>
-                    cancelDispatch({
-                      id: d.id,
-                      body: { idempotencyKey: key, expectedVersion: d.version, reason: cancelReasons[d.id].trim() },
-                    }).unwrap(),
-                  )
-                }
-              >
-                Hủy nháp & trả giữ hàng
-              </Button>
-            </div>
-          </SectionCard>
-        ))}
-
-      <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <SectionCard
-          className="mb-0!"
-          title={<h2 className="m-0 text-base font-semibold text-text-main">Phiếu xuất và nhận</h2>}
-        >
-          {[...transfer.dispatches, ...(canReceive ? transfer.receipts : [])].length === 0 ? (
-            <EmptyState variant="simple" description="Chưa có phiếu xuất hoặc nhận." />
-          ) : (
-            <div className="space-y-3">
-              {[...transfer.dispatches, ...(canReceive ? transfer.receipts : [])].map((document) => (
-                <Card key={document.id} size="small">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-sm text-text-main">{document.documentNo}</strong>
-                      <div className="flex items-center gap-2">
-                        <MovementStatus status={document.status} />
-                        <span className="text-xs tabular-nums text-text-secondary">
-                          phiên bản {document.version}
-                        </span>
-                      </div>
-                    </div>
-                    {document.lines.length > 0 && (
-                      <ul className="m-0 list-none space-y-1 p-0 text-xs text-text-secondary">
-                        {document.lines.map((line) => (
-                          <li key={line.id} className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{line.productName}</span>
-                            <span className="tabular-nums font-medium text-text-main">
-                              {line.qtyBase}
-                              {line.qualityCode === 'GOOD'
-                                ? ' · Hàng tốt'
-                                : line.qualityCode === 'DAMAGED'
-                                  ? ' · Hàng hỏng'
-                                  : ''}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard
-          className="mb-0!"
-          title={<h2 className="m-0 text-base font-semibold text-text-main">Nhiệm vụ nội bộ</h2>}
-        >
-          {transfer.tasks.length === 0 ? (
-            <EmptyState variant="simple" description="Chưa có nhiệm vụ nội bộ." />
-          ) : (
-            <div className="space-y-2">
-              {transfer.tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-divider px-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <strong className="text-sm text-text-main">{task.documentNo}</strong>
-                    <Tag>{task.taskKind === 'PICK' ? 'Lấy hàng' : 'Xếp hàng'}</Tag>
-                  </div>
-                  <MovementStatus status={task.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </SectionCard>
-      </div>
     </PageContainer>
   );
 }

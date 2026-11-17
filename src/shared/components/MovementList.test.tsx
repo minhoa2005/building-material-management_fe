@@ -37,10 +37,12 @@ function Fixture() {
   );
 }
 
-it('shows a full overview independently from filtered totals, and numbers across pages', () => {
+it('shows a full overview independently from filtered totals, date-only createdAt, and numbers across pages', () => {
   render(<Fixture />);
   expect(screen.getByText('24')).toBeInTheDocument();
   expect(screen.getByText('45 đơn phù hợp')).toBeInTheDocument();
+  expect(screen.getByText('12/11/2026')).toBeInTheDocument();
+  expect(screen.queryByText(/00:00/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
   expect(screen.getByRole('cell', { name: '21' })).toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: 'Mã đơn' })).toBeInTheDocument();
@@ -55,7 +57,8 @@ it('applies debounced search, resets pagination on filters and clears all filter
     expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({ q: 'LCV-001', page: 1 }),
   );
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho' }));
-  fireEvent.click(await screen.findByText('K1 · Kho 1'));
+  const whMatches = await screen.findAllByText('Kho 1');
+  fireEvent.click(whMatches[whMatches.length - 1]);
   expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({ warehouseId: 'wh1' });
   fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
   expect(JSON.parse(screen.getByTestId('query').textContent!)).not.toHaveProperty('q');

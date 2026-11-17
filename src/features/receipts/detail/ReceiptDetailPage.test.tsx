@@ -406,3 +406,47 @@ it('navigates back to the previous page or falls back to /receipts when opened d
   fireEvent.click(screen.getByRole('button', { name: /Quay lại/ }));
   expect(await screen.findByText('Receipts List Page')).toBeInTheDocument();
 });
+
+it('renders the inspection form inside a DRAFT transfer receipt detail page', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse', permissions: ['stock_transfer:read', 'stock_transfer:receive'],
+  }));
+  server.use(
+    http.get('*/goods-receipts/tr-draft-1', () => HttpResponse.json({
+      success: true,
+      data: {
+        _id: 'tr-draft-1',
+        documentNo: 'MWTR-001',
+        documentKind: 'TRANSFER',
+        workflowStatus: 'DRAFT',
+        version: 1,
+        header: { warehouseId: 'wh', dispatchId: 'dispatch-1', transferRequestId: 'tr-1' },
+        items: [{ _id: 'l1', productId: 'p1', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', enteredQty: '8', baseUnitSnapshot: 'PIECE' }],
+      },
+    })),
+    http.get('*/warehouse-transfers/dispatches/dispatch-1', () => HttpResponse.json({
+      success: true,
+      data: {
+        _id: 'dispatch-1',
+        documentNo: 'XDC-1',
+        version: 2,
+        workflowStatus: 'POSTED',
+        header: { destinationWarehouseId: 'wh' },
+        sourceWarehouse: { name: 'Kho nguồn' },
+        destinationWarehouse: { name: 'Kho đích' },
+        items: [{ _id: 'dispatch-line', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', baseUnitSnapshot: 'PIECE' }],
+        receivableLines: [{ lineId: 'dispatch-line', remainingQtyBase: '8' }],
+      },
+    })),
+    http.get('*/warehouse-locations', () => HttpResponse.json({
+      success: true,
+      data: { items: [{ _id: 'yard', id: 'yard', code: 'RCV-1', locationType: 'RECEIVING' }], total: 1 },
+    })),
+  );
+
+  renderWithStore(<ReceiptDetailPage />, '/receipts/tr-draft-1?kind=TRANSFER');
+
+  expect(await screen.findByRole('heading', { name: 'MWTR-001' })).toBeInTheDocument();
+  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
+  expect(screen.getByRole('button', { name: /Nhập kho/ })).toBeInTheDocument();
+});
