@@ -12,6 +12,7 @@ import { PurchaseOrderProgressTable } from './components/PurchaseOrderProgressTa
 import { PurchaseOrderDocumentsTable } from './components/PurchaseOrderDocumentsTable';
 import { PurchaseOrderReceivingHistoryTab } from './components/PurchaseOrderReceivingHistoryTab';
 import { RescheduleExpectedOnModal } from './components/RescheduleExpectedOnModal';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 
 const orderLabels: Record<string, string> = {
   DRAFT: 'Bản nháp', OPEN: 'Chờ nhận hàng', PARTIAL: 'Đã nhận một phần', COMPLETED: 'Đã nhận đủ',
@@ -128,6 +129,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
               Kiểm hàng
             </Button>
           )}
+          <ExcelDocumentExportButton document={order} title={order.documentNo} />
         </div>
       </div>
 

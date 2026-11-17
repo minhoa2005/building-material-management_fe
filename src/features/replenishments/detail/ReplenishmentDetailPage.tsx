@@ -62,6 +62,7 @@ import { CreatePurchaseOrdersDialog } from './components/CreatePurchaseOrdersDia
 import { CreatePurchaseOrderModal } from '@features/purchase-orders';
 import { ReplenishmentSourceModal } from '../components/ReplenishmentSourceModal';
 import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbon';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
 import {
   useGetReplenishmentByIdQuery,
@@ -943,6 +944,7 @@ const ReplenishmentDetailContent: React.FC<{
               Tạo đơn
             </Button>
           )}
+          {(detailData || storeOrder) && <ExcelDocumentExportButton document={detailData ?? storeOrder!} title={documentNo} />}
         </div>
       </div>
 

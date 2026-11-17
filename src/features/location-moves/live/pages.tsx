@@ -1,4 +1,4 @@
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -196,6 +196,7 @@ export function LiveLocationMoveDetailPage() {
             kind="move"
             title={data.documentNo}
             status={data.workflowStatus}
+            actions={<ExcelDocumentExportButton document={data} title={data.documentNo} />}
           />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

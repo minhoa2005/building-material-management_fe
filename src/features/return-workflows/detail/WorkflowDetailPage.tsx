@@ -7,6 +7,7 @@ import { Alert, Button, Card, Modal, PageContainer, PageHeader, Spin, Table, Tag
 import { formatDate } from '@shared/lib';
 import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { CommandForm, type Action } from '../command';
 import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
 
@@ -120,6 +121,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 {label}
               </Button>
             ))}
+            <ExcelDocumentExportButton document={doc} title={doc.documentNo} />
           </div>
         }
       />

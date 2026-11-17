@@ -1,4 +1,4 @@
-vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
 import { cleanup, render as renderUi, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ConfigProvider } from '@shared/ui';
