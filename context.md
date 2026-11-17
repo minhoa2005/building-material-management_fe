@@ -1,3 +1,8 @@
+17/11/2026 — Xuất hàng được mở thùng và nhập lẻ số thùng theo quyết định người dùng. Ví dụ 1,5 thùng × 4 viên = 6 viên; vẫn kiểm lượng nguyên theo ĐVT gốc. Lưu snapshot quy đổi hiện hành và phần OPEN còn lại; volumeUpperBoundMm3 là giới hạn thể tích bảo thủ, không giả số đo. Chỉ bật cho xuất bán/xuất khác, BF04 picking/dispatch, trả NCC và thực hủy; BF03/nhập kho giữ quy tắc cũ. Xem ../../BE/building-material-management/git_doc/docs/08_api/GOODS_ISSUES.md.
+
+16/11/2026 — Goods Issue creation now uses one reason-first form: Sale, Transfer, Supplier Return, Scrap and Other. Sale/Other record manual references and product/base quantities/notes, without requiring a local SO/WIR/OD. SALES is Sale-only, creates PENDING_APPROVAL, edits/cancels its own pending request; Store Owner approves the same ID to DRAFT without stock/reservations. Warehouse chooses real lots/bins at picking. Other native reasons embed their existing scoped commands and retain their source caps/evidence. Additive permission seed grants Sales create/update and Owner approve. Canonical contract: ../../BE/building-material-management/git_doc/docs/08_api/GOODS_ISSUES.md. This supersedes earlier mandatory OD-backed creation notes below.
+16/11/2026 — UC-69–72 Goods Issue: /goods-issues có danh sách/chi tiết, /goods-issues/create lập nháp từ OD; UC-72 sửa/hủy nháp, tạo/xác nhận picking và PGI bàn giao. Các quyền goods_issue:read/create/update/post và picking_task:create/confirm áp theo server capabilities. Hợp đồng: ../../BE/building-material-management/git_doc/docs/08_api/GOODS_ISSUES.md.
+
 15 November 2026 — customer returns, supplier returns and defects use explicit quantity progress and current remaining caps. Physical quantities start blank, including customer-return receipts. CR creation can split the same sale source into separate request parts for independent inspection and acceptance; defect proposals can split one held source into different dispositions. Both validate combined caps. Refused CR parts remain eligible for handback after the accepted parts are received. Carton/piece entry and display use packaging snapshots; area display uses only an existing historical area conversion and never increases stock by rounding. Current contract: ../building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md.
 
 14 November 2026 — user decision: non-GOOD purchase inspection must use CUSTODY. Posted supplier custody detail exposes a per-line “Tạo đề nghị trả NCC” action through server capabilities. Enter quantity/reason, create the normal supplier-return proposal using the custody item/balance, then navigate to supplier agreement. Supplier dispatch generates CustodyRelease; no DefectReport is created. Canonical contract: ../building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md.
@@ -111,7 +116,7 @@ Quyết định 28/10/2026: Mỗi user bắt buộc có đúng một role trong 
 |---|---|
 | Warehouse / location | Kho vật lý khác receiving/storage/staging/quarantine/custody location trong cùng kho. |
 | Product / lot | SKU khác lô; nhận dạng lô gồm product + manufacturer lot + tone + actual calibre. Nominal size không chứng minh calibre. Lô UNKNOWN chưa đủ điều kiện cấp hàng. |
-| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN là chiều độc lập. |
+| Quality | PENDING / GOOD / DAMAGED / BLOCKED; không dùng IN_TRANSIT làm quality. Bao bì SEALED/OPENED/TORN/UNKNOWN/LOOSE là chiều độc lập. |
 | Ownership / custody | Hàng STORE thuộc tồn sở hữu; hàng khách/NCC giữ hộ theo owner riêng, ngoài owned/available. Quarantine không tự chuyển chủ hàng. |
 | On-hand / transit | On-hand STORE gồm receiving/storage/staging/quarantine. Transit theo từng TD line, không đồng thời cộng kho đi/kho đích. |
 | Reservation / allocation | Reservation giữ stock cụ thể; allocation liên kết nhu cầu với nguồn, có thể là PO/transfer chưa về. Không coi inbound dự kiến là hàng đang khả dụng. |
@@ -524,14 +529,14 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **UC-09 Create Purchase Order** — Accountant: Select approved RR lines with remaining allowance and supplier/warehouse. Save PO without inventory or payment posting.
 - **UC-10 Update Unreceived PO Remainder** — Accountant: Select current PO version and unreceived quantities. Changes beyond approved authority require renewed approval and never overwrite receipts.
 - **UC-11 Record Supplier Order Confirmation** — Accountant: Record supplier confirmed quantities/dates/evidence against saved PO lines. Preserve earlier confirmations and actual receipts.
-- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason and appropriate authority after resolving linked commitments. Preserve received history.
-- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure needs appropriate authorization. Keep unresolved quantities open.
+- **UC-12 Cancel Unreceived PO Remainder** — Accountant: Cancel only eligible unreceived remainder with reason after resolving linked commitments. Preserve received history. 16/11/2026: one step `POST /purchase-orders/:id/close-remainder`, no Owner approval, evidence optional; screen "Chốt thiếu" on PO detail. Whole-PO cancel `POST /purchase-orders/:id/cancel` for DRAFT or OPEN without arrival/receipt (`cancellable`), frees the RR for a new PO.
+- **UC-13 Close Purchase Order** — Accountant: Reconcile ordered/received/outstanding quantities and external references. Short closure is the Accountant's one-step close-remainder (16/11/2026). Keep unresolved quantities open.
 
 - **ACTIVE · FE-01 — Bổ sung, mua và nhận hàng · SC-07.**
 - **Quyền theo Report 3:** Accountant — Perform.
 - **Mã quyền trong seed hiện tại:** `purchase_order:create`→ACCOUNTANT; `purchase_order:update`→ACCOUNTANT.
 - **Đầu vào/điều kiện:** Approved RR lines còn lượng, NCC/kho, supplier qty/date confirmation.
-- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval/short closure cần Owner authorization. Không payment/post stock.
+- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval cần Owner authorization; chốt thiếu do Accountant tự thực hiện (16/11/2026). Không payment/post stock.
 - **Thiết kế FE:** Editor theo remaining approved qty; confirmation history không overwrite; không nút thu/chuyển tiền.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PO100 nhận60 còn40; không xóa GR đã post khi cancel remainder.
@@ -612,6 +617,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Owner: product specs, active, positive factors và warehouse minimum hữu hạn.
 - **Logic/kết quả:** Tạo/cập nhật SKU; quy cách mới thành version, giữ factor đã dùng; whole piece; ngưỡng chỉ gợi ý, không auto PO.
 - **Thiết kế FE:** Product form/packaging editor phân biệt new version và edit metadata; cấm nhập factor thiếu/âm.
+- **Sửa và khóa sản phẩm:** Danh sách và chi tiết dùng `product:update` cho thao tác đổi trạng thái. Trang chi tiết cũng dùng quyền này cho form sửa. Hai hộp thoại gửi `expectedUpdatedAt` từ bản ghi lúc mở, giữ nội dung khi gặp 409 và yêu cầu tải lại. Hãng, SKU, màu và đơn vị gốc chỉ đọc trong form sửa. Xem [hợp đồng sản phẩm](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#sửa-và-đổi-trạng-thái-sản-phẩm).
 - **Điểm đặt FE:** `src/features/owner/screens/products` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Đổi conversion version không đổi qtyBase lịch sử; fractional PIECE bị chặn.
 - **Truy vết:** Report 3 phần II, UC-19. Áp dụng BR chung và EX-01–05 khi liên quan.
@@ -835,6 +841,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Đầu vào/điều kiện:** Open TO, actual lot/quality/owner/qty/source/destination.
 - **Logic/kết quả:** Confirm placement bằng hai vế receiving→storage, reservation đi theo; partial để remainder. Tổng không đổi, GOOD eligible mới available.
 - **Thiết kế FE:** Confirm actual qty/location, hiện remainder; không gọi GR post lại.
+- Với phiếu nhập mua, FE hiển thị `putawayBlockedReason` ngay trên dòng và vô hiệu hóa nhập liệu dòng đó ở màn lập và xác nhận lệnh. BE kiểm quy cách theo kiện của từng dòng nguồn. Xem [hợp đồng mua và nhập](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#mua-và-nhập).
 - **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Confirm retry không nhận tồn lần hai; partial giữ remainder. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
 - **Truy vết:** Report 3 phần II, UC-46; nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
@@ -1124,8 +1131,8 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 ### Implementation family UC-71 — UC-71, UC-72
 
 Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
-- **UC-71 Post Actual Goods Issue** — Warehouse Staff: Require draft GI-S/OD and confirmed picking/actual handover evidence. Recheck net allowance/version/reservation/freeze and commit PGI ledger/balance/progress once. Print committed snapshot. PGI is not POD or completion.
-- **UC-72 Prepare Goods Issue Draft** — Warehouse Staff: Create/update GI-S DRAFT from current OD before picking. Save without stock deduction and route picking to UC-67/68. Do not post on draft save.
+- **UC-71 Create goods issue** — Warehouse Staff creates a source-backed GI-S DRAFT from an active OD and its remaining reservations. Creation preserves lot/conversion/source references and does not change inventory balances.
+- **UC-72 Update goods issue** — Warehouse Staff edits/cancels unstarted drafts, creates/confirms picking through its own permissions, and posts confirmed handover. PGI rechecks scope/version/reservations/freeze and deducts stock atomically once. POSTED quantities are immutable; PGI does not mean POD or order completion.
 
 - **ACTIVE · FE-06 — SO/xuất/giao · SC-17.**
 - **Quyền theo Report 3:** Warehouse Staff — Draft GI-S before picking; post actual handover once.

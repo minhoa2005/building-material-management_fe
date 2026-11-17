@@ -74,7 +74,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
 
   const columns: ColumnsType<PurchaseOrderListItem> = useMemo(() => [
     {
-      title: 'Mã PO',
+      title: 'Số đơn mua',
       dataIndex: 'documentNo',
       key: 'documentNo',
       width: 170,
@@ -184,15 +184,16 @@ export const PurchaseOrdersListPage: React.FC = () => {
       key: 'status',
       width: 140,
       render: (st: string) => {
-        const color =
-          st === 'COMPLETED'
-            ? 'green'
-            : st === 'CONFIRMED' || st === 'IN_PROGRESS'
-            ? 'blue'
-            : st === 'CANCELLED'
-            ? 'red'
-            : 'default';
-        return <Tag color={color}>{st}</Tag>;
+        const map: Record<string, { label: string; color: string }> = {
+          DRAFT: { label: 'Bản nháp', color: 'orange' },
+          OPEN: { label: 'Chờ nhận', color: 'blue' },
+          PARTIAL: { label: 'Nhận một phần', color: 'cyan' },
+          COMPLETED: { label: 'Đã nhận đủ', color: 'green' },
+          CLOSED: { label: 'Đã đóng', color: 'default' },
+          CANCELLED: { label: 'Đã hủy', color: 'red' },
+        };
+        const info = map[st] ?? { label: st, color: 'default' };
+        return <Tag color={info.color}>{info.label}</Tag>;
       },
     },
   ], [navigate]);
@@ -202,9 +203,9 @@ export const PurchaseOrdersListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader
-        title="Danh sách đơn mua hàng"
+        title="Đơn mua hàng"
         icon={<ShoppingOutlined />}
-        subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng thực tế từ nhà cung cấp."
+        subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng từ nhà cung cấp."
       />
 
       {error ? (
@@ -212,7 +213,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           type="error"
           message="Không thể tải danh sách đơn mua hàng"
           description="Vui lòng kiểm tra quyền truy cập kho hoặc làm mới lại trang."
-          action={<Button onClick={() => refetch()}>Thử lại</Button>}
+          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
         />
       ) : null}
 
@@ -220,7 +221,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Input
-            placeholder="Tìm theo mã PO..."
+            placeholder="Tìm theo số đơn mua..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -249,9 +250,9 @@ export const PurchaseOrdersListPage: React.FC = () => {
               setPage(1);
             }}
             options={[
-              { value: 'YES', label: 'Chưa nhập đủ (Còn phải nhận)' },
+              { value: 'YES', label: 'Chưa nhận đủ' },
               { value: 'NO', label: 'Đã nhận đủ' },
-              { value: 'UNKNOWN', label: 'Chưa xác định' },
+              { value: 'UNKNOWN', label: 'Chưa rõ' },
             ]}
           />
 
@@ -273,7 +274,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
               onClick={() => setCreateModalOpen(true)}
               className="font-bold shadow-xs"
             >
-              Tạo đơn mua hàng
+              Tạo đơn
             </Button>
           ) : null}
         </div>

@@ -6,6 +6,8 @@ import {
   ReloadOutlined,
   ClearOutlined,
   EyeOutlined,
+  CheckCircleOutlined,
+  StopOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
@@ -19,7 +21,7 @@ import {
   Tag,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetProductsQuery,
@@ -31,6 +33,7 @@ export const ProductListPage: React.FC = () => {
   const navigate = useNavigate();
   const role = useCurrentRole();
   const isOwner = role === 'owner';
+  const canUpdate = useHasPermission('product:update');
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -66,7 +69,7 @@ export const ProductListPage: React.FC = () => {
 
   const columns: ColumnsType<ProductListItem> = [
     {
-      title: 'Mã SKU & Tên sản phẩm',
+      title: 'Mã hàng & Tên sản phẩm',
       key: 'product',
       width: 280,
       render: (_, product) => (
@@ -76,9 +79,6 @@ export const ProductListPage: React.FC = () => {
             className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
           >
             <span>{product.sku}</span>
-            <Tag color="blue" className="text-[10px] leading-tight px-1 py-0 m-0">
-              v{product.version}
-            </Tag>
           </button>
           <span className="text-xs text-text-main font-medium mt-0.5">
             {product.name || product.sku}
@@ -120,14 +120,14 @@ export const ProductListPage: React.FC = () => {
       },
     },
     {
-      title: 'Đơn vị gốc',
+      title: 'Đơn vị cơ bản',
       key: 'baseUom',
       width: 130,
       render: (_, p) => (
         <div className="text-xs">
           <div className="font-semibold text-text-main">{p.baseUom?.name || (p as any).baseUnit || '—'}</div>
           <div className="text-[10px] text-text-muted">
-            {p.wholeBaseUnits ? 'Nguyên chiếc' : 'Chia lẻ'}
+            {p.wholeBaseUnits ? 'Tính nguyên viên' : 'Cho phép lẻ'}
           </div>
         </div>
       ),
@@ -138,7 +138,7 @@ export const ProductListPage: React.FC = () => {
       width: 130,
       render: (_, p) => (
         <Tag color={p.isActive ? 'green' : 'default'}>
-          {p.isActive ? 'Đang kinh doanh' : 'Ngừng KD'}
+          {p.isActive ? 'Đang bán' : 'Ngừng bán'}
         </Tag>
       ),
     },
@@ -155,15 +155,16 @@ export const ProductListPage: React.FC = () => {
             leftIcon={<EyeOutlined />}
             onClick={() => navigate(`/products/${p.id}`)}
           >
-            Chi tiết
+            Xem
           </Button>
-          {isOwner && (
+          {canUpdate && (
             <Button
               size="sm"
               variant={p.isActive ? 'danger-outline' : 'outline'}
+              leftIcon={p.isActive ? <StopOutlined /> : <CheckCircleOutlined />}
               onClick={() => setSelectedProductForStatus(p)}
             >
-              {p.isActive ? 'Ngừng KD' : 'Kích hoạt'}
+              {p.isActive ? 'Ngừng bán' : 'Mở bán'}
             </Button>
           )}
         </div>
@@ -174,9 +175,9 @@ export const ProductListPage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       <PageHeader
-        title="Danh mục sản phẩm gạch & vật liệu"
+        title="Sản phẩm"
         icon={<AppstoreOutlined />}
-        subtitle="Quản lý thông số kỹ thuật gạch, đơn vị tính chuẩn và danh mục kinh doanh."
+        subtitle="Quản lý danh mục gạch, vật liệu, đơn vị tính và định mức tồn kho."
         extra={
           isOwner && (
             <Button
@@ -184,7 +185,7 @@ export const ProductListPage: React.FC = () => {
               leftIcon={<PlusOutlined />}
               onClick={() => navigate('/products/create')}
             >
-              Thêm sản phẩm mới
+              Thêm mới
             </Button>
           )
         }
@@ -194,7 +195,7 @@ export const ProductListPage: React.FC = () => {
         <Alert
           type="error"
           message="Không thể tải danh sách sản phẩm"
-          action={<Button onClick={() => refetch()}>Thử lại</Button>}
+          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
         />
       ) : null}
 
@@ -202,7 +203,7 @@ export const ProductListPage: React.FC = () => {
       <Card className="p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
           <Input
-            placeholder="Tìm theo SKU hoặc tên..."
+            placeholder="Tìm theo mã hàng hoặc tên..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -219,8 +220,8 @@ export const ProductListPage: React.FC = () => {
             }}
             options={[
               { value: 'all', label: 'Tất cả trạng thái' },
-              { value: 'active', label: 'Đang kinh doanh' },
-              { value: 'inactive', label: 'Ngừng kinh doanh' },
+              { value: 'active', label: 'Đang bán' },
+              { value: 'inactive', label: 'Ngừng bán' },
             ]}
           />
 
@@ -272,12 +273,12 @@ export const ProductListPage: React.FC = () => {
       </Card>
 
       {/* Toggle Status Modal */}
-      <ProductToggleStatusModal
-        open={Boolean(selectedProductForStatus)}
-        product={selectedProductForStatus}
-        onClose={() => setSelectedProductForStatus(null)}
-        onSuccess={() => refetch()}
-      />
+      {canUpdate && selectedProductForStatus && (
+        <ProductToggleStatusModal
+          product={selectedProductForStatus}
+          onClose={() => setSelectedProductForStatus(null)}
+        />
+      )}
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShopOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { ShopOutlined, ArrowLeftOutlined, CloseOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCurrentRole, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
@@ -33,7 +33,7 @@ export const SupplierCreatePage: React.FC = () => {
         <Result
           status="403"
           title="Truy cập bị từ chối"
-          subTitle="Chỉ nhân viên Kế toán (Accountant) mới có quyền tạo hồ sơ nhà cung cấp mới theo quy trình nghiệp vụ."
+          subTitle="Chỉ Kế toán mới có quyền thêm nhà cung cấp mới."
         />
       </div>
     );
@@ -56,7 +56,7 @@ export const SupplierCreatePage: React.FC = () => {
       };
 
       const res = await createSupplier(payload).unwrap();
-      message.success(`Đã tạo nhà cung cấp "${res.data.name}" (${res.data.code}) thành công (Phiên bản 1).`);
+      message.success(`Đã thêm nhà cung cấp "${res.data.name}" (${res.data.code}) thành công.`);
       navigate(`/suppliers/${res.data.id}`);
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string; code?: string } };
@@ -94,7 +94,7 @@ export const SupplierCreatePage: React.FC = () => {
         icon={<ShopOutlined />}
         breadcrumbItems={[
           { title: 'Nhà cung cấp', path: '/suppliers' },
-          'Tạo mới',
+          'Thêm mới',
         ]}
       />
 
@@ -103,7 +103,7 @@ export const SupplierCreatePage: React.FC = () => {
       <Form form={form} layout="vertical" className="space-y-6">
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            1. Thông tin pháp lý bắt buộc
+            1. Thông tin chính
           </h3>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -160,21 +160,21 @@ export const SupplierCreatePage: React.FC = () => {
             </Form.Item>
           </div>
 
-          <Form.Item name="address" label="Địa chỉ trụ sở / kho xuất hàng">
-            <Input.TextArea rows={2} placeholder="Số nhà, đường, khu công nghiệp, tỉnh/thành..." />
+          <Form.Item name="address" label="Địa chỉ">
+            <Input.TextArea rows={2} placeholder="Số nhà, đường, tỉnh/thành..." />
           </Form.Item>
 
-          <Form.Item name="notes" label="Ghi chú nghiệp vụ">
-            <Input.TextArea rows={2} placeholder="Điều kiện giao nhận, chiết khấu hoặc thông tin bổ trợ..." />
+          <Form.Item name="notes" label="Ghi chú">
+            <Input.TextArea rows={2} placeholder="Điều kiện giao hàng, chiết khấu hoặc lưu ý khác..." />
           </Form.Item>
         </Card>
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={goBack}>
-            Hủy bỏ
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={goBack}>
+            Hủy
           </Button>
-          <Button type="primary" loading={isLoading} onClick={handleSubmit}>
-            Lưu nhà cung cấp
+          <Button type="primary" leftIcon={<SaveOutlined />} loading={isLoading} onClick={handleSubmit}>
+            Lưu
           </Button>
         </div>
       </Form>

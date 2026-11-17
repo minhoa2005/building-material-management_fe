@@ -309,7 +309,8 @@ export interface CreateReplenishmentLineInput {
   independentNeedConfirmed?: boolean;
   independentNeedReason?: string;
   enteredQty: string;
-  reasonNote?: string;
+  /** null clears the saved reason on update. */
+  reasonNote?: string | null;
 }
 
 export interface CreateReplenishmentInput {

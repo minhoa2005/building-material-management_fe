@@ -82,7 +82,7 @@ describe('ReplenishmentSourceSelectModal', () => {
 
     expect(screen.getByText('Chọn chứng từ nguồn nhu cầu')).toBeInTheDocument();
     expect(screen.getAllByText('Gạch lát Prime 60x60').length).toBeGreaterThan(0);
-    expect(screen.getByText('SKU: GAC-001')).toBeInTheDocument();
+    expect(screen.getByText('Mã hàng: GAC-001')).toBeInTheDocument();
     // Only 1 tab for stocktakes
     expect(screen.getByRole('tab', { name: /Phiếu kiểm kê kho/i })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Đơn hàng bán/i })).not.toBeInTheDocument();

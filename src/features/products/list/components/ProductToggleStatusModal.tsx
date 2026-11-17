@@ -1,29 +1,27 @@
 import React, { useState } from 'react';
+import { CheckCircleOutlined, CloseOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Dialog, Input, Alert, message } from '@shared/ui';
-import { useChangeProductStatusMutation } from '@features/products/api/productsApi';
+import { useChangeProductStatusMutation, type ProductListItem } from '@features/products/api/productsApi';
 
 export interface ProductToggleStatusModalProps {
-  open: boolean;
-  product: { id: string; name: string; sku: string; isActive: boolean; version: number } | null;
+  product: Pick<ProductListItem, 'id' | 'name' | 'sku' | 'isActive' | 'updatedAt'>;
   onClose: () => void;
-  onSuccess: () => void;
 }
 
 export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> = ({
-  open,
   product,
   onClose,
-  onSuccess,
 }) => {
   const [reason, setReason] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [changeStatus, { isLoading }] = useChangeProductStatusMutation();
-
-  if (!open || !product) return null;
+  const [changeStatus, { isLoading, error }] = useChangeProductStatusMutation();
+  const stale = error && 'status' in error && error.status === 409;
+  const { updatedAt } = product;
 
   const targetActive = !product.isActive;
 
   const handleConfirm = async () => {
+    if (!updatedAt || isLoading || stale) return;
     setErrorMsg('');
     if (!reason.trim()) {
       setErrorMsg('Vui lòng nhập lý do thay đổi trạng thái sản phẩm.');
@@ -33,22 +31,22 @@ export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> =
     try {
       await changeStatus({
         id: product.id,
-        expectedVersion: product.version,
+        expectedUpdatedAt: updatedAt,
         isActive: targetActive,
         reason: reason.trim(),
       }).unwrap();
 
       message.success(
         targetActive
-          ? 'Đã kích hoạt lại trạng thái kinh doanh cho sản phẩm.'
-          : 'Đã chuyển sản phẩm sang ngừng kinh doanh.'
+          ? 'Đã mở bán lại sản phẩm.'
+          : 'Đã chuyển sản phẩm sang ngừng bán.'
       );
-      setReason('');
-      onSuccess();
       onClose();
     } catch (err: unknown) {
-      const apiErr = err as { data?: { message?: string } };
-      if (apiErr?.data?.message) {
+      const apiErr = err as { status?: number; data?: { message?: string } };
+      if (apiErr.status === 409) {
+        setErrorMsg('Dữ liệu sản phẩm đã thay đổi. Hãy đóng hộp thoại và tải lại trước khi thử lại.');
+      } else if (apiErr?.data?.message) {
         setErrorMsg(apiErr.data.message);
       } else if (err instanceof Error) {
         setErrorMsg(err.message);
@@ -60,54 +58,58 @@ export const ProductToggleStatusModal: React.FC<ProductToggleStatusModalProps> =
 
   return (
     <Dialog
-      open={open}
-      onClose={onClose}
-      title={targetActive ? 'Kích hoạt kinh doanh sản phẩm' : 'Ngừng kinh doanh sản phẩm'}
-      width={480}
-      footer={null}
+      open
+      onClose={() => { if (!isLoading) onClose(); }}
+      title={targetActive ? 'Mở bán lại sản phẩm' : 'Ngừng bán sản phẩm'}
     >
       <div className="space-y-4 py-3">
-        {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
+        {(errorMsg || !updatedAt) && (
+          <Alert type="error" message={errorMsg || 'Hãy tải lại để lấy dữ liệu sản phẩm hiện tại.'} showIcon />
+        )}
 
         <div className="text-sm text-text-main space-y-2">
           <p>
-            Bạn đang thao tác thay đổi trạng thái sản phẩm{' '}
+            Bạn đang chuyển trạng thái sản phẩm{' '}
             <strong>{product.name || product.sku}</strong> ({product.sku}) sang{' '}
             <strong className={targetActive ? 'text-status-success' : 'text-status-error'}>
-              {targetActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
+              {targetActive ? 'Đang bán' : 'Ngừng bán'}
             </strong>.
           </p>
           {!targetActive && (
             <p className="text-xs text-text-secondary">
-              Lưu ý: Ngừng kinh doanh sẽ chặn tạo yêu cầu bổ sung hàng (RR) mới, nhưng tồn kho và chứng từ hiện có vẫn được bảo toàn.
+              Sản phẩm sẽ không dùng được cho đề nghị nhập hàng hoặc đơn mua hàng mới. Kho vẫn có thể cất hàng từ đơn mua đã mở trước đó.
             </p>
           )}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-text-main">
-            Lý do thay đổi trạng thái (*):
+          <label htmlFor="product-status-reason" className="text-sm font-semibold text-text-main">
+            Lý do thay đổi (*):
           </label>
           <Input.TextArea
+            id="product-status-reason"
             rows={3}
             maxLength={300}
             showCount
-            placeholder="Nhập nguyên nhân thay đổi (nhà máy ngừng sản xuất, hết mẫu mã, tiếp tục phân phối...)"
+            placeholder="Nhập lý do (ví dụ: nhà máy ngừng sản xuất, hết mẫu, bán lại...)"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-border-divider">
-          <Button variant="outline" onClick={onClose}>
-            Hủy bỏ
+        <div className="flex flex-col-reverse justify-end gap-2 pt-2 border-t border-border-divider md:flex-row">
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onClose} disabled={isLoading}>
+            Hủy
           </Button>
           <Button
             variant={targetActive ? 'primary' : 'danger'}
+            leftIcon={targetActive ? <CheckCircleOutlined /> : <StopOutlined />}
+            className="disabled:opacity-50"
             loading={isLoading}
+            disabled={!updatedAt || stale}
             onClick={handleConfirm}
           >
-            {targetActive ? 'Xác nhận kích hoạt' : 'Xác nhận ngừng kinh doanh'}
+            {targetActive ? 'Mở bán' : 'Ngừng bán'}
           </Button>
         </div>
       </div>

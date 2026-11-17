@@ -34,21 +34,21 @@ describe('SupplierCreatePage', () => {
   it('blocks non-accountant roles with 403 Result', () => {
     renderPage('owner');
     expect(screen.getByText(/Truy cập bị từ chối/i)).toBeInTheDocument();
-    expect(screen.queryByText(/1. Thông tin pháp lý bắt buộc/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1. Thông tin chính/i)).not.toBeInTheDocument();
   });
 
   it('renders form and sections for accountant role', () => {
     renderPage('accountant');
     expect(screen.getByRole('heading', { name: /Thêm nhà cung cấp/i })).toBeInTheDocument();
-    expect(screen.getByText(/1. Thông tin pháp lý bắt buộc/i)).toBeInTheDocument();
+    expect(screen.getByText(/1. Thông tin chính/i)).toBeInTheDocument();
     expect(screen.getByText(/2. Thông tin thuế & Liên hệ/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lưu nhà cung cấp/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Hủy bỏ/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hủy/i })).toBeInTheDocument();
   });
 
   it('displays inline validation errors directly under required fields when empty on submit', async () => {
     renderPage('accountant');
-    const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
+    const saveBtn = screen.getByRole('button', { name: /Lưu/i });
     await userEvent.click(saveBtn);
 
     expect(await screen.findByText('Nhập mã nhà cung cấp.')).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('SupplierCreatePage', () => {
     await userEvent.type(codeInput, 'SUP-DUPLICATE');
     await userEvent.type(nameInput, 'Nhà Cung Cấp Trùng Mã');
 
-    const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
+    const saveBtn = screen.getByRole('button', { name: /Lưu/i });
     await userEvent.click(saveBtn);
 
     expect(
@@ -81,7 +81,7 @@ describe('SupplierCreatePage', () => {
     await userEvent.type(codeInput, 'SUP-NEW01');
     await userEvent.type(nameInput, 'Công ty Viglacera Test');
 
-    const saveBtn = screen.getByRole('button', { name: /Lưu nhà cung cấp/i });
+    const saveBtn = screen.getByRole('button', { name: /Lưu/i });
     await userEvent.click(saveBtn);
 
     await waitFor(() => {
@@ -108,7 +108,7 @@ describe('SupplierCreatePage', () => {
 
     cleanup();
     renderPage('accountant');
-    await userEvent.click(screen.getByRole('button', { name: /Hủy bỏ/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Hủy/i }));
     expect(await screen.findByTestId('list-page')).toBeInTheDocument();
   });
 });

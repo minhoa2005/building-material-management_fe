@@ -32,16 +32,16 @@ export function formatDateTime(isoString?: string | null): string {
 }
 
 const documentKinds = {
-  INSPECTION: 'Biên bản kiểm', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ', PUTAWAY: 'Lệnh cất hàng',
+  INSPECTION: 'Phiếu kiểm hàng', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ', PUTAWAY: 'Lệnh cất hàng',
 };
 
 export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], status: string) {
   const statuses: Record<string, string> = {
-    DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ đưa vào khu' : 'Bản nháp',
+    DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ cất giữ' : 'Bản nháp',
     POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Đã nhập kho',
     OPEN: 'Chờ cất', PARTIAL: 'Đã cất một phần', CLOSED: 'Đã đóng',
     CONFIRMED: kind === 'INSPECTION' ? 'Đã chốt kiểm' : 'Đã cất xong',
-    CANCELLED: 'Đã hủy', REVERSED: 'Đã đảo sổ',
+    CANCELLED: 'Đã hủy', REVERSED: 'Đã hoàn tác',
   };
   return <Tag color={status === 'CANCELLED' || status === 'REVERSED' ? 'error'
     : status === 'POSTED' || status === 'CONFIRMED' ? 'success' : 'default'}>{statuses[status] ?? '—'}</Tag>;
@@ -84,7 +84,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       render: (kind: ReceivingSummaryDocument['kind']) => <Tag>{documentKinds[kind]}</Tag>,
     },
     {
-      title: 'Mã chứng từ',
+      title: 'Số phiếu',
       dataIndex: 'documentNo',
       key: 'documentNo',
       render: (docNo: string, record) => (
@@ -117,7 +117,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       key: 'actions',
       align: 'center',
       width: 140,
-      render: (_, record) => <Button size="small" leftIcon={<EyeOutlined />} onClick={() => open(record)}>Chi tiết</Button>,
+      render: (_, record) => <Button size="small" leftIcon={<EyeOutlined />} onClick={() => open(record)}>Xem</Button>,
     },
   ];
 
@@ -133,7 +133,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
           locale={{
             emptyText: (
               <div className="py-6 text-center text-sm text-slate-500">
-                Chưa có phiếu kiểm hoặc nhập kho nào được tạo cho PO này.
+                Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
               </div>
             ),
           }}
@@ -149,7 +149,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                     return (
                       <div className="space-y-0.5">
                         <div className="font-medium text-slate-800 text-xs">
-                          {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng PO: ${line.poLineId}` : 'Hàng ngoài PO')}
+                          {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn')}
                         </div>
                         {note && (
                           <div className="text-xs text-slate-600">

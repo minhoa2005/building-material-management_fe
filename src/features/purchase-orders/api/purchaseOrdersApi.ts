@@ -26,6 +26,8 @@ export interface PurchaseOrderLinePreview {
   confirmedQtyBase: string | null;
   receivedQtyBase: string | null;
   outstandingQtyBase: string | null;
+  /** Quantity already on draft purchase receipts; it cannot be closed as shortfall. */
+  openDraftCommitmentQtyBase?: string | null;
   quantityState: 'KNOWN' | 'INCOMPLETE';
   /** Quantity in the unit the line was ordered in (e.g. M2); orderedQtyBase is the same amount in the base unit. */
   enteredQty?: string | null;
@@ -59,6 +61,8 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   outstandingStatus: 'YES' | 'NO' | 'UNKNOWN';
   lines: PurchaseOrderLinePreview[];
   draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
+  /** DRAFT, or OPEN with no arrival/receipt/closure yet (server-computed). */
+  cancellable?: boolean;
 }
 
 export interface PurchaseOrderDraftLine {
@@ -67,6 +71,8 @@ export interface PurchaseOrderDraftLine {
   approvalId: string | null;
   enteredQty: string;
   enteredUomCode: string | null;
+  /** Omitted for roles that cannot see purchase prices. */
+  unitPurchasePrice?: string | null;
   note?: string | null;
 }
 
@@ -94,7 +100,7 @@ export interface CreatePurchaseOrderLineInput {
   rrLineId: string;
   approvalId: string;
   enteredQty: string;
-  unitPurchasePrice?: string;
+  unitPurchasePrice: string;
   note?: string;
 }
 
@@ -119,6 +125,16 @@ export interface PurchaseOrderCommandInput {
   id: string;
   expectedVersion: number;
   operationKey: string;
+}
+
+export interface CancelPurchaseOrderInput extends PurchaseOrderCommandInput {
+  reason: string;
+}
+
+export interface ClosePurchaseOrderRemainderInput extends PurchaseOrderCommandInput {
+  reason: string;
+  evidenceIds?: string[];
+  lines: Array<{ poLineId: string; qtyBase: string }>;
 }
 
 export interface ReschedulePurchaseOrderInput {
@@ -213,7 +229,7 @@ type NativeOrderFields = {
     baseUnitSnapshot?: string; qtyBase: string; requestItemId?: string; enteredQty?: string; enteredUnit?: string; note?: string | null;
   }>;
   quantities?: Array<{
-    lineId: string; receivedQtyBase: string; outstandingQtyBase: string;
+    lineId: string; receivedQtyBase: string; outstandingQtyBase: string; openDraftCommitmentQtyBase?: string;
     quantityState: PurchaseOrderLinePreview['quantityState'];
   }>;
 };
@@ -228,6 +244,7 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
       baseUom: item.baseUnitSnapshot ? { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: null } : null,
       orderedQtyBase: item.qtyBase, confirmedQtyBase: null,
       receivedQtyBase: quantity?.receivedQtyBase ?? null, outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
+      openDraftCommitmentQtyBase: quantity?.openDraftCommitmentQtyBase ?? null,
       quantityState: quantity?.quantityState ?? 'INCOMPLETE',
       enteredQty: item.enteredQty ?? null, enteredUnit: item.enteredUnit ?? null, note: item.note ?? null,
     };
@@ -242,7 +259,7 @@ function serializeOrderLines(lines: CreatePurchaseOrderLineInput[] = []) {
       rrLineId: line.rrLineId,
       approvalId: line.approvalId,
       enteredQty: String(line.enteredQty),
-      unitPurchasePrice: String(line.unitPurchasePrice || '0'),
+      unitPurchasePrice: line.unitPurchasePrice.trim(),
       ...(trimmedNote ? { note: trimmedNote } : {}),
     };
   });
@@ -272,6 +289,14 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
     }),
     confirmPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, PurchaseOrderCommandInput>({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/confirm`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
+    cancelPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, CancelPurchaseOrderInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/cancel`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
+    closePurchaseOrderRemainder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, ClosePurchaseOrderRemainderInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/close-remainder`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
     }),
     reschedulePurchaseOrderExpectedOn: builder.mutation<
@@ -399,5 +424,7 @@ export const {
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,
   useConfirmPurchaseOrderMutation,
+  useCancelPurchaseOrderMutation,
+  useClosePurchaseOrderRemainderMutation,
   useReschedulePurchaseOrderExpectedOnMutation,
 } = purchaseOrdersApi;

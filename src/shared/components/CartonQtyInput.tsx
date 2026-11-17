@@ -25,9 +25,11 @@ export function splitCartons(qtyBase: string, perCarton?: number | string): { ca
 }
 
 /** Inverse of `splitCartons`; returns '' when either part is not a valid amount. */
-export function joinCartons(cartons: string, loose: string, perCarton?: number | string): string {
+export function joinCartons(cartons: string, loose: string, perCarton?: number | string, allowFractionalCartons = false): string {
   const size = cartonSize(perCarton);
-  const cartonUnits = cartons.trim() === '' ? 0n : /^\d+$/.test(cartons.trim()) ? BigInt(cartons.trim()) * (size ?? 0n) : undefined;
+  const fractional = allowFractionalCartons ? toUnits(cartons.trim()) : undefined;
+  const multiplied = fractional === undefined ? undefined : fractional * (size ?? 0n);
+  const cartonUnits = cartons.trim() === '' ? 0n : /^\d+$/.test(cartons.trim()) ? BigInt(cartons.trim()) * (size ?? 0n) : multiplied !== undefined && multiplied % SCALE === 0n ? multiplied / SCALE : undefined;
   const looseUnits = loose.trim() === '' ? 0n : toUnits(loose.trim()) ?? undefined;
   if (cartonUnits === undefined || looseUnits === undefined || (cartons.trim() !== '' && !size)) return '';
   if (cartons.trim() === '' && loose.trim() === '') return '';
@@ -59,10 +61,11 @@ export interface CartonQtyInputProps {
   label: string;
   /** Lines entered in whole cartons hide the loose field (unless the value really has loose pieces). */
   cartonOnly?: boolean;
+  allowFractionalCartons?: boolean;
 }
 
 /** Two-field quantity entry (cartons + loose pieces) that always reports the total in base units. */
-export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly }: CartonQtyInputProps) {
+export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly, allowFractionalCartons = false }: CartonQtyInputProps) {
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);
@@ -79,7 +82,7 @@ export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùn
 
   const update = (next: { cartons: string; loose: string }) => {
     setParts(next);
-    const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton) : next.loose;
+    const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton, allowFractionalCartons) : next.loose;
     emitted.current = total;
     onChange(total);
   };
@@ -87,7 +90,7 @@ export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùn
   return (
     <div className="flex items-center gap-2">
       {hasCarton && (
-        <Input aria-label={`${label} - số ${cartonUnit}`} inputMode="numeric" size="small" disabled={disabled}
+        <Input aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size="small" disabled={disabled}
           status={invalid ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
           value={parts.cartons} onChange={e => update({ ...parts, cartons: e.target.value })} />
       )}

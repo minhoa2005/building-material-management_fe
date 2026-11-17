@@ -11,7 +11,7 @@ export const replenishmentStatusLabels: Record<string, string> = {
   pending: 'Chờ duyệt',
   approved: 'Đã duyệt',
   rejected: 'Từ chối',
-  po_created: 'Đã tạo PO',
+  po_created: 'Đã tạo đơn mua',
   DRAFT: 'Bản nháp',
   SUBMITTED: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
@@ -76,7 +76,7 @@ export const triggerTypeMeta: Record<
   ReplenishmentTriggerType,
   { label: string; tagColor: string }
 > = {
-  SALES_SHORTAGE: { label: 'Thiếu hàng đơn bán (SO)', tagColor: 'cyan' },
+  SALES_SHORTAGE: { label: 'Thiếu hàng đơn bán', tagColor: 'cyan' },
   STOCK_THRESHOLD: { label: 'Bổ sung theo ngưỡng tồn', tagColor: 'default' },
   STOCKTAKE_LOW_STOCK: { label: 'Dưới định mức kiểm kê', tagColor: 'purple' },
   MANUAL_OTHER: { label: 'Nhu cầu phát sinh khác', tagColor: 'geekblue' },
@@ -195,7 +195,7 @@ export function quantityConversionPreview(
     text: parts.join(' · '),
     enteredQtyFormatted: qty.toLocaleString('vi-VN', { maximumFractionDigits: 6 }),
     enteredUnitLabel: entered.name || entered.code,
-    baseUnitLabel: baseUnit?.name || baseUnit?.code || 'đơn vị chuẩn',
+    baseUnitLabel: baseUnit?.name || baseUnit?.code || 'đơn vị cơ bản',
     factorFormatted: enteredFactor.toLocaleString('vi-VN', { maximumFractionDigits: 6 }),
     rawBaseFormatted: rawRounded6.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
     roundedBaseFormatted: base.toLocaleString('vi-VN', { maximumFractionDigits: 3 }),
@@ -264,7 +264,7 @@ export function approvedBaseQuantity(quantity: string, factor: string, roundUpTo
     if (scale > 0) { const unit = 10n ** BigInt(scale); units = (units + unit - 1n) / unit; scale = 0; }
   }
   while (scale > 0 && units % 10n === 0n) { units /= 10n; scale--; }
-  if (scale > 6) throw new Error('Lượng duyệt theo đơn vị gốc vượt 6 số lẻ; hãy điều chỉnh lượng nhập.');
+  if (scale > 6) throw new Error('Lượng duyệt theo đơn vị cơ bản vượt 6 số lẻ; hãy điều chỉnh lượng nhập.');
   const digits = units.toString().padStart(scale + 1, '0');
   return scale ? digits.slice(0, -scale) + '.' + digits.slice(-scale) : digits;
 }

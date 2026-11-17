@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
+import { CloseOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -120,13 +120,13 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       ),
     },
     {
-      title: 'ĐVT nhập',
+      title: 'Đơn vị nhập',
       key: 'uom',
       width: 90,
       render: (_, row) => row.enteredUnit || '—',
     },
     {
-      title: 'SL nhập',
+      title: 'Số lượng',
       key: 'qty',
       width: 230,
       render: (_, row) => <QtyCell row={row} disabled={locked} onChange={(enteredQty) => patch(row.key, { enteredQty })} />,
@@ -222,7 +222,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       </div>
     </Card>
     <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
-      <Button onClick={goBack} disabled={locked}>Hủy</Button>
+      <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={locked}>Hủy</Button>
       <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>
   </>;

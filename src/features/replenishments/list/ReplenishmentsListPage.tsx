@@ -160,12 +160,6 @@ export const ReplenishmentsListPage: React.FC = () => {
             className="text-left font-bold text-brand hover:underline cursor-pointer inline-flex items-center flex-wrap gap-1 max-w-full"
           >
             <span className="break-all font-mono text-xs">{record.documentNo}</span>
-            <Tag
-              color="blue"
-              className="text-[10px] leading-tight px-1 py-0 m-0 shrink-0"
-            >
-              v{record.version}
-            </Tag>
           </Link>
           <span className="text-[11px] text-text-muted mt-0.5">
             {formatDate(record.createdAt)}
@@ -300,7 +294,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           icon={<EyeOutlined />}
           onClick={() => navigate(`/replenishments/${record.id}`)}
         >
-          Chi tiết
+          Xem
         </Button>
       ),
     },
@@ -308,14 +302,14 @@ export const ReplenishmentsListPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <PageHeader title="Yêu cầu bổ sung hàng" />
+      <PageHeader title="Đề nghị nhập hàng" />
 
       {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="w-64">
             <Input
-              placeholder="Tìm mã yêu cầu (RR-2026...)"
+              placeholder="Tìm theo số đề nghị..."
               prefix={<SearchOutlined className="text-text-muted" />}
               value={searchTerm}
               onChange={(e) => {
@@ -361,7 +355,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               onClick={handleClearFilters}
               size="small"
             >
-              Xóa bộ lọc
+              Xóa lọc
             </Button>
           )}
         </div>
@@ -381,7 +375,7 @@ export const ReplenishmentsListPage: React.FC = () => {
               icon={<PlusOutlined />}
               onClick={() => navigate("/replenishments/create")}
             >
-              Tạo yêu cầu
+              Tạo mới
             </Button>
           )}
         </div>
@@ -409,14 +403,14 @@ export const ReplenishmentsListPage: React.FC = () => {
           <Alert
             type="error"
             showIcon
-            message="Không thể tải danh sách yêu cầu"
+            message="Không thể tải danh sách đề nghị nhập hàng"
             description={
               "status" in error
-                ? `Lỗi ${error.status}: ${JSON.stringify(error.data || "Vui lòng kiểm tra lại kết nối.")}`
+                ? "Không tải được dữ liệu từ máy chủ. Vui lòng thử lại."
                 : "Đã có lỗi xảy ra khi tải dữ liệu."
             }
             action={
-              <Button size="small" danger onClick={() => refetch()}>
+              <Button size="small" danger icon={<ReloadOutlined />} onClick={() => refetch()}>
                 Thử lại
               </Button>
             }
@@ -455,7 +449,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                     createdFrom ||
                     createdTo
                       ? "Không tìm thấy kết quả phù hợp với điều kiện lọc hiện tại."
-                      : "Chưa có yêu cầu bổ sung nào trong hệ thống."
+                      : "Chưa có đề nghị nhập hàng nào."
                   }
                 />
               </div>

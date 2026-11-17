@@ -4,6 +4,7 @@ import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
   CloseOutlined,
+  FileTextOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
@@ -20,11 +21,11 @@ import {
   message,
   type ColumnsType,
 } from '@shared/ui';
-import { CartonQtyInput, InboundProcessBar, formatCartons } from '@shared/components';
+import { CartonQtyInput, formatCartons } from '@shared/components';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
-import { cartonSplitError, quantityError } from '@features/return-workflows/quantity';
+import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import type { PutawayContextLine } from '@features/purchase-orders/api/receivingApi';
@@ -102,17 +103,19 @@ export const PutawayTaskDetailPage: React.FC = () => {
     ? (context?.locations.filter(row => row.kind === 'STORAGE') ?? [])
     : ((warehouseLocationsQuery.data?.data.items ?? []).filter(row => row.kind === 'STORAGE'));
   const openTask = context?.tasks.find(row => ['OPEN', 'PARTIAL'].includes(row.workflowStatus));
-  const plannableLines = context?.lines.filter(row => Number(row.unplannedQtyBase) > 0 && row.sourceBalanceVersion != null) ?? [];
+  const planLines = context?.lines.filter(row => row.putawayBlockedReason || (Number(row.unplannedQtyBase) > 0 && row.sourceBalanceVersion != null)) ?? [];
+  const plannableLines = planLines.filter(row => !row.putawayBlockedReason);
+  const executableLines = task?.lines.filter(row => !row.putawayBlockedReason && Number(row.remainingQtyBase) > 0) ?? [];
 
-  const handleFillAll = () => setActualQuantities(Object.fromEntries((task?.lines ?? []).map(row => [row._id, row.remainingQtyBase])));
+  const handleFillAll = () => setActualQuantities(Object.fromEntries(executableLines.map(row => [row._id, row.remainingQtyBase])));
 
   const handleConfirmExecution = async () => {
     if (!task || !canConfirm) return;
-    const selected = task.lines.map(row => ({
+    const selected = executableLines.map(row => ({
       taskLineId: row._id, actualQtyBase: actualQuantities[row._id] ?? row.remainingQtyBase,
-      maximum: row.remainingQtyBase,
+      maximum: row.remainingQtyBase, whole: row.wholeBaseUnits !== false,
     })).filter(row => row.actualQtyBase !== '' && Number(row.actualQtyBase) !== 0);
-    if (!confirmCommand.retry && (!selected.length || selected.some(row => quantityError(row.actualQtyBase, row.maximum)))) {
+    if (!confirmCommand.retry && (!selected.length || selected.some(row => quantityError(row.actualQtyBase, row.maximum, false, row.whole)))) {
       message.error('Nhập số lượng thực cất trong phạm vi còn lại.');
       return;
     }
@@ -138,14 +141,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
       toLocationId: planDestinations[row._id] ?? storageLocations[0]?._id ?? '',
     })).filter(row => row.qtyBase !== '' && Number(row.qtyBase) !== 0);
     if (!createCommand.retry && (!payloadLines.length || payloadLines.some(row => !storageLocations.some(loc => loc._id === row.toLocationId)
-      || quantityError(row.qtyBase, plannableLines.find(line => line._id === row.receiptLineId)?.unplannedQtyBase)))) {
+      || quantityError(row.qtyBase, plannableLines.find(line => line._id === row.receiptLineId)?.unplannedQtyBase, false,
+        plannableLines.find(line => line._id === row.receiptLineId)?.wholeBaseUnits !== false)))) {
       message.error('Chọn kệ và nhập số lượng trong phạm vi chưa lập lệnh.');
-      return;
-    }
-    const brokenCarton = payloadLines.map(row => ({ row, line: plannableLines.find(l => l._id === row.receiptLineId) }))
-      .find(({ row, line }) => cartonSplitError(row.qtyBase, line?.piecesPerCarton, line?.looseQtyBase));
-    if (!createCommand.retry && brokenCarton) {
-      message.error(`${brokenCarton.line?.productSkuSnapshot}: ${cartonSplitError(brokenCarton.row.qtyBase, brokenCarton.line?.piecesPerCarton, brokenCarton.line?.looseQtyBase)}`);
       return;
     }
     try {
@@ -203,7 +201,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
         ),
       },
       {
-        title: 'SL chưa xếp',
+        title: 'Chưa xếp',
         key: 'unplannedQty',
         width: 170,
         align: 'right',
@@ -250,7 +248,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
           <Select
             aria-label="Chọn kệ lưu trữ đích"
             size="small"
-            disabled={isCreating || createCommand.retry}
+            disabled={isCreating || createCommand.retry || Boolean(line.putawayBlockedReason)}
             value={planDestinations[line._id] || storageLocations[0]?._id || ''}
             onChange={(value) =>
               setPlanDestinations((prev) => ({ ...prev, [line._id]: value }))
@@ -264,15 +262,17 @@ export const PutawayTaskDetailPage: React.FC = () => {
         ),
       },
       {
-        title: 'SL lập lệnh *',
+        title: 'Cần cất *',
         key: 'planQty',
         width: 230,
         align: 'right',
-        render: (_, line) => (
+        render: (_, line) => line.putawayBlockedReason ? (
+          <span className="text-sm text-status-error">{line.putawayBlockedReason}</span>
+        ) : (
           <CartonQtyInput
-            label="SL lập lệnh"
+            label="Cần cất"
             perCarton={lineCartonSize(line)}
-            cartonOnly
+            cartonOnly={!Number(line.looseQtyBase)}
             baseUnit={line.baseUnitSnapshot ?? 'Viên'}
             disabled={isCreating || createCommand.retry}
             value={planQuantities[line._id] ?? line.unplannedQtyBase ?? ''}
@@ -284,9 +284,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
 
     return (
       <PageContainer>
-        <InboundProcessBar activeKeyOverride="putaway" />
-
-        <PageHeader title="Lập lệnh cất hàng" />
+        <PageHeader title="Tạo lệnh cất hàng" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="outline"
@@ -307,7 +305,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span>Phiếu nhập tham chiếu *</span>
                   <Select aria-label="Phiếu nhập chờ cất" showSearch optionFilterProp="label" className="min-w-72"
-                    placeholder="Chọn phiếu nhập đã ghi tồn chờ cất" loading={awaitingQuery.isFetching}
+                    placeholder="Chọn phiếu đã nhập kho chờ cất" loading={awaitingQuery.isFetching}
                     value={targetReceiptId || undefined} options={receiptOptions}
                     disabled={isCreating || createCommand.retry}
                     notFoundContent={awaitingQuery.isFetching ? 'Đang tải…' : 'Không có phiếu nhập nào chờ cất'}
@@ -318,22 +316,22 @@ export const PutawayTaskDetailPage: React.FC = () => {
               </div>
             </div>
             {awaitingQuery.isError && <Alert type="error" message="Không tải được danh sách phiếu chờ cất" />}
-            {!targetReceiptId && <Alert type="info" showIcon message="Chọn phiếu nhập để lập lệnh cất"
+            {!targetReceiptId && <Alert type="info" showIcon message="Chọn phiếu nhập để tạo lệnh cất"
               description={!awaitingQuery.isFetching && !awaitingReceipts.length
-                ? 'Chưa có phiếu nhập mua nào đã ghi tồn và còn hàng ở bãi tiếp nhận.' : undefined} />}
+                ? 'Chưa có phiếu mua nào đã nhập kho còn hàng chờ cất.' : undefined} />}
 
             {contextQuery.isError && <Alert type="error" message="Không tải được dữ liệu phiếu nhập" />}
             {context && !storageLocations.length && <Alert type="warning" message="Kho chưa có kệ lưu trữ khả dụng" />}
             {!targetReceiptId ? null : contextQuery.isLoading ? (
               <div className="py-8 text-center text-xs text-slate-500">Đang tải dữ liệu phiếu nhập...</div>
-            ) : plannableLines.length === 0 ? (
+            ) : planLines.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500">
                 Không còn mặt hàng nào chờ xếp kệ trong phiếu nhập này.
               </div>
             ) : (
               <Table<(typeof plannableLines)[number]>
                 columns={planColumns}
-                dataSource={plannableLines}
+                dataSource={planLines}
                 rowKey="_id"
                 pagination={false}
                 size="small"
@@ -344,12 +342,12 @@ export const PutawayTaskDetailPage: React.FC = () => {
             <div className="flex justify-end gap-3 pt-2">
               <Button
                 type="primary"
-                leftIcon={<CheckCircleOutlined />}
+                leftIcon={<CheckCircleOutlined aria-hidden />}
                 onClick={handleCreateTaskSubmit}
                 loading={isCreating}
                 disabled={!canCreate || (!createCommand.retry && (!plannableLines.length || !storageLocations.length))}
               >
-                {createCommand.retry ? 'Thử lại' : 'Tạo lệnh cất'}
+                {createCommand.retry ? 'Thử lại' : 'Tạo lệnh'}
               </Button>
             </div>
           </div>
@@ -463,18 +461,20 @@ export const PutawayTaskDetailPage: React.FC = () => {
       ),
     },
     {
-      title: 'SL thực cất *',
+      title: 'Thực cất *',
       key: 'actualQty',
       width: 130,
       align: 'right',
       render: (_, line) =>
-        readOnly ? (
+        line.putawayBlockedReason ? (
+          <span className="text-sm text-status-error">{line.putawayBlockedReason}</span>
+        ) : readOnly ? (
           <span className="font-bold tabular-nums text-slate-900 text-xs">
             {line.remainingQtyBase}
           </span>
         ) : (
           <Input
-            aria-label="SL thực cất"
+            aria-label="Thực cất"
             type="number"
             size="small"
             min="0"
@@ -500,8 +500,6 @@ export const PutawayTaskDetailPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <InboundProcessBar activeKeyOverride="putaway" />
-
       <PageHeader title={`Lệnh cất hàng #${task.documentNo || id}`} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
@@ -514,9 +512,10 @@ export const PutawayTaskDetailPage: React.FC = () => {
         {task.header?.receiptId && (
           <Button
             variant="outline"
+            leftIcon={<FileTextOutlined />}
             onClick={() => navigate(`/receipts/${encodeURIComponent(task.header.receiptId)}?kind=PURCHASE`)}
           >
-            Mở phiếu nhập
+            Phiếu nhập
           </Button>
         )}
       </div>
@@ -541,7 +540,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block mb-1">Loại tác vụ:</span>
+              <span className="text-slate-500 block mb-1">Công việc:</span>
               <span className="font-semibold text-brand">Cất hàng lên kệ</span>
             </div>
           </div>
@@ -603,9 +602,9 @@ export const PutawayTaskDetailPage: React.FC = () => {
                 variant="outline"
                 leftIcon={<ThunderboltOutlined />}
                 onClick={handleFillAll}
-                disabled={isConfirming || confirmCommand.retry}
+                disabled={isConfirming || confirmCommand.retry || !executableLines.length}
               >
-                Điền đủ SL còn lại
+                Điền đủ
               </Button>
             )}
           </div>
@@ -629,14 +628,15 @@ export const PutawayTaskDetailPage: React.FC = () => {
       {!closed && (canCancel || canConfirm) && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {canCancel && <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setCancelOpen(true)}
-            disabled={isConfirming || confirmCommand.retry}>Hủy phần dư</Button>}
+            disabled={isConfirming || confirmCommand.retry}>Hủy dư</Button>}
           {canConfirm && <Button
             type="primary"
-            leftIcon={<CheckCircleOutlined />}
+            leftIcon={<CheckCircleOutlined aria-hidden />}
             onClick={() => void handleConfirmExecution()}
             loading={isConfirming}
+            disabled={!confirmCommand.retry && !executableLines.length}
           >
-            {confirmCommand.retry ? 'Thử lại' : 'Xác nhận đã cất'}
+            {confirmCommand.retry ? 'Thử lại' : 'Đã cất'}
           </Button>}
         </div>
       )}

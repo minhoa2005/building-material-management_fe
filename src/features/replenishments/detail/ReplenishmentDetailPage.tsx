@@ -4,7 +4,9 @@ import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
+  CloseOutlined,
   EditOutlined,
+  EyeOutlined,
   SendOutlined,
   ShoppingCartOutlined,
   ReloadOutlined,
@@ -113,6 +115,8 @@ const ReplenishmentDetailContent: React.FC<{
     ),
   );
   const [notes, setNotes] = useState('');
+  // H01: each reduced line carries its own explanation.
+  const [lineReasons, setLineReasons] = useState<Record<string, string>>({});
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
   const [approveOpen, setApproveOpen] = useState(false);
@@ -169,7 +173,6 @@ const ReplenishmentDetailContent: React.FC<{
 
   // Derive unified presentation fields
   const documentNo = detailData?.documentNo || storeOrder?.code || '';
-  const version = detailData?.version ?? 1;
   const rawStatus = (detailData?.workflowStatus || storeOrder?.status || 'draft') as string;
   const normalizedStatus: ReplenishmentWorkflowStatus = useMemo(() => {
     const s = rawStatus.toUpperCase();
@@ -211,16 +214,30 @@ const ReplenishmentDetailContent: React.FC<{
     if (detailData) {
       try {
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
-        const lines = (detailData.lines || []).map((line) => {
+        const sourceLines = detailData.lines || [];
+        const invalidQty = sourceLines.find((line) => {
+          const value = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
+          return !Number.isFinite(value) || value < 0 || value > Number(line.enteredQty || 0);
+        });
+        if (invalidQty) {
+          message.error(`Dòng ${invalidQty.lineNo}: nhập lượng duyệt từ 0 đến lượng đề nghị.`);
+          return;
+        }
+        const lines = sourceLines.map((line) => {
           const userQty = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
           const reqQty = Number(line.enteredQty || 0);
           const approvedBase = userQty === reqQty ? line.qtyBase : approvedBaseQuantity(String(userQty), line.conversionSnapshot || '1', roundsUpToWhole(line));
           return {
             lineId: line.id,
             approvedQtyBase: String(approvedBase),
-            reason: Number(approvedBase) < Number(line.qtyBase) ? (notes.trim() || 'Điều chỉnh giảm số lượng duyệt') : undefined,
+            reason: Number(approvedBase) < Number(line.qtyBase) ? lineReasons[line.id]?.trim() || '' : undefined,
           };
         });
+        const missingReason = lines.findIndex((line) => line.reason === '');
+        if (missingReason >= 0) {
+          message.error(`Dòng ${sourceLines[missingReason].lineNo}: nhập lý do duyệt giảm số lượng.`);
+          return;
+        }
 
         const hasPositive = lines.some((l) => Number(l.approvedQtyBase) > 0);
         if (!hasPositive) {
@@ -239,6 +256,7 @@ const ReplenishmentDetailContent: React.FC<{
 
         setApproveOpen(false);
         setNotes('');
+        setLineReasons({});
         reloadOrder();
         message.success('Đã duyệt yêu cầu và chuyển cho kế toán lập đơn mua hàng.');
       } catch (cause: unknown) {
@@ -321,8 +339,10 @@ const ReplenishmentDetailContent: React.FC<{
         setSubmitOpen(false);
         message.success('Đã gửi yêu cầu bổ sung hàng cho chủ cửa hàng duyệt.');
       } catch (cause: unknown) {
-        const apiErr = cause as { data?: { message?: string } };
-        message.error(apiErr?.data?.message || 'Không thể gửi duyệt.');
+        const apiErr = cause as { data?: { message?: string; details?: { invalidLines?: Array<{ lineNo: number; message: string }> } } };
+        // e.g. a source document changed after the draft was saved: name the affected lines.
+        const lines = apiErr?.data?.details?.invalidLines?.map((line) => `Dòng ${line.lineNo}: ${line.message}`).join('; ');
+        message.error([apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(' — '));
       }
       return;
     }
@@ -475,7 +495,7 @@ const ReplenishmentDetailContent: React.FC<{
             )}
             <div className="space-y-0.5 min-w-0">
               <div className="font-bold text-brand font-mono text-sm tracking-wide break-all">
-                {sku || 'SKU N/A'}
+                {sku || 'Chưa có mã'}
               </div>
               <div className="font-semibold text-text-main text-sm break-words line-clamp-2">
                 {name}
@@ -558,11 +578,14 @@ const ReplenishmentDetailContent: React.FC<{
                   min={0}
                   step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
-                  value={currentVal}
+                  max={Number(line.enteredQty || 0)}
+                  value={Number.isNaN(currentVal) ? '' : currentVal}
+                  status={Number.isNaN(currentVal) || currentVal > Number(line.enteredQty || 0) ? 'error' : undefined}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
+                    // An empty box is "not entered" (NaN), never an implicit 0.
+                    const val = e.target.value === '' ? Number.NaN : Number(e.target.value);
                     // Non-base units (e.g. M2) can be fractional; the BE rejects non-integer base qty for whole-unit products.
-                    if (Number.isFinite(val) && val >= 0) {
+                    if (Number.isNaN(val) || val >= 0) {
                       setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
                     }
                   }}
@@ -589,6 +612,23 @@ const ReplenishmentDetailContent: React.FC<{
                 <div className="text-xs text-amber-700 font-medium">
                   Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
                 </div>
+              )}
+              {Number.isNaN(currentVal) && (
+                <div className="text-xs text-status-error">Nhập lượng duyệt</div>
+              )}
+              {currentVal > Number(line.enteredQty || 0) && (
+                <div className="text-xs text-status-error">Không vượt lượng đề nghị</div>
+              )}
+              {currentVal < Number(line.enteredQty || 0) && (
+                <Input
+                  size="small"
+                  maxLength={2000}
+                  placeholder="Lý do duyệt giảm (bắt buộc)"
+                  aria-label={`Lý do duyệt giảm dòng ${line.lineNo}`}
+                  value={lineReasons[line.id] ?? ''}
+                  status={lineReasons[line.id]?.trim() ? undefined : 'error'}
+                  onChange={(e) => setLineReasons((prev) => ({ ...prev, [line.id]: e.target.value }))}
+                />
               )}
             </div>
           );
@@ -762,7 +802,7 @@ const ReplenishmentDetailContent: React.FC<{
       ),
     },
     {
-      title: 'Ghi chú / PO',
+      title: 'Ghi chú / Đơn mua',
       key: 'notes',
       width: 180,
       render: (_, line) => (
@@ -772,10 +812,11 @@ const ReplenishmentDetailContent: React.FC<{
             <Button
               variant="link"
               size="sm"
+              leftIcon={<EyeOutlined />}
               onClick={() => navigate(`/purchase-orders/${line.purchaseOrderId}`)}
               className="p-0 text-xs font-semibold text-brand"
             >
-              Xem PO
+              Xem đơn
             </Button>
           )}
         </div>
@@ -813,7 +854,7 @@ const ReplenishmentDetailContent: React.FC<{
             title={<span className="break-all font-mono">{documentNo}</span>}
             subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
             breadcrumbItems={[
-              { title: 'Yêu cầu bổ sung', path: '/replenishments' },
+              { title: 'Đề nghị nhập', path: '/replenishments' },
               documentNo,
             ]}
             className="p-0 border-0"
@@ -821,9 +862,6 @@ const ReplenishmentDetailContent: React.FC<{
           <div className="flex items-center gap-2 mt-2">
             <Tag color={statusMeta.color} className="text-xs font-bold px-2.5 py-0.5">
               {statusMeta.label}
-            </Tag>
-            <Tag color="blue" className="text-xs font-semibold">
-              Phiên bản v{version}
             </Tag>
           </div>
         </div>
@@ -871,7 +909,7 @@ const ReplenishmentDetailContent: React.FC<{
                 onClick={() => setApproveOpen(true)}
                 className="font-bold shadow-xs"
               >
-                Phê duyệt
+                Duyệt
               </Button>
             </>
           )}
@@ -902,7 +940,7 @@ const ReplenishmentDetailContent: React.FC<{
               onClick={() => setPurchaseOpen(true)}
               className="font-bold shadow-xs"
             >
-              Tạo đơn mua hàng
+              Tạo đơn
             </Button>
           )}
         </div>
@@ -1014,7 +1052,7 @@ const ReplenishmentDetailContent: React.FC<{
                   {canApprove && (
                     <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-brand/5 border border-brand/20 rounded-xl">
                       <p className="text-xs text-text-secondary m-0">
-                        Nhập số lượng duyệt trên từng dòng; số lượng 0 loại dòng khỏi việc lập đơn mua hàng (PO).
+                        Nhập số lượng duyệt trên từng dòng; số lượng 0 sẽ không đưa vào đơn mua hàng.
                       </p>
                       <div className="flex items-center gap-2">
                         <Button
@@ -1023,7 +1061,7 @@ const ReplenishmentDetailContent: React.FC<{
                           onClick={handleMatchAll}
                           className="text-xs font-semibold"
                         >
-                          Duyệt tất cả theo đề xuất
+                          Duyệt gợi ý
                         </Button>
                         <Button
                           size="small"
@@ -1031,7 +1069,7 @@ const ReplenishmentDetailContent: React.FC<{
                           onClick={handleResetAllToZero}
                           className="text-xs text-text-muted"
                         >
-                          Đặt lại về 0
+                          Đặt về 0
                         </Button>
                       </div>
                     </div>
@@ -1135,7 +1173,7 @@ const ReplenishmentDetailContent: React.FC<{
               forceRender: true,
               label: (
                 <span className="flex items-center gap-2 text-sm font-bold">
-                  <HistoryOutlined /> Lịch sử phê duyệt theo phiên bản
+                  <HistoryOutlined /> Lịch sử duyệt
                 </span>
               ),
               children: (
@@ -1157,14 +1195,6 @@ const ReplenishmentDetailContent: React.FC<{
                                 <Tag color={dec.color} className="font-bold text-xs px-2.5 py-0.5">
                                   {dec.label}
                                 </Tag>
-                                <Tag color="blue" className="text-xs font-semibold">
-                                  Phiên bản v{approval.documentVersion}
-                                </Tag>
-                                {approval.isForCurrentVersion && (
-                                  <Tag color="cyan" className="text-xs font-semibold">
-                                    Phiên bản hiện hành
-                                  </Tag>
-                                )}
                               </div>
                               <div className="text-xs text-text-muted">
                                 Thời gian: {formatDateTime(approval.decidedAt)}
@@ -1174,11 +1204,11 @@ const ReplenishmentDetailContent: React.FC<{
                             <div className="text-text-secondary text-sm">
                               Người duyệt:{' '}
                               <strong className="text-text-main font-semibold">
-                                {approval.decidedBy?.fullName || 'Chưa xác định'}
+                                {approval.decidedBy?.fullName || 'Chưa rõ'}
                               </strong>
                               {approval.requestedBy?.fullName && (
                                 <span className="ml-3">
-                                  Người yêu cầu duyệt: {approval.requestedBy.fullName}
+                                  Người gửi: {approval.requestedBy.fullName}
                                 </span>
                               )}
                             </div>
@@ -1201,6 +1231,7 @@ const ReplenishmentDetailContent: React.FC<{
                                     const lineDisplay = matchingLine
                                       ? `#${matchingLine.lineNo}`
                                       : (l.lineId ? l.lineId.slice(-4) : `#${index + 1}`);
+                                    const outcomeLabel = l.outcome === 'APPROVE' ? 'Duyệt' : l.outcome === 'REJECT' ? 'Từ chối' : l.outcome === 'REVISE' ? 'Sửa lại' : l.outcome;
                                     return (
                                       <Tag
                                         key={l.lineId || index}
@@ -1208,7 +1239,7 @@ const ReplenishmentDetailContent: React.FC<{
                                         className="text-xs font-semibold px-2 py-0.5"
                                       >
                                         Dòng {lineDisplay}: {formatDecimalNumber(l.approvedQtyBase)}{' '}
-                                        ({l.outcome})
+                                        ({outcomeLabel})
                                       </Tag>
                                     );
                                   })}
@@ -1221,7 +1252,7 @@ const ReplenishmentDetailContent: React.FC<{
                     </div>
                   ) : (
                     <div className="p-8 text-center text-text-muted italic bg-bg-app rounded-xl border border-border-divider">
-                      Chưa có lịch sử phê duyệt cho chứng từ này.
+                      Chưa có lịch sử duyệt cho đề nghị này.
                     </div>
                   )}
                 </div>
@@ -1232,7 +1263,7 @@ const ReplenishmentDetailContent: React.FC<{
               forceRender: true,
               label: (
                 <span className="flex items-center gap-2 text-sm font-bold">
-                  <FileTextOutlined /> Chứng từ liên quan & Phân bổ chuỗi cung ứng
+                  <FileTextOutlined /> Đơn hàng & giữ chỗ
                 </span>
               ),
               children: (
@@ -1243,18 +1274,27 @@ const ReplenishmentDetailContent: React.FC<{
                       <div className="space-y-3">
                         <div className="font-bold text-text-main text-base flex items-center gap-2">
                           <ShoppingCartOutlined className="text-brand" />
-                          Đơn mua hàng liên kết (Purchase Orders):
+                          Đơn mua hàng liên kết:
                         </div>
                         {detailData.purchaseReferences && detailData.purchaseReferences.length > 0 ? (
                           <div className="space-y-2">
-                            {detailData.purchaseReferences.map((po) => (
+                            {detailData.purchaseReferences.map((po) => {
+                              const poStatusMap: Record<string, string> = {
+                                DRAFT: 'Bản nháp',
+                                OPEN: 'Chờ nhận',
+                                PARTIAL: 'Nhận một phần',
+                                COMPLETED: 'Đã nhận đủ',
+                                CLOSED: 'Đã đóng',
+                                CANCELLED: 'Đã hủy',
+                              };
+                              return (
                               <div
                                 key={po.id}
                                 className="p-3 rounded-xl border border-border-divider bg-bg-app flex items-center justify-between hover:border-brand/30 transition-colors"
                               >
                                 <div className="flex items-center gap-2.5">
                                   <span className="font-bold text-brand font-mono text-xs px-2.5 py-0.5 bg-brand/10 rounded-md">
-                                    PO
+                                    Đơn mua
                                   </span>
                                   {po.access === 'READABLE' ? (
                                     <>
@@ -1266,14 +1306,14 @@ const ReplenishmentDetailContent: React.FC<{
                                       </button>
                                       {po.workflowStatus && (
                                         <Tag color="blue" className="text-xs font-medium">
-                                          {po.workflowStatus}
+                                          {poStatusMap[po.workflowStatus] || po.workflowStatus}
                                         </Tag>
                                       )}
                                     </>
                                   ) : (
                                     <span className="text-text-muted italic flex items-center gap-1 text-xs">
                                       <LockOutlined className="text-amber-500" />
-                                      {po.id} (Không có quyền xem chi tiết PO)
+                                      {po.id} (Không có quyền xem chi tiết)
                                     </span>
                                   )}
                                 </div>
@@ -1281,7 +1321,7 @@ const ReplenishmentDetailContent: React.FC<{
                                   {po.access === 'READABLE' ? 'Được xem' : 'Bị giới hạn'}
                                 </Tag>
                               </div>
-                            ))}
+                            );})}
                           </div>
                         ) : (
                           <div className="text-text-muted italic p-4 bg-bg-app rounded-xl border border-border-divider">
@@ -1298,7 +1338,14 @@ const ReplenishmentDetailContent: React.FC<{
                         </div>
                         {detailData.reservations?.length > 0 || detailData.allocations?.length > 0 ? (
                           <div className="space-y-2">
-                            {detailData.reservations?.map((res) => (
+                            {detailData.reservations?.map((res) => {
+                              const resStatusMap: Record<string, string> = {
+                                ACTIVE: 'Đang giữ',
+                                RELEASED: 'Đã nhả',
+                                FULFILLED: 'Đã cấp',
+                                CANCELLED: 'Đã hủy',
+                              };
+                              return (
                               <div
                                 key={res.id}
                                 className="p-3 rounded-xl border border-border-divider bg-bg-app flex justify-between items-center text-sm"
@@ -1310,10 +1357,10 @@ const ReplenishmentDetailContent: React.FC<{
                                   </strong>
                                 </span>
                                 <Tag color="cyan" className="text-xs font-semibold">
-                                  {res.status}
+                                  {resStatusMap[res.status] || res.status}
                                 </Tag>
                               </div>
-                            ))}
+                            );})}
                             {detailData.allocations?.map((alloc) => (
                               <div
                                 key={alloc.id}
@@ -1429,23 +1476,23 @@ const ReplenishmentDetailContent: React.FC<{
         title="Xác nhận phê duyệt"
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setApproveOpen(false)}>
-              Huỷ
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setApproveOpen(false)}>
+              Hủy
             </Button>
-            <Button type="primary" loading={isReviewingApi} onClick={handleApprove}>
-              Xác nhận duyệt
+            <Button type="primary" leftIcon={<CheckCircleOutlined />} loading={isReviewingApi} onClick={handleApprove}>
+              Duyệt
             </Button>
           </div>
         }
       >
         <div className="space-y-4 py-3">
           <p className="text-sm text-text-secondary">
-            Xác nhận phê duyệt yêu cầu bổ sung hàng <strong className="text-text-main font-mono">{documentNo}</strong>.
-            Sau khi duyệt, kế toán có thể tiến hành lập đơn mua hàng (PO).
+            Xác nhận duyệt đề nghị nhập hàng <strong className="text-text-main font-mono">{documentNo}</strong>.
+            Sau khi duyệt, kế toán có thể tạo đơn mua hàng.
           </p>
           <div>
             <label className="block text-xs font-semibold text-text-main mb-1.5">
-              Ghi chú / Lý do phê duyệt:
+              Ghi chú / Lý do duyệt:
             </label>
             <Input.TextArea
               disabled={actionUncertain}
@@ -1467,27 +1514,28 @@ const ReplenishmentDetailContent: React.FC<{
           setRejectOpen(false);
           setRejectionError('');
         }}
-        title="Từ chối yêu cầu"
+        title="Từ chối đề nghị"
         footer={
           <div className="flex justify-end gap-3">
             <Button
               variant="outline"
+              leftIcon={<CloseOutlined />}
               onClick={() => {
                 setRejectOpen(false);
                 setRejectionError('');
               }}
             >
-              Huỷ
+              Hủy
             </Button>
-            <Button variant="danger" loading={isReviewingApi} onClick={handleReject}>
-              Xác nhận từ chối
+            <Button variant="danger" leftIcon={<CloseCircleOutlined />} loading={isReviewingApi} onClick={handleReject}>
+              Từ chối
             </Button>
           </div>
         }
       >
         <div className="space-y-4 py-3">
           <p className="text-sm text-text-secondary">
-            Nhập lý do từ chối để người tạo yêu cầu nắm rõ nguyên nhân và điều chỉnh nếu cần.
+            Nhập lý do từ chối để người tạo nắm rõ và sửa lại nếu cần.
           </p>
           <div>
             <label className="block text-xs font-semibold text-text-main mb-1.5">
@@ -1519,30 +1567,30 @@ const ReplenishmentDetailContent: React.FC<{
       <Dialog
         open={canEdit && submitOpen}
         onClose={() => setSubmitOpen(false)}
-        title="Gửi yêu cầu cho chủ cửa hàng duyệt"
+        title="Gửi đề nghị cho chủ cửa hàng duyệt"
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setSubmitOpen(false)}>
-              Huỷ
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => setSubmitOpen(false)}>
+              Hủy
             </Button>
-            <Button type="primary" loading={isSubmittingApi} onClick={handleSubmit}>
-              Xác nhận gửi duyệt
+            <Button type="primary" leftIcon={<SendOutlined />} loading={isSubmittingApi} onClick={handleSubmit}>
+              Gửi duyệt
             </Button>
           </div>
         }
       >
         <p className="py-4 text-sm text-text-secondary">
-          Yêu cầu <strong className="text-text-main">{documentNo}</strong> sẽ được chuyển sang trạng thái{' '}
+          Đề nghị <strong className="text-text-main">{documentNo}</strong> sẽ chuyển sang trạng thái{' '}
           <strong className="text-brand">Chờ duyệt</strong> để chủ cửa hàng xem xét.
         </p>
         {detailData && <ReplenishmentActionAssessment disabled={actionUncertain} key={`submit:${detailData.id}:${submitOpen}`} request={detailData} onConfirmed={setActionEvaluations} />}
       </Dialog>
-      {detailData && (canEdit || (isOwner && hasApproval && detailData.workflowStatus === 'APPROVED' && !detailData.purchaseReferences.length) || (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')) && <Button variant="outline" onClick={()=>setCancelOpen(true)}>Rút / hủy yêu cầu</Button>}
-      <Dialog open={cancelOpen} onClose={()=>setCancelOpen(false)} title="Rút / hủy yêu cầu bổ sung" footer={<Button variant="danger" loading={cancelling} disabled={!cancelReason.trim()} onClick={async()=>{
+      {detailData && (canEdit || (isOwner && hasApproval && detailData.workflowStatus === 'APPROVED' && !detailData.purchaseReferences.length) || (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')) && <Button variant="outline" leftIcon={<CloseCircleOutlined />} onClick={()=>setCancelOpen(true)}>Hủy phiếu</Button>}
+      <Dialog open={cancelOpen} onClose={()=>setCancelOpen(false)} title="Hủy đề nghị nhập hàng" footer={<Button variant="danger" leftIcon={<CloseCircleOutlined />} loading={cancelling} disabled={!cancelReason.trim()} onClick={async()=>{
         if(!detailData)return;
         try{await runStableCommand('cancel',{id:detailData.id,expectedVersion:detailData.version,operationKey:crypto.randomUUID(),reason:cancelReason.trim()},value=>cancelRequest(value).unwrap());setCancelOpen(false);setCancelReason('');reloadOrder();}
-        catch(cause){const failure=cause as {data?:{message?:string}};message.error(failure.data?.message || 'Không thể hủy yêu cầu.');}
-      }}>Xác nhận hủy</Button>}><Input.TextArea disabled={actionUncertain} aria-label="Lý do rút hoặc hủy yêu cầu" rows={3} maxLength={2000} value={cancelReason} onChange={event=>setCancelReason(event.target.value)}/></Dialog>
+        catch(cause){const failure=cause as {data?:{message?:string}};message.error(failure.data?.message || 'Không thể hủy đề nghị.');}
+      }}>Hủy phiếu</Button>}><Input.TextArea disabled={actionUncertain} aria-label="Lý do rút hoặc hủy yêu cầu" rows={3} maxLength={2000} value={cancelReason} onChange={event=>setCancelReason(event.target.value)}/></Dialog>
     </PageContainer>
   );
 };

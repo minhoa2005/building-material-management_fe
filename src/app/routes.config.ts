@@ -136,11 +136,11 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/products/list/ProductListPage').then((m) => ({ default: m.ProductListPage })),
     ),
     meta: {
-      title: 'Danh Sách Sản Phẩm',
+      title: 'Danh sách sản phẩm',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
       sidebar: {
-        label: 'Sản Phẩm & SKU',
+        label: 'Sản phẩm',
         key: '/products',
         order: 2,
       },
@@ -152,7 +152,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/products/step/ProductCreatePage').then((m) => ({ default: m.ProductCreatePage })),
     ),
     meta: {
-      title: 'Tạo Sản Phẩm Mới',
+      title: 'Thêm sản phẩm',
       requiresAuth: true,
       allowedRoles: ['owner'],
     },
@@ -163,7 +163,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/products/detail/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Sản Phẩm',
+      title: 'Chi tiết sản phẩm',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
     },
@@ -174,7 +174,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/products/detail/ProductPackagingPage').then((m) => ({ default: m.ProductPackagingPage })),
     ),
     meta: {
-      title: 'Quy Cách Đóng Gói',
+      title: 'Quy cách đóng gói',
       requiresAuth: true,
       allowedRoles: ['owner'],
     },
@@ -185,12 +185,12 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/lots/list/LotsListPage').then((m) => ({ default: m.LotsListPage })),
     ),
     meta: {
-      title: 'Danh Sách Lô Hàng',
+      title: 'Danh sách lô hàng',
       requiresAuth: true,
       requiredPermission: 'product_lot:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
-        label: 'Lô Hàng & Quy Cách',
+        label: 'Lô hàng',
         key: '/lots',
         order: 3,
       },
@@ -202,12 +202,12 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/replenishments/list/ReplenishmentsListPage').then((m) => ({ default: m.ReplenishmentsListPage })),
     ),
     meta: {
-      title: 'Yêu Cầu Bổ Sung Hàng',
+      title: 'Đề nghị nhập hàng',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:read',
       allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
       sidebar: {
-        label: 'Duyệt Bổ Sung',
+        label: 'Đề nghị nhập',
         badge: 'Chờ duyệt',
         key: '/replenishments',
         order: 4,
@@ -220,7 +220,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/replenishments/detail/ReplenishmentDetailPage').then((m) => ({ default: m.ReplenishmentDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Bổ Sung Hàng',
+      title: 'Chi tiết đề nghị nhập',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:read',
       allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
@@ -323,12 +323,12 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/suppliers/list/SuppliersListPage').then((m) => ({ default: m.SuppliersListPage })),
     ),
     meta: {
-      title: 'Danh Sách Nhà Cung Cấp',
+      title: 'Danh sách nhà cung cấp',
       requiresAuth: true,
       requiredPermission: 'supplier:read',
       allowedRoles: ['owner', 'accountant'],
       sidebar: {
-        label: 'Nhà Cung Cấp',
+        label: 'Nhà cung cấp',
         key: '/suppliers',
         order: 10,
       },
@@ -383,12 +383,12 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/uoms/list/UomsListPage').then((m) => ({ default: m.UomsListPage })),
     ),
     meta: {
-      title: 'Đơn Vị Tính (UOM)',
+      title: 'Đơn vị tính',
       requiresAuth: true,
       requiredPermission: 'uom:read',
       allowedRoles: ['owner', 'accountant', 'warehouse', 'sales'],
       sidebar: {
-        label: 'Đơn Vị Tính',
+        label: 'Đơn vị tính',
         sectionTitle: 'CÀI ĐẶT & DANH MỤC',
         key: '/settings/uoms',
         order: 13,
@@ -450,12 +450,12 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Tiếp Nhận & Kiểm Hàng',
+      title: 'Kiểm hàng đến',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
-        label: 'Kiểm Hàng Đến',
+        label: 'Kiểm hàng',
         key: '/inspections',
         order: 15.5,
       },
@@ -469,7 +469,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Tiếp Nhận & Kiểm Hàng Mới',
+      title: 'Tạo phiếu kiểm hàng',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
@@ -483,7 +483,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Chi Tiết Kiểm Hàng',
+      title: 'Chi tiết phiếu kiểm',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
@@ -495,11 +495,11 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/receipts/list/ReceiptsListPage').then((m) => ({ default: m.ReceiptsListPage })),
     ),
     meta: {
-      title: 'Phiếu Nhập Kho',
+      title: 'Phiếu nhập kho',
       requiresAuth: true,
       anyPermissions: receiptReadPermissions,
       sidebar: {
-        label: 'Phiếu Nhập',
+        label: 'Phiếu nhập',
         key: '/receipts',
         order: 16,
       },
@@ -513,7 +513,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Tạo Phiếu Nhập Kho',
+      title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
       anyPermissions: Object.values(receiptCreatePermission),
     },
@@ -524,7 +524,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/receipts/detail/ReceiptDetailPage').then((m) => ({ default: m.ReceiptDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Phiếu Nhập',
+      title: 'Chi tiết phiếu nhập',
       requiresAuth: true,
       anyPermissions: receiptReadPermissions,
     },
@@ -535,7 +535,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/receipts/detail/ReceiptDetailPage').then((m) => ({ default: m.ReceiptDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Phiếu Nhập',
+      title: 'Chi tiết phiếu nhập',
       requiresAuth: true,
       anyPermissions: receiptReadPermissions,
     },
@@ -548,11 +548,11 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Lệnh Cất Hàng',
+      title: 'Cất hàng lên kệ',
       requiresAuth: true,
       requiredPermission: 'putaway_task:read',
       sidebar: {
-        label: 'Lệnh Cất Hàng',
+        label: 'Cất hàng',
         key: '/putaway-tasks',
         order: 16.5,
       },
@@ -566,7 +566,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Lập Lệnh Cất Hàng',
+      title: 'Tạo lệnh cất hàng',
       requiresAuth: true,
       requiredPermission: 'putaway_task:create',
     },
@@ -579,7 +579,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Chi Tiết Lệnh Cất Hàng',
+      title: 'Chi tiết cất hàng',
       requiresAuth: true,
       requiredPermission: 'putaway_task:read',
     },
@@ -592,12 +592,12 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Hàng Tạm Giữ',
+      title: 'Hàng tạm giữ',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
-        label: 'Hàng Tạm Giữ',
+        label: 'Hàng tạm giữ',
         key: '/custody-receipts',
         order: 16.8,
       },
@@ -611,7 +611,7 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Chi Tiết Hàng Tạm Giữ',
+      title: 'Chi tiết hàng tạm giữ',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
@@ -828,12 +828,12 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/purchase-orders/list/PurchaseOrdersListPage').then((m) => ({ default: m.PurchaseOrdersListPage })),
     ),
     meta: {
-      title: 'Đơn Mua Hàng',
+      title: 'Đơn mua hàng',
       requiresAuth: true,
       requiredPermission: 'purchase_order:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
-        label: 'Đơn Mua Hàng',
+        label: 'Đơn mua hàng',
         key: '/purchase-orders',
         order: 15,
       },
@@ -845,7 +845,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/purchase-orders/detail/PurchaseOrderDetailPage').then((m) => ({ default: m.PurchaseOrderDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Đơn Mua Hàng',
+      title: 'Chi tiết đơn mua',
       requiresAuth: true,
       requiredPermission: 'purchase_order:read',
       allowedRoles: ['owner', 'warehouse', 'accountant'],
@@ -857,7 +857,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/suppliers/step/SupplierCreatePage').then((m) => ({ default: m.SupplierCreatePage })),
     ),
     meta: {
-      title: 'Tạo Nhà Cung Cấp',
+      title: 'Thêm nhà cung cấp',
       requiresAuth: true,
       requiredPermission: 'supplier:create',
       allowedRoles: ['accountant'],
@@ -869,7 +869,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/suppliers/detail/SupplierDetailPage').then((m) => ({ default: m.SupplierDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Nhà Cung Cấp',
+      title: 'Chi tiết nhà cung cấp',
       requiresAuth: true,
       requiredPermission: 'supplier:read',
       allowedRoles: ['owner', 'accountant'],
@@ -881,7 +881,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/replenishments/step/ReplenishmentCreatePage').then((m) => ({ default: m.ReplenishmentCreatePage })),
     ),
     meta: {
-      title: 'Tạo Yêu Cầu Bổ Sung Hàng',
+      title: 'Tạo đề nghị nhập',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:create',
       allowedRoles: ['warehouse', 'sales'],
@@ -1119,11 +1119,24 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/goods-issues/create',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueCreatePage }))),
+    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:create' },
+  },
+  {
+    path: '/goods-issues/:id',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueDetailPage }))),
+    meta: { title: 'Chi tiết phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:read' },
+  },
+  {
+    path: '/goods-issues',
+    lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueListPage }))),
+    meta: { title: 'Phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:read', sidebar: { label: 'Phiếu xuất kho', key: '/goods-issues', order: 33 } },
+  },
+  {
     path: '/warehouse/outbound-deliveries',
     lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrdersPage }))),
-    meta: { title: 'Phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'], sidebar: {
-      label: 'Phiếu xuất kho', sectionTitle: 'PHÂN HỆ KHO VẬN', key: '/warehouse/outbound-deliveries', order: 33,
-    } },
+    meta: { title: 'Lệnh giao hàng', requiresAuth: true, allowedRoles: ['warehouse'] },
   },
   {
     path: '/warehouse/outbound-deliveries/:id',

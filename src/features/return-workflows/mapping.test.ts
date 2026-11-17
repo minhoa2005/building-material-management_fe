@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapDocument, mapOptions, mapTrace } from './mapping';
+import { receiptPortions } from './quantity';
 const item={_id:'item',productId:'product',qtyBase:'4',productNameSnapshot:'Tile'};
 describe('native return contracts',()=>{
  it('maps stable embedded IDs and the latest inspection while retaining the source record',()=>{
@@ -20,18 +21,10 @@ describe('native return contracts',()=>{
  });
 });
 
-import { cartonSplitError } from './quantity';
-describe('cartonSplitError', () => {
-  it('accepts whole cartons, optionally plus the whole loose lot', () => {
-    expect(cartonSplitError('500', 100, '50')).toBeUndefined();
-    expect(cartonSplitError('550', '100', '50')).toBeUndefined();
-    expect(cartonSplitError('1050', 100, '50')).toBeUndefined();
-  });
-  it('rejects cut cartons', () => {
-    expect(cartonSplitError('540', 100, '50')).toMatch(/bội số của 100/);
-    expect(cartonSplitError('30', 100, '0')).toMatch(/Không tự mở thùng/);
-  });
-  it('does not block when packaging is unknown', () => {
-    expect(cartonSplitError('7', undefined, undefined)).toBeUndefined();
-  });
+it('keeps return packaging and only includes a volume when entered', () => {
+  expect(receiptPortions('OPEN', '3', '')).toStrictEqual([{ packagingState: 'OPEN', quantityBase: '3' }]);
+  expect(receiptPortions('LOOSE', '3', '1200')).toStrictEqual([
+    { packagingState: 'LOOSE', quantityBase: '3', measuredVolumeMm3: '1200' },
+  ]);
+  expect(receiptPortions('SEALED', '4', '1200')).toBeUndefined();
 });
