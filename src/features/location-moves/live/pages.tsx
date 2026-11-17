@@ -1,19 +1,18 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowLeftOutlined,
   ArrowRightOutlined,
   CheckCircleOutlined,
-  CloseCircleOutlined,
   DragOutlined,
   EditOutlined,
+  HistoryOutlined,
   PlusOutlined,
-  ReloadOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
   Button,
   Dialog,
-  Input,
   Table,
   Tag,
   Timeline,
@@ -27,16 +26,14 @@ import {
   MovementList,
   PageContainer,
   PageHeader,
-  SectionCard,
 } from '@shared/components';
 import { getCurrentUser, useHasPermission } from '@shared/hooks';
 import { useMovementFilters } from '@shared/hooks/useMovementFilters';
 import { MoveForm } from './MoveForm';
+import { MoveActions } from './MoveActions';
 import {
   useGetLiveLocationMovesQuery,
   useGetLiveLocationMoveQuery,
-  useConfirmLiveLocationMoveMutation,
-  useCancelLiveLocationMoveMutation,
   type LocationMoveLine,
 } from './api';
 
@@ -62,7 +59,7 @@ export function LiveLocationMovesListPage() {
     <PageContainer>
       <PageHeader
         title="Chuyển vị trí trong kho"
-        subtitle="Theo dõi đơn chuyển hàng giữa các vị trí trong cùng kho."
+        subtitle="Theo dõi và thực hiện chuyển hàng giữa các vị trí kệ/ô trong cùng một kho."
         icon={<DragOutlined />}
         breadcrumbItems={['Chuyển vị trí']}
         extra={
@@ -99,65 +96,23 @@ export function LiveLocationMoveDetailPage() {
   const canCreate = useHasPermission('stock_relocation:create');
   const canConfirm = useHasPermission('stock_relocation:confirm');
   const user = getCurrentUser();
+  const [actionOpen, setActionOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
   const { data, isLoading, error, refetch } = useGetLiveLocationMoveQuery(id, {
     skip: !id,
     refetchOnMountOrArgChange: true,
   });
 
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [confirm, confirmState] = useConfirmLiveLocationMoveMutation();
-  const [cancel, cancelState] = useCancelLiveLocationMoveMutation();
-  const confirmKey = useRef<string | null>(null);
-  const cancelKey = useRef<string | null>(null);
-
-  const creator = canCreate && Boolean(user?.id) && user?.id === data?.createdBy;
-  const active = data?.workflowStatus === 'OPEN';
-
-  const submitConfirmation = async () => {
-    if (!data) return;
-    const lines = data.lines.map((line) => ({ lineId: line.id, actualQtyBase: line.plannedQtyBase }));
-    confirmKey.current ??= crypto.randomUUID();
-    try {
-      await confirm({
-        id: data.id,
-        body: { expectedVersion: data.version, idempotencyKey: confirmKey.current, lines },
-      }).unwrap();
-      confirmKey.current = null;
-      setActionError('');
-      refetch();
-    } catch (cause) {
-      setActionError(errorMessage(cause));
-    }
-  };
-
-  const submitCancellation = async () => {
-    if (!data || !cancelReason.trim()) {
-      setActionError('Nhập lý do hủy.');
-      return;
-    }
-    cancelKey.current ??= crypto.randomUUID();
-    try {
-      await cancel({
-        id: data.id,
-        body: { expectedVersion: data.version, idempotencyKey: cancelKey.current, reason: cancelReason.trim() },
-      }).unwrap();
-      cancelKey.current = null;
-      setCancelling(false);
-      setCancelReason('');
-      setActionError('');
-      refetch();
-    } catch (cause) {
-      setActionError(errorMessage(cause));
-    }
-  };
+  const isCreator = Boolean(user?.id) && user?.id === data?.createdBy;
+  const creator = canCreate && isCreator;
+  const active = data?.workflowStatus === 'OPEN' || data?.workflowStatus === 'PARTIAL';
 
   const lineColumns: ColumnsType<LocationMoveLine> = [
     {
       title: 'STT',
       key: 'index',
-      width: 60,
+      width: 56,
       align: 'right',
       render: (_value, _record, index) => <span className="tabular-nums text-text-secondary">{index + 1}</span>,
     },
@@ -165,9 +120,9 @@ export function LiveLocationMoveDetailPage() {
       title: 'Sản phẩm / lô',
       key: 'product',
       render: (_value, line) => (
-        <div className="min-w-44">
-          <div className="font-medium text-text-main">{line.productName}</div>
-          <div className="text-xs text-text-secondary">Lô {line.lot?.manufacturerLot ?? '—'}</div>
+        <div className="min-w-44 space-y-1">
+          <div className="font-semibold text-text-main">{line.productName}</div>
+          <Tag className="m-0">Lô {line.lot?.manufacturerLot ?? '—'}</Tag>
         </div>
       ),
     },
@@ -176,9 +131,11 @@ export function LiveLocationMoveDetailPage() {
       key: 'route',
       render: (_value, line) => (
         <div className="inline-flex flex-wrap items-center gap-1.5">
-          <Tag>{line.fromLocationLabel}</Tag>
-          <ArrowRightOutlined className="text-xs text-text-muted" aria-hidden="true" />
-          <Tag color="blue">{line.toLocationLabel}</Tag>
+          <Tag className="m-0 font-semibold">{line.fromLocationLabel}</Tag>
+          <ArrowRightOutlined className="text-xs text-text-secondary" aria-hidden="true" />
+          <Tag color="blue" className="m-0 font-semibold">
+            {line.toLocationLabel}
+          </Tag>
         </div>
       ),
     },
@@ -187,21 +144,42 @@ export function LiveLocationMoveDetailPage() {
       dataIndex: 'plannedQtyBase',
       key: 'plannedQtyBase',
       align: 'right',
-      render: (val: string) => <span className="font-medium tabular-nums">{val}</span>,
+      render: (val: string, line) => (
+        <span className="font-medium tabular-nums text-text-main">
+          {val} {line.baseUnit}
+        </span>
+      ),
     },
     {
       title: 'Đã chuyển',
       dataIndex: 'actualQtyBase',
       key: 'actualQtyBase',
       align: 'right',
-      render: (val: string) => <span className="font-semibold tabular-nums text-status-success">{val}</span>,
+      render: (val: string, line) => (
+        <span className="font-semibold tabular-nums text-text-main">
+          {val} {line.baseUnit}
+        </span>
+      ),
     },
     {
-      title: 'Còn lại',
+      title: data?.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Còn lại',
       dataIndex: 'remainingQtyBase',
       key: 'remainingQtyBase',
       align: 'right',
-      render: (val: string) => <span className="tabular-nums text-text-secondary">{val}</span>,
+      render: (val: string, line) =>
+        val === '0' && data?.workflowStatus !== 'CANCELLED' ? (
+          <Tag color="success" className="m-0">
+            Đã đủ
+          </Tag>
+        ) : (
+          <span
+            className={`tabular-nums ${
+              data?.workflowStatus === 'CANCELLED' ? 'text-text-secondary' : 'font-bold text-amber-800'
+            }`}
+          >
+            {val} {line.baseUnit}
+          </span>
+        ),
     },
   ];
 
@@ -210,201 +188,153 @@ export function LiveLocationMoveDetailPage() {
       {isLoading && <Loader text="Đang tải đơn chuyển vị trí…" />}
       {error && <Alert type="error" showIcon title={errorMessage(error)} />}
 
-      {data && !error && (
-        <>
+      {data && (
+        <div className="flex flex-col gap-6">
           <MovementDocumentHeader
             kind="move"
             title={data.documentNo}
-            subtitle="Chi tiết đơn chuyển vị trí · Theo dõi hàng hóa và lịch sử thực hiện."
-            backTo="/location-moves"
-            backLabel="Danh sách đơn"
             status={data.workflowStatus}
-            actions={
-              <>
-                <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void refetch()} className="w-full sm:w-auto">
-                  Làm mới
-                </Button>
-                {creator && active && (
-                  <Button
-                    to={'/location-moves/' + data.id + '/edit'}
-                    variant="primary"
-                    leftIcon={<EditOutlined />}
-                    className="w-full sm:w-auto"
-                  >
-                    Cập nhật đơn
-                  </Button>
-                )}
-              </>
-            }
           />
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              to="/location-moves"
+              variant="outline"
+              leftIcon={<ArrowLeftOutlined aria-hidden="true" />}
+              className="w-full sm:w-auto"
+            >
+              Danh sách đơn
+            </Button>
+            <Button
+              variant="outline"
+              leftIcon={<HistoryOutlined aria-hidden="true" />}
+              className="w-full sm:ml-auto sm:w-auto"
+              onClick={() => setHistoryOpen(true)}
+            >
+              Lịch sử chuyển hàng
+            </Button>
+            {creator && data.workflowStatus === 'OPEN' && (
+              <Button
+                to={'/location-moves/' + data.id + '/edit'}
+                variant="outline"
+                leftIcon={<EditOutlined aria-hidden="true" />}
+                className="w-full sm:w-auto"
+              >
+                Cập nhật đơn
+              </Button>
+            )}
+            {isCreator && active && (canCreate || canConfirm) && (
+              <Button
+                variant="primary"
+                leftIcon={<CheckCircleOutlined aria-hidden="true" />}
+                className="w-full sm:w-auto"
+                onClick={() => setActionOpen(true)}
+              >
+                Xác nhận số lượng chuyển
+              </Button>
+            )}
+          </div>
 
           <MovementFacts
             items={[
               { label: 'Kho thực hiện', value: data.warehouseName },
               { label: 'Ngày tạo', value: formatDateTime(data.createdAt) },
-              { label: 'Phiên bản', value: <span className="tabular-nums">{data.version}</span> },
-              { label: 'Số dòng hàng', value: <span className="tabular-nums">{data.lines.length}</span> },
               { label: 'Lý do chuyển', value: data.reason || '—' },
+              ...(data.cancelReason ? [{ label: 'Lý do hủy phần còn lại', value: data.cancelReason }] : []),
             ]}
-          />
+          >
+            <div className="mt-5 border-t border-border-divider pt-5">
+              <h3 className="m-0 mb-3 text-sm font-semibold text-text-main">Hàng hóa chuyển vị trí</h3>
+              <Table<LocationMoveLine>
+                rowKey="id"
+                columns={lineColumns}
+                dataSource={data.lines}
+                pagination={false}
+                scroll={{ x: 'max-content' }}
+                locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }}
+              />
+            </div>
+          </MovementFacts>
 
-          {creator && active && (
-            <SectionCard className="mb-0! border-border-brand-soft bg-brand-50">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="space-y-1">
-                  <h2 className="m-0 text-base font-semibold text-text-main">Thực hiện đơn chuyển vị trí</h2>
-                  <p className="m-0 text-sm text-text-secondary">
-                    Kiểm tra hàng hóa và vị trí trước khi xác nhận. Xác nhận sẽ cập nhật tồn kho ngay lập tức.
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  {canConfirm && (
-                    <Button
-                      variant="primary"
-                      loading={confirmState.isLoading}
-                      disabled={confirmState.isLoading}
-                      leftIcon={<CheckCircleOutlined />}
-                      className="w-full sm:w-auto"
-                      onClick={() => {
-                        setCancelling(false);
-                        setActionError('');
-                        void submitConfirmation();
-                      }}
-                    >
-                      Xác nhận thực chuyển
-                    </Button>
-                  )}
-                  <Button
-                    variant="danger-outline"
-                    leftIcon={<CloseCircleOutlined />}
-                    className="w-full sm:w-auto"
-                    onClick={() => {
-                      setCancelling(true);
-                      setActionError('');
-                    }}
-                  >
-                    Hủy đơn chưa chuyển
-                  </Button>
-                </div>
-              </div>
-            </SectionCard>
+          {isCreator && active && (canCreate || canConfirm) && (
+            <MoveActions
+              key={data.id}
+              doc={data}
+              open={actionOpen}
+              onClose={() => setActionOpen(false)}
+              canConfirm={canConfirm}
+              canCancel={canCreate}
+              onDone={() => void refetch()}
+            />
           )}
 
-          {actionError && <Alert type="error" showIcon title={actionError} />}
-
-          <SectionCard
-            className="mb-0!"
-            title={<h2 className="m-0 text-base font-semibold text-text-main">Hàng hóa chuyển vị trí</h2>}
+          <Dialog
+            open={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            destroyOnHidden
+            width={640}
+            className="max-w-[calc(100vw-24px)]"
+            icon={<HistoryOutlined aria-hidden="true" />}
+            title={`Lịch sử lần chuyển · ${data.documentNo}`}
+            footer={
+              <div className="flex flex-col-reverse gap-2 border-t border-border-divider pt-3 sm:flex-row sm:justify-end">
+                <Button variant="outline" className="w-full sm:w-auto" onClick={() => setHistoryOpen(false)}>
+                  Đóng
+                </Button>
+              </div>
+            }
           >
-            <Table<LocationMoveLine>
-              rowKey="id"
-              columns={lineColumns}
-              dataSource={data.lines}
-              pagination={false}
-              scroll={{ x: 'max-content' }}
-              locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }}
-            />
-          </SectionCard>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SectionCard
-              className="mb-0!"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Lịch sử lệnh</h2>}
-            >
-              {data.operations.length === 0 ? (
-                <EmptyState variant="simple" description="Chưa có lịch sử thao tác." />
-              ) : (
-                <Timeline
-                  items={data.operations.map((operation) => ({
-                    key: operation.id,
-                    content: (
-                      <div className="space-y-0.5">
-                        <div className="text-sm font-medium text-text-main">
-                          {operation.operation} · phiên bản {operation.documentVersion}
-                        </div>
-                        <div className="text-xs tabular-nums text-text-secondary">
-                          {formatDateTime(operation.performedAt)}
-                        </div>
-                        {operation.reason && (
-                          <div className="text-xs text-text-secondary">Lý do: {operation.reason}</div>
-                        )}
-                      </div>
-                    ),
-                  }))}
-                />
-              )}
-            </SectionCard>
-
-            <SectionCard
-              className="mb-0!"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Lịch sử cập nhật tồn</h2>}
-            >
+            <div className="max-h-[60vh] overflow-y-auto py-2 pr-1">
               {data.postings.length === 0 ? (
-                <EmptyState variant="simple" description="Chưa có bút toán cập nhật tồn." />
+                <EmptyState variant="simple" description="Chưa có lần xác nhận chuyển nào." />
               ) : (
                 <Timeline
                   items={data.postings.map((posting) => ({
                     key: posting.id,
                     color: 'green',
                     content: (
-                      <div className="space-y-0.5">
-                        <div className="text-sm font-medium text-text-main">
-                          {posting.operation} · {posting.movements.length} dòng
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                          <span className="font-semibold text-text-main">Đã chuyển {posting.movements.length} dòng</span>
+                          <span>·</span>
+                          <span className="tabular-nums">{formatDateTime(posting.postedAt)}</span>
+                          {posting.performedByName && (
+                            <>
+                              <span>·</span>
+                              <span>{posting.performedByName}</span>
+                            </>
+                          )}
                         </div>
-                        <div className="text-xs tabular-nums text-text-secondary">
-                          {formatDateTime(posting.postedAt)}
+                        <div className="space-y-1">
+                          {posting.movements.map((movement, index) => {
+                            const line = data.lines.find((row) => row.id === movement.lineId);
+                            return (
+                              <div
+                                key={index}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-bg-surface/70 px-3 py-1.5 text-sm"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-medium text-text-main">{line?.productName}</span>
+                                  <Tag className="m-0">Lô {line?.lot?.manufacturerLot ?? '—'}</Tag>
+                                  <span className="text-xs text-text-secondary">
+                                    {line?.fromLocationLabel} → {line?.toLocationLabel}
+                                  </span>
+                                </div>
+                                <span className="font-semibold tabular-nums text-emerald-800">
+                                  +{movement.qtyBase} {line?.baseUnit}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     ),
                   }))}
                 />
               )}
-            </SectionCard>
-          </div>
-
-          <Dialog
-            open={cancelling}
-            onClose={() => setCancelling(false)}
-            title="Hủy lệnh chưa chuyển"
-            icon={<CloseCircleOutlined />}
-            footer={
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button variant="outline" onClick={() => setCancelling(false)} className="w-full sm:w-auto">
-                  Đóng
-                </Button>
-                <Button
-                  variant="danger"
-                  loading={cancelState.isLoading}
-                  disabled={cancelState.isLoading}
-                  onClick={submitCancellation}
-                  className="w-full sm:w-auto"
-                >
-                  Xác nhận hủy
-                </Button>
-              </div>
-            }
-          >
-            <div className="space-y-3 py-2">
-              <p className="m-0 text-sm text-text-secondary">
-                Hủy lệnh chuyển vị trí sẽ giữ lại hồ sơ để tra cứu và không làm thay đổi tồn kho.
-              </p>
-              <div>
-                <label htmlFor="cancel-move-reason" className="mb-1.5 block text-xs font-semibold text-text-main">
-                  Lý do hủy <span className="text-text-danger">*</span>
-                </label>
-                <Input.TextArea
-                  id="cancel-move-reason"
-                  rows={3}
-                  value={cancelReason}
-                  maxLength={2000}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                  placeholder="Nhập lý do hủy lệnh…"
-                />
-              </div>
-              {actionError && <Alert type="error" showIcon title={actionError} />}
             </div>
           </Dialog>
-        </>
+        </div>
       )}
     </PageContainer>
   );
@@ -428,7 +358,7 @@ export function LiveLocationMoveEditorPage() {
         subtitle={
           id
             ? 'Chỉnh sửa hàng hóa và vị trí trước khi xác nhận thực chuyển.'
-            : 'Chọn kho, vị trí nguồn, vị trí đích và hàng hóa cần chuyển.'
+            : 'Chọn kho, vị trí nguồn → vị trí đích và chọn số lượng gạch cần chuyển.'
         }
         backTo={backTo}
         backLabel={id ? 'Chi tiết đơn' : 'Danh sách đơn'}
@@ -447,8 +377,7 @@ export function LiveLocationMoveEditorPage() {
             <MovementFacts
               items={[
                 { label: 'Mã đơn', value: data.documentNo },
-                { label: 'Kho', value: data.warehouseName },
-                { label: 'Phiên bản đang sửa', value: <span className="tabular-nums">{data.version}</span> },
+                { label: 'Kho thực hiện', value: data.warehouseName },
               ]}
             />
           )}
