@@ -19,7 +19,7 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
  saveWarehouse:b.mutation<{id:string;updatedAt:string},{id?:string;body:WarehouseInput}>({query:({id,body})=>({url:'/warehouse-catalogue'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['NativeStock','WarehouseLocations']}),
  nativeLocations:b.query<Page<Location>,ListQuery>({query:params=>({url:'/warehouse-locations',params}),transformResponse:data,providesTags:['WarehouseLocations','NativeStock']}),
  nativeLocation:b.query<LocationDetail,string>({query:id=>'/warehouse-locations/'+id,transformResponse:data,providesTags:['WarehouseLocations']}),
- saveNativeLocation:b.mutation<{id:string;version:number},{id?:string;body:LocationInput}>({query:({id,body})=>({url:'/warehouse-locations'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
+ saveNativeLocation:b.mutation<{id:string;version:number},{id?:string;body:LocationInput|{isActive:boolean;expectedVersion:number;idempotencyKey:string}}>({query:({id,body})=>({url:'/warehouse-locations'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
  nativeInventory:b.query<Page<Balance>,ListQuery>({query:params=>({url:'/inventory',params}),transformResponse:data,providesTags:['NativeStock']}),
  nativeBalance:b.query<Balance,string>({query:id=>'/inventory/'+id,transformResponse:data,providesTags:['NativeStock']}),
  nativeMovements:b.query<Page<Movement>,ListQuery>({query:params=>({url:'/stock-movements',params}),transformResponse:data,providesTags:['NativeStock']}),
