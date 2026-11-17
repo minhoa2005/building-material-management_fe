@@ -48,7 +48,7 @@ describe('SupplierDetailPage', () => {
     expect(screen.getByRole('button', { name: /Quay lại/i })).toBeInTheDocument();
   });
 
-  it('renders header, contactName, status tag and tabs for accountant', async () => {
+  it('renders header, contact sidebar, status tag and workspace tabs for accountant without Thông tin chung tab', async () => {
     renderPage('sup-01', 'accountant');
 
     expect(await screen.findByRole('heading', { name: /Công ty Cổ phần Prime Group/i })).toBeInTheDocument();
@@ -56,12 +56,52 @@ describe('SupplierDetailPage', () => {
     expect(screen.getByText(/Đang hợp tác/i)).toBeInTheDocument();
     expect(screen.getByText('Trần Đại Diện')).toBeInTheDocument();
 
+    expect(screen.getByText('02431234567')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /02431234567/i })).not.toBeInTheDocument();
+    expect(screen.getByText('contact@prime.vn')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /contact@prime\.vn/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sao chép số điện thoại/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sao chép email/i })).toBeInTheDocument();
+
     expect(screen.getByRole('button', { name: /Sửa thông tin/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Khóa \/ Trạng thái/i })).not.toBeInTheDocument();
 
-    expect(screen.getByRole('tab', { name: /Thông tin chung/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Phiếu liên quan/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Thông tin chung/i })).not.toBeInTheDocument();
+    const docsTab = screen.getByRole('tab', { name: 'Phiếu liên quan' });
+    expect(docsTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Đơn mua hàng' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Lịch sử thay đổi/i })).toBeInTheDocument();
+
+    expect(await screen.findByText('PO-202610-001')).toBeInTheDocument();
+  });
+
+  it('shows contextual suspension alert when supplier is not ACTIVE', async () => {
+    server.use(
+      http.get('*/suppliers/:id', ({ params }) =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            id: params.id || 'sup-suspended',
+            _id: params.id || 'sup-suspended',
+            code: 'SUP-SUSP',
+            name: 'NCC Tạm Dừng',
+            status: 'SUSPENDED',
+            statusReason: 'Đang đối soát chất lượng gạch mẻ cạnh',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-10-01T00:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    renderPage('sup-suspended', 'owner');
+
+    expect(await screen.findByRole('heading', { name: /NCC Tạm Dừng/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Nhà cung cấp đang tạm dừng hợp tác — Không thể chọn khi lập đơn mua hàng mới/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Lý do: Đang đối soát chất lượng gạch mẻ cạnh/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mở khóa \/ Trạng thái/i })).toBeInTheDocument();
   });
 
   it('renders read-only view for owner and allows locking/changing supplier status', async () => {
@@ -117,15 +157,44 @@ describe('SupplierDetailPage', () => {
     });
   });
 
-  it('navigates through documents and history tabs with real API shapes', async () => {
+  it('switches document kinds via sub-tabs and navigates to history tab', async () => {
+    const requestedKinds: string[] = [];
+    server.use(
+      http.get('*/suppliers/:id/documents', ({ request }) => {
+        const kind = new URL(request.url).searchParams.get('kind') || 'PO';
+        requestedKinds.push(kind);
+        return HttpResponse.json({
+          success: true,
+          data: {
+            items: [
+              {
+                id: `doc-${kind}`,
+                _id: `doc-${kind}`,
+                documentNo: `${kind}-202610-001`,
+                documentKind: kind,
+                workflowStatus: 'SUBMITTED',
+                version: 1,
+                header: { warehouseId: 'wh-01' },
+                createdAt: '2026-10-20T00:00:00.000Z',
+                updatedAt: '2026-10-20T00:00:00.000Z',
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 10,
+          },
+        });
+      }),
+    );
+
     renderPage('sup-01', 'accountant');
 
-    expect(await screen.findByRole('heading', { name: /Công ty Cổ phần Prime Group/i })).toBeInTheDocument();
-
-    const docsTab = screen.getByRole('tab', { name: /Phiếu liên quan/i });
-    await userEvent.click(docsTab);
     expect(await screen.findByText('PO-202610-001')).toBeInTheDocument();
     expect(screen.getByText('Đã gửi duyệt')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: /Phiếu nhập kho/i }));
+    expect(await screen.findByText('GR_PURCHASE-202610-001')).toBeInTheDocument();
+    expect(requestedKinds).toContain('GR_PURCHASE');
 
     const historyTab = screen.getByRole('tab', { name: /Lịch sử thay đổi/i });
     await userEvent.click(historyTab);
@@ -164,29 +233,117 @@ describe('SupplierDetailPage', () => {
     expect(await screen.findByTestId('suppliers-list')).toBeInTheDocument();
   });
 
-  it('shows 409 conflict guidance and locks submit on stale edit or status change', async () => {
+  it('disables save when unchanged, supports reset and dirty close confirmation', async () => {
+    renderPage('sup-01', 'accountant');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Sửa thông tin/i }));
+
+    const saveBtn = await screen.findByRole('button', { name: /Lưu thay đổi/i });
+    expect(saveBtn).toBeDisabled();
+    expect(screen.getByText('Chưa có thay đổi')).toBeInTheDocument();
+
+    const nameInput = screen.getByDisplayValue('Công ty Cổ phần Prime Group');
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'Prime Group Mới');
+
+    expect(screen.getByText('Đã chỉnh sửa 1 trường')).toBeInTheDocument();
+    expect(saveBtn).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: /Khôi phục/i }));
+    expect(screen.getByDisplayValue('Công ty Cổ phần Prime Group')).toBeInTheDocument();
+    expect(saveBtn).toBeDisabled();
+
+    await userEvent.type(nameInput, ' V2');
+    expect(saveBtn).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+    expect(await screen.findByText(/Bỏ các thay đổi chưa lưu\?/i)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Tiếp tục chỉnh sửa/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Bỏ các thay đổi chưa lưu\?/i)).not.toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Bỏ thay đổi/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Cập nhật thông tin nhà cung cấp$/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows non-ACTIVE cooperation warning banner inside edit modal for suspended supplier', async () => {
     server.use(
       http.get('*/suppliers/:id', ({ params }) =>
         HttpResponse.json({
           success: true,
           data: {
-            id: params.id || 'sup-stale',
-            _id: params.id || 'sup-stale',
-            code: 'SUP-STALE',
-            name: 'NCC Stale Test',
-            status: 'ACTIVE',
-            contactName: 'Người A',
+            id: params.id || 'sup-suspended-edit',
+            _id: params.id || 'sup-suspended-edit',
+            code: 'SUP-SUSP',
+            name: 'NCC Tạm Dừng',
+            status: 'SUSPENDED',
+            statusReason: 'Đang rà soát chất lượng',
             createdAt: '2026-01-01T00:00:00.000Z',
-            updatedAt: '2020-01-01T00:00:00.000Z',
+            updatedAt: '2026-10-01T00:00:00.000Z',
           },
         }),
       ),
     );
 
-    renderPage('sup-stale', 'accountant');
+    renderPage('sup-suspended-edit', 'accountant');
     await userEvent.click(await screen.findByRole('button', { name: /Sửa thông tin/i }));
 
-    const saveBtn = await screen.findByRole('button', { name: /Lưu thay đổi/i });
+    expect(
+      await screen.findByText(/Chỉnh sửa hồ sơ không làm thay đổi trạng thái hợp tác/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Lý do hiện tại: Đang rà soát chất lượng/i)).toBeInTheDocument();
+  });
+
+  it('shows 409 conflict guidance, locks submit on stale edit, and reloads latest data', async () => {
+    let editGetCount = 0;
+    server.use(
+      http.get('*/suppliers/:id', ({ params }) => {
+        if (params.id === 'sup-stale-status') {
+          return HttpResponse.json({
+            success: true,
+            data: {
+              id: 'sup-stale-status',
+              _id: 'sup-stale-status',
+              code: 'SUP-STALE-2',
+              name: 'NCC Stale Status',
+              status: 'ACTIVE',
+              contactName: 'Người B',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2020-01-01T00:00:00.000Z',
+            },
+          });
+        }
+        editGetCount += 1;
+        return HttpResponse.json({
+          success: true,
+          data: {
+            id: params.id || 'sup-stale-edit',
+            _id: params.id || 'sup-stale-edit',
+            code: 'SUP-STALE',
+            name: editGetCount === 1 ? 'NCC Stale Test' : 'NCC Mới Nhất',
+            status: 'ACTIVE',
+            contactName: 'Người A',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt:
+              editGetCount === 1 ? '2020-01-01T00:00:00.000Z' : '2026-11-17T09:00:00.000Z',
+          },
+        });
+      }),
+    );
+
+    renderPage('sup-stale-edit', 'accountant');
+    await userEvent.click(await screen.findByRole('button', { name: /Sửa thông tin/i }));
+
+    const nameInput = await screen.findByDisplayValue('NCC Stale Test');
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'NCC Sửa Trước');
+
+    const saveBtn = screen.getByRole('button', { name: /Lưu thay đổi/i });
     await userEvent.click(saveBtn);
 
     expect(
@@ -194,8 +351,14 @@ describe('SupplierDetailPage', () => {
     ).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
+    await userEvent.click(screen.getByRole('button', { name: /Tải dữ liệu mới nhất/i }));
+    expect(await screen.findByDisplayValue('NCC Mới Nhất')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Thông tin nhà cung cấp vừa được người khác cập nhật/i),
+    ).not.toBeInTheDocument();
+
     cleanup();
-    renderPage('sup-stale', 'owner');
+    renderPage('sup-stale-status', 'owner');
     await userEvent.click(await screen.findByRole('button', { name: /Khóa \/ Trạng thái/i }));
 
     await userEvent.type(await screen.findByLabelText(/Lý do thay đổi/i), 'Kiểm tra xung đột');

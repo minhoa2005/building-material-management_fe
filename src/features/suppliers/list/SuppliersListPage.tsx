@@ -98,7 +98,6 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Mã & Tên nhà cung cấp',
       key: 'name',
-      width: 280,
       render: (_, s) => (
         <div className="flex flex-col gap-0.5">
           <button
@@ -118,7 +117,7 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Người liên hệ',
       key: 'contactName',
-      width: 170,
+      width: 150,
       render: (_, s) => (
         <span className="text-sm text-text-main">{s.contactName || '—'}</span>
       ),
@@ -126,11 +125,11 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Điện thoại & Email',
       key: 'contact',
-      width: 220,
+      width: 195,
       render: (_, s) => (
         <div className="space-y-0.5 text-sm">
           {s.phone && <div className="font-mono text-text-main">{s.phone}</div>}
-          {s.email && <div className="text-xs text-text-secondary">{s.email}</div>}
+          {s.email && <div className="text-xs text-text-secondary break-all">{s.email}</div>}
           {!s.phone && !s.email && <span className="text-text-secondary">—</span>}
         </div>
       ),
@@ -139,7 +138,7 @@ export const SuppliersListPage: React.FC = () => {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
-      width: 150,
+      width: 135,
       render: (st: SupplierCooperationStatus) => {
         const meta = SUPPLIER_STATUS_META[st] || SUPPLIER_STATUS_META.ACTIVE;
         return (
@@ -153,7 +152,7 @@ export const SuppliersListPage: React.FC = () => {
       title: 'Cập nhật',
       dataIndex: 'updatedAt',
       key: 'updatedAt',
-      width: 150,
+      width: 115,
       render: (dt?: string) => (
         <span className="text-xs text-text-secondary tabular-nums">
           {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
@@ -163,7 +162,8 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'action',
-      width: 200,
+      width: 170,
+      fixed: 'right',
       align: 'right',
       render: (_, s) => (
         <div className="flex items-center justify-end gap-2">

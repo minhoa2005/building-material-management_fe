@@ -301,6 +301,7 @@ export const {
   useGetSupplierNamesQuery,
   useGetSuppliersQuery,
   useGetSupplierByIdQuery,
+  useLazyGetSupplierByIdQuery,
   useCreateSupplierMutation,
   useUpdateSupplierMutation,
   useChangeSupplierStatusMutation,
