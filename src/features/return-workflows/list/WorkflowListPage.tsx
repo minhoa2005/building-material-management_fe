@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClearOutlined, EyeOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -59,6 +60,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
           </div>
         }
       />
+      <ExcelExportButton url={"/" + resource} title={titles[resource]} params={{ limit: 25, ...filters, search: search || undefined }} disabled={query.isFetching || !!query.error} />
 
       <Card styles={{ body: { padding: 24 } }}>
         <Form form={filterForm} layout="vertical" className="flex min-w-0 flex-col gap-4" onValuesChange={() => {

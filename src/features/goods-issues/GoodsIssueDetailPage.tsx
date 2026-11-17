@@ -1,3 +1,4 @@
+import { DirectIssueWorkspace } from './DirectSales';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert, Button, Descriptions, Input, Modal, Select, Table, Tag, Typography } from '@shared/ui';
@@ -17,6 +18,7 @@ export function GoodsIssueDetailPage() {
   if (!allowed) return <PageContainer><Alert type="error" title="Bạn không có quyền xem phiếu xuất." /></PageContainer>;
   if (query.isLoading) return <PageContainer><Loader label="Đang tải phiếu xuất…" /></PageContainer>;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;
+  if (query.currentData.header.fulfillmentMode === 'DIRECT') return <DirectIssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
   return <IssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
 }
 

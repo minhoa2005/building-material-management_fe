@@ -44,8 +44,8 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     if (can('customer_return:inspect') && s === 'OPEN') actions.push(['inspect', 'Ghi nhận kiểm tra']);
     if (can('customer_return:inspect') && s === 'INSPECTED')
       actions.push(['reassess', 'Bổ sung đánh giá kiểm tra']);
-    if (can('customer_return:post') && (s === 'REJECTED' || doc.lines?.some(line => Number(line.progress?.handbackAvailable || '0') > 0)))
-      actions.push(['handback', 'Bàn giao lại hàng giữ hộ cho khách']);
+    if (can('customer_return:post') && ((doc.header?.intakeMode !== 'DIRECT' && s === 'REJECTED') || doc.lines?.some(line => Number(line.progress?.handbackAvailable || '0') > 0)))
+      actions.push(['handback', doc.header?.intakeMode === 'DIRECT' ? 'Trả lại hàng bị từ chối cho khách' : 'Bàn giao lại hàng giữ hộ cho khách']);
     if (can('customer_return:accept') && s === 'INSPECTED')
       actions.push(['decision', 'Chấp nhận / từ chối trả hàng']);
     if (

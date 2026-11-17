@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import {
   Button,
@@ -151,6 +152,7 @@ export const UomsListPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Đơn vị tính</h1>
+      <ExcelExportButton url="/uoms" title="Don vi tinh" params={{ limit, isActive: statusFilter === "all" ? undefined : statusFilter }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.code, r.name].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isFetching || !!error} />
           <p className="text-sm text-slate-500">
             Quản lý các đơn vị dùng khi nhập, xuất và kiểm hàng (Viên, Thùng, m²...).
           </p>

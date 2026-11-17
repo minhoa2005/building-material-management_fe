@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useRef, useState } from 'react';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -134,6 +135,7 @@ export function ExternalReferencesPage() {
           </Space>
         }
       />
+      <ExcelExportButton url="/external-references" title="Chung tu ngoai" params={{ limit: 25, search: effectiveSearch || undefined }} disabled={query.isFetching || !!query.error} />
 
       <Card className="rounded-lg shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">

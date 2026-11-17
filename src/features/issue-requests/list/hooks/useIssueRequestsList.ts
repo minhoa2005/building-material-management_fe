@@ -1,7 +1,7 @@
 ﻿import { useCallback, useMemo, useState } from 'react';
 import { message } from '@shared/ui';
 import { getCurrentUser } from '@shared/hooks';
-import { downloadCsv } from '@shared/lib/download';
+import { downloadTableWorkbook } from '@shared/lib/excel';
 import { ownerStore } from '@shared/lib';
 import { issueRequestStore } from '@features/issue-requests/issueRequestStore';
 import type { IssueRequest } from '@features/issue-requests/issueRequestTypes';
@@ -272,8 +272,8 @@ export const useIssueRequestsList = () => {
     [selectedRequestToCancel, refresh],
   );
 
-  // Export to Excel / CSV
-  const handleExportExcel = useCallback(() => {
+  // Export the full filtered list to an Excel workbook
+  const handleExportExcel = useCallback(async () => {
     if (filteredRequests.length === 0) {
       message.warning('Không có dữ liệu yêu cầu xuất kho để xuất file!');
       return;
@@ -319,9 +319,12 @@ export const useIssueRequestsList = () => {
       r.pickerName || '',
     ]);
 
-    const now = new Date().toISOString().substring(0, 10);
-    downloadCsv([headers, ...rows], `danh-sach-yeu-cau-xuat-kho-${now}.csv`);
-    message.success(`Đã xuất ${filteredRequests.length} yêu cầu xuất kho thành công!`);
+    try {
+      await downloadTableWorkbook('Yeu cau xuat kho', headers, rows);
+      message.success(`Đã xuất ${filteredRequests.length} yêu cầu xuất kho thành công!`);
+    } catch {
+      message.error('Không thể xuất Excel. Vui lòng thử lại.');
+    }
   }, [filteredRequests]);
 
   // Overall KPI counts
