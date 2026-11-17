@@ -192,7 +192,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
       </div>
     </Card>}
     {error && !confirmed && <Alert type="error" message={error} />}
-    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
+    <div className="flex flex-wrap items-center justify-end gap-2 py-3">
       <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={busy || command.retry}>Hủy</Button>
       <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
         disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}

@@ -231,7 +231,7 @@ it('opens direct receipt types in-page without PURCHASE in the selector and link
   renderPage('/receipts/create', ['goods_receipt_other:create', 'customer_return:post', 'goods_receipt_inspection:create']);
 
   expect(await screen.findByText('Phiếu nhập khác')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Kiểm hàng PO' })).toHaveAttribute('href', '/inspections/create');
+  expect(screen.getByRole('link', { name: 'Mở màn kiểm hàng mua' })).toHaveAttribute('href', '/inspections/create');
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại phiếu nhập' }));
   expect(screen.queryByTitle('Nhập mua hàng')).not.toBeInTheDocument();

@@ -71,7 +71,7 @@ export function ReceiptsListPage() {
           </Button>
         ) : canCreatePurchase ? (
           <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/inspections/create">
-            Kiểm hàng PO
+            Kiểm hàng mua
           </Button>
         ) : null}
       </div>
