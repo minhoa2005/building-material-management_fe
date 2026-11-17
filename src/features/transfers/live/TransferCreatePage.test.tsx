@@ -3,12 +3,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferCreatePage } from './TransferCreatePage';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), permission: true }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), permission: true, loading: false, stale: false }));
 vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'me' }), useHasPermission: () => mocks.permission }));
 vi.mock('./api', () => ({
   useLiveTransferQuery: () => ({}),
   useUpdateTransferMutation: () => [mocks.create, { isLoading: false }],
-  useTransferOptionsQuery: () => ({
+  useTransferOptionsQuery: (warehouseId?: string) => ({
     data: {
       warehouses: [
         { id: 'source', code: 'K1', name: 'Kho nguồn' },
@@ -16,7 +16,16 @@ vi.mock('./api', () => ({
       ],
       sourceWarehouseIds: ['source', 'destination'],
     },
-    currentData: { products: [{ id: 'product', sku: 'SP1', name: 'Gạch', baseUnit: 'PIECE' }] },
+    isFetching: !!warehouseId && mocks.loading,
+    currentData: warehouseId && mocks.stale ? undefined : {
+      products: [{ id: 'product', sku: 'SP1', name: 'Gạch', baseUnit: 'PIECE' }],
+      locations: [{id:'loc',warehouseId:'source',locationType:'STORAGE',isActive:true}],
+      holdingPoints: [{id:'point',locationId:'loc'}],
+      balances: [{id:'balance',holdingPointId:'point',batchId:'lot',quantityBase:'240',availableQtyBase:'192',qualityStatus:'GOOD',ownerType:'STORE'}],
+      batches: [{id:'lot',productId:'product',manufacturerLot:'L1',piecesPerCarton:4}],
+      units: [{code:'CARTON',name:'Thùng',isCarton:true}],
+      conversions: [{productId:'product',productBatchId:null,uom:{code:'PALLET',name:'Pallet'},basePerUnit:'48'}],
+    },
   }),
   useCreateTransferMutation: () => [mocks.create, { isLoading: false }],
 }));
@@ -24,6 +33,8 @@ vi.mock('./api', () => ({
 afterEach(cleanup);
 beforeEach(() => {
   mocks.permission = true;
+  mocks.loading = false;
+  mocks.stale = false;
   mocks.create.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'saved' }) });
 });
 
@@ -83,4 +94,27 @@ it('blocks the editor when the create permission is absent', () => {
   setup();
   expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
   expect(screen.queryByRole('button', { name: 'Tạo đơn chuyển kho' })).not.toBeInTheDocument();
+});
+
+it('shows source stock in pieces, cartons and equivalent pallets when selecting a product and lot', async () => {
+  setup();
+  await selectOption('Kho nguồn', 'Kho nguồn');
+  await selectOption('Sản phẩm', 'SP1 · Gạch');
+  const stock = screen.getByRole('region', {name:'Tồn kho nguồn'});
+  expect(stock).toHaveTextContent('Viên240192');
+  expect(stock).toHaveTextContent('Thùng6048');
+  expect(stock).toHaveTextContent('Pallet54');
+  await selectOption('Lô hàng', 'L1');
+  expect(stock).toHaveTextContent('Lô L1');
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it('does not expose stale stock while a warehouse selection is loading', async () => {
+  mocks.loading = true;
+  mocks.stale = true;
+  setup();
+  await selectOption('Kho nguồn', 'Kho nguồn');
+  expect(screen.getByRole('combobox', {name:'Sản phẩm'})).toBeDisabled();
+  expect(screen.queryByRole('region', {name:'Tồn kho nguồn'})).not.toBeInTheDocument();
+  expect(screen.getByText('Đang tải tồn kho nguồn…')).toBeInTheDocument();
 });
