@@ -66,7 +66,7 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, warehouseId: 'warehouse-a', supplierId: 'supplier-a',
-      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', unitPurchasePrice: '15000' }] });
+      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', uomCode: 'BOX', unitPurchasePrice: '15000' }] });
     expect(payloads[0]).not.toHaveProperty('id');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Mở đơn' }));
@@ -135,6 +135,42 @@ describe('API-backed PO draft actions', () => {
     await waitFor(() => expect(payloads).toHaveLength(2));
     expect(payloads[1]).toEqual(payloads[0]);
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? /Hủy/ : /Quay lại/ })).toBeDisabled();
+  });
+
+  it('switches a draft line to a supplier box, caps it at one whole box over approval and sends the unit', async () => {
+    order = { ...order, replenishmentRequestId: 'rr-1', draftEdit: { lines: [
+      { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '10', enteredUomCode: 'PIECE', unitPurchasePrice: '15000' },
+    ] } };
+    server.use(
+      http.get('*/replenishments/options', () => HttpResponse.json({ success: true, data: { products: [{ id: 'product-a', units: [
+        { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
+        { code: 'BOX', name: 'Hộp', basePerUnit: '3', isCarton: true },
+      ] }] } })),
+      http.get('*/replenishments/rr-1', () => HttpResponse.json({ success: true, data: {
+        id: 'rr-1', documentNo: 'RR-1', purchaseLineLinks: [], lines: [{ id: 'rr-line', approvedQtyBase: '10', conversionSnapshot: '1',
+          enteredUom: { id: 'piece', code: 'PIECE', name: 'Viên' }, baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' } }],
+      } })),
+      http.put('*/purchase-orders/:id', async ({ request }) => {
+        payloads.push(await request.json() as Record<string, unknown>);
+        return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'DRAFT' } });
+      }),
+    );
+    mount('accountant', ['purchase_order:update', 'supplier:read', 'purchase_order:read', 'replenishment_request:read']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa nháp' }));
+    const qty = await screen.findByLabelText('Số lượng đặt mua Gạch A');
+    const unit = screen.getByRole('combobox', { name: 'Đơn vị đặt Gạch A' });
+    await waitFor(() => expect(unit).not.toBeDisabled());
+    fireEvent.mouseDown(unit);
+    fireEvent.click(await screen.findByText('Hộp', { selector: '.ant-select-item-option-content' }));
+    expect(qty).toHaveValue('4');
+    fireEvent.change(qty, { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText(/Tối đa 4 Hộp/)).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+    fireEvent.change(qty, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect((payloads[0].lines as Array<Record<string, unknown>>)[0]).toMatchObject({ id: lineId, enteredQty: '4', uomCode: 'BOX' });
   });
 
   it('blocks a legacy draft with two lines for one RR line until the extra line is removed', async () => {

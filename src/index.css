@@ -337,6 +337,7 @@
   --size-modal-md: 640px;             /* Hộp thoại chỉnh sửa thông tin, form ngắn */
   --size-modal-lg: 880px;             /* Hộp thoại danh sách sản phẩm, chọn lô hàng */
   --size-modal-xl: 1140px;            /* Hộp thoại chi tiết đơn hàng, phiếu nhập xuất kho */
+  --size-modal-2xl: 1280px;           /* Hộp thoại bảng nhập liệu nhiều cột (tạo đơn mua hàng) */
   --size-drawer-width: 460px;         /* Chiều rộng ngăn kéo bộ lọc nâng cao */
 
   /* Kích thước bo góc chuẩn (Border Radius) */
@@ -622,8 +623,14 @@ body,
 
 .eclaim-data-table:hover::-webkit-scrollbar-thumb,
 .eclaim-data-table .ant-table-content:hover::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body:hover::-webkit-scrollbar-thumb {
+.eclaim-data-table .ant-table-body:hover::-webkit-scrollbar-thumb,
+.visible-table-scroll .ant-table-content:hover::-webkit-scrollbar-thumb,
+.visible-table-scroll .ant-table-body:hover::-webkit-scrollbar-thumb {
   background-color: #94a3b8;
+}
+
+.po-lines-table .ant-table-tbody > tr > td {
+  vertical-align: top !important;
 }
 
 /* --- Input nhập trực tiếp trong ô: không viền (quy ước UI #8) --- */
