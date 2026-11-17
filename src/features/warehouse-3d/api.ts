@@ -1,7 +1,7 @@
 import { baseApi } from '@shared/lib';
 import type { Layout } from './types';
 const api=baseApi.injectEndpoints({endpoints:builder=>({
-  saveWarehouseLayout:builder.mutation<{data:{layout:Layout;updatedAt:string;appliedAt?:string;issues?:string[]}},{id:string;layout:Layout;expectedUpdatedAt:string;apply?:boolean}>({
+  saveWarehouseLayout:builder.mutation<{data:{layout:Layout;updatedAt:string;appliedAt?:string;issues?:string[];warnings?:string[]}},{id:string;layout:Layout;expectedUpdatedAt:string;apply?:boolean}>({
     query:({id,...body})=>({url:`/warehouse-catalogue/${id}/layout`,method:'PUT',body}),invalidatesTags:['NativeStock'],
   }),
 })});

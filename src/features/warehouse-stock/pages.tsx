@@ -45,11 +45,35 @@ export function NativeWarehousesPage() {
   </main>;
 }
 
+async function toggleLocationStatus(
+  location: { id: string; isActive: boolean; version: number },
+  saveLocation: ReturnType<typeof useSaveNativeLocationMutation>[0],
+  setStatusError: (message: string) => void,
+  onSuccess: () => void,
+) {
+  setStatusError('');
+  try {
+    await saveLocation({
+      id: location.id,
+      body: {
+        isActive: !location.isActive,
+        expectedVersion: location.version,
+        idempotencyKey: crypto.randomUUID(),
+      },
+    }).unwrap();
+    onSuccess();
+  } catch (cause) {
+    setStatusError(errorText(cause));
+  }
+}
+
 export function NativeWarehouseDetailPage() {
   const { id = '' } = useParams();
   const warehouse = useWarehouseDetailQuery(id);
   const controls = useFilters();
   const query = useNativeLocationsQuery({ ...controls.query, warehouseId: id }, { skip: !warehouse.data || !!warehouse.error });
+  const [saveLocation, saveState] = useSaveNativeLocationMutation();
+  const [statusError, setStatusError] = useState('');
   const navigate = useNavigate();
   const canCreate = useHasPermission('warehouse_location:create');
   const canEdit = useHasPermission('warehouse_location:update');
@@ -61,7 +85,22 @@ export function NativeWarehouseDetailPage() {
     { title: 'Loại', render: (_, location) => kinds[location.locationType] ?? location.locationType },
     { title: 'Trạng thái', render: (_, location) => location.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động' },
     { title: 'Kích thước sử dụng (mm)', render: (_, location) => location.usableLengthMm && location.usableWidthMm ? `${location.usableLengthMm} × ${location.usableWidthMm}` : 'Chưa cấu hình' },
-    { title: 'Thao tác', render: (_, location) => <Button onClick={() => navigate('/warehouses/locations/' + location.id)}>Xem</Button> },
+    { title: 'Thao tác', render: (_, location) => (
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => navigate('/warehouses/locations/' + location.id)}>Xem</Button>
+        {canEdit && (
+          <Button
+            disabled={saveState.isLoading}
+            onClick={() => void toggleLocationStatus(location, saveLocation, setStatusError, () => {
+              void warehouse.refetch?.();
+              void query.refetch?.();
+            })}
+          >
+            {location.isActive ? 'Ngừng hoạt động' : 'Kích hoạt'}
+          </Button>
+        )}
+      </div>
+    ) },
   ];
   return <main className="operations-page native-stock space-y-5">
     <Header title={row ? row.name : 'Chi tiết kho'} back="/warehouses" subtitle="Thông tin kho và các vị trí lưu trữ thuộc kho này."
@@ -74,6 +113,7 @@ export function NativeWarehouseDetailPage() {
           <label>Loại vị trí<select value={controls.filters.type} onChange={event => controls.update({ type: event.target.value })}><option value="">Tất cả loại</option>{Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Trạng thái<select value={controls.filters.active} onChange={event => controls.update({ active: event.target.value })}><option value="">Tất cả trạng thái</option><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></label>
         </form>
+        {statusError && <Alert type="error" message={statusError} />}
         {query.error ? <Alert type="error" message={errorText(query.error)} /> : <Table rowKey="id" loading={query.isFetching} dataSource={query.currentData?.items ?? []} columns={columns} pagination={pager(controls, query.currentData?.total)} locale={{ emptyText: 'Kho này chưa có vị trí phù hợp với bộ lọc.' }} />}
       </section>
     </>}
@@ -81,7 +121,7 @@ export function NativeWarehouseDetailPage() {
 }
 function WarehouseForm({initial}:{initial?:Warehouse}){const navigate=useNavigate(),[save,state]=useSaveWarehouseMutation(),retry=useRetryableCommand(),[error,setError]=useState('');const [form,setForm]=useState<WarehouseInput>({code:initial?.code??'',name:initial?.name??'',address:initial?.address??'',description:initial?.description??'',lengthMm:String(initial?.lengthMm??''),widthMm:String(initial?.widthMm??''),clearHeightMm:String(initial?.clearHeightMm??''),isActive:initial?.isActive??true,idempotencyKey:''});const set=(key:keyof WarehouseInput,value:string|boolean)=>setForm(old=>({...old,[key]:value}));return <form className="movement-editor-form space-y-5" onSubmit={async e=>{e.preventDefault();setError('');const body={...form,idempotencyKey:crypto.randomUUID(),...(initial&&{expectedUpdatedAt:initial.updatedAt})};try{await retry.run('warehouse',body,payload=>save({id:initial?.id,body:payload}).unwrap());navigate('/warehouses',{replace:true});}catch(cause){setError(errorText(cause));}}}><fieldset disabled={state.isLoading||retry.uncertain} className="grid gap-5 md:grid-cols-2"><label>Mã kho<input required maxLength={60} disabled={!!initial} value={form.code} onChange={e=>set('code',e.target.value)}/></label><label>Tên kho<input required maxLength={160} value={form.name} onChange={e=>set('name',e.target.value)}/></label><label>Địa chỉ<input maxLength={500} value={form.address} onChange={e=>set('address',e.target.value)}/></label><label>Chiều dài (mm)<input required inputMode="decimal" value={form.lengthMm} onChange={e=>set('lengthMm',e.target.value)}/></label><label>Chiều rộng (mm)<input required inputMode="decimal" value={form.widthMm} onChange={e=>set('widthMm',e.target.value)}/></label><label>Chiều cao thông thủy (mm)<input required inputMode="decimal" value={form.clearHeightMm} onChange={e=>set('clearHeightMm',e.target.value)}/></label><label className="md:col-span-2">Mô tả<textarea maxLength={500} value={form.description} onChange={e=>set('description',e.target.value)}/></label><label>Trạng thái<select value={String(form.isActive)} onChange={e=>set('isActive',e.target.value==='true')}><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></label></fieldset><p className="text-sm text-text-secondary">Mã kho không đổi sau khi tạo. Không thể ngừng kho còn tồn, giữ hàng hoặc nhiệm vụ mở.</p>{error&&<Alert type="error" message={error}/>}<footer className="movement-form-footer"><Button onClick={()=>navigate('/warehouses')}>Quay lại</Button><Button htmlType="submit" type="primary" loading={state.isLoading}>{retry.uncertain?'Kiểm tra / thử lại':'Lưu kho'}</Button></footer></form>}
 export function NativeWarehouseEditor(){const {id}=useParams(),query=useWarehouseDetailQuery(id??'',{skip:!id}),allowed=useHasPermission(id?'warehouse_location:update':'warehouse_location:create');return <main className="operations-page movement-editor space-y-5"><Header title={id?'Cập nhật kho cửa hàng':'Thêm kho cửa hàng'} back="/warehouses" subtitle="Quản lý danh mục kho; thay đổi kích thước sẽ được kiểm tra theo tồn thực tế."/>{!allowed?<Alert type="error" message="Bạn không có quyền thực hiện."/>:query.error?<Alert type="error" message={errorText(query.error)}/>:id&&!query.data?<p>Đang tải…</p>:<WarehouseForm initial={id?query.data:undefined}/>}</main>}
-export function NativeLocationPage(){const {id=''}=useParams(),query=useNativeLocationQuery(id),canEdit=useHasPermission('warehouse_location:update'),row=query.data;return <main className="operations-page native-stock space-y-5"><Header title={row?`Vị trí ${row.code}`:'Chi tiết vị trí'} back={row ? "/warehouses/"+row.warehouseId : "/warehouses"} actions={row&&canEdit&&<Link className="movement-create-link" to={'/warehouses/locations/'+id+'/edit'}>Cập nhật vị trí</Link>}/>{query.error?<Alert type="error" message={errorText(query.error)}/>:!row?<p>Đang tải vị trí…</p>:<><Facts items={[[ 'Kho',row.warehouse?.name],['Tên vị trí',row.name],['Khu vực',row.areaCode],['Loại',kinds[row.locationType]],['Trạng thái',row.isActive?'Đang hoạt động':'Ngừng hoạt động'],['Khóa kiểm kê',row.locked?'Đang khóa':'Không khóa'],['Nhiệm vụ mở',row.openTaskCount],['Cho phép lấy hàng',row.isPickable?'Có':'Không'],['Kích thước (mm)',`${row.usableLengthMm??'—'} × ${row.usableWidthMm??'—'} × ${row.warehouse?.clearHeightMm??'—'}`],['Thể tích sử dụng (mm³)',row.capacity?.capacityMm3],['Thể tích đã chiếm (mm³)',row.capacity?.occupiedMm3],['Mô tả',row.description]]}/><section className="space-y-3"><h2>Hàng hóa tại vị trí</h2><Table rowKey="id" dataSource={row.stock} columns={[{title:'SKU',dataIndex:'sku'},{title:'Sản phẩm',dataIndex:'product'},{title:'Lô',dataIndex:'batch'},{title:'Chất lượng',render:(_,r)=>qualities[r.quality]??r.quality},{title:'Chủ hàng',render:(_,r)=>owners[r.ownerType]??r.ownerType},{title:'Số lượng',dataIndex:'quantityBase'},{title:'Đơn vị',dataIndex:'unit'}]}/></section></>}</main>;}
+export function NativeLocationPage(){const {id=''}=useParams(),query=useNativeLocationQuery(id),canEdit=useHasPermission('warehouse_location:update'),row=query.data;const [saveLocation, saveState] = useSaveNativeLocationMutation();const [statusError, setStatusError] = useState('');return <main className="operations-page native-stock space-y-5"><Header title={row?`Vị trí ${row.code}`:'Chi tiết vị trí'} back={row ? "/warehouses/"+row.warehouseId : "/warehouses"} actions={row&&canEdit&&<><Button disabled={saveState.isLoading || row.locked} onClick={() => void toggleLocationStatus(row, saveLocation, setStatusError, () => { void query.refetch?.(); })}>{row.isActive ? 'Ngừng hoạt động' : 'Kích hoạt'}</Button><Link className="movement-create-link" to={'/warehouses/locations/'+id+'/edit'}>Cập nhật vị trí</Link></>}/>{statusError&&<Alert type="error" message={statusError}/>}{query.error?<Alert type="error" message={errorText(query.error)}/>:!row?<p>Đang tải vị trí…</p>:<><Facts items={[[ 'Kho',row.warehouse?.name],['Tên vị trí',row.name],['Khu vực',row.areaCode],['Loại',kinds[row.locationType]],['Trạng thái',row.isActive?'Đang hoạt động':'Ngừng hoạt động'],['Khóa kiểm kê',row.locked?'Đang khóa':'Không khóa'],['Nhiệm vụ mở',row.openTaskCount],['Cho phép lấy hàng',row.isPickable?'Có':'Không'],['Kích thước (mm)',`${row.usableLengthMm??'—'} × ${row.usableWidthMm??'—'} × ${row.warehouse?.clearHeightMm??'—'}`],['Thể tích sử dụng (mm³)',row.capacity?.capacityMm3],['Thể tích đã chiếm (mm³)',row.capacity?.occupiedMm3],['Mô tả',row.description]]}/><section className="space-y-3"><h2>Hàng hóa tại vị trí</h2><Table rowKey="id" dataSource={row.stock} columns={[{title:'SKU',dataIndex:'sku'},{title:'Sản phẩm',dataIndex:'product'},{title:'Lô',dataIndex:'batch'},{title:'Chất lượng',render:(_,r)=>qualities[r.quality]??r.quality},{title:'Chủ hàng',render:(_,r)=>owners[r.ownerType]??r.ownerType},{title:'Số lượng',dataIndex:'quantityBase'},{title:'Đơn vị',dataIndex:'unit'}]}/></section></>}</main>;}
 export function NativeLocationEditor(){const {id}=useParams(),query=useNativeLocationQuery(id??'',{skip:!id}),allowed=useHasPermission(id?'warehouse_location:update':'warehouse_location:create');return <main className="operations-page movement-editor space-y-5"><Header title={id?'Cập nhật vị trí lưu trữ':'Thêm vị trí lưu trữ'} back="/warehouses" subtitle="Cập nhật danh mục vị trí không làm thay đổi tồn kho."/>{!allowed?<Alert type="error" message="Bạn không có quyền thực hiện."/>:query.error?<Alert type="error" message={errorText(query.error)}/>:id&&!query.currentData?<p>Đang tải…</p>:<LocationForm key={id??'create'} initial={id?query.currentData:undefined}/>}</main>;}
 function LocationForm({initial}:{initial?:LocationDetail}){const [searchParams]=useSearchParams();const navigate=useNavigate(),options=useWarehouseOptionsQuery('locations'),[save,state]=useSaveNativeLocationMutation(),retry=useRetryableCommand(),[error,setError]=useState('');const [form,setForm]=useState<Omit<LocationInput,'idempotencyKey'|'expectedVersion'>>({warehouseId:initial?.warehouseId??searchParams.get('warehouseId')??'',code:initial?.code??'',name:initial?.name??'',areaCode:initial?.areaCode??'',locationType:initial?.locationType??'STORAGE',usableLengthMm:String(initial?.usableLengthMm??''),usableWidthMm:String(initial?.usableWidthMm??''),description:initial?.description??'',isPickable:initial?.isPickable??false,isActive:initial?.isActive??true});return <form className="movement-editor-form space-y-5" onSubmit={async e=>{e.preventDefault();setError('');try{const body={...form,idempotencyKey:crypto.randomUUID(),...(initial&&{expectedVersion:initial.version})};const result=await retry.run('location',body,payload=>save({id:initial?.id,body:payload}).unwrap()) as {id:string};navigate('/warehouses/locations/'+result.id,{replace:true});}catch(cause){setError(errorText(cause));}}}><fieldset disabled={state.isLoading||retry.uncertain||initial?.locked} className="grid gap-5 md:grid-cols-2"><label>Kho<select required disabled={!!initial} value={form.warehouseId} onChange={e=>setForm({...form,warehouseId:e.target.value})}><option value="">Chọn kho</option>{options.data?.warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label><label>Mã vị trí<input required maxLength={50} value={form.code} onChange={e=>setForm({...form,code:e.target.value})}/></label><label>Tên vị trí<input required maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Khu vực<input maxLength={50} value={form.areaCode} onChange={e=>setForm({...form,areaCode:e.target.value})}/></label><label>Loại vị trí<select value={form.locationType} onChange={e=>setForm({...form,locationType:e.target.value,isPickable:e.target.value==='STORAGE'&&form.isPickable})}>{Object.entries(kinds).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{(['usableLengthMm','usableWidthMm'] as const).map(key=><label key={key}>{key==='usableLengthMm'?'Chiều dài sử dụng (mm)':'Chiều rộng sử dụng (mm)'}<input required inputMode="decimal" value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}<label>Mô tả<textarea maxLength={500} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><label><span><input type="checkbox" checked={form.isPickable} disabled={form.locationType!=='STORAGE'} onChange={e=>setForm({...form,isPickable:e.target.checked})}/> Cho phép lấy hàng</span></label><label>Trạng thái<select value={String(form.isActive)} onChange={e=>setForm({...form,isActive:e.target.value==='true'})}><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></label></fieldset>{initial?.locked&&<Alert type="warning" message="Vị trí đang khóa kiểm kê; không thể cập nhật."/>}{options.error&&<Alert type="error" message={errorText(options.error)}/>}<p className="text-sm text-text-secondary">Không thể ngừng vị trí còn hàng, giữ hàng hoặc nhiệm vụ mở. Sức chứa được kiểm tra lại khi lưu.</p>{error&&<Alert type="error" message={error}/>}<footer className="movement-form-footer"><Button disabled={state.isLoading||retry.uncertain} onClick={()=>navigate(initial?'/warehouses/locations/'+initial.id:'/warehouses')}>Quay lại</Button><Button htmlType="submit" type="primary" disabled={initial?.locked||!!options.error} loading={state.isLoading}>{retry.uncertain?'Kiểm tra / thử lại':'Lưu vị trí'}</Button></footer></form>;}
 const qty=(value?:string,unit?:string)=>value==null?'—':`${value} ${unit??''}`;

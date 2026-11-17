@@ -20,19 +20,26 @@ describe('BF03 committed quantities', () => {
   it('sums ledger quantities exactly without floating point conversion', () => {
     const value = document();
     value.transactions = [{ _id: 'posting', occurredAt: '2026-11-07', operation: 'RELOCATE', movements: [{ sourceLineId: 'line', quantityBase: '0.1' }, { sourceLineId: 'line', quantityBase: '0.2' }] }];
-    expect(presentMove(value).lines[0].actualQtyBase).toBe('0.3');
+    expect(presentMove(value).lines[0]).toMatchObject({ actualQtyBase: '0.3', remainingQtyBase: '3.7' });
   });
+});
+
+it('retains exact progress and every trip performer in a partial order', () => {
+  const value = document(); value.workflowStatus = 'PARTIAL';
+  value.transactions = [{ _id: 'first', occurredAt: '2026-11-17', operation: 'RELOCATE', performedByName: 'Warehouse Staff', movements: [{ sourceLineId: 'line', quantityBase: '1' }] }, { _id: 'second', occurredAt: '2026-11-17', operation: 'RELOCATE', performedByName: 'Warehouse Staff', movements: [{ sourceLineId: 'line', quantityBase: '1' }] }];
+  expect(presentMove(value).lines[0]).toMatchObject({ actualQtyBase: '2', remainingQtyBase: '2' });
+  expect(presentMove(value).postings.map(p => p.performedByName)).toEqual(['Warehouse Staff', 'Warehouse Staff']);
 });
 
 const options = (): Parameters<typeof presentMoveOptions>[0] => ({warehouses:[],locations:[{id:'loc',code:'A',locationType:'STORAGE',isAllocatable:true}],holdingPoints:[{id:'point',locationId:'loc'}],balances:[{id:'stock',version:1,holdingPointId:'point',batchId:'batch',quantityBase:'8',qualityStatus:'GOOD',ownerType:'STORE',packagingPortions:[{packagingState:'SEALED'}]}],batches:[{id:'batch',productId:'product',manufacturerLot:'L1',piecesPerCarton:4,identificationStatus:'VERIFIED'}],products:[{id:'product',name:'Gạch',sku:'SP1',baseUnit:'Viên',isActive:true}],units:[{id:'piece',code:'Viên',isCarton:false},{id:'box',code:'BOX',isCarton:true}],conversions:[]});
 it('never invents a carton conversion from packaging alone',()=>{expect(presentMoveOptions(options()).balances[0].units.map(u=>u.unit)).toEqual(['Viên']);});
 it('uses active server UOM codes and matching lot carton conversion',()=>{const d=options();d.conversions=[{productId:'product',productBatchId:'other',uomId:'box',basePerUnit:'6'},{productId:'product',productBatchId:'batch',uomId:'box',basePerUnit:'4.000'}];expect(presentMoveOptions(d).balances[0]).toMatchObject({baseUnit:'Viên',sealedOnly:true,units:[{unit:'Viên',basePerUnit:'1',isCarton:false},{unit:'BOX',basePerUnit:'4',isCarton:true}]});});
 
-it('shows warehouse and location codes/names while preserving command IDs',()=>{
+it('shows warehouse and location names while preserving command IDs',()=>{
  const value=document();value.warehouse={id:'wh',code:'K-GACH-01',name:'Kho gạch trung tâm'};
  value.items[0].fromLocation={id:'a',code:'G-01-2',name:'Ô AP6601 · A02'};value.items[0].toLocation={id:'b',code:'G-04-1',name:'Ô AP6603 · A01'};value.items[0].lot={id:'lot',manufacturerLot:'LOT-01'};
- const result=presentMove(value);expect(result.warehouseName).toBe('K-GACH-01 · Kho gạch trung tâm');
- expect(result.lines[0]).toMatchObject({fromLocationId:'a',toLocationId:'b',fromLocationCode:'G-01-2',toLocationCode:'G-04-1',fromLocationLabel:'G-01-2 · Ô AP6601 · A02',toLocationLabel:'G-04-1 · Ô AP6603 · A01',lot:{manufacturerLot:'LOT-01'}});
+ const result=presentMove(value);expect(result.warehouseName).toBe('Kho gạch trung tâm');
+ expect(result.lines[0]).toMatchObject({fromLocationId:'a',toLocationId:'b',fromLocationCode:'G-01-2',toLocationCode:'G-04-1',fromLocationLabel:'Ô AP6601 · A02',toLocationLabel:'Ô AP6603 · A01',lot:{manufacturerLot:'LOT-01'}});
 });
 it('uses descriptive missing-reference labels instead of leaking IDs',()=>{
  const result=presentMove(document());expect(result.warehouseName).toBe('Kho không còn trong danh mục');expect(result.lines[0].fromLocationLabel).toBe('Vị trí nguồn không còn trong danh mục');expect(result.lines[0].toLocationLabel).toBe('Vị trí đích không còn trong danh mục');expect(result.lines[0].lot?.manufacturerLot).toBe('Chưa xác định lô');

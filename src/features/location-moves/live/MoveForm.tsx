@@ -29,6 +29,13 @@ type Selection = { unit: string; quantity: string };
 type BalanceRow = LocationMoveOptions['balances'][number];
 type MovePrefill = { warehouseId: string; fromLocationId: string; balanceIds: string[]; reason: string };
 
+const QUICK_MOVE_REASONS = [
+  'Sắp xếp lại kệ gạch',
+  'Dồn lô cùng màu/cỡ',
+  'Dọn ô đón hàng nhập',
+  'Chuyển ra khu vực xuất',
+];
+
 export function MoveForm({
   initial,
   prefill,
@@ -116,18 +123,36 @@ export function MoveForm({
         onDone(result.id);
         return;
       }
-      if (!warehouse || !source || !destination || source === destination || !reason.trim()) {
-        throw Error('Chọn kho, vị trí nguồn, vị trí đích khác nguồn và nhập lý do.');
+      if (!warehouse) {
+        throw Error('Vui lòng chọn kho.');
+      }
+      if (!source) {
+        throw Error('Vui lòng chọn vị trí nguồn.');
+      }
+      if (!destination) {
+        throw Error('Vui lòng chọn vị trí đích.');
+      }
+      if (source === destination) {
+        throw Error('Vị trí đích phải khác vị trí nguồn.');
       }
       const entries = Object.entries(selected);
-      if (!entries.length || entries.length > 100) {
-        throw Error('Chọn từ 1 đến 100 dòng hàng để lập một lệnh.');
+      if (!entries.length) {
+        throw Error('Vui lòng chọn ít nhất 1 dòng hàng cần chuyển.');
+      }
+      if (entries.length > 100) {
+        throw Error('Chỉ được chọn tối đa 100 dòng hàng trong một lệnh.');
+      }
+      if (!reason.trim()) {
+        throw Error('Vui lòng nhập lý do chuyển.');
       }
       const lines = entries.map(([id, choice]) => {
         const balance = rows.find((b) => b.id === id);
         const unit = balance?.units.find((u) => u.unit === choice.unit);
+        if (!choice.quantity.trim()) {
+          throw Error(`Vui lòng nhập số lượng chuyển cho mã hàng ${balance?.productSku || id}.`);
+        }
         if (!balance || !unit || !/^[1-9]\d*$/.test(choice.quantity)) {
-          throw Error('Số thùng hoặc viên phải là số nguyên dương.');
+          throw Error(`${balance?.productSku ? `${balance.productSku}: ` : ''}Số thùng hoặc viên phải là số nguyên dương.`);
         }
         const base = BigInt(choice.quantity) * BigInt(unit.basePerUnit);
         if (base > BigInt(balance.qtyBase)) {
@@ -206,10 +231,11 @@ export function MoveForm({
       title: 'Tên hàng / lô',
       key: 'productName',
       render: (_value, row) => (
-        <div className="min-w-44 space-y-0.5">
-          <div className="font-medium text-text-main">{row.productName || '—'}</div>
-          <div className="text-xs text-text-secondary">
-            Lô {row.manufacturerLot || '—'} · {row.ownerType === 'STORE' ? 'Cửa hàng' : 'Giữ hộ'}
+        <div className="min-w-44 space-y-1">
+          <div className="font-semibold text-text-main">{row.productName || '—'}</div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+            <Tag className="m-0">Lô {row.manufacturerLot || '—'}</Tag>
+            {row.ownerType !== 'STORE' && <Tag color="purple" className="m-0">Giữ hộ</Tag>}
           </div>
         </div>
       ),
@@ -304,10 +330,10 @@ export function MoveForm({
         title={
           <div>
             <h2 className="m-0 text-base font-semibold text-text-main">
-              {initial ? 'Thông tin cập nhật' : 'Thông tin & hàng hóa chuyển'}
+              {initial ? 'Thông tin cập nhật' : 'Bước 1 · Chọn kho và vị trí chuyển'}
             </h2>
             <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
-              Chọn hàng tại một vị trí nguồn. Chỉ chuyển nguyên thùng hoặc nguyên phần hàng lẻ đã có sẵn.
+              Chọn kho, ô/kệ đang chứa gạch và ô/kệ muốn chuyển tới.
             </p>
           </div>
         }
@@ -336,7 +362,7 @@ export function MoveForm({
                 }}
                 options={(catalogue.data?.warehouses ?? []).map((w) => ({
                   value: w.id,
-                  label: `${w.code} · ${w.name}`,
+                  label: w.name || w.code,
                 }))}
               />
             </div>
@@ -364,7 +390,7 @@ export function MoveForm({
                 }}
                 options={locations.map((l) => ({
                   value: l.id,
-                  label: `${l.code}${l.name && l.name !== l.code ? ` · ${l.name}` : ''}`,
+                  label: l.name?.trim() || l.code,
                 }))}
               />
             </div>
@@ -387,14 +413,26 @@ export function MoveForm({
                   .filter((l) => l.id !== source)
                   .map((l) => ({
                     value: l.id,
-                    label: `${l.code}${l.name && l.name !== l.code ? ` · ${l.name}` : ''}`,
+                    label: l.name?.trim() || l.code,
                   }))}
               />
             </div>
           </div>
 
+          {!source && (
+            <div className="rounded-lg border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
+              Chọn <strong className="text-text-main">Kho</strong> và <strong className="text-text-main">Vị trí nguồn</strong> ở trên để hiển thị danh sách gạch đang có tại kệ/ô đó.
+            </div>
+          )}
+
           {source && (
             <div className="space-y-3 border-t border-border-divider pt-4">
+              <div>
+                <h3 className="m-0 text-sm font-semibold text-text-main">Bước 2 · Chọn gạch & số lượng cần chuyển</h3>
+                <p className="m-0 mt-0.5 text-xs text-text-secondary">
+                  Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên thùng).
+                </p>
+              </div>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="w-full lg:max-w-sm">
                   <Input
@@ -442,7 +480,7 @@ export function MoveForm({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                 <span>
                   Đã chọn <strong className="tabular-nums text-text-main">{Object.keys(selected).length}</strong> /{' '}
-                  <strong className="tabular-nums text-text-main">{rows.length}</strong> dòng. Chuyển toàn bộ bao gồm cả hàng đang bị ẩn bởi bộ lọc tìm kiếm.
+                  <strong className="tabular-nums text-text-main">{rows.length}</strong> dòng.
                 </span>
               </div>
 
@@ -468,10 +506,24 @@ export function MoveForm({
             </div>
           )}
 
-          <div className="min-w-0">
-            <label htmlFor="move-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
-              Lý do chuyển <span className="text-text-danger">*</span>
+          <div className="min-w-0 space-y-2 border-t border-border-divider pt-4">
+            <label htmlFor="move-reason-input" className="block text-xs font-semibold text-text-main">
+              Bước 3 · Lý do chuyển <span className="text-text-danger">*</span>
             </label>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_MOVE_REASONS.map((sample) => (
+                <Button
+                  key={sample}
+                  htmlType="button"
+                  size="sm"
+                  variant={reason === sample ? 'primary' : 'outline'}
+                  disabled={formDisabled}
+                  onClick={() => setReason(sample)}
+                >
+                  {sample}
+                </Button>
+              ))}
+            </div>
             <Input
               id="move-reason-input"
               aria-label="Lý do chuyển"
