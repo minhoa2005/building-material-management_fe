@@ -342,7 +342,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
               label="Nhà cung cấp"
               rules={[{ required: true, message: 'Chọn nhà cung cấp.' }]}
             >
-              <Select loading={suppliers.isLoading} options={options} showSearch optionFilterProp="label" />
+              <Select loading={suppliers.isFetching} options={options} showSearch optionFilterProp="label" />
             </Form.Item>
             <Form.Item
               name="expectedOn"

@@ -8,7 +8,20 @@ import {
   SaveOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  DetailPageSkeleton,
+  InlineValueSkeleton,
+  Input,
+  PageContainer,
+  PageHeader,
+  Select,
+  TableSkeleton,
+  Tag,
+  message,
+} from '@shared/ui';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
@@ -107,7 +120,8 @@ export const InspectionFormPage: React.FC = () => {
   const [override, setOverride] = useState<{ key: string; form: Draft }>();
   const [formErrors, setFormErrors] = useState<RowErrors>({});
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [working, setWorking] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'draft' | 'confirm' | null>(null);
+  const working = pendingAction !== null;
   const [retry, setRetry] = useState(false);
   const pending = useRef<PendingInspection | undefined>(undefined);
   const formKey = isCreate ? targetPoId : id;
@@ -199,7 +213,7 @@ export const InspectionFormPage: React.FC = () => {
       };
       pending.current = command;
     }
-    setWorking(true);
+    setPendingAction((command.confirm ? 'confirm' : 'draft'));
     try {
       command.saved ??= (command.id && command.version != null
         ? await updateInspection({ id: command.id, body: { ...command.form, expectedVersion: command.version, operationKey: command.key } }).unwrap()
@@ -250,11 +264,21 @@ export const InspectionFormPage: React.FC = () => {
       }
       message.error(commandError(error, uncertain ? 'Chưa xác định kết quả. Hãy thử lại.' : 'Không thể lưu phiếu'));
     } finally {
-      setWorking(false);
+      setPendingAction(null);
     }
   };
 
-  if (!isCreate && inspectionDetailQuery.isLoading) return <div className="p-6">Đang tải phiếu kiểm hàng…</div>;
+  if (!isCreate && inspectionDetailQuery.isLoading) {
+    return (
+      <DetailPageSkeleton
+        title="Phiếu kiểm hàng"
+        breadcrumbItems={[{ title: 'Kiểm hàng', path: '/inspections' }, 'Chi tiết']}
+        ariaLabel="Đang tải phiếu kiểm hàng"
+        tableRows={4}
+        tableColumns={7}
+      />
+    );
+  }
   if (!isCreate && !inspectionDoc) return <Alert type="error" message="Không tải được phiếu kiểm hàng" />;
 
   // Counted units differ per line, so totals are shown as cartons + loose pieces, base units and m².
@@ -339,19 +363,31 @@ export const InspectionFormPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Nhà cung cấp</label>
-              <Input
-                disabled
-                value={poData?.supplier?.name || poData?.supplier?.code || '—'}
-                className="font-medium truncate"
-              />
+              {targetPoId && poDetailQuery.isFetching && !poData ? (
+                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                  <InlineValueSkeleton ariaLabel="Đang tải nhà cung cấp" className="w-32" />
+                </div>
+              ) : (
+                <Input
+                  disabled
+                  value={poData?.supplier?.name || poData?.supplier?.code || '—'}
+                  className="font-medium truncate"
+                />
+              )}
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Kho tiếp nhận *</label>
-              <Input
-                disabled
-                value={poData?.warehouse?.name || poData?.warehouse?.code || '—'}
-                className="font-medium"
-              />
+              {targetPoId && poDetailQuery.isFetching && !poData ? (
+                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                  <InlineValueSkeleton ariaLabel="Đang tải kho tiếp nhận" className="w-28" />
+                </div>
+              ) : (
+                <Input
+                  disabled
+                  value={poData?.warehouse?.name || poData?.warehouse?.code || '—'}
+                  className="font-medium"
+                />
+              )}
             </div>
             <div>
               <label className="block text-slate-500 mb-1">Số phiếu giao NCC</label>
@@ -462,7 +498,13 @@ export const InspectionFormPage: React.FC = () => {
             message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
             description={!poListLoading && !poListError && purchaseOrders.length === 0
               ? 'Hiện chưa có đơn mua nào ở trạng thái Chờ nhận hoặc Nhận một phần trong kho bạn phụ trách.' : undefined} />
-          : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
+          : isCreate && contextQuery.isFetching && !context ? (
+            <TableSkeleton
+              rows={4}
+              columns={6}
+              ariaLabel="Đang tải dữ liệu kiểm hàng của đơn mua"
+            />
+          ) : isCreate && context && defaultLines(context).length === 0 ? <Alert type="info" message="Đơn đã nhận đủ" /> : <InspectionLinesGrid
             lines={lines}
             context={context}
             readOnly={locked}
@@ -498,6 +540,7 @@ export const InspectionFormPage: React.FC = () => {
             variant="outline"
             leftIcon={<SaveOutlined />}
             onClick={() => void run(false)}
+            loading={pendingAction === 'draft'}
             disabled={working || retry || !lines.length}
           >
             Lưu nháp
@@ -506,7 +549,7 @@ export const InspectionFormPage: React.FC = () => {
             type="primary"
             leftIcon={<CheckCircleOutlined />}
             onClick={() => void run(true)}
-            loading={working}
+            loading={pendingAction === 'confirm'}
             disabled={!retry && (!lines.length || (isCreate ? !canConfirm : !inspectionDoc?.capabilities?.confirm))}
           >
             {retry ? 'Thử lại' : 'Chốt kiểm'}

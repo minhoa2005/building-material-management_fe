@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
-import { Alert, Button, Card, Checkbox, Dialog, Form, Input, message, Tag } from '@shared/ui';
+import { Alert, Button, Card, Checkbox, Dialog, Form, Input, TableSkeleton, message, Tag } from '@shared/ui';
 import {
   useCreateReplenishmentMutation,
   useEvaluateReplenishmentMutation,
@@ -662,24 +662,32 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                 />
 
                 {/* Bảng sản phẩm với Double Scroll (cuộn ngang kép) và cuộn dọc */}
-                <Form.List name="lines">
-                  {(fields, { remove }) => (
-                    <ReplenishmentProductTable
-                      fields={fields}
-                      remove={remove}
-                      form={form}
-                      lines={lines}
-                      products={products}
-                      sources={sources}
-                      evaluations={evaluations}
-                      warehouseId={effectiveWarehouseId}
-                      requestId={initialData?.id}
-                      authorized={authorized}
-                      invalidLineNos={invalidLineNos}
-                      onInvalidate={invalidateEvaluation}
-                    />
-                  )}
-                </Form.List>
+                {loadingOptions && products.length === 0 ? (
+                  <TableSkeleton
+                    rows={4}
+                    columns={5}
+                    ariaLabel="Đang tải danh mục sản phẩm và kho"
+                  />
+                ) : (
+                  <Form.List name="lines">
+                    {(fields, { remove }) => (
+                      <ReplenishmentProductTable
+                        fields={fields}
+                        remove={remove}
+                        form={form}
+                        lines={lines}
+                        products={products}
+                        sources={sources}
+                        evaluations={evaluations}
+                        warehouseId={effectiveWarehouseId}
+                        requestId={initialData?.id}
+                        authorized={authorized}
+                        invalidLineNos={invalidLineNos}
+                        onInvalidate={invalidateEvaluation}
+                      />
+                    )}
+                  </Form.List>
+                )}
               </div>
             </Card>
           </section>

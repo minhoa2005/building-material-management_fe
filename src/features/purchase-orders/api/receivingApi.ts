@@ -16,15 +16,6 @@ export interface IntakeLine {
   handlingNote?: string;
 }
 
-export interface PutawayLineProgress {
-  receivedQtyBase?: string;
-  placedQtyBase?: string;
-  claimedQtyBase?: string;
-  unplacedQtyBase?: string;
-  unplannedQtyBase?: string;
-  placementVersion?: number;
-}
-
 export interface PackagingSnapshot {
   packageUnit: string;
   baseUnitsPerPackage: string;
@@ -35,6 +26,7 @@ export interface PackagingSnapshot {
 
 export interface ReceivingDocumentLine {
   custodyBalanceId?: string;
+  receivingBalanceId?: string;
   returnAvailableQty?: string;
   _id: string;
   lineNo?: number;
@@ -58,7 +50,6 @@ export interface ReceivingDocumentLine {
     receivingLocationId?: string;
     inspectionLineId?: string;
   };
-  putaway?: PutawayLineProgress;
 }
 
 export interface ReceivingDocumentCapabilities {
@@ -69,7 +60,7 @@ export interface ReceivingDocumentCapabilities {
   post?: boolean;
   cancel?: boolean;
   reversePreflight?: boolean;
-  planPutaway?: boolean;
+  relocate?: boolean;
 }
 
 export interface ReceivingDocument {
@@ -104,83 +95,6 @@ export interface ReceivingDocument {
   goodsReceiptId?: string | null;
   custodyReceiptIds?: string[];
   custodyDecisionId?: string;
-}
-
-export interface PutawayContextLine extends ReceivingDocumentLine {
-  receivedQtyBase?: string;
-  placedQtyBase?: string;
-  claimedQtyBase?: string;
-  unplacedQtyBase?: string;
-  unplannedQtyBase?: string;
-  placementVersion?: number;
-  quantityState?: 'INCOMPLETE';
-  sourceBalanceId: string | null;
-  sourceBalanceVersion: number | null;
-  piecesPerCarton?: number | string;
-  wholeBaseUnits?: boolean;
-  looseQtyBase?: string;
-  putawayBlockedReason?: string;
-}
-
-export interface PutawayTaskSummary {
-  _id: string;
-  documentNo: string;
-  workflowStatus: 'OPEN' | 'PARTIAL' | 'CONFIRMED' | 'CANCELLED' | string;
-  version: number;
-  createdAt?: string;
-  updatedAt?: string;
-  header: {
-    warehouseId: string;
-    warehouseName?: string;
-    taskKind: 'PUTAWAY' | string;
-    assignedTo?: string;
-    purchaseOrderId?: string;
-    receiptId: string;
-  };
-}
-
-export interface PutawayContext {
-  receiptId: string;
-  receiptVersion: number;
-  locations: Array<{
-    _id: string;
-    code: string;
-    name?: string;
-    kind: string;
-    allocatable?: boolean;
-    isActive?: boolean;
-  }>;
-  tasks: PutawayTaskSummary[];
-  lines: PutawayContextLine[];
-}
-
-export interface PutawayTaskLine {
-  _id: string;
-  lineNo?: number;
-  productId: string;
-  lotId: string;
-  lotLabelSnapshot?: string;
-  productNameSnapshot?: string;
-  enteredQty: string;
-  qtyBase: string;
-  actualQtyBase: string;
-  remainingQtyBase: string;
-  wholeBaseUnits?: boolean;
-  putawayBlockedReason?: string;
-  details: {
-    fromLocationId: string;
-    toLocationId: string;
-    qualityCode: string;
-    sourceBalanceId: string;
-    sourceBalanceVersion: number;
-    ownerPartyId?: string;
-    receiptLineId: string;
-    placementId: string;
-  };
-}
-
-export interface PutawayTaskDetail extends PutawayTaskSummary {
-  lines: PutawayTaskLine[];
 }
 
 export interface ReceivingContext {

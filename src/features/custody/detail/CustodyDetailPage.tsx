@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeftOutlined, CheckOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
+import { ArrowLeftOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, DetailPageSkeleton, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
@@ -27,8 +27,31 @@ export function CustodyDetailPage() {
   const [volumes, setVolumes] = useState<Record<string, string>>({});
   const command = useCommandAttempt<Parameters<typeof post>[0]>();
 
-  if (query.isLoading) return <div className="p-6">Đang tải phiếu tạm giữ…</div>;
-  if (!doc) return <Alert type="error" message="Không tải được phiếu tạm giữ" />;
+  if (query.isLoading) {
+    return (
+      <DetailPageSkeleton
+        title="Phiếu tạm giữ"
+        ariaLabel="Đang tải phiếu tạm giữ"
+        tableRows={4}
+        tableColumns={6}
+      />
+    );
+  }
+  if (!doc) {
+    return (
+      <PageContainer>
+        <PageHeader title="Phiếu tạm giữ" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+        </div>
+        <Alert
+          type="error"
+          message="Không tải được phiếu tạm giữ"
+          action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>}
+        />
+      </PageContainer>
+    );
+  }
 
   const lines = doc.lines ?? [];
   const editable = doc.workflowStatus === 'DRAFT' && doc.capabilities?.post;
