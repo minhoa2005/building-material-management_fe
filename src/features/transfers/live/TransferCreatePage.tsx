@@ -24,6 +24,7 @@ import {
 } from '@shared/components';
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
+import { transferStockSummary } from './stockSummary';
 import {
   useCreateTransferMutation,
   useUpdateTransferMutation,
@@ -86,8 +87,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   const options = useTransferOptionsQuery(form.sourceWarehouseId || undefined, {
     skip: !canCreate || !form.sourceWarehouseId,
   });
-  const optionsData: TransferOptions | undefined =
-    options.currentData ?? options.data ?? catalogue.currentData ?? catalogue.data;
+  const optionsData: TransferOptions | undefined = form.sourceWarehouseId ? options.currentData : undefined;
 
   const [create, state] = useCreateTransferMutation();
   const [update, updating] = useUpdateTransferMutation();
@@ -110,6 +110,8 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     [optionsData, form.productId],
   );
   const selectedBatch = batches.find((batch) => batch.id === form.lotId);
+  const stockSummary = useMemo(() => optionsData && product
+    ? transferStockSummary(optionsData, product.id, form.lotId) : [], [optionsData, product, form.lotId]);
   const units = useMemo(() => {
     if (!product) return [];
     const choices = [{ code: product.baseUnit, name: product.baseUnit, factor: '1' }];
@@ -292,7 +294,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
               title={
                 <div className="flex items-center gap-2">
                   <SwapOutlined className="text-brand" />
-                  <div>
+                  <div className="whitespace-normal">
                     <h2 className="m-0 text-base font-semibold text-text-main">Bước 1 · Chọn tuyến kho điều chuyển</h2>
                     <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
                       Chọn kho nguồn xuất hàng và kho đích nhận hàng.
@@ -377,7 +379,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
             <SectionCard
               className="mb-0!"
               title={
-                <div>
+                <div className="whitespace-normal">
                   <h2 className="m-0 text-base font-semibold text-text-main">Bước 2 · Chọn gạch đưa vào đơn</h2>
                   <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
                     Chọn sản phẩm, lô nếu cần, nhập số lượng rồi bấm &quot;Thêm dòng hàng&quot; để đưa vào bảng bên dưới.
@@ -482,6 +484,24 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                       />
                     </div>
                   </div>
+
+                  {form.sourceWarehouseId && options.isFetching && <Loader text="Đang tải tồn kho nguồn…" />}
+                  {product && !options.isFetching && !options.error && (
+                    <section aria-label="Tồn kho nguồn" className="min-w-0 space-y-2" aria-live="polite">
+                      <h3 className="m-0 text-sm font-semibold text-text-main">
+                        Tồn kho nguồn · {selectedBatch ? `Lô ${selectedBatch.manufacturerLot}` : 'Tất cả lô'}
+                      </h3>
+                      <Table rowKey="unit" size="small" pagination={false} dataSource={stockSummary} tableLayout="fixed"
+                        columns={[
+                          { title: <span className="whitespace-normal">Đơn vị</span>, dataIndex: 'unit', width: '22%' },
+                          { title: <span className="whitespace-normal">Tồn trong kho</span>, dataIndex: 'onHand', width: '39%', align: 'right', render: (value: string | null) => <span className="wrap-anywhere whitespace-normal tabular-nums text-text-main">{value ?? 'Chưa cấu hình'}</span> },
+                          { title: <span className="whitespace-normal">Có thể chuyển</span>, dataIndex: 'available', width: '39%', align: 'right', render: (value: string | null) => <strong className="wrap-anywhere whitespace-normal tabular-nums text-text-main">{value ?? 'Chưa cấu hình'}</strong> },
+                        ]} scroll={{ x: '100%' }} />
+                      <p className="m-0 text-sm text-text-secondary">
+                        Chỉ tính hàng tốt thuộc cửa hàng tại ô lưu trữ. Thùng/Pallet là số lượng quy đổi, không phải số kiện nguyên hoặc pallet thực tế. Dấu ≈ là giá trị gần đúng.
+                      </p>
+                    </section>
+                  )}
 
                   {product && selectedUnit && (
                     <div className="rounded-md border border-status-info-border bg-status-info-light px-3 py-2 text-xs text-text-main">
