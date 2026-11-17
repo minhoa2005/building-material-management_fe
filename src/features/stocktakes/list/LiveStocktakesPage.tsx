@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CloseOutlined } from '@ant-design/icons';
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
@@ -46,6 +47,7 @@ export function LiveStocktakesPage() {
       <h1 className="text-2xl font-semibold">Kiểm kê</h1>
       <div className="flex gap-4">
         <Button onClick={() => q.refetch()}>Tải lại</Button>
+        <ExcelExportButton url="/stocktakes" title="Dot kiem ke" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
         {canCreate && <Button to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -190,6 +191,7 @@ export const ProductListPage: React.FC = () => {
           )
         }
       />
+      <ExcelExportButton url="/products" title="San pham" params={{ limit, search: effectiveSearch || undefined, isActive: isActiveParam, sortBy: "createdAt", sortOrder: "desc" }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert

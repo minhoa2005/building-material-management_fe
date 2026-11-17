@@ -6,7 +6,10 @@ import { GoodsIssueCreatePage } from './GoodsIssueCreatePage';
 import { GoodsIssueDetailPage } from './GoodsIssueDetailPage';
 const mocks = vi.hoisted(() => ({ permissions: [] as string[], salesOnly: false, readError: false, create: vi.fn(), command: vi.fn(), update: vi.fn(), confirm: vi.fn(), list: vi.fn(), detail: {} as Record<string, unknown> }));
 vi.mock('@shared/hooks', () => ({ useHasPermission: (p: string) => mocks.permissions.includes(p), useDebounce: (s: string) => s }));
+vi.mock('@features/return-workflows', () => ({ receiptPortions: () => undefined, receiptPackagingOptions: [], useWorkflowCommandMutation: () => [mocks.command, { isLoading: false }], EvidenceUpload: () => null, RecordPicker: () => null }));
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
 vi.mock('./api', () => ({
+  useDirectIssueOptionsQuery: () => ({ currentData: {orders: [], warehouses: [], stockSources: []} }),
   useGoodsIssuesQuery: (filters: unknown) => { mocks.list(filters); return { currentData: { items: [mocks.detail], total: 1 }, refetch: vi.fn() }; },
   useGoodsIssueQuery: () => ({ currentData: mocks.detail, error: mocks.readError ? { status: 'FETCH_ERROR' } : undefined, refetch: vi.fn() }),
   useGoodsIssueOptionsQuery: () => ({ data: { salesOnly: mocks.salesOnly, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], warehouses: [{ id: 'warehouse', code: 'K1', name: 'Kho 1' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } }),
@@ -31,10 +34,13 @@ function routerFor(page: React.ReactNode, route: string) {
 it('shows the real GI list, source request and permission-aware create action', () => {
   renderAt(<GoodsIssueListPage />, '/goods-issues');
   expect(screen.getByRole('link', { name: 'GI-1' })).toHaveAttribute('href', '/goods-issues/issue');
-  expect(screen.getByText('WIR-1')).toBeInTheDocument();
+  expect(screen.getByText('SO-1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tạo phiếu xuất' })).toBeInTheDocument();
 });
 async function fillManualForm(quantity = '4') {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
+  fireEvent.click(await screen.findByText('Xuất khác'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
   fireEvent.click(await screen.findByText('K1 · Kho 1'));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sản phẩm 1' }).parentElement!);
@@ -52,7 +58,7 @@ it('creates from a manually entered order code without a local order and keeps t
   fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra / thử lại' }));
   await screen.findByText('Đã mở phiếu mới');
   expect(mocks.create.mock.calls[1][0]).toEqual(mocks.create.mock.calls[0][0]);
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({ issueKind: 'SALE', warehouseId: 'warehouse', referenceNo: 'MISA-001', expectedVersion: 1, lines: [{ productId: 'product', quantity: '4' }] });
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ issueKind: 'OTHER', warehouseId: 'warehouse', referenceNo: 'MISA-001', expectedVersion: 1, lines: [{ productId: 'product', quantity: '4' }] });
   expect(mocks.command).not.toHaveBeenCalled();
 });
 it('updates draft quantities through the GI versioned API', async () => {
@@ -119,17 +125,11 @@ it('associates invalid quantities with their fields and preserves the entered va
   expect(plan).toHaveAccessibleDescription('Nhập số lượng lớn hơn 0, tối đa 6 số lẻ.');
   expect(mocks.update).not.toHaveBeenCalled();
 });
-it('Sales can select only Sale and submits the manual reference for owner approval', async () => {
-  mocks.salesOnly = true;
-  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
-  expect(screen.queryByText('Xuất khác')).not.toBeInTheDocument();
-  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Lý do xuất' }), { key: 'Escape' });
-  await fillManualForm();
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi phiếu chờ duyệt' }));
-  await waitFor(() => expect(mocks.create).toHaveBeenCalled());
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({ issueKind: 'SALE', referenceNo: 'MISA-001' });
-  expect(screen.queryByRole('combobox', { name: 'Lệnh giao nguồn' })).not.toBeInTheDocument();
+it('Sales creates an order before Warehouse issues stock', () => {
+ mocks.salesOnly = true; renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+ expect(screen.getByText('Sales lập đơn bán; Kho lập phiếu xuất theo đơn.')).toBeInTheDocument();
+ expect(screen.getByRole('button', {name:'Tạo đơn bán'})).toBeInTheDocument();
+ expect(screen.queryByRole('textbox', {name:'Mã tham chiếu'})).not.toBeInTheDocument();
 });
 it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece result', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
@@ -175,4 +175,21 @@ it('distinguishes same-product picking lines by lot and bins in entry and confir
   fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
   expect(mocks.confirm.mock.calls[0][0]).toMatchObject({ id: 'task', body: { expectedVersion: 2, lines: [{ lineId: 'pick-a', qtyBase: '2' }, { lineId: 'pick-b', qtyBase: '3' }] } });
+});
+
+it('direct issue posts without picking and keeps an uncertain command for retry', async () => {
+ mocks.detail.header = { issueKind: 'SALE', fulfillmentMode: 'DIRECT' };
+ mocks.detail.capabilities = { canPost: true };
+ mocks.command.mockReturnValueOnce({unwrap: () => Promise.reject({status: 'FETCH_ERROR'})});
+ renderAt(<GoodsIssueDetailPage />);
+ expect(screen.queryByText('Tạo lệnh soạn')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button', {name:'Ghi xuất kho'}));
+ fireEvent.change(screen.getByLabelText('Người nhận hàng rời kho'), {target:{value:'Driver'}});
+ fireEvent.click(screen.getByRole('button', {name:'Xem lại và xác nhận'}));
+ const dialog=await screen.findByRole('dialog');
+ fireEvent.click(within(dialog).getByRole('button', {name:'Xác nhận'}));
+ fireEvent.click(await within(dialog).findByRole('button', {name:'Kiểm tra / thử lại'}));
+ await waitFor(()=>expect(mocks.command).toHaveBeenCalledTimes(2));
+ expect(mocks.command.mock.calls[0][0]).toEqual(mocks.command.mock.calls[1][0]);
+ expect(mocks.command.mock.calls[0][0]).toMatchObject({path:'goods-issues/issue/post',body:{expectedVersion:3,recipientName:'Driver'}});
 });

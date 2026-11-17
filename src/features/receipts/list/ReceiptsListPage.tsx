@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -39,6 +40,7 @@ export function ReceiptsListPage() {
 
   return <PageContainer>
     <PageHeader title="Phiếu nhập kho" />
+      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} disabled={query.isFetching || query.isError} />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
       <div className="flex flex-wrap items-end gap-4">
         <label className="space-y-1"><span className="block text-xs text-slate-600">Loại phiếu</span>
