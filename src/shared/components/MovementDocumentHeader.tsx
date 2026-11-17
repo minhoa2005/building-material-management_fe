@@ -90,9 +90,9 @@ export function MovementDocumentHeader({
 }: {
   kind: 'move' | 'transfer';
   title: string;
-  subtitle: string;
-  backTo: string;
-  backLabel: string;
+  subtitle?: string;
+  backTo?: string;
+  backLabel?: string;
   status?: string;
   actions?: ReactNode;
 }) {
@@ -123,34 +123,38 @@ export function MovementDocumentHeader({
             <h1 className="m-0 text-2xl font-bold tracking-tight text-text-main">{title}</h1>
             {status && <MovementStatus status={status} />}
           </div>
-          <p className="m-0 text-sm text-text-secondary">{subtitle}</p>
+          {subtitle && <p className="m-0 text-sm text-text-secondary">{subtitle}</p>}
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center md:shrink-0">
-          <Button to={backTo} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden="true" />} className="w-full sm:w-auto">
-            {backLabel}
-          </Button>
-          {actions}
-        </div>
+        {((backTo && backLabel) || actions) && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center md:shrink-0">
+            {backTo && backLabel && (
+              <Button to={backTo} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden="true" />} className="w-full sm:w-auto">
+                {backLabel}
+              </Button>
+            )}
+            {actions}
+          </div>
+        )}
       </div>
 
       {stage && (
-        <div role="status" className={`flex flex-col gap-1 rounded-lg border px-4 py-3 sm:flex-row sm:items-baseline sm:gap-3 ${stage.boxClass}`}>
-          <span className={`shrink-0 text-xs font-bold uppercase tracking-wider ${stage.labelClass}`}>
-            Tiến độ đơn
+        <div role="status" className={`flex flex-col gap-1 rounded-lg border px-4 py-3 sm:flex-row sm:items-baseline sm:gap-2.5 ${stage.boxClass}`}>
+          <span className={`shrink-0 text-xs font-semibold ${stage.labelClass}`}>
+            Bước hiện tại:
           </span>
-          <p className="m-0 text-sm text-text-main">{stage.text}</p>
+          <p className="m-0 text-sm font-medium text-text-main">{stage.text}</p>
         </div>
       )}
     </header>
   );
 }
 
-export function MovementFacts({ items }: { items: { label: string; value: ReactNode }[] }) {
+export function MovementFacts({ items, children }: { items: { label: string; value: ReactNode }[]; children?: ReactNode }) {
   return (
     <SectionCard title={<h2 className="m-0 text-base font-semibold text-text-main">Thông tin chung</h2>} className="mb-0!">
       <Descriptions
-        column={{ xs: 1, sm: 2, lg: 4 }}
+        column={{ xs: 1, sm: 2, lg: 3 }}
         size="small"
         layout="vertical"
         items={items.map((item, idx) => ({
@@ -159,6 +163,7 @@ export function MovementFacts({ items }: { items: { label: string; value: ReactN
           children: <span className="text-sm font-medium text-text-main">{item.value ?? '—'}</span>,
         }))}
       />
+      {children}
     </SectionCard>
   );
 }
