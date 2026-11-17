@@ -44,3 +44,18 @@ it('reports an unavailable list', async () => {
   renderList();
   expect(await screen.findByText('Không tải được phiếu nhập kho')).toBeInTheDocument();
 });
+
+it('links Tạo phiếu directly to /receipts/create without a kind dropdown, or to /inspections/create for purchase-only users', async () => {
+  server.use(http.get('*/goods-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })));
+
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_other:create', 'goods_receipt_inspection:create'] }));
+  renderList();
+  const createLink = await screen.findByRole('link', { name: /Tạo phiếu/ });
+  expect(createLink).toHaveAttribute('href', '/receipts/create');
+
+  cleanup();
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_inspection:create'] }));
+  renderList();
+  const inspectionLink = await screen.findByRole('link', { name: /Kiểm hàng mua/ });
+  expect(inspectionLink).toHaveAttribute('href', '/inspections/create');
+});
