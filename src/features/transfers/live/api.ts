@@ -8,7 +8,7 @@ export type TransferLine = { id: string; lineNo: number; productId: string; prod
   enteredUnit:string; enteredQty: string; baseUnitsPerUnit?: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
   sourceBalanceId?: string; stagingLocationId?: string; dispatchLineId?: string; destinationBalanceId?: string;
   receivingLocationId?: string; qualityCode?: 'GOOD' | 'DAMAGED' };
-export type TransferDoc = { id: string; documentNo: string; status: string; version: number; lines: TransferLine[] };
+export type TransferDoc = { id: string; documentNo: string; status: string; version: number; dispatchId?: string; dispatchedBy?: string; lines: TransferLine[] };
 export type TransferDetail = { lineProgress?:{lineId:string;dispatchedQtyBase:string;receivedGoodQtyBase:string;receivedDamagedQtyBase:string;transitQtyBase:string;unresolvedQtyBase:string}[]; progress?: { dispatchId:string;lines:{lineId:string;piecesPerCarton?:string;dispatchedQtyBase:string;receivedQtyBase:string;remainingQtyBase:string}[] }[]; differences?: {id:string;documentNo:string;workflowStatus:string;version:number;note?:string;header:{sourceRef:{documentId:string}}}[]; createdAt?: string; createdBy: string; id: string; documentNo: string; status: string; version: number;
   reason: string | null; sourceWarehouseId: string; destinationWarehouseId: string; sourceWarehouseName: string; destinationWarehouseName: string; lines: TransferLine[];
   dispatches: TransferDoc[]; receipts: TransferDoc[];
