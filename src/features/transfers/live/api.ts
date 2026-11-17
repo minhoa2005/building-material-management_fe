@@ -5,7 +5,7 @@ import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
 export type TransferLine = { id: string; lineNo: number; productId: string; productName: string; lotId: string | null;
-  enteredUnit:string; enteredQty: string; baseUnitsPerUnit?: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
+  enteredUnit:string; enteredQty: string; baseUnit?: string; baseUnitsPerUnit?: string; qtyBase: string; approvedQtyBase: string | null; requestLineId?: string;
   sourceBalanceId?: string; stagingLocationId?: string; dispatchLineId?: string; destinationBalanceId?: string;
   receivingLocationId?: string; qualityCode?: 'GOOD' | 'DAMAGED' };
 export type TransferDoc = { id: string; documentNo: string; status: string; version: number; dispatchId?: string; dispatchedBy?: string; lines: TransferLine[] };
