@@ -2,7 +2,18 @@ import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
-import { Alert, Button, Card, PageContainer, PageHeader, Result, Tabs, Tag } from '@shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  DetailPageSkeleton,
+  InlineValueSkeleton,
+  PageContainer,
+  PageHeader,
+  Result,
+  Tabs,
+  Tag,
+} from '@shared/ui';
 import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
@@ -38,7 +49,16 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   });
 
   if (!canRead) return <Result status="403" title="Bạn không có quyền xem đơn mua hàng này" />;
-  if (isLoading) return <div className="p-6">Đang tải đơn mua hàng...</div>;
+  if (isLoading) {
+    return (
+      <DetailPageSkeleton
+        title="Đơn mua hàng"
+        ariaLabel="Đang tải đơn mua hàng"
+        tableRows={5}
+        tableColumns={7}
+      />
+    );
+  }
   if (error || !data?.data) {
     const status = error && 'status' in error ? error.status : undefined;
     return (
@@ -165,9 +185,30 @@ export const PurchaseOrderDetailPage: React.FC = () => {
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <dl className="space-y-2 text-sm">
-          <div className="flex justify-between"><dt>Tiến độ nhận</dt><dd className="tabular-nums">{progress === undefined ? '—' : `${progress}%`}</dd></div>
-          <div className="flex justify-between"><dt>Số chuyến nhận</dt><dd className="tabular-nums">{summary?.tripCount ?? '—'}</dd></div>
-          <div className="flex justify-between"><dt>Số phiếu nhập</dt><dd className="tabular-nums">{summary?.documents?.filter(doc => doc.kind === 'GR_PURCHASE').length ?? '—'}</dd></div>
+          <div className="flex justify-between">
+            <dt>Tiến độ nhận</dt>
+            <dd className="tabular-nums">
+              {summaryQuery.isLoading ? (
+                <InlineValueSkeleton ariaLabel="Đang tải tiến độ nhận" />
+              ) : progress === undefined ? '—' : `${progress}%`}
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Số chuyến nhận</dt>
+            <dd className="tabular-nums">
+              {summaryQuery.isLoading ? (
+                <InlineValueSkeleton ariaLabel="Đang tải số chuyến nhận" />
+              ) : (summary?.tripCount ?? '—')}
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Số phiếu nhập</dt>
+            <dd className="tabular-nums">
+              {summaryQuery.isLoading ? (
+                <InlineValueSkeleton ariaLabel="Đang tải số phiếu nhập" />
+              ) : (summary?.documents?.filter(doc => doc.kind === 'GR_PURCHASE').length ?? '—')}
+            </dd>
+          </div>
         </dl>
       </Card>
       </div>

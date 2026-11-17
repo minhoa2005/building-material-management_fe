@@ -14,7 +14,9 @@ const fixture = {
   documentNo: 'PNK-2026-001',
   workflowStatus: 'POSTED',
   version: 2,
+  capabilities: { relocate: true },
   header: {
+    warehouseId: 'wh1',
     purchaseOrderId: 'po1',
     delivererName: 'Nguyễn Văn Giao',
     delivererContact: '0901234567',
@@ -28,7 +30,8 @@ const fixture = {
       lotId: 'lot-1',
       enteredQty: '5',
       qtyBase: '20',
-      details: { qualityCode: 'GOOD', packagingCondition: 'SEALED' },
+      receivingBalanceId: 'balance1',
+      details: { qualityCode: 'GOOD', packagingCondition: 'SEALED', receivingLocationId: 'receiving1' },
     },
   ],
 };
@@ -74,24 +77,40 @@ function renderWithStore(element: React.ReactNode, initialEntry = '/receipts/rec
 
 it.each(['owner', 'accountant'])('allows %s to review a posted purchase receipt', async role => {
   localStorage.setItem('tile_erp_user', JSON.stringify({
-    role, permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'putaway_task:read'],
+    role, permissions: ['purchase_order:read', 'goods_receipt_inspection:read'],
   }));
   server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: fixture })));
   renderWithStore(<ReceiptDetailPage />);
   expect(await screen.findByRole('heading', { name: /PNK-2026-001/ })).toBeInTheDocument();
   expect(screen.getByText('Gạch đã nhận')).toBeInTheDocument();
   expect(screen.getByText('Đạt chuẩn')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Xác nhận nhập kho|Nhập kho|Cất hàng/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Xác nhận nhập kho|Nhập kho/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Chuyển vị trí/ })).not.toBeInTheDocument();
 });
 
-it('opens the dedicated put-away creation page for warehouse staff', async () => {
+it('links to a relocation prefilled with balances from the first receiving location', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({
-    role: 'warehouse', permissions: ['goods_receipt_inspection:read', 'putaway_task:create'],
+    role: 'warehouse', permissions: ['goods_receipt_inspection:read', 'stock_relocation:create'],
   }));
-  server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: fixture })));
+  const line = fixture.items[0];
+  server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: {
+    ...fixture,
+    items: [
+      line,
+      { ...line, _id: 'line2', receivingBalanceId: 'balance2' },
+      { ...line, _id: 'line3', receivingBalanceId: 'balance3', details: { ...line.details, receivingLocationId: 'receiving2' } },
+    ],
+  } })));
   renderWithStore(<ReceiptDetailPage />, '/receipt/receipt1');
-  expect(await screen.findByRole('link', { name: /Cất hàng/ }))
-    .toHaveAttribute('href', '/putaway-tasks/create?receiptId=receipt1');
+  const link = await screen.findByRole('link', { name: /Chuyển vị trí/ });
+  const target = new URL(link.getAttribute('href')!, 'http://localhost');
+  expect(target.pathname).toBe('/location-moves/create');
+  expect(Object.fromEntries(target.searchParams)).toEqual({
+    warehouseId: 'wh1',
+    fromLocationId: 'receiving1',
+    balanceIds: 'balance1,balance2',
+    reason: 'Cất hàng phiếu PNK-2026-001',
+  });
 });
 
 it('links a customer return receipt to its source', async () => {

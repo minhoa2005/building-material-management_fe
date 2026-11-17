@@ -2,7 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Input, PageContainer, PageHeader, Table, Tabs, Tag } from '@shared/ui';
+import { Button, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -20,7 +20,7 @@ export const InspectionsListPage: React.FC = () => {
   const debouncedSearchTerm = useDebounce(searchTerm.trim(), 300);
   const effectiveSearchTerm = searchTerm.trim() ? debouncedSearchTerm : '';
 
-  const { data, isLoading, refetch } = useGetInspectionsQuery({
+  const { data, isLoading, isFetching, refetch } = useGetInspectionsQuery({
     page,
     limit: 10,
     status,
@@ -170,7 +170,7 @@ export const InspectionsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Kiểm hàng" />
-      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={{ limit: 10, status }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.documentNo, (r.header as Record<string, unknown>)?.deliveryReference, (r.header as Record<string, unknown>)?.delivererName].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isLoading} />
+      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={{ limit: 10, status }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.documentNo, (r.header as Record<string, unknown>)?.deliveryReference, (r.header as Record<string, unknown>)?.delivererName].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isLoading || isFetching} />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -191,6 +191,7 @@ export const InspectionsListPage: React.FC = () => {
           <Button
             variant="outline"
             leftIcon={<ReloadOutlined />}
+            loading={isFetching}
             onClick={() => void refetch()}
           >
             Làm mới
@@ -228,7 +229,7 @@ export const InspectionsListPage: React.FC = () => {
           columns={columns}
           dataSource={filteredItems}
           rowKey={(record) => record?._id || ''}
-          loading={isLoading}
+          loading={isFetching && filteredItems.length > 0}
           scroll={{ x: 1040 }}
           pagination={{
             current: page,
@@ -238,7 +239,13 @@ export const InspectionsListPage: React.FC = () => {
             showSizeChanger: false,
           }}
           locale={{
-            emptyText: (
+            emptyText: isLoading ? (
+              <TableSkeleton
+                rows={5}
+                columns={7}
+                ariaLabel="Đang tải danh sách phiếu kiểm hàng"
+              />
+            ) : (
               <div className="py-8 text-center text-sm text-slate-500">
                 Chưa có phiếu kiểm hàng nào.
               </div>

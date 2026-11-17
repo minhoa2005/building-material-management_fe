@@ -13,7 +13,7 @@
 
 14 November 2026 — user decision: non-GOOD purchase inspection must use CUSTODY. Posted supplier custody detail exposes a per-line “Tạo đề nghị trả NCC” action through server capabilities. Enter quantity/reason, create the normal supplier-return proposal using the custody item/balance, then navigate to supplier agreement. Supplier dispatch generates CustodyRelease; no DefectReport is created. Canonical contract: ../building-material-management/git_doc/docs/08_api/RETURN_WORKFLOWS_NATIVE.md.
 
-> **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng, tạm giữ và lệnh cất có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
+> **Nhập kho — 12/11/2026.** Danh sách và chi tiết dùng API gộp cho năm loại phiếu. Kiểm hàng và tạm giữ có màn hình riêng. Khách trả, giao thất bại và điều chuyển mở form tập trung từ chứng từ nguồn. Xem [hợp đồng GoodsReceipt](../be/git_doc/docs/08_api/GOODS_RECEIPTS.md).
 
 > 12/11/2026: /warehouses đã bổ sung quản lý danh mục kho cửa hàng từ API thật: xem số vị trí, tạo/cập nhật kho, đổi trạng thái; dùng warehouse_location:create/update, mã kho bất biến và expectedUpdatedAt/idempotencyKey.
 
@@ -105,7 +105,7 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 
 | BF | Chuỗi thực hiện và UC chính |
 |---|---|
-| BF-01 | RR UC-03 → Owner UC-06 → Accountant PO UC-09 → Warehouse arrival/GR UC-16/37 → put-away UC-45/46; partial/mismatch vẫn giữ nguồn. |
+| BF-01 | RR UC-03 → Owner UC-06 → Accountant PO UC-09 → Warehouse arrival/GR UC-16/37. PO cập nhật lượng nhận khi phiếu nhập POSTED. Kho chuyển hàng lên kệ bằng BF03 qua UC-45/46. |
 | BF-02 | Warehouse defect/hold UC-75 → Owner disposition UC-77 → Warehouse execute UC-78 ngoài freeze; SR đi BF-08; B1 chỉ UC-104/105. |
 | BF-03 | Warehouse TO-RELOCATE UC-49/50 giữa hai vị trí cùng kho; không Owner/TR. |
 | BF-04 | Warehouse TR UC-53 → Owner UC-54 → TD draft/picking/handover UC-55 → receiver độc lập MWTR UC-120 → put-away/Owner variance UC-56 → đủ điều kiện toàn TR mới đóng. |
@@ -827,30 +827,17 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Điểm kiểm chứng:** Empty hợp lệ; invalid filter/date giữ input; truy cập detail/export/evidence ngoài scope bị chặn; GET không đổi trạng thái hoặc stock.
 - **Truy vết:** Report 3 phần II, UC-44. Áp dụng BR chung và EX-01–05 khi liên quan.
 
-### UC-45 — Create Put-away Task
+### UC-45 · Lập lệnh chuyển vị trí cho hàng đã nhập mua
 
-- **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-08.**
-- **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
-- **Mã quyền trong seed hiện tại:** `putaway_task:read`→OWNER/WAREHOUSE; `putaway_task:create`→WAREHOUSE.
-- **Đầu vào/điều kiện:** Posted receipt line còn unplacedQty, suitable destination.
-- **Logic/kết quả:** Warehouse tạo/nhận suggestion put-away TO, không approval/nhập lần hai; frozen/blocked đích chờ hoặc đổi.
-- **Thiết kế FE:** Task form lượng remainder và location suitability; tạo TO chưa hiển thị đã cất.
-- **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** Sai role/kho/version/nguồn/evidence phải từ chối; retry cùng key không nhân thao tác; kiểm boundary theo EX-01–05.
-- **Truy vết:** Report 3 phần II, UC-45. Áp dụng BR chung và EX-01–05 khi liên quan.
+- Warehouse Staff cần `stock_relocation:create` và được phân công kho. Phiếu nhập mua `POSTED` cung cấp số dư để điền kho, vị trí tiếp nhận đầu tiên, các dòng còn tồn tại vị trí và lý do trên form BF03.
+- Kho chọn vị trí đích và lượng chuyển theo số dư hiện tại. Lưu tạo TransferOrder `RELOCATE`, `OPEN`. Xem lệnh với `stock_relocation:read`.
 
-### UC-46 — Confirm Put-away Task
+### UC-46 · Xác nhận chuyển vị trí cho hàng đã nhập mua
 
-- **ACTIVE · FE-04 — Kho/tồn/vị trí · SC-08.**
-- **Quyền theo Report 3:** Warehouse Staff — Perform in assigned warehouse.
-- **Mã quyền trong seed hiện tại:** `putaway_task:read`→OWNER/WAREHOUSE; `putaway_task:confirm`→WAREHOUSE.
-- **Đầu vào/điều kiện:** Open TO, actual lot/quality/owner/qty/source/destination.
-- **Logic/kết quả:** Confirm placement bằng hai vế receiving→storage, reservation đi theo; partial để remainder. Tổng không đổi, GOOD eligible mới available.
-- **Thiết kế FE:** Confirm actual qty/location, hiện remainder; không gọi GR post lại.
-- Với phiếu nhập mua, FE hiển thị `putawayBlockedReason` ngay trên dòng và vô hiệu hóa nhập liệu dòng đó ở màn lập và xác nhận lệnh. BE kiểm quy cách theo kiện của từng dòng nguồn. Xem [hợp đồng mua và nhập](../be/git_doc/docs/08_api/NATIVE_MODEL_RUNTIME.md#mua-và-nhập).
-- **Điểm đặt FE:** `src/features/owner/screens/receipts` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
-- **Điểm kiểm chứng:** Confirm retry không nhận tồn lần hai; partial giữ remainder. Có stock effect: kiểm batch/ledger/balance/reservation/progress đồng nhất và rollback toàn bộ.
-- **Truy vết:** Report 3 phần II, UC-46; nhánh BF-01-A4. Áp dụng BR chung và EX-01–05 khi liên quan.
+- Người lập lệnh có `stock_relocation:confirm` xác nhận toàn bộ lệnh một lần. Muốn chuyển nhiều đợt, tạo nhiều lệnh hoặc sửa lượng khi lệnh còn mở. Tồn chuyển giữa hai vị trí, tổng lượng kho giữ nguyên.
+- Luồng dùng `src/features/location-moves/live`. [Hợp đồng BF03](../be/git_doc/docs/08_api/location-movements/README.md).
+
+Mã UC-32/33 trong danh mục quyền cất hàng mua cũ đã ngừng áp dụng. Mã UC-32/33 trong danh mục hiện hành có nghĩa khác, xem các mục tương ứng ở trên.
 
 ### UC-47 — View location movement list
 
