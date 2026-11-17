@@ -10,6 +10,11 @@ import { quantityError } from './QuantityField';
 
 const required = [{ required: true, message: 'Vui lòng nhập thông tin.' }];
 const qtyRules = [...required, { validator: async (_: unknown, value: string) => { const error = quantityError(value || ''); if (error) throw new Error(error); } }];
+const localDateTimeNow = () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 19);
+};
 type CreateValues = { salesOrderId: string; warehouseId: string; note?: string; lines: { salesOrderLineId: string; sourceBalanceId: string; qtyBase: string }[] };
 
 export function DirectIssueForm({ setLocked }: { setLocked: (value: boolean) => void }) {
@@ -79,10 +84,10 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
       { title: 'Sản phẩm / Lô', render: (_, i) => <div>{i.productNameSnapshot}<p>{i.lotLabel} · {i.sourceLocations.join(', ')}</p></div> },
       ...([['qtyBase', 'Phiếu xuất'], ['issuedQtyBase', 'Đã xuất'], ['customerReceivedQtyBase', 'Khách đã nhận'], ['undeliveredReturnedQtyBase', 'Chưa giao đã nhập lại'], ['unconfirmedQtyBase', 'Chưa xác nhận']] as const).map(([key, label]) => ({ title: label, align: 'right' as const, render: (_: unknown, i: IssueItem & Record<string, unknown>) => `${i[key] || '0'} ${i.baseUnitSnapshot}` })),
     ]} /></SectionCard>
-    <div className="flex flex-wrap gap-3">{([['post', doc.capabilities.canPost], ['cancel', doc.capabilities.canCancel], ['customer-receipt', doc.capabilities.canConfirmCustomer], ['receive-undelivered', doc.capabilities.canReceiveUndelivered]] as const).filter(([, can]) => can).map(([a]) => <Button key={a} disabled={state.isLoading || retry.uncertain} onClick={() => { setAction(a); form.resetFields(); setError(''); }}>{title[a]}</Button>)}<Button variant="outline" onClick={refresh}>Làm mới</Button></div>
+    <div className="flex flex-wrap gap-3">{([['post', doc.capabilities.canPost], ['cancel', doc.capabilities.canCancel], ['customer-receipt', doc.capabilities.canConfirmCustomer], ['receive-undelivered', doc.capabilities.canReceiveUndelivered]] as const).filter(([, can]) => can).map(([a]) => <Button key={a} disabled={state.isLoading || retry.uncertain} onClick={() => { form.resetFields(); if (a === 'customer-receipt') form.setFieldValue('receivedAt', localDateTimeNow()); setAction(a); setError(''); }}>{title[a]}</Button>)}<Button variant="outline" onClick={refresh}>Làm mới</Button></div>
     {action && <SectionCard title={title[action]}><Form form={form} layout="vertical" disabled={state.isLoading || retry.uncertain} onFinish={setReview}>
       {['post', 'customer-receipt'].includes(action) && <Form.Item name="recipientName" label={action === 'post' ? 'Người nhận hàng rời kho' : 'Khách / người nhận thực tế'} rules={required}><Input maxLength={160} /></Form.Item>}
-      {action === 'customer-receipt' && <Form.Item name="receivedAt" label="Thời điểm khách nhận" rules={required}><Input type="datetime-local" /></Form.Item>}
+      {action === 'customer-receipt' && <Form.Item name="receivedAt" label="Thời điểm khách nhận" help="Mặc định là thời điểm hiện tại; thời điểm khách nhận phải sau khi ghi xuất kho." rules={required}><Input type="datetime-local" step={1} /></Form.Item>}
       {['cancel', 'receive-undelivered'].includes(action) && <Form.Item name="reason" label="Lý do" rules={required}><Input.TextArea maxLength={2000} /></Form.Item>}
       {['customer-receipt', 'receive-undelivered'].includes(action) && <>
         <Form.Item name="lineId" label="Dòng phiếu xuất" rules={required}><Select aria-label="Dòng phiếu xuất" options={doc.items.map(i => ({ value: i._id, label: `${i.productNameSnapshot} · ${i.lotLabel}` }))} /></Form.Item>
