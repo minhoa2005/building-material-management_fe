@@ -27,10 +27,10 @@ import {
   Alert,
   Button,
   Card,
+  DetailPageSkeleton,
   Dialog,
   EmptyState,
   Input,
-  Loader,
   PageContainer,
   PageHeader,
   Result,
@@ -393,7 +393,15 @@ const ReplenishmentDetailContent: React.FC<{
 
   // Loading and Not-Found guards
   const isLoading = isApiLoading && !storeOrder;
-  if (isLoading) return <Loader />;
+  if (isLoading) {
+    return (
+      <DetailPageSkeleton
+        title="Chi tiết đề nghị nhập"
+        breadcrumbItems={[{ title: 'Đề nghị nhập', path: '/replenishments' }, 'Chi tiết']}
+        ariaLabel="Đang tải chi tiết đề nghị nhập"
+      />
+    );
+  }
 
   if (!detailData && !storeOrder) {
     return (

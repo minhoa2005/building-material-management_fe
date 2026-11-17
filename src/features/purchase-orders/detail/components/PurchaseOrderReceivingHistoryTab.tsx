@@ -145,7 +145,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
           columns={columns}
           dataSource={items}
           rowKey="_id"
-          loading={tripsQuery.isLoading}
+          loading={tripsQuery.isLoading || tripsQuery.isFetching}
           pagination={{
             current: page,
             pageSize: 10,

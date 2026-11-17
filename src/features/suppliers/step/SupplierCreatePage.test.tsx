@@ -34,14 +34,14 @@ describe('SupplierCreatePage', () => {
   it('blocks non-accountant roles with 403 Result', () => {
     renderPage('owner');
     expect(screen.getByText(/Truy cập bị từ chối/i)).toBeInTheDocument();
-    expect(screen.queryByText(/1. Thông tin chính/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Thông tin chung/i })).not.toBeInTheDocument();
   });
 
   it('renders form and sections for accountant role', () => {
     renderPage('accountant');
     expect(screen.getByRole('heading', { name: /Thêm nhà cung cấp/i })).toBeInTheDocument();
-    expect(screen.getByText(/1. Thông tin chính/i)).toBeInTheDocument();
-    expect(screen.getByText(/2. Thông tin thuế & Liên hệ/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Thông tin chung/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Thông tin thuế & liên hệ/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lưu/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hủy/i })).toBeInTheDocument();
   });
@@ -77,9 +77,11 @@ describe('SupplierCreatePage', () => {
 
     const codeInput = screen.getByPlaceholderText('SUP-VIG01');
     const nameInput = screen.getByPlaceholderText(/Công ty Cổ phần Viglacera Hà Nội/i);
+    const contactInput = screen.getByPlaceholderText(/Họ tên người đại diện kinh doanh/i);
 
     await userEvent.type(codeInput, 'SUP-NEW01');
     await userEvent.type(nameInput, 'Công ty Viglacera Test');
+    await userEvent.type(contactInput, 'Nguyễn Văn A');
 
     const saveBtn = screen.getByRole('button', { name: /Lưu/i });
     await userEvent.click(saveBtn);

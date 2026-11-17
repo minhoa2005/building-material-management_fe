@@ -2,6 +2,7 @@ export * from './AdvancedSearchDrawer';
 export * from './EmptyState';
 export * from './FullContentModal';
 export * from './Loader';
+export * from './LoadingSkeletons';
 export * from './Logo';
 export * from './PageContainer';
 export * from './PageHeader';
