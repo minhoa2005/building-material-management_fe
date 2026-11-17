@@ -3,21 +3,21 @@ import { presentMove,presentMoveOptions } from './presentation';
 import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
-export type LocationMoveStatus = 'OPEN' | 'CONFIRMED' | 'CANCELLED';
+export type LocationMoveStatus = 'OPEN' | 'PARTIAL' | 'CONFIRMED' | 'CANCELLED';
 export type LocationMoveSummary = { id: string; documentNo: string; warehouseId: string;
   warehouseName: string | null; workflowStatus: LocationMoveStatus; version: number;
-  reason: string | null; createdBy: string; createdAt: string };
+  reason: string | null; cancelReason?: string; createdBy: string; createdAt: string };
 export type LocationMoveLine = { id: string; lineNo: number; productName: string;
   lot: { manufacturerLot: string } | null;
   fromLocationId: string; fromLocationCode: string | null; toLocationCode: string | null;
   fromLocationLabel: string; toLocationLabel: string;
   sourceBalanceId: string; sourceBalanceVersion: number | null; toLocationId: string;
   enteredUnit: string; enteredQty: string; enteredUomCode: string | null;
-  plannedQtyBase: string; actualQtyBase: string; remainingQtyBase: string };
+  baseUnit: string; perCarton?: string; plannedQtyBase: string; actualQtyBase: string; remainingQtyBase: string };
 export type LocationMoveDetail = LocationMoveSummary & { lines: LocationMoveLine[];
   operations: { id: string; operation: string; reason: string | null;
     performedBy: string; performedAt: string; documentVersion: number }[];
-  postings: { id: string; postedAt: string; operation: string;
+  postings: { id: string; postedAt: string; operation: string; performedByName?: string;
     movements: { lineId: string; qtyBase: string }[] }[] };
 export type LocationMoveOptions = {
   warehouses: { id: string; name: string; code: string }[];
