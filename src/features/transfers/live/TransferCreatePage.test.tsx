@@ -45,8 +45,8 @@ async function selectOption(label: string, optionText: string) {
 }
 
 async function fill() {
-  await selectOption('Kho nguồn', 'K1 · Kho nguồn');
-  await selectOption('Kho đích', 'K2 · Kho đích');
+  await selectOption('Kho nguồn', 'Kho nguồn');
+  await selectOption('Kho đích', 'Kho đích');
   await selectOption('Sản phẩm', 'SP1 · Gạch');
   fireEvent.change(screen.getByLabelText('Số lượng (PIECE)'), { target: { value: '8' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
