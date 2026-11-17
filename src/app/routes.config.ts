@@ -1124,7 +1124,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/goods-issues/create',
     lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueCreatePage }))),
-    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:create' },
+    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, anyPermissions: ['goods_issue:create', 'stock_transfer:dispatch'] },
   },
   {
     path: '/goods-issues/:id',
