@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import { Alert, Button, Card, Input, PageContainer, PageHeader, Select, Tag, message } from '@shared/ui';
 import { commandError, refOf, uncertainCommand, type CommandReceipt } from '@shared/lib/commandReceipt';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '../components/CancelDraftModal';
@@ -292,6 +293,7 @@ export const InspectionFormPage: React.FC = () => {
           Quay lại
         </Button>
         <div className="flex flex-wrap items-center gap-2">
+          {!isCreate && inspectionDoc && <ExcelDocumentExportButton document={inspectionDoc} title={inspectionDoc.documentNo} />}
           {isConfirmed && inspectionDoc?.goodsReceiptId && (
             <Button
               type="primary"

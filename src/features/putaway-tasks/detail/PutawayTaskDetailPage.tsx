@@ -22,6 +22,7 @@ import {
   type ColumnsType,
 } from '@shared/ui';
 import { CartonQtyInput, formatCartons } from '@shared/components';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { commandError } from '@shared/lib/commandReceipt';
@@ -500,7 +501,7 @@ export const PutawayTaskDetailPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <PageHeader title={`Lệnh cất hàng #${task.documentNo || id}`} />
+      <PageHeader title={`Lệnh cất hàng #${task.documentNo || id}`} extra={<ExcelDocumentExportButton document={task} title={task.documentNo || id} />} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
           variant="outline"

@@ -10,6 +10,7 @@ import { quantityError } from '@features/return-workflows/quantity';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
 import { useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
 import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 
 const qualities: Record<string, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', PENDING: 'Chờ kiểm', BLOCKED: 'Cách ly' };
 
@@ -61,7 +62,7 @@ export function CustodyDetailPage() {
   };
   const status = doc.workflowStatus === 'DRAFT' ? 'Chờ cất giữ' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
   return <PageContainer>
-    <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} />
+    <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} extra={<ExcelDocumentExportButton document={doc} title={doc.documentNo} />} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>

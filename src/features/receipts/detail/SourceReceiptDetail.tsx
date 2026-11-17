@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { formatDate } from '@shared/lib';
 import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receiptsApi';
 import { SourceReceiptForm } from '../create/SourceReceiptForm';
@@ -22,6 +23,7 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     <PageHeader title={receipt.documentNo} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
     </div>
     {inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
       <div className="grid gap-6 lg:grid-cols-12">
