@@ -21,8 +21,8 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
   // If rejected or revision required, show specialized prominent alert badge
   if (status === 'REJECTED') {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs">
-        <CloseCircleOutlined className="text-rose-600" />
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-status-danger-light border border-status-danger-border text-status-danger font-semibold text-xs">
+        <CloseCircleOutlined className="text-status-danger" />
         <span>Đã từ chối yêu cầu</span>
       </div>
     );
@@ -30,9 +30,18 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
 
   if (status === 'REVISION_REQUIRED') {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-bold text-xs">
-        <ExclamationCircleOutlined className="text-amber-600" />
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-status-warning-light border border-status-warning-border text-status-warning font-semibold text-xs">
+        <ExclamationCircleOutlined className="text-status-warning" />
         <span>Yêu cầu sửa đổi bổ sung</span>
+      </div>
+    );
+  }
+
+  if (status === 'CANCELLED') {
+    return (
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-xs">
+        <CloseCircleOutlined className="text-neutral-text" />
+        <span>Đã hủy yêu cầu</span>
       </div>
     );
   }
@@ -55,8 +64,8 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
   ];
 
   return (
-    <div className="flex items-center overflow-x-auto py-1">
-      <div className="flex items-center gap-1 text-xs font-semibold">
+    <div className="flex items-center overflow-x-auto py-0.5">
+      <div className="flex items-center gap-1 text-xs font-medium">
         {stages.map((stage, idx) => {
           const isDone = stage.index < currentStage;
           const isCurrent = stage.index === currentStage;
@@ -65,18 +74,18 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
             <React.Fragment key={stage.index}>
               {idx > 0 && (
                 <div
-                  className={`w-3 sm:w-5 h-0.5 ${
-                    isDone ? 'bg-emerald-500' : isCurrent ? 'bg-brand' : 'bg-border-divider'
+                  className={`w-3 sm:w-4 h-0.5 ${
+                    isDone ? 'bg-status-success' : isCurrent ? 'bg-brand' : 'bg-border-divider'
                   }`}
                 />
               )}
               <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors ${
                   isCurrent
-                    ? 'bg-brand text-white border-brand shadow-xs font-bold'
+                    ? 'bg-brand text-text-inverse border-brand font-semibold'
                     : isDone
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-medium'
-                      : 'bg-bg-app text-text-muted border-border-divider'
+                      ? 'bg-status-success-light text-status-success border-status-success-border font-medium'
+                      : 'bg-bg-app text-text-secondary border-border-divider'
                 }`}
               >
                 <span className="text-xs">{stage.icon}</span>

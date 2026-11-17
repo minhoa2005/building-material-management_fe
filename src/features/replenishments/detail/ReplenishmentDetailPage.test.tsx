@@ -302,6 +302,153 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(screen.getByText('→ 278 Viên')).toBeInTheDocument();
     expect(screen.getAllByText('Làm tròn lên từ 277,778')).toHaveLength(2);
   });
+
+  it('displays rejection reason alert banner at the top when API status is REJECTED', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000101',
+            documentNo: 'RR-REJECTED-001',
+            workflowStatus: 'REJECTED',
+            latestDecision: {
+              id: 'dec-rej-1',
+              documentVersion: 1,
+              isForCurrentVersion: true,
+              decisionKind: 'REPLENISHMENT_APPROVAL',
+              decision: 'REJECT',
+              requestedBy: { id: 'u1', fullName: 'Nguyễn Văn Kho' },
+              decidedBy: { id: 'owner-1', fullName: 'Trần Chủ Cửa Hàng' },
+              decidedAt: '2026-10-28T10:00:00.000Z',
+              reason: 'Kho còn đủ hàng tồn thực tế, chưa cần nhập thêm',
+            },
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000101', 'warehouse', ['replenishment_request:read']);
+
+    expect(await screen.findByText('Đề nghị đã bị từ chối')).toBeInTheDocument();
+    expect(
+      screen.getByText('Kho còn đủ hàng tồn thực tế, chưa cần nhập thêm'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Trần Chủ Cửa Hàng/)).toBeInTheDocument();
+  });
+
+  it('shows PO linked progress per line for APPROVED requests', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000102',
+            documentNo: 'RR-APPROVED-PO-1',
+            workflowStatus: 'APPROVED',
+            lines: [
+              {
+                ...mockReplenishmentDetail.lines[0],
+                id: 'line-po-1',
+                approvedQtyBase: '72',
+              },
+            ],
+            purchaseLineLinks: [
+              {
+                id: 'plink-1',
+                replenishmentLineId: 'line-po-1',
+                purchaseLineId: 'po-line-1',
+                linkedQtyBase: '36',
+                purchaseOrder: {
+                  id: 'po-101',
+                  documentKind: 'PO',
+                  access: 'READABLE',
+                  documentNo: 'PO-202610-001',
+                  workflowStatus: 'OPEN',
+                },
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000102', 'accountant', [
+      'replenishment_request:read',
+      'purchase_order:create',
+      'supplier:read',
+    ]);
+
+    expect(await screen.findByText('Đã lập PO: 36 / 72 Mét vuông')).toBeInTheDocument();
+  });
+
+  it('places Hủy phiếu in the command bar and opens cancel dialog on click', async () => {
+    renderApiDetail('671e00000000000000000001', 'warehouse', [
+      'replenishment_request:read',
+      'replenishment_request:update',
+    ]);
+
+    const cancelBtn = await screen.findByRole('button', { name: /Hủy phiếu/i });
+    fireEvent.click(cancelBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Hủy đề nghị nhập hàng: RR-20261027-0001/)).toBeInTheDocument();
+  });
+
+  it('toggles inline source assessment panel for owner during review', async () => {
+    renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
+
+    const toggleBtn = await screen.findByRole('button', { name: /Kiểm tra nguồn & tồn/i });
+    fireEvent.click(toggleBtn);
+
+    expect(await screen.findByRole('button', { name: /Ẩn kiểm tra nguồn/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kiểm tra$/i })).toBeInTheDocument();
+  });
+
+  it('navigates to /replenishments/:id/edit when warehouse clicks Sửa on a draft request', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000103',
+            documentNo: 'RR-DRAFT-001',
+            workflowStatus: 'DRAFT',
+          },
+        }),
+      ),
+    );
+
+    localStorage.setItem(
+      'tile_erp_user',
+      JSON.stringify({
+        role: 'warehouse',
+        permissions: ['replenishment_request:read', 'replenishment_request:update'],
+      }),
+    );
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/replenishments/671e00000000000000000103']}>
+          <Routes>
+            <Route path="/replenishments/:id" element={<ReplenishmentDetailPage />} />
+            <Route path="/replenishments/:id/edit" element={<div>Edit Replenishment Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const editBtn = await screen.findByRole('button', { name: /Sửa/i });
+    fireEvent.click(editBtn);
+
+    expect(await screen.findByText('Edit Replenishment Page')).toBeInTheDocument();
+  });
 });
 
 

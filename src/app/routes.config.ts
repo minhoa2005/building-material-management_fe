@@ -852,6 +852,18 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/replenishments/:id/edit',
+    lazyComponent: lazy(() =>
+      import('@features/replenishments/step/ReplenishmentCreatePage').then((m) => ({ default: m.ReplenishmentCreatePage })),
+    ),
+    meta: {
+      title: 'Cập nhật đề nghị nhập',
+      requiresAuth: true,
+      requiredPermission: 'replenishment_request:update',
+      allowedRoles: ['warehouse', 'sales'],
+    },
+  },
+  {
     path: '/supplier-returns/create',
     lazyComponent: lazy(() =>
       import('@features/return-workflows/pages').then((m) => ({ default: m.SupplierReturnsCreatePage })),
