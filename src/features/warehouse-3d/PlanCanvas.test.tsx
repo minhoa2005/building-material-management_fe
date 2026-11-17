@@ -1,6 +1,7 @@
 import { fireEvent,render,screen } from '@testing-library/react';
 import { afterEach,expect,it,vi } from 'vitest';
 import { PlanCanvas } from './PlanCanvas';
+import type { Layout } from './types';
 const layout={points:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],height:4,doors:[]};
 afterEach(()=>vi.unstubAllGlobals());
 it('zooms and fits the drawing without changing geometry',()=>{
@@ -42,4 +43,42 @@ it('draws a rectangle by dragging in world coordinates without adding floor vert
   const canvas=screen.getByRole('img',{name:'Bản vẽ mặt bằng kho'});Object.assign(canvas,{getScreenCTM:()=>({inverse:()=>({})}),setPointerCapture:vi.fn(),releasePointerCapture:vi.fn()});
   fireEvent.pointerDown(canvas,{clientX:1,clientY:14,button:0});fireEvent.pointerMove(canvas,{clientX:5,clientY:8});fireEvent.pointerUp(canvas,{clientX:5,clientY:8});
   expect(draw).toHaveBeenCalledWith({x:1,y:1,width:4,length:6});expect(onPoint).not.toHaveBeenCalled();
+});
+const palletLayout:Layout={...layout,zones:[{id:'z',name:'Zone',x:4,y:1,width:3,length:3,rotation:90,color:'#ffffff',functionId:'f',
+  slots:[{id:'s',name:'Slot',x:0,y:0,width:2,length:2,pallets:[{id:'p',code:'P1',x:0,y:0,width:1,length:1,baseHeight:0.15,stackHeight:1}]}]}]};
+it('drags only the pallet inside a rotated zone instead of moving its slot',()=>{
+  vi.stubGlobal('PointerEvent',MouseEvent);
+  vi.stubGlobal('DOMPoint',class {constructor(public x:number,public y:number){} matrixTransform(){return {x:this.x/10,y:this.y/10};}});
+  const move=vi.fn(()=>true),slot=vi.fn();
+  render(<PlanCanvas layout={palletLayout} closed editable onPalletMove={move} onSlotMove={slot} onPoint={vi.fn()} onMove={vi.fn()} onClose={vi.fn()}/>);
+  const canvas=screen.getByRole('img',{name:'Bản vẽ mặt bằng kho'});Object.assign(canvas,{getScreenCTM:()=>({inverse:()=>({})}),setPointerCapture:vi.fn(),releasePointerCapture:vi.fn()});
+  fireEvent.pointerDown(screen.getByRole('button',{name:'Pallet P1'}),{clientX:30,clientY:120,button:0});
+  fireEvent.pointerMove(canvas,{clientX:30,clientY:115});fireEvent.pointerUp(canvas,{clientX:30,clientY:115});
+  expect(move).toHaveBeenCalledWith({zoneId:'z',slotId:'s',palletId:'p'},{x:0.5,y:0});expect(slot).not.toHaveBeenCalled();
+});
+it('selects pallets by keyboard without moving them',()=>{
+  const select=vi.fn(),move=vi.fn();
+  render(<PlanCanvas layout={palletLayout} closed editable={false} onPalletSelect={select} onPalletMove={move} onPoint={vi.fn()} onMove={vi.fn()} onClose={vi.fn()}/>);
+  fireEvent.keyDown(screen.getByRole('button',{name:'Pallet P1'}),{key:'Enter'});
+  expect(select).toHaveBeenCalledWith({zoneId:'z',slotId:'s',palletId:'p'});expect(move).not.toHaveBeenCalled();
+});
+it('selects an edge on click and pushes/pulls a wall on drag without adding vertices',()=>{
+  vi.stubGlobal('PointerEvent',MouseEvent);
+  vi.stubGlobal('DOMPoint',class {constructor(public x:number,public y:number){} matrixTransform(){return this;}});
+  const onEdgeSelect=vi.fn(),onWallMove=vi.fn(),onPoint=vi.fn();
+  render(<PlanCanvas layout={layout} closed editable onEdgeSelect={onEdgeSelect} onWallMove={onWallMove} onPoint={onPoint} onMove={vi.fn()} onClose={vi.fn()}/>);
+  const canvas=screen.getByRole('img',{name:'Bản vẽ mặt bằng kho'});
+  Object.assign(canvas,{getScreenCTM:()=>({inverse:()=>({})}),setPointerCapture:vi.fn(),releasePointerCapture:vi.fn()});
+  const wall2Badge=screen.getByRole('button',{name:'Chọn cạnh 2'});
+  fireEvent.pointerDown(wall2Badge,{clientX:10,clientY:11,button:0});
+  fireEvent.pointerUp(canvas,{clientX:10,clientY:11,button:0});
+  expect(onEdgeSelect).toHaveBeenCalledWith(1);
+  expect(onWallMove).not.toHaveBeenCalled();
+  expect(onPoint).not.toHaveBeenCalled();
+
+  fireEvent.pointerDown(wall2Badge,{clientX:10,clientY:11,button:0});
+  fireEvent.pointerMove(canvas,{clientX:15,clientY:11});
+  fireEvent.pointerUp(canvas,{clientX:15,clientY:11});
+  expect(onWallMove).toHaveBeenCalledWith([{x:0,y:0},{x:15,y:0},{x:15,y:8},{x:0,y:8}]);
+  expect(onPoint).not.toHaveBeenCalled();
 });
