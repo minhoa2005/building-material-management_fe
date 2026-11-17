@@ -15,7 +15,7 @@ describe('useDoubleScroll', () => {
     const tableDiv = document.createElement('div');
     Object.defineProperty(tableDiv, 'scrollWidth', { value: 1200, configurable: true });
     Object.defineProperty(tableDiv, 'clientWidth', { value: 800, configurable: true });
-    (result.current.tableContainerRef as any).current = tableDiv;
+    result.current.tableContainerRef.current = tableDiv;
 
     act(() => {
       result.current.updateMeasurements();

@@ -1,13 +1,11 @@
-﻿import React, { useState, useMemo, useCallback } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
-import { Button, Card, EmptyState, message } from '@shared/ui';
-import { useCurrentRole, getCurrentUser } from '@shared/hooks';
+import { Button, Card, EmptyState } from '@shared/ui';
 import { defectiveGoodStore } from '@features/defective-goods/defectiveGoodStore';
 import type { DefectiveGood } from '@features/defective-goods/defectiveGoodTypes';
-import { CreateAdjustmentModal } from '@features/adjustments/components';
 import {
   DefectiveGoodHeader,
   DefectiveGoodKpiCards,
@@ -20,37 +18,14 @@ import {
 export const DefectiveGoodDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const currentRole = useCurrentRole();
-  const currentUser = getCurrentUser();
 
   const [loading] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [adjustmentModalOpen, setAdjustmentModalOpen] = useState(false);
 
   // Load defective good record synchronously from store
-  const item = useMemo<DefectiveGood | null>(() => {
-    void reloadKey;
-    return id ? defectiveGoodStore.getDefectiveGoodById(id) || null : null;
-  }, [id, reloadKey]);
-
-  const handleOpenAdjustmentModal = useCallback(() => {
-    setAdjustmentModalOpen(true);
-  }, []);
-
-  const handleAdjustmentCreated = useCallback(() => {
-    message.success('Đã tạo đề xuất điều chỉnh cho hàng lỗi thành công!');
-    setAdjustmentModalOpen(false);
-    if (id) {
-      defectiveGoodStore.updateResolution(
-        id,
-        'pending_decision',
-        'Đã lập phiếu đề xuất điều chỉnh tồn kho / xuất huỷ hao hụt; chờ Owner phê duyệt. Chưa ghi nhận biến động tồn kho.',
-        currentUser?.name || 'Thủ kho phụ trách',
-        currentRole || 'warehouse',
-      );
-      setReloadKey((k) => k + 1);
-    }
-  }, [id, currentUser?.name, currentRole]);
+  const item = useMemo<DefectiveGood | null>(
+    () => (id ? defectiveGoodStore.getDefectiveGoodById(id) || null : null),
+    [id],
+  );
 
   // Loading skeleton state
   if (loading) {
@@ -111,10 +86,7 @@ export const DefectiveGoodDetailPage: React.FC = () => {
   return (
     <div className="w-full min-w-0 space-y-6 p-6">
       {/* 1. Header Section with Actions */}
-      <DefectiveGoodHeader
-        item={item}
-        onOpenAdjustmentModal={handleOpenAdjustmentModal}
-      />
+      <DefectiveGoodHeader item={item} />
 
       {/* 2. KPI Metrics Strip */}
       <DefectiveGoodKpiCards item={item} />
@@ -133,27 +105,6 @@ export const DefectiveGoodDetailPage: React.FC = () => {
           <DefectiveResolutionTimelineCard item={item} />
         </div>
       </div>
-
-      {/* Prefilled Create Adjustment Modal */}
-      <CreateAdjustmentModal
-        open={adjustmentModalOpen}
-        onClose={() => setAdjustmentModalOpen(false)}
-        onCreated={handleAdjustmentCreated}
-        prefill={{
-          warehouseName: item.warehouseName,
-          zone: item.locationName,
-          sourceDocType: 'defect_note',
-          sourceDoc: item.code,
-          productSku: item.productSku,
-          lotNumber: item.lotNumber,
-          colorTone: item.colorTone,
-          calibre: item.calibre,
-          locationCode: item.locationCode,
-          boxes: item.boxes,
-          reason: `Xuất huỷ/điều chỉnh hàng lỗi ${item.code} (${item.description})`,
-          reasonCategory: 'forklift_breakage',
-        }}
-      />
     </div>
   );
 };

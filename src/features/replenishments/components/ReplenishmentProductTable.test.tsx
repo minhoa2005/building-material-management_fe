@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { Form } from "@shared/ui";
@@ -14,7 +15,7 @@ const mockProduct = {
   widthMm: "600",
 };
 
-function Wrapper({ lines = [] }: { lines?: any[] }) {
+function Wrapper({ lines = [] }: { lines?: ComponentProps<typeof ReplenishmentProductTable>['lines'] }) {
   const [form] = Form.useForm();
   return (
     <Provider store={store}>

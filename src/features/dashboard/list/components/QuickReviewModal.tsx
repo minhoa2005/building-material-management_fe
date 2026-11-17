@@ -142,10 +142,11 @@ export const QuickReviewModal: React.FC<QuickReviewModalProps> = React.memo(
                     size="sm"
                     onClick={() => {
                       onClose();
-                      navigate(`/adjustments/${a.id}`);
+                      // Adjustment screens are read-only live views; the mock ids do not exist there.
+                      navigate('/adjustments');
                     }}
                   >
-                    Duyệt
+                    Xem
                   </Button>
                 </div>
               ))}

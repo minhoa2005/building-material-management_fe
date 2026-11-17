@@ -124,7 +124,7 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
     getSuppliers: builder.query<ApiResponse<ListSuppliersResponse>, ListSuppliersParams | void>({
       query: (params) => {
-        const queryParams: Record<string, any> = {};
+        const queryParams: Record<string, string | number> = {};
         if (params?.page) queryParams.page = params.page;
         if (params?.limit) queryParams.limit = params.limit;
         if (params?.search?.trim()) queryParams.search = params.search.trim();
@@ -152,8 +152,8 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
 
     createSupplier: builder.mutation<ApiResponse<SupplierDetailItem>, CreateSupplierInput>({
-      query: (raw: any) => {
-        const body: Record<string, any> = {
+      query: (raw) => {
+        const body: Record<string, unknown> = {
           code: raw.code,
           name: raw.name,
         };
@@ -174,8 +174,8 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
 
     updateSupplier: builder.mutation<ApiResponse<SupplierDetailItem>, UpdateSupplierInput>({
-      query: ({ id, ...raw }: any) => {
-        const body: Record<string, any> = {
+      query: ({ id, ...raw }) => {
+        const body: Record<string, unknown> = {
           expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
           name: raw.name,
         };
@@ -199,7 +199,7 @@ export const suppliersApi = baseApi.injectEndpoints({
     }),
 
     changeSupplierStatus: builder.mutation<ApiResponse<SupplierDetailItem>, ChangeSupplierStatusInput>({
-      query: ({ id, ...raw }: any) => ({
+      query: ({ id, ...raw }) => ({
         url: `/suppliers/${id}/status`,
         method: 'PATCH',
         body: {

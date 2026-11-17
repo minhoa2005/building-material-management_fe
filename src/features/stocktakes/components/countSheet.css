@@ -1,0 +1,67 @@
+/* Count sheet print layout: hidden on screen, the only visible content while printing. */
+.count-sheet-print {
+  display: none;
+}
+
+@page count-sheet {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html.count-sheet-printing,
+  html.count-sheet-printing body {
+    height: auto !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+
+  html.count-sheet-printing body > *:not(.count-sheet-print) {
+    display: none !important;
+  }
+
+  html.count-sheet-printing .count-sheet-print {
+    display: block;
+    page: count-sheet;
+    color: var(--color-text-main);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .count-sheet-print .ant-table-container,
+  .count-sheet-print .ant-table-content {
+    overflow: visible !important;
+  }
+
+  .count-sheet-print table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .count-sheet-print thead {
+    display: table-header-group;
+  }
+
+  .count-sheet-print tr,
+  .count-sheet-print .count-sheet-empty {
+    break-inside: avoid;
+  }
+
+  .count-sheet-print th,
+  .count-sheet-print td {
+    border: 1px solid var(--color-text-main) !important;
+    padding: 4px 6px !important;
+    background: none !important;
+    color: var(--color-text-main);
+    word-break: break-word;
+  }
+
+  .count-sheet-print td {
+    height: 9mm;
+  }
+
+  .count-sheet-print .count-sheet-location {
+    break-after: avoid;
+  }
+}

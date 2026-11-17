@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Layout } from './types';
@@ -6,12 +6,17 @@ import { corners,slotCorners } from './layout-geometry';
 
 export function Scene({ layout }: { layout: Layout }) {
   const container=useRef<HTMLDivElement>(null);
-  const [failure,setFailure]=useState('');
   useEffect(()=>{
     const host=container.current; if(!host)return;
     let renderer: THREE.WebGLRenderer;
     try { renderer=new THREE.WebGLRenderer({antialias:true}); }
-    catch { setFailure('Không mở được 3D. Hãy bật tăng tốc đồ họa trong trình duyệt.'); return; }
+    catch {
+      const warning = document.createElement('p');
+      warning.setAttribute('role', 'alert');
+      warning.textContent = 'Không mở được 3D. Hãy bật tăng tốc đồ họa trong trình duyệt.';
+      host.appendChild(warning);
+      return () => warning.remove();
+    }
     const scene=new THREE.Scene(); scene.background=new THREE.Color('#edf2f8');
     const camera=new THREE.PerspectiveCamera(45,1,0.01,10000);
     const {points,height,doors}=layout;
@@ -52,5 +57,5 @@ export function Scene({ layout }: { layout: Layout }) {
     let frame=0;const animate=()=>{controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(animate);};animate();
     return ()=>{cancelAnimationFrame(frame);resize.disconnect();controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh||obj instanceof THREE.LineSegments){obj.geometry.dispose();const materials=Array.isArray(obj.material)?obj.material:[obj.material];materials.forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();};
   },[layout]);
-  return <div className="warehouse-scene" ref={container}>{failure&&<p role="alert">{failure}</p>}</div>;
+  return <div className="warehouse-scene" ref={container} />;
 }

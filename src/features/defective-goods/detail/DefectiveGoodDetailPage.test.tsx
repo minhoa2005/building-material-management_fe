@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefectiveGoodDetailPage } from './DefectiveGoodDetailPage';
@@ -70,7 +70,8 @@ describe('DefectiveGoodDetailPage (M-N12 · UC-52, 109)', () => {
     // 2. Action buttons
     expect(screen.getByRole('button', { name: /Truy xuất nguồn gốc lô/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Đề xuất trả NCC/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Đề xuất điều chỉnh/i })).toBeInTheDocument();
+    // The mock adjustment proposal was removed with the live read-only adjustment screens.
+    expect(screen.queryByRole('button', { name: /Đề xuất điều chỉnh/i })).not.toBeInTheDocument();
 
     // 3. KPI Metrics
     expect(screen.getByText('18')).toBeInTheDocument();
@@ -127,51 +128,6 @@ describe('DefectiveGoodDetailPage (M-N12 · UC-52, 109)', () => {
     expect(params.get('productId')).toBe('prod-01');
     expect(params.get('lotNumber')).toBe('LOT-PR-202604-A01');
     expect(params.get('boxes')).toBe('18');
-  });
-
-  it('opens CreateAdjustmentModal with prefilled values when clicking "Đề xuất điều chỉnh"', async () => {
-    renderComponent('dg-01');
-
-    const adjustBtn = screen.getByRole('button', { name: /Đề xuất điều chỉnh/i });
-    fireEvent.click(adjustBtn);
-
-    // Modal should be opened
-    expect(
-      await screen.findByText(/Lập phiếu điều chỉnh tồn kho mới/i),
-    ).toBeInTheDocument();
-
-    // Verify modal contains prefilled source doc code
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('HL-2026-0042')).toBeInTheDocument();
-    });
-  });
-
-  it('successfully updates resolution timeline when adjustment proposal is submitted', async () => {
-    renderComponent('dg-01');
-
-    // Open adjustment modal
-    const adjustBtn = screen.getByRole('button', { name: /Đề xuất điều chỉnh/i });
-    fireEvent.click(adjustBtn);
-
-    expect(
-      await screen.findByText(/Lập phiếu điều chỉnh tồn kho mới/i),
-    ).toBeInTheDocument();
-
-    // Wait for prefill to settle
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('HL-2026-0042')).toBeInTheDocument();
-    });
-
-    // Submit adjustment inside modal
-    const submitBtn = screen.getByRole('button', { name: /Lập phiếu & Gửi phê duyệt/i });
-    fireEvent.click(submitBtn);
-
-    // A proposal remains pending until the Owner decides it.
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Đã lập phiếu đề xuất điều chỉnh tồn kho \/ xuất huỷ hao hụt; chờ Owner phê duyệt\. Chưa ghi nhận biến động tồn kho\./i),
-      ).toBeInTheDocument();
-    });
   });
 });
 

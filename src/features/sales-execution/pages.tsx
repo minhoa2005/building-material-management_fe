@@ -46,7 +46,7 @@ export function ActionForm({ title, url, version, initial, prepare, children, on
             catch (e) {
                 setError(errorText(e));
             }
-        }}>{children}<Button htmlType="submit" loading={isLoading}>{retry.uncertain ? 'Kiểm tra / thử lại' : title}</Button></Form></section>;
+        }}>{children}<Button className="w-full md:w-auto" htmlType="submit" loading={isLoading}>{retry.uncertain ? 'Kiểm tra / thử lại' : title}</Button></Form></section>;
 }
 function Lines({ items }: {
     items: Item[];

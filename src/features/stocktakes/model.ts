@@ -67,16 +67,18 @@ export function coverage(doc: Stocktake): Coverage {
   return { total, counted, missing: total - counted };
 }
 
-export type ReconRow = { snapshot: Snapshot; count?: Count; countedQtyBase?: string; bookQtyBase: string; diff?: string };
+export type ReconRow = { snapshot: Snapshot; count?: Count; countedQtyBase?: string; bookQtyBase?: string; diff?: string };
 
 /** Compares each snapshot with the selected (or latest) count. Only meaningful once book quantities are visible. */
 export function reconRows(doc: Stocktake): ReconRow[] {
   const selected = new Map((doc.header.selectedCounts ?? []).map(row => [row.snapshotId, row.countId]));
   return doc.snapshots.map(snapshot => {
     const chosen = selected.get(snapshot.id);
-    const count = (chosen && doc.counts.find(c => c.id === chosen)) || latestCount(doc.counts, snapshot.id);
-    const bookQtyBase = snapshot.bookQtyBase ?? '0';
-    const diff = count ? subDecimal(count.countedQtyBase, bookQtyBase) : undefined;
+    const count = selected.has(snapshot.id)
+      ? doc.counts.find(c => c.id === chosen && c.snapshotId === snapshot.id)
+      : latestCount(doc.counts, snapshot.id);
+    const bookQtyBase = snapshot.bookQtyBase;
+    const diff = count && bookQtyBase !== undefined ? subDecimal(count.countedQtyBase, bookQtyBase) : undefined;
     return { snapshot, count, countedQtyBase: count?.countedQtyBase, bookQtyBase, diff: diff && !isZeroDecimal(diff) ? diff : undefined };
   });
 }

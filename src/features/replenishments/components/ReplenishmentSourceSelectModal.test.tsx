@@ -38,7 +38,7 @@ const mockSaleorders = [
 const mockSourceQuery = vi.fn();
 
 vi.mock('../api/replenishmentsApi', () => ({
-  useGetReplenishmentSourceOptionsQuery: (args: any, options: any) => mockSourceQuery(args, options),
+  useGetReplenishmentSourceOptionsQuery: (args: unknown, options: unknown) => mockSourceQuery(args, options),
 }));
 
 describe('ReplenishmentSourceSelectModal', () => {

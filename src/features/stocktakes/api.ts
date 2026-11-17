@@ -17,6 +17,8 @@ export type Snapshot = {
   baseUnitSnapshot?: string;
   sourceBalanceId?: string | null;
   origin: 'BOOK' | 'DISCOVERED';
+  cutoffAt?: string;
+  capturedAt?: string;
 };
 
 export type Count = {
@@ -75,6 +77,8 @@ export type Stocktake = {
   header: {
     warehouseId: string;
     plannedAt?: string;
+    cutoffAt?: string | null;
+    completedAt?: string | null;
     reason?: string;
     scopeVersion: number;
     scopeLocationIds: string[];
@@ -82,6 +86,7 @@ export type Stocktake = {
     selectedCounts?: SelectedCount[];
     lastReconciledAt?: string | null;
   };
+  lookups?: Lookups;
   resolutionPlans: Plan[];
   snapshots: Snapshot[];
   counts: Count[];
