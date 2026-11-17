@@ -706,6 +706,8 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/transfers/:id/edit', lazyComponent: lazy(() => import('@features/transfers/live/TransferCreatePage').then(m=>({default:m.TransferCreatePage}))),meta:{title:'Cập nhật yêu cầu điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:update'},
   },
+  {path:'/transfer-tasks/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayPage}))),meta:{title:'TO cất hàng điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
+  {path:'/transfer-putaway/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayStartPage}))),meta:{title:'Mở TO cất hàng điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
   {
     path: '/transfers/:id',
     lazyComponent: lazy(() =>
