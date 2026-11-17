@@ -24,7 +24,7 @@ import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" rules={required}>
+      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Ưu tiên phiếu xuất kho có xác nhận khách đã nhận. Nguồn lịch sử được đánh dấu luồng cũ.' : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
