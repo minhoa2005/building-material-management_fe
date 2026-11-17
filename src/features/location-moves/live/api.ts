@@ -1,5 +1,5 @@
 import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
-import { presentMove,presentMoveOptions } from './presentation';
+import { presentMove,presentMoveOptions,presentMoveSummary } from './presentation';
 import { baseApi } from '@shared/lib';
 
 type Envelope<T> = { success: boolean; message: string; data: T };
@@ -35,9 +35,9 @@ export type LocationMoveResult = { id: string; documentNo: string; workflowStatu
   version: number; replayed: boolean; batchId?: string };
 
 export const locationMoveApi = baseApi.injectEndpoints({ endpoints: (build) => ({
-  getLiveLocationMoves: build.query<MovementListData<LocationMoveSummary>, MovementQuery>({
-    query: (params) => ({ url: '/location-movements', params }),
-    transformResponse: (response: Envelope<MovementListData<Parameters<typeof presentMove>[0]>>) => ({...response.data,items:response.data.items.map(presentMove)}),providesTags:['NativeStock'],
+  getLiveLocationMoves: build.query<MovementListData<ReturnType<typeof presentMoveSummary>>, MovementQuery>({
+    query: (params) => ({ url: '/location-movements', params:{...params,view:'summary'} }),
+    transformResponse: (response: Envelope<MovementListData<Parameters<typeof presentMoveSummary>[0]>>) => ({...response.data,items:response.data.items.map(presentMoveSummary)}),providesTags:['NativeStock'],
   }),
   getLiveLocationMove: build.query<LocationMoveDetail, string>({
     query: (id) => `/location-movements/${id}`,
