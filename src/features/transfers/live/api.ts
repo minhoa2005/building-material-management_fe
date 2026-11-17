@@ -55,8 +55,8 @@ const api = baseApi.injectEndpoints({ endpoints: (b) => ({
     transformResponse: (r: Envelope<Parameters<typeof presentTransfer>[0]>) => presentTransfer(r.data),
     providesTags: (_r, _e, id) => [{ type: 'Transfers', id }],
   }),
-  transferOptions: b.query<TransferOptions, string | undefined>({
-    query: (warehouseId) => ({ url: '/warehouse-transfers/options', params: warehouseId ? { warehouseId } : {} }),
+  transferOptions: b.query<TransferOptions, string | undefined | {warehouseId:string;mode:'locations'}>({
+    query: (input) => ({ url: '/warehouse-transfers/options', params: typeof input==='object'?input:input?{warehouseId:input}:{} }),
     transformResponse: (r: Envelope<TransferOptions>) => r.data,providesTags:['NativeStock'],
   }),
   createTransfer: b.mutation<TransferDoc, CreateTransferBody>({ query: (body) => ({ url: '/warehouse-transfers', method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers','NativeStock'] }),
