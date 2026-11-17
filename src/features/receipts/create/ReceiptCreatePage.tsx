@@ -1,5 +1,5 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery, type GoodsReceiptKind } from '../api/receiptsApi';
@@ -59,13 +59,15 @@ export function ReceiptCreatePage() {
           <PageHeader
             title="Tạo phiếu nhập kho"
             breadcrumbItems={[{ title: 'Phiếu nhập kho', path: '/receipts' }, 'Tạo phiếu']}
-            extra={<Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>}
           />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+          </div>
           <Alert
             type="info"
             showIcon
-            title="Nhập hàng theo đơn mua (PO) cần thực hiện kiểm hàng trước khi lập phiếu nhập."
-            action={<Button type="primary" to="/inspections/create">Kiểm hàng PO</Button>}
+            title="Nhập hàng theo đơn mua cần thực hiện kiểm hàng trước khi lập phiếu nhập."
+            action={<Button type="primary" to="/inspections/create">Mở màn kiểm hàng mua</Button>}
           />
         </PageContainer>
       );
@@ -78,8 +80,10 @@ export function ReceiptCreatePage() {
       <PageHeader
         title={editing ? `Sửa ${editing.documentNo}` : titles[kind]}
         breadcrumbItems={[{ title: 'Phiếu nhập kho', path: '/receipts' }, editing ? 'Sửa bản nháp' : 'Tạo phiếu']}
-        extra={<Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>}
       />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
+      </div>
       <SectionCard title="Loại phiếu nhập" className="!mb-0">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <label className="block space-y-1.5">
@@ -112,13 +116,14 @@ export function ReceiptCreatePage() {
           )}
         </div>
         {!editId && !locked && canPurchase && (
-          <Alert
-            type="info"
-            showIcon
-            className="mt-4"
-            title="Nhập hàng theo đơn mua (PO) cần thực hiện kiểm hàng trước khi lập phiếu nhập."
-            action={<Button size="small" variant="outline" to="/inspections/create">Kiểm hàng PO</Button>}
-          />
+          <p className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border-divider pt-3 text-xs leading-relaxed text-text-secondary">
+            <InfoCircleOutlined className="shrink-0 text-brand" aria-hidden />
+            <span>Muốn nhập hàng từ đơn mua?</span>
+            <Link className="font-medium text-brand hover:underline" to="/inspections/create">
+              Mở màn kiểm hàng mua
+            </Link>
+            <span>để kiểm nhận và tạo phiếu nhập.</span>
+          </p>
         )}
       </SectionCard>
       {kind === 'OTHER' ? !editId ? <OtherReceiptForm />

@@ -56,6 +56,6 @@ it('links Tạo phiếu directly to /receipts/create without a kind dropdown, or
   cleanup();
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_inspection:create'] }));
   renderList();
-  const inspectionLink = await screen.findByRole('link', { name: /Kiểm hàng PO/ });
+  const inspectionLink = await screen.findByRole('link', { name: /Kiểm hàng mua/ });
   expect(inspectionLink).toHaveAttribute('href', '/inspections/create');
 });
