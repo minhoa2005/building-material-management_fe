@@ -7,6 +7,9 @@ interface NativeMove {
  transactions?:Array<{_id:string;occurredAt:string;operation:string;performedByName?:string;movements:Array<{sourceLineId:string;quantityBase:string}>}>;
 }
 export const displayReference = (row?:DisplayReference|null, fallback='Không còn trong danh mục') => row ? (row.name?.trim() || row.code) : fallback;
+export function presentMoveSummary(d:Pick<NativeMove,'id'|'_id'|'documentNo'|'workflowStatus'|'createdAt'|'warehouse'>&{header:{warehouseId:string}}){
+ return {id:d.id||d._id,documentNo:d.documentNo,workflowStatus:d.workflowStatus,createdAt:d.createdAt,warehouseId:d.header.warehouseId,warehouseName:displayReference(d.warehouse,'Kho không còn trong danh mục')};
+}
 const decimal=(left:string,right:string)=>{
  const [la='',lf='']=left.split('.'),[ra='',rf='']=right.split('.');const scale=Math.max(lf.length,rf.length);
  const sum=(BigInt(la+lf.padEnd(scale,'0'))+BigInt(ra+rf.padEnd(scale,'0'))).toString().padStart(scale+1,'0');
