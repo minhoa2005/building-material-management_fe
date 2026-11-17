@@ -65,7 +65,8 @@ export function ExternalReferencesPage() {
           referenceNo: values.referenceNo,
           referenceDate: new Date(values.referenceDate as string).toISOString(),
           correlationId: values.correlationId,
-          customerId: values.customerId,
+          customerName: values.customerName,
+          customerPhone: values.customerPhone,
           warehouseId: values.warehouseId,
           note: values.note,
           lines: (values.lines || []).map((line, index) => {
@@ -222,7 +223,7 @@ export function ExternalReferencesPage() {
                   documentId: undefined,
                   evidenceId: undefined,
                   lines: [{}],
-                  customerId: undefined,
+                  customerName: undefined, customerPhone: undefined,
                   warehouseId: undefined,
                 });
                 setSelectedLots({});
@@ -254,9 +255,10 @@ export function ExternalReferencesPage() {
             {historical ? (
               <>
                 <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-                  <Form.Item name="customerId" label="Khách đã nhận hàng lịch sử" rules={required}>
-                    <RecordPicker kind="customers" title="Khách hàng" />
+                  <Form.Item name="customerName" label="Tên khách trên chứng từ lịch sử" rules={required}>
+                    <Input maxLength={160} />
                   </Form.Item>
+                  <Form.Item name="customerPhone" label="Điện thoại khách hàng"><Input maxLength={30} /></Form.Item>
                   <Form.Item name="warehouseId" label="Kho đối chiếu" rules={required}>
                     <Select
                       options={options.data?.warehouses.map((w) => ({
