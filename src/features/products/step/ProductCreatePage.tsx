@@ -126,12 +126,13 @@ export const ProductCreatePage: React.FC = () => {
     };
   }, [previewUrls]);
 
-  // Set default warehouse for stock threshold once loaded
+  const defaultWarehouseId = warehouses[0]?.id;
+  // Set the default only when options arrive and the user has not selected a warehouse.
   useEffect(() => {
-    if (warehouses.length > 0 && !form.getFieldValue("thresholdWarehouseId")) {
-      form.setFieldsValue({ thresholdWarehouseId: warehouses[0].id });
+    if (defaultWarehouseId && !form.getFieldValue("thresholdWarehouseId")) {
+      form.setFieldsValue({ thresholdWarehouseId: defaultWarehouseId });
     }
-  }, [warehouses, form]);
+  }, [defaultWarehouseId, form]);
 
   if (!isOwner) {
     return (

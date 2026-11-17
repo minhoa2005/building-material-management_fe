@@ -196,7 +196,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         return <Tag color={info.color}>{info.label}</Tag>;
       },
     },
-  ], [navigate]);
+  ], []);
 
   if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem đơn mua hàng." />;
 

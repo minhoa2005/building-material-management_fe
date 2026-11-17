@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectionContextDto, putawayContextDto, putawayTaskDto, receivingDocumentDto, receivingDocumentListDto } from './receivingMappers';
+import { inspectionContextDto, putawayContextDto, putawayTaskDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from './receivingMappers';
 
 describe('receiving mappers', () => {
   it('joins inspection lines to the arrival and reads command products from related documents', () => {
@@ -56,7 +56,8 @@ describe('receiving mappers', () => {
       documentNo: 'INS-2',
       workflowStatus: 'COMPLETED',
       version: 1,
-      header: {} as any,
+      // Deliberately malformed native header: the mapper must supply the missing PO reference.
+      header: {} as NativeReceivingDocument['header'],
     });
     expect(result._id).toBe('inspection-no-arrival');
     expect(result.header.purchaseOrderId).toBe('');
@@ -71,7 +72,7 @@ describe('receiving mappers', () => {
             documentNo: 'INS-1',
             workflowStatus: 'COMPLETED',
             version: 1,
-            header: {} as any,
+            header: {},
           },
           null as never,
         ],

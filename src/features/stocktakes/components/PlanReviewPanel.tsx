@@ -15,7 +15,7 @@ export function PlanReviewPanel({ doc, plan, canReview, currentUserId }: Props) 
     {plan.header.reason && <p>Giải trình: {plan.header.reason}</p>}
     <PlanItemsTable plan={plan}/>
     {canReview && own && <Alert type="warning" showIcon message="Bạn là người lập phương án này nên không thể tự duyệt. Cần Chủ cửa hàng khác quyết định."/>}
-    {canReview && !own && <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    {canReview && !!currentUserId && !own && <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <ActionForm title="Duyệt phương án" url={url} version={doc.version} prepare={v => ({ decision: 'APPROVE', reason: v.reason, expectedPlanVersion: plan.version })}>
         <Alert type="info" showIcon message="Duyệt gắn với đúng nội dung và phiên bản này, chưa ghi sổ tồn kho. Chỉ bước chốt mới ghi sổ và mở khóa."/>
         <Form.Item name="reason" label="Ý kiến duyệt" rules={requiredRule}><Input aria-label="Ý kiến duyệt"/></Form.Item>

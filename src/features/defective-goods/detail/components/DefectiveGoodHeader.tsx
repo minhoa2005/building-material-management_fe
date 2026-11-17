@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
-  AuditOutlined,
   CompassOutlined,
   ExportOutlined,
 } from '@ant-design/icons';
@@ -12,13 +11,9 @@ import { renderSeverityTag, renderStatusTag, getResolutionLabel } from './defect
 
 export interface DefectiveGoodHeaderProps {
   item: DefectiveGood;
-  onOpenAdjustmentModal: () => void;
 }
 
-export const DefectiveGoodHeader: React.FC<DefectiveGoodHeaderProps> = ({
-  item,
-  onOpenAdjustmentModal,
-}) => {
+export const DefectiveGoodHeader: React.FC<DefectiveGoodHeaderProps> = ({ item }) => {
   const navigate = useNavigate();
 
   const handleTraceLot = () => {
@@ -97,16 +92,6 @@ export const DefectiveGoodHeader: React.FC<DefectiveGoodHeaderProps> = ({
             className="text-xs font-semibold"
           >
             Đề xuất trả NCC
-          </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<AuditOutlined />}
-            onClick={onOpenAdjustmentModal}
-            className="text-xs font-bold shadow-xs"
-          >
-            Đề xuất điều chỉnh
           </Button>
         </div>
       }

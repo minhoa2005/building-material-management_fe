@@ -55,6 +55,27 @@ describe('stocktake model', () => {
     expect(redactBookQuantities(reconciling).snapshots[0].bookQtyBase).toBe('12');
   });
 
+  it('does not replace a missing frozen quantity with zero', () => {
+    const doc = base({ counts: [count('c1', 's1', '8')] });
+    delete doc.snapshots[0].bookQtyBase;
+    expect(reconRows(doc)[0]).toMatchObject({ bookQtyBase: undefined, diff: undefined, countedQtyBase: '8' });
+  });
+
+  it('does not replace an explicit invalid selected attempt with a different count', () => {
+    const doc = base({ counts: [count('c1', 's1', '12'), count('foreign', 's2', '0')] });
+    for (const countId of ['missing', 'foreign', '']) {
+      doc.header.selectedCounts = [{ snapshotId: 's1', countId }];
+      expect(reconRows(doc)[0].count).toBeUndefined();
+    }
+  });
+
+  it('retains selected-versus-latest attempts and exact large fractional variance', () => {
+    const doc = base({ counts: [count('c1', 's1', '9007199254740993.5'), count('c2', 's1', '0', 2)] });
+    doc.snapshots[0].bookQtyBase = '9007199254740993.25';
+    doc.header.selectedCounts = [{ snapshotId: 's1', countId: 'c1' }];
+    expect(reconRows(doc)[0]).toMatchObject({ count: { id: 'c1' }, diff: '0.25' });
+  });
+
   it('tracks plan execution by exact decimal quantity', () => {
     const plan = {
       items: [{ _id: 'i1', qtyBase: '4', productNameSnapshot: 'x', details: { actionKind: 'DELTA' } }],

@@ -277,12 +277,12 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/adjustments',
     lazyComponent: lazy(() =>
-      import('@features/adjustments/list/AdjustmentsListPage').then((m) => ({ default: m.AdjustmentsListPage })),
+      import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentsPage })),
     ),
     meta: {
       title: 'Điều Chỉnh Tồn Kho',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'stock_adjustment:read',
       sidebar: {
         label: 'Duyệt Điều Chỉnh',
         key: '/adjustments',
@@ -293,12 +293,12 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/adjustments/:id',
     lazyComponent: lazy(() =>
-      import('@features/adjustments/detail/AdjustmentDetailPage').then((m) => ({ default: m.AdjustmentDetailPage })),
+      import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentDetailPage })),
     ),
     meta: {
       title: 'Chi Tiết Điều Chỉnh',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'stock_adjustment:read',
     },
   },
   {
@@ -343,6 +343,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Báo Cáo Nhập Xuất Tồn',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'report:read',
       sidebar: {
         label: 'Báo Cáo Phân Tích',
         key: '/reports/stock-balance',
@@ -359,6 +360,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Báo Cáo Chuyển Kho',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'report:read',
     },
   },
   {
@@ -788,6 +790,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Báo Cáo Tồn Theo Lô & Vị Trí',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'report:read',
       sidebar: {
         label: 'BC Tồn Lô & Vị Trí',
         key: '/reports/inventory-by-lot-location',
@@ -804,6 +807,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Báo Cáo Kiểm Kê & Điều Chỉnh',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'report:read',
       sidebar: {
         label: 'BC Kiểm Kê & Điều Chỉnh',
         key: '/reports/stocktake-adjustment',
@@ -918,6 +922,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Báo Cáo Mua Hàng & Nhập Hàng',
       requiresAuth: true,
       allowedRoles: ['owner', 'accountant'],
+      requiredPermission: 'report:read',
       sidebar: {
         label: 'BC Mua & Nhập Hàng',
         key: '/reports/purchase-receipt',

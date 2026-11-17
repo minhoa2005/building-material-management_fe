@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Card, Checkbox, Dialog, Form, Input, message, Tag } from '@shared/ui';
@@ -154,7 +154,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
   const [form] = Form.useForm<DraftValues>();
   const [error, setError] = useState('');
-  const [evaluations, setEvaluations] = useState<ReplenishmentEvaluation[]>([]);
+  const [evaluationResult, setEvaluationResult] = useState<{ input: string; data: ReplenishmentEvaluation[] }>({ input: '', data: [] });
   const [uncertain, setUncertain] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [submitWarnings, setSubmitWarnings] = useState<EvaluationWarningItem[]>([]);
@@ -189,22 +189,18 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   const sources = options?.data?.sources || [];
   const warehouses = options?.data?.warehouses || [];
 
-  // Tự động gán kho đầu tiên nếu đang tạo mới và chưa chọn kho
+  const defaultWarehouseId = warehouses[0]?.id;
+  // Initialize the warehouse only when options arrive and the field is still empty.
   useEffect(() => {
-    if (!initialData && warehouses.length > 0 && !form.getFieldValue('warehouseId')) {
-      form.setFieldsValue({ warehouseId: warehouses[0].id });
+    if (!initialData && defaultWarehouseId && !form.getFieldValue('warehouseId')) {
+      form.setFieldsValue({ warehouseId: defaultWarehouseId });
     }
-  }, [warehouses, form, initialData]);
+  }, [defaultWarehouseId, form, initialData]);
 
   const lines: DraftLine[] = Form.useWatch('lines', form) || [];
   const warehouseId = Form.useWatch('warehouseId', form);
   const neededOn = Form.useWatch('neededOn', form);
   const effectiveWarehouseId = warehouseId || form.getFieldValue('warehouseId');
-
-  const invalidateEvaluation = () => {
-    setEvaluations([]);
-    setInvalidLineNos([]);
-  };
 
   const sourceFor = (line: DraftLine): ReplenishmentSourceInput => {
     if (
@@ -248,7 +244,32 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     };
   };
 
-  const captureError = (cause: unknown) => {
+  // Bind results to the full request, including source versions and evaluation-relevant notes.
+  const evaluationInput = JSON.stringify({
+    warehouseId: effectiveWarehouseId,
+    neededOn: neededOn || form.getFieldValue('neededOn'),
+    ...(initialData && { requestId: initialData.id }),
+    lines: lines.map((line) => ({
+      productId: line.productId,
+      source: sourceFor(line),
+      ...(line.id && { id: line.id }),
+      ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
+      ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
+      ...(line.lotId?.trim() ? { lotId: line.lotId.trim() } : {}),
+      ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
+    })),
+  });
+  const evaluations = evaluationResult.input === evaluationInput ? evaluationResult.data : [];
+  const setEvaluations = useCallback((data: ReplenishmentEvaluation[]) => {
+    setEvaluationResult({ input: evaluationInput, data });
+  }, [evaluationInput]);
+
+  const invalidateEvaluation = () => {
+    setEvaluations([]);
+    setInvalidLineNos([]);
+  };
+
+  const captureError = useCallback((cause: unknown) => {
     if (!cause || typeof cause !== 'object' || 'errorFields' in cause) {
       return {} as RequestError;
     }
@@ -266,65 +287,31 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
       return failure;
     }
     return failure;
-  };
-
-  // Tự động kích hoạt API đánh giá nguồn khi có đủ các dữ liệu yêu cầu:
-  // warehouseId, neededOn, và từng dòng sản phẩm có productId
-  const linesEvalKey = (lines || [])
-    .map(
-      (l) =>
-        `${l?.productId || ''}:${l?.sourceChoice || ''}:${l?.enteredUnit || ''}:${l?.enteredQty || ''}:${l?.lotId || ''}`,
-    )
-    .join('|');
+  }, [setEvaluations]);
 
   useEffect(() => {
     if (!canEvaluate || uncertain) return;
-    const currentWarehouse = form.getFieldValue('warehouseId') || warehouseId;
-    const currentNeededOn = form.getFieldValue('neededOn') || neededOn;
-    const currentLines: DraftLine[] = form.getFieldValue('lines') || lines || [];
+    const request = JSON.parse(evaluationInput) as Parameters<typeof evaluate>[0];
+    const evalId = ++evaluationSeq.current;
+    if (!request.warehouseId || !request.neededOn || !request.lines.length || request.lines.some((line) => !line.productId)) return;
 
-    if (
-      !currentWarehouse ||
-      !currentNeededOn ||
-      !currentLines.length ||
-      currentLines.some((l) => !l?.productId)
-    ) {
-      if (evaluations.length > 0) {
-        setEvaluations([]);
-      }
-      return;
-    }
-
+    let cancelled = false;
     const timer = setTimeout(async () => {
-      const evalId = ++evaluationSeq.current;
       try {
-        const response = await evaluate({
-          warehouseId: currentWarehouse,
-          neededOn: currentNeededOn,
-          ...(initialData && { requestId: initialData.id }),
-          lines: currentLines.map((line) => ({
-            productId: line.productId,
-            source: sourceFor(line),
-            ...(line.id && { id: line.id }),
-            ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
-            ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
-            ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
-            ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
-          })),
-        }).unwrap();
-        if (evalId === evaluationSeq.current) {
+        const response = await evaluate(request).unwrap();
+        if (!cancelled && evalId === evaluationSeq.current) {
           setEvaluations(response.data);
           setError('');
         }
       } catch (cause) {
-        if (evalId === evaluationSeq.current) {
+        if (!cancelled && evalId === evaluationSeq.current) {
           captureError(cause);
         }
       }
     }, 350);
 
-    return () => clearTimeout(timer);
-  }, [warehouseId, neededOn, linesEvalKey, canEvaluate, uncertain]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [evaluationInput, evaluate, canEvaluate, uncertain, setEvaluations, captureError]);
 
   const executeSave = async (
     values: DraftValues,

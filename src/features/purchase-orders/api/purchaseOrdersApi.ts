@@ -352,7 +352,7 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       ListPurchaseOrdersParams | void
     >({
       query: (params) => {
-        const cleanParams: Record<string, any> = {};
+        const cleanParams: Record<string, string | number> = {};
         if (params) {
           if (params.page) cleanParams.page = params.page;
           if (params.limit) cleanParams.limit = params.limit;
@@ -362,7 +362,7 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
           if (params.status && params.status !== 'ALL') cleanParams.status = params.status;
           if (params.createdFrom) cleanParams.createdFrom = params.createdFrom;
           if (params.createdTo) cleanParams.createdTo = params.createdTo;
-          if (params.outstanding && (params.outstanding as any) !== 'ALL') cleanParams.outstanding = params.outstanding;
+          if (params.outstanding) cleanParams.outstanding = params.outstanding;
         }
         return {
           url: '/purchase-orders',

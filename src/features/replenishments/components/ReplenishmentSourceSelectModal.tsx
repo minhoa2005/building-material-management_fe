@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   ApartmentOutlined,
   CheckOutlined,
@@ -55,9 +55,10 @@ export interface ReplenishmentSourceSelectModalProps {
   role?: string;
 }
 
-export const ReplenishmentSourceSelectModal: React.FC<
-  ReplenishmentSourceSelectModalProps
-> = ({
+export const ReplenishmentSourceSelectModal: React.FC<ReplenishmentSourceSelectModalProps> = (props) =>
+  props.open ? <SourceSelectSession key={`${props.productId}:${props.warehouseId ?? ""}`} {...props} /> : null;
+
+const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
   open,
   onClose,
   productId,
@@ -78,13 +79,6 @@ export const ReplenishmentSourceSelectModal: React.FC<
   const activeTab: SourceDocType = isSales ? "saleorders" : "stocktakes";
 
   const [searchText, setSearchText] = useState("");
-
-  // Sync state whenever modal opens
-  useEffect(() => {
-    if (open) {
-      setSearchText("");
-    }
-  }, [open]);
 
   // Query options based on role's source type
   const {
@@ -107,11 +101,9 @@ export const ReplenishmentSourceSelectModal: React.FC<
     },
   );
 
-  const rawDocs: ReplenishmentSourceDocument[] =
-    responseData?.data?.items || [];
-
-  // Filter documents client-side by documentNo or line item label
+  // Filter documents client-side by documentNo or line item label.
   const filteredDocs = useMemo(() => {
+    const rawDocs = responseData?.data?.items || [];
     const keyword = searchText.trim().toLowerCase();
     if (!keyword) return rawDocs;
     return rawDocs.filter((doc) => {
@@ -121,7 +113,7 @@ export const ReplenishmentSourceSelectModal: React.FC<
       );
       return matchDocNo || matchItems;
     });
-  }, [rawDocs, searchText]);
+  }, [responseData, searchText]);
 
   const handleSelectDoc = (
     doc: ReplenishmentSourceDocument,

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
 import { vnToday } from '@shared/lib';
 import {
@@ -79,7 +79,10 @@ const vnDateInput = (value: string) => new Date(value).toLocaleDateString('en-CA
 // An RR needed in the past still prefills a valid expected date.
 const expectedFromNeeded = (value: string) => { const date = vnDateInput(value); const today = vnToday(); return date < today ? today : date; };
 
-export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = ({
+export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = (props) =>
+  props.open ? <PurchaseOrderSession key={props.replenishmentId ?? props.initialReplenishment?.id ?? "new"} {...props} /> : null;
+
+const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   open,
   onClose,
   replenishmentId: initialRrId,
@@ -90,11 +93,16 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     initialRrId || initialReplenishment?.id,
   );
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | undefined>(undefined);
-  const [expectedOn, setExpectedOn] = useState<string>('');
+  const [expectedOn, setExpectedOn] = useState(initialReplenishment?.neededOn ? expectedFromNeeded(initialReplenishment.neededOn) : "");
   const [lineRows, setLineRows] = useState<LineRowState[]>([]);
   const [formError, setFormError] = useState<string>('');
   const [submitAttempted, setSubmitAttempted] = useState<boolean>(false);
   const {run:runStableCommand,uncertain}=useRetryableCommand();
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   // Suppliers list
   const { data: suppliersRes, isLoading: isLoadingSuppliers } = useGetSupplierNamesQuery(undefined, {
@@ -116,7 +124,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   }, [approvedRrsRes]);
 
   // Query replenishment detail if not provided or when selector changes
-  const { data: fetchedDetailRes, isLoading: isLoadingDetail } = useGetReplenishmentByIdQuery(
+  const { currentData: fetchedDetailRes, isLoading: isLoadingDetail } = useGetReplenishmentByIdQuery(
     selectedRrId || '',
     {
       skip: !open || !selectedRrId || selectedRrId === initialReplenishment?.id,
@@ -133,35 +141,12 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   // Mutation to create Purchase Order
   const [createPurchaseOrder, { isLoading: isSubmitting }] = useCreatePurchaseOrderMutation();
 
-  // Reset or initialize when modal opens or initial props change
-  useEffect(() => {
-    if (open) {
-      const targetId = initialRrId || initialReplenishment?.id;
-      setSelectedRrId(targetId);
-      setSelectedSupplierId(undefined);
-      setFormError('');
-      setSubmitAttempted(false);
-      if (initialReplenishment?.neededOn) {
-        setExpectedOn(expectedFromNeeded(initialReplenishment.neededOn));
-      } else {
-        setExpectedOn('');
-      }
-    }
-  }, [open, initialRrId, initialReplenishment]);
-
-  // When active replenishment loads, populate line rows
-  useEffect(() => {
-    if (!activeReplenishment) {
-      setLineRows([]);
-      return;
-    }
-
-    if (activeReplenishment.neededOn && !expectedOn) {
-      setExpectedOn(expectedFromNeeded(activeReplenishment.neededOn));
-    }
-
-    const links = activeReplenishment.purchaseLineLinks || [];
-    const rows: LineRowState[] = activeReplenishment.lines
+  // User-editable rows reset only for a different source/version, not for a cache object refresh.
+  const sourceKey = activeReplenishment ? `${activeReplenishment.id}:${activeReplenishment.version}` : "";
+  const [previousSource, setPreviousSource] = useState("");
+  if (previousSource !== sourceKey) {
+    const links = activeReplenishment?.purchaseLineLinks || [];
+    const rows: LineRowState[] = (activeReplenishment?.lines ?? [])
       .map((line) => {
         const approvedBase = Number(line.approvedQtyBase || 0);
         const linkedBase = links
@@ -209,9 +194,13 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       })
       .filter((row) => row.approvedQtyBase > 0);
 
+    setPreviousSource(sourceKey);
     setSubmitAttempted(false);
     setLineRows(rows);
-  }, [activeReplenishment]);
+    if (activeReplenishment?.neededOn && !expectedOn) {
+      setExpectedOn(expectedFromNeeded(activeReplenishment.neededOn));
+    }
+  }
 
   const selectedLines = useMemo(() => lineRows.filter((r) => r.selected), [lineRows]);
 
@@ -424,10 +413,12 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
         }),
       }, value=>createPurchaseOrder(value).unwrap()) as {message?:string;data:{id:string}};
 
+      if (!active.current) return;
       message.success(res.message || 'Lập đơn mua hàng thành công!');
       onSuccess?.(res.data.id);
       onClose();
     } catch (err: unknown) {
+      if (!active.current) return;
       const errorMsg =
         (err as { data?: { message?: string } })?.data?.message ||
         (err as { message?: string })?.message ||
@@ -687,6 +678,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               </label>
               <Select
                 placeholder="Chọn đề nghị nhập hàng đã duyệt..."
+                disabled={isSubmitting || uncertain}
                 value={selectedRrId}
                 onChange={(val) => {
                   setSelectedRrId(val);

@@ -96,7 +96,7 @@ export const ProductDetailPage: React.FC = () => {
   const currentConversions = product?.currentConversions ?? [];
   const rawPolicies = policiesRes?.data;
   const policies =
-    (Array.isArray(rawPolicies) ? rawPolicies : (rawPolicies as any)?.items) ||
+    rawPolicies ||
     [];
 
   if (isLoadingProduct) {
@@ -121,15 +121,15 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   const baseUomName =
-    product.baseUom?.name || (product as any).baseUnit || "Viên";
+    product.baseUom?.name || product.baseUnit || "Viên";
   const categoryName =
     optionsRes?.data?.categories?.find(
       (c) => c.id === product.categoryId || c.code === product.category,
     )?.name ||
     product.category ||
     "—";
-  const brandName = product.brand || (product as any).manufacturerCode || "—";
-  const thicknessValue = product.thicknessMm ?? (product as any).heightMm;
+  const brandName = product.brand || product.manufacturerCode || "—";
+  const thicknessValue = product.thicknessMm ?? product.heightMm;
 
   const handleCopySku = () => {
     if (product?.sku) {

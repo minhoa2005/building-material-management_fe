@@ -29,7 +29,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
   const [configurePolicy, { isLoading }] = useConfigureWarehousePolicyMutation();
 
   const warehouses = optionsData?.data?.warehouses || [];
-  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
+  const baseUomName = product.baseUom?.name || product.baseUnit || 'Viên';
 
   const handleSubmit = async () => {
     setErrorMsg('');
@@ -72,7 +72,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
 
       await configurePolicy({
         productId: product.id,
-        warehouseId: values.warehouseId || existingPolicy?.warehouse?.id || (existingPolicy as any)?.warehouseId || '',
+        warehouseId: values.warehouseId || existingPolicy?.warehouse?.id || existingPolicy?.warehouseId || '',
         expectedVersion: existingPolicy ? existingPolicy.version : 0,
         minimumQtyBase: String(minNum),
         targetQtyBase: String(targetNum),
@@ -106,7 +106,7 @@ export const WarehousePolicyModal: React.FC<Props> = ({
         form={form}
         layout="vertical"
         initialValues={{
-          warehouseId: existingPolicy?.warehouse?.id || (existingPolicy as any)?.warehouseId,
+          warehouseId: existingPolicy?.warehouse?.id || existingPolicy?.warehouseId,
           minimumQtyBase: existingPolicy?.minimumQtyBase || existingPolicy?.minimumQty || '0',
           targetQtyBase: existingPolicy?.targetQtyBase || existingPolicy?.targetQty || '0',
         }}
