@@ -157,8 +157,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <AuditOutlined />;
         case '/receipts':
           return <ImportOutlined />;
-        case '/putaway-tasks':
-          return <InboxOutlined />;
         case '/custody-receipts':
           return <SafetyCertificateOutlined />;
         case '/defective-goods':

@@ -4,7 +4,7 @@ import {
   CloseCircleOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Input, type InputRef } from '@shared/ui';
+import { Input, Spin, type InputRef } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import type { ReplenishmentOptionProduct } from '../replenishmentTypes';
 
@@ -129,8 +129,9 @@ export const ReplenishmentProductSearch = ({
           aria-label="Danh sách kết quả tìm kiếm sản phẩm"
         >
           {loading ? (
-            <div className="p-4 text-center text-sm text-text-secondary">
-              Đang tải danh sách sản phẩm...
+            <div role="status" className="flex items-center justify-center gap-2 p-4 text-sm text-text-secondary">
+              <Spin size="small" />
+              <span>Đang tải danh sách sản phẩm...</span>
             </div>
           ) : filteredProducts.length === 0 ? (
             <div className="p-4 text-center text-sm text-text-secondary">

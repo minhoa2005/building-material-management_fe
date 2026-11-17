@@ -4,7 +4,7 @@ import {
   CheckOutlined,
   CloseOutlined,
   FileTextOutlined,
-  InboxOutlined,
+  DragOutlined,
   ReloadOutlined,
   RollbackOutlined,
 } from '@ant-design/icons';
@@ -13,6 +13,7 @@ import {
   type ActionItem,
   Alert,
   Button,
+  DetailPageSkeleton,
   PageContainer,
   PageHeader,
   Tag,
@@ -39,7 +40,7 @@ export function ReceiptDetailPage() {
     </div>
     {query.isError
       ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />
-      : <p>Đang tải phiếu nhập…</p>}
+      : <DetailPageSkeleton compact ariaLabel="Đang tải phiếu nhập kho" tableRows={4} tableColumns={4} />}
   </PageContainer>;
   if (doc.documentKind === 'OTHER') return <OtherReceiptDetail key={doc._id} receipt={doc} />;
   if (doc.documentKind === 'PURCHASE' && doc.purchase) {
@@ -50,8 +51,20 @@ export function ReceiptDetailPage() {
 
 function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument; reload: () => void }) {
   const goBack = useNavigateBack('/receipts');
-  const canCreatePutaway = useHasPermission('putaway_task:create');
+  const canCreateRelocation = useHasPermission('stock_relocation:create');
   const actions = useReceiptActions(receipt, reload);
+  const receivingLines = receipt.lines?.filter(line => line.details.qualityCode === 'GOOD' && line.receivingBalanceId) ?? [];
+  // shortcut: one source per move, offer separate links if receipts need multiple moves from this page.
+  const fromLocationId = receivingLines.find(line => line.details.receivingLocationId)?.details.receivingLocationId;
+  const warehouseId = receipt.header.warehouseId;
+  const relocationSearch = warehouseId && fromLocationId && new URLSearchParams({
+    warehouseId,
+    fromLocationId,
+    balanceIds: [...new Set(receivingLines
+      .filter(line => line.details.receivingLocationId === fromLocationId)
+      .map(line => line.receivingBalanceId))].join(','),
+    reason: `Cất hàng phiếu ${receipt.documentNo}`,
+  });
   const handleReload = () => {
     reload();
     if (actions.canReadPO && receipt.header.purchaseOrderId) void actions.source.refetch();
@@ -122,13 +135,14 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         </Button>
       )}
 
-      {receipt.workflowStatus === 'POSTED' && canCreatePutaway && receipt.capabilities?.planPutaway !== false && (
+      {canCreateRelocation && receipt.capabilities?.relocate && relocationSearch && (
         <Button
           type="primary"
-          leftIcon={<InboxOutlined />}
-          to={`/putaway-tasks/create?receiptId=${encodeURIComponent(receipt._id)}`}
+          leftIcon={<DragOutlined />}
+          aria-label="Chuyển vị trí"
+          to={`/location-moves/create?${relocationSearch}`}
         >
-          Cất hàng
+          Chuyển vị trí
         </Button>
       )}
 

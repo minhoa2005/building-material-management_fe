@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Modal, Select, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, DetailPageSkeleton, Input, Modal, Select, TableSkeleton, Tag, message } from '@shared/ui';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
@@ -156,6 +156,9 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     : [...new Set(doc?.lines?.map(row => row.holderName).filter(Boolean))].join(', ');
   const warehouseName = isTransfer ? transfer?.destinationWarehouse?.name : doc?.warehouseName;
   const locked = busy || command.retry || confirmed;
+  if (id && query.isFetching && !sourceDoc) {
+    return <DetailPageSkeleton compact ariaLabel="Đang tải thông tin chứng từ nguồn" tableRows={4} tableColumns={5} />;
+  }
   return <>
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
@@ -176,8 +179,12 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     {sourceDoc && !lines.length && <Alert type="warning" message="Phiếu không còn dòng đủ điều kiện nhập" />}
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí nhận" />}
     <Card title="Hàng hóa">
-      <SourceReceiptLinesGrid kind={kind} rows={lines} entries={entries} locations={locations} disabled={locked}
-        onChange={(lineId, entry) => setEntries(previous => ({ ...previous, [lineId]: entry }))} />
+      {locationQuery.isFetching && !locations.length ? (
+        <TableSkeleton rows={3} columns={5} ariaLabel="Đang tải vị trí nhận" />
+      ) : (
+        <SourceReceiptLinesGrid kind={kind} rows={lines} entries={entries} locations={locations} disabled={locked}
+          onChange={(lineId, entry) => setEntries(previous => ({ ...previous, [lineId]: entry }))} />
+      )}
     </Card>
     {!isTransfer && id && sourceDoc && <Card title="Tệp đính kèm">
       <div className="flex flex-wrap gap-2">

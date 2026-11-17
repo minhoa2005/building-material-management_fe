@@ -10,4 +10,6 @@ Before starting code changes, pull the latest `main` into the current working br
 
 When documentation changes, record the changes in the [documentation changelog](../building-material-management/git_doc/change_logs.md).
 
+Run only the tests related to the parts added or changed in the task: the changed files, their direct tests and any test covering the changed contract. Do not run the full suite unless the user asks or the change touches shared code. Report which tests were run and which were skipped.
+
 After completing a feature, suggest that the user push the code. Do not automatically commit or push.

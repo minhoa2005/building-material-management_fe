@@ -223,7 +223,6 @@ export const mockReplenishmentDetail = {
 
 export const handlers: HttpHandler[] = [
   http.get('*/custody-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
-  http.get('*/putaway-tasks', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   http.get('*/goods-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   http.get('*/warehouses', () => HttpResponse.json({ success: true, data: { warehouses: [] } })),
   http.get('*/warehouse-locations', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
@@ -500,29 +499,60 @@ export const handlers: HttpHandler[] = [
       ],
     });
   }),
-  http.get('*/suppliers', () => {
+  http.get('*/suppliers', ({ request }) => {
+    const url = new URL(request.url);
+    const statusParam = url.searchParams.get('status');
+    const searchParam = (url.searchParams.get('search') || '').trim().toLowerCase();
+    const allItems = [
+      {
+        id: 'sup-01',
+        _id: 'sup-01',
+        code: 'SUP-PRIME',
+        name: 'Công ty Cổ phần Prime Group',
+        status: 'ACTIVE',
+        phone: '02431234567',
+        email: 'contact@prime.vn',
+        address: 'Vĩnh Phúc, Việt Nam',
+        taxCode: '2500123456',
+        contactName: 'Trần Đại Diện',
+        notes: 'Đối tác chiến lược',
+        statusReason: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      },
+      {
+        id: 'sup-02',
+        _id: 'sup-02',
+        code: 'SUP-VIG',
+        name: 'Công ty Viglacera',
+        status: 'SUSPENDED',
+        phone: '02439998888',
+        email: 'sales@viglacera.vn',
+        address: 'Hà Nội',
+        taxCode: '0100108123',
+        contactName: 'Lê Minh Tuấn',
+        notes: null,
+        statusReason: 'Tạm dừng rà soát chất lượng lô gạch',
+        createdAt: '2026-01-05T00:00:00.000Z',
+        updatedAt: '2026-01-10T00:00:00.000Z',
+      },
+    ];
+    const filtered = allItems.filter((item) => {
+      if (statusParam && item.status !== statusParam) return false;
+      if (
+        searchParam &&
+        !item.code.toLowerCase().includes(searchParam) &&
+        !item.name.toLowerCase().includes(searchParam)
+      ) {
+        return false;
+      }
+      return true;
+    });
     return HttpResponse.json({
       success: true,
       data: {
-        items: [
-          {
-            id: 'sup-01',
-            code: 'SUP-PRIME',
-            name: 'Công ty Cổ phần Prime Group',
-            cooperationStatus: 'ACTIVE',
-            isActive: true,
-            version: 1,
-            phone: '02431234567',
-            email: 'contact@prime.vn',
-            address: 'Vĩnh Phúc, Việt Nam',
-            taxCode: '2500123456',
-            contactPerson: 'Trần Đại Diện',
-            notes: 'Đối tác chiến lược',
-            statusReason: null,
-            createdAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-        total: 1,
+        items: filtered,
+        total: filtered.length,
         page: 1,
         limit: 10,
       },
@@ -535,12 +565,14 @@ export const handlers: HttpHandler[] = [
         items: [
           {
             id: 'doc-01',
+            _id: 'doc-01',
             documentNo: 'PO-202610-001',
             documentKind: 'PO',
-            date: '2026-10-20T00:00:00.000Z',
-            status: 'SUBMITTED',
-            warehouse: { id: 'wh-01', code: 'WH-HN', name: 'Kho Hà Nội' },
-            lineCount: 3,
+            workflowStatus: 'SUBMITTED',
+            version: 1,
+            header: { warehouseId: 'wh-01' },
+            createdAt: '2026-10-20T00:00:00.000Z',
+            updatedAt: '2026-10-20T00:00:00.000Z',
           },
         ],
         total: 1,
@@ -556,13 +588,28 @@ export const handlers: HttpHandler[] = [
         items: [
           {
             id: 'hist-01',
+            _id: 'hist-01',
             action: 'CREATE_SUPPLIER',
-            actor: { id: 'usr-01', fullName: 'Kế toán viên' },
+            actorId: 'usr-01',
+            actorSnapshot: { username: 'ketoan01', roleCode: 'ACCOUNTANT' },
+            reason: null,
+            changes: [],
             occurredAt: '2026-01-01T10:00:00.000Z',
-            details: { code: 'SUP-PRIME' },
+            recordedAt: '2026-01-01T10:00:00.000Z',
+          },
+          {
+            id: 'hist-02',
+            _id: 'hist-02',
+            action: 'CHANGE_SUPPLIER_STATUS',
+            actorId: 'usr-02',
+            actorSnapshot: { username: 'chucuahang', roleCode: 'OWNER' },
+            reason: 'Tạm dừng kiểm tra chất lượng',
+            changes: [{ field: 'status', before: 'ACTIVE', after: 'SUSPENDED' }],
+            occurredAt: '2026-01-02T10:00:00.000Z',
+            recordedAt: '2026-01-02T10:00:00.000Z',
           },
         ],
-        total: 1,
+        total: 2,
         page: 1,
         limit: 10,
       },
@@ -579,19 +626,19 @@ export const handlers: HttpHandler[] = [
       success: true,
       data: {
         id: params.id || 'sup-01',
+        _id: params.id || 'sup-01',
         code: 'SUP-PRIME',
         name: 'Công ty Cổ phần Prime Group',
-        cooperationStatus: 'ACTIVE',
-        isActive: true,
-        version: 1,
+        status: 'ACTIVE',
         phone: '02431234567',
         email: 'contact@prime.vn',
         address: 'Vĩnh Phúc, Việt Nam',
         taxCode: '2500123456',
-        contactPerson: 'Trần Đại Diện',
+        contactName: 'Trần Đại Diện',
         notes: 'Đối tác chiến lược',
         statusReason: null,
         createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
       },
     });
   }),
@@ -607,59 +654,89 @@ export const handlers: HttpHandler[] = [
         { status: 409, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: 'sup-new',
-        code: (body.code as string) || 'SUP-NEW',
-        name: (body.name as string) || 'Nhà Cung Cấp Mới',
-        cooperationStatus: 'ACTIVE',
-        isActive: true,
-        version: 1,
-        phone: body.phone as string | undefined,
-        email: body.email as string | undefined,
-        address: body.address as string | undefined,
-        taxCode: body.taxCode as string | undefined,
-        contactPerson: body.contactPerson as string | undefined,
-        notes: body.notes as string | undefined,
-        createdAt: '2026-11-03T10:00:00.000Z',
+    return HttpResponse.json(
+      {
+        success: true,
+        message: 'Tạo nhà cung cấp thành công',
+        data: {
+          id: 'sup-new',
+          _id: 'sup-new',
+          code: (body.code as string) || 'SUP-NEW',
+          name: (body.name as string) || 'Nhà Cung Cấp Mới',
+          status: 'ACTIVE',
+          statusReason: null,
+          phone: (body.phone as string | null) ?? null,
+          email: (body.email as string | null) ?? null,
+          address: (body.address as string | null) ?? null,
+          taxCode: (body.taxCode as string | null) ?? null,
+          contactName: (body.contactName as string | null) ?? null,
+          notes: (body.notes as string | null) ?? null,
+          createdAt: '2026-11-03T10:00:00.000Z',
+          updatedAt: '2026-11-03T10:00:00.000Z',
+        },
       },
-    });
+      { status: 201 }
+    );
   }),
   http.put('*/suppliers/:id', async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;
+    if (!body?.expectedUpdatedAt) {
+      return HttpResponse.json(
+        { success: false, code: 'ERR-CORE-400-001', message: 'Thiếu expectedUpdatedAt' },
+        { status: 400 }
+      );
+    }
+    if (body.expectedUpdatedAt === '2020-01-01T00:00:00.000Z') {
+      return HttpResponse.json(
+        { success: false, code: 'ERR-CORE-409-001', message: 'Dữ liệu đã thay đổi, hãy tải lại' },
+        { status: 409 }
+      );
+    }
     return HttpResponse.json({
       success: true,
       data: {
         id: params.id,
+        _id: params.id,
         code: 'SUP-PRIME',
         name: (body.name as string) || 'Công ty Cổ phần Prime Group',
-        cooperationStatus: 'ACTIVE',
-        isActive: true,
-        version: 2,
-        phone: body.phone as string | undefined,
-        email: body.email as string | undefined,
-        address: body.address as string | undefined,
-        taxCode: body.taxCode as string | undefined,
-        contactPerson: body.contactPerson as string | undefined,
-        notes: body.notes as string | undefined,
+        status: 'ACTIVE',
+        statusReason: null,
+        phone: (body.phone as string | null) ?? null,
+        email: (body.email as string | null) ?? null,
+        address: (body.address as string | null) ?? null,
+        taxCode: (body.taxCode as string | null) ?? null,
+        contactName: (body.contactName as string | null) ?? null,
+        notes: (body.notes as string | null) ?? null,
         createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-11-17T10:00:00.000Z',
       },
     });
   }),
   http.patch('*/suppliers/:id/status', async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;
+    if (!body?.expectedUpdatedAt || !body?.status || !body?.reason) {
+      return HttpResponse.json(
+        { success: false, code: 'ERR-CORE-400-001', message: 'Thiếu dữ liệu đổi trạng thái' },
+        { status: 400 }
+      );
+    }
+    if (body.expectedUpdatedAt === '2020-01-01T00:00:00.000Z') {
+      return HttpResponse.json(
+        { success: false, code: 'ERR-CORE-409-001', message: 'Dữ liệu đã thay đổi, hãy tải lại' },
+        { status: 409 }
+      );
+    }
     return HttpResponse.json({
       success: true,
       data: {
         id: params.id,
+        _id: params.id,
         code: 'SUP-PRIME',
         name: 'Công ty Cổ phần Prime Group',
-        cooperationStatus: body.cooperationStatus || 'SUSPENDED',
-        isActive: body.cooperationStatus === 'ACTIVE',
-        version: 2,
-        statusReason: body.reason,
+        status: (body.status as string) || 'SUSPENDED',
+        statusReason: (body.reason as string) || null,
         createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-11-17T10:00:00.000Z',
       },
     });
   }),
@@ -766,103 +843,5 @@ export const handlers: HttpHandler[] = [
         limit: 10,
       },
     });
-  }),
-  http.get('*/suppliers/:id', ({ params }) => {
-    const { id } = params;
-    if (id === 'sup-not-exist') {
-      return HttpResponse.json({ success: false, message: 'Supplier not found' }, { status: 404 });
-    }
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: String(id),
-        code: 'SUP-01',
-        name: 'Công ty Cổ phần Prime Group',
-        phone: '0243123456',
-        email: 'contact@prime.vn',
-        taxCode: '0101234567',
-        contactPerson: 'Nguyễn Văn Prime',
-        cooperationStatus: 'ACTIVE',
-        isActive: true,
-        version: 1,
-        address: 'Hà Nội',
-        notes: 'Nhà cung cấp uy tín',
-        createdAt: '2026-10-20T00:00:00.000Z',
-      },
-    });
-  }),
-  http.get('*/suppliers', () => {
-    return HttpResponse.json({
-      success: true,
-      data: {
-        items: [
-          {
-            id: 'sup-01',
-            code: 'SUP-01',
-            name: 'Công ty Cổ phần Prime Group',
-            phone: '0243123456',
-            email: 'contact@prime.vn',
-            taxCode: '0101234567',
-            contactPerson: 'Nguyễn Văn Prime',
-            cooperationStatus: 'ACTIVE',
-            isActive: true,
-            version: 1,
-            createdAt: '2026-10-20T00:00:00.000Z',
-          },
-        ],
-        total: 1,
-        page: 1,
-        limit: 10,
-      },
-    });
-  }),
-  http.post('*/suppliers', async ({ request }) => {
-    const body = (await request.json()) as Record<string, string | undefined>;
-    if (body.code === 'SUP-EXIST' || body.code === 'NCC-0001') {
-      return HttpResponse.json(
-        { success: false, message: 'Mã nhà cung cấp đã tồn tại' },
-        { status: 400 },
-      );
-    }
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: 'sup-new',
-        code: body.code || 'SUP-NEW',
-        name: body.name || 'New Supplier',
-        version: 1,
-        isActive: true,
-        cooperationStatus: 'ACTIVE',
-        createdAt: new Date().toISOString(),
-      },
-    });
-  }),
-  http.put('*/suppliers/:id', async ({ request, params }) => {
-    const body = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: String(params.id),
-        ...body,
-        version: (Number(body.expectedVersion) || 1) + 1,
-      },
-    });
-  }),
-  http.patch('*/suppliers/:id/status', async ({ request, params }) => {
-    const body = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: String(params.id),
-        cooperationStatus: body.cooperationStatus || 'SUSPENDED',
-        version: (Number(body.expectedVersion) || 1) + 1,
-      },
-    });
-  }),
-  http.get('*/suppliers/:id/history', () => {
-    return HttpResponse.json({ success: true, data: [] });
-  }),
-  http.get('*/suppliers/:id/documents', () => {
-    return HttpResponse.json({ success: true, data: [] });
   }),
 ];
