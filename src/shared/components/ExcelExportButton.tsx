@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DownloadOutlined } from '@ant-design/icons';
 import { baseApi } from '@shared/lib';
-import { Alert, Button } from '@shared/ui';
+import { Button, message } from '@shared/ui';
 import { downloadWorkbook, type ExportRow } from '@shared/lib/excel';
 
 type Args = { url: string; params?: Record<string, unknown> };
@@ -35,20 +35,20 @@ const api = baseApi.injectEndpoints({ endpoints: b => ({
 }) });
 export function ExcelExportButton({ url, params, title, rows, disabled, filterRows }: Args & { title: string; rows?: ExportRow[]; disabled?: boolean; filterRows?: (rows: ExportRow[]) => ExportRow[] }) {
   const [load] = api.useExcelExportRowsMutation();
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const run = async () => {
-    setBusy(true); setError('');
+    setBusy(true);
     try {
       const fetched = rows ?? await load({ url, params }).unwrap();
       const data = filterRows ? filterRows(fetched) : fetched;
-      if (!data.length) throw new Error('Không có dữ liệu phù hợp để xuất.');
+      if (!data.length) { message.warning('Không có dữ liệu phù hợp để xuất.'); return; }
       await downloadWorkbook(title, data, params);
     } catch (error) {
       const failure = error as { message?: string; error?: string; data?: { message?: string } };
-      setError(failure.data?.message || failure.message || failure.error || 'Không thể xuất Excel. Hãy thử lại.');
+      message.error(failure.data?.message || failure.message || failure.error || 'Không thể xuất Excel. Hãy thử lại.');
     } finally { setBusy(false); }
   };
-  return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Button className="w-auto shrink-0" variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button>{error && <Alert type="error" message={error} />}</div>;
+  return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Button className="w-auto shrink-0" variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button></div>;
 }
 
 export function ExcelDocumentExportButton<T extends object>({ document, title }: { document: T; title: string }) {

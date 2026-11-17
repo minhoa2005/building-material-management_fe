@@ -70,7 +70,6 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const [balance, setBalance] = useState<LookupRow>(); const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>({});
   const [submitError, setSubmitError] = useState(''); const pending = useRef({ fingerprint: '', key: '' }); const draftPending = useRef(false);
   const warehouseId = Form.useWatch('warehouseId', form) as string | undefined;
-  const customerId = Form.useWatch('customerId', form) as string | undefined;
   const supplierId = Form.useWatch('supplierId', form) as string | undefined;
   const balanceId = Form.useWatch('balanceId', form) as string | undefined;
   const sourceKind = Form.useWatch('sourceKind', form) as LookupFilters['sourceKind'] | 'MANUAL' | 'STOCKTAKE';
@@ -80,7 +79,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   if (query.isLoading) return <Spin />;
   if (!query.data) return <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />;
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
-  const filters: LookupFilters = { purpose: resource, warehouseId, customerId, supplierId, ...(resource === 'supplier-returns' && { lotId: balance?.lotId, balanceId }) };
+  const sourceDocumentId = Object.values(selectedLines)[0]?.documentId;
+  const filters: LookupFilters = { purpose: resource, warehouseId, supplierId, ...(resource === 'customer-returns' && sourceDocumentId && { documentId: sourceDocumentId }), ...(resource === 'supplier-returns' && { lotId: balance?.lotId, balanceId }) };
   const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined }); setSelectedLines({}); };
   const submit = async (values: Values) => {
     setSubmitError('');
@@ -103,7 +103,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
-        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' ? { customerId } : { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
+        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -132,7 +132,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           scrollToFirstError
           onValuesChange={(changed) => {
             setSubmitError('');
-            if ('warehouseId' in changed || 'customerId' in changed || 'supplierId' in changed) {
+            if ('warehouseId' in changed || 'supplierId' in changed) {
               form.setFieldsValue({ balanceId: undefined, stocktakeId: undefined });
               setBalance(undefined);
               resetLines();
@@ -155,11 +155,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code} · ${w.name}` }))}
               />
             </Form.Item>
-            {resource === 'customer-returns' && (
-              <Form.Item name="customerId" label="Khách hàng của đơn nguồn" rules={required}>
-                <RecordPicker kind="customers" title="Khách hàng" />
-              </Form.Item>
-            )}
+            {resource === 'customer-returns' && <p>Thông tin khách hàng được lấy từ chứng từ nguồn. Mỗi đề nghị trả dùng một phiếu xuất hoặc một nguồn lịch sử.</p>}
             {resource === 'supplier-returns' && (
               <Form.Item name="supplierId" label="Nhà cung cấp" rules={required}>
                 <RecordPicker kind="suppliers" title="Nhà cung cấp" />
@@ -283,13 +279,12 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           ) : (
             <SourceItems
               draftPending={draftPending}
-              key={`${warehouseId}-${customerId}-${supplierId}-${balanceId}`}
+              key={`${warehouseId}-${supplierId}-${balanceId}`}
               filters={filters}
               supplier={resource === 'supplier-returns'}
               selectedLines={selectedLines}
               disabled={
                 !warehouseId ||
-                (resource === 'customer-returns' && !customerId) ||
                 (resource === 'supplier-returns' && !balanceId)
               }
               onSelect={(index, row) => setSelectedLines((old) => ({ ...old, [index]: row }))}
