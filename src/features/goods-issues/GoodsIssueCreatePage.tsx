@@ -1,6 +1,6 @@
 import { DirectIssueForm } from './DirectSales';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
@@ -14,18 +14,19 @@ type Reason = 'SALE' | 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP' | 'OTHER';
 type Values = { warehouseId: string; referenceNo: string; reasonText?: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] };
 export function GoodsIssueCreatePage() {
   const allowed = useHasPermission('goods_issue:create'), transfer = useHasPermission('stock_transfer:dispatch'), supplier = useHasPermission('supplier_return:dispatch'), scrap = useHasPermission('defect:execute');
-  const catalogue = useGoodsIssueOptionsQuery({}, { skip: !allowed });
-  const [reason, setReason] = useState<Reason>('SALE'), [locked, setLocked] = useState(false);
+  const [params] = useSearchParams();
+  const [reason, setReason] = useState<Reason>(() => transfer && (params.get('reason') === 'TRANSFER' || !allowed) ? 'TRANSFER' : 'SALE'), [locked, setLocked] = useState(false);
+  const catalogue = useGoodsIssueOptionsQuery({}, { skip: !allowed || reason === 'TRANSFER' });
   const options = catalogue.currentData || catalogue.data;
-  const selected = options?.salesOnly ? 'SALE' : reason;
-  const reasons = [{ value: 'SALE', label: 'Xuất bán' }, ...(!options?.salesOnly ? [
-    ...(transfer ? [{ value: 'TRANSFER', label: 'Xuất điều chuyển' }] : []), ...(supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : []),
-    ...(scrap ? [{ value: 'SCRAP', label: 'Hủy hàng' }] : []), { value: 'OTHER', label: 'Xuất khác' },
+  const selected = !allowed && transfer ? 'TRANSFER' : options?.salesOnly ? 'SALE' : reason;
+  const reasons = [...(allowed ? [{ value: 'SALE', label: 'Xuất bán' }] : []), ...(!options?.salesOnly ? [
+    ...(transfer ? [{ value: 'TRANSFER', label: 'Xuất điều chuyển' }] : []), ...(allowed && supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : []),
+    ...(allowed && scrap ? [{ value: 'SCRAP', label: 'Hủy hàng' }] : []), ...(allowed ? [{ value: 'OTHER', label: 'Xuất khác' }] : []),
   ] : [])];
   return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Xuất bán theo đơn bán, hoặc chọn lý do xuất khác." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
-    {!allowed ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
+    {!allowed && !transfer ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
       <SectionCard title="Lý do xuất"><label className="block space-y-2"><span>Lý do xuất *</span><Select aria-label="Lý do xuất" className="w-full" value={selected} disabled={locked || catalogue.isFetching} options={reasons} onChange={value => setReason(value as Reason)} /></label></SectionCard>
-      {catalogue.error ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /> : selected === 'SALE' ? options?.salesOnly ? <Alert type="info" title="Sales lập đơn bán; Kho lập phiếu xuất theo đơn." action={<Button to="/orders/create">Tạo đơn bán</Button>} /> : <DirectIssueForm setLocked={setLocked} /> : selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} setLocked={setLocked} /> : <NativeIssueForm key={selected} reason={selected} />}
+      {catalogue.error && selected !== 'TRANSFER' ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /> : selected === 'SALE' ? options?.salesOnly ? <Alert type="info" title="Sales lập đơn bán; Kho lập phiếu xuất theo đơn." action={<Button to="/orders/create">Tạo đơn bán</Button>} /> : <DirectIssueForm setLocked={setLocked} /> : selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} setLocked={setLocked} /> : <NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected} initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked} />}
     </>}
   </PageContainer>;
 }
