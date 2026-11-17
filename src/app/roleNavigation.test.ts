@@ -29,7 +29,7 @@ it('prioritizes daily workflows per role without duplicating units or account su
 });
 
 it('groups and orders purchasing and inbound items by workflow', () => {
-  const inboundPaths = ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/putaway-tasks', '/custody-receipts', '/suppliers'];
+  const inboundPaths = ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'];
   const entries: MenuGroup[] = [...inboundPaths].reverse().map(path => ({ key: path, path, label: path }));
 
   const ownerGroups = groupRoleNavigation(entries, 'owner');

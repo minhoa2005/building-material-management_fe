@@ -20,8 +20,8 @@ import {
   EmptyState,
   Input,
   Select,
-  Spin,
   Table,
+  TableSkeleton,
   Tag,
   message,
 } from '@shared/ui';
@@ -770,9 +770,11 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
         {/* Loading detail */}
         {isLoadingDetail && (
-          <div className="py-12 text-center bg-white rounded-xl border border-border-divider">
-            <Spin tip="Đang tải dữ liệu chi tiết phiếu yêu cầu mua hàng..." />
-          </div>
+          <TableSkeleton
+            rows={4}
+            columns={6}
+            ariaLabel="Đang tải dữ liệu chi tiết phiếu yêu cầu mua hàng"
+          />
         )}
 
         {/* 2. Chi tiết hàng hóa đề nghị mua */}

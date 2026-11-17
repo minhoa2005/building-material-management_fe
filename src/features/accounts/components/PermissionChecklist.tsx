@@ -8,7 +8,7 @@ const GROUP_NAMES: Record<string, string> = {
   stock_movement: 'Lịch sử tồn kho', stock_transfer: 'Chuyển kho', stock_relocation: 'Chuyển vị trí',
   supplier: 'Nhà cung cấp', customer: 'Khách hàng', purchase_order: 'Đơn mua hàng',
   replenishment_request: 'Đề nghị bổ sung hàng', sales_order: 'Đơn bán hàng',
-  goods_receipt_inspection: 'Kiểm nhận và nhập hàng', putaway_task: 'Xếp hàng vào kho',
+  goods_receipt_inspection: 'Kiểm nhận và nhập hàng',
   issue_request: 'Đề nghị xuất kho', outbound_delivery: 'Lệnh giao hàng', picking_task: 'Soạn hàng',
   goods_issue: 'Xuất hàng', customer_return: 'Khách trả hàng', supplier_return: 'Trả nhà cung cấp',
   defect: 'Hàng lỗi', stocktake: 'Kiểm kê', stock_adjustment: 'Điều chỉnh tồn', report: 'Báo cáo',

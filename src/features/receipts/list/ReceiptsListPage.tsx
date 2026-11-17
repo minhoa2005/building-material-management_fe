@@ -2,7 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, Tag } from '@shared/ui';
+import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
 import { useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -53,6 +53,7 @@ export function ReceiptsListPage() {
             onChange={value => { setStatus(value); setPage(1); }} /></label>
         {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-slate-600">Kho nhập</span>
           <Select aria-label="Kho nhập" allowClear className="w-44" placeholder="Tất cả kho" value={warehouseId}
+            loading={warehouses.isFetching}
             options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
             onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
         <label className="space-y-1"><span className="block text-xs text-slate-600">Tháng lập phiếu</span>
@@ -64,7 +65,7 @@ export function ReceiptsListPage() {
         }}>Xóa lọc</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full max-[768px]:[&>a]:w-full">
-        <Button variant="outline" leftIcon={<ReloadOutlined />} onClick={() => void query.refetch()}>Làm mới</Button>
+        <Button variant="outline" leftIcon={<ReloadOutlined />} loading={query.isFetching} onClick={() => void query.refetch()}>Làm mới</Button>
         {canCreateDirect ? (
           <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/receipts/create">
             Tạo phiếu
@@ -78,9 +79,9 @@ export function ReceiptsListPage() {
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
     <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
-      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching} dataSource={query.currentData?.data.items ?? []}
+      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={query.currentData?.data.items ?? []}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
-        locale={{ emptyText: 'Chưa có phiếu nhập kho phù hợp.' }}
+        locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : 'Chưa có phiếu nhập kho phù hợp.' }}
         columns={[
           { title: 'Số phiếu', dataIndex: 'documentNo', render: (number: string, row) =>
             <Link className="font-semibold text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },
