@@ -54,8 +54,6 @@ const mockSummary = {
   openWork: {
     draftInspections: 0,
     draftReceipts: 0,
-    unplacedReceiptLines: 0,
-    unplacedQtyBase: '0',
   },
 };
 

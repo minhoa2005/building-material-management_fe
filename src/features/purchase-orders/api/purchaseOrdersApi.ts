@@ -172,7 +172,7 @@ export interface ReceivingSummaryDocumentLine {
 }
 
 export interface ReceivingSummaryDocument {
-  kind: 'INSPECTION' | 'GR_PURCHASE' | 'CUSTODY_RECEIPT' | 'PUTAWAY';
+  kind: 'INSPECTION' | 'GR_PURCHASE' | 'CUSTODY_RECEIPT';
   id: string;
   documentNo: string;
   workflowStatus: string;
@@ -196,8 +196,6 @@ export interface ReceivingSummaryData {
   openWork: {
     draftInspections: number;
     draftReceipts: number;
-    unplacedReceiptLines: number;
-    unplacedQtyBase: string;
   };
 }
 

@@ -1,9 +1,14 @@
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ShoppingOutlined, ReloadOutlined, ClearOutlined, PlusOutlined } from '@ant-design/icons';
-import { useHasPermission } from '@shared/hooks';
-import { useDebounce } from '@shared/hooks/useDebounce';
+import { ExcelExportButton } from "@shared/components/ExcelExportButton";
+import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  ShoppingOutlined,
+  ReloadOutlined,
+  ClearOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
+import { useHasPermission } from "@shared/hooks";
+import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   Alert,
   Button,
@@ -13,209 +18,257 @@ import {
   PageHeader,
   Select,
   Table,
+  TableSkeleton,
   Tag,
   EmptyState,
-} from '@shared/ui';
-import type { ColumnsType } from '@shared/ui/Table';
+} from "@shared/ui";
+import type { ColumnsType } from "@shared/ui/Table";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
   type PurchaseOrderListItem,
-} from '@features/purchase-orders/api/purchaseOrdersApi';
-import { CreatePurchaseOrderModal } from '../components/CreatePurchaseOrderModal';
-import { orderUnitQuantity } from '../api/purchasePresentation';
+} from "@features/purchase-orders/api/purchaseOrdersApi";
+import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
+import { orderUnitQuantity } from "../api/purchasePresentation";
 
 export const PurchaseOrdersListPage: React.FC = () => {
   const navigate = useNavigate();
-  const canRead = useHasPermission('purchase_order:read');
-  const canCreate = useHasPermission('purchase_order:create');
-  const canReadSuppliers = useHasPermission('supplier:read');
-  const canReadRequests = useHasPermission('replenishment_request:read');
+  const canRead = useHasPermission("purchase_order:read");
+  const canCreate = useHasPermission("purchase_order:create");
+  const canReadSuppliers = useHasPermission("supplier:read");
+  const canReadRequests = useHasPermission("replenishment_request:read");
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search.trim(), 300);
-  const effectiveSearch = search.trim() ? debouncedSearch : '';
+  const effectiveSearch = search.trim() ? debouncedSearch : "";
   const [supplierId, setSupplierId] = useState<string | undefined>(undefined);
-  const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
-  const [outstandingFilter, setOutstandingFilter] = useState<'YES' | 'NO' | 'UNKNOWN' | undefined>(undefined);
-  const [createdFrom, setCreatedFrom] = useState('');
-  const [createdTo, setCreatedTo] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string | undefined>(
+    undefined,
+  );
+  const [outstandingFilter, setOutstandingFilter] = useState<
+    "YES" | "NO" | "UNKNOWN" | undefined
+  >(undefined);
+  const [createdFrom, setCreatedFrom] = useState("");
+  const [createdTo, setCreatedTo] = useState("");
 
   // Fetch Suppliers for filter
-  const { data: suppliersRes } = useGetPurchaseOrderSupplierOptionsQuery(undefined, { skip: !canRead });
+  const { data: suppliersRes, isFetching: isFetchingSuppliers } =
+    useGetPurchaseOrderSupplierOptionsQuery(undefined, { skip: !canRead });
   const suppliers = suppliersRes?.data || [];
 
   // Fetch Purchase Orders
-  const { data, isLoading, isFetching, error, refetch } = useGetPurchaseOrdersQuery({
-    page,
-    limit,
-    search: effectiveSearch || undefined,
-    supplierId,
-    status: statusFilter,
-    outstanding: outstandingFilter,
-    createdFrom: createdFrom || undefined,
-    createdTo: createdTo || undefined,
-  }, { skip: !canRead });
+  const { data, isLoading, isFetching, error, refetch } =
+    useGetPurchaseOrdersQuery(
+      {
+        page,
+        limit,
+        search: effectiveSearch || undefined,
+        supplierId,
+        status: statusFilter,
+        outstanding: outstandingFilter,
+        createdFrom: createdFrom || undefined,
+        createdTo: createdTo || undefined,
+      },
+      { skip: !canRead },
+    );
 
   const orders = data?.data?.items || [];
   const total = data?.data?.total || 0;
 
   const handleClearFilters = () => {
-    setSearch('');
+    setSearch("");
     setSupplierId(undefined);
     setStatusFilter(undefined);
     setOutstandingFilter(undefined);
-    setCreatedFrom('');
-    setCreatedTo('');
+    setCreatedFrom("");
+    setCreatedTo("");
     setPage(1);
   };
 
-  const columns: ColumnsType<PurchaseOrderListItem> = useMemo(() => [
-    {
-      title: 'Số đơn mua',
-      dataIndex: 'documentNo',
-      key: 'documentNo',
-      width: 170,
-      render: (_, order) => (
-        <div className="flex flex-col">
-          <Button
-            type="link"
-            to={`/purchase-orders/${order.id}`}
-            className="!p-0 !h-auto text-left font-mono font-bold text-brand hover:underline cursor-pointer"
-          >
-            {order.documentNo}
-          </Button>
-          <span className="text-[11px] text-text-muted mt-0.5">
-            Ngày lập: {order.createdAt ? new Date(order.createdAt).toLocaleDateString('vi-VN') : '—'}
-          </span>
-        </div>
-      ),
-    },
-    {
-      title: 'Nhà cung cấp',
-      key: 'supplier',
-      width: 220,
-      render: (_, order) => (
-        <div>
-          <div className="font-semibold text-text-main text-xs">
-            {order.supplier?.name || 'Chưa xác định'}
+  const columns: ColumnsType<PurchaseOrderListItem> = useMemo(
+    () => [
+      {
+        title: "Số đơn mua",
+        dataIndex: "documentNo",
+        key: "documentNo",
+        width: 170,
+        render: (_, order) => (
+          <div className="flex flex-col">
+            <Button
+              type="link"
+              to={`/purchase-orders/${order.id}`}
+              className="!p-0 !h-auto text-left font-mono font-bold text-brand hover:underline cursor-pointer"
+            >
+              {order.documentNo}
+            </Button>
+            <span className="text-[11px] text-text-muted mt-0.5">
+              Ngày lập:{" "}
+              {order.createdAt
+                ? new Date(order.createdAt).toLocaleDateString("vi-VN")
+                : "—"}
+            </span>
           </div>
-          <div className="text-[11px] text-text-muted font-mono">
-            {order.supplier?.code || '—'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Kho nhận',
-      key: 'warehouse',
-      width: 170,
-      render: (_, order) => (
-        <div>
-          <div className="text-xs font-medium text-text-main">
-            {order.warehouse?.name || 'Kho được giao'}
-          </div>
-          <div className="text-[11px] text-text-muted font-mono">
-            {order.warehouse?.code || '—'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Ngày dự kiến giao',
-      dataIndex: 'expectedOn',
-      key: 'deliveryDate',
-      width: 140,
-      render: (dateStr?: string) => (
-        <span className="text-xs text-text-main font-medium">
-          {dateStr ? new Date(dateStr).toLocaleDateString('vi-VN') : '—'}
-        </span>
-      ),
-    },
-    {
-      title: 'Dòng hàng & Tiến độ nhận',
-      key: 'linesPreview',
-      render: (_, order) => {
-        const preview = order.linePreview || [];
-        return (
-          <div className="space-y-1 py-1">
-            <div className="text-xs font-semibold text-text-main">
-              {order.lineCount} dòng mặt hàng
+        ),
+      },
+      {
+        title: "Nhà cung cấp",
+        key: "supplier",
+        width: 220,
+        render: (_, order) => (
+          <div>
+            <div className="font-semibold text-text-main text-xs">
+              {order.supplier?.name || "Chưa xác định"}
             </div>
-            {preview.slice(0, 2).map((line) => {
-              const ordered = orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code);
-              return (
-              <div key={line.lineId} className="text-[11px] text-text-secondary flex items-center justify-between gap-2">
-                <span className="truncate max-w-[180px]">
-                  • {line.product.name || line.product.sku}
-                </span>
-                <span className="font-mono shrink-0">
-                  {line.quantityState === 'INCOMPLETE' ? (
-                    <Tag color="orange" className="text-[10px] m-0">Chưa nhập đủ</Tag>
-                  ) : (
-                    <span>
-                      {ordered && `Đặt ${ordered} · `}
-                      Đã nhận {line.receivedQtyBase ?? '—'}/{line.orderedQtyBase} {line.baseUom?.name ?? line.baseUom?.code}
-                      {line.outstandingQtyBase && Number(line.outstandingQtyBase) > 0 && (
-                        <span className="text-status-warning font-semibold ml-1">
-                          (Còn {line.outstandingQtyBase})
+            <div className="text-[11px] text-text-muted font-mono">
+              {order.supplier?.code || "—"}
+            </div>
+          </div>
+        ),
+      },
+      {
+        title: "Kho nhận",
+        key: "warehouse",
+        width: 170,
+        render: (_, order) => (
+          <div>
+            <div className="text-xs font-medium text-text-main">
+              {order.warehouse?.name || "Kho được giao"}
+            </div>
+            <div className="text-[11px] text-text-muted font-mono">
+              {order.warehouse?.code || "—"}
+            </div>
+          </div>
+        ),
+      },
+      {
+        title: "Ngày dự kiến giao",
+        dataIndex: "expectedOn",
+        key: "deliveryDate",
+        width: 140,
+        render: (dateStr?: string) => (
+          <span className="text-xs text-text-main font-medium">
+            {dateStr ? new Date(dateStr).toLocaleDateString("vi-VN") : "—"}
+          </span>
+        ),
+      },
+      {
+        title: "Dòng hàng & Tiến độ nhận",
+        key: "linesPreview",
+        render: (_, order) => {
+          const preview = order.linePreview || [];
+          return (
+            <div className="space-y-1 py-1">
+              <div className="text-xs font-semibold text-text-main">
+                {order.lineCount} dòng mặt hàng
+              </div>
+              {preview.slice(0, 2).map((line) => {
+                const ordered = orderUnitQuantity(
+                  line.enteredQty,
+                  line.enteredUnit,
+                  line.baseUom?.code,
+                );
+                return (
+                  <div
+                    key={line.lineId}
+                    className="text-[11px] text-text-secondary flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate max-w-[180px]">
+                      • {line.product.name || line.product.sku}
+                    </span>
+                    <span className="font-mono shrink-0">
+                      {line.quantityState === "INCOMPLETE" ? (
+                        <Tag color="orange" className="text-[10px] m-0">
+                          Chưa nhập đủ
+                        </Tag>
+                      ) : (
+                        <span>
+                          {ordered && `Đặt ${ordered} · `}
+                          Đã nhận {line.receivedQtyBase ?? "—"}/
+                          {line.orderedQtyBase}{" "}
+                          {line.baseUom?.name ?? line.baseUom?.code}
+                          {line.outstandingQtyBase &&
+                            Number(line.outstandingQtyBase) > 0 && (
+                              <span className="text-status-warning font-semibold ml-1">
+                                (Còn {line.outstandingQtyBase})
+                              </span>
+                            )}
                         </span>
                       )}
                     </span>
-                  )}
-                </span>
-              </div>
-              );
-            })}
-            {order.lineCount > 2 && (
-              <div className="text-[10px] text-text-muted italic">
-                và {order.lineCount - 2} mặt hàng khác...
-              </div>
-            )}
-          </div>
-        );
+                  </div>
+                );
+              })}
+              {order.lineCount > 2 && (
+                <div className="text-[10px] text-text-muted italic">
+                  và {order.lineCount - 2} mặt hàng khác...
+                </div>
+              )}
+            </div>
+          );
+        },
       },
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'workflowStatus',
-      key: 'status',
-      width: 140,
-      render: (st: string) => {
-        const map: Record<string, { label: string; color: string }> = {
-          DRAFT: { label: 'Bản nháp', color: 'orange' },
-          OPEN: { label: 'Chờ nhận', color: 'blue' },
-          PARTIAL: { label: 'Nhận một phần', color: 'cyan' },
-          COMPLETED: { label: 'Đã nhận đủ', color: 'green' },
-          CLOSED: { label: 'Đã đóng', color: 'default' },
-          CANCELLED: { label: 'Đã hủy', color: 'red' },
-        };
-        const info = map[st] ?? { label: st, color: 'default' };
-        return <Tag color={info.color}>{info.label}</Tag>;
+      {
+        title: "Trạng thái",
+        dataIndex: "workflowStatus",
+        key: "status",
+        width: 140,
+        render: (st: string) => {
+          const map: Record<string, { label: string; color: string }> = {
+            DRAFT: { label: "Bản nháp", color: "orange" },
+            OPEN: { label: "Chờ nhận", color: "blue" },
+            PARTIAL: { label: "Nhận một phần", color: "cyan" },
+            COMPLETED: { label: "Đã nhận đủ", color: "green" },
+            CLOSED: { label: "Đã đóng", color: "default" },
+            CANCELLED: { label: "Đã hủy", color: "red" },
+          };
+          const info = map[st] ?? { label: st, color: "default" };
+          return <Tag color={info.color}>{info.label}</Tag>;
+        },
       },
-    },
-  ], []);
+    ],
+    [],
+  );
 
-  if (!canRead) return <Alert type="warning" showIcon message="Bạn không có quyền xem đơn mua hàng." />;
+  if (!canRead)
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        message="Bạn không có quyền xem đơn mua hàng."
+      />
+    );
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Đơn mua hàng"
-        icon={<ShoppingOutlined />}
-        subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng từ nhà cung cấp."
+      <PageHeader title="Đơn mua hàng" icon={<ShoppingOutlined />} />
+      <ExcelExportButton
+        url="/purchase-orders"
+        title="Don mua hang"
+        params={{
+          limit,
+          search: effectiveSearch || undefined,
+          supplierId,
+          status: statusFilter,
+          outstanding: outstandingFilter,
+          createdFrom: createdFrom || undefined,
+          createdTo: createdTo || undefined,
+        }}
+        disabled={!!error || isFetching}
       />
-      <ExcelExportButton url="/purchase-orders" title="Don mua hang" params={{ limit, search: effectiveSearch || undefined, supplierId, status: statusFilter, outstanding: outstandingFilter, createdFrom: createdFrom || undefined, createdTo: createdTo || undefined }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert
           type="error"
           message="Không thể tải danh sách đơn mua hàng"
           description="Vui lòng kiểm tra quyền truy cập kho hoặc làm mới lại trang."
-          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
+          action={
+            <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
+              Thử lại
+            </Button>
+          }
         />
       ) : null}
 
@@ -235,6 +288,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           <Select
             allowClear
             placeholder="Lọc theo nhà cung cấp"
+            loading={isFetchingSuppliers}
             value={supplierId}
             onChange={(value) => {
               setSupplierId(value);
@@ -252,21 +306,30 @@ export const PurchaseOrdersListPage: React.FC = () => {
               setPage(1);
             }}
             options={[
-              { value: 'YES', label: 'Chưa nhận đủ' },
-              { value: 'NO', label: 'Đã nhận đủ' },
-              { value: 'UNKNOWN', label: 'Chưa rõ' },
+              { value: "YES", label: "Chưa nhận đủ" },
+              { value: "NO", label: "Đã nhận đủ" },
+              { value: "UNKNOWN", label: "Chưa rõ" },
             ]}
           />
 
           <div className="flex items-center gap-2">
-            <Button icon={<ClearOutlined />} onClick={handleClearFilters} variant="ghost">
+            <Button
+              icon={<ClearOutlined />}
+              onClick={handleClearFilters}
+              variant="ghost"
+            >
               Xóa lọc
             </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
+          <Button
+            variant="outline"
+            icon={<ReloadOutlined />}
+            onClick={() => refetch()}
+            loading={isFetching}
+          >
             Làm mới
           </Button>
           {canCreate && canReadSuppliers && canReadRequests ? (
@@ -288,7 +351,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           columns={columns}
           dataSource={orders}
           rowKey="id"
-          loading={isLoading || isFetching}
+          loading={isFetching && orders.length > 0}
           pagination={{
             current: page,
             pageSize: limit,
@@ -299,7 +362,17 @@ export const PurchaseOrdersListPage: React.FC = () => {
             },
             showTotal: (tot) => `Tổng cộng ${tot} đơn mua hàng`,
           }}
-          locale={{ emptyText: <EmptyState description="Không có đơn mua hàng phù hợp" /> }}
+          locale={{
+            emptyText: isLoading ? (
+              <TableSkeleton
+                rows={5}
+                columns={6}
+                ariaLabel="Đang tải danh sách đơn mua hàng"
+              />
+            ) : (
+              <EmptyState description="Không có đơn mua hàng phù hợp" />
+            ),
+          }}
         />
       </Card>
 

@@ -27,6 +27,7 @@ import {
 
 type Selection = { unit: string; quantity: string };
 type BalanceRow = LocationMoveOptions['balances'][number];
+type MovePrefill = { warehouseId: string; fromLocationId: string; balanceIds: string[]; reason: string };
 
 const QUICK_MOVE_REASONS = [
   'Sắp xếp lại kệ gạch',
@@ -37,17 +38,19 @@ const QUICK_MOVE_REASONS = [
 
 export function MoveForm({
   initial,
+  prefill,
   onDone,
   onClose,
 }: {
   initial?: LocationMoveDetail;
+  prefill?: MovePrefill;
   onDone: (id: string) => void;
   onClose: () => void;
 }) {
-  const [warehouse, setWarehouse] = useState(initial?.warehouseId ?? '');
-  const [source, setSource] = useState(initial?.lines[0]?.fromLocationId ?? '');
+  const [warehouse, setWarehouse] = useState(initial?.warehouseId ?? prefill?.warehouseId ?? '');
+  const [source, setSource] = useState(initial?.lines[0]?.fromLocationId ?? prefill?.fromLocationId ?? '');
   const [destination, setDestination] = useState(initial?.lines[0]?.toLocationId ?? '');
-  const [reason, setReason] = useState(initial?.reason ?? '');
+  const [reason, setReason] = useState(initial?.reason ?? prefill?.reason ?? '');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Record<string, Selection>>(
     Object.fromEntries(
@@ -55,6 +58,7 @@ export function MoveForm({
     ),
   );
   const [error, setError] = useState('');
+  const [pendingPrefill, setPendingPrefill] = useState(!initial && Boolean(prefill?.balanceIds.length));
 
   const catalogue = useGetLocationMoveOptionsQuery(undefined);
   const query = useGetLocationMoveOptionsQuery(warehouse || undefined, {
@@ -67,7 +71,7 @@ export function MoveForm({
 
   const busy = creating.isLoading || editing.isLoading;
   const formDisabled = busy || retry.uncertain;
-  const data = query.data;
+  const data = query.currentData;
   const rows = data?.balances.filter((b) => b.locationId === source) ?? [];
   const visible = rows.filter((b) =>
     `${b.productName} ${b.productSku} ${b.manufacturerLot}`
@@ -93,6 +97,18 @@ export function MoveForm({
       ? { unit: carton.unit, quantity: String(qty / factor) }
       : { unit: row.baseUnit, quantity: row.qtyBase };
   };
+
+  if (pendingPrefill && data && !query.isFetching && prefill) {
+    setPendingPrefill(false);
+    if (warehouse === prefill.warehouseId && source === prefill.fromLocationId) {
+      const ids = new Set(prefill.balanceIds);
+      try {
+        setSelected(Object.fromEntries(rows.filter(row => ids.has(row.id)).map(row => [row.id, fullSelection(row)])));
+      } catch (cause) {
+        setError((cause as Error).message);
+      }
+    }
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -338,6 +354,7 @@ export function MoveForm({
                 disabled={formDisabled || !!initial}
                 value={warehouse || undefined}
                 onChange={(value) => {
+                  setPendingPrefill(false);
                   setWarehouse((value as string) ?? '');
                   setSource('');
                   setDestination('');
@@ -365,6 +382,7 @@ export function MoveForm({
                 loading={query.isFetching}
                 value={source || undefined}
                 onChange={(value) => {
+                  setPendingPrefill(false);
                   const next = (value as string) ?? '';
                   setSource(next);
                   if (next === destination) setDestination('');

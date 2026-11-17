@@ -545,50 +545,6 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
-    path: '/putaway-tasks',
-    lazyComponent: lazy(() =>
-      import('@features/putaway-tasks/list/PutawayTasksListPage').then((m) => ({
-        default: m.PutawayTasksListPage,
-      })),
-    ),
-    meta: {
-      title: 'Cất hàng lên kệ',
-      requiresAuth: true,
-      requiredPermission: 'putaway_task:read',
-      sidebar: {
-        label: 'Cất hàng',
-        key: '/putaway-tasks',
-        order: 16.5,
-      },
-    },
-  },
-  {
-    path: '/putaway-tasks/create',
-    lazyComponent: lazy(() =>
-      import('@features/putaway-tasks/detail/PutawayTaskDetailPage').then((m) => ({
-        default: m.PutawayTaskDetailPage,
-      })),
-    ),
-    meta: {
-      title: 'Tạo lệnh cất hàng',
-      requiresAuth: true,
-      requiredPermission: 'putaway_task:create',
-    },
-  },
-  {
-    path: '/putaway-tasks/:id',
-    lazyComponent: lazy(() =>
-      import('@features/putaway-tasks/detail/PutawayTaskDetailPage').then((m) => ({
-        default: m.PutawayTaskDetailPage,
-      })),
-    ),
-    meta: {
-      title: 'Chi tiết cất hàng',
-      requiresAuth: true,
-      requiredPermission: 'putaway_task:read',
-    },
-  },
-  {
     path: '/custody-receipts',
     lazyComponent: lazy(() =>
       import('@features/custody/list/CustodyListPage').then((m) => ({

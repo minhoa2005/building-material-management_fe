@@ -1,6 +1,6 @@
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -345,6 +345,7 @@ export function LiveLocationMoveDetailPage() {
 
 export function LiveLocationMoveEditorPage() {
   const { id } = useParams();
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   const canCreate = useHasPermission('stock_relocation:create');
   const user = getCurrentUser();
@@ -352,6 +353,12 @@ export function LiveLocationMoveEditorPage() {
   const data = detail.currentData;
   const backTo = id ? '/location-moves/' + id : '/location-moves';
   const editable = !id || (data?.workflowStatus === 'OPEN' && data.createdBy === user?.id);
+  const prefill = id ? undefined : {
+    warehouseId: search.get('warehouseId') ?? '',
+    fromLocationId: search.get('fromLocationId') ?? '',
+    balanceIds: search.get('balanceIds')?.split(',').filter(Boolean) ?? [],
+    reason: search.get('reason') ?? '',
+  };
 
   return (
     <PageContainer>
@@ -385,8 +392,9 @@ export function LiveLocationMoveEditorPage() {
             />
           )}
           <MoveForm
-            key={id ?? 'create'}
+            key={id ?? search.toString()}
             initial={data}
+            prefill={prefill}
             onClose={() => navigate(backTo)}
             onDone={(savedId) => navigate('/location-moves/' + savedId, { replace: true })}
           />
