@@ -3,7 +3,7 @@ interface NativeItem {
   _id: string; productId: string; productNameSnapshot?: string; productSkuSnapshot?: string;
   productIsActive?: boolean; productImageUrl?: string; productWholeBaseUnits?: boolean; enteredUomAreaMm2?: string | null;
   enteredUnit: string; enteredQty: string; qtyBase: string; baseUnitSnapshot: string;
-  baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; lineNo: number;
+  baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; approvedEnteredQty?: string; lineNo: number;
   details?: { triggerType?: ReplenishmentSourceInput['triggerType']; reasonNote?: string; quantityAdjustmentReason?: string;
     independentNeedConfirmed?: boolean; independentNeedReason?: string;
     source?: ReplenishmentSourceInput & {salesOrderItemId?: string; documentNo?: string; workflowStatus?: string; version?: number};
@@ -26,8 +26,8 @@ interface NativeRequest {
     decidedAt: string; reason: string;
     requestedByUser?: { id?: string; fullName?: string };
     decidedByUser?: { id?: string; fullName?: string };
-    itemDecisions?: Array<{ itemId?: string; lineId?: string; approvedQtyBase?: string; approvedQty?: string; reason?: string; outcome: string }>;
-    lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string }>;
+    itemDecisions?: Array<{ itemId?: string; lineId?: string; approvedQtyBase?: string; approvedEnteredQty?: string; approvedQty?: string; reason?: string; outcome: string }>;
+    lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; approvedEnteredQty?: string | null; outcome: string }>;
   }>;
   purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string}>;
   submissions?: unknown[];
@@ -50,7 +50,7 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     enteredUom: { id: item.enteredUnit, code: item.enteredUnit, name: item.enteredUnit, areaMm2: item.enteredUomAreaMm2 ?? null },
     conversionId: '', conversionVersion: null, conversionSnapshot: item.baseUnitsPerUnit, qtyBase: item.qtyBase,
     baseUom: { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: item.baseUnitSnapshot },
-    approvedQtyBase: item.approvedQtyBase || null, reasonNote: details?.reasonNote || null,
+    approvedQtyBase: item.approvedQtyBase || null, approvedEnteredQty: item.approvedEnteredQty || null, reasonNote: details?.reasonNote || null,
     quantityAdjustmentReason: details?.quantityAdjustmentReason || null,
     independentNeedConfirmed: details?.independentNeedConfirmed ?? null,
     independentNeedReason: details?.independentNeedReason || null,
@@ -105,9 +105,10 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     const req = approval.requestedByUser || (typeof approval.requestedBy === 'object' && approval.requestedBy ? approval.requestedBy : null);
     const dec = approval.decidedByUser || (typeof approval.decidedBy === 'object' && approval.decidedBy ? approval.decidedBy : null);
     const rawLines = approval.lines || approval.itemDecisions || [];
-    const lines = rawLines.map((d: { lineId?: string; itemId?: string; approvedQtyBase?: string | null; approvedQty?: string; outcome: string }) => ({
+    const lines = rawLines.map((d: { lineId?: string; itemId?: string; approvedQtyBase?: string | null; approvedEnteredQty?: string | null; approvedQty?: string; outcome: string }) => ({
       lineId: d.lineId || d.itemId || '',
       approvedQtyBase: d.approvedQtyBase ?? d.approvedQty ?? null,
+      approvedEnteredQty: d.approvedEnteredQty ?? null,
       outcome: d.outcome,
     }));
     return {

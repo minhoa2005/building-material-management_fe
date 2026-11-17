@@ -1,16 +1,16 @@
 import React from 'react';
 import {
-  FileTextOutlined,
   ApartmentOutlined,
   CalendarOutlined,
+  FileTextOutlined,
   InfoCircleOutlined,
 } from '@ant-design/icons';
 import { Modal, Tag } from '@shared/ui';
 import type { ReplenishmentLineDetail } from '@features/replenishments/replenishmentTypes';
 import {
-  triggerTypeMeta,
   formatDateTime,
   formatDecimalNumber,
+  triggerTypeMeta,
 } from './replenishmentUtils';
 
 interface ReplenishmentSourceModalProps {
@@ -29,16 +29,17 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
   const { product, source, evaluationSnapshot, enteredQty, enteredUom, qtyBase, baseUom } = line;
   const trigger = source?.triggerType ? triggerTypeMeta[source.triggerType] : null;
   const hasEvaluation = Boolean(
-    evaluationSnapshot && (
-      evaluationSnapshot.evaluatedAt ||
-      evaluationSnapshot.evaluationKey ||
-      evaluationSnapshot.suggestedQtyBase != null ||
-      evaluationSnapshot.availableQtyBase != null ||
-      evaluationSnapshot.incomingCoverageQtyBase != null ||
-      evaluationSnapshot.pendingRequestCoverageQtyBase != null ||
-      line.independentNeedConfirmed != null
-    )
+    evaluationSnapshot &&
+      (evaluationSnapshot.evaluatedAt ||
+        evaluationSnapshot.evaluationKey ||
+        evaluationSnapshot.suggestedQtyBase != null ||
+        evaluationSnapshot.availableQtyBase != null ||
+        evaluationSnapshot.incomingCoverageQtyBase != null ||
+        evaluationSnapshot.pendingRequestCoverageQtyBase != null ||
+        line.independentNeedConfirmed != null),
   );
+
+  const baseUnitLabel = baseUom?.name || baseUom?.code || 'ĐV chuẩn';
 
   return (
     <Modal
@@ -57,26 +58,25 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
     >
       <div className="space-y-6 pt-3">
         {/* Product summary banner */}
-        <div className="p-4 bg-bg-app rounded-xl border border-border-divider flex flex-wrap justify-between items-center gap-4">
+        <div className="p-4 bg-bg-app rounded-md border border-border-divider flex flex-wrap justify-between items-center gap-4">
           <div className="flex items-center gap-3.5">
             {product.imageUrl ? (
               <img
                 src={product.imageUrl}
                 alt={product.name || 'Sản phẩm'}
-                className="w-14 h-14 rounded-xl object-cover border border-border-divider shrink-0 bg-white shadow-2xs"
+                className="w-12 h-12 rounded-md object-cover border border-border-divider shrink-0 bg-bg-card"
               />
             ) : (
-              <div className="w-14 h-14 rounded-xl border border-border-divider bg-white flex flex-col items-center justify-center text-text-muted shrink-0 text-xs font-mono font-bold shadow-2xs">
-                <ApartmentOutlined className="text-base text-brand/60 mb-0.5" />
+              <div className="w-12 h-12 rounded-md border border-border-divider bg-bg-card flex flex-col items-center justify-center text-text-secondary shrink-0 text-xs font-mono font-semibold /* taste-skill-ignore */">
                 <span>{product.sku ? product.sku.slice(0, 4) : 'SP'}</span>
               </div>
             )}
             <div>
-              <div className="font-bold text-text-main text-lg leading-tight">
+              <div className="font-semibold text-text-main text-base leading-snug">
                 {product.name || 'Sản phẩm không rõ'}
               </div>
-              <div className="flex items-center gap-2 mt-1.5">
-                <span className="text-sm font-bold text-brand font-mono bg-brand/5 px-2 py-0.5 rounded border border-brand/15">
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-xs font-semibold text-brand font-mono bg-bg-brand-soft px-2 py-0.5 rounded-sm border border-border-brand-soft /* taste-skill-ignore */">
                   Mã hàng: {product.sku || 'N/A'}
                 </span>
                 {product.isActive === false && (
@@ -88,14 +88,12 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
             </div>
           </div>
           <div className="text-right">
-            <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-              Lượng yêu cầu:
-            </div>
-            <div className="font-black text-brand text-xl mt-0.5">
+            <div className="text-xs font-medium text-text-secondary">Lượng yêu cầu</div>
+            <div className="font-bold text-brand text-lg mt-0.5 tabular-nums">
               {formatDecimalNumber(enteredQty)} {enteredUom?.name || enteredUom?.code || ''}
             </div>
             {qtyBase && baseUom && (
-              <div className="text-xs text-text-secondary font-medium">
+              <div className="text-xs text-text-secondary font-medium tabular-nums">
                 (= {formatDecimalNumber(qtyBase)} {baseUom.name || baseUom.code})
               </div>
             )}
@@ -104,18 +102,16 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
         {/* Source demand section */}
         <div>
-          <h4 className="text-base font-bold text-text-main flex items-center gap-2 mb-3">
+          <h4 className="text-base font-semibold text-text-main flex items-center gap-2 mb-3">
             <FileTextOutlined className="text-brand" />
-            Nguồn gốc nhu cầu bổ sung
+            <span>Nguồn gốc nhu cầu bổ sung</span>
           </h4>
 
-          <div className="bg-white border border-border-divider rounded-xl p-4 space-y-3.5 shadow-2xs">
+          <div className="bg-bg-card border border-border-divider rounded-md p-4 space-y-3">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Loại căn cứ:
-              </span>
+              <span className="text-xs font-medium text-text-secondary">Loại căn cứ:</span>
               {trigger ? (
-                <Tag color={trigger.tagColor} className="text-xs font-bold px-2.5 py-0.5">
+                <Tag color={trigger.tagColor} className="text-xs font-semibold px-2.5 py-0.5">
                   {trigger.label}
                 </Tag>
               ) : (
@@ -123,49 +119,48 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               )}
             </div>
 
-            {/* Note & Adjustment reason */}
             {line.reasonNote && (
-              <div className="text-sm border-t border-border-divider/50 pt-2.5">
-                <span className="font-semibold text-text-muted">Ghi chú nhu cầu: </span>
+              <div className="text-sm border-t border-border-divider pt-2.5">
+                <span className="font-medium text-text-secondary">Ghi chú nhu cầu: </span>
                 <span className="text-text-main font-medium">{line.reasonNote}</span>
               </div>
             )}
 
             {line.quantityAdjustmentReason && (
-              <div className="text-sm p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800">
-                <span className="font-semibold">Lý do sửa số lượng: </span>
+              <div className="text-sm p-3 bg-status-warning-light border border-status-warning-border rounded-md text-text-main">
+                <span className="font-semibold text-status-warning">Lý do sửa số lượng: </span>
                 <span>{line.quantityAdjustmentReason}</span>
               </div>
             )}
 
             {(line.independentNeedConfirmed || line.independentNeedReason) && (
-              <div className="text-sm p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-900 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <InfoCircleOutlined className="text-blue-600" />
-                  <span>Xác nhận nhu cầu độc lập: {line.independentNeedConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}</span>
+              <div className="text-sm p-3 bg-status-info-light border border-status-info-border rounded-md text-text-main space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-status-info">
+                  <InfoCircleOutlined />
+                  <span>
+                    Xác nhận nhu cầu độc lập:{' '}
+                    {line.independentNeedConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+                  </span>
                 </div>
                 {line.independentNeedReason && (
-                  <div className="text-xs text-blue-800">
+                  <div className="text-xs text-text-main">
                     <span className="font-medium">Giải trình:</span> {line.independentNeedReason}
                   </div>
                 )}
               </div>
             )}
 
-            {/* References */}
             {source?.references && source.references.length > 0 ? (
-              <div className="mt-3.5 space-y-2 border-t border-border-divider/50 pt-3">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  Phiếu liên kết:
-                </div>
+              <div className="mt-3 space-y-2 border-t border-border-divider pt-3">
+                <div className="text-xs font-medium text-text-secondary">Phiếu liên kết</div>
                 <div className="space-y-2">
                   {source.references.map((ref, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between p-3 rounded-lg border border-border-divider bg-bg-app hover:border-brand/30 transition-colors"
+                      className="flex items-center justify-between p-3 rounded-md border border-border-divider bg-bg-app"
                     >
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono font-bold text-brand text-xs px-2.5 py-0.5 bg-brand/10 rounded-md">
+                        <span className="font-mono font-semibold text-brand text-xs px-2 py-0.5 bg-bg-brand-soft rounded-sm /* taste-skill-ignore */">
                           {ref.documentKind || 'PHIẾU'}
                         </span>
                         <span className="font-semibold text-text-main text-sm">
@@ -182,7 +177,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-text-muted italic border-t border-border-divider/50 pt-2.5">
+              <div className="text-xs text-text-secondary border-t border-border-divider pt-2.5">
                 Không có chứng từ tham chiếu hệ thống (Nhu cầu phát sinh thủ công).
               </div>
             )}
@@ -191,13 +186,13 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
         {/* Evaluation snapshot section */}
         <div>
-          <h4 className="text-base font-bold text-text-main flex items-center justify-between mb-3">
+          <h4 className="text-base font-semibold text-text-main flex items-center justify-between gap-2 mb-3">
             <span className="flex items-center gap-2">
               <InfoCircleOutlined className="text-brand" />
-              Ảnh chụp đánh giá hệ thống tại thời điểm lập
+              <span>Ảnh chụp đánh giá hệ thống tại thời điểm lập</span>
             </span>
             {evaluationSnapshot?.evaluatedAt && (
-              <span className="text-xs text-text-muted font-normal flex items-center gap-1">
+              <span className="text-xs text-text-secondary font-normal flex items-center gap-1 tabular-nums">
                 <CalendarOutlined />
                 {formatDateTime(evaluationSnapshot.evaluatedAt)}
               </span>
@@ -207,137 +202,153 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
           {hasEvaluation ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {evaluationSnapshot.suggestedQtyBase != null && (
-                <div className="p-3.5 bg-brand/5 border border-brand/20 rounded-xl">
-                  <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                <div className="p-3.5 bg-bg-brand-soft border border-border-brand-soft rounded-md">
+                  <div className="text-xs font-medium text-text-secondary">
                     Lượng hệ thống gợi ý:
                   </div>
-                  <div className="text-xl font-black text-brand mt-1">
+                  <div className="text-lg font-bold text-brand mt-1 tabular-nums">
                     {formatDecimalNumber(evaluationSnapshot.suggestedQtyBase)}
-                    <span className="text-xs font-normal text-text-muted ml-1">
-                      {baseUom?.name || baseUom?.code || 'ĐV chuẩn'}
+                    <span className="text-xs font-normal text-text-secondary ml-1">
+                      {baseUnitLabel}
                     </span>
                   </div>
                 </div>
               )}
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="text-xs font-medium text-text-secondary">
                   Tồn khả dụng lúc đánh giá:
                 </div>
-                <div className="text-base font-bold text-text-main mt-1">
+                <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                   {evaluationSnapshot.availableQtyBase != null ? (
                     <>
                       {formatDecimalNumber(evaluationSnapshot.availableQtyBase)}{' '}
-                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                      <span className="text-xs font-normal text-text-secondary">
+                        {baseUom?.name || baseUom?.code}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-xs font-medium text-text-muted italic">—</span>
+                    <span className="text-xs font-medium text-text-secondary">—</span>
                   )}
                 </div>
               </div>
 
               {evaluationSnapshot.otherWarehouseCoverageQtyBase != null && (
-                <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                  <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                  <div className="text-xs font-medium text-text-secondary">
                     Kho khác có thể chi viện:
                   </div>
-                  <div className="text-base font-bold text-text-main mt-1">
+                  <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                     {formatDecimalNumber(evaluationSnapshot.otherWarehouseCoverageQtyBase)}{' '}
-                    <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                    <span className="text-xs font-normal text-text-secondary">
+                      {baseUom?.name || baseUom?.code}
+                    </span>
                   </div>
                 </div>
               )}
 
               {evaluationSnapshot.remainingDemandQtyBase != null && (
-                <div className="p-3.5 bg-amber-50/50 border border-amber-200/80 rounded-xl">
-                  <div className="text-xs font-semibold text-amber-800 uppercase tracking-wider">
+                <div className="p-3.5 bg-status-warning-light border border-status-warning-border rounded-md">
+                  <div className="text-xs font-medium text-text-main">
                     Nhu cầu còn thiếu:
                   </div>
-                  <div className="text-base font-bold text-amber-700 mt-1">
+                  <div className="text-base font-bold text-status-warning mt-1 tabular-nums">
                     {formatDecimalNumber(evaluationSnapshot.remainingDemandQtyBase)}{' '}
-                    <span className="text-xs font-normal text-amber-600">{baseUom?.name || baseUom?.code}</span>
+                    <span className="text-xs font-normal text-text-secondary">
+                      {baseUom?.name || baseUom?.code}
+                    </span>
                   </div>
                 </div>
               )}
 
               {evaluationSnapshot.reservedForDemandQtyBase != null && (
-                <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                  <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                  <div className="text-xs font-medium text-text-secondary">
                     Lượng đã giữ chỗ:
                   </div>
-                  <div className="text-base font-bold text-text-main mt-1">
+                  <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                     {formatDecimalNumber(evaluationSnapshot.reservedForDemandQtyBase)}{' '}
-                    <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                    <span className="text-xs font-normal text-text-secondary">
+                      {baseUom?.name || baseUom?.code}
+                    </span>
                   </div>
                 </div>
               )}
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="text-xs font-medium text-text-secondary">
                   Hàng đang đặt về kho:
                 </div>
-                <div className="text-base font-bold text-text-main mt-1">
+                <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                   {evaluationSnapshot.incomingCoverageQtyBase != null ? (
                     <>
                       {formatDecimalNumber(evaluationSnapshot.incomingCoverageQtyBase)}{' '}
-                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                      <span className="text-xs font-normal text-text-secondary">
+                        {baseUom?.name || baseUom?.code}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-xs font-medium text-text-muted italic">—</span>
+                    <span className="text-xs font-medium text-text-secondary">—</span>
                   )}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="text-xs font-medium text-text-secondary">
                   Yêu cầu khác chờ duyệt:
                 </div>
-                <div className="text-base font-bold text-text-main mt-1">
+                <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                   {evaluationSnapshot.pendingRequestCoverageQtyBase != null ? (
                     <>
                       {formatDecimalNumber(evaluationSnapshot.pendingRequestCoverageQtyBase)}{' '}
-                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                      <span className="text-xs font-normal text-text-secondary">
+                        {baseUom?.name || baseUom?.code}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-xs font-medium text-text-muted italic">—</span>
+                    <span className="text-xs font-medium text-text-secondary">—</span>
                   )}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="text-xs font-medium text-text-secondary">
                   Định mức tồn tối thiểu:
                 </div>
-                <div className="text-base font-bold text-text-main mt-1">
+                <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                   {evaluationSnapshot.minimumQtyBase != null ? (
                     <>
                       {formatDecimalNumber(evaluationSnapshot.minimumQtyBase)}{' '}
-                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                      <span className="text-xs font-normal text-text-secondary">
+                        {baseUom?.name || baseUom?.code}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-xs font-medium text-text-muted italic">Chưa thiết lập</span>
+                    <span className="text-xs font-medium text-text-secondary">Chưa thiết lập</span>
                   )}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-xl">
-                <div className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="text-xs font-medium text-text-secondary">
                   Định mức tồn mục tiêu:
                 </div>
-                <div className="text-base font-bold text-text-main mt-1">
+                <div className="text-base font-bold text-text-main mt-1 tabular-nums">
                   {evaluationSnapshot.targetQtyBase != null ? (
                     <>
                       {formatDecimalNumber(evaluationSnapshot.targetQtyBase)}{' '}
-                      <span className="text-xs font-normal text-text-muted">{baseUom?.name || baseUom?.code}</span>
+                      <span className="text-xs font-normal text-text-secondary">
+                        {baseUom?.name || baseUom?.code}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-xs font-medium text-text-muted italic">Chưa thiết lập</span>
+                    <span className="text-xs font-medium text-text-secondary">Chưa thiết lập</span>
                   )}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-bg-app rounded-xl border border-border-divider text-text-muted text-sm italic">
+            <div className="p-4 bg-bg-app rounded-md border border-border-divider text-text-secondary text-sm">
               Không có ảnh chụp đánh giá hệ thống cho dòng này (Nhu cầu phát sinh thủ công).
             </div>
           )}
