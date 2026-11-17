@@ -1,0 +1,62 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { GoodsIssueCreatePage } from './GoodsIssueCreatePage';
+
+const mocks=vi.hoisted(()=>({permissions:['goods_issue:create','stock_transfer:dispatch'],status:'APPROVED',dispatch:vi.fn(),options:vi.fn(),catalogue:vi.fn()}));
+vi.mock('@shared/hooks',()=>({useHasPermission:(permission:string)=>mocks.permissions.includes(permission),useDebounce:(value:string)=>value}));
+vi.mock('./DirectSales',()=>({DirectIssueForm:()=> <p>Form xuất bán</p>}));
+vi.mock('./api',()=>({useGoodsIssueOptionsQuery:(...args:unknown[])=>{mocks.catalogue(...args);return {currentData:{salesOnly:false}};},useCreateGoodsIssueMutation:()=>[vi.fn(),{}]}));
+vi.mock('@features/return-workflows/api',()=>({useWorkflowListQuery:()=>({}),useWorkflowDetailQuery:()=>({}),useWorkflowOptionsQuery:()=>({})}));
+vi.mock('@features/transfers/live/api',()=>({
+  useLiveTransfersQuery:()=>({currentData:{items:[{id:'request',documentNo:'YCĐC-1'}],total:1}}),
+  useLiveTransferQuery:()=>({currentData:{id:'request',documentNo:'YCĐC-1',version:5,status:mocks.status,sourceWarehouseId:'src',sourceWarehouseName:'Kho nguồn',destinationWarehouseName:'Kho đích',
+    lines:[{id:'line',productId:'product',productName:'Gạch',qtyBase:'12',approvedQtyBase:'12',baseUnit:'Viên'}],lineProgress:[{lineId:'line',dispatchedQtyBase:'4'}]}}),
+  useTransferOptionsQuery:(...args:unknown[])=>{mocks.options(...args);return {currentData:{
+    products:[{id:'product',baseUnit:'Viên'}],batches:[{id:'batch',productId:'product',piecesPerCarton:4}],
+    locations:[{id:'storage',locationType:'STORAGE'},{id:'stage',locationType:'STAGING',isActive:true}],
+    holdingPoints:[{id:'point',locationId:'storage'}],balances:[{id:'balance',batchId:'batch',holdingPointId:'point',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'}],
+  }};},
+  useCreateDispatchMutation:()=>[mocks.dispatch,{isLoading:false}],
+}));
+beforeEach(()=>{mocks.permissions=['goods_issue:create','stock_transfer:dispatch'];mocks.status='APPROVED';mocks.options.mockClear();mocks.catalogue.mockClear();mocks.dispatch.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'dispatch'})});});
+afterEach(cleanup);
+function setup(url='/goods-issues/create?reason=TRANSFER&transferId=request') {
+  render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/goods-issues/create" element={<GoodsIssueCreatePage />} /><Route path="/transfers/request" element={<p>Đơn chuyển chứa phiếu xuất</p>} /></Routes></MemoryRouter>);
+}
+it('preselects the approved request, converts cartons and returns to its child dispatch list',async()=>{
+  setup();expect(screen.getByText('Xuất theo YCĐC-1')).toBeInTheDocument();
+  expect(mocks.catalogue).toHaveBeenCalledWith({}, {skip:true});
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'),{target:{value:'2'}});
+  fireEvent.click(screen.getByRole('button',{name:'Tạo phiếu xuất điều chuyển'}));
+  await screen.findByText('Đơn chuyển chứa phiếu xuất');
+  expect(mocks.dispatch.mock.calls[0][0]).toMatchObject({id:'request',body:{expectedVersion:5,lines:[{requestLineId:'line',sourceBalanceId:'balance',stagingLocationId:'stage',qtyBase:'8'}]}});
+});
+it('freezes reason and source when the result is uncertain and retries the original command',async()=>{
+  mocks.dispatch.mockReturnValueOnce({unwrap:()=>Promise.reject({status:'FETCH_ERROR'})});setup();
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'),{target:{value:'1'}});
+  fireEvent.click(screen.getByRole('button',{name:'Tạo phiếu xuất điều chuyển'}));
+  await screen.findByRole('button',{name:'Kiểm tra / thử lại'});
+  expect(screen.getByRole('combobox',{name:'Lý do xuất'})).toBeDisabled();
+  expect(screen.getByRole('combobox',{name:'Chứng từ nguồn'})).toBeDisabled();
+  expect(screen.getByLabelText('Lượng xuất Gạch - số Thùng')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Kiểm tra / thử lại'}));await screen.findByText('Đơn chuyển chứa phiếu xuất');
+  expect(mocks.dispatch.mock.calls[1][0]).toEqual(mocks.dispatch.mock.calls[0][0]);
+});
+it('uses the existing transfer permission for transfer-only accounts and rejects unapproved sources',()=>{
+  mocks.permissions=['stock_transfer:dispatch'];mocks.status='PENDING_APPROVAL';setup();
+  expect(screen.getByRole('alert')).toHaveTextContent('đã được duyệt');
+  expect(screen.queryByText('Form xuất bán')).not.toBeInTheDocument();
+  expect(mocks.options).toHaveBeenCalledWith('src',{skip:true});
+  expect(mocks.dispatch).not.toHaveBeenCalled();
+});
+it('cannot force the transfer form using URL parameters without dispatch permission',()=>{
+  mocks.permissions=['goods_issue:create'];setup();
+  expect(screen.getByText('Form xuất bán')).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Tạo phiếu xuất điều chuyển'})).not.toBeInTheDocument();
+});
+it('denies the create page when neither creation permission is present',()=>{
+  mocks.permissions=[];setup();
+  expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
+  expect(mocks.dispatch).not.toHaveBeenCalled();
+});
