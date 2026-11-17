@@ -2,7 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { baseApi } from '@shared/lib';
-import { Alert, Button, EmptyState, Input, Select, Table } from '@shared/ui';
+import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, SectionCard, Select, Table } from '@shared/ui';
 import { errorText } from '@features/sales-execution';
 type Row = {
     id: string;
@@ -65,9 +65,39 @@ export function OperationalReportsPage() {
     const dated = group !== undefined && group !== 'inventory';
     const reversed = dated && !!from && !!to && new Date(from) > new Date(to);
     const query = reportApi.useOperationalReportQuery({ group: group ?? '', ...(warehouseId && { warehouseId }), ...(dated && from && { from: isoOf(from) }), ...(dated && to && { to: isoOf(to) }) }, { skip: !group || reversed });
-    const rows = reversed ? [] : query.data?.rows || [];
+    const report = query.currentData;
+    const rows = reversed ? [] : report?.rows || [];
+    const exportDisabled = !rows.length || query.isFetching || !!query.error;
     const keys = Object.keys(labels).filter(k => rows.some(r => r[k] !== undefined));
     const exportCsv = () => { const content = reportCsv(rows); const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = `Tân Thương-${group}.csv`; a.click(); URL.revokeObjectURL(url); };
     const noGroups = options.isSuccess && !permitted.length;
-    return <main className="operations-page p-6 space-y-4"><h1 className="text-2xl font-semibold">Báo cáo vận hành</h1><div className="flex flex-wrap gap-3"><Select aria-label="Nhóm báo cáo" value={group} onChange={setChoice} disabled={!permitted.length} loading={options.isLoading} options={permitted.map(value => ({ value, label: groupLabels.get(value) ?? value }))} style={{ minWidth: 280 }}/><Select aria-label="Kho" placeholder="Tất cả kho được phép" allowClear value={warehouseId} onChange={setWarehouse} options={options.data?.warehouses.map(w => ({ value: w.id, label: w.name }))} style={{ minWidth: 200 }}/>{dated && <><label>Từ<Input type="datetime-local" value={from} onChange={e => setFrom(e.target.value)}/></label><label>Đến<Input type="datetime-local" value={to} onChange={e => setTo(e.target.value)}/></label></>}<Button onClick={() => query.refetch()} disabled={!group || reversed}>Tải lại</Button><Button onClick={exportCsv} disabled={!rows.length}>Xuất CSV</Button><ExcelExportButton url="" title={"Bao cao " + group} rows={rows} params={{ group, warehouseId, from: dated && from ? isoOf(from) : undefined, to: dated && to ? isoOf(to) : undefined, capturedAt: query.data?.capturedAt }} disabled={!group || reversed || query.isFetching || !!query.error || !rows.length} /></div>{reversed && <Alert type="warning" showIcon message="Khoảng ngày không hợp lệ" description="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Các giá trị đã nhập được giữ nguyên, hãy chỉnh lại khoảng ngày."/>}{query.data && !reversed && <p>Dữ liệu lúc {new Date(query.data.capturedAt).toLocaleString('vi-VN')}. {group === 'inventory' ? 'Tồn hiện tại, số lượng theo đơn vị gốc từng sản phẩm.' : 'Bộ lọc ngày áp dụng ngày lập chứng từ.'}</p>}{(query.error || options.error) ? <Alert type="error" message={errorText(query.error || options.error)}/> : noGroups ? <EmptyState description="Vai trò của bạn chưa được cấp nhóm báo cáo nào."/> : <Table rowKey="id" loading={query.isLoading || options.isLoading} dataSource={rows} locale={{ emptyText: <EmptyState description={reversed ? 'Chỉnh khoảng ngày để xem báo cáo.' : 'Không có dữ liệu cho lựa chọn này.'}/> }} scroll={{ x: true }} columns={keys.map(k => ({ title: labels[k], dataIndex: k, key: k, render: (v: unknown) => typeof v === 'boolean' ? (v ? 'Có' : 'Không') : String(v ?? '—') }))} expandable={{ rowExpandable: r => !!r.items?.length, expandedRowRender: r => <Table rowKey={(_, i) => String(i)} dataSource={r.items || []} pagination={false} columns={[{ title: 'Sản phẩm', dataIndex: 'product' }, { title: 'Lượng gốc', dataIndex: 'qtyBase' }, { title: 'Đơn vị', dataIndex: 'unit' }, { title: 'Đã nhận', dataIndex: 'receivedQtyBase' }, { title: 'Còn chờ', dataIndex: 'outstandingQtyBase' }, { title: 'Thực xuất', dataIndex: 'grossIssuedQtyBase' }, { title: 'Giao thất bại đã về', dataIndex: 'returnedQtyBase' }, { title: 'Khách thực nhận', dataIndex: 'customerReceivedQtyBase' }]}/> }}/>}</main>;
+    return <PageContainer>
+        <PageHeader title="Báo cáo vận hành" subtitle="Tra cứu số liệu vận hành theo nhóm báo cáo và phạm vi kho được cấp." />
+        <SectionCard title="Bộ lọc báo cáo">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="flex min-w-0 flex-col gap-2">
+                    <label htmlFor="report-group" className="text-sm font-medium text-text-secondary">Nhóm báo cáo</label>
+                    <Select id="report-group" aria-label="Nhóm báo cáo" value={group} onChange={setChoice} disabled={!permitted.length} loading={options.isLoading} options={permitted.map(value => ({ value, label: groupLabels.get(value) ?? value }))} className="w-full" />
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                    <label htmlFor="report-warehouse" className="text-sm font-medium text-text-secondary">Kho</label>
+                    <Select id="report-warehouse" aria-label="Kho" placeholder="Tất cả kho được phép" allowClear value={warehouseId} onChange={setWarehouse} options={options.data?.warehouses.map(w => ({ value: w.id, label: w.name }))} className="w-full" />
+                </div>
+                {dated && <>
+                    <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-text-secondary">Từ<Input type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label>
+                    <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-text-secondary">Đến<Input type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
+                </>}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-3">
+                <Button aria-label="Tải lại" type="primary" onClick={() => query.refetch()} loading={!reversed && query.isFetching} disabled={!group || reversed}>Tải lại</Button>
+                <Button onClick={exportCsv} disabled={exportDisabled}>Xuất CSV</Button>
+                <ExcelExportButton url="" title={"Bao cao " + group} rows={rows} params={{ group, warehouseId, from: dated && from ? isoOf(from) : undefined, to: dated && to ? isoOf(to) : undefined, capturedAt: report?.capturedAt }} disabled={!group || reversed || exportDisabled} />
+            </div>
+        </SectionCard>
+        {reversed && <Alert type="warning" showIcon message="Khoảng ngày không hợp lệ" description="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Các giá trị đã nhập được giữ nguyên, hãy chỉnh lại khoảng ngày." />}
+        <SectionCard title="Kết quả báo cáo">
+            {report && !reversed && <p className="mb-4 text-sm text-text-secondary">Dữ liệu lúc {new Date(report.capturedAt).toLocaleString('vi-VN')}. {group === 'inventory' ? 'Tồn hiện tại, số lượng theo đơn vị gốc từng sản phẩm.' : 'Bộ lọc ngày áp dụng ngày lập chứng từ.'}</p>}
+            {(query.error || options.error) ? <Alert type="error" message={errorText(query.error || options.error)} /> : noGroups ? <EmptyState description="Vai trò của bạn chưa được cấp nhóm báo cáo nào." /> : <Table rowKey="id" loading={query.isFetching || options.isLoading} dataSource={rows} locale={{ emptyText: <EmptyState description={reversed ? 'Chỉnh khoảng ngày để xem báo cáo.' : 'Không có dữ liệu cho lựa chọn này.'} /> }} scroll={{ x: 'max-content' }} columns={keys.map(k => ({ title: labels[k], dataIndex: k, key: k, render: (v: unknown) => typeof v === 'boolean' ? (v ? 'Có' : 'Không') : String(v ?? '—') }))} expandable={{ rowExpandable: r => !!r.items?.length, expandedRowRender: r => <Table rowKey={(_, i) => String(i)} dataSource={r.items || []} pagination={false} scroll={{ x: 'max-content' }} columns={[{ title: 'Sản phẩm', dataIndex: 'product' }, { title: 'Lượng gốc', dataIndex: 'qtyBase' }, { title: 'Đơn vị', dataIndex: 'unit' }, { title: 'Đã nhận', dataIndex: 'receivedQtyBase' }, { title: 'Còn chờ', dataIndex: 'outstandingQtyBase' }, { title: 'Thực xuất', dataIndex: 'grossIssuedQtyBase' }, { title: 'Giao thất bại đã về', dataIndex: 'returnedQtyBase' }, { title: 'Khách thực nhận', dataIndex: 'customerReceivedQtyBase' }]} /> }} />}
+        </SectionCard>
+    </PageContainer>;
 }
