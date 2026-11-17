@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -70,6 +71,7 @@ export function LiveLocationMovesListPage() {
           ) : undefined
         }
       />
+      <ExcelExportButton url="/location-movements" title="Chuyen vi tri" params={controls.query} disabled={controls.invalidDates || list.isFetching || !!list.error} />
 
       <MovementList
         mode="move"

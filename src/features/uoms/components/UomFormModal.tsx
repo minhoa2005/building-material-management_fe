@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CloseOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import { useCreateUomMutation, useUpdateUomMutation } from '../api/uomsApi';
@@ -10,14 +10,17 @@ interface UomFormModalProps {
   editingUom?: Uom | null;
 }
 
-export const UomFormModal: React.FC<UomFormModalProps> = ({
+export const UomFormModal: React.FC<UomFormModalProps> = (props) =>
+  props.open ? <UomFormSession key={props.editingUom?._id ?? "new"} {...props} /> : null;
+
+const UomFormSession: React.FC<UomFormModalProps> = ({
   open,
   onClose,
   editingUom,
 }) => {
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [areaMm2, setAreaMm2] = useState('');
+  const [code, setCode] = useState(editingUom?.code ?? '');
+  const [name, setName] = useState(editingUom?.name ?? '');
+  const [areaMm2, setAreaMm2] = useState(editingUom?.areaMm2 ?? '');
   const [formError, setFormError] = useState('');
 
   const [createUom, { isLoading: isCreating }] = useCreateUomMutation();
@@ -26,18 +29,11 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
   const isEdit = Boolean(editingUom);
   const isLoading = isCreating || isUpdating;
 
+  const active = useRef(false);
   useEffect(() => {
-    if (editingUom) {
-      setCode(editingUom.code);
-      setName(editingUom.name);
-      setAreaMm2(editingUom.areaMm2 ?? '');
-    } else {
-      setCode('');
-      setName('');
-      setAreaMm2('');
-    }
-    setFormError('');
-  }, [editingUom, open]);
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,8 +72,9 @@ export const UomFormModal: React.FC<UomFormModalProps> = ({
           ...(trimmedArea && { areaMm2: trimmedArea }),
         }).unwrap();
       }
-      onClose();
+      if (active.current) onClose();
     } catch (err: unknown) {
+      if (!active.current) return;
       if (err && typeof err === 'object' && 'data' in err) {
         const errorData = (err as { data?: { message?: string } }).data;
         setFormError(errorData?.message || 'Có lỗi xảy ra khi lưu đơn vị tính.');

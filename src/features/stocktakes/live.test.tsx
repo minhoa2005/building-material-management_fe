@@ -18,8 +18,16 @@ const doc = (overrides: Doc): Doc => ({
   version: 2,
   createdAt: '2026-11-01T00:00:00Z',
   items: [],
-  header: { warehouseId: 'wh-1', plannedAt: '2026-11-10', reason: 'Kiểm kê định kỳ', scopeVersion: 1, scopeLocationIds: ['loc-1', 'loc-2'], assignedCounterIds: [] },
+  header: { warehouseId: 'wh-1', plannedAt: '2026-11-10', reason: 'Kiểm kê định kỳ', scopeVersion: 1, scopeLocationIds: ['loc-1', 'loc-2'], assignedCounterIds: ['u-1'] },
   resolutionPlans: [],
+  lookups: {
+    warehouses: [{ id: 'wh-1', code: 'WH-HN', name: 'Kho Hà Nội' }],
+    locations: [
+      { id: 'loc-1', warehouseId: 'wh-1', code: 'A-01', name: 'Kệ A' },
+      { id: 'loc-2', warehouseId: 'wh-1', code: 'A-02', name: 'Kệ B' },
+    ],
+    batches: [], products: [],
+  },
   snapshots: [{ id: 'snap-1', locationId: 'loc-1', batchId: 'BATCH-1', qualityStatus: 'GOOD', bookQtyBase: '120' }],
   counts: [],
   locks: [{ id: 'lock-1', status: 'LOCKED', locationId: 'loc-1' }],
@@ -27,7 +35,7 @@ const doc = (overrides: Doc): Doc => ({
 });
 
 const setUser = (permissions: string[]) => {
-  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner', name: 'Chủ Cửa Hàng', permissions }));
+  localStorage.setItem('tile_erp_user', JSON.stringify({ id: 'u-1', role: 'owner', name: 'Chủ Cửa Hàng', permissions }));
   window.dispatchEvent(new Event('storage'));
 };
 
@@ -113,7 +121,7 @@ describe('live stocktake lifecycle UI', () => {
     setUser(['stocktake:read', 'stocktake:update', 'stocktake:reconcile', 'inventory:read']);
     renderPage(<LiveStocktakePage />, '/stocktakes/st-1');
     expect(await screen.findByRole('heading', { name: /Nhập số đếm/ })).toBeInTheDocument();
-    expect(await screen.findByText('A-01 · Kệ A')).toBeInTheDocument();
+    expect((await screen.findAllByText('A-01 · Kệ A')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Nhập số đếm' })).toBeInTheDocument();
     // loc-2 has no snapshot, so it needs an explicit zero confirmation.
     expect(screen.getByRole('button', { name: 'Xác nhận trống' })).toBeInTheDocument();
@@ -163,7 +171,7 @@ describe('live stocktake lifecycle UI', () => {
   });
 
   it('records the empty-location confirmation with the exact payload and refreshes progress', async () => {
-    let current = doc({ header: { warehouseId: 'wh-1', scopeVersion: 1, scopeLocationIds: ['loc-1', 'loc-2'], assignedCounterIds: [] } });
+    let current = doc({ header: { warehouseId: 'wh-1', scopeVersion: 1, scopeLocationIds: ['loc-1', 'loc-2'], assignedCounterIds: ['u-1'] } });
     mockStocktake(current);
     server.use(
       http.get('*/stocktakes/:id', () => HttpResponse.json({ success: true, data: current })),

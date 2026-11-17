@@ -51,13 +51,13 @@ describe('IssueRequestsListPage (M-S05 · M-N33 · UC-82)', () => {
     expect(screen.getByLabelText(/Chỉ yêu cầu của tôi/i)).toBeChecked();
 
     // Table columns
-    expect(screen.getByText('Mã yêu cầu')).toBeInTheDocument();
-    expect(screen.getByText('Ngày yêu cầu')).toBeInTheDocument();
-    expect(screen.getByText('Khách hàng')).toBeInTheDocument();
-    expect(screen.getByText('Kho xuất')).toBeInTheDocument();
-    expect(screen.getByText('Quy mô hàng')).toBeInTheDocument();
-    expect(screen.getByText('Hẹn giao')).toBeInTheDocument();
-    expect(screen.getByText('Trạng thái & Thao tác')).toBeInTheDocument();
+    expect(screen.getAllByText('Mã yêu cầu').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Ngày yêu cầu').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Khách hàng').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kho xuất').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Quy mô hàng').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Hẹn giao').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Trạng thái & Thao tác').length).toBeGreaterThan(0);
   });
 
   it('searches and filters requests by search input', async () => {
@@ -117,13 +117,13 @@ describe('IssueRequestsListPage (M-S05 · M-N33 · UC-82)', () => {
     expect(screen.queryByRole('button', { name: /Tạo yêu cầu xuất/i })).not.toBeInTheDocument();
 
     // Table columns for warehouse
-    expect(screen.getByText('Mã yêu cầu')).toBeInTheDocument();
-    expect(screen.getByText('Hẹn giao hàng')).toBeInTheDocument();
-    expect(screen.getByText('Khách & Địa chỉ nhận')).toBeInTheDocument();
-    expect(screen.getByText('Quy mô hàng xuất')).toBeInTheDocument();
-    expect(screen.getByText('Chỉ định lô gạch')).toBeInTheDocument();
-    expect(screen.getByText('Trạng thái & Người soạn')).toBeInTheDocument();
-    expect(screen.getByText('Thao tác kho')).toBeInTheDocument();
+    expect(screen.getAllByText('Mã yêu cầu').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Hẹn giao hàng').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Khách & Địa chỉ nhận').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Quy mô hàng xuất').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Chỉ định lô gạch').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Trạng thái & Người soạn').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Thao tác kho').length).toBeGreaterThan(0);
 
     // Action "Nhận soạn hàng" is present for pending requests
     const claimButtons = screen.getAllByRole('button', { name: /Nhận soạn hàng/i });

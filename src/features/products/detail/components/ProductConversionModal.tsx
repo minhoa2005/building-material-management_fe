@@ -26,9 +26,9 @@ export const ProductConversionModal: React.FC<Props> = ({
   const [createConversion, { isLoading }] = useCreateProductConversionMutation();
 
   const uoms = optionsData?.data?.uoms || [];
-  const baseUomName = product.baseUom?.name || (product as any).baseUnit || 'Viên';
+  const baseUomName = product.baseUom?.name || product.baseUnit || 'Viên';
   const baseUomId = product.baseUom?.id;
-  const baseUnitCode = (product as any).baseUnit || product.baseUom?.code;
+  const baseUnitCode = product.baseUnit || product.baseUom?.code;
 
   // Exclude base unit
   const eligibleUoms = uoms.filter(

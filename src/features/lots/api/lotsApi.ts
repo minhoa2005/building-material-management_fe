@@ -20,6 +20,7 @@ export type LotOption = {
 export interface LotListItem {
   id: string;
   _id?: string;
+  productId?: string;
   product?: {
     id: string;
     sku: string;
@@ -140,7 +141,7 @@ export const lotsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getLots: builder.query<ApiResponse<ListLotsResponse>, ListLotsParams | void>({
       query: (params) => {
-        const queryParams: Record<string, any> = {};
+        const queryParams: Record<string, string | number> = {};
         if (params?.page) queryParams.page = params.page;
         if (params?.limit) queryParams.limit = params.limit;
         if (params?.productId) queryParams.productId = params.productId;
@@ -190,8 +191,8 @@ export const lotsApi = baseApi.injectEndpoints({
     }),
 
     updateLot: builder.mutation<ApiResponse<LotDetailItem>, UpdateLotInput>({
-      query: ({ id, ...raw }: any) => {
-        const body: Record<string, any> = {
+      query: ({ id, ...raw }) => {
+        const body: Record<string, unknown> = {
           expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
         };
         if (raw.manufacturerLot) body.manufacturerLot = raw.manufacturerLot;

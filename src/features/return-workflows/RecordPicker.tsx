@@ -3,7 +3,7 @@ import { Alert, Button, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { type LookupFilters, type LookupKind, type LookupRow, useWorkflowLookupQuery } from './api';
 
-export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(' · ');
+export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.sourceKind === 'HISTORICAL' && 'Nguồn lịch sử (luồng cũ)', row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(' · ');
 const quality: Record<string, string> = { GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn' };
 export function RecordPicker({ kind, title, value, onChange, onSelect, filters = {}, disabled, id, allowClear = true }: {
   kind: LookupKind; title: string; value?: string; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;

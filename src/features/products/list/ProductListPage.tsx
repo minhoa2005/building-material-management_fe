@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -83,9 +84,9 @@ export const ProductListPage: React.FC = () => {
           <span className="text-xs text-text-main font-medium mt-0.5">
             {product.name || product.sku}
           </span>
-          {(product.brand || (product as any).manufacturerCode) && (
+          {(product.brand || product.manufacturerCode) && (
             <span className="text-[11px] text-text-muted">
-              Hiệu: {product.brand || (product as any).manufacturerCode}
+              Hiệu: {product.brand || product.manufacturerCode}
             </span>
           )}
         </div>
@@ -125,7 +126,7 @@ export const ProductListPage: React.FC = () => {
       width: 130,
       render: (_, p) => (
         <div className="text-xs">
-          <div className="font-semibold text-text-main">{p.baseUom?.name || (p as any).baseUnit || '—'}</div>
+          <div className="font-semibold text-text-main">{p.baseUom?.name || p.baseUnit || '—'}</div>
           <div className="text-[10px] text-text-muted">
             {p.wholeBaseUnits ? 'Tính nguyên viên' : 'Cho phép lẻ'}
           </div>
@@ -190,6 +191,7 @@ export const ProductListPage: React.FC = () => {
           )
         }
       />
+      <ExcelExportButton url="/products" title="San pham" params={{ limit, search: effectiveSearch || undefined, isActive: isActiveParam, sortBy: "createdAt", sortOrder: "desc" }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert

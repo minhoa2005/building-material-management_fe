@@ -172,7 +172,7 @@ it('validates decimal quantities without accepting unit text or rounding a large
 it('loads trace sections separately and resets pagination when changing section', async () => {
   render(<MemoryRouter><WorkflowTracePage /></MemoryRouter>);
   expect(state.calls.at(-1)).toMatchObject({ section: 'documents', page: 1 });
-  fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+  fireEvent.click(screen.getByTitle('2'));
   expect(state.calls.at(-1)).toMatchObject({ section: 'documents', page: 2 });
   fireEvent.click(screen.getByRole('tab', { name: 'Biến động thực tế' }));
   expect(state.calls.at(-1)).toMatchObject({ section: 'movements', page: 1 });

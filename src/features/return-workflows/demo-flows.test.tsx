@@ -1,3 +1,4 @@
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
 import { cleanup, render as renderUi, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ConfigProvider } from '@shared/ui';
@@ -315,6 +316,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         documentKind: 'CUSTOMER_RETURN',
         workflowStatus: 'OPEN',
         version: 1,
+        header: { intakeMode: 'DIRECT' },
         lines: [
           {
             _id: 'cr-line-1',
@@ -344,11 +346,12 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('link', { name: 'Lập phiếu nhập' })).toHaveAttribute('href', '/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr-01');
       detail3.unmount();
 
-      // 5. Custody handback when rejected
+      // 5. Direct rejected handback has a quantity cap and no custody label
       state.document.workflowStatus = 'REJECTED';
       state.document.receivableLines = [];
+      state.document.lines![0].progress = { requested: '20', inspected: '20', accepted: '0', remaining: '0', handbackAvailable: '20' };
       const detail4 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
-      expect(screen.getByRole('button', { name: 'Bàn giao lại hàng giữ hộ cho khách' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Trả lại hàng bị từ chối cho khách' })).toBeInTheDocument();
       detail4.unmount();
     });
   });

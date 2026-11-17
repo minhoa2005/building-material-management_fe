@@ -51,7 +51,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
   admin: '/accounts',
   owner: '/owner',
   warehouse: '/warehouse',
-  sales: '/issue-requests',
+  sales: '/orders',
   accountant: '/purchase-orders',
 };
 

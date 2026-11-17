@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -169,6 +170,7 @@ export const SuppliersListPage: React.FC = () => {
           )
         }
       />
+      <ExcelExportButton url="/suppliers" title="Nha cung cap" params={{ limit, search: effectiveSearch || undefined, status: statusFilter !== "ALL" ? statusFilter : undefined }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert
