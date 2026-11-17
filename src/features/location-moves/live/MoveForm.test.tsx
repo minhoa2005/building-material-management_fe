@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MoveForm } from './MoveForm';
 import { presentMove } from './presentation';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), loading: false }));
 vi.mock('./api', () => ({
-  useGetLocationMoveOptionsQuery: () => ({
-    data: {
+  useGetLocationMoveOptionsQuery: (warehouseId?: string) => {
+    const data = {
       warehouses: [{ id: 'wh', code: 'K1', name: 'Kho 1' }],
       locations: [
         { id: 'src', code: 'A' },
@@ -31,15 +31,45 @@ vi.mock('./api', () => ({
           { unit: 'BOX', basePerUnit: '4', isCarton: true },
         ],
       })),
-    },
-  }),
+    };
+    if (warehouseId && mocks.loading) return { isFetching: true };
+    return { data, currentData: data };
+  },
   useCreateLiveLocationMoveMutation: () => [mocks.create, { isLoading: false }],
   useEditLiveLocationMoveMutation: () => [vi.fn(), { isLoading: false }],
 }));
 
 afterEach(cleanup);
 beforeEach(() => {
+  mocks.loading = false;
   mocks.create.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'new' }) });
+});
+
+it('selects the available receipt balance once after the options load', async () => {
+  mocks.loading = true;
+  const done = vi.fn();
+  const form = <MoveForm
+    onDone={done}
+    onClose={vi.fn()}
+    prefill={{ warehouseId: 'wh', fromLocationId: 'src', balanceIds: ['one', 'missing'], reason: 'Cất hàng phiếu GR-1' }}
+  />;
+  const view = render(form);
+  expect(screen.queryByLabelText('Chọn SP01 L1')).not.toBeInTheDocument();
+  mocks.loading = false;
+  view.rerender(<MoveForm {...form.props} />);
+  expect(screen.getByLabelText('Lý do chuyển')).toHaveValue('Cất hàng phiếu GR-1');
+  expect(screen.getByLabelText('Chọn SP01 L1')).toBeChecked();
+  expect(screen.getByLabelText('Chọn SP02 L1')).not.toBeChecked();
+  await selectOption('Vị trí đích', 'B');
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu lệnh chuyển' }));
+  await waitFor(() => expect(done).toHaveBeenCalledWith('new'));
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({
+    warehouseId: 'wh',
+    lines: [{ sourceBalanceId: 'one', toLocationId: 'dst', enteredUnit: 'BOX', enteredQty: '2' }],
+  });
+  fireEvent.click(screen.getByLabelText('Chọn SP01 L1'));
+  view.rerender(<MoveForm {...form.props} />);
+  expect(screen.getByLabelText('Chọn SP01 L1')).not.toBeChecked();
 });
 
 async function selectOption(label: string, optionText: string) {

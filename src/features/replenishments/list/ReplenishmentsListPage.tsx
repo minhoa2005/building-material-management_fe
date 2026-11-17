@@ -16,6 +16,7 @@ import {
   PageContainer,
   PageHeader,
   Table,
+  TableSkeleton,
   Tabs,
   Tag,
 } from "@shared/ui";
@@ -424,7 +425,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           columns={columns}
           dataSource={items}
           rowKey="id"
-          loading={isLoading || isFetching}
+          loading={isFetching && items.length > 0}
           scroll={{ x: 1300, y: 460 }}
           className="[&_.ant-table-body]:min-h-[420px] [&_.ant-table-placeholder_.ant-table-cell]:h-[420px]"
           pagination={{
@@ -441,7 +442,13 @@ export const ReplenishmentsListPage: React.FC = () => {
             },
           }}
           locale={{
-            emptyText: (
+            emptyText: isLoading ? (
+              <TableSkeleton
+                rows={6}
+                columns={7}
+                ariaLabel="Đang tải danh sách đề nghị nhập hàng"
+              />
+            ) : (
               <div className="flex flex-col items-center justify-center min-h-[380px] w-full py-8">
                 <EmptyState
                   description={

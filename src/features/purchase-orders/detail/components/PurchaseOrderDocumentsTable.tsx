@@ -32,15 +32,15 @@ export function formatDateTime(isoString?: string | null): string {
 }
 
 const documentKinds = {
-  INSPECTION: 'Phiếu kiểm hàng', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ', PUTAWAY: 'Lệnh cất hàng',
+  INSPECTION: 'Phiếu kiểm hàng', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ',
 };
 
 export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], status: string) {
   const statuses: Record<string, string> = {
     DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ cất giữ' : 'Bản nháp',
     POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Đã nhập kho',
-    OPEN: 'Chờ cất', PARTIAL: 'Đã cất một phần', CLOSED: 'Đã đóng',
-    CONFIRMED: kind === 'INSPECTION' ? 'Đã chốt kiểm' : 'Đã cất xong',
+    CLOSED: 'Đã đóng',
+    CONFIRMED: 'Đã chốt kiểm',
     CANCELLED: 'Đã hủy', REVERSED: 'Đã hoàn tác',
   };
   return <Tag color={status === 'CANCELLED' || status === 'REVERSED' ? 'error'
@@ -60,7 +60,6 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       if (onSelectInspection) onSelectInspection(id);
       else navigate(`/inspections/${encoded}`);
     } else if (kind === 'CUSTODY_RECEIPT') navigate(`/custody-receipts/${encoded}`);
-    else if (kind === 'PUTAWAY') navigate(`/putaway-tasks/${encoded}`);
     else navigate(`/receipts/${encoded}?kind=PURCHASE`);
   };
 
