@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LiveLocationMoveDetailPage } from './pages';
 import type { LocationMoveDetail } from './api';
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null, ExcelDocumentExportButton: () => <button>Xuất Excel</button> }));
 
 const doc: LocationMoveDetail = {
   id: 'lm-1',
