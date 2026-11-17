@@ -13,7 +13,7 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
   const kind = GOODS_RECEIPT_KINDS.find(kind => kind.value === documentKind)?.label;
   const status = getReceiptStatusTag(receipt.workflowStatus);
   const reference = documentKind === 'CUSTOMER_RETURN' ? { id: header.returnId, route: '/returns' }
-    : documentKind === 'FAILED_DELIVERY' ? { id: header.failedDeliveryId, route: '/failed-deliveries' }
+    : documentKind === 'FAILED_DELIVERY' ? header.goodsIssueId ? { id: header.goodsIssueId, route: '/goods-issues' } : { id: header.failedDeliveryId, route: '/failed-deliveries' }
     : { id: header.transferRequestId, route: '/transfers' };
   return <PageContainer>
     <PageHeader title={receipt.documentNo} />

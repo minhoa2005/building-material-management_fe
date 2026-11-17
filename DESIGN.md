@@ -119,7 +119,7 @@ The following are domain responsibilities and UX priorities, not an exhaustive p
 
 - Prioritize pending approvals, inventory exceptions, and operational summaries.
 - Approval views must expose the request, supporting evidence, consequences, and decision history.
-- Respect `Creator_User_ID !== Approver_User_ID`, including when the creator also holds the Owner role.
+- Respect `Creator_User_ID !== Approver_User_ID`, including when the creator also holds the Owner role. Exception confirmed by the user on 16 November 2026: opening stock is Owner-only and the Owner may confirm their own draft, once per warehouse. This exception does not apply to other workflows.
 - Support the Owner's stocktake and Clear Difference responsibilities. Do not add approval steps to routine movements between bins in the same warehouse.
 
 ### Warehouse Staff (`warehouse`)

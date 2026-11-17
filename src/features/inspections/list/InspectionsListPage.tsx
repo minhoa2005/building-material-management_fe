@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -169,6 +170,7 @@ export const InspectionsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Kiểm hàng" />
+      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={{ limit: 10, status }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.documentNo, (r.header as Record<string, unknown>)?.deliveryReference, (r.header as Record<string, unknown>)?.delivererName].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isLoading} />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-wrap items-center justify-between gap-4">

@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingOutlined, ReloadOutlined, ClearOutlined, PlusOutlined } from '@ant-design/icons';
@@ -207,6 +208,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         icon={<ShoppingOutlined />}
         subtitle="Theo dõi đơn mua hàng và tiến độ nhập hàng từ nhà cung cấp."
       />
+      <ExcelExportButton url="/purchase-orders" title="Don mua hang" params={{ limit, search: effectiveSearch || undefined, supplierId, status: statusFilter, outstanding: outstandingFilter, createdFrom: createdFrom || undefined, createdTo: createdTo || undefined }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert

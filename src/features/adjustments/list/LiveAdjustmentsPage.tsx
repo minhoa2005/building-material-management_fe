@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CloseOutlined } from '@ant-design/icons';
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Result, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
@@ -51,7 +52,10 @@ export function LiveAdjustmentsPage() {
         <h1 className="text-2xl font-semibold">Yêu cầu điều chỉnh tồn kho</h1>
         <p className="text-sm leading-normal text-text-secondary">Màn hình chỉ xem. Duyệt, ghi nhận thực hiện và chốt được thực hiện tại đợt kiểm kê.</p>
       </div>
-      <Button onClick={() => q.refetch()}>Tải lại</Button>
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={() => q.refetch()}>Tải lại</Button>
+        <ExcelExportButton url="/stocktakes/resolution-plans" title="Dieu chinh ton kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+      </div>
     </div>
     <div className="flex flex-col items-end gap-2">
       <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã yêu cầu hoặc mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}

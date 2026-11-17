@@ -69,6 +69,7 @@ export interface GenericReceiptDocument {
     supplierName?: string;
     returnId?: string;
     failedDeliveryId?: string;
+    goodsIssueId?: string;
     dispatchId?: string;
     transferRequestId?: string;
     originalReceiptId?: string;

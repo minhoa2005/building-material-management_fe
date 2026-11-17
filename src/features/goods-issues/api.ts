@@ -6,11 +6,13 @@ type DocumentRef = { id: string; documentNo: string };
 export type IssueTask = DocumentRef & { workflowStatus: string; version: number; canConfirm: boolean;
   items: { _id: string; productNameSnapshot: string; lotLabel: string; sourceLocation: string; stagingLocation: string; qtyBase: string; actualQtyBase: string; baseUnitSnapshot: string }[] };
 export type GoodsIssue = DocumentRef & { workflowStatus: string; version: number; createdAt: string; occurredAt?: string; postedAt?: string; note?: string; cancelReason?: string;
-  header: { issueKind: 'SALE' | 'OTHER'; referenceNo?: string; reasonText?: string }; manualReference?: boolean;
+  header: { issueKind: 'SALE' | 'OTHER'; referenceNo?: string; reasonText?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string }; manualReference?: boolean;
   warehouse: { id: string; code: string; name: string }; deliveryOrder: DocumentRef | null; issueRequest: DocumentRef | null; salesOrder: DocumentRef | null;
   stockSources?: { id: string; productId: string; lotLabel: string; location: string; availableQtyBase: string }[];
   items: IssueItem[]; tasks: IssueTask[]; stagingLocations: { id: string; code: string }[];
-  capabilities: { canEdit: boolean; canCancel: boolean; canApprove?: boolean; canCreatePicking: boolean; canPost: boolean };
+  capabilities: { canEdit: boolean; canCancel: boolean; canApprove?: boolean; canCreatePicking: boolean; canPost: boolean; canConfirmCustomer?: boolean; canReceiveUndelivered?: boolean };
+  customerReceipts?: { _id: string; issueLineId: string; quantityBase: string; recipientName: string; receivedAt: string }[];
+  undeliveredReceipts?: DocumentRef[];
   handovers?: { documentNo: string; header: { recipientName: string; vehiclePlate?: string; handedOverAt: string } }[] };
 export type IssueOptions = { deliveries?: DocumentRef[]; delivery?: DocumentRef & { version: number };
   salesOnly?: boolean; warehouses?: { id: string; code: string; name: string }[]; products?: { id: string; sku: string; name: string; baseUnit: string; wholeBaseUnits: boolean }[];
@@ -20,6 +22,7 @@ export type IssueFilters = { page: number; q?: string; sourceRequest?: string; s
 export type Versioned = { idempotencyKey: string; expectedVersion: number };
 type Envelope<T> = { data: T };
 const api = baseApi.injectEndpoints({ endpoints: b => ({
+  directIssueOptions: b.query<DirectOptions, void>({ query: () => '/goods-issues/direct-options', transformResponse: (r: Envelope<DirectOptions>) => r.data, providesTags: ['Orders', 'NativeStock'] }),
   goodsIssues: b.query<{ items: GoodsIssue[]; total: number }, IssueFilters>({ query: params => ({ url: '/goods-issues', params: { ...params, limit: 20 } }), transformResponse: (r: Envelope<{ items: GoodsIssue[]; total: number }>) => r.data, providesTags: ['Orders'] }),
   goodsIssue: b.query<GoodsIssue, string>({ query: id => `/goods-issues/${encodeURIComponent(id)}`, transformResponse: (r: Envelope<GoodsIssue>) => r.data, providesTags: ['Orders'] }),
   goodsIssueOptions: b.query<IssueOptions, { deliveryOrderId?: string; q?: string }>({ query: params => ({ url: '/goods-issues/options', params }), transformResponse: (r: Envelope<IssueOptions>) => r.data, providesTags: ['Orders'] }),
@@ -29,3 +32,5 @@ const api = baseApi.injectEndpoints({ endpoints: b => ({
   confirmIssuePicking: b.mutation<{ id: string }, { id: string; body: Versioned & { lines: { lineId: string; qtyBase: string }[] } }>({ query: ({ id, body }) => ({ url: `/picking-tasks/${encodeURIComponent(id)}/confirm`, method: 'POST', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),
 }) });
 export const { useGoodsIssuesQuery, useGoodsIssueQuery, useGoodsIssueOptionsQuery, useCreateGoodsIssueMutation, useUpdateGoodsIssueMutation, useGoodsIssueCommandMutation, useConfirmIssuePickingMutation } = api;
+export const { useDirectIssueOptionsQuery } = api;
+export type DirectOptions = { warehouses: { id: string; code: string; name: string }[]; orders: { id: string; documentNo: string; version: number; lines: { id: string; productId: string; lotId?: string; name: string; unit: string; remainingQtyBase: string }[] }[]; stockSources: { id: string; productId: string; lotId: string; warehouseId: string; label: string; availableQtyBase: string }[] };

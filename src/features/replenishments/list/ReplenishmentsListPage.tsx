@@ -1,3 +1,4 @@
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -303,6 +304,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Đề nghị nhập hàng" />
+      <ExcelExportButton url="/replenishments" title="Yeu cau bo sung" params={queryArgs} disabled={!!error || isFetching} />
 
       {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

@@ -30,8 +30,8 @@ describe('sales product and route access (M-S01, M-S02, M-S03)', () => {
     vi.restoreAllMocks();
   });
 
-  it('routes and landing: sales lands on /issue-requests and /lots excludes sales', () => {
-    expect(roleLandingFirstOrder.sales).toBe('/issue-requests');
+  it('routes and landing: sales lands on /orders and /lots excludes sales', () => {
+    expect(roleLandingFirstOrder.sales).toBe('/orders');
 
     const lotsRoute = routesConfig.find((r) => r.path === '/lots');
     expect(lotsRoute).toBeDefined();
