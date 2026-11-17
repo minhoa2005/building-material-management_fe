@@ -48,5 +48,9 @@ export function ExcelExportButton({ url, params, title, rows, disabled, filterRo
       setError(failure.data?.message || failure.message || failure.error || 'Không thể xuất Excel. Hãy thử lại.');
     } finally { setBusy(false); }
   };
-  return <div className="flex w-full flex-col gap-2 sm:w-auto"><Button variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button>{error && <Alert type="error" message={error} />}</div>;
+  return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Button className="w-auto shrink-0" variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button>{error && <Alert type="error" message={error} />}</div>;
+}
+
+export function ExcelDocumentExportButton<T extends object>({ document, title }: { document: T; title: string }) {
+  return <ExcelExportButton url="" title={title} rows={[document as ExportRow]} />;
 }

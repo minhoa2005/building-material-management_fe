@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Alert, Button, Result, Skeleton, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { errorText } from '@features/sales-execution';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { planStatusLabels, useResolutionPlanDetailQuery } from '@features/stocktakes';
 import { buildDetailLabels } from './detailLabels';
 import { AdjustmentExecutions } from './components/AdjustmentExecutions';
@@ -40,6 +41,7 @@ export function LiveAdjustmentDetailPage() {
   return <main className={pageClass} style={pageStyle}>
     <Button to="/adjustments">Yêu cầu điều chỉnh</Button>
     <h1 className="flex flex-wrap items-center gap-4 !text-2xl !leading-tight font-semibold">{plan.documentNo} <Tag>{planStatusLabels[plan.workflowStatus] ?? plan.workflowStatus}</Tag></h1>
+    <ExcelDocumentExportButton document={plan} title={plan.documentNo} />
     <Alert type="info" showIcon message="Màn hình chỉ xem. Duyệt, từ chối, ghi nhận thực hiện và chốt được thực hiện tại đợt kiểm kê nguồn."
       action={canOpenStocktake ? <Button to={`/stocktakes/${stocktake.id}`}>Mở đợt kiểm kê {stocktake.documentNo}</Button> : undefined}/>
     {q.isFetching && <Alert type="info" message="Đang cập nhật…"/>}

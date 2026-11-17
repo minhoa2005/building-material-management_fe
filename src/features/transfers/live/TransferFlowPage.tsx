@@ -1,5 +1,5 @@
 import { allocateSourceLines, sourceBalances, type LineInputs } from './dispatchAllocation';
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -372,6 +372,7 @@ export function TransferFlowPage() {
             >
               Làm mới
             </Button>
+            <ExcelDocumentExportButton document={transfer} title={transfer.documentNo} />
           </>
         }
       />
