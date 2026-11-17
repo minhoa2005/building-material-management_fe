@@ -225,3 +225,18 @@ it('returns to the previous page on back/cancel or falls back to /receipts on di
   fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
   expect(await screen.findByText('at /receipts')).toBeInTheDocument();
 });
+
+it('opens direct receipt types in-page without PURCHASE in the selector and links to /inspections/create', async () => {
+  server.use(http.get('*/warehouses', () => wrap({ warehouses: [{ id: 'wh', _id: 'wh', code: 'WH', name: 'Kho A' }] })));
+  renderPage('/receipts/create', ['goods_receipt_other:create', 'customer_return:post', 'goods_receipt_inspection:create']);
+
+  expect(await screen.findByText('Phiếu nhập khác')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Kiểm hàng PO' })).toHaveAttribute('href', '/inspections/create');
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại phiếu nhập' }));
+  expect(screen.queryByTitle('Nhập mua hàng')).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByTitle('Nhập hàng khách trả'));
+
+  expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeInTheDocument();
+});
