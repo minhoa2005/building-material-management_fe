@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
+import { vnToday } from '@shared/lib';
 import {
   CalendarOutlined,
+  CheckOutlined,
+  CloseOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
+  ReloadOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
   WarningOutlined,
@@ -29,13 +33,14 @@ import {
   useGetReplenishmentByIdQuery,
 } from '@features/replenishments/api/replenishmentsApi';
 import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
-import { roundsUpToWhole } from '@features/replenishments/components/replenishmentUtils';
 import {
   formatScaledDecimal,
   MAX_LINE_NOTE_LENGTH,
   parseDecimalToScaled,
+  sumLineAmounts,
   sumScaledQuantitiesByGroup,
   validateLineNote,
+  validateUnitPrice,
 } from './purchaseOrderLineUtils';
 
 export interface CreatePurchaseOrderModalProps {
@@ -61,10 +66,18 @@ interface LineRowState {
   linkedEnteredQty: number;
   remainingEnteredQty: number;
   enteredQty: string;
+  unitPurchasePrice: string;
   note: string;
   selected: boolean;
   touchedQty?: boolean;
+  touchedPrice?: boolean;
 }
+
+// neededOn is stored as local midnight (UTC+7), e.g. 2026-12-09T17:00:00Z for 10/12;
+// format it in the store's time zone, not by slicing the UTC string.
+const vnDateInput = (value: string) => new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+// An RR needed in the past still prefills a valid expected date.
+const expectedFromNeeded = (value: string) => { const date = vnDateInput(value); const today = vnToday(); return date < today ? today : date; };
 
 export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = ({
   open,
@@ -129,7 +142,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       setFormError('');
       setSubmitAttempted(false);
       if (initialReplenishment?.neededOn) {
-        setExpectedOn(initialReplenishment.neededOn.split('T')[0]);
+        setExpectedOn(expectedFromNeeded(initialReplenishment.neededOn));
       } else {
         setExpectedOn('');
       }
@@ -144,7 +157,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     }
 
     if (activeReplenishment.neededOn && !expectedOn) {
-      setExpectedOn(activeReplenishment.neededOn.split('T')[0]);
+      setExpectedOn(expectedFromNeeded(activeReplenishment.neededOn));
     }
 
     const links = activeReplenishment.purchaseLineLinks || [];
@@ -158,15 +171,14 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
 
         const conv = Number(line.conversionSnapshot || '1') || 1;
         const approvedEntered = conv > 0 ? approvedBase / conv : approvedBase;
-        const roundedApprovedEntered = Math.round(approvedEntered * 1000) / 1000;
+        const roundedApprovedEntered = Math.round(approvedEntered * 1_000_000) / 1_000_000;
 
         const linkedEntered = conv > 0 ? linkedBase / conv : linkedBase;
-        const roundedLinkedEntered = Math.round(linkedEntered * 1000) / 1000;
+        const roundedLinkedEntered = Math.round(linkedEntered * 1_000_000) / 1_000_000;
 
         const remainingEntered = conv > 0 ? remainingBase / conv : remainingBase;
-        // Area units (M2) are capped by the BE at remainingBase / factor rounded to 6 places; match it exactly.
-        const remainingScale = roundsUpToWhole(line) ? 1_000_000 : 1000;
-        const roundedRemainingEntered = Math.round(remainingEntered * remainingScale) / remainingScale;
+        // The API accepts 6 decimals; rounding to 3 would hide small remainders (e.g. 0.0004).
+        const roundedRemainingEntered = Math.round(remainingEntered * 1_000_000) / 1_000_000;
 
         const uomName =
           line.enteredUom?.name ||
@@ -190,6 +202,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
           linkedEnteredQty: roundedLinkedEntered,
           remainingEnteredQty: roundedRemainingEntered,
           enteredQty: String(roundedRemainingEntered > 0 ? roundedRemainingEntered : ''),
+          unitPurchasePrice: '',
           note: '',
           selected: roundedRemainingEntered > 0,
         };
@@ -250,7 +263,8 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
 
   const getRowValidation = (row: LineRowState) => {
     const noteError = row.selected ? validateLineNote(row.note) : undefined;
-    if (!row.selected) return { qtyError: undefined, noteError: undefined };
+    if (!row.selected) return { qtyError: undefined, noteError: undefined, priceError: undefined };
+    const priceError = row.touchedPrice || submitAttempted ? validateUnitPrice(row.unitPurchasePrice) : undefined;
 
     const groupMeta = groupMetaByRrLine.get(row.rrLineId);
     const parsedQty = parseDecimalToScaled(row.enteredQty);
@@ -264,7 +278,13 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     } else if (groupMeta?.exceedsLimit && groupMeta.limitScaled !== null) {
       qtyError = `Tối đa ${formatScaledDecimal(groupMeta.limitScaled)} ${row.uomName}`;
     }
-    return { qtyError, noteError };
+    return { qtyError, noteError, priceError };
+  };
+
+  const handlePriceChange = (rowKey: string, val: string) => {
+    setLineRows((prev) =>
+      prev.map((r) => (r.rowKey === rowKey ? { ...r, unitPurchasePrice: val, touchedPrice: true } : r)),
+    );
   };
 
   const handleQtyChange = (rowKey: string, val: string) => {
@@ -305,6 +325,8 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     return total;
   }, [selectedLines]);
 
+  const totalAmount = sumLineAmounts(selectedLines);
+
   const handleSubmit = async () => {
     setFormError('');
     setSubmitAttempted(true);
@@ -327,8 +349,10 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     let hasQtyError = false;
     let hasNoteError = false;
     let hasExceededGroup = false;
+    let hasPriceError = false;
 
     for (const line of selectedLines) {
+      if (validateUnitPrice(line.unitPurchasePrice)) hasPriceError = true;
       const parsed = parseDecimalToScaled(line.enteredQty);
       if (parsed === null || parsed <= 0n) {
         hasQtyError = true;
@@ -344,6 +368,11 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
 
     if (hasNoteError) {
       setFormError(`Ghi chú dòng tối đa ${MAX_LINE_NOTE_LENGTH} ký tự.`);
+      return;
+    }
+
+    if (hasPriceError) {
+      setFormError('Vui lòng nhập đơn giá mua cho các mặt hàng đã chọn.');
       return;
     }
 
@@ -371,6 +400,11 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       return;
     }
 
+    if (expectedOn && expectedOn < vnToday()) {
+      setFormError('Ngày giao hàng dự kiến không được trước hôm nay.');
+      return;
+    }
+
     try {
       const creationKey = `po-${activeReplenishment.id}-${selectedSupplierId}-${Date.now()}`;
       const res = await runStableCommand('create-po', {
@@ -384,6 +418,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
             rrLineId: l.rrLineId,
             approvalId,
             enteredQty: l.enteredQty.trim(),
+            unitPurchasePrice: l.unitPurchasePrice.trim(),
             ...(trimmedNote ? { note: trimmedNote } : {}),
           };
         }),
@@ -524,6 +559,28 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
       },
     },
     {
+      title: 'Đơn giá (VND)',
+      key: 'unitPurchasePrice',
+      width: 150,
+      render: (_, row) => {
+        const { priceError } = getRowValidation(row);
+        return (
+          <div className="py-1">
+            <Input
+              aria-label={`Đơn giá mua ${row.productSku}`}
+              inputMode="decimal"
+              placeholder="Nhập giá..."
+              value={row.unitPurchasePrice}
+              disabled={!row.selected || row.remainingEnteredQty <= 0}
+              onChange={(e) => handlePriceChange(row.rowKey, e.target.value)}
+              className={`w-full text-right font-medium tabular-nums ${priceError ? 'border-rose-500! focus:border-rose-500!' : ''}`}
+            />
+            {priceError && <div className="text-xs text-rose-600 mt-1 leading-tight">{priceError}</div>}
+          </div>
+        );
+      },
+    },
+    {
       title: 'Ghi chú',
       key: 'note',
       width: 190,
@@ -576,28 +633,36 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
                     {formatScaledDecimal(totalOrderedScaled)}
                   </strong>
                 </span>
+                <span className="text-border-divider">|</span>
+                <span>
+                  Tổng tiền:{' '}
+                  <strong className="text-brand font-semibold tabular-nums">
+                    {Number(totalAmount).toLocaleString('vi-VN')} VND
+                  </strong>
+                </span>
               </>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={onClose} disabled={isSubmitting} variant="outline">
-              Hủy bỏ
+            <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isSubmitting} variant="outline">
+              Hủy
             </Button>
             <Button
               type="primary"
+              leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
               onClick={handleSubmit}
               loading={isSubmitting}
               disabled={!selectedSupplierId || selectedLines.length === 0}
               className="font-semibold shadow-xs px-5"
             >
-              Tạo đơn mua hàng
+              {uncertain ? 'Thử lại' : 'Tạo đơn'}
             </Button>
           </div>
         </div>
       }
     >
       <div className="space-y-5 py-2">
-        {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả lần tạo PO. Thử lại để nhận đúng kết quả lần gửi trước."/>}
+        {uncertain&&<Alert type="warning" showIcon message="Chưa rõ kết quả tạo đơn mua. Thử lại để giữ nguyên yêu cầu trước."/>}
         {formError && (
           <Alert
             type="error"
@@ -618,10 +683,10 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
           {!isRrPreSelected ? (
             <div>
               <label className="block text-xs font-semibold text-text-main mb-1.5">
-                Phiếu yêu cầu mua hàng <span className="text-rose-500">*</span>
+                Đề nghị nhập hàng <span className="text-rose-500">*</span>
               </label>
               <Select
-                placeholder="Chọn phiếu yêu cầu mua hàng đã duyệt..."
+                placeholder="Chọn đề nghị nhập hàng đã duyệt..."
                 value={selectedRrId}
                 onChange={(val) => {
                   setSelectedRrId(val);
@@ -637,18 +702,18 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               />
               <div className="text-[11px] text-text-muted mt-1.5 flex items-center gap-1">
                 <InfoCircleOutlined className="text-text-muted" />
-                <span>Chỉ hiển thị các phiếu yêu cầu đã được phê duyệt và chưa lập đơn mua hàng.</span>
+                <span>Chỉ hiển thị các đề nghị đã được duyệt và chưa lập đơn mua hàng.</span>
               </div>
               {eligibleRrs.length === 0 && !isLoadingApprovedRrs && (
                 <div className="text-xs text-amber-600 mt-2 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-                  Hiện không có phiếu yêu cầu mua hàng nào ở trạng thái đã duyệt chưa lập đơn.
+                  Hiện không có đề nghị nhập hàng nào đã duyệt và chưa lập đơn.
                 </div>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-white rounded-lg border border-border-divider text-xs">
               <div>
-                <span className="text-text-muted block mb-0.5">Căn cứ theo phiếu yêu cầu:</span>
+                <span className="text-text-muted block mb-0.5">Theo đề nghị nhập hàng:</span>
                 <span className="font-mono font-bold text-brand text-sm">
                   {activeReplenishment?.documentNo || initialReplenishment?.documentNo || '—'}
                 </span>
@@ -703,6 +768,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               <Input
                 type="date"
                 value={expectedOn}
+                min={vnToday()}
                 onChange={(e) => setExpectedOn(e.target.value)}
                 className="w-full"
               />
@@ -742,13 +808,13 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
                   rowKey="rowKey"
                   pagination={false}
                   size="small"
-                  scroll={{ x: 960 }}
+                  scroll={{ x: 1110 }}
                   className="w-full"
                 />
               </div>
             ) : (
               <EmptyState
-                description="Phiếu yêu cầu này không còn mặt hàng nào cần lập đơn mua (tất cả đã được đặt mua đủ số lượng duyệt)."
+                description="Đề nghị này không còn mặt hàng nào cần lập đơn mua."
               />
             )}
           </div>

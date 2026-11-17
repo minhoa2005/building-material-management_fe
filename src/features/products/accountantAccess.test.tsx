@@ -31,21 +31,21 @@ describe('accountant product access', () => {
   it('renders read-only product list for accountant without creation controls', async () => {
     renderPage('list', 'accountant');
 
-    expect(await screen.findByRole('columnheader', { name: /Mã SKU & Tên sản phẩm/i })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: /Mã hàng & Tên sản phẩm/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Phân loại/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Kích thước/i })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /Đơn vị gốc/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Đơn vị cơ bản/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Trạng thái/i })).toBeInTheDocument();
 
     // Creation buttons hidden for accountant
-    expect(screen.queryByRole('button', { name: /Thêm sản phẩm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm mới|Thêm sản phẩm/i })).not.toBeInTheDocument();
   });
 
   it('renders read-only product detail for accountant without edit controls', async () => {
     renderPage('detail', 'accountant');
 
-    expect(await screen.findByRole('tab', { name: /Quy cách đóng gói & Quy đổi/i })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Chính sách tồn an toàn theo kho/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /Quy đổi đơn vị/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Định mức tồn kho/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sửa$|Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
   });
 });

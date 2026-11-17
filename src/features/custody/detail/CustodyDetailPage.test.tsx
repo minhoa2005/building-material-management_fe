@@ -32,10 +32,14 @@ beforeEach(() => localStorage.setItem('tile_erp_user', JSON.stringify({
 })));
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('posts to a custody location only, with version and measured volume, without a handover person', async () => {
+it('posts torn cartons as OPEN and loose pieces as LOOSE, with optional measured volumes', async () => {
   let body: unknown;
   server.use(
-    http.get('*/custody-receipts/hold', () => wrap(draft)),
+    http.get('*/custody-receipts/hold', () => wrap({ ...draft, items: [
+      draft.items[0],
+      { ...draft.items[1], inspectionResult: { qualityCode: 'DAMAGED', packagingCondition: 'TORN' } },
+      { ...draft.items[1], _id: 'loose', inspectionResult: { qualityCode: 'DAMAGED', packagingCondition: 'LOOSE' } },
+    ] })),
     http.get('*/warehouse-locations', () => wrap({ items: [
       { _id: 'yard', id: 'yard', code: 'RCV-1', locationType: 'RECEIVING' },
       { _id: 'quarantine', id: 'quarantine', code: 'QA-1', locationType: 'QUARANTINE' },
@@ -47,19 +51,25 @@ it('posts to a custody location only, with version and measured volume, without 
   );
   renderPage();
   expect(await screen.findByText('GIN-1')).toHaveAttribute('href', '/inspections/inspection');
-  const submit = await screen.findByRole('button', { name: /Đưa vào khu tạm giữ/ });
-  await waitFor(() => expect(screen.getAllByText('QA-1')).toHaveLength(2));
+  const submit = await screen.findByRole('button', { name: /Cất giữ/ });
+  await waitFor(() => expect(screen.getAllByText('QA-1')).toHaveLength(3));
   expect(screen.queryByText('RCV-1')).not.toBeInTheDocument();
-  expect(submit).toBeDisabled();
+  expect(submit).toBeEnabled();
 
-  fireEvent.change(screen.getByLabelText('Thể tích thực đo'), { target: { value: '1200' } });
+  const [openedVolume] = screen.getAllByLabelText('Thể tích thực đo');
+  fireEvent.change(openedVolume, { target: { value: '0' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(openedVolume, { target: { value: '1200' } });
   fireEvent.click(submit);
 
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 3,
-    destinations: [{ lineId: 'sealed', locationId: 'quarantine' }, { lineId: 'opened', locationId: 'quarantine' }],
-    packaging: [{ lineId: 'opened', portions: [{ packagingState: 'OPEN', quantityBase: '3', measuredVolumeMm3: '1200' }] }],
+    destinations: [{ lineId: 'sealed', locationId: 'quarantine' }, { lineId: 'opened', locationId: 'quarantine' }, { lineId: 'loose', locationId: 'quarantine' }],
   }));
+  expect(body).toHaveProperty('packaging', [
+    { lineId: 'opened', portions: [{ packagingState: 'OPEN', quantityBase: '3', measuredVolumeMm3: '1200' }] },
+    { lineId: 'loose', portions: [{ packagingState: 'LOOSE', quantityBase: '3' }] },
+  ]);
   expect(typeof (body as { operationKey?: unknown }).operationKey).toBe('string');
   expect(body).not.toHaveProperty('handedOverBy');
 });
@@ -71,7 +81,7 @@ it('blocks posting when the warehouse has no custody or quarantine location', as
   );
   renderPage();
   expect(await screen.findByText('Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Đưa vào khu tạm giữ/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Cất giữ/ })).toBeDisabled();
 });
 
 it('shows a posted receipt read-only without resolution actions', async () => {
@@ -82,7 +92,7 @@ it('shows a posted receipt read-only without resolution actions', async () => {
   renderPage();
   expect(await screen.findByText('Đang tạm giữ')).toBeInTheDocument();
   expect(screen.getByText('QA-1')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Đưa vào khu|Quyết định|Kiểm định lại|Trả NCC/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Cất giữ|Quyết định|Kiểm định lại|Trả NCC/ })).not.toBeInTheDocument();
 });
 
 it('starts a supplier return from the posted custody source without a defect report', async () => {
@@ -100,14 +110,14 @@ it('starts a supplier return from the posted custody source without a defect rep
     <Route path="/custody-receipts/:id" element={<CustodyDetailPage />} />
     <Route path="/supplier-returns/:id" element={<div>Supplier agreement stage</div>} />
   </Routes></MemoryRouter></Provider>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Tạo đề nghị trả NCC' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Trả NCC/ }));
   fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '6' } });
   fireEvent.change(screen.getByLabelText('Lý do trả'), { target: { value: 'Gạch nứt khi kiểm nhận' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Tạo đề nghị$/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
   expect(await screen.findByText('Số lượng vượt mức 5 được hiển thị.')).toBeInTheDocument();
   expect(body).toBeUndefined();
   fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '4' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Tạo đề nghị$/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
   expect(await screen.findByText('Supplier agreement stage')).toBeInTheDocument();
   expect(body).toMatchObject({ warehouseId: 'wh', supplierId: 'supplier', note: 'Gạch nứt khi kiểm nhận',
     lines: [{ originLineId: 'sealed', balanceId: 'balance', qtyBase: '4' }], idempotencyKey: expect.any(String) });

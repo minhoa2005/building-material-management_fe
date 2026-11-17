@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarcodeOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, ArrowLeftOutlined, CloseOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCurrentRole } from '@shared/hooks';
 import {
   Alert,
@@ -41,7 +41,7 @@ export const LotCreatePage: React.FC = () => {
       <Result
         status="403"
         title="Không có quyền truy cập"
-        subTitle="Chỉ Chủ cửa hàng (Owner) hoặc Nhân viên kho (Warehouse) mới có quyền tạo định danh lô hàng."
+        subTitle="Chỉ Chủ cửa hàng hoặc Nhân viên kho mới có quyền thêm lô hàng."
       />
     );
   }
@@ -107,16 +107,16 @@ export const LotCreatePage: React.FC = () => {
           icon={<ArrowLeftOutlined />}
           onClick={() => navigate('/lots')}
         >
-          Quay lại danh sách
+          Quay lại
         </Button>
       </div>
 
       <PageHeader
-        title="Tạo định danh lô hàng mới"
+        title="Thêm lô hàng"
         icon={<BarcodeOutlined />}
         breadcrumbItems={[
           { title: 'Lô hàng', path: '/lots' },
-          'Tạo mới',
+          'Thêm mới',
         ]}
       />
 
@@ -132,18 +132,18 @@ export const LotCreatePage: React.FC = () => {
       >
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            1. Sản phẩm & Lô sản xuất nhà máy
+            1. Sản phẩm & Số lô nhà máy
           </h3>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Form.Item
               name="productId"
-              label="Sản phẩm gạch áp dụng (*)"
-              rules={[{ required: true, message: 'Vui lòng chọn sản phẩm đang kinh doanh.' }]}
+              label="Sản phẩm (*)"
+              rules={[{ required: true, message: 'Vui lòng chọn sản phẩm đang bán.' }]}
             >
               <Select
                 showSearch
-                placeholder="Tìm SKU hoặc tên sản phẩm..."
+                placeholder="Tìm mã hàng hoặc tên sản phẩm..."
                 loading={isLoadingProducts}
                 optionFilterProp="label"
                 options={products.map((p) => ({
@@ -155,9 +155,9 @@ export const LotCreatePage: React.FC = () => {
 
             <Form.Item
               name="manufacturerLot"
-              label="Số lô nhà máy / Lô NSX (*)"
+              label="Số lô nhà máy (*)"
               rules={[
-                { required: true, whitespace: true, message: 'Nhập số lô do nhà máy in trên vỏ bao bì.' },
+                { required: true, whitespace: true, message: 'Nhập số lô in trên bao bì.' },
                 { max: 100, message: 'Tối đa 100 ký tự.' },
               ]}
             >
@@ -168,12 +168,12 @@ export const LotCreatePage: React.FC = () => {
 
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            2. Trạng thái xác minh & Ngày sản xuất
+            2. Trạng thái & Ngày sản xuất
           </h3>
 
           <div className="space-y-2">
             <label className="text-sm font-semibold text-text-main">
-              Trạng thái xác minh (*):
+              Trạng thái kiểm tra (*):
             </label>
             <div className="flex gap-6">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -185,7 +185,7 @@ export const LotCreatePage: React.FC = () => {
                   onChange={() => setIdentificationStatus('VERIFIED')}
                 />
                 <span className="text-sm font-medium text-status-success">
-                  VERIFIED (Đã xác minh nhận diện và quy cách thùng)
+                  Đã kiểm tra (rõ tông màu và quy cách thùng)
                 </span>
               </label>
 
@@ -198,26 +198,26 @@ export const LotCreatePage: React.FC = () => {
                   onChange={() => setIdentificationStatus('UNKNOWN')}
                 />
                 <span className="text-sm font-medium text-status-warning">
-                  UNKNOWN (Chưa xác định rõ thông số thực tế)
+                  Chưa rõ (chưa xác định thông số thực tế)
                 </span>
               </label>
             </div>
             <p className="text-xs text-text-secondary">
-              Lưu ý: Lô ở trạng thái UNKNOWN sẽ không thể phân bổ (allocatable) vào các lệnh xuất bán cho đến khi được xác minh hoàn chỉnh.
+              Lưu ý: Lô chưa rõ thông số sẽ chưa thể xuất bán cho đến khi được kiểm tra xong.
             </p>
           </div>
 
-          <Form.Item name="manufacturedOn" label="Ngày sản xuất (NSX)" className="sm:max-w-xs">
+          <Form.Item name="manufacturedOn" label="Ngày sản xuất" className="sm:max-w-xs">
             <Input type="date" />
           </Form.Item>
         </Card>
 
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            3. Quy cách thùng (carton)
+            3. Quy cách thùng
           </h3>
           <p className="text-xs text-text-secondary">
-            Mỗi thùng chứa một sản phẩm của một lô. Lô VERIFIED sẽ dùng số viên/thùng này để tạo hệ số quy đổi.
+            Mỗi thùng chứa một sản phẩm của một lô. Lô đã kiểm tra sẽ dùng số viên/thùng này để quy đổi.
           </p>
 
           <div className="grid gap-4 sm:grid-cols-4">
@@ -259,11 +259,11 @@ export const LotCreatePage: React.FC = () => {
         </Card>
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={() => navigate('/lots')}>
-            Hủy bỏ
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => navigate('/lots')}>
+            Hủy
           </Button>
-          <Button type="primary" loading={isLoading} onClick={handleSubmit}>
-            Lưu lô hàng
+          <Button type="primary" leftIcon={<SaveOutlined />} loading={isLoading} onClick={handleSubmit}>
+            Lưu
           </Button>
         </div>
       </Form>

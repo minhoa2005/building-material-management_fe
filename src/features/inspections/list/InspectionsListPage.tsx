@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button, Input, PageContainer, PageHeader, Table, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { InboundProcessBar } from '@shared/components';
 import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
@@ -58,7 +57,7 @@ export const InspectionsListPage: React.FC = () => {
 
   const columns: ColumnsType<InspectionDocument> = [
     {
-      title: 'Mã biên bản',
+      title: 'Số phiếu',
       dataIndex: 'documentNo',
       key: 'documentNo',
       width: 170,
@@ -133,7 +132,7 @@ export const InspectionsListPage: React.FC = () => {
       },
     },
     {
-      title: 'Phiếu nhập liên kết',
+      title: 'Phiếu nhập',
       key: 'gr',
       width: 140,
       render: (_, record) =>
@@ -141,9 +140,10 @@ export const InspectionsListPage: React.FC = () => {
           <Button
             size="small"
             variant="outline"
+            leftIcon={<FileTextOutlined />}
             onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
           >
-            Mở phiếu nhập
+            Phiếu nhập
           </Button>
         ) : (
           <span className="text-xs text-slate-400">—</span>
@@ -160,7 +160,7 @@ export const InspectionsListPage: React.FC = () => {
           leftIcon={<EyeOutlined />}
           onClick={() => record?._id && navigate(`/inspections/${record._id}`)}
         >
-          Chi tiết
+          Xem
         </Button>
       ),
     },
@@ -168,9 +168,7 @@ export const InspectionsListPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <InboundProcessBar activeKeyOverride="inspections" />
-
-      <PageHeader title="Tiếp nhận & kiểm hàng" />
+      <PageHeader title="Kiểm hàng" />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -184,7 +182,7 @@ export const InspectionsListPage: React.FC = () => {
             className="w-72"
           />
           <span className="text-xs text-slate-500">
-            Tổng số: <strong className="text-slate-800 font-semibold">{total}</strong> biên bản
+            Tổng số: <strong className="text-slate-800 font-semibold">{total}</strong> phiếu
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -201,7 +199,7 @@ export const InspectionsListPage: React.FC = () => {
               leftIcon={<PlusOutlined />}
               onClick={() => navigate('/inspections/create')}
             >
-              Tiếp nhận hàng
+              Kiểm hàng
             </Button>
           )}
         </div>
@@ -240,7 +238,7 @@ export const InspectionsListPage: React.FC = () => {
           locale={{
             emptyText: (
               <div className="py-8 text-center text-sm text-slate-500">
-                Chưa có biên bản tiếp nhận & kiểm hàng nào.
+                Chưa có phiếu kiểm hàng nào.
               </div>
             ),
           }}

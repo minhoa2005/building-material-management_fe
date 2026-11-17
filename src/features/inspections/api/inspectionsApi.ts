@@ -14,7 +14,7 @@ export interface InspectionLineItem {
   qtyBase?: string;
   qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
   ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
+  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
   destinationLocationId?: string;
   handlingNote?: string;
   productSkuSnapshot?: string;
@@ -78,7 +78,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
             enteredUnit?: string;
             qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
             ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
+            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
             handlingNote?: string;
             receivingLocationId?: string;
           }>;
@@ -112,7 +112,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
             enteredUnit?: string;
             qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
             ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN';
+            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
             handlingNote?: string;
             receivingLocationId?: string;
           }>;

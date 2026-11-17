@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Descriptions, Input, Modal, Table, Tag } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatCartons } from '@shared/components';
@@ -133,12 +133,12 @@ export function PurchaseReceiptReview({
     },
     {
       key: 'postedAt',
-      label: 'Thời điểm ghi sổ',
+      label: 'Ngày nhập kho',
       children: formatDate(receipt.header?.postedAt, 'Asia/Ho_Chi_Minh') || '—',
     },
     {
       key: 'postedBy',
-      label: 'Người ghi sổ',
+      label: 'Người nhập kho',
       children: receipt.header?.postedByName || '—',
     },
   ];
@@ -199,7 +199,7 @@ export function PurchaseReceiptReview({
             !actions.error && (
               <Alert
                 type="error"
-                message="Không tải được phiên bản đơn mua hàng"
+                message="Không tải được thông tin đơn mua hàng"
                 action={
                   <Button icon={<ReloadOutlined />} onClick={() => void actions.source.refetch()}>
                     Thử lại
@@ -213,7 +213,7 @@ export function PurchaseReceiptReview({
           )}
 
           {receipt.workflowStatus === 'REVERSED' && (
-            <Alert type="warning" message="Phiếu đã được đảo nhập." />
+            <Alert type="warning" message="Phiếu đã được hoàn tác." />
           )}
         </div>
       )}
@@ -244,10 +244,11 @@ export function PurchaseReceiptReview({
           onCancel={() => actions.setCancelModalOpen(false)}
           footer={
             <div className="flex items-center justify-end gap-2">
-              <Button onClick={() => actions.setCancelModalOpen(false)}>Hủy bỏ</Button>
+              <Button leftIcon={<CloseOutlined />} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
               <Button
                 danger
                 type="primary"
+                leftIcon={<CloseOutlined />}
                 loading={actions.isLoading}
                 disabled={
                   actions.uncertain ||
@@ -275,6 +276,7 @@ export function PurchaseReceiptReview({
             <div>
               <Input
                 aria-label="Lý do hủy phiếu nháp"
+                maxLength={2000}
                 status={actions.reasonError ? 'error' : undefined}
                 disabled={actions.uncertain || actions.isLoading}
                 value={actions.reason}

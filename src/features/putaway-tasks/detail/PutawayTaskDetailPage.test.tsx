@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -45,7 +45,7 @@ it('plans only unplanned quantities to storage locations and opens the created t
     }),
   );
   renderPage('/putaway-tasks/create?receiptId=receipt');
-  const quantity = await screen.findByLabelText(/^SL lập lệnh - số .* lẻ$/);
+  const quantity = await screen.findByLabelText(/^Cần cất - số .* lẻ$/);
   expect(quantity).toHaveValue('12');
   expect(screen.queryByText('Gạch đã lập lệnh')).not.toBeInTheDocument();
   const destination = screen.getByLabelText('Chọn kệ lưu trữ đích');
@@ -54,12 +54,12 @@ it('plans only unplanned quantities to storage locations and opens the created t
   expect(screen.queryByText('RCV-1')).not.toBeInTheDocument();
 
   fireEvent.change(quantity, { target: { value: '13' } });
-  fireEvent.click(screen.getByRole('button', { name: /Tạo lệnh cất/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Tạo lệnh/ }));
   expect(await screen.findByText('Chọn kệ và nhập số lượng trong phạm vi chưa lập lệnh.')).toBeInTheDocument();
   expect(body).toBeUndefined();
 
   fireEvent.change(quantity, { target: { value: '5' } });
-  fireEvent.click(screen.getByRole('button', { name: /Tạo lệnh cất/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Tạo lệnh/ }));
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 4,
     lines: [{ receiptLineId: 'line', expectedSourceVersion: 9, expectedPlacementVersion: 2, qtyBase: '5', toLocationId: 'shelf' }],
@@ -72,6 +72,57 @@ it('redirects to the open task of the receipt instead of planning a duplicate', 
     wrap(context([{ _id: 'open-task', workflowStatus: 'PARTIAL' }]))));
   renderPage('/putaway-tasks/create?receiptId=receipt');
   expect(await screen.findByText('at /putaway-tasks/open-task')).toBeInTheDocument();
+});
+
+const blockedReason = 'Thiếu thông tin kiện của dòng phiếu nhập. Cần đối chiếu trước khi cất.';
+
+it('plans the measured loose quantity and skips the visible blocked receipt line', async () => {
+  let body: unknown;
+  const data = context();
+  server.use(
+    http.get('*/purchase-receiving/queue', () => wrap({ items: [] })),
+    http.get('*/goods-receipts/purchase/receipt/putaway-context', () => wrap({
+      ...data,
+      items: [
+        { ...data.items[0], unplannedQtyBase: '2', piecesPerCarton: 4, looseQtyBase: '2' },
+        { ...data.items[1], productNameSnapshot: 'Gạch thiếu mã kiện', unplannedQtyBase: '3', putawayBlockedReason: blockedReason },
+      ],
+    })),
+    http.post('*/goods-receipts/purchase/receipt/putaway-tasks', async ({ request }) => {
+      body = await request.json();
+      return wrap({ id: 'task-9', version: 1, workflowStatus: 'OPEN' });
+    }),
+  );
+  renderPage('/putaway-tasks/create?receiptId=receipt');
+  const blockedRow = within(await screen.findByRole('row', { name: /Gạch thiếu mã kiện/ }));
+  expect(blockedRow.getByText(blockedReason)).toBeVisible();
+  expect(blockedRow.getByRole('combobox')).toBeDisabled();
+  expect(screen.getByLabelText(/^Cần cất - số .* lẻ$/)).toHaveValue('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo lệnh' }));
+  await waitFor(() => expect(body).toMatchObject({ lines: [{ receiptLineId: 'line', qtyBase: '2' }] }));
+});
+
+it('confirms only eligible lines in an existing task with missing receipt provenance', async () => {
+  let body: unknown;
+  const item = { _id: 'eligible', productNameSnapshot: 'Gạch men', qtyBase: '2', actualQtyBase: '0', remainingQtyBase: '2' };
+  server.use(
+    http.get('*/putaway-tasks/task', () => wrap({
+      _id: 'task', documentNo: 'PUT-1', version: 6, workflowStatus: 'OPEN', header: { receiptId: 'receipt' },
+      items: [item, { ...item, _id: 'blocked', putawayBlockedReason: blockedReason }],
+    })),
+    http.post('*/putaway-tasks/task/confirm', async ({ request }) => {
+      body = await request.json();
+      return wrap({ id: 'task', version: 7, workflowStatus: 'PARTIAL' });
+    }),
+  );
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/putaway-tasks/task']}><Routes>
+    <Route path="/putaway-tasks/:id" element={<PutawayTaskDetailPage />} />
+  </Routes></MemoryRouter></Provider>);
+  expect(await screen.findByText(blockedReason)).toBeVisible();
+  expect(screen.getAllByLabelText('Thực cất')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Đã cất' }));
+  await waitFor(() => expect(body).toMatchObject({ lines: [{ taskLineId: 'eligible', actualQtyBase: '2' }] }));
 });
 
 it('keeps the operation key when the confirm result is uncertain', async () => {
@@ -94,8 +145,8 @@ it('keeps the operation key when the confirm result is uncertain', async () => {
   render(<Provider store={store}><MemoryRouter initialEntries={['/putaway-tasks/task']}><Routes>
     <Route path="/putaway-tasks/:id" element={<PutawayTaskDetailPage />} />
   </Routes></MemoryRouter></Provider>);
-  fireEvent.change(await screen.findByLabelText('SL thực cất'), { target: { value: '3' } });
-  fireEvent.click(screen.getByRole('button', { name: /Xác nhận đã cất/ }));
+  fireEvent.change(await screen.findByLabelText('Thực cất'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: /Đã cất/ }));
   const retryBtn = await screen.findByRole('button', { name: /Thử lại/ });
   await waitFor(() => expect(retryBtn).not.toHaveClass('ant-btn-loading'));
   fireEvent.click(retryBtn);

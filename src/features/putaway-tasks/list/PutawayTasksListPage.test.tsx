@@ -33,7 +33,7 @@ it('lists receipts awaiting put-away and filters queue by q and warehouseId', as
   expect(await screen.findByRole('link', { name: 'GR-1' })).toHaveAttribute('href', '/receipts/receipt?kind=PURCHASE');
   expect(queueRequests.map(url => url.searchParams.get('stage'))).toEqual(['AWAITING_PUTAWAY']);
   expect(screen.getAllByText('2').length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('link', { name: /Lập lệnh cất/ }).map(link => link.getAttribute('href')))
+  expect(screen.getAllByRole('link', { name: /Tạo lệnh/ }).map(link => link.getAttribute('href')))
     .toEqual(['/putaway-tasks/create', '/putaway-tasks/create?receiptId=receipt', '/putaway-tasks/create?receiptId=receipt2']);
 
   fireEvent.click(screen.getByRole('listitem', { name: '2' }));
@@ -82,12 +82,12 @@ it('filters put-away tasks tab by q, status, and warehouseId and clears filters'
   await waitFor(() => expect(taskRequests.at(-1)?.searchParams.get('warehouseId')).toBe('wh1'));
   expect(taskRequests.at(-1)?.searchParams.get('page')).toBe('1');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+  fireEvent.click(screen.getByRole('button', { name: /Xóa lọc/ }));
   expect(screen.getByLabelText('Tìm mã lệnh cất')).toHaveValue('');
-  expect(screen.queryByRole('button', { name: 'Xóa lọc' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Xóa lọc/ })).not.toBeInTheDocument();
 
   const requestCountBeforeReload = taskRequests.length;
-  fireEvent.click(screen.getByRole('button', { name: /Tải lại/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
   await waitFor(() => expect(taskRequests.length).toBeGreaterThan(requestCountBeforeReload));
   expect(taskRequests.at(-1)?.searchParams.has('q')).toBe(false);
   expect(taskRequests.at(-1)?.searchParams.has('status')).toBe(false);

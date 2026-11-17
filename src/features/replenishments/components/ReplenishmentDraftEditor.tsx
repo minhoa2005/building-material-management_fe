@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Card, Checkbox, Dialog, Form, Input, message, Tag } from '@shared/ui';
 import {
@@ -345,7 +345,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         enteredUnit: line.enteredUnit,
         ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
         enteredQty: String(line.enteredQty),
-        ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
+        ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : line.id ? { reasonNote: null } : {}),
         source: sourceFor(line),
         ...(line.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
         ...(line.independentNeedReason?.trim()
@@ -570,6 +570,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
   const handleAddProduct = (product: ReplenishmentOptionProduct) => {
     const currentLines: DraftLine[] = form.getFieldValue('lines') || [];
+    if (currentLines.length >= 100) {
+      message.warning('Một yêu cầu tối đa 100 dòng hàng.');
+      return;
+    }
     // If the only line in the table is an unassigned empty placeholder, replace it
     const isSingleEmptyLine = currentLines.length === 1 && !currentLines[0]?.productId;
 
@@ -702,6 +706,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               saving={saving}
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
+              savedNeededOn={initialData ? replenishmentDateInput(initialData.neededOn) : undefined}
               onSave={(submit) => void handleSave(submit)}
               onCancel={onCancel}
             />
@@ -725,24 +730,26 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         }
         width={720}
         footer={
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-divider">
+          <div className="flex items-center gap-3 pt-3 border-t border-border-divider justify-end">
             <Button
               variant="outline"
+              leftIcon={<CloseOutlined />}
               disabled={saving}
               onClick={handleCancelSubmitDialog}
             >
-              Hủy bỏ
+              Hủy
             </Button>
             <Button
               className="bg-brand-primary text-white hover:bg-brand-primary/90"
+              leftIcon={<CheckOutlined />}
               loading={saving}
               onClick={() => void handleConfirmSubmitFromDialog()}
             >
               {pendingSubmitData?.submit
-                ? 'Xác nhận gửi duyệt'
+                ? 'Gửi duyệt'
                 : initialData
-                ? 'Xác nhận lưu thay đổi'
-                : 'Xác nhận lưu nháp'}
+                ? 'Lưu'
+                : 'Lưu nháp'}
             </Button>
           </div>
         }
@@ -762,6 +769,16 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               const hasIncomingPo = item.warnings?.includes('INCOMING_PO');
               const hasStockSufficient = item.warnings?.includes('STOCK_SUFFICIENT');
               const qty = (value: string | number) => `${value}${item.baseUnit ? ` ${item.baseUnit}` : ''}`;
+              const statusMap: Record<string, string> = {
+                DRAFT: 'Bản nháp',
+                SUBMITTED: 'Chờ duyệt',
+                APPROVED: 'Đã duyệt',
+                OPEN: 'Chờ nhận',
+                PARTIAL: 'Nhận một phần',
+                COMPLETED: 'Đã nhận đủ',
+                CLOSED: 'Đã đóng',
+                CANCELLED: 'Đã hủy',
+              };
 
               return (
                 <section
@@ -779,13 +796,13 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-warning-text font-medium">
                         <WarningOutlined />
-                        <span>Đã có yêu cầu bổ sung khác cho sản phẩm này</span>
+                        <span>Đã có đề nghị nhập khác cho sản phẩm này</span>
                       </div>
                       {item.relatedRequests.length > 0 ? (
                         <ul className="list-disc pl-10 text-text-secondary space-y-1 tabular-nums">
                           {item.relatedRequests.map((rr) => (
                             <li key={`${rr.id}-${rr.qtyBase}`}>
-                              <strong className="text-text-main">{rr.documentNo}</strong>: {qty(rr.qtyBase)} ({rr.workflowStatus})
+                              <strong className="text-text-main">{rr.documentNo}</strong>: {qty(rr.qtyBase)} ({statusMap[rr.workflowStatus] || rr.workflowStatus})
                             </li>
                           ))}
                         </ul>
@@ -811,7 +828,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                           {item.incomingPurchaseOrders.map((po) => (
                             <li key={`${po.id}-${po.outstandingQtyBase}`}>
                               <strong className="text-text-main">{po.documentNo}</strong>: còn thiếu {qty(po.outstandingQtyBase)} (
-                              {po.workflowStatus})
+                              {statusMap[po.workflowStatus] || po.workflowStatus})
                               {po.expectedOn ? `, dự kiến ${po.expectedOn.slice(0, 10)}` : ', chưa có ngày dự kiến'}
                             </li>
                           ))}

@@ -17,7 +17,6 @@ import {
   PageHeader,
   Tag,
 } from '@shared/ui';
-import { InboundProcessBar } from '@shared/components';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
@@ -33,13 +32,12 @@ export function ReceiptDetailPage() {
   const query = useGetGenericReceiptDetailQuery(id, { skip: !id });
   const doc = query.currentData?.data;
   if (!doc) return <PageContainer>
-    <InboundProcessBar activeKeyOverride="receipts" />
     <PageHeader title="Phiếu nhập kho" />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>
     {query.isError
-      ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />
+      ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />
       : <p>Đang tải phiếu nhập…</p>}
   </PageContainer>;
   if (doc.documentKind === 'OTHER') return <OtherReceiptDetail key={doc._id} receipt={doc} />;
@@ -82,7 +80,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
       ? [
           {
             key: 'reverse',
-            label: 'Đảo phiếu',
+            label: 'Hoàn tác',
             icon: <RollbackOutlined />,
             danger: true,
             onClick: () => actions.setReverseModalOpen(true),
@@ -100,7 +98,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
           leftIcon={<FileTextOutlined />}
           to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
         >
-          Mở đơn mua
+          Đơn mua
         </Button>
       )}
 
@@ -119,7 +117,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
           }
           onClick={() => void actions.run('post')}
         >
-          Ghi tồn
+          Nhập kho
         </Button>
       )}
 
@@ -129,7 +127,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
           leftIcon={<InboxOutlined />}
           to={`/putaway-tasks/create?receiptId=${encodeURIComponent(receipt._id)}`}
         >
-          Lập lệnh cất hàng
+          Cất hàng
         </Button>
       )}
 
@@ -139,8 +137,6 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
 
   return (
     <PageContainer>
-      <InboundProcessBar activeKeyOverride="receipts" />
-
       <PageHeader
         breadcrumbItems={[
           { title: 'Phiếu nhập kho', path: '/receipts' },

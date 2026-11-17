@@ -435,6 +435,18 @@ export const ReplenishmentProductTable = ({
                         ? Promise.reject(new Error("Số lượng phải lớn hơn 0."))
                         : Promise.resolve(),
                   },
+                  {
+                    // Mirrors the BE: whole-unit products need a whole base quantity unless an area unit rounds up.
+                    validator: (_, value) => {
+                      const unit = product?.units?.find((u) => u.code === line?.enteredUnit);
+                      const factor = Number(unit?.basePerUnit);
+                      if (!unit || unit.isCarton || unit.areaMm2 != null || product?.wholeBaseUnits === false || !(factor > 0)) return Promise.resolve();
+                      const base = Number((Number(value) * factor).toFixed(6));
+                      return Number.isFinite(base) && !Number.isInteger(base)
+                        ? Promise.reject(new Error("Lượng quy đổi phải là số nguyên đơn vị gốc."))
+                        : Promise.resolve();
+                    },
+                  },
                 ]}
                 className="mb-0"
               >

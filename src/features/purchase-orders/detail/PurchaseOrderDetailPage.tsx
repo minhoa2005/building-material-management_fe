@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { Alert, Button, Card, PageContainer, PageHeader, Result, Tabs, Tag } from '@shared/ui';
 import {
@@ -56,7 +56,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
               Quay lại
             </Button>
             {status !== 404 && status !== 403 && (
-              <Button onClick={() => refetch()}>Thử lại</Button>
+              <Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>
             )}
           </div>
         }
@@ -90,7 +90,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
     },
     {
       key: 'documents',
-      label: `Chứng từ liên kết (${summaryQuery.data?.data.documents?.length ?? 0})`,
+      label: `Phiếu liên quan (${summaryQuery.data?.data.documents?.length ?? 0})`,
       children: (
         <PurchaseOrderDocumentsTable
           documents={summaryQuery.data?.data.documents ?? []}
@@ -125,7 +125,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
               leftIcon={<PlusOutlined />}
               onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
             >
-              Tạo phiếu kiểm hàng
+              Kiểm hàng
             </Button>
           )}
         </div>
@@ -159,7 +159,6 @@ export const PurchaseOrderDetailPage: React.FC = () => {
               </Button>
             )}
           </div>
-          <div>Phiên bản: {order.version}</div>
         </div>
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
@@ -175,7 +174,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         <Alert
           type="info"
           showIcon
-          message="PO đang ở trạng thái Nháp. Kế toán cần xác nhận PO trước khi nhân viên kho tiếp nhận hàng."
+          message="Đơn đang ở trạng thái Nháp. Kế toán cần mở đơn trước khi nhân viên kho tiếp nhận hàng."
         />
       )}
       {order.outstandingStatus === 'UNKNOWN' && (

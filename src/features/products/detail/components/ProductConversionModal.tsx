@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CloseOutlined, SaveOutlined } from '@ant-design/icons';
 import { Dialog, Button, Form, Input, Select, Alert, message } from '@shared/ui';
 import {
   useCreateProductConversionMutation,
@@ -91,7 +92,7 @@ export const ProductConversionModal: React.FC<Props> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Thêm phiên bản quy cách đóng gói: ${product.name || product.sku} (v${product.version || 1})`}
+      title={`Thêm quy đổi: ${product.name || product.sku}`}
       className="max-w-md"
       footer={null}
     >
@@ -107,7 +108,7 @@ export const ProductConversionModal: React.FC<Props> = ({
 
         <Form.Item
           name="uomId"
-          label="Đơn vị tính quy đổi (*)"
+          label="Đơn vị quy đổi (*)"
           rules={[{ required: true, message: 'Chọn đơn vị quy đổi.' }]}
         >
           <Select
@@ -118,39 +119,39 @@ export const ProductConversionModal: React.FC<Props> = ({
 
         <Form.Item
           name="basePerUnit"
-          label={`Hệ số quy đổi ra ${baseUomName} (*)`}
-          rules={[{ required: true, message: 'Nhập hệ số quy đổi.' }]}
+          label={`Tỷ lệ quy đổi ra ${baseUomName} (*)`}
+          rules={[{ required: true, message: 'Nhập tỷ lệ quy đổi.' }]}
         >
           <Input type="number" step="any" min="0.000001" placeholder="Ví dụ: 4 (1 Hộp = 4 Viên)" className="font-mono" />
         </Form.Item>
 
         <Form.Item
           name="validFrom"
-          label="Thời điểm bắt đầu có hiệu lực (*)"
-          rules={[{ required: true, message: 'Chọn thời điểm hiệu lực.' }]}
+          label="Áp dụng từ (*)"
+          rules={[{ required: true, message: 'Chọn ngày giờ áp dụng.' }]}
         >
           <Input type="datetime-local" />
         </Form.Item>
 
         <Form.Item
           name="verificationReference"
-          label="Căn cứ xác minh quy cách"
+          label="Ghi chú xác nhận"
           rules={[
             { max: 500, message: 'Tối đa 500 ký tự.' },
           ]}
         >
           <Input.TextArea
             rows={2}
-            placeholder="Số công văn, tiêu chuẩn bao bì nhà máy, catalogue NSX... (Không bắt buộc)"
+            placeholder="Số phiếu, quy cách bao bì nhà máy... (Không bắt buộc)"
           />
         </Form.Item>
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onClose}>
             Hủy
           </Button>
-          <Button loading={isLoading} onClick={handleSubmit}>
-            Lưu quy cách mới
+          <Button leftIcon={<SaveOutlined />} loading={isLoading} onClick={handleSubmit}>
+            Lưu
           </Button>
         </div>
       </Form>

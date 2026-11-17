@@ -24,7 +24,7 @@ export const custodyApi = baseApi.injectEndpoints({
         expectedVersion: number;
         operationKey: string;
         destinations: Array<{ lineId: string; locationId: string }>;
-        packaging?: Array<{ lineId: string; portions: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3: string }> }>;
+        packaging?: Array<{ lineId: string; portions: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }> }>;
       };
     }>({
       query: ({ id, body }) => ({ url: `/custody-receipts/${id}/post`, method: 'POST', body }),

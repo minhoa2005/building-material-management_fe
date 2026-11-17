@@ -12,6 +12,6 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
         return <Tag color={quality.color}>{quality.label}</Tag>;
       } },
-      { title: 'SL theo ĐVT gốc', align: 'right', render: (_, row) => <span className="tabular-nums">{row.qtyBase ?? row.enteredQty} {row.baseUnitSnapshot}</span> },
+      { title: 'SL cơ bản', align: 'right', render: (_, row) => <span className="tabular-nums">{row.qtyBase ?? row.enteredQty} {row.baseUnitSnapshot}</span> },
     ]} />;
 }
