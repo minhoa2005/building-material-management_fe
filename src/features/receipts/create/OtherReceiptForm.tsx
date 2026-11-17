@@ -221,7 +221,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
         <Button leftIcon={<PlusOutlined />} disabled={locked} onClick={addLine}>Thêm dòng</Button>
       </div>
     </Card>
-    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
+    <div className="flex flex-wrap items-center justify-end gap-2 py-3">
       <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={locked}>Hủy</Button>
       <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>

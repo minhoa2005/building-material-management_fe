@@ -19,8 +19,8 @@ const sources = {
   TRANSFER: { resource: '', status: '', label: 'Phiếu xuất điều chuyển', party: 'Kho xuất' },
 };
 
-export function SourceReceiptPicker({ kind, id, locked, onChange }: {
-  kind: SourceKind; id: string; locked: boolean; onChange: (id?: string) => void;
+export function SourceReceiptPicker({ kind, id, locked, className = 'min-w-64', onChange }: {
+  kind: SourceKind; id: string; locked: boolean; className?: string; onChange: (id?: string) => void;
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -37,7 +37,7 @@ export function SourceReceiptPicker({ kind, id, locked, onChange }: {
   const selected = transfer ? dispatch.currentData : detail.currentData;
   const options = items.map(row => ({ value: row._id, label: row.documentNo }));
   if (id && !options.some(option => option.value === id)) options.unshift({ value: id, label: selected?.documentNo ?? id });
-  return <Select aria-label={source.label} className="min-w-64" placeholder={`Tìm ${source.label.toLocaleLowerCase('vi-VN')}`}
+  return <Select aria-label={source.label} className={className} placeholder={`Tìm ${source.label.toLocaleLowerCase('vi-VN')}`}
     value={id || undefined} disabled={locked} allowClear={!locked} options={options} loading={active.isFetching}
     onOpenChange={setOpen} onChange={value => { onChange(value); setSearch(''); setPage(1); }}
     showSearch={{ filterOption: false, onSearch: value => { setSearch(value.trim()); setPage(1); } }}
@@ -192,7 +192,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
       </div>
     </Card>}
     {error && !confirmed && <Alert type="error" message={error} />}
-    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-3">
+    <div className="flex flex-wrap items-center justify-end gap-2 py-3">
       <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={busy || command.retry}>Hủy</Button>
       <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
         disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
