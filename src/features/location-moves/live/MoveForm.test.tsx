@@ -51,7 +51,7 @@ async function selectOption(label: string, optionText: string) {
 async function setup() {
   const done = vi.fn();
   render(<MoveForm onDone={done} onClose={vi.fn()} />);
-  await selectOption('Kho', 'K1 · Kho 1');
+  await selectOption('Kho', 'Kho 1');
   await selectOption('Vị trí nguồn', 'A');
   await selectOption('Vị trí đích', 'B');
   fireEvent.change(screen.getByLabelText('Lý do chuyển'), { target: { value: 'Sắp xếp kho' } });
@@ -119,4 +119,36 @@ it('edits using source location ID even when the screen displays its code and na
   expect(screen.getByText('A')).toBeTruthy();
   expect(screen.getByText('B')).toBeTruthy();
   expect(screen.getByText('SP01')).toBeTruthy();
+});
+
+it('shows specific missing-field error messages in order when submitting incomplete data', async () => {
+  render(<MoveForm onDone={vi.fn()} onClose={vi.fn()} />);
+
+  const submitBtn = screen.getByRole('button', { name: 'Lưu lệnh chuyển' });
+
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng chọn kho.');
+
+  await selectOption('Kho', 'Kho 1');
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng chọn vị trí nguồn.');
+
+  await selectOption('Vị trí nguồn', 'A');
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng chọn vị trí đích.');
+
+  await selectOption('Vị trí đích', 'B');
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng chọn ít nhất 1 dòng hàng cần chuyển.');
+
+  fireEvent.click(screen.getByLabelText('Chọn SP01 L1'));
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng nhập lý do chuyển.');
+
+  fireEvent.change(screen.getByLabelText('Lý do chuyển'), { target: { value: 'Sắp xếp kho' } });
+  await selectOption('Đơn vị one', 'Viên');
+  fireEvent.click(submitBtn);
+  await screen.findByText('Vui lòng nhập số lượng chuyển cho mã hàng SP01.');
+
+  expect(mocks.create).not.toHaveBeenCalled();
 });
