@@ -54,3 +54,85 @@ export function arrangementSize(plan) {
 export function applicationIssues(layout) {
   return [...containmentIssues(layout),...(layout.zones||[]).filter(zone=>!zone.functionId).map(zone=>`Khu vực ${zone.name} chưa được gán chức năng.`)];
 }
+export function palletHeight(pallet) {
+  if(pallet.measuredCargoHeight!==undefined)return pallet.baseHeight+pallet.measuredCargoHeight;
+  if(pallet.actualHeight!==undefined)return pallet.actualHeight;
+  return pallet.baseHeight+(pallet.layers?.length?pallet.layers.reduce((sum,layer)=>sum+layer.height,0):pallet.stackHeight);
+}
+export function palletCorners(zone,slot,pallet) {
+  return slotCorners(zone,{...pallet,x:slot.x+pallet.x,y:slot.y+pallet.y});
+}
+export function heightWarnings(layout) {
+  const warnings=[];
+  for(const zone of layout.zones||[])for(const slot of zone.slots||[])for(const pallet of slot.pallets||[]){
+    const height=palletHeight(pallet),limit=zone.maxHeight??layout.maxStackHeight??layout.height;
+    if(height>limit+EPS)warnings.push(`Pallet ${pallet.code} · ${zone.name} / ${slot.name}: cao ${height.toFixed(3)} m, giới hạn ${limit.toFixed(3)} m, vượt ${(height-limit).toFixed(3)} m.`);
+  }
+  return warnings;
+}
+export function palletIssues(layout) {
+  const issues=[],ids=new Set(),codes=new Set();
+  for(const zone of layout.zones||[])for(const slot of zone.slots||[])for(const pallet of slot.pallets||[]){
+    const fail=message=>issues.push(`Pallet ${pallet.code}: ${message}`);
+    if(!pallet.id||!pallet.code.trim()||ids.has(pallet.id)||codes.has(pallet.code.trim().toLocaleLowerCase('vi')))fail('mã bị trùng hoặc để trống.');
+    ids.add(pallet.id);codes.add(pallet.code.trim().toLocaleLowerCase('vi'));
+    if(![pallet.x,pallet.y,pallet.width,pallet.length,pallet.baseHeight,pallet.stackHeight].every(Number.isFinite)||pallet.width<0.01||pallet.length<0.01||pallet.baseHeight<0.01||pallet.stackHeight<0)fail('kích thước chưa hợp lệ.');
+    if(pallet.x<0||pallet.y<0||pallet.x+pallet.width>slot.width+EPS||pallet.y+pallet.length>slot.length+EPS)fail(`nằm ngoài ô ${slot.name}.`);
+    if(pallet.measuredCargoHeight!==undefined&&(!Number.isFinite(pallet.measuredCargoHeight)||pallet.measuredCargoHeight<0))fail('chiều cao hàng đo chưa hợp lệ.');
+    if(!Number.isFinite(palletHeight(pallet))||palletHeight(pallet)<0||palletHeight(pallet)>100)fail('tổng chiều cao phải từ 0 đến 100 m.');
+    const layers=pallet.layers||[];
+    if(layers.length>100||new Set(layers.map(layer=>layer.id)).size!==layers.length)fail('lớp hàng bị trùng mã hoặc vượt 100 lớp.');
+    for(const layer of layers){
+      if(!Number.isFinite(layer.height)||layer.height<0.01||layer.height>100||!layer.items.length||layer.items.length>100)fail('lớp hàng cần chiều cao dương và từ 1 đến 100 dòng hàng.');
+      if(new Set(layer.items.map(item=>item.id)).size!==layer.items.length)fail('dòng hàng bị trùng mã trong lớp.');
+      if(layer.items.some(item=>!item.productCode.trim()||!item.lotCode.trim()||!Number.isSafeInteger(item.cartons)||item.cartons<1))fail('điền mã sản phẩm, lô và số thùng nguyên dương cho từng dòng.');
+    }
+  }
+  return issues;
+}
+
+const round3=(v)=>Math.round(v*1000)/1000;
+
+export function resizeEdge(points,edgeIndex,newLength,closed=true) {
+  if(!Array.isArray(points)||!Number.isFinite(newLength)||newLength<0.01||newLength>1000)return null;
+  const edgeCount=closed?points.length:points.length-1;
+  if(edgeIndex<0||edgeIndex>=edgeCount||(closed&&points.length<3))return null;
+  const a=points[edgeIndex],bIdx=(edgeIndex+1)%points.length,b=points[bIdx];
+  const dx=b.x-a.x,dy=b.y-a.y,curLen=Math.hypot(dx,dy);
+  if(curLen<EPS)return null;
+  const ux=dx/curLen,uy=dy/curLen,delta=newLength-curLen,moveX=ux*delta,moveY=uy*delta;
+  const next=points.map(p=>({x:p.x,y:p.y}));
+  if(!closed){
+    for(let i=edgeIndex+1;i<next.length;i++){next[i].x+=moveX;next[i].y+=moveY;}
+  }else{
+    next[bIdx].x+=moveX;next[bIdx].y+=moveY;
+    const cIdx=(edgeIndex+2)%points.length;
+    if(cIdx!==edgeIndex){
+      const c=points[cIdx],nx=c.x-b.x,ny=c.y-b.y,nLen=Math.hypot(nx,ny);
+      if(nLen>EPS&&Math.abs((ux*nx+uy*ny)/nLen)<0.1){next[cIdx].x+=moveX;next[cIdx].y+=moveY;}
+    }
+  }
+  const minX=Math.min(...next.map(p=>p.x)),minY=Math.min(...next.map(p=>p.y));
+  const rawShiftX=minX<0?-minX:0,rawShiftY=minY<0?-minY:0;
+  const shifted=next.map(p=>({x:round3(p.x+rawShiftX)||0,y:round3(p.y+rawShiftY)||0}));
+  if(shifted.some(p=>p.x<0||p.y<0||p.x>1000||p.y>1000))return null;
+  return {points:shifted,shift:{x:round3(rawShiftX)||0,y:round3(rawShiftY)||0}};
+}
+
+export function offsetWall(points,edgeIndex,delta) {
+  if(!Array.isArray(points)||points.length<3||edgeIndex<0||edgeIndex>=points.length)return null;
+  const a=points[edgeIndex],bIdx=(edgeIndex+1)%points.length,b=points[bIdx];
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+  if(len<EPS)return null;
+  const nx=-dy/len,ny=dx/len;
+  const proj=delta.x*nx+delta.y*ny;
+  const snapped=Math.round(proj*10)/10;
+  const next=points.map(p=>({x:p.x,y:p.y}));
+  next[edgeIndex]={x:a.x+nx*snapped,y:a.y+ny*snapped};
+  next[bIdx]={x:b.x+nx*snapped,y:b.y+ny*snapped};
+  const minX=Math.min(...next.map(p=>p.x)),minY=Math.min(...next.map(p=>p.y));
+  const shiftX=minX<0?-minX:0,shiftY=minY<0?-minY:0;
+  const shifted=next.map(p=>({x:round3(p.x+shiftX)||0,y:round3(p.y+shiftY)||0}));
+  if(shifted.some(p=>p.x<0||p.y<0||p.x>1000||p.y>1000))return null;
+  return shifted;
+}
