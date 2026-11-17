@@ -1,39 +1,56 @@
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ShopOutlined,
+  CheckCircleOutlined,
+  ClearOutlined,
+  EditOutlined,
+  EyeOutlined,
+  LockOutlined,
+  PauseCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
-  ClearOutlined,
-  EyeOutlined,
+  SearchOutlined,
+  ShopOutlined,
+  UnlockOutlined,
 } from '@ant-design/icons';
+import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { useDebounce, useSessionPermissions } from '@shared/hooks';
 import {
   Alert,
   Button,
   Card,
   EmptyState,
   Input,
+  PageContainer,
   PageHeader,
   Result,
   Select,
   Table,
+  TableSkeleton,
   Tag,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useCurrentRole } from '@shared/hooks';
-import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetSuppliersQuery,
-  type SupplierListItem,
   type SupplierCooperationStatus,
+  type SupplierListItem,
 } from '@features/suppliers/api/suppliersApi';
+import { SupplierEditModal, SupplierStatusModal } from '@features/suppliers/components';
+import { SUPPLIER_STATUS_META } from '@features/suppliers/constants';
+
+const STATUS_ICONS: Record<SupplierCooperationStatus, React.ReactNode> = {
+  ACTIVE: <CheckCircleOutlined aria-hidden="true" />,
+  SUSPENDED: <PauseCircleOutlined aria-hidden="true" />,
+  TERMINATED: <LockOutlined aria-hidden="true" />,
+};
 
 export const SuppliersListPage: React.FC = () => {
   const navigate = useNavigate();
-  const role = useCurrentRole();
-  const isAuthorized = role === 'owner' || role === 'accountant';
-  const isAccountant = role === 'accountant';
+  const permissions = useSessionPermissions();
+  const canRead = permissions.includes('supplier:read');
+  const canCreate = permissions.includes('supplier:create');
+  const canUpdate = permissions.includes('supplier:update');
+  const canActivate = permissions.includes('supplier:activate');
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -42,28 +59,32 @@ export const SuppliersListPage: React.FC = () => {
   const effectiveSearch = search.trim() ? debouncedSearch : '';
   const [statusFilter, setStatusFilter] = useState<SupplierCooperationStatus | 'ALL'>('ALL');
 
+  const [editingSupplier, setEditingSupplier] = useState<SupplierListItem | null>(null);
+  const [statusSupplier, setStatusSupplier] = useState<SupplierListItem | null>(null);
+
   const { data, isLoading, isFetching, error, refetch } = useGetSuppliersQuery(
     {
       page,
       limit,
       search: effectiveSearch || undefined,
-      cooperationStatus: statusFilter !== 'ALL' ? statusFilter : undefined,
+      status: statusFilter !== 'ALL' ? statusFilter : undefined,
     },
-    { skip: !isAuthorized }
+    { skip: !canRead },
   );
 
   const suppliers = data?.data?.items || [];
   const total = data?.data?.total || 0;
+  const hasActiveFilters = Boolean(search.trim()) || statusFilter !== 'ALL';
 
-  if (!isAuthorized) {
+  if (!canRead) {
     return (
-      <div className="p-6">
+      <PageContainer>
         <Result
           status="403"
           title="Truy cập bị từ chối"
           subTitle="Chỉ Chủ cửa hàng hoặc Kế toán mới có quyền xem Nhà cung cấp."
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -77,126 +98,174 @@ export const SuppliersListPage: React.FC = () => {
     {
       title: 'Mã & Tên nhà cung cấp',
       key: 'name',
-      width: 280,
       render: (_, s) => (
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-0.5">
           <button
+            type="button"
             onClick={() => navigate(`/suppliers/${s.id}`)}
-            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
+            className="w-fit cursor-pointer text-left font-mono text-sm font-semibold text-brand hover:underline"
           >
-            <span>{s.code}</span>
+            {s.code}
           </button>
-          <span className="text-xs text-text-main font-semibold mt-0.5">
-            {s.name}
-          </span>
+          <span className="text-sm font-medium text-text-main">{s.name}</span>
           {s.taxCode && (
-            <span className="text-[11px] text-text-muted font-mono">
-              MST: {s.taxCode}
-            </span>
+            <span className="font-mono text-xs text-text-secondary">Mã số thuế: {s.taxCode}</span>
           )}
         </div>
       ),
     },
     {
       title: 'Người liên hệ',
-      key: 'contactPerson',
-      width: 170,
+      key: 'contactName',
+      width: 150,
       render: (_, s) => (
-        <span className="text-xs text-text-main">{s.contactName || s.contactPerson || '—'}</span>
+        <span className="text-sm text-text-main">{s.contactName || '—'}</span>
       ),
     },
     {
       title: 'Điện thoại & Email',
       key: 'contact',
-      width: 220,
+      width: 195,
       render: (_, s) => (
-        <div className="text-xs space-y-0.5">
+        <div className="space-y-0.5 text-sm">
           {s.phone && <div className="font-mono text-text-main">{s.phone}</div>}
-          {s.email && <div className="text-text-muted">{s.email}</div>}
-          {!s.phone && !s.email && <span className="text-text-muted">—</span>}
+          {s.email && <div className="text-xs text-text-secondary break-all">{s.email}</div>}
+          {!s.phone && !s.email && <span className="text-text-secondary">—</span>}
         </div>
       ),
     },
     {
       title: 'Trạng thái',
-      dataIndex: 'cooperationStatus',
-      key: 'cooperationStatus',
-      width: 150,
+      dataIndex: 'status',
+      key: 'status',
+      width: 135,
       render: (st: SupplierCooperationStatus) => {
-        const color =
-          st === 'ACTIVE' ? 'green' : st === 'SUSPENDED' ? 'orange' : 'red';
-        const label =
-          st === 'ACTIVE'
-            ? 'Đang hợp tác'
-            : st === 'SUSPENDED'
-            ? 'Tạm dừng'
-            : 'Ngừng hợp tác';
-        return <Tag color={color}>{label}</Tag>;
+        const meta = SUPPLIER_STATUS_META[st] || SUPPLIER_STATUS_META.ACTIVE;
+        return (
+          <Tag color={meta.tagColor} icon={STATUS_ICONS[st]}>
+            {meta.label}
+          </Tag>
+        );
       },
+    },
+    {
+      title: 'Cập nhật',
+      dataIndex: 'updatedAt',
+      key: 'updatedAt',
+      width: 115,
+      render: (dt?: string) => (
+        <span className="text-xs text-text-secondary tabular-nums">
+          {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
+        </span>
+      ),
     },
     {
       title: 'Thao tác',
       key: 'action',
-      width: 110,
+      width: 170,
+      fixed: 'right',
       align: 'right',
       render: (_, s) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          leftIcon={<EyeOutlined />}
-          onClick={() => navigate(`/suppliers/${s.id}`)}
-        >
-          Xem
-        </Button>
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            leftIcon={<EyeOutlined />}
+            onClick={() => navigate(`/suppliers/${s.id}`)}
+          >
+            Xem
+          </Button>
+          {canUpdate && (
+            <Button
+              size="sm"
+              variant="outline"
+              leftIcon={<EditOutlined />}
+              onClick={() => setEditingSupplier(s)}
+            >
+              Sửa
+            </Button>
+          )}
+          {canActivate && (
+            <Button
+              size="sm"
+              variant={s.status === 'ACTIVE' ? 'danger-outline' : 'outline'}
+              leftIcon={s.status === 'ACTIVE' ? <LockOutlined /> : <UnlockOutlined />}
+              onClick={() => setStatusSupplier(s)}
+            >
+              {s.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
+    <PageContainer>
       <PageHeader
         title="Nhà cung cấp"
         icon={<ShopOutlined />}
-        subtitle="Quản lý thông tin liên hệ và trạng thái hợp tác nhà cung cấp."
+        subtitle="Quản lý hồ sơ liên hệ và trạng thái hợp tác nhà cung cấp."
         extra={
-          isAccountant && (
-            <Button
-              type="primary"
-              leftIcon={<PlusOutlined />}
-              onClick={() => navigate('/suppliers/create')}
-            >
-              Thêm mới
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <ExcelExportButton
+              url="/suppliers"
+              title="Nha cung cap"
+              params={{
+                limit,
+                search: effectiveSearch || undefined,
+                status: statusFilter !== 'ALL' ? statusFilter : undefined,
+              }}
+              disabled={!!error || isFetching}
+            />
+            {canCreate && (
+              <Button
+                type="primary"
+                leftIcon={<PlusOutlined />}
+                onClick={() => navigate('/suppliers/create')}
+                className="w-full md:w-auto"
+              >
+                Thêm mới
+              </Button>
+            )}
+          </div>
         }
       />
-      <ExcelExportButton url="/suppliers" title="Nha cung cap" params={{ limit, search: effectiveSearch || undefined, status: statusFilter !== "ALL" ? statusFilter : undefined }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert
           type="error"
+          showIcon
           message="Không thể tải danh sách nhà cung cấp"
-          action={<Button icon={<ReloadOutlined />} onClick={() => refetch()}>Thử lại</Button>}
+          action={
+            <Button size="sm" icon={<ReloadOutlined />} onClick={() => refetch()}>
+              Thử lại
+            </Button>
+          }
         />
       ) : null}
 
-      {/* Filter Bar */}
       <Card className="p-4 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-          <Input
-            placeholder="Tìm theo mã hoặc tên nhà cung cấp..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            allowClear
-          />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <Input
+              aria-label="Tìm theo mã hoặc tên nhà cung cấp"
+              prefix={<SearchOutlined className="text-text-secondary" />}
+              placeholder="Tìm theo mã hoặc tên nhà cung cấp..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              allowClear
+            />
+          </div>
 
           <Select
+            aria-label="Lọc theo trạng thái hợp tác"
             value={statusFilter}
             onChange={(value) => {
-              setStatusFilter(value);
+              setStatusFilter(value as SupplierCooperationStatus | 'ALL');
               setPage(1);
             }}
             options={[
@@ -207,24 +276,54 @@ export const SuppliersListPage: React.FC = () => {
             ]}
           />
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
               Làm mới
             </Button>
-            <Button icon={<ClearOutlined />} onClick={handleClearFilters} variant="ghost">
-              Xóa lọc
-            </Button>
+            {hasActiveFilters && (
+              <Button icon={<ClearOutlined />} onClick={handleClearFilters} variant="ghost">
+                Xóa lọc
+              </Button>
+            )}
           </div>
         </div>
+
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-3 text-xs">
+            <span className="text-text-secondary">Đang lọc:</span>
+            {search.trim() && (
+              <Tag
+                closable
+                onClose={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+              >
+                Từ khóa: {search.trim()}
+              </Tag>
+            )}
+            {statusFilter !== 'ALL' && (
+              <Tag
+                closable
+                color={SUPPLIER_STATUS_META[statusFilter].tagColor}
+                onClose={() => {
+                  setStatusFilter('ALL');
+                  setPage(1);
+                }}
+              >
+                Trạng thái: {SUPPLIER_STATUS_META[statusFilter].label}
+              </Tag>
+            )}
+          </div>
+        )}
       </Card>
 
-      {/* Table Card */}
       <Card className="p-4">
         <Table
           columns={columns}
           dataSource={suppliers}
           rowKey="id"
-          loading={isLoading || isFetching}
+          loading={isFetching && suppliers.length > 0}
           pagination={{
             current: page,
             pageSize: limit,
@@ -235,10 +334,58 @@ export const SuppliersListPage: React.FC = () => {
             },
             showTotal: (tot) => `Tổng cộng ${tot} nhà cung cấp`,
           }}
-          locale={{ emptyText: <EmptyState description="Không có nhà cung cấp nào phù hợp" /> }}
+          locale={{
+            emptyText: isLoading ? (
+              <TableSkeleton
+                rows={5}
+                columns={6}
+                ariaLabel="Đang tải danh sách nhà cung cấp"
+              />
+            ) : hasActiveFilters ? (
+              <EmptyState
+                description="Không có nhà cung cấp nào phù hợp với điều kiện lọc hiện tại."
+                action={
+                  <Button variant="outline" icon={<ClearOutlined />} onClick={handleClearFilters}>
+                    Xóa bộ lọc
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                description="Chưa có nhà cung cấp nào trong hệ thống."
+                action={
+                  canCreate ? (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate('/suppliers/create')}
+                    >
+                      Thêm nhà cung cấp
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ),
+          }}
         />
       </Card>
-    </div>
+
+      {canUpdate && editingSupplier && (
+        <SupplierEditModal
+          supplier={editingSupplier}
+          onClose={() => setEditingSupplier(null)}
+          onUpdated={() => refetch()}
+        />
+      )}
+
+      {canActivate && statusSupplier && (
+        <SupplierStatusModal
+          supplier={statusSupplier}
+          onClose={() => setStatusSupplier(null)}
+          onUpdated={() => refetch()}
+        />
+      )}
+    </PageContainer>
   );
 };
 

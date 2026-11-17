@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectionContextDto, putawayContextDto, putawayTaskDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from './receivingMappers';
+import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from './receivingMappers';
 
 describe('receiving mappers', () => {
   it('joins inspection lines to the arrival and reads command products from related documents', () => {
@@ -25,29 +25,19 @@ describe('receiving mappers', () => {
     });
     expect(result.lines[0].conversionSnapshot).toBe('4');
     expect(result.locations[0].kind).toBe('RECEIVING');
-    expect(putawayContextDto({ receiptId: 'receipt', receiptVersion: 2, tasks: [], items: [],
-      locations: [{ _id: 'rack', code: 'RACK', locationType: 'STORAGE' }] }).locations[0].kind).toBe('STORAGE');
   });
 
   it('maps purchase receipt items through the purchase line and inspection result', () => {
     const result = receivingDocumentDto({
       _id: 'receipt', documentNo: 'GR', workflowStatus: 'POSTED', version: 3, header: { purchaseOrderId: 'po' },
       items: [{ _id: 'receipt-line', lotId: 'lot', enteredQty: '2', enteredUnit: 'BOX', qtyBase: '8', purchaseOrderItemId: 'po-line',
-        destinationLocationId: 'yard', inspectionResult: { qualityCode: 'GOOD', packagingCondition: 'SEALED', handlingNote: 'Nguyên đai' } }],
+        destinationLocationId: 'yard', receivingBalanceId: 'balance', inspectionResult: { qualityCode: 'GOOD', packagingCondition: 'SEALED', handlingNote: 'Nguyên đai' } }],
     });
-    expect(result.lines?.[0]).toMatchObject({ enteredUomCodeSnapshot: 'BOX', details: {
+    expect(result.lines?.[0]).toMatchObject({ enteredUomCodeSnapshot: 'BOX', receivingBalanceId: 'balance', details: {
       poLineId: 'po-line', receivingLocationId: 'yard', qualityCode: 'GOOD', packagingCondition: 'SEALED',
       handlingNote: 'Nguyên đai', disposition: 'ACCEPT', keptOnSite: false,
     } });
     expect(result.goodsReceiptId).toBeUndefined();
-  });
-
-  it('exposes native putaway items as lines', () => {
-    const line = { _id: 'line', unplannedQtyBase: '4', placementVersion: 1, sourceBalanceVersion: 2 };
-    expect(putawayContextDto({ receiptId: 'receipt', receiptVersion: 2, tasks: [], items: [line], locations: [] } as never).lines)
-      .toEqual([line]);
-    const task = putawayTaskDto({ _id: 'task', items: [{ _id: 'task-line', remainingQtyBase: '3', actualQtyBase: '1' }] } as never);
-    expect(task.lines).toEqual([{ _id: 'task-line', remainingQtyBase: '3', actualQtyBase: '1' }]);
   });
 
   it('handles documents without arrival, or with null entries safely', () => {

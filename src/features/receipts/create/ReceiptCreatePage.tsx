@@ -1,6 +1,6 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
+import { Alert, Button, DetailPageSkeleton, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery, type GoodsReceiptKind } from '../api/receiptsApi';
 import { OtherReceiptForm } from './OtherReceiptForm';
@@ -127,7 +127,9 @@ export function ReceiptCreatePage() {
         )}
       </SectionCard>
       {kind === 'OTHER' ? !editId ? <OtherReceiptForm />
-        : editQuery.isFetching && !editing ? <p>Đang tải bản nháp…</p>
+        : editQuery.isFetching && !editing ? (
+          <DetailPageSkeleton compact ariaLabel="Đang tải bản nháp phiếu nhập" tableRows={4} tableColumns={6} />
+        )
         : editing?.documentKind === 'OTHER' && editing.capabilities?.edit ? <OtherReceiptForm key={editId} receipt={editing} />
         : <Alert type="warning" title="Không thể sửa phiếu này" />
         : <SourceReceiptForm key={`${kind}:${id}`} kind={kind} id={id} />}

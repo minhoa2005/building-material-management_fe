@@ -55,7 +55,7 @@ const emptyPermissions: readonly string[] = [];
 const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   owner: [
     'replenishment_request:read', 'replenishment_request:approve', 'purchase_order:read',
-    'goods_receipt_inspection:read', 'putaway_task:read', 'product:read', 'product:create',
+    'goods_receipt_inspection:read', 'product:read', 'product:create',
     'product:update', 'product_lot:read', 'product_lot:create', 'product_lot:update',
     'supplier:read', 'supplier:activate', 'customer:read', 'warehouse_location:read',
     'warehouse_location:create', 'warehouse_location:update', 'inventory:read',
@@ -69,7 +69,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ],
   accountant: [
     'replenishment_request:read', 'purchase_order:read', 'purchase_order:create',
-    'purchase_order:update', 'goods_receipt_inspection:read', 'putaway_task:read',
+    'purchase_order:update', 'goods_receipt_inspection:read',
     'product:read', 'supplier:read', 'supplier:create', 'supplier:update', 'customer:read',
     'inventory:read', 'stock_transfer:read', 'sales_order:read', 'issue_request:read',
     'outbound_delivery:read', 'picking_task:read', 'goods_issue:read',
@@ -81,8 +81,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   warehouse: [
     'replenishment_request:read', 'replenishment_request:create', 'replenishment_request:update',
     'purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create',
-    'goods_receipt_inspection:update', 'goods_receipt_inspection:post', 'putaway_task:read',
-    'putaway_task:create', 'putaway_task:confirm', 'product:read', 'product_lot:read',
+    'goods_receipt_inspection:update', 'goods_receipt_inspection:post',
+    'product:read', 'product_lot:read',
     'product_lot:create', 'customer:read', 'warehouse_location:read', 'inventory:read',
     'stock_relocation:read', 'stock_relocation:create', 'stock_relocation:confirm',
     'stock_transfer:read', 'stock_transfer:create', 'stock_transfer:update',

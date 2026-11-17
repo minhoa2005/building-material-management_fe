@@ -1,5 +1,5 @@
 import type { ApiResponse } from './purchaseOrdersApi';
-import type { IntakeLine, PutawayContext, PutawayContextLine, PutawayTaskDetail, PutawayTaskLine, ReceivingContext, ReceivingDocument, ReceivingDocumentLine } from './receivingApi';
+import type { IntakeLine, ReceivingContext, ReceivingDocument, ReceivingDocumentLine } from './receivingApi';
 
 export type NativeReceivingDocument = ReceivingDocument & {
   arrival?: {
@@ -80,20 +80,6 @@ export function inspectionContextDto(context: NativeContext): ReceivingContext {
     })),
     locations: context.locations.map(warehouseLocationDto),
   };
-}
-
-type NativePutawayContext = Omit<PutawayContext, 'lines' | 'locations'> & {
-  lines?: PutawayContextLine[];
-  items?: PutawayContextLine[];
-  locations: Array<NativeLocation<PutawayContext['locations'][number]>>;
-};
-
-export function putawayContextDto(context: NativePutawayContext): PutawayContext {
-  return { ...context, lines: context.lines ?? context.items ?? [], locations: context.locations.map(warehouseLocationDto) };
-}
-
-export function putawayTaskDto(task: Omit<PutawayTaskDetail, 'lines'> & { lines?: PutawayTaskLine[]; items?: PutawayTaskLine[] }): PutawayTaskDetail {
-  return { ...task, lines: task.lines ?? task.items ?? [] };
 }
 
 export const receivingDocumentListDto = <T extends { items?: NativeReceivingDocument[] }>(response: ApiResponse<T>) => ({

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Descriptions, Input, Modal, Table, Tag } from '@shared/ui';
+import { Alert, Button, Descriptions, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatCartons } from '@shared/components';
 import type {
@@ -80,13 +80,17 @@ export function PurchaseReceiptReview({
 
   const poDisplay =
     actions.canReadPO && receipt.header?.purchaseOrderId ? (
-      <Link
-        to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
-        className="font-medium text-brand hover:underline inline-flex items-center gap-1"
-      >
-        {actions.source.data?.data.documentNo || receipt.header.purchaseOrderId}
-        <ExportOutlined className="text-xs" />
-      </Link>
+      actions.source.isFetching && !actions.source.data ? (
+        <InlineValueSkeleton ariaLabel="Đang tải thông tin đơn mua" className="w-28" />
+      ) : (
+        <Link
+          to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
+          className="font-medium text-brand hover:underline inline-flex items-center gap-1"
+        >
+          {actions.source.data?.data.documentNo || receipt.header.purchaseOrderId}
+          <ExportOutlined className="text-xs" />
+        </Link>
+      )
     ) : (
       <span>{receipt.header?.purchaseOrderId || '—'}</span>
     );
