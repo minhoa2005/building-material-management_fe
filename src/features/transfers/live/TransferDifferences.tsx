@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ExclamationCircleOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Select, Tag } from '@shared/ui';
 import { SectionCard } from '@shared/components';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission,getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import {
   type TransferDetail,
@@ -30,7 +30,7 @@ export function TransferDifferences({
   const dispatch = transfer.dispatches.find((d) => d.id === dispatchId);
   const postedDispatches = transfer.dispatches.filter((d) => d.status === 'POSTED');
   const hasDifferences = Boolean(transfer.differences?.length);
-  const canCreateDifference = canReport && transfer.status === 'APPROVED';
+  const canCreateDifference = canReport && transfer.status === 'APPROVED' && Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
 
   if (!hasDifferences && !canCreateDifference) {
     return null;
@@ -38,6 +38,7 @@ export function TransferDifferences({
 
   const submitDifference = async (event: FormEvent) => {
     event.preventDefault();
+    if(!canCreateDifference)return;
     if (!dispatch || !lineId || !quantity.trim() || !reason.trim()) {
       setError('Vui lòng chọn phiếu xuất, dòng hàng, số lượng và nhập lý do.');
       return;
@@ -159,15 +160,12 @@ export function TransferDifferences({
 
   if (!hasDifferences && canCreateDifference) {
     return (
-      <details className="rounded-lg border border-border-divider bg-bg-card p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-text-main">
-          Báo chênh lệch / thiếu hỏng khi nhận hàng
-        </summary>
+      <div className="space-y-4">
         <p className="m-0 mt-1 text-xs text-text-secondary">
           Chỉ dùng khi kho đích nhận thiếu hoặc phát sinh chênh lệch so với phiếu đã xuất.
         </p>
         {formContent}
-      </details>
+      </div>
     );
   }
 
