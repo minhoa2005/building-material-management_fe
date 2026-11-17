@@ -21,18 +21,20 @@ const defaultTransfer = {
 
 const mocks = vi.hoisted(() => ({
   transfer: {} as Record<string, unknown>,
+  options:vi.fn(),
 }));
 
 vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'viewer' }), useHasPermission: () => true }));
 vi.mock('./api', () => ({
   useLiveTransferQuery: () => ({ data: mocks.transfer, refetch: vi.fn() }),
   useLiveTransfersQuery: () => ({}),
-  useTransferOptionsQuery: () => ({ data: { sourceWarehouseIds: ['src', 'dst'], warehouses: [], locations: [], balances: [], holdingPoints: [], batches: [], products: [] } }),
+  useTransferOptionsQuery: (...args:unknown[]) => {mocks.options(...args);return { data: { sourceWarehouseIds: ['src', 'dst'], warehouses: [], locations: [], balances: [], holdingPoints: [], batches: [], products: [] } };},
   ...Object.fromEntries(['useReviewTransferMutation', 'useCreateDispatchMutation', 'useCreateRequirementMutation', 'useConfirmTransferTaskMutation', 'useReceiveTransferMutation', 'useCancelDraftDispatchMutation', 'useCloseTransferMutation', 'useClosePartialTransferMutation', 'useCancelTransferMutation', 'useProposeTransferDifferenceMutation', 'useReviewTransferDifferenceMutation'].map(name => [name, () => [vi.fn(), { isLoading: false }]])),
 }));
 
 beforeEach(() => {
   mocks.transfer = defaultTransfer;
+  mocks.options.mockClear();
 });
 afterEach(cleanup);
 
@@ -43,6 +45,8 @@ it('shows completed transfer details without offering more stock operations', ()
   expect(screen.getByRole('heading', { name: 'Thông tin chung' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Ghi nhận nhận hàng' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Hoàn tất đơn chuyển kho' })).not.toBeInTheDocument();
+  expect(mocks.options).toHaveBeenCalledWith('src',{skip:true});
+  expect(mocks.options).toHaveBeenCalledWith({warehouseId:'dst',mode:'locations'},{skip:true});
 });
 
 it('links receivable transfer dispatches and auto-created receipts to /receipts via Xem', () => {
