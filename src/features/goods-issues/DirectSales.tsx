@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Modal, Select, Table } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation } from '@features/return-workflows';
 import { useDirectIssueOptionsQuery, type GoodsIssue, type IssueItem } from './api';
@@ -75,7 +76,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
       setReview(undefined); setAction(undefined); form.resetFields(); setSuccess('Đã lưu thao tác.'); refresh();
     } catch (cause) { setError(errorText(cause)); }
   };
-  return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name} · ${doc.workflowStatus === 'POSTED' ? 'Đã ghi xuất' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
+  return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name} · ${doc.workflowStatus === 'POSTED' ? 'Đã ghi xuất' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
     {doc.salesOrder && <Button variant="outline" to={`/orders/${encodeURIComponent(doc.salesOrder.id)}`}>Đơn bán: {doc.salesOrder.documentNo}</Button>}
     {doc.header.issuedToName && <p>Người nhận hàng rời kho: {doc.header.issuedToName} · {dateLabel(doc.postedAt)}</p>}
     <Alert type="info" title="Ghi xuất kho xác nhận hàng rời kho. Sales ghi nhận khách đã nhận sau khi kiểm tra bằng chứng từ bên ngoài hệ thống." />

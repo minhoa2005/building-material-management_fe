@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { UploadOutlined, DownloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Input, Modal, PageContainer, PageHeader, Select, Spin, Table, Tag, Upload } from '@shared/ui';
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { errorText } from '@features/sales-execution';
 import { openingApi, type ImportBody, type Preview } from './api';
@@ -99,7 +99,7 @@ function OpeningDetail({ id }: { id: string }) {
     try { await command.run('/' + encodeURIComponent(id) + '/' + action, { expectedVersion: document.version, reason }); setAction(undefined); setReason(''); }
     catch (error) { setError(errorText(error)); }
   };
-  return <PageContainer><Button to="/opening-stocks">Tồn đầu kỳ</Button><PageHeader title={document?.documentNo || 'Phiếu tồn đầu kỳ'} />
+  return <PageContainer><div className="flex flex-wrap items-center justify-between gap-3"><Button to="/opening-stocks">Tồn đầu kỳ</Button>{document && <ExcelDocumentExportButton document={document} title={document.documentNo} />}</div><PageHeader title={document?.documentNo || 'Phiếu tồn đầu kỳ'} />
     {query.isLoading && <Spin />}
     {query.error && <Alert type="error" message={errorText(query.error)} />}
     {document && <><p>{statuses[document.workflowStatus]} · Kho {document.header.warehouseName} · Mốc {new Date(document.header.openingAt).toLocaleString('vi-VN')}</p><p>Nguồn: {document.header.sourceDescription}</p>
@@ -107,7 +107,6 @@ function OpeningDetail({ id }: { id: string }) {
         {canPost && <Button type="primary" onClick={() => { setError(''); setAction('post'); }}>Xác nhận và ghi tồn</Button>}
         {canCreate && own && <Button onClick={() => { setError(''); setAction('cancel'); }}>Hủy nháp</Button>}
       </div>}
-      <ExcelExportButton url="" title={document.documentNo} rows={[document as unknown as Record<string, unknown>]} />
       <Table rowKey="_id" dataSource={document.items} locale={{ emptyText: 'Phiếu xác nhận toàn bộ kho trống.' }} columns={[
         { title: 'SKU / Sản phẩm', render: (_, r) => <>{String(r.sku ?? '')}<br />{String(r.productNameSnapshot)}</> },
         { title: 'Lô', dataIndex: 'manufacturerLot' }, { title: 'Vị trí', dataIndex: 'locationCode' },

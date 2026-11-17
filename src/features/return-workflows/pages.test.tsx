@@ -1,8 +1,9 @@
-vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowDetailPage, WorkflowListPage } from './pages';
+import { WorkflowCreatePage } from './create';
 import type { WorkflowDocument } from './api';
 const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[] }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
@@ -21,6 +22,13 @@ function detail(resource: 'customer-returns' | 'supplier-returns') {
 describe('API return workflow screens', () => {
   beforeEach(() => { state.calls = []; state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
   afterEach(cleanup);
+  it('creates a customer request from its source without selecting a customer', () => {
+    state.role = 'sales';
+    render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+    expect(screen.getByText(/Thông tin khách hàng được lấy từ chứng từ nguồn/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
+    expect(screen.getByText('Kho xử lý')).toBeInTheDocument();
+  });
   it('shows server records and creates links using the real document identity', () => {
     render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'CR-API-01' })).toHaveAttribute('href', '/returns/test');
