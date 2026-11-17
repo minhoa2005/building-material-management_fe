@@ -101,10 +101,10 @@ export function TransferFlowPage() {
   const canReceive = receivePermission && destinationAccess;
 
   const sourceOptions = useTransferOptionsQuery(detail.data?.sourceWarehouseId, {
-    skip: !sourceAccess || !id || !detail.data?.sourceWarehouseId,
+    skip: !canDispatch || !id || !detail.data?.sourceWarehouseId || detail.data.status!=='APPROVED',
   });
-  const destinationOptions = useTransferOptionsQuery(id ? detail.data?.destinationWarehouseId : undefined, {
-    skip: !id || !destinationAccess || !detail.data?.destinationWarehouseId,
+  const destinationOptions = useTransferOptionsQuery({warehouseId:detail.data?.destinationWarehouseId??'',mode:'locations'}, {
+    skip: !id || !canReceive || !detail.data?.destinationWarehouseId || detail.data.status!=='APPROVED',
   });
 
   const [review] = useReviewTransferMutation();
