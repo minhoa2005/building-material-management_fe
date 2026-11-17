@@ -17,6 +17,7 @@ import {
   PageHeader,
   Tag,
 } from '@shared/ui';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
@@ -131,6 +132,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         </Button>
       )}
 
+      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
       <ActionDropdown label="⋯" aria-label="⋯" actions={menuActions} />
     </div>
   ) : null;

@@ -1,4 +1,4 @@
-import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -236,6 +236,7 @@ export function LiveLocationMoveDetailPage() {
                     Cập nhật đơn
                   </Button>
                 )}
+                <ExcelDocumentExportButton document={data} title={data.documentNo} />
               </>
             }
           />

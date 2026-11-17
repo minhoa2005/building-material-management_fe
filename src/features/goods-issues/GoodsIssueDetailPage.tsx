@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert, Button, Descriptions, Input, Modal, Select, Table, Tag, Typography } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard, Loader } from '@shared/components';
+import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useGoodsIssueQuery, useUpdateGoodsIssueMutation, useGoodsIssueCommandMutation, useConfirmIssuePickingMutation, type GoodsIssue, type IssueTask } from './api';
@@ -64,7 +65,7 @@ function IssueWorkspace({ doc, readError, refresh }: { doc: GoodsIssue; readErro
     setFieldErrors(errors); if (focusInvalid(errors)) return;
     ask('Xác nhận soạn hàng', <><p>{task.documentNo}</p>{lines.map(line => { const item = task.items.find(item => item._id === line.lineId)!; return <p key={line.lineId}>{taskLabel(item)}: {line.qtyBase} {item.baseUnitSnapshot}</p>; })}<p>Chuyển hàng từ ô nguồn ra tập kết. Tổng tồn kho chưa giảm.</p></>, () => run('confirm-' + task.id, { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, lines } }, payload => confirm(payload).unwrap()));
   };
-  return <PageContainer><PageHeader title={doc.documentNo} subtitle={doc.header?.issueKind === 'OTHER' ? 'Phiếu xuất khác' : 'Phiếu xuất bán'} extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
+  return <PageContainer><PageHeader title={doc.documentNo} subtitle={doc.header?.issueKind === 'OTHER' ? 'Phiếu xuất khác' : 'Phiếu xuất bán'} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
     <div className="flex flex-wrap items-center gap-2"><Tag>{issueStatuses[doc.workflowStatus] || doc.workflowStatus}</Tag>{doc.capabilities.canEdit && !editing && <Button variant="outline" disabled={locked} onClick={startEdit}>Cập nhật phiếu xuất</Button>}<Button variant="outline" disabled={locked} onClick={refresh}>Làm mới</Button></div>
     {error && <Alert type="error" title={error} />}{success && <Alert type="success" title={success} />}
     {readError && <Alert type="warning" title="Chưa tải được bản mới nhất. Dữ liệu đang hiển thị là lần tải trước." />}

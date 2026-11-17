@@ -7,7 +7,7 @@ import { GoodsIssueDetailPage } from './GoodsIssueDetailPage';
 const mocks = vi.hoisted(() => ({ permissions: [] as string[], salesOnly: false, readError: false, create: vi.fn(), command: vi.fn(), update: vi.fn(), confirm: vi.fn(), list: vi.fn(), detail: {} as Record<string, unknown> }));
 vi.mock('@shared/hooks', () => ({ useHasPermission: (p: string) => mocks.permissions.includes(p), useDebounce: (s: string) => s }));
 vi.mock('@features/return-workflows', () => ({ receiptPortions: () => undefined, receiptPackagingOptions: [], useWorkflowCommandMutation: () => [mocks.command, { isLoading: false }], EvidenceUpload: () => null, RecordPicker: () => null }));
-vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null }));
+vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
 vi.mock('./api', () => ({
   useDirectIssueOptionsQuery: () => ({ currentData: {orders: [], warehouses: [], stockSources: []} }),
   useGoodsIssuesQuery: (filters: unknown) => { mocks.list(filters); return { currentData: { items: [mocks.detail], total: 1 }, refetch: vi.fn() }; },
