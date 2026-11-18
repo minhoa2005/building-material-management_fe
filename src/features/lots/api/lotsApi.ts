@@ -82,6 +82,8 @@ export interface LotMovementItem {
   } | null;
   changeQtyBase: string;
   resultingBalanceQtyBase: string;
+  /** Set when quantities are withheld because a location is being blind counted. */
+  blindCount?: boolean;
   document?: {
     id: string;
     documentNo: string;

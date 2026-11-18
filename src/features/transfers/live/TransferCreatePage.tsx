@@ -502,6 +502,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                         ]} scroll={{ x: '100%' }} />
                       <p className="m-0 text-sm text-text-secondary">
                         Chỉ tính hàng tốt thuộc cửa hàng tại ô lưu trữ. Thùng/Pallet là số lượng quy đổi, không phải số kiện nguyên hoặc pallet thực tế. Dấu ≈ là giá trị gần đúng.
+                        {!!optionsData?.blindCountedLocations && ` Chưa tính ${optionsData.blindCountedLocations} vị trí đang kiểm kê.`}
                       </p>
                     </section>
                   )}

@@ -31,12 +31,10 @@ export function LiveAdjustmentsPage() {
   const lookups = useStocktakeLookupsQuery(undefined, { skip: !canLookup });
   const labels = useStocktakeLabels();
   const users = useMemo(() => userNameMap(q.data?.lookups.users), [q.data]);
-  const warehouseNames = useMemo(() => new Map((q.data?.lookups.warehouses ?? []).map(w => [w.id, `${w.code} · ${w.name}`])), [q.data]);
   const columns = useMemo(() => buildRequestColumns({
-    warehouse: id => warehouseNames.get(id) ?? labels.warehouse(id),
     user: id => userName(users, id),
     canOpenStocktake,
-  }), [warehouseNames, labels, users, canOpenStocktake]);
+  }), [users, canOpenStocktake]);
   const tags = filterTags(applied, labels);
   const filtered = !!search || hasFilters(applied);
 
@@ -50,7 +48,6 @@ export function LiveAdjustmentsPage() {
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Yêu cầu điều chỉnh tồn kho</h1>
-        <p className="text-sm leading-normal text-text-secondary">Màn hình chỉ xem. Duyệt, ghi nhận thực hiện và chốt được thực hiện tại đợt kiểm kê.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => q.refetch()}>Tải lại</Button>

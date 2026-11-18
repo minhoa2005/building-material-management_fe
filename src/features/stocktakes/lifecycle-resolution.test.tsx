@@ -12,6 +12,14 @@ import { LiveStocktakePage } from './live';
 // Component tests for resolving and clearing differences (UC-102 to UC-105).
 
 const EVIDENCE_ID = '507f1f77bcf86cd799439011';
+
+/** Uploads one evidence file through the dialog's file input; the server answers with EVIDENCE_ID. */
+async function uploadEvidence(dialogElement: HTMLElement, name = 'anh.jpg') {
+  server.use(http.post('*/stocktakes/st-1/evidence', () => HttpResponse.json({ data: { id: EVIDENCE_ID, originalName: name, mediaType: 'image/jpeg', sizeBytes: 3 } })));
+  const input = dialogElement.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [new File(['img'], name, { type: 'image/jpeg' })] } });
+  await within(dialogElement).findByText(name);
+}
 const COUNTER = 'u-1';
 const PROPOSER = 'staff-1';
 
@@ -330,15 +338,15 @@ describe('UC-103 record execution of the approved plan', () => {
     fireEvent.change(form.getByLabelText('Số lượng đã thực hiện'), { target: { value: '' } });
     fireEvent.click(form.getByRole('button', { name: record }));
     expect(await form.findByText('Vui lòng nhập thông tin')).toBeInTheDocument();
-    expect(form.getByText('Cần ít nhất một mã tệp bằng chứng hợp lệ')).toBeInTheDocument();
+    expect(form.getByText('Cần tải lên ít nhất một tệp bằng chứng')).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
 
     fireEvent.change(form.getByLabelText('Số lượng đã thực hiện'), { target: { value: '1.25' } });
     fireEvent.click(form.getByRole('button', { name: record }));
-    await waitFor(() => expect(form.getByText('Cần ít nhất một mã tệp bằng chứng hợp lệ')).toBeInTheDocument());
+    await waitFor(() => expect(form.getByText('Cần tải lên ít nhất một tệp bằng chứng')).toBeInTheDocument());
     expect(bodies).toHaveLength(0);
 
-    fireEvent.change(form.getByRole('combobox', { name: 'Bằng chứng thực hiện' }), { target: { value: `${EVIDENCE_ID},` } });
+    await uploadEvidence(await dialog());
     fireEvent.click(form.getByRole('button', { name: record }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({
@@ -347,17 +355,21 @@ describe('UC-103 record execution of the approved plan', () => {
     });
   });
 
-  it('drops evidence ids that are not valid file identifiers', async () => {
+  it('does not upload evidence that is not an image or PDF', async () => {
     serve(twoLines());
     const bodies = post('/stocktakes/st-1/resolution-plans/plan-1/executions');
+    let uploads = 0;
+    server.use(http.post('*/stocktakes/st-1/evidence', () => { uploads += 1; return HttpResponse.json({ data: {} }); }));
     staff();
     renderDetail();
     fireEvent.click((await screen.findAllByRole('button', { name: record }))[0]);
     const form = within(await dialog());
-    fireEvent.change(form.getByRole('combobox', { name: 'Bằng chứng thực hiện' }), { target: { value: 'not-an-id,' } });
+    const input = (await dialog()).querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['text'], 'ghi-chu.txt', { type: 'text/plain' })] } });
     fireEvent.click(form.getByRole('button', { name: record }));
-    expect(await form.findByText('Cần ít nhất một mã tệp bằng chứng hợp lệ')).toBeInTheDocument();
+    expect(await form.findByText('Cần tải lên ít nhất một tệp bằng chứng')).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
+    expect(uploads).toBe(0);
   });
 
   it.each([
@@ -403,7 +415,7 @@ describe('UC-103 record execution of the approved plan', () => {
     renderDetail();
     fireEvent.click((await screen.findAllByRole('button', { name: record }))[0]);
     const form = within(await dialog());
-    fireEvent.change(form.getByRole('combobox', { name: 'Bằng chứng thực hiện' }), { target: { value: `${EVIDENCE_ID},` } });
+    await uploadEvidence(await dialog());
     fireEvent.click(form.getByRole('button', { name: record }));
     expect(await form.findByText('Vượt quá số lượng của dòng')).toBeInTheDocument();
     expect(form.getByLabelText('Số lượng đã thực hiện')).toHaveValue('2');

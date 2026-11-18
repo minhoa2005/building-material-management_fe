@@ -12,6 +12,14 @@ import { LiveStocktakeCreatePage, LiveStocktakePage } from './live';
 // Component tests for the plan -> activate -> count -> reconcile -> no-variance close path (UC-95 to UC-99).
 
 const EVIDENCE_ID = '507f1f77bcf86cd799439011';
+
+/** Uploads one evidence file through the dialog's file input; the server answers with EVIDENCE_ID. */
+async function uploadEvidence(dialogElement: HTMLElement, name = 'anh.jpg') {
+  server.use(http.post('*/stocktakes/st-1/evidence', () => HttpResponse.json({ data: { id: EVIDENCE_ID, originalName: name, mediaType: 'image/jpeg', sizeBytes: 3 } })));
+  const input = dialogElement.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [new File(['img'], name, { type: 'image/jpeg' })] } });
+  await within(dialogElement).findByText(name);
+}
 const COUNTER = 'u-1';
 
 const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
@@ -219,7 +227,7 @@ describe('UC-97 blind count, recount and discovered item', () => {
     const bodies = post('/stocktakes/st-1/counts');
     countingUser();
     renderDetail();
-    fireEvent.click(await screen.findByRole('button', { name: 'Nhập số đếm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nhập kèm ghi chú' }));
     const form = within(await dialog());
     fireEvent.click(form.getByRole('button', { name: 'Ghi kết quả đếm' }));
     expect(await form.findByText('Vui lòng nhập thông tin')).toBeInTheDocument();
@@ -273,11 +281,11 @@ describe('UC-97 blind count, recount and discovered item', () => {
     fireEvent.change(form.getByLabelText('Số lượng tìm thấy'), { target: { value: '0' } });
     fireEvent.click(form.getByRole('button', { name: 'Ghi nhận hàng phát hiện ngoài sổ' }));
     expect(await form.findByText('Số lượng phải lớn hơn 0')).toBeInTheDocument();
-    expect(form.getByText('Cần ít nhất một mã tệp bằng chứng hợp lệ')).toBeInTheDocument();
+    expect(form.getByText('Cần tải lên ít nhất một tệp bằng chứng')).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
 
     fireEvent.change(form.getByLabelText('Số lượng tìm thấy'), { target: { value: '3.5' } });
-    fireEvent.change(form.getByRole('combobox', { name: 'Bằng chứng hàng phát hiện' }), { target: { value: `${EVIDENCE_ID},` } });
+    await uploadEvidence(await dialog());
     fireEvent.click(form.getByRole('button', { name: 'Ghi nhận hàng phát hiện ngoài sổ' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({
@@ -308,7 +316,8 @@ describe('UC-97 blind count, recount and discovered item', () => {
     setUser(['stocktake:read', 'stocktake:update'], 'u-9');
     renderDetail();
     expect(await screen.findByText(/không được giao/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Nhập số đếm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Lưu số đếm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nhập kèm ghi chú' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ghi nhận hàng phát hiện ngoài sổ' })).not.toBeInTheDocument();
   });
 });
