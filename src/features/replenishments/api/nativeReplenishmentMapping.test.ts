@@ -37,6 +37,7 @@ describe('native RR detail mapping', () => {
           baseUnitSnapshot: 'SQM',
           baseUnitsPerUnit: '1.44',
           approvedQtyBase: '14.4',
+          approvedEnteredQty: '10',
         },
       ],
       approvals: [
@@ -52,6 +53,7 @@ describe('native RR detail mapping', () => {
             {
               itemId: 'item-101',
               approvedQtyBase: '14.4',
+              approvedEnteredQty: '10',
               outcome: 'APPROVE',
               reason: 'Duyệt đủ',
             },
@@ -60,12 +62,14 @@ describe('native RR detail mapping', () => {
       ],
     });
 
+    expect(detail.lines[0].approvedEnteredQty).toBe('10');
     expect(detail.approvalHistory).toHaveLength(1);
     expect(detail.approvalHistory[0].lines).toBeDefined();
     expect(detail.approvalHistory[0].lines).toHaveLength(1);
     expect(detail.approvalHistory[0].lines![0]).toEqual({
       lineId: 'item-101',
       approvedQtyBase: '14.4',
+      approvedEnteredQty: '10',
       outcome: 'APPROVE',
     });
   });
