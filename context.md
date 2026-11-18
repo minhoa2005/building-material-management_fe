@@ -262,7 +262,7 @@ Trích bảng hiện hành ở quy trình VI mục 8.1; phần giải thích tri
 | BR-05 | Cấm tự duyệt RR/TR, ngoại lệ CR, hủy/đổi phẩm cấp và phương án kiểm kê theo userId. Sales được chấp nhận CR thông thường mình lập sau Warehouse kiểm, theo C2; không tự duyệt ngoại lệ hoặc cấp quyền Owner. BF-08 không có approval Owner. | UC-06/54/77/82/104 |
 | BR-06 | Receipt/issue/return/adjustment chỉ post một lần, nguyên tử cùng ledger và balance. Không âm tồn khả dụng; retry trả lại kết quả cũ. | DR-09/10/13, GB-09/10/13 |
 | BR-07 | Nhận hàng phân tách thực giao, nhận vào tồn, giữ hộ, từ chối; chưa kiểm hoặc chưa sẵn sàng vị trí thì không khả dụng. | DR-04, GB-04, UC-37/46/86 |
-| BR-08 | PO nhận nhiều đợt; phần đã ghi nhận bất biến. Chốt thiếu hoặc sửa vượt duyệt có lý do và quyết định phù hợp. | DR-03, GB-05, UC-09/16/37 |
+| BR-08 | PO nhận nhiều đợt. Phần đã ghi nhận bất biến. Khi tạo hoặc sửa nháp PO, Kế toán được chọn đơn vị đặt. Nếu vượt lượng RR đã duyệt, chỉ chấp nhận số nguyên đơn vị nhỏ nhất đủ phủ lượng duyệt mà không cần Owner duyệt. Số lẻ phải nằm trong lượng duyệt. Chốt thiếu có lý do. | DR-03, GB-05, UC-09/16/37 |
 | BR-09 | Chuyển vị trí cùng kho không đổi tổng, lot, chất lượng; không cần Owner duyệt. Bảo toàn liên kết giữ hàng. | DR-06, GB-06, UC-49/50 |
 | BR-10 | TR duyệt → TD nháp trước Picking → xác nhận thực hiện → post TD/HO khi bàn giao → MWTR → xác nhận TO put-away. Không thêm Owner duyệt TO hoặc GI thứ hai cho cùng TD. | UC-54/55/120 |
 | BR-11 | Tổng TD đã post không vượt TR được duyệt sau hủy. Đã xuất = nhận hợp lệ + transit/chưa giải quyết + kết quả khác có chứng từ. TR chỉ đóng khi yêu cầu hết phần còn phải làm, mọi lượng xuất đã đối chiếu và TO liên quan đã xử lý; khớp một đợt chưa đủ. | UC-55/56/120 |
@@ -560,7 +560,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Quyền theo Report 3:** Accountant — Perform.
 - **Mã quyền trong seed hiện tại:** `purchase_order:create`→ACCOUNTANT; `purchase_order:update`→ACCOUNTANT.
 - **Đầu vào/điều kiện:** Approved RR lines còn lượng, NCC/kho, supplier qty/date confirmation.
-- **Logic/kết quả:** Accountant lập PO sau duyệt; nhiều đợt nhận, sửa/hủy chỉ unreceived remainder; vượt approval cần Owner authorization; chốt thiếu do Accountant tự thực hiện (16/11/2026). Không payment/post stock.
+- **Logic/kết quả** — Kế toán lập PO từ RR đã duyệt và chọn đơn vị theo từng dòng khi tạo hoặc sửa nháp. Số nguyên đơn vị nhỏ nhất đủ phủ lượng RR đã duyệt được phép vượt dưới một đơn vị đóng gói mà không cần Owner duyệt. Hệ thống chặn các trường hợp vượt khác. PO nhận nhiều đợt, chỉ sửa hoặc hủy phần chưa nhận. Kế toán tự chốt thiếu (16/11/2026). Lệnh PO không thanh toán hoặc ghi tồn.
 - **Thiết kế FE:** Editor theo remaining approved qty; confirmation history không overwrite; không nút thu/chuyển tiền.
 - **Điểm đặt FE:** `src/features/owner/screens/purchase-orders` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** PO100 nhận60 còn40; không xóa GR đã post khi cancel remainder.

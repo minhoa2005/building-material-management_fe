@@ -100,6 +100,7 @@ export interface CreatePurchaseOrderLineInput {
   rrLineId: string;
   approvalId: string;
   enteredQty: string;
+  uomCode?: string;
   unitPurchasePrice: string;
   note?: string;
 }
@@ -257,6 +258,7 @@ function serializeOrderLines(lines: CreatePurchaseOrderLineInput[] = []) {
       rrLineId: line.rrLineId,
       approvalId: line.approvalId,
       enteredQty: String(line.enteredQty),
+      ...(line.uomCode && { uomCode: line.uomCode }),
       unitPurchasePrice: line.unitPurchasePrice.trim(),
       ...(trimmedNote ? { note: trimmedNote } : {}),
     };
