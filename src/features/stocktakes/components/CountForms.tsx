@@ -58,7 +58,9 @@ export function StockCountForm({ stocktakeId, version, onDone, snapshot, choices
     {previous && <Alert type="info" showIcon message={`Đã đếm lần ${previous.attemptNo}. Lần đếm mới được ghi thêm, không ghi đè kết quả cũ.`}/>}
     <CountQuantityFields choices={choices}/>
     {previous && <Form.Item name="recountReason" label="Lý do đếm lại" rules={requiredRule}><Input aria-label="Lý do đếm lại"/></Form.Item>}
-    <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng"><Input aria-label="Ghi chú tình trạng hàng"/></Form.Item>
+    <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng" extra="Hàng vỡ hoặc lỗi vẫn tính vào số lượng đếm ở trên; ghi rõ số lượng vỡ tại đây.">
+      <Input aria-label="Ghi chú tình trạng hàng"/>
+    </Form.Item>
   </ActionForm>;
 }
 
