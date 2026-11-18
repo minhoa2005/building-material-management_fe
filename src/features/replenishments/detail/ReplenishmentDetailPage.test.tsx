@@ -155,10 +155,9 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('TILE-PRIM-80')).toBeInTheDocument();
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
 
-    // Requested entered quantity & base quantity
+    // Requested entered quantity & breakdown
     expect(screen.getAllByText('50 Thùng').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('72 Mét vuông')).toBeInTheDocument();
-    expect(screen.getByText('(Tỷ lệ quy đổi: 1.44)')).toBeInTheDocument();
+    expect(screen.getByText('50 Thùng · 72 Mét vuông')).toBeInTheDocument();
 
     // Current warehouse available stock
     expect(screen.getByText('15,5 Mét vuông')).toBeInTheDocument();
@@ -264,7 +263,8 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
 
-  it('shows the rounded approval total on load and updates it when quantities change', async () => {
+  it('shows the rounded approval total on load, overwrites m2 on blur, and submits approvedQtyBase only', async () => {
+    let capturedReviewBody: Record<string, unknown> | null = null;
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(
       http.get('*/replenishments/:id', () =>
@@ -285,7 +285,86 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
                   isActive: true,
                   wholeBaseUnits: true,
                 },
-                enteredQty: '100',
+                enteredQty: '100.08',
+                enteredUnit: 'M2',
+                enteredUom: { id: 'uom-m2', code: 'M2', name: 'm²', areaMm2: '1000000' },
+                conversionSnapshot: '2.777777777778',
+                qtyBase: '278',
+                baseUom: { id: 'uom-piece', code: 'PIECE', name: 'Viên' },
+              },
+            ],
+          },
+        }),
+      ),
+      http.post('*/replenishments/:id/review', async ({ request }) => {
+        capturedReviewBody = (await request.json()) as Record<string, unknown> | null;
+        return HttpResponse.json({
+          success: true,
+          data: { id: '671e00000000000000000099', workflowStatus: 'APPROVED' },
+        });
+      }),
+    );
+
+    renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
+
+    expect(await screen.findByText('100,08 m²')).toBeInTheDocument();
+    expect(screen.getAllByText('278 Viên · 100,08 m²').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
+    const approvalInput = screen.getByRole('spinbutton', { name: 'Số lượng duyệt GAC-60' });
+    expect(approvalInput).toHaveValue(100.08);
+    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
+
+    fireEvent.change(approvalInput, { target: { value: '10' } });
+    expect(screen.getByText('Tổng duyệt: 28 Viên')).toBeInTheDocument();
+    fireEvent.blur(approvalInput);
+    await waitFor(() => expect(approvalInput).toHaveValue(10.08));
+
+    fireEvent.change(screen.getByLabelText('Lý do duyệt giảm dòng 1'), {
+      target: { value: 'Giảm theo tồn kho' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Duyệt/ }));
+
+    await waitFor(() => expect(capturedReviewBody).not.toBeNull());
+    expect(capturedReviewBody).toMatchObject({
+      decision: 'APPROVE',
+      lines: [
+        {
+          lineId: 'line-area-1',
+          approvedQtyBase: '28',
+          reason: 'Giảm theo tồn kho',
+        },
+      ],
+    });
+    expect(
+      ((capturedReviewBody as Record<string, unknown> | null)?.lines as Array<Record<string, unknown>>)?.[0],
+    ).not.toHaveProperty('approvedEnteredQty');
+  });
+
+  it('supports match-all and reset-all-to-zero approval buttons', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000099',
+            documentNo: 'RR-AREA-001',
+            lines: [
+              {
+                ...mockReplenishmentDetail.lines[0],
+                id: 'line-area-1',
+                product: {
+                  id: 'prod-area-1',
+                  sku: 'GAC-60',
+                  name: 'Gạch lát 60x60',
+                  isActive: true,
+                  wholeBaseUnits: true,
+                },
+                enteredQty: '100.08',
+                enteredUnit: 'M2',
                 enteredUom: { id: 'uom-m2', code: 'M2', name: 'm²', areaMm2: '1000000' },
                 conversionSnapshot: '2.777777777778',
                 qtyBase: '278',
@@ -298,16 +377,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     );
 
     renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
-
-    expect(await screen.findByText('278 Viên')).toBeInTheDocument();
-    expect(screen.getByText('→ 278 Viên')).toBeInTheDocument();
-    expect(screen.getAllByText('Làm tròn lên từ 277,778')).toHaveLength(2);
-    const approvalInput = screen.getByRole('spinbutton', { name: 'Số lượng duyệt GAC-60' });
-    expect(approvalInput).toHaveValue(100);
-    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
-
-    fireEvent.change(approvalInput, { target: { value: '10' } });
-    expect(screen.getByText('Tổng duyệt: 28 Viên')).toBeInTheDocument();
+    expect(await screen.findByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Đặt về 0/ }));
     expect(screen.getByText('Tổng duyệt: 0 Viên')).toBeInTheDocument();

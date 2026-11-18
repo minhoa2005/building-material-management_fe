@@ -1,10 +1,12 @@
 import type { ComponentProps } from "react";
-import { render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { Form } from "@shared/ui";
 import { store } from "@app/store";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReplenishmentProductTable } from "./ReplenishmentProductTable";
+
+afterEach(cleanup);
 
 const mockProduct = {
   id: "p1",
@@ -185,7 +187,7 @@ describe("ReplenishmentProductTable", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows rounding indicator only when an area quantity is rounded up", () => {
+  it("overwrites area quantity on blur, displays breakdown without rounding label, and rejects fractional whole units", async () => {
     const areaProduct = {
       id: "p-area",
       sku: "GAC-60",
@@ -194,29 +196,45 @@ describe("ReplenishmentProductTable", () => {
       wholeBaseUnits: true,
       units: [
         { id: "u1", code: "PIECE", name: "Viên", basePerUnit: "1" },
-        { id: "u2", code: "M2", name: "m²", basePerUnit: "2.777777777778", areaMm2: "1000000" },
+        { id: "u2", code: "BOX", name: "Thùng", basePerUnit: "4", isCarton: true },
+        { id: "u3", code: "M2", name: "m²", basePerUnit: "2.777777777778", areaMm2: "1000000" },
       ],
     };
 
-    function AreaWrapper({ enteredQty }: { enteredQty: string }) {
+    function AreaWrapper({
+      initialEnteredQty,
+      initialUnit = "M2",
+      onInvalidate = vi.fn(),
+    }: {
+      initialEnteredQty: string;
+      initialUnit?: string;
+      onInvalidate?: () => void;
+    }) {
       const [form] = Form.useForm();
-      const lines = [{ productId: "p-area", enteredUnit: "M2", enteredQty }];
+      const watchedLines = Form.useWatch("lines", form) || [
+        { productId: "p-area", enteredUnit: initialUnit, enteredQty: initialEnteredQty },
+      ];
       return (
         <Provider store={store}>
-          <Form form={form} initialValues={{ lines }}>
+          <Form
+            form={form}
+            initialValues={{
+              lines: [{ productId: "p-area", enteredUnit: initialUnit, enteredQty: initialEnteredQty }],
+            }}
+          >
             <Form.List name="lines">
               {(fields, { remove }) => (
                 <ReplenishmentProductTable
                   fields={fields}
                   remove={remove}
                   form={form}
-                  lines={lines}
+                  lines={watchedLines}
                   products={[areaProduct]}
                   sources={[]}
                   evaluations={[]}
                   warehouseId="w"
                   authorized={true}
-                  onInvalidate={vi.fn()}
+                  onInvalidate={onInvalidate}
                 />
               )}
             </Form.List>
@@ -225,12 +243,28 @@ describe("ReplenishmentProductTable", () => {
       );
     }
 
-    const { rerender } = render(<AreaWrapper enteredQty="100" />);
-    expect(screen.getByText("→ 278 Viên")).toBeInTheDocument();
-    expect(screen.getByText("Làm tròn lên")).toBeInTheDocument();
+    const onInvalidate = vi.fn();
+    render(<AreaWrapper initialEnteredQty="20" onInvalidate={onInvalidate} />);
+    const input = screen.getByLabelText("Số lượng yêu cầu");
+    expect(screen.getByText("14 Thùng · 56 Viên · 20,16 m²")).toBeInTheDocument();
+    expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
 
-    rerender(<AreaWrapper enteredQty="0.36" />);
-    expect(screen.getByText("≈ 1 Viên")).toBeInTheDocument();
-    expect(screen.queryByText("Làm tròn lên")).not.toBeInTheDocument();
+    fireEvent.blur(input);
+    await waitFor(() => expect(input).toHaveValue("20.16"));
+    expect(onInvalidate).toHaveBeenCalled();
+
+    cleanup();
+    render(<AreaWrapper initialEnteredQty="3.5" initialUnit="BOX" />);
+    const cartonInput = screen.getByLabelText("Số lượng yêu cầu");
+    fireEvent.change(cartonInput, { target: { value: "3,5" } });
+    expect(await screen.findByText("Số thùng phải là số nguyên")).toBeInTheDocument();
+
+    cleanup();
+    render(<AreaWrapper initialEnteredQty="50" initialUnit="PIECE" />);
+    const pieceInput = screen.getByLabelText("Số lượng yêu cầu");
+    fireEvent.change(pieceInput, { target: { value: "55.5" } });
+    expect(
+      await screen.findByText("Số lượng theo đơn vị gốc phải là số nguyên"),
+    ).toBeInTheDocument();
   });
 });

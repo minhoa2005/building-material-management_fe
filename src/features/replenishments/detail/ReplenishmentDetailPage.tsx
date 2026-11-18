@@ -45,14 +45,13 @@ import type {
   EvaluationAcknowledgment,
   ReplenishmentDetail,
   ReplenishmentLineDetail,
+  ReplenishmentOptionUnit,
   ReplenishmentWorkflowStatus,
 } from '@features/replenishments/replenishmentTypes';
 import {
-  approvedBaseQuantity,
   eligiblePurchaseLines,
   formatDate,
   formatDateTime,
-  roundsUpToWhole,
 } from '../components/replenishmentUtils';
 import { ReplenishmentActionDialogs } from './components/ReplenishmentActionDialogs';
 import { ReplenishmentHistoryTab } from './components/ReplenishmentHistoryTab';
@@ -141,12 +140,13 @@ const ReplenishmentDetailContent: React.FC<{
   );
 
   const productLookupMap = useMemo(() => {
-    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string }>();
+    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string; units?: ReplenishmentOptionUnit[] }>();
     (optionsRes?.data?.products || []).forEach((p) => {
       map.set(p.id, {
         sku: p.sku,
         name: p.name,
         imageUrl: p.imageUrls?.[0],
+        units: p.units,
       });
     });
     return map;
@@ -207,30 +207,22 @@ const ReplenishmentDetailContent: React.FC<{
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
         const sourceLines = detailData.lines || [];
         const invalidQty = sourceLines.find((line) => {
-          const value = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
-          return !Number.isFinite(value) || value < 0 || value > Number(line.enteredQty || 0);
+          const reqBase = Number(line.qtyBase || 0);
+          const value = approvedQtys[line.id] ?? reqBase;
+          return !Number.isFinite(value) || value < 0 || value > reqBase;
         });
         if (invalidQty) {
           message.error(`Dòng ${invalidQty.lineNo}: nhập lượng duyệt từ 0 đến lượng đề nghị.`);
           return;
         }
         const lines = sourceLines.map((line) => {
-          const userQty = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
-          const reqQty = Number(line.enteredQty || 0);
-          const approvedBase =
-            userQty === reqQty
-              ? line.qtyBase
-              : approvedBaseQuantity(
-                  String(userQty),
-                  line.conversionSnapshot || '1',
-                  roundsUpToWhole(line),
-                );
+          const reqBase = Number(line.qtyBase || 0);
+          const approvedBase = approvedQtys[line.id] ?? reqBase;
           return {
             lineId: line.id,
-            approvedEnteredQty: String(userQty),
             approvedQtyBase: String(approvedBase),
             reason:
-              Number(approvedBase) < Number(line.qtyBase)
+              approvedBase < reqBase
                 ? lineReasons[line.id]?.trim() || ''
                 : undefined,
           };
@@ -427,7 +419,7 @@ const ReplenishmentDetailContent: React.FC<{
     if (detailData?.lines) {
       const next: Record<string, number> = {};
       detailData.lines.forEach((l) => {
-        next[l.id] = Number(l.enteredQty || 0);
+        next[l.id] = Number(l.qtyBase || 0);
       });
       setApprovedQtys(next);
       message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
@@ -497,11 +489,14 @@ const ReplenishmentDetailContent: React.FC<{
 
   const approvedLineBase = (l: ReplenishmentLineDetail) =>
     approvedQtys[l.id] != null
-      ? (() => {
-          const base = approvedQtys[l.id] * Number(l.conversionSnapshot || 1);
-          return roundsUpToWhole(l) ? Math.ceil(Number(base.toFixed(6))) : base;
-        })()
-      : Number(l.approvedQtyBase ?? (normalizedStatus === 'APPROVED' ? l.qtyBase : 0) ?? 0);
+      ? Number.isNaN(approvedQtys[l.id])
+        ? 0
+        : approvedQtys[l.id]
+      : Number(
+          l.approvedQtyBase ??
+            (normalizedStatus === 'APPROVED' || canApprove ? l.qtyBase : 0) ??
+            0,
+        );
 
   const totalApprovedQtyBase = detailData?.lines
     ? detailData.lines.reduce((sum, l) => sum + approvedLineBase(l), 0)

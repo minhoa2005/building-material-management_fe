@@ -46,12 +46,19 @@ export function PurchaseReceiptReview({
       key: 'qty',
       align: 'right' as const,
       render: (_: unknown, line: ReceivingDocumentLine) => {
+        const formatVi = (val?: string | number | null) =>
+          val == null || val === ''
+            ? '—'
+            : Number.isFinite(Number(val))
+              ? Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
+              : String(val);
         const uom = line.enteredUomCodeSnapshot;
+        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
+        const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
         return (
           <div className="text-right">
             <span className="tabular-nums font-semibold text-text-main">
-              {line.qtyBase}
-              {line.baseUnitSnapshot ? ` ${line.baseUnitSnapshot}` : (uom && line.enteredQty === line.qtyBase ? ` ${uom}` : '')}
+              {formatVi(line.qtyBase)} {baseUnit}
             </span>
             {line.baseUnitSnapshot && line.packagingSnapshot?.baseUnitsPerPackage && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
@@ -60,8 +67,7 @@ export function PurchaseReceiptReview({
             )}
             {line.enteredQty !== undefined && line.enteredQty !== line.qtyBase && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {line.enteredQty}
-                {uom ? ` ${uom}` : ''} (chứng từ)
+                {formatVi(line.enteredQty)} {enteredUnit} (chứng từ)
               </div>
             )}
           </div>

@@ -143,10 +143,17 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         r.orderUnitQty ? (
           <div className="tabular-nums">
             <div className="font-semibold text-text-main">{r.orderUnitQty}</div>
-            <div className="text-(length:--font-size-sm) text-text-secondary">= {val} {r.uom}</div>
+            <div className="text-(length:--font-size-sm) text-text-secondary">
+              = {Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {r.uom}
+            </div>
           </div>
         ) : (
-          <span className="font-semibold tabular-nums text-text-main">{val}</span>
+          <span className="font-semibold tabular-nums text-text-main">
+            <span>{val}</span>
+            {r.uom && r.uom !== '—' && (
+              <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+            )}
+          </span>
         ),
     },
     {
@@ -154,13 +161,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'receivedQty',
       key: 'receivedQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
             Number(val) > 0 ? 'text-text-main' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -169,13 +179,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'draftCommitmentQty',
       key: 'draftCommitmentQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums ${
             Number(val) > 0 ? 'font-medium text-text-main' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -184,13 +197,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'outstandingQty',
       key: 'outstandingQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
             Number(val) > 0 ? 'text-brand' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -199,13 +215,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'cancelledQty',
       key: 'cancelledQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums ${
             Number(val) > 0 ? 'text-status-danger font-medium' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },

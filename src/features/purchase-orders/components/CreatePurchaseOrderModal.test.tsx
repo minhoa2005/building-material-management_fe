@@ -72,7 +72,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.getByText('TILE-PRIM-80')).toBeInTheDocument();
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
     expect(screen.getAllByText('Số lượng duyệt')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Đơn giá (VND)')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Đơn giá (VNĐ/đơn vị)')[0]).toBeInTheDocument();
     expect(screen.getAllByText(/^Tối đa/)[0]).toBeInTheDocument();
     expect(screen.getAllByText('Số lượng đặt mua')[0]).toBeInTheDocument();
     expect(document.querySelector('.visible-table-scroll.po-lines-table')).toBeInTheDocument();
@@ -174,7 +174,9 @@ describe('CreatePurchaseOrderModal', () => {
       fireEvent.change(qty, { target: { value: enteredQty } });
       expect(qty).toHaveAttribute('aria-invalid', 'true');
       fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
-      expect(await screen.findByText(/vượt giới hạn/)).toBeInTheDocument();
+      expect(
+        (await screen.findAllByText(enteredQty === '3.5' ? 'Số thùng phải là số nguyên' : /vượt giới hạn/)).length,
+      ).toBeGreaterThan(0);
       expect(payloads).toHaveLength(0);
     }
 
@@ -190,8 +192,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.5');
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125,000.50' } });
     expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.50');
-    expect(screen.getByText(/500\.002 ₫/)).toBeInTheDocument();
-    expect(screen.getByText(/500\.002 VND/)).toBeInTheDocument();
+    expect(screen.getAllByText(/500\.002 VNĐ/).length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
@@ -203,6 +204,44 @@ describe('CreatePurchaseOrderModal', () => {
     expect(onSuccess).toHaveBeenCalledWith('po-1');
   });
 
+  it('keeps the RR lot carton factor when switching back to the RR unit', async () => {
+    server.use(
+      http.get('*/replenishments/options', () =>
+        HttpResponse.json({ success: true, data: { products: [{ id: 'prod-1', units: [
+          { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
+          { code: 'BOX', name: 'Hộp', basePerUnit: '4', isCarton: true },
+        ] }] } }),
+      ),
+    );
+    const rrLine = {
+      ...mockApprovedReplenishmentDetail.lines[0],
+      id: 'rr-line-1',
+      approvedQtyBase: '15',
+      conversionSnapshot: '5',
+      product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true },
+      enteredUom: { id: 'box', code: 'BOX', name: 'Hộp', isCarton: true },
+      baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+    };
+    const rrDetail = {
+      ...mockApprovedReplenishmentDetail,
+      lines: [rrLine],
+      purchaseLineLinks: [],
+      latestDecision: { id: 'approval-1', decision: 'APPROVE' },
+    } as unknown as ReplenishmentDetail;
+    renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
+
+    const qty = await screen.findByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    expect(qty).toHaveValue(3);
+    const unit = screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' });
+    fireEvent.mouseDown(unit);
+    fireEvent.click(await screen.findByText('Viên', { selector: '.ant-select-item-option-content' }));
+    expect(qty).toHaveValue(15);
+    fireEvent.mouseDown(unit);
+    fireEvent.click(await screen.findByText('Hộp', { selector: '.ant-select-item-option-content' }));
+    // 15 pieces at the lot's 5 per carton, not ceil(15 / 4) = 4 at the product default.
+    expect(qty).toHaveValue(3);
+  });
+
   it('prefills the expected date from the RR needed date in Vietnam time, not UTC', async () => {
     // RR stores 10/12/2026 as local midnight UTC+7 = 2026-12-09T17:00:00Z.
     const rrDetail = { ...mockApprovedReplenishmentDetail, neededOn: '2026-12-09T17:00:00.000Z' } as unknown as ReplenishmentDetail;
@@ -211,16 +250,15 @@ describe('CreatePurchaseOrderModal', () => {
     await waitFor(() => expect(dialog.querySelector('input[type="date"]')).toHaveValue('2026-12-10'));
   });
 
-  it('prefills the approved m2 itself, not the rounded-up pieces converted back', async () => {
+  it('prefills approved m2 derived from base pieces (4,32 m² for 12 pieces), overwrites on blur, and blocks 5 m²', async () => {
     server.use(
       http.get('*/suppliers/names', () => HttpResponse.json({ success: true, data: [{ id: 'sup-1', name: 'NCC Prime' }] })),
     );
-    // 4 m2 approved = 11.11 pieces, rounded up to 12; 12 / 2.777777777778 would show 4.32 m2.
+    // 12 approved pieces / 2.777777777778 = 4.32 m².
     const rrLine = {
       ...mockApprovedReplenishmentDetail.lines[0],
       id: 'rr-line-1',
       approvedQtyBase: '12',
-      approvedEnteredQty: '4',
       conversionSnapshot: '2.777777777778',
       product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true, wholeBaseUnits: true },
       enteredUom: { id: 'm2', code: 'M2', name: 'm²', areaMm2: '1000000' },
@@ -233,8 +271,15 @@ describe('CreatePurchaseOrderModal', () => {
     renderModal({ open: true, onClose: vi.fn(), onSuccess: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80')).toHaveValue(4);
+    const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    expect(qty).toHaveValue(4.32);
+    expect(screen.getByText('4,32 m²')).toBeInTheDocument();
+    expect(screen.getByText('12 Viên')).toBeInTheDocument();
     expect(screen.getByText('= 12 Viên')).toBeInTheDocument();
+    expect(screen.getByText('Tối đa 4.32 m²')).toBeInTheDocument();
+
+    fireEvent.change(qty, { target: { value: '5' } });
+    expect(qty).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('prefills an area-unit RR line with the remaining m2 the BE accepts', async () => {
@@ -310,7 +355,6 @@ describe('CreatePurchaseOrderModal', () => {
       ...mockApprovedReplenishmentDetail.lines[0],
       id: 'rr-line-1',
       approvedQtyBase: '12',
-      approvedEnteredQty: '4',
       conversionSnapshot: '2.777777777778',
       product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true, wholeBaseUnits: true },
       enteredUom: { id: 'm2', code: 'M2', name: 'Mét vuông', areaMm2: '1000000' },
@@ -327,8 +371,8 @@ describe('CreatePurchaseOrderModal', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     expect(screen.queryByText(/Mét vuông/i)).not.toBeInTheDocument();
-    expect(screen.getByText('/M2')).toBeInTheDocument();
-    expect(screen.getByText(/Tối đa 4 M2/)).toBeInTheDocument();
+    expect(screen.getByText('VNĐ/M2')).toBeInTheDocument();
+    expect(screen.getByText(/Tối đa 4\.32 M2/)).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
     expect(await screen.findByText('M2', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
@@ -337,5 +381,61 @@ describe('CreatePurchaseOrderModal', () => {
     // No separate inner .ant-table-body y-scrollport (scroll.y is omitted) and wrapper uses overflow-hidden
     expect(document.querySelector('.po-lines-table .ant-table-body')).not.toBeInTheDocument();
     expect(document.querySelector('.po-lines-table')).toHaveClass('overflow-hidden');
+  });
+
+  it('overwrites m2 on blur, formats line subtotal from normalized qty, and handles carton switching for 28 vs 30 pieces', async () => {
+    server.use(
+      http.get('*/suppliers/names', () =>
+        HttpResponse.json({ success: true, data: [{ id: 'sup-1', name: 'NCC Prime' }] }),
+      ),
+      http.get('*/replenishments/options', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            products: [
+              {
+                id: 'prod-1',
+                units: [
+                  { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
+                  { code: 'BOX', name: 'Thùng', basePerUnit: '4', isCarton: true },
+                  { code: 'M2', name: 'm²', basePerUnit: '2.777777777778', areaMm2: '1000000' },
+                ],
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const rrLine = {
+      ...mockApprovedReplenishmentDetail.lines[0],
+      id: 'rr-line-1',
+      approvedQtyBase: '30',
+      conversionSnapshot: '2.777777777778',
+      product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true, wholeBaseUnits: true },
+      enteredUom: { id: 'm2', code: 'M2', name: 'm²', areaMm2: '1000000' },
+      baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+    };
+    const rrDetail = {
+      ...mockApprovedReplenishmentDetail,
+      lines: [rrLine],
+      purchaseLineLinks: [],
+      latestDecision: { id: 'approval-1', decision: 'APPROVE' },
+    } as unknown as ReplenishmentDetail;
+
+    renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    fireEvent.change(qty, { target: { value: '10' } });
+    fireEvent.blur(qty);
+    await waitFor(() => expect(qty).toHaveValue(10.08));
+    fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '100000' } });
+    expect(screen.getAllByText(/1\.008\.000 VNĐ/).length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
+    fireEvent.click(await screen.findByText('Thùng', { selector: '.ant-select-item-option-content' }));
+    // 30 approved pieces at 4/carton -> 8 cartons (32 pieces) allowed, 9 cartons blocked.
+    expect(qty).toHaveValue(8);
+    expect(screen.getByText(/Tối đa 8 Thùng/)).toBeInTheDocument();
   });
 });

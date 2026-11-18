@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
-import { vnToday } from '@shared/lib';
+import { baseToUnitQty, formatCurrency, normalizeQuantity, vnToday } from '@shared/lib';
 import {
   CalendarOutlined,
   CheckOutlined,
@@ -35,13 +35,13 @@ import {
 } from '@features/replenishments';
 import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
 import {
-  capToApprovedEntered,
   exceedsQuantityLimit,
   formatLineAmount,
   formatUomLabel,
   MAX_LINE_NOTE_LENGTH,
   maxEnteredQty,
   orderedBaseNote,
+  orderedBaseQuantity,
   parseDecimalToScaled,
   quantityLimitText,
   sumLineAmounts,
@@ -67,16 +67,18 @@ interface LineRowState {
   uomName: string;
   factor: string;
   roundArea: boolean;
+  isCarton: boolean;
   sourceUomCode: string;
   sourceUomName: string;
   sourceFactor: string;
   sourceRoundArea: boolean;
+  sourceIsCarton: boolean;
   baseUomCode?: string | null;
   baseUomName?: string | null;
   wholeBaseUnits?: boolean;
   approvedQtyBase: number;
   remainingQtyBase: number;
-  approvedEnteredQty: number;
+  approvedSourceQty: string;
   enteredQty: string;
   unitPurchasePrice: string;
   note: string;
@@ -167,20 +169,18 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
         const remainingBase = Math.max(0, approvedBase - linkedBase);
 
-        const conv = Number(line.conversionSnapshot || '1') || 1;
-        // Prefer the amount the approver entered; dividing the rounded-up pieces would drift (28 pieces ≠ 10 m²).
-        // Older approvals have no entered amount; an approval in full equals what was requested.
-        const approvedEntered = line.approvedEnteredQty != null
-          ? Number(line.approvedEnteredQty)
-          : Number(line.qtyBase) === approvedBase
-            ? Number(line.enteredQty)
-            : conv > 0 ? approvedBase / conv : approvedBase;
-        const roundedApprovedEntered = Math.round(approvedEntered * 1_000_000) / 1_000_000;
-
         const uomCode = line.enteredUom?.code || line.baseUom?.code || '';
         const factor = line.conversionSnapshot || '1';
-        const roundArea = Boolean(line.product?.wholeBaseUnits && line.enteredUom?.areaMm2 != null && uomCode !== line.baseUom?.code);
-        const { exact, packaged } = maxEnteredQty(remainingBase, factor, roundArea);
+        const isBase = uomCode === line.baseUom?.code;
+        const roundArea = Boolean(line.product?.wholeBaseUnits !== false && line.enteredUom?.areaMm2 != null && !isBase);
+        const isCarton = Boolean(line.enteredUom?.isCarton);
+        const approvedSourceQty = baseToUnitQty(
+          approvedBase,
+          { code: uomCode, basePerUnit: factor, areaMm2: roundArea ? '1' : null, isCarton, isBase },
+          line.product?.wholeBaseUnits !== false,
+        );
+        const { exact, packaged } = maxEnteredQty(remainingBase, factor, roundArea, isCarton);
+        const prefillQty = isCarton ? packaged : exact;
         const uomName = formatUomLabel(
           line.enteredUom?.name || line.enteredUom?.code ? line.enteredUom : line.baseUom,
           'Đơn vị',
@@ -196,18 +196,19 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           uomName,
           factor,
           roundArea,
+          isCarton,
           sourceUomCode: uomCode,
           sourceUomName: uomName,
           sourceFactor: factor,
           sourceRoundArea: roundArea,
+          sourceIsCarton: isCarton,
           baseUomCode: line.baseUom?.code,
           baseUomName: formatUomLabel(line.baseUom),
           wholeBaseUnits: line.product?.wholeBaseUnits,
           approvedQtyBase: approvedBase,
           remainingQtyBase: remainingBase,
-          approvedEnteredQty: roundedApprovedEntered,
-          // Nothing ordered yet: suggest the approved amount itself, not pieces converted back (4 m² ≠ 12 pieces / 0.36).
-          enteredQty: String((linkedBase === 0 && roundedApprovedEntered) || exact || packaged || ''),
+          approvedSourceQty,
+          enteredQty: String(prefillQty || ''),
           unitPurchasePrice: '',
           note: '',
           selected: remainingBase > 0,
@@ -225,25 +226,27 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
   const selectedLines = useMemo(() => lineRows.filter((r) => r.selected), [lineRows]);
 
-  const limitsFor = (row: LineRowState) => {
-    const limit = maxEnteredQty(row.remainingQtyBase, row.factor, row.roundArea);
-    return row.uomCode === row.sourceUomCode ? capToApprovedEntered(limit, row.approvedEnteredQty) : limit;
-  };
-
   const unitsFor = (row: LineRowState) => unitOptions.data?.data?.products?.find((p) => p.id === row.productId)?.units ?? [];
+
+  const limitsFor = (row: LineRowState) => {
+    const unit = unitsFor(row).find((option) => option.code === row.uomCode);
+    const isCarton = Boolean(unit ? unit.isCarton : row.isCarton);
+    return maxEnteredQty(row.remainingQtyBase, row.factor, row.roundArea, isCarton);
+  };
 
   const handleUnitChange = (row: LineRowState, uomCode: string) => {
     const unit = unitsFor(row).find((option) => option.code === uomCode);
     const isSource = uomCode === row.sourceUomCode;
+    // The RR unit keeps its snapshot factor, matching the BE (a lot carton may differ from the product default).
     const factor = isSource ? row.sourceFactor : unit?.basePerUnit;
     if (!factor) return;
-    const roundArea = isSource ? row.sourceRoundArea : Boolean(row.wholeBaseUnits && unit?.areaMm2 != null && uomCode !== row.baseUomCode);
-    const base = maxEnteredQty(row.remainingQtyBase, factor, roundArea);
-    const { exact, packaged } = isSource ? capToApprovedEntered(base, row.approvedEnteredQty) : base;
-    const enteredQty = String((unit?.isCarton ? packaged : exact) || '');
+    const isCarton = Boolean(unit ? unit.isCarton : isSource ? row.sourceIsCarton : false);
+    const roundArea = isSource ? row.sourceRoundArea : Boolean(row.wholeBaseUnits !== false && unit?.areaMm2 != null && uomCode !== row.baseUomCode);
+    const { exact, packaged } = maxEnteredQty(row.remainingQtyBase, factor, roundArea, isCarton);
+    const enteredQty = String((isCarton ? packaged : exact) || '');
     const nextUomName = unit ? formatUomLabel(unit, row.sourceUomName) : row.sourceUomName;
     setLineRows((prev) => prev.map((r) => r.rowKey === row.rowKey ? {
-      ...r, uomCode, factor, roundArea, enteredQty, uomName: nextUomName,
+      ...r, uomCode, factor, roundArea, isCarton, enteredQty, uomName: nextUomName,
     } : r));
   };
 
@@ -252,16 +255,28 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     if (!row.selected) return { qtyError: undefined, noteError: undefined, priceError: undefined };
     const priceError = row.touchedPrice || submitAttempted ? validateUnitPrice(row.unitPurchasePrice) : undefined;
 
+    const unit = unitsFor(row).find((option) => option.code === row.uomCode);
+    const isCarton = Boolean(unit ? unit.isCarton : row.isCarton);
+    const isBase = row.uomCode === row.baseUomCode;
+    const isWhole = isCarton || (isBase && row.wholeBaseUnits !== false);
     const parsedQty = parseDecimalToScaled(row.enteredQty);
     const showInvalidQty = Boolean(row.touchedQty || submitAttempted);
+    const limit = limitsFor(row);
 
     let qtyError: string | undefined;
     if (parsedQty === null || parsedQty <= 0n) {
       if (showInvalidQty) {
         qtyError = 'Số lượng phải lớn hơn 0 (tối đa 6 chữ số thập phân)';
       }
-    } else if (exceedsQuantityLimit(parsedQty, limitsFor(row))) {
-      qtyError = quantityLimitText(limitsFor(row), row.uomName);
+    } else if (isWhole && parsedQty % 1_000_000n !== 0n) {
+      qtyError = isCarton ? 'Số thùng phải là số nguyên' : 'Số lượng theo đơn vị gốc phải là số nguyên';
+    } else if (exceedsQuantityLimit(parsedQty, limit)) {
+      qtyError = quantityLimitText(limit, row.uomName);
+    } else if (row.roundArea) {
+      const ordered = orderedBaseQuantity(row.enteredQty, row.factor, true, row.remainingQtyBase);
+      if (ordered && Number(ordered.over) > 0) {
+        qtyError = quantityLimitText(limit, row.uomName);
+      }
     }
     return { qtyError, noteError, priceError };
   };
@@ -276,6 +291,29 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     setLineRows((prev) =>
       prev.map((r) => (r.rowKey === rowKey ? { ...r, enteredQty: val, touchedQty: true } : r)),
     );
+  };
+
+  const handleQtyBlur = (row: LineRowState) => {
+    if (!row.enteredQty.trim()) return;
+    const unit = unitsFor(row).find((option) => option.code === row.uomCode);
+    const isCarton = Boolean(unit ? unit.isCarton : row.isCarton);
+    const isBase = row.uomCode === row.baseUomCode;
+    const norm = normalizeQuantity(
+      row.enteredQty,
+      {
+        code: row.uomCode,
+        basePerUnit: row.factor,
+        isCarton,
+        areaMm2: row.roundArea ? '1' : null,
+        isBase,
+      },
+      row.wholeBaseUnits !== false,
+    );
+    if (!norm.error && norm.enteredQty && norm.enteredQty !== row.enteredQty) {
+      setLineRows((prev) =>
+        prev.map((r) => (r.rowKey === row.rowKey ? { ...r, enteredQty: norm.enteredQty, touchedQty: true } : r)),
+      );
+    }
   };
 
   const handleNoteChange = (rowKey: string, note: string) => {
@@ -326,6 +364,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     let hasNoteError = false;
     let hasExceededLimit = false;
     let hasPriceError = false;
+    let wholeUnitError: string | undefined;
 
     for (const line of selectedLines) {
       if (validateUnitPrice(line.unitPurchasePrice)) hasPriceError = true;
@@ -336,8 +375,14 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       if (validateLineNote(line.note)) {
         hasNoteError = true;
       }
-      if (parsed !== null && exceedsQuantityLimit(parsed, limitsFor(line))) {
-        hasExceededLimit = true;
+      const { qtyError } = getRowValidation(line);
+      if (qtyError) {
+        if (qtyError.startsWith('Tối đa')) {
+          hasExceededLimit = true;
+        } else if (!wholeUnitError) {
+          wholeUnitError = qtyError;
+        }
+        hasQtyError = true;
       }
     }
 
@@ -355,7 +400,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       setFormError(
         hasExceededLimit
           ? 'Số lượng đặt mua vượt giới hạn của một hoặc nhiều dòng.'
-          : 'Vui lòng kiểm tra lại số lượng đặt mua của các mặt hàng đã chọn.',
+          : wholeUnitError || 'Vui lòng kiểm tra lại số lượng đặt mua của các mặt hàng đã chọn.',
       );
       return;
     }
@@ -389,10 +434,20 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         creationKey,
         lines: selectedLines.map((l) => {
           const trimmedNote = l.note.trim();
+          const unit = unitsFor(l).find((option) => option.code === l.uomCode);
+          const isCarton = Boolean(unit ? unit.isCarton : l.isCarton);
+          const isBase = l.uomCode === l.baseUomCode;
+          const norm = l.roundArea
+            ? normalizeQuantity(
+                l.enteredQty,
+                { code: l.uomCode, basePerUnit: l.factor, isCarton, areaMm2: '1', isBase },
+                l.wholeBaseUnits !== false,
+              )
+            : null;
           return {
             rrLineId: l.rrLineId,
             approvalId,
-            enteredQty: l.enteredQty.trim(),
+            enteredQty: norm && !norm.error ? norm.enteredQty : l.enteredQty.trim(),
             uomCode: l.uomCode,
             unitPurchasePrice: l.unitPurchasePrice.trim(),
             ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -463,14 +518,19 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     {
       title: 'Số lượng duyệt',
       key: 'approved',
-      width: 120,
+      width: 140,
       align: 'right',
       className: 'align-top',
       render: (_, row) => (
-        <div className="pt-2 whitespace-nowrap">
-          <span className="text-(length:--font-size-md) font-semibold text-text-main tabular-nums">
-            {row.approvedEnteredQty.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {row.sourceUomName}
-          </span>
+        <div className="pt-1.5 space-y-0.5 whitespace-nowrap">
+          <div className="text-(length:--font-size-md) font-semibold text-text-main tabular-nums">
+            {Number(row.approvedSourceQty).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {row.sourceUomName}
+          </div>
+          {row.sourceUomCode !== row.baseUomCode && row.baseUomName && (
+            <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+              {row.approvedQtyBase.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {row.baseUomName}
+            </div>
+          )}
         </div>
       ),
     },
@@ -524,6 +584,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               value={row.enteredQty}
               disabled={!row.selected || row.remainingQtyBase <= 0}
               onChange={(e) => handleQtyChange(row.rowKey, e.target.value)}
+              onBlur={() => handleQtyBlur(row)}
               className="w-full text-right font-medium tabular-nums"
               suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">{row.uomName}</span>}
             />
@@ -542,14 +603,19 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       },
     },
     {
-      title: 'Đơn giá (VND)',
+      title: 'Đơn giá (VNĐ/đơn vị)',
       key: 'unitPurchasePrice',
       width: 210,
       align: 'right',
       className: 'align-top',
       render: (_, row) => {
         const { priceError } = getRowValidation(row);
-        const lineAmount = !priceError && row.selected ? formatLineAmount(row.enteredQty, row.unitPurchasePrice) : null;
+        const lineAmount = !priceError && row.selected
+          ? formatLineAmount(row.enteredQty, row.unitPurchasePrice, {
+              factor: row.factor,
+              roundArea: row.roundArea,
+            })
+          : null;
         return (
           <div className="min-w-[180px] py-0.5 text-left">
             <Input
@@ -560,7 +626,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               value={row.unitPurchasePrice.replace(/^(\d+)/, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','))}
               disabled={!row.selected || row.remainingQtyBase <= 0}
               onChange={(e) => handlePriceChange(row.rowKey, e.target.value.replace(/,/g, ''))}
-              suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">/{row.uomName}</span>}
+              suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">VNĐ/{row.uomName}</span>}
               className="w-full text-right font-medium tabular-nums"
             />
             {priceError ? (
@@ -568,7 +634,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
             ) : (
               lineAmount !== null && (
                 <div className="text-(length:--font-size-sm) text-text-secondary mt-1 tabular-nums text-right">
-                  Thành tiền: <strong className="font-semibold text-text-main">{lineAmount} ₫</strong>
+                  Thành tiền: <strong className="font-semibold text-text-main">{lineAmount} VNĐ</strong>
                 </div>
               )
             )}
@@ -670,7 +736,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 <span>
                   Tổng tiền:{' '}
                   <strong className="text-brand font-semibold tabular-nums">
-                    {Number(totalAmount).toLocaleString('vi-VN')} VND
+                    {formatCurrency(totalAmount)}
                   </strong>
                 </span>
               </>
