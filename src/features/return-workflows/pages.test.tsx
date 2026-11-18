@@ -22,10 +22,11 @@ function detail(resource: 'customer-returns' | 'supplier-returns') {
 describe('API return workflow screens', () => {
   beforeEach(() => { state.calls = []; state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
   afterEach(cleanup);
-  it('creates a customer request from its source without selecting a customer', () => {
+  it('uses a goods issue directly and allows a customer name when the source has none', () => {
     state.role = 'sales';
     render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
-    expect(screen.getByText(/Thông tin khách hàng được lấy từ chứng từ nguồn/)).toBeInTheDocument();
+    expect(screen.getAllByText(/không cần đơn bán/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
     expect(screen.getByText('Kho xử lý')).toBeInTheDocument();
   });

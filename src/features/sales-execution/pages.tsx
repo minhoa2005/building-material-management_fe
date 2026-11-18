@@ -2,6 +2,7 @@ import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Select, Table, Tag } from '@shared/ui';
+import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
@@ -15,15 +16,16 @@ export const errorText = (e: unknown) => (e as {
 const labels: Record<string, string> = { OPEN: 'Đang mở', DRAFT: 'Nháp', RELEASED: 'Đã giao kho', PARTIAL: 'Đang thực hiện', CONFIRMED: 'Đã soạn xong', PICKED: 'Đã soạn', POSTED: 'Đã ghi sổ', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn tất', DELIVERED: 'Đã giao' };
 const required = [{ required: true, message: 'Vui lòng nhập thông tin' }];
 const key = () => crypto.randomUUID();
-function Field({ name, label, options, type }: {
-    name: string;
+function Field({ name, label, options, type, loading }: {
+    name: string | (string | number)[];
     label: string;
     options?: {
         value: string;
         label: string;
     }[];
     type?: string;
-}) { return <Form.Item name={name} label={label} rules={required}>{options ? <Select showSearch optionFilterProp="label" options={options}/> : <Input type={type || 'text'}/>}</Form.Item>; }
+    loading?: boolean;
+}) { return <Form.Item name={name} label={label} rules={required}>{options ? <Select showSearch loading={loading} optionFilterProp="label" options={options}/> : <Input type={type || 'text'}/>}</Form.Item>; }
 export function ActionForm({ title, url, version, initial, prepare, children, onDone }: {
     title: string;
     url: string;
@@ -35,7 +37,7 @@ export function ActionForm({ title, url, version, initial, prepare, children, on
 }) {
     const [send, { isLoading }] = useExecutionCommandMutation(), [error, setError] = useState('');
     const retry = useRetryableCommand();
-    return <section className="border rounded-lg p-4 space-y-3 bg-white"><h2 className="font-semibold text-lg">{title}</h2>{error && <Alert type="error" message={error}/>}{retry.uncertain && <Alert type="warning" message="Chưa xác định kết quả. Bấm lại để kiểm tra đúng thao tác vừa gửi."/>}<Form layout="vertical" initialValues={initial} onFinish={async (values: Record<string, unknown>) => {
+    return <SectionCard title={title} className="!mb-0"><div className="space-y-4">{error && <Alert type="error" message={error}/>}{retry.uncertain && <Alert type="warning" message="Chưa xác định kết quả. Bấm lại để kiểm tra đúng thao tác vừa gửi."/>}<Form layout="vertical" initialValues={initial} onFinish={async (values: Record<string, unknown>) => {
             try {
                 setError('');
                 const body = { ...(prepare ? prepare(values) : values), idempotencyKey: key(), ...(version != null && { expectedVersion: version }) };
@@ -47,7 +49,7 @@ export function ActionForm({ title, url, version, initial, prepare, children, on
             catch (e) {
                 setError(errorText(e));
             }
-        }}>{children}<Button className="w-full md:w-auto" htmlType="submit" loading={isLoading}>{retry.uncertain ? 'Kiểm tra / thử lại' : title}</Button></Form></section>;
+        }}>{children}<div className="flex justify-end border-t border-border-divider pt-4"><Button className="w-full lg:w-auto" htmlType="submit" loading={isLoading}>{retry.uncertain ? 'Kiểm tra / thử lại' : title}</Button></div></Form></div></SectionCard>;
 }
 function Lines({ items }: {
     items: Item[];
@@ -65,30 +67,78 @@ export function PickingTasksPage() { return <DocumentList resource="/picking-tas
 export function CreateSalesOrderPage() {
     const navigate = useNavigate(), allowed = useHasPermission('sales_order:create'), options = useSalesExecutionOptionsQuery(undefined, { skip: !allowed }), [upload, { isLoading }] = useSalesSourceUploadMutation(), [receipt, setReceipt] = useState(''), [error, setError] = useState('');
     if (!allowed)
-        return <Alert type="error" message="Bạn chưa có quyền tạo đơn bán"/>;
-    return <main className="operations-page p-6 space-y-4"><Button to="/orders">Danh sách đơn bán</Button>{options.error && <Alert type="error" message={errorText(options.error)}/>}<ActionForm title="Tạo đơn bán" url="/sales-orders" initial={{ currencyCode: 'VND', sourceSystem: 'PAPER', lines: [{}] }} onDone={id => navigate('/orders/' + id)} prepare={v => {
+        return <PageContainer><Alert type="error" message="Bạn chưa có quyền tạo đơn bán"/></PageContainer>;
+    return <PageContainer>
+      <PageHeader className="max-[769px]:[&_.page-heading-actions]:w-full max-[769px]:[&_.page-heading-actions>a]:w-full" title="Tạo đơn bán" subtitle="Nhập thông tin khách hàng, chứng từ nguồn và sản phẩm trong đơn." extra={<Button className="w-full lg:w-auto" variant="outline" to="/orders">Danh sách đơn bán</Button>} />
+      {options.error && <Alert type="error" title={errorText(options.error)} action={<Button variant="outline" onClick={() => void options.refetch()}>Thử lại</Button>} />}
+      <ActionForm title="Thông tin đơn bán" url="/sales-orders" initial={{ currencyCode: 'VND', sourceSystem: 'PAPER', lines: [{}] }} onDone={id => navigate('/orders/' + id)} prepare={v => {
             if (!receipt)
                 throw Error('Vui lòng tải ảnh đơn nguồn trước khi lưu');
             return { customerName: v.customerName, customerPhone: v.customerPhone, neededOn: new Date(String(v.neededOn)).toISOString(), deliveryAddress: v.deliveryAddress, currencyCode: 'VND', source: { sourceSystem: v.sourceSystem, referenceNo: v.referenceNo }, evidenceReceipt: receipt, lines: v.lines };
         }}>
- <Field name="customerName" label="Tên khách hàng"/><Form.Item name="customerPhone" label="Điện thoại khách hàng"><Input maxLength={30} /></Form.Item><Field name="neededOn" label="Ngày cần hàng" type="datetime-local"/><Field name="deliveryAddress" label="Địa chỉ giao"/><Field name="sourceSystem" label="Nguồn đơn" options={[{ value: 'PAPER', label: 'Chứng từ giấy' }, { value: 'MISA', label: 'Đơn MISA sao chép' }]}/><Field name="referenceNo" label="Số đơn nguồn"/>
- <label className="block mb-3">Ảnh chứng từ nguồn<Input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoading} onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file)
-                return;
-            setReceipt('');
-            try {
-                setError('');
-                const form = new FormData();
-                form.append('file', file);
-                setReceipt((await upload(form).unwrap()).receipt);
-            }
-            catch (err) {
-                setError(errorText(err));
-            }
-        }}/></label>{receipt && <p>Đã tải ảnh nguồn.</p>}{error && <Alert type="error" message={error}/>}
- <Form.List name="lines">{(fields, { add, remove }) => <div className="space-y-3">{fields.map(({ key: k, name }) => <div key={k} className="grid grid-cols-2 gap-3 border p-3"><Form.Item name={[name, 'sourceLineKey']} label="Mã dòng nguồn" rules={required}><Input /></Form.Item><Form.Item name={[name, 'productId']} label="Sản phẩm" rules={required}><Select showSearch optionFilterProp="label" options={options.data?.products.map(p => ({ value: p.id, label: p.sku + ' · ' + p.name }))}/></Form.Item><Form.Item name={[name, 'lotId']} label="Lô khách yêu cầu (nếu có)"><Select allowClear showSearch optionFilterProp="label" options={options.data?.batches.map(b => ({ value: b.id, label: b.manufacturerLot }))}/></Form.Item><Form.Item name={[name, 'enteredUnit']} label="Đơn vị" rules={required}><Select options={(options.data?.units || []).map(u => ({ value: u.code, label: u.code }))}/></Form.Item><Form.Item name={[name, 'quantity']} label="Số lượng" rules={required}><Input inputMode="decimal"/></Form.Item><Form.Item name={[name, 'unitSellingPrice']} label="Giá một đơn vị bán" rules={required}><Input inputMode="decimal"/></Form.Item><Button onClick={() => remove(name)}>Bỏ dòng</Button></div>)}<Button onClick={() => add({})}>Thêm dòng</Button></div>}</Form.List>
- </ActionForm></main>;
+        <div className="space-y-8">
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold">Thông tin khách hàng và đơn hàng</h3>
+            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+              <Field name="customerName" label="Tên khách hàng" />
+              <Form.Item name="customerPhone" label="Điện thoại khách hàng"><Input maxLength={30} /></Form.Item>
+              <Field name="neededOn" label="Ngày cần hàng" type="datetime-local" />
+              <div className="lg:col-span-2"><Field name="deliveryAddress" label="Địa chỉ giao" /></div>
+            </div>
+          </section>
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold">Chứng từ nguồn</h3>
+            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+              <Field name="sourceSystem" label="Nguồn đơn" options={[{ value: 'PAPER', label: 'Chứng từ giấy' }, { value: 'MISA', label: 'Đơn MISA sao chép' }]} />
+              <Field name="referenceNo" label="Số đơn nguồn" />
+            </div>
+            <Form.Item label="Ảnh chứng từ nguồn" required>
+              <div className="space-y-3">
+                <Input type="file" aria-label="Ảnh chứng từ nguồn" aria-required="true" accept="image/png,image/jpeg,image/webp" disabled={isLoading} onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file)
+                      return;
+                  setReceipt('');
+                  try {
+                      setError('');
+                      const form = new FormData();
+                      form.append('file', file);
+                      setReceipt((await upload(form).unwrap()).receipt);
+                  }
+                  catch (err) {
+                      setError(errorText(err));
+                  }
+                }} />
+                {receipt && <Alert type="success" message="Đã tải ảnh chứng từ nguồn." />}
+                {error && <Alert type="error" message={error} />}
+              </div>
+            </Form.Item>
+          </section>
+          <section className="space-y-4">
+            <Form.List name="lines">{(fields, { add, remove }) => <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-lg font-semibold">Sản phẩm trong đơn</h3>
+                <Button variant="outline" onClick={() => add({})}>Thêm dòng hàng</Button>
+              </div>
+              {fields.map(({ key: k, name }, index) => <section key={k} className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="text-base font-semibold">Dòng hàng {index + 1}</h4>
+                  <Button variant="danger-outline" onClick={() => remove(name)}>Bỏ dòng</Button>
+                </div>
+                <div className="grid grid-cols-1 gap-x-6 rounded-lg border border-border-divider p-4 lg:grid-cols-2">
+                  <Form.Item name={[name, 'sourceLineKey']} label="Mã dòng nguồn" rules={required}><Input /></Form.Item>
+                  <Form.Item name={[name, 'productId']} label="Sản phẩm" rules={required}><Select showSearch loading={options.isFetching} optionFilterProp="label" options={options.data?.products.map(p => ({ value: p.id, label: p.sku + ' · ' + p.name }))}/></Form.Item>
+                  <Form.Item name={[name, 'lotId']} label="Lô khách yêu cầu (nếu có)"><Select allowClear showSearch loading={options.isFetching} optionFilterProp="label" options={options.data?.batches.map(b => ({ value: b.id, label: b.manufacturerLot }))}/></Form.Item>
+                  <Field name={[name, 'enteredUnit']} label="Đơn vị" loading={options.isFetching} options={(options.data?.units || []).map(u => ({ value: u.code, label: u.code }))} />
+                  <Form.Item name={[name, 'quantity']} label="Số lượng" rules={required}><Input inputMode="decimal"/></Form.Item>
+                  <Form.Item name={[name, 'unitSellingPrice']} label="Giá bán / đơn vị (VND)" rules={required}><Input inputMode="decimal"/></Form.Item>
+                </div>
+              </section>)}
+            </div>}</Form.List>
+          </section>
+        </div>
+      </ActionForm>
+    </PageContainer>;
 }
 function SourceEvidence({ doc }: {
     doc: Document;

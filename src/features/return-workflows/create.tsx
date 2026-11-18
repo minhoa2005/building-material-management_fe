@@ -24,7 +24,7 @@ import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Ưu tiên phiếu xuất kho có xác nhận khách đã nhận. Nguồn lịch sử được đánh dấu luồng cũ.' : undefined} rules={required}>
+      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần đơn bán.' : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
@@ -81,7 +81,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
   const sourceDocumentId = Object.values(selectedLines)[0]?.documentId;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId, ...(resource === 'customer-returns' && sourceDocumentId && { documentId: sourceDocumentId }), ...(resource === 'supplier-returns' && { lotId: balance?.lotId, balanceId }) };
-  const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined }); setSelectedLines({}); };
+  const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined, customerName: undefined }); setSelectedLines({}); };
   const submit = async (values: Values) => {
     setSubmitError('');
     try {
@@ -103,7 +103,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
-        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
+        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { customerName: values.customerName }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -155,7 +155,12 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code} · ${w.name}` }))}
               />
             </Form.Item>
-            {resource === 'customer-returns' && <p>Thông tin khách hàng được lấy từ chứng từ nguồn. Mỗi đề nghị trả dùng một phiếu xuất hoặc một nguồn lịch sử.</p>}
+            {resource === 'customer-returns' && <>
+              <Form.Item name="customerName" label="Tên khách hàng" rules={required}>
+                <Input disabled={Boolean(Object.values(selectedLines)[0]?.customerName)} />
+              </Form.Item>
+              <p className="text-sm text-text-muted lg:col-span-2">Chọn phiếu xuất bán đã ghi sổ; không cần đơn bán. Nếu phiếu chưa có tên khách, nhập tên tại đây.</p>
+            </>}
             {resource === 'supplier-returns' && (
               <Form.Item name="supplierId" label="Nhà cung cấp" rules={required}>
                 <RecordPicker kind="suppliers" title="Nhà cung cấp" />
@@ -287,16 +292,19 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 !warehouseId ||
                 (resource === 'supplier-returns' && !balanceId)
               }
-              onSelect={(index, row) => setSelectedLines((old) => ({ ...old, [index]: row }))}
-              onRemove={(index) =>
-                setSelectedLines((old) =>
-                  Object.fromEntries(
-                    Object.entries(old)
-                      .filter(([i]) => Number(i) !== index)
-                      .map(([i, row]) => [Number(i) > index ? Number(i) - 1 : i, row])
-                  )
-                )
-              }
+              onSelect={(index, row) => {
+                setSelectedLines((old) => ({ ...old, [index]: row }));
+                if (resource === 'customer-returns' && index === 0 && row.customerName) form.setFieldValue('customerName', row.customerName);
+              }}
+              onRemove={(index) => {
+                const next = Object.fromEntries(
+                  Object.entries(selectedLines)
+                    .filter(([i]) => Number(i) !== index)
+                    .map(([i, row]) => [Number(i) > index ? Number(i) - 1 : Number(i), row])
+                );
+                setSelectedLines(next);
+                if (resource === 'customer-returns' && !Object.keys(next).length) form.setFieldValue('customerName', undefined);
+              }}
             />
           )}
           <Form.Item name="note" label="Lý do / ghi chú chung" rules={required}>

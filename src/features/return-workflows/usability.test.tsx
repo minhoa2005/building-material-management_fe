@@ -10,7 +10,7 @@ import { WorkflowTracePage } from './trace';
 import { quantityError } from './quantity';
 import type { LookupRow, WorkflowDocument, WorkflowOptions } from './api';
 
-const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], mutate: vi.fn(), rows: [] as LookupRow[] }));
+const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], mutate: vi.fn(), rows: [] as LookupRow[], sourceRows: [] as LookupRow[] }));
 vi.mock('./api', () => ({
   useWorkflowOptionsQuery: () => ({ data: { warehouses: [{ _id: 'w1', code: 'K01', name: 'Kho 1' }, { _id: 'w2', code: 'K02', name: 'Kho 2' }], permissions: ['customer_return:create', 'defect:create'], locations: [] }, refetch: vi.fn() }),
   useWorkflowCommandMutation: () => [state.mutate, { isLoading: false }],
@@ -18,13 +18,14 @@ vi.mock('./api', () => ({
   useWorkflowTraceRecordsQuery: (query: Record<string, unknown>) => { state.calls.push(query); return { data: { lot: { manufacturerLot: 'LOT-01' } }, currentData: { items: [{ _id: 'record', documentNo: 'DOC-01', quantityBase: '4' }], total: 21 }, refetch: vi.fn() }; },
   useWorkflowLookupQuery: (query: Record<string, unknown>, options: { skip: boolean }) => {
     if (!options.skip) state.calls.push(query);
-    const all = query.kind === 'sources' ? [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên' }] : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
+    const all = query.kind === 'sources' ? state.sourceRows : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
     const offset = (Number(query.page) - 1) * 10;
     return { currentData: options.skip ? undefined : { items: all.slice(offset, offset + 10), total: all.length }, isFetching: false, refetch: vi.fn() };
   },
 }));
 beforeEach(() => {
   state.calls = []; state.rows = Array.from({ length: 21 }, (_, i) => ({ _id: `c${i}`, code: `KH-${String(i + 1).padStart(3, '0')}`, name: `Khách ${i + 1}` }));
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên' }];
   state.mutate.mockReset().mockReturnValue({ unwrap: async () => ({ data: { id: 'new' } }) });
 });
 afterEach(cleanup);
@@ -51,7 +52,7 @@ it('clears a selected source and entered quantity when the warehouse changes', a
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   await user().click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
   const quantity = screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' });
   await user().type(quantity, '4');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
@@ -60,12 +61,24 @@ it('clears a selected source and entered quantity when the warehouse changes', a
   expect(screen.getByRole('textbox', { name: 'Số lượng đề nghị' })).toBeDisabled();
   expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeInTheDocument();
 });
+it('fills and locks the customer name from a Goods Issue snapshot', async () => {
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', customerName: 'Khách phiếu PX-01' }];
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách phiếu PX-01'));
+  expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeDisabled();
+});
 it('stages validated source items in a table before creating the return request', async () => {
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   expect(screen.getByRole('heading', { name: 'Tạo đề nghị khách trả hàng' })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tên khách hàng' }), { target: { value: 'Khách từ phiếu xuất' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01 · Gạch mẫu'));
@@ -79,7 +92,7 @@ it('stages validated source items in a table before creating the return request'
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
-  expect(state.mutate.mock.calls[0][0].body.lines).toEqual([{ salesIssueLineId: 'source', qtyBase: '4', reason: 'Khách trả hàng' }]);
+  expect(state.mutate.mock.calls[0][0].body).toMatchObject({ customerName: 'Khách từ phiếu xuất', lines: [{ salesIssueLineId: 'source', qtyBase: '4', reason: 'Khách trả hàng' }] });
 });
 it('does not silently propose scrapping or prefill an observed defect quantity', () => {
   render(<MemoryRouter><WorkflowCreatePage resource="defects" /></MemoryRouter>);
@@ -91,7 +104,8 @@ it('splits a customer source into independent blank parts while enforcing the co
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tên khách hàng' }), { target: { value: 'Khách từ phiếu xuất' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Chia thêm phần' }));
