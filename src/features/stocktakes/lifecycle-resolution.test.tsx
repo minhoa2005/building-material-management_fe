@@ -108,7 +108,8 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     renderDetail();
     // 0.1 - 0.3 is -0.2 in exact decimals (binary floats give -0.19999999999999998).
     expect(await screen.findByText('-0.2')).toBeInTheDocument();
-    expect(screen.getByLabelText('Số lượng xử lý')).toHaveValue('0.2');
+    expect(screen.getByLabelText('Số lượng theo lý do')).toHaveValue('0.2');
+    await pickOption('Lý do chênh lệch', 'Mất/thất lạc');
     fireEvent.click(screen.getByRole('button', { name: submit }));
     expect(await screen.findByText('Vui lòng nhập thông tin')).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
@@ -119,7 +120,7 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     expect(bodies[0]).toEqual({
       scopeVersion: 1,
       selectedCounts: [{ snapshotId: 'snap-1', countId: 'c-1' }],
-      items: [{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.2', deltaQty: '-0.2' }],
+      items: [{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.2', deltaQty: '-0.2', reasonCode: 'LOST' }],
       reason: 'Hao hụt khi vận chuyển',
       idempotencyKey: expect.any(String),
       expectedVersion: 5,
@@ -132,16 +133,17 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     staff();
     renderDetail();
     expect((await screen.findAllByText('+0.2')).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0.15' } });
+    fireEvent.change(screen.getByLabelText('Số lượng theo lý do'), { target: { value: '0.15' } });
+    await pickOption('Lý do chênh lệch', 'Thừa/tìm thấy');
     fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Thừa hàng chưa nhập sổ' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     // An approved plan cannot be replaced, so an incomplete one is stopped before it reaches approval.
-    expect(await screen.findByText(/Phương án phải xử lý đủ toàn bộ chênh lệch/)).toBeInTheDocument();
+    expect(await screen.findByText(/Phương án phải giải trình đủ toàn bộ chênh lệch/)).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0.2' } });
+    fireEvent.change(screen.getByLabelText('Số lượng theo lý do'), { target: { value: '0.2' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.2', deltaQty: '0.2' }]);
+    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.2', deltaQty: '0.2', reasonCode: 'FOUND' }]);
   });
 
   it('sends the selected count recorded on the session rather than the latest attempt', async () => {
@@ -152,7 +154,8 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     const bodies = post('/stocktakes/st-1/resolution-plans');
     staff();
     renderDetail();
-    fireEvent.change(await screen.findByLabelText('Lý do phương án'), { target: { value: 'Giữ lần đếm đã chọn' } });
+    await pickOption('Lý do chênh lệch', 'Mất/thất lạc');
+    fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Giữ lần đếm đã chọn' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].selectedCounts).toEqual([{ snapshotId: 'snap-1', countId: 'c-1' }]);
@@ -164,14 +167,15 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     const bodies = post('/stocktakes/st-1/resolution-plans');
     staff();
     renderDetail();
-    fireEvent.change(await screen.findByLabelText('Lý do phương án'), { target: { value: 'Giải trình' } });
-    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0.21' } });
+    await pickOption('Lý do chênh lệch', 'Mất/thất lạc');
+    fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Giải trình' } });
+    fireEvent.change(screen.getByLabelText('Số lượng theo lý do'), { target: { value: '0.21' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
-    expect(await screen.findByText('Lượng điều chỉnh vượt chênh lệch của nhóm tồn')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0' } });
+    expect(await screen.findByText('Số lượng vượt chênh lệch của nhóm tồn')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Số lượng theo lý do'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
-    expect(await screen.findByText('Số lượng xử lý phải lớn hơn 0')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '' } });
+    expect(await screen.findByText('Số lượng phải lớn hơn 0')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Số lượng theo lý do'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     expect(await screen.findByText('Vui lòng nhập thông tin')).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
@@ -190,13 +194,13 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     staff();
     renderDetail();
     await screen.findByLabelText('Lý do phương án');
-    // The opposite good/damaged differences of the same lot are pre-paired as one quality change.
+    // Good short and damaged over at one location are pre-paired as broken tiles moved to damaged stock.
     expect(screen.getAllByRole('button', { name: 'Bỏ dòng' })).toHaveLength(1);
-    expect(screen.getByText('Mọi chênh lệch đã có cách xử lý đủ số lượng.')).toBeInTheDocument();
+    expect(screen.getByText('Mọi chênh lệch đã được giải trình đủ số lượng.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Hai viên vỡ' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'RECLASS', qtyBase: '1', fromBalanceId: 'bal-1', toBalanceId: 'bal-2' }]);
+    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'RECLASS', qtyBase: '1', fromBalanceId: 'bal-1', toBalanceId: 'bal-2', reasonCode: 'DAMAGED' }]);
     expect(bodies[0].selectedCounts).toEqual([{ snapshotId: 'snap-1', countId: 'c-1' }, { snapshotId: 'snap-2', countId: 'c-2' }]);
   });
 
@@ -226,11 +230,12 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     post('/stocktakes/st-1/resolution-plans', () => HttpResponse.json({ message: 'Kết quả đếm đã thay đổi' }, { status: 409 }));
     staff();
     renderDetail();
-    fireEvent.change(await screen.findByLabelText('Lý do phương án'), { target: { value: 'Giải trình' } });
+    await pickOption('Lý do chênh lệch', 'Mất/thất lạc');
+    fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Giải trình' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     expect(await screen.findByText('Kết quả đếm đã thay đổi')).toBeInTheDocument();
     expect(screen.getByLabelText('Lý do phương án')).toHaveValue('Giải trình');
-    expect(screen.getByLabelText('Số lượng xử lý')).toHaveValue('0.2');
+    expect(screen.getByLabelText('Số lượng theo lý do')).toHaveValue('0.2');
   });
 });
 
