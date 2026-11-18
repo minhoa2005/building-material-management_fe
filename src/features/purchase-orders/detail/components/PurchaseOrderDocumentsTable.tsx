@@ -80,7 +80,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       dataIndex: 'kind',
       key: 'kind',
       width: 150,
-      render: (kind: ReceivingSummaryDocument['kind']) => <Tag>{documentKinds[kind]}</Tag>,
+      render: (kind: ReceivingSummaryDocument['kind']) => <Tag className="text-(length:--font-size-sm) text-text-main!">{documentKinds[kind]}</Tag>,
     },
     {
       title: 'Số phiếu',
@@ -90,7 +90,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
         <Button
           type="link"
           onClick={() => open(record)}
-          className="p-0 h-auto font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
+          className="p-0 h-auto text-(length:--font-size-md) font-semibold text-brand hover:underline cursor-pointer text-left"
         >
           {docNo}
         </Button>
@@ -106,7 +106,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       title: 'Thời điểm',
       key: 'time',
       render: (_, record) => (
-        <span className="text-xs text-slate-700">
+        <span className="text-(length:--font-size-sm) text-text-main">
           {formatDateTime(record.occurredAt || record.createdAt)}
         </span>
       ),
@@ -147,11 +147,11 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                     const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
                     return (
                       <div className="space-y-0.5">
-                        <div className="font-medium text-slate-800 text-xs">
+                        <div className="font-medium text-text-main text-(length:--font-size-md)">
                           {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn')}
                         </div>
                         {note && (
-                          <div className="text-xs text-slate-600">
+                          <div className="text-(length:--font-size-sm) text-text-secondary">
                             Ghi chú: {note}
                           </div>
                         )}
@@ -165,7 +165,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   width: 100,
                   render: (_, line) => {
                     const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                    return <span className="text-slate-600 text-xs">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                    return <span className="text-text-secondary text-(length:--font-size-sm)">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
                   },
                 },
                 {
@@ -174,7 +174,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   width: 140,
                   align: 'right',
                   render: (_, line) => (
-                    <span className="font-semibold tabular-nums text-slate-900 text-xs">
+                    <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
                       {line.qtyBase}
                     </span>
                   ),
@@ -182,8 +182,8 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
               ];
 
               return (
-                <div className="bg-slate-50 p-3 rounded border border-slate-200">
-                  <div className="text-xs font-semibold text-slate-700 mb-2">
+                <div className="bg-bg-app p-3 rounded border border-border-divider">
+                  <div className="text-(length:--font-size-sm) font-semibold text-text-main mb-2">
                     Chi tiết các dòng trong phiếu:
                   </div>
                   <Table

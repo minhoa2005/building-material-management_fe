@@ -33,20 +33,20 @@ function formatChangeValue(field: string, value: unknown): string {
 
 function renderActor(event: SupplierHistoryEvent): React.ReactNode {
   if (event.actor?.fullName) {
-    return <span className="text-sm font-medium text-text-main">{event.actor.fullName}</span>;
+    return <span className="text-(length:--font-size-md) font-medium text-text-main">{event.actor.fullName}</span>;
   }
   if (event.actorSnapshot?.username) {
-    return <span className="text-sm font-medium text-text-main">{event.actorSnapshot.username}</span>;
+    return <span className="text-(length:--font-size-md) font-medium text-text-main">{event.actorSnapshot.username}</span>;
   }
   if (event.actorId) {
     const shortId = event.actorId.length > 10 ? `...${event.actorId.slice(-8)}` : event.actorId;
     return (
       <Tooltip title={`Mã tài khoản: ${event.actorId}`}>
-        <span className="font-mono text-xs text-text-secondary">TK {shortId}</span>
+        <span className="text-(length:--font-size-sm) text-text-secondary">TK {shortId}</span>
       </Tooltip>
     );
   }
-  return <span className="text-sm text-text-secondary">Hệ thống</span>;
+  return <span className="text-(length:--font-size-md) text-text-secondary">Hệ thống</span>;
 }
 
 function renderHistoryDetails(event: SupplierHistoryEvent): React.ReactNode {
@@ -113,7 +113,7 @@ export const SupplierHistoryTab: React.FC<SupplierHistoryTabProps> = ({
       key: 'occurredAt',
       width: 170,
       render: (d: string) => (
-        <span className="text-sm text-text-main tabular-nums">
+        <span className="text-(length:--font-size-md) text-text-main tabular-nums">
           {d ? new Date(d).toLocaleString('vi-VN') : '—'}
         </span>
       ),
@@ -125,7 +125,7 @@ export const SupplierHistoryTab: React.FC<SupplierHistoryTabProps> = ({
       width: 170,
       render: (action: string) => {
         const meta = SUPPLIER_HISTORY_ACTION_META[action];
-        return <Tag color={meta?.color || 'blue'}>{meta?.label || action}</Tag>;
+        return <Tag color={meta?.color || 'blue'} className="text-(length:--font-size-sm) text-text-main!">{meta?.label || action}</Tag>;
       },
     },
     {

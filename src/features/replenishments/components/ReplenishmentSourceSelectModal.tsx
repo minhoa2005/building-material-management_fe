@@ -302,7 +302,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                     const items = doc.items || [];
                     return (
                       <div className="space-y-1">
-                        <span className="font-mono font-semibold text-text-main text-sm">
+                        <span className="font-semibold text-text-main text-(length:--font-size-md)">
                           {doc.documentNo}
                           {doc.documentType === "stocktakes" && items[0]?.label
                             ? ` · ${items[0].label}`
@@ -313,7 +313,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                             color={
                               doc.documentType === "stocktakes" ? "blue" : "purple"
                             }
-                            className="text-[11px] font-medium m-0 px-1.5 py-0"
+                            className="text-(length:--font-size-sm) font-medium m-0 px-1.5 py-0 text-text-main!"
                           >
                             {doc.documentType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
                           </Tag>
@@ -332,7 +332,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
 
                     if (items.length === 0) {
                       return (
-                        <span className="text-xs text-text-tertiary italic">
+                        <span className="text-(length:--font-size-sm) text-text-secondary italic">
                           Khớp theo bối cảnh kho / snapshot
                         </span>
                       );
@@ -341,7 +341,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                     if (isMultiLineSo) {
                       return (
                         <div className="space-y-1.5">
-                          <span className="text-xs text-text-secondary font-medium">
+                          <span className="text-(length:--font-size-sm) text-text-secondary font-medium">
                             Chọn dòng đơn hàng cần bổ sung:
                           </span>
                           <div className="space-y-1">
@@ -350,7 +350,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                                 type="default"
                                 size="small"
                                 key={item.id}
-                                className="w-full flex items-center justify-between p-2 h-auto text-left text-xs"
+                                className="w-full flex items-center justify-between p-2 h-auto text-left text-(length:--font-size-sm)"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleSelectDoc(doc, item);
@@ -359,7 +359,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                                 <span className="font-medium text-text-main truncate">
                                   {item.label}
                                 </span>
-                                <span className="text-[11px] text-brand font-semibold whitespace-nowrap ml-2">
+                                <span className="text-(length:--font-size-sm) text-brand font-semibold whitespace-nowrap ml-2">
                                   Chọn dòng này →
                                 </span>
                               </Button>
@@ -371,10 +371,10 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
 
                     return (
                       <div className="space-y-0.5">
-                        <div className="text-text-main font-medium text-xs">
+                        <div className="text-text-main font-medium text-(length:--font-size-sm)">
                           {items[0]?.label || productName}
                         </div>
-                        <div className="text-[11px] text-text-tertiary">
+                        <div className="text-(length:--font-size-sm) text-text-secondary">
                           Mặt hàng khớp trực tiếp với yêu cầu
                         </div>
                       </div>
@@ -395,7 +395,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                         type="primary"
                         size="small"
                         leftIcon={<CheckOutlined />}
-                        className="text-xs font-medium"
+                        className="text-(length:--font-size-sm) font-medium"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleSelectDoc(doc);
