@@ -33,6 +33,28 @@ it('retains exact progress and every trip performer in a partial order', () => {
 
 const options = (): Parameters<typeof presentMoveOptions>[0] => ({warehouses:[],locations:[{id:'loc',code:'A',locationType:'STORAGE',isAllocatable:true}],holdingPoints:[{id:'point',locationId:'loc'}],balances:[{id:'stock',version:1,holdingPointId:'point',batchId:'batch',quantityBase:'8',qualityStatus:'GOOD',ownerType:'STORE',packagingPortions:[{packagingState:'SEALED'}]}],batches:[{id:'batch',productId:'product',manufacturerLot:'L1',piecesPerCarton:4,identificationStatus:'VERIFIED'}],products:[{id:'product',name:'Gạch',sku:'SP1',baseUnit:'Viên',isActive:true}],units:[{id:'piece',code:'Viên',isCarton:false},{id:'box',code:'BOX',isCarton:true}],conversions:[]});
 it('never invents a carton conversion from packaging alone',()=>{expect(presentMoveOptions(options()).balances[0].units.map(u=>u.unit)).toEqual(['Viên']);});
+it('sums real sealed cartons and separates open contents from loose stock without using the current carton conversion',()=>{
+ const d=options();d.balances[0].quantityBase='31';d.batches![0].piecesPerCarton=100;
+ d.balances[0].packagingPortions=[
+  {packagingState:'SEALED',sealedPackCount:2,quantityBase:'8'},
+  {packagingState:'SEALED',sealedPackCount:3,quantityBase:'12'},
+  {packagingState:'OPEN',quantityBase:'5'},
+  {packagingState:'OPEN',quantityBase:'2'},
+  {packagingState:'LOOSE',quantityBase:'4'},
+ ];
+ expect(presentMoveOptions(d).balances[0].packaging).toEqual({sealedCartons:'5',openQtyBase:'7',looseQtyBase:'4'});
+});
+it('shows known zeros and sums open quantities exactly',()=>{
+ const d=options();d.balances[0].quantityBase='0.3';
+ d.balances[0].packagingPortions=[{packagingState:'OPEN',quantityBase:'0.1'},{packagingState:'OPEN',quantityBase:'0.2'}];
+ expect(presentMoveOptions(d).balances[0].packaging).toEqual({sealedCartons:'0',openQtyBase:'0.3',looseQtyBase:'0'});
+});
+it('does not fabricate zeros or carton counts from incomplete or inconsistent historical packaging',()=>{
+ for(const portions of [undefined,[],[{packagingState:'SEALED',quantityBase:'8'}],[{packagingState:'LOOSE',quantityBase:'7'}],[{packagingState:'OPEN'}],[{packagingState:'OTHER',quantityBase:'8'}]]){
+  const d=options();d.balances[0].packagingPortions=portions;
+  expect(presentMoveOptions(d).balances[0].packaging).toBeUndefined();
+ }
+});
 it('uses active server UOM codes and matching lot carton conversion',()=>{const d=options();d.conversions=[{productId:'product',productBatchId:'other',uomId:'box',basePerUnit:'6'},{productId:'product',productBatchId:'batch',uomId:'box',basePerUnit:'4.000'}];expect(presentMoveOptions(d).balances[0]).toMatchObject({baseUnit:'Viên',sealedOnly:true,units:[{unit:'Viên',basePerUnit:'1',isCarton:false},{unit:'BOX',basePerUnit:'4',isCarton:true}]});});
 
 it('shows warehouse and location names while preserving command IDs',()=>{
