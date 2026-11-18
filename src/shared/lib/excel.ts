@@ -32,6 +32,8 @@ export const exportLabels: Record<string, string> = {
   sourceDocumentNo: 'Chứng từ nguồn',
 };
 
+export const BLIND_TEXT = 'Ẩn khi đang kiểm kê';
+const BLIND_FIELD = /Qty|qty|quantity|Before$|After$|Mm3$/;
 function scalarFields(row: ExportRow): ExportRow {
   const result: ExportRow = {};
   for (const [key, value] of Object.entries(row)) {
@@ -52,6 +54,8 @@ function scalarFields(row: ExportRow): ExportRow {
   }
   const source = row.source as ExportRow | undefined;
   if (source?.documentNo) result.sourceDocumentNo = source.documentNo;
+  // The server withholds quantities at a location being blind counted (null with blindCount).
+  if (row.blindCount === true) for (const [key, value] of Object.entries(result)) if (value === null && BLIND_FIELD.test(key)) result[key] = BLIND_TEXT;
   return result;
 }
 export function flattenExport(rows: ExportRow[]): ExportRow[] {

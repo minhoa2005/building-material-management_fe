@@ -5,7 +5,7 @@ import { useDebounce } from '@shared/hooks/useDebounce';
 import { useStocktakeLotsQuery } from '../api';
 import type { Labels } from '../labels';
 import { OBJECT_ID, ownerLabels, qualityLabels } from '../model';
-import { EvidenceIdsField, evidenceRules } from './EvidenceIdsField';
+import { EvidenceUploadField, evidenceRules } from './EvidenceUploadField';
 import { quantityRules } from './CountForms';
 import { requiredRule } from './PlanFields';
 
@@ -61,7 +61,7 @@ export function DiscoveredCountForm({ stocktakeId, version, locationIds, labels,
     <Form.Item name="countedQtyBase" label="Số lượng tìm thấy (đơn vị gốc)" rules={[...quantityRules, { pattern: /[1-9]/, message: 'Số lượng phải lớn hơn 0' }]}>
       <Input inputMode="decimal" aria-label="Số lượng tìm thấy"/>
     </Form.Item>
-    <Form.Item name="evidenceIds" label="Bằng chứng (mã tệp ảnh)" rules={evidenceRules}><EvidenceIdsField label="Bằng chứng hàng phát hiện"/></Form.Item>
+    <Form.Item name="evidenceIds" label="Bằng chứng (ảnh hoặc PDF)" required rules={evidenceRules}><EvidenceUploadField stocktakeId={stocktakeId} label="Bằng chứng hàng phát hiện"/></Form.Item>
     <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng"><Input aria-label="Ghi chú tình trạng hàng"/></Form.Item>
   </ActionForm>;
 }

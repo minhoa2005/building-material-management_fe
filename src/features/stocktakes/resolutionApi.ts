@@ -18,6 +18,7 @@ export type ResolutionListParams = {
   lotId?: string;
   locationId?: string;
   status?: string;
+  limit?: number;
 };
 
 export type ResolutionSummary = {

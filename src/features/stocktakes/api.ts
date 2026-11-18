@@ -82,10 +82,16 @@ export type Stocktake = {
     reason?: string;
     scopeVersion: number;
     scopeLocationIds: string[];
+    /** Optional filters inside the scoped locations. */
+    scope?: { productIds?: string[]; batchIds?: string[] };
     assignedCounterIds: string[];
     selectedCounts?: SelectedCount[];
     lastReconciledAt?: string | null;
   };
+  /** Owner cancellation (status CANCELLED). */
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancelReason?: string;
   lookups?: Lookups;
   resolutionPlans: Plan[];
   snapshots: Snapshot[];
@@ -123,7 +129,11 @@ export type StocktakeListParams = {
 
 export type PlanningOptions = {
   warehouses: { id: string; code: string; name: string }[];
-  locations: { id: string; warehouseId: string; code: string; name: string }[];
+  locations: { id: string; warehouseId: string; code: string; name: string; areaCode?: string; locationType?: string }[];
+  /** Locations frozen by another session; activation would be refused. */
+  lockedLocationIds?: string[];
+  /** Active products for the optional product filter of the scope. */
+  products?: { id: string; sku: string; name: string }[];
   counters: { id: string; fullName?: string; warehouseIds: string[] }[];
 };
 
@@ -132,9 +142,13 @@ export type Lookups = {
   locations?: { id: string; warehouseId: string; code: string; name: string }[];
   products?: { id: string; sku: string; name: string }[];
   batches?: { id: string; productId: string; manufacturerLot: string }[];
+  /** Current conversion factors of the counted products (detail read only). */
+  conversions?: { productId: string; productBatchId: string | null; unit: { code: string; name?: string }; basePerUnit: string }[];
 };
 
-export type LotChoice = { id: string; manufacturerLot: string; product?: { id: string; sku: string; name: string } };
+export type UploadedEvidence = { id: string; originalName: string; mediaType: string; sizeBytes: number };
+
+export type LotChoice ={ id: string; manufacturerLot: string; product?: { id: string; sku: string; name: string } };
 
 /**
  * Blind counting: the frozen book quantity must never reach the count-entry
@@ -173,6 +187,26 @@ export const stocktakeApi = baseApi.injectEndpoints({
       query: search => ({ url: '/lots', params: { limit: 20, identificationStatus: 'VERIFIED', ...(search ? { manufacturerLot: search } : {}) } }),
       transformResponse: (r: Envelope<{ items: LotChoice[] }>) => r.data.items,
     }),
+    // Stocktake commands (count, cancel, ...) refresh the detail and the lists afterwards.
+    stocktakeCommand: b.mutation<{ id: string; version: number }, { url: string; body: object }>({
+      query: ({ url, body }) => ({ url, method: 'POST', body }),
+      transformResponse: data,
+      invalidatesTags: ['Orders'],
+    }),
+    // Creates an ATTACHED evidence file owned by the stocktake; the stocktake version is unchanged.
+    uploadStocktakeEvidence: b.mutation<UploadedEvidence, { id: string; file: File }>({
+      query: ({ id, file }) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: `/stocktakes/${id}/evidence`, method: 'POST', body };
+      },
+      transformResponse: data,
+    }),
+    stocktakeEvidenceUrl: b.query<{ url: string; expiresAt: string }, { id: string; evidenceId: string }>({
+      query: ({ id, evidenceId }) => `/stocktakes/${id}/evidence/${evidenceId}`,
+      transformResponse: data,
+      keepUnusedDataFor: 0,
+    }),
   }),
 });
 
@@ -182,4 +216,7 @@ export const {
   useStocktakePlanningOptionsQuery,
   useStocktakeLookupsQuery,
   useStocktakeLotsQuery,
+  useUploadStocktakeEvidenceMutation,
+  useStocktakeCommandMutation,
+  useLazyStocktakeEvidenceUrlQuery,
 } = stocktakeApi;

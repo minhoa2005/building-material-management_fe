@@ -4,15 +4,16 @@ import type { Count } from '../api';
 import type { Labels } from '../labels';
 import { latestCount, ownerLabels, qualityLabels, type ReconRow } from '../model';
 import { stocktakeTime } from './StocktakeOverview';
+import { EvidenceViewButton } from './EvidenceUploadField';
 
-type Props = { rows: ReconRow[]; labels: Labels; counts: Count[]; blind?: boolean; planned?: boolean };
+type Props = { stocktakeId: string; rows: ReconRow[]; labels: Labels; counts: Count[]; blind?: boolean; planned?: boolean };
 const tableLocale = { expand: 'Xem lịch sử đếm', collapse: 'Ẩn lịch sử đếm' };
 
 function Quantity({ value, unit }: { value: string; unit?: string }) {
   return <span className="tabular-nums"><span>{value}</span> <span className="text-sm leading-normal text-text-secondary">{unit || '(thiếu đơn vị snapshot)'}</span></span>;
 }
 
-function CountHistory({ row, counts, blind }: { row: ReconRow; counts: Count[]; blind: boolean }) {
+function CountHistory({ stocktakeId, row, counts, blind }: { stocktakeId: string; row: ReconRow; counts: Count[]; blind: boolean }) {
   const attempts = useMemo(() => counts.filter(count => count.snapshotId === row.snapshot.id).sort((a, b) => a.attemptNo - b.attemptNo), [counts, row.snapshot.id]);
   const latest = latestCount(attempts, row.snapshot.id);
   const columns = useMemo<ColumnsType<Count>>(() => [
@@ -21,14 +22,17 @@ function CountHistory({ row, counts, blind }: { row: ReconRow; counts: Count[]; 
     { title: 'Thời gian (UTC+7)', dataIndex: 'countedAt', render: stocktakeTime },
     { title: 'Lý do đếm lại', dataIndex: 'recountReason', render: (value?: string) => value || '—' },
     { title: 'Ghi nhận hiện trạng', dataIndex: 'conditionNote', render: (value?: string) => value || '—' },
-  ], [blind, latest?.id, row.count?.id, row.snapshot.baseUnitSnapshot]);
+    { title: 'Bằng chứng', dataIndex: 'evidenceIds', render: (ids: string[] | undefined, count) => ids?.length
+      ? <div className="flex flex-wrap gap-2">{ids.map((id, n) => <EvidenceViewButton key={id} stocktakeId={stocktakeId} evidenceId={id} name={`bằng chứng ${n + 1} của lần đếm ${count.attemptNo}`}/>)}</div>
+      : '—' },
+  ], [blind, latest?.id, row.count?.id, row.snapshot.baseUnitSnapshot, stocktakeId]);
   return <div className="min-w-0 space-y-4" role="region" aria-label="Lịch sử đếm">
     <h3 className="text-sm font-semibold leading-normal">Lịch sử đếm / đếm lại</h3>
     <Table<Count> rowKey="id" dataSource={attempts} columns={columns} pagination={false}/>
   </div>;
 }
 
-export function ReconcileTable({ rows, labels, counts, blind = false, planned = false }: Props) {
+export function ReconcileTable({ stocktakeId, rows, labels, counts, blind = false, planned = false }: Props) {
   const columns = useMemo<ColumnsType<ReconRow>>(() => [
     { title: 'Vị trí', render: (_: unknown, row) => labels.location(row.snapshot.locationId) },
     {
@@ -56,7 +60,7 @@ export function ReconcileTable({ rows, labels, counts, blind = false, planned = 
     {rows.length ? <Table<ReconRow> rowKey={row => row.snapshot.id} dataSource={rows} columns={columns} locale={tableLocale} pagination={{ pageSize: 20 }}
       expandable={{
         rowExpandable: row => counts.some(count => count.snapshotId === row.snapshot.id),
-        expandedRowRender: row => <CountHistory row={row} counts={counts} blind={blind}/>,
+        expandedRowRender: row => <CountHistory stocktakeId={stocktakeId} row={row} counts={counts} blind={blind}/>,
         columnTitle: 'Lịch sử',
       }}/>
       : <Empty description={planned ? 'Chưa kích hoạt: chưa chụp snapshot số sổ' : 'Không có dòng snapshot. Xem xác nhận vị trí trống trong phạm vi ở trên.'}/>}
