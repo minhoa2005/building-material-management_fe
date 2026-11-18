@@ -95,9 +95,9 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
 
   const columns: ColumnsType<ReplenishmentItem> = [
     { title: 'Sản phẩm', key: 'product', width: 240, render: (_, line) => <div><strong>{line.productSku}</strong><div className="text-text-secondary">{line.productName}</div></div> },
-    { title: 'SL đã duyệt', key: 'quantity', width: 180, render: (_, line) => formatQuantity(line, line.approvedQty || 0) },
+    { title: 'SL đã duyệt', key: 'quantity', width: 180, align: 'right', className: 'tabular-nums', render: (_, line) => formatQuantity(line, line.approvedQty || 0) },
     { title: 'Nhà cung cấp', key: 'supplier', width: 260, render: (_, line) => <Form.Item name={['lines', line.id, 'supplierId']} className="mb-0!"><Select aria-label={`Nhà cung cấp ${line.productSku}`} placeholder="Chọn nhà cung cấp" className="w-full" options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} /></Form.Item> },
-    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => <Form.Item name={['lines', line.id, 'unitPrice']} className="mb-0!"><Input aria-label={`Đơn giá ${line.productSku}`} type="number" min={1} step="1" /></Form.Item> },
+    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => <Form.Item name={['lines', line.id, 'unitPrice']} className="mb-0!"><Input aria-label={`Đơn giá ${line.productSku}`} type="number" min={1} step="1" className="text-right tabular-nums" /></Form.Item> },
   ];
 
   return (

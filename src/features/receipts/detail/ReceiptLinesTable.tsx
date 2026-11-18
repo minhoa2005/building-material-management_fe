@@ -10,7 +10,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       { title: 'Vị trí nhận', render: (_, row) => row.destinationLocationCode ?? row.destinationLocationId ?? row.details?.receivingLocationId ?? '—' },
       { title: 'Chất lượng', render: (_, row) => {
         const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
-        return <Tag color={quality.color}>{quality.label}</Tag>;
+        return <Tag color={quality.color} className="text-(length:--font-size-sm) text-text-main!">{quality.label}</Tag>;
       } },
       { title: 'SL cơ bản', align: 'right', render: (_, row) => <span className="tabular-nums">{row.qtyBase ?? row.enteredQty} {row.baseUnitSnapshot}</span> },
     ]} />;

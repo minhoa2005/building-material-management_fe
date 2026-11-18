@@ -36,7 +36,7 @@ export const PurchaseOrderItemsTable: React.FC<PurchaseOrderItemsTableProps> = (
       render: (_, item) => (
         <div>
           <div className="font-bold text-text-main text-xs">{item.productName}</div>
-          <div className="text-[11px] font-mono text-brand mt-0.5">{item.productSku}</div>
+          <div className="text-(length:--font-size-sm) font-mono text-brand mt-0.5">{item.productSku}</div>
         </div>
       ),
     },
@@ -46,8 +46,8 @@ export const PurchaseOrderItemsTable: React.FC<PurchaseOrderItemsTableProps> = (
       width: 110,
       align: 'right',
       render: (_, item) => (
-        <span className="font-semibold text-text-main text-xs">
-          {item.qtyBoxes.toLocaleString('vi-VN')} <span className="text-[10px] text-text-muted">hộp</span>
+        <span className="font-semibold text-text-main text-xs tabular-nums">
+          {item.qtyBoxes.toLocaleString('vi-VN')} <span className="text-(length:--font-size-sm) text-text-secondary">hộp</span>
         </span>
       ),
     },
@@ -106,7 +106,7 @@ export const PurchaseOrderItemsTable: React.FC<PurchaseOrderItemsTableProps> = (
               {item.confirmedBoxes.toLocaleString('vi-VN')} hộp
             </span>
             {isLess && (
-              <span className="block text-[10px] text-status-error">
+              <span className="block text-(length:--font-size-sm) text-status-error">
                 Thiếu {(item.qtyBoxes - item.confirmedBoxes)} hộp
               </span>
             )}
@@ -137,8 +137,8 @@ export const PurchaseOrderItemsTable: React.FC<PurchaseOrderItemsTableProps> = (
             <span className={`font-bold text-xs ${remaining > 0 ? 'text-brand' : 'text-text-muted'}`}>
               {remaining.toLocaleString('vi-VN')} hộp
             </span>
-            <span className="block text-[10px] text-text-muted">
-              ≈ {(remaining * item.sqmPerBox).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m²
+            <span className="block text-(length:--font-size-sm) text-text-secondary tabular-nums">
+              ≈ {(remaining * item.sqmPerBox).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} m²
             </span>
           </div>
         );

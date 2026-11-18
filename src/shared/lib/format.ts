@@ -1,9 +1,9 @@
 /** Formats an amount as Vietnamese currency. */
 export function formatCurrency(amount?: number | string | null): string {
-  if (amount === undefined || amount === null || amount === '') return '0 đ';
+  if (amount === undefined || amount === null || amount === '') return '0 VNĐ';
   const amountNumber = typeof amount === 'number' ? amount : Number(amount);
-  if (Number.isNaN(amountNumber)) return '0 đ';
-  return `${amountNumber.toLocaleString('vi-VN')} đ`;
+  if (Number.isNaN(amountNumber)) return '0 VNĐ';
+  return `${amountNumber.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} VNĐ`;
 }
 
 export function formatDate(dateInput?: string | number | Date | null, timeZone?: string): string {

@@ -36,7 +36,7 @@ export function PurchaseReceiptReview({
       title: 'Mã lô',
       key: 'lotId',
       render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="font-mono text-xs bg-slate-100 text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+        <span className="text-(length:--font-size-sm) bg-neutral-bg text-text-secondary px-2 py-0.5 rounded border border-border-divider">
           {line.lotLabelSnapshot ?? line.lotId ?? '—'}
         </span>
       ),
@@ -46,22 +46,28 @@ export function PurchaseReceiptReview({
       key: 'qty',
       align: 'right' as const,
       render: (_: unknown, line: ReceivingDocumentLine) => {
+        const formatVi = (val?: string | number | null) =>
+          val == null || val === ''
+            ? '—'
+            : Number.isFinite(Number(val))
+              ? Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
+              : String(val);
         const uom = line.enteredUomCodeSnapshot;
+        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
+        const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
         return (
           <div className="text-right">
             <span className="tabular-nums font-semibold text-text-main">
-              {line.qtyBase}
-              {line.baseUnitSnapshot ? ` ${line.baseUnitSnapshot}` : (uom && line.enteredQty === line.qtyBase ? ` ${uom}` : '')}
+              {formatVi(line.qtyBase)} {baseUnit}
             </span>
             {line.baseUnitSnapshot && line.packagingSnapshot?.baseUnitsPerPackage && (
-              <div className="text-xs text-text-muted tabular-nums">
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(line.qtyBase, line.packagingSnapshot.baseUnitsPerPackage, line.baseUnitSnapshot, line.packagingSnapshot.packageUnit)}
               </div>
             )}
             {line.enteredQty !== undefined && line.enteredQty !== line.qtyBase && (
-              <div className="text-xs text-text-muted tabular-nums">
-                {line.enteredQty}
-                {uom ? ` ${uom}` : ''} (chứng từ)
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                {formatVi(line.enteredQty)} {enteredUnit} (chứng từ)
               </div>
             )}
           </div>
@@ -73,7 +79,7 @@ export function PurchaseReceiptReview({
       key: 'qualityCode',
       render: (_: unknown, line: ReceivingDocumentLine) => {
         const q = getQualityTag(line.details?.qualityCode);
-        return <Tag color={q.color}>{q.label}</Tag>;
+        return <Tag color={q.color} className="text-(length:--font-size-sm) text-text-main!">{q.label}</Tag>;
       },
     },
   ];
@@ -88,7 +94,7 @@ export function PurchaseReceiptReview({
           className="font-medium text-brand hover:underline inline-flex items-center gap-1"
         >
           {actions.source.data?.data.documentNo || receipt.header.purchaseOrderId}
-          <ExportOutlined className="text-xs" />
+          <ExportOutlined className="text-(length:--font-size-sm)" />
         </Link>
       )
     ) : (

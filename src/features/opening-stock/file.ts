@@ -3,9 +3,8 @@ import { triggerDownload } from '@shared/lib/download';
 export const openingColumns = {
   sku: 'SKU', manufacturerCode: 'Hãng', color: 'Màu', name: 'Tên sản phẩm mới', categoryCode: 'Mã nhóm sản phẩm', baseUnit: 'Đơn vị gốc',
   lengthMm: 'Dài sản phẩm (mm)', widthMm: 'Rộng sản phẩm (mm)', heightMm: 'Cao sản phẩm (mm)',
-  wholeBaseUnits: 'Chỉ nguyên đơn vị gốc (true/false)',
-  manufacturerLot: 'Mã lô', piecesPerCarton: 'Số viên mỗi thùng', cartonLengthMm: 'Dài thùng (mm)', cartonWidthMm: 'Rộng thùng (mm)', cartonHeightMm: 'Cao thùng (mm)',
-  locationCode: 'Mã vị trí', enteredUnit: 'Đơn vị nhập', enteredQty: 'Số lượng', qualityStatus: 'Chất lượng', packagingState: 'Bao bì', measuredVolumeMm3: 'Thể tích thực đo (mm³)',
+  manufacturerLot: 'Mã lô', tone: 'Tone', calibre: 'Calibre', piecesPerCarton: 'Số viên mỗi thùng', cartonLengthMm: 'Dài thùng (mm)', cartonWidthMm: 'Rộng thùng (mm)', cartonHeightMm: 'Cao thùng (mm)',
+  enteredQty: 'Số lượng tồn (đơn vị gốc)',
 };
 export type OpeningRow = Partial<Record<keyof typeof openingColumns, string>>;
 export async function openingTemplate(categories: { code: string; name: string }[], units: { code: string; name: string }[]) {
@@ -16,15 +15,15 @@ export async function openingTemplate(categories: { code: string; name: string }
   sheet.getRow(1).font = { bold: true };
   const help = book.addWorksheet('HuongDan');
   help.addRows([
-    ['Nhập tồn đầu kỳ', 'Một dòng cho mỗi sản phẩm / lô / vị trí / chất lượng / bao bì. Tối đa 1.000 dòng.'],
-    ['Chuẩn bị', 'Tạo kho và vị trí trước. Chọn kho và mốc khởi tạo trên màn hình.'],
+    ['Nhập tồn đầu kỳ', 'Mỗi file dùng cho một kho chọn trên màn hình. Một dòng cho mỗi sản phẩm / lô. Tối đa 1.000 dòng.'],
+    ['Chuẩn bị', 'Tạo kho trước và khai báo đủ dài, rộng, chiều cao kho. Chọn kho và mốc khởi tạo trên màn hình.'],
     ['Sản phẩm đã có', 'Điền đúng SKU, hãng, màu. Không tìm gần đúng theo tên.'],
     ['Sản phẩm mới', 'Điền thêm tên, mã nhóm, đơn vị gốc và ba kích thước. Chỉ người có quyền tạo sản phẩm được nhập mới.'],
-    ['Lô mới', 'Điền số viên mỗi thùng và ba kích thước ngoài thùng. Kiểm tra đúng quy cách thực tế trước khi xác nhận.'],
-    ['Đơn vị nhập', 'Mã đơn vị gốc hoặc mã đơn vị thùng được cấu hình. Không làm tròn diện tích để tăng tồn.'],
-    ['Chất lượng', 'GOOD / PENDING / DAMAGED / BLOCKED. DAMAGED phải ở vị trí QUARANTINE.'],
-    ['Bao bì', 'SEALED (nguyên thùng) / OPEN (thùng mở) / LOOSE (hàng lẻ). OPEN và LOOSE cần thể tích thực đo mm³.'],
-    ['Phạm vi', 'Chỉ hàng thuộc cửa hàng. Hàng giữ hộ, đang chuyển, đơn còn mở và giữ hàng cần đối chiếu riêng.'],
+    ['Lô mới', 'Điền tone, calibre in trên vỏ hộp, số viên mỗi thùng và ba kích thước ngoài thùng. Kiểm tra đúng quy cách thực tế trước khi xác nhận.'],
+    ['Lô đã có', 'Có thể để trống tone, calibre và quy cách thùng. Nếu điền thì phải khớp lô trong danh mục; file không sửa lô.'],
+    ['Số lượng tồn', 'Tính theo đơn vị gốc (ví dụ viên). Hệ thống tự tách phần nguyên thùng và hàng lẻ. Có hàng lẻ thì sản phẩm cần đủ ba kích thước.'],
+    ['Vị trí', 'Toàn bộ hàng vào khu tiếp nhận TONDAU-NHAN do hệ thống tự tạo. Sau khi ghi tồn, dùng Điều chuyển vị trí để cất hàng vào khu lưu trữ.'],
+    ['Phạm vi', 'Chỉ hàng tốt thuộc cửa hàng. Hàng hỏng, hàng giữ hộ, đang chuyển, đơn còn mở và giữ hàng cần xử lý riêng.'],
     ['Xác nhận', 'Tải file không đổi tồn. Lưu nháp có thể tạo sản phẩm/lô mới. Chỉ Chủ cửa hàng được nhập và tự xác nhận ghi tồn. Mỗi kho chỉ được ghi tồn đầu một lần, kể cả kho trống.'],
     ['Kho trống', 'Không cần dòng hàng; dùng xác nhận kho trống trên màn hình.'],
     ['Lưu ý', 'Không dùng công thức. Giữ mã và số lượng ở định dạng văn bản; không dùng dấu phân cách hàng nghìn.'],

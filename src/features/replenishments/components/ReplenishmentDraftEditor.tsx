@@ -18,9 +18,10 @@ import type {
   UpdateReplenishmentInput,
 } from '../replenishmentTypes';
 import {
-  quantityConversionPreview,
+  formatDecimalNumber,
+  normalizeQuantity,
+  quantityBreakdown,
   replenishmentDateInput,
-  type QuantityConversionPreview,
 } from './replenishmentUtils';
 import { ReplenishmentProductSearch } from './ReplenishmentProductSearch';
 import { ReplenishmentProductTable } from './ReplenishmentProductTable';
@@ -84,7 +85,6 @@ export interface EvaluationWarningItem {
   enteredUnit?: string;
   baseUnit?: string;
   enteredQtyConversions?: string | null;
-  enteredQtyPreview?: QuantityConversionPreview | null;
 }
 
 const checkEvaluationWarnings = (
@@ -100,14 +100,25 @@ const checkEvaluationWarnings = (
     const product = productList.find((p) => p.id === line.productId);
 
     if (evalItem.warningRequired || (evalItem.warnings && evalItem.warnings.length > 0)) {
+      const unit = product?.units?.find((u) => u.code === line.enteredUnit);
+      const isBase = unit ? unit.code === product?.baseUnit : false;
+      const norm = unit
+        ? normalizeQuantity(
+            line.enteredQty,
+            { ...unit, isBase },
+            product?.wholeBaseUnits,
+          )
+        : null;
       // No lot data here: an empty lot skips carton units rather than guess their size.
-      const enteredQtyPreview = quantityConversionPreview(
-        line.enteredQty,
-        line.enteredUnit,
-        product?.units,
-        line.lotId ? {} : undefined,
-        product?.wholeBaseUnits,
-      );
+      const enteredQtyConversions =
+        norm && !norm.error && Number(norm.qtyBase) > 0
+          ? quantityBreakdown(
+              norm.qtyBase,
+              product?.units,
+              line.lotId ? null : undefined,
+              product?.wholeBaseUnits,
+            )
+          : null;
       warnings.push({
         lineIndex: index,
         productName: product?.name || `Sản phẩm ${index + 1}`,
@@ -126,11 +137,10 @@ const checkEvaluationWarnings = (
         otherWarehouseAvailableQtyBase: evalItem.otherWarehouseAvailableQtyBase,
         restrictedOtherWarehouseQtyBase: evalItem.restrictedOtherWarehouseQtyBase,
         otherWarehouseOptions: evalItem.otherWarehouseOptions || [],
-        enteredQty: line.enteredQty,
+        enteredQty: norm && !norm.error ? norm.enteredQty : line.enteredQty,
         enteredUnit: line.enteredUnit,
         baseUnit: product?.baseUnit,
-        enteredQtyConversions: enteredQtyPreview?.text ?? null,
-        enteredQtyPreview,
+        enteredQtyConversions,
       });
     }
   });
@@ -851,16 +861,9 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                           <p>
                             Lượng đề nghị:{' '}
                             <strong className="text-text-main">
-                              {item.enteredQty} {item.enteredUnit || ''}
+                              {formatDecimalNumber(item.enteredQty)} {item.enteredUnit || ''}
                             </strong>{' '}
-                            {item.enteredQtyPreview?.roundedUp ? (
-                              <span className="text-status-info font-medium">
-                                (→ {item.enteredQtyPreview.text}, làm tròn lên từ{' '}
-                                {item.enteredQtyPreview.rawBaseFormatted} {item.enteredQtyPreview.baseUnitLabel}){' '}
-                              </span>
-                            ) : (
-                              item.enteredQtyConversions && `(≈ ${item.enteredQtyConversions}) `
-                            )}
+                            {item.enteredQtyConversions && `(${item.enteredQtyConversions}) `}
                             (tồn khả dụng đã đủ cho lượng này)
                           </p>
                         ) : null}

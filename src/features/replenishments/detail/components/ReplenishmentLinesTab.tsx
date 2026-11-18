@@ -1,33 +1,91 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   EyeOutlined,
   InfoCircleOutlined,
-  SafetyCertificateOutlined,
   ThunderboltOutlined,
   UndoOutlined,
-} from '@ant-design/icons';
-import { Button, EmptyState, Input, Table, Tag } from '@shared/ui';
-import type { ColumnsType } from '@shared/ui/Table';
-import type { ReplenishmentItem, ReplenishmentOrder } from '@features/replenishments/types';
+} from "@ant-design/icons";
+import { Button, EmptyState, Input, Table, Tag } from "@shared/ui";
+import type { ColumnsType } from "@shared/ui/Table";
+import type { UnitDescriptor } from "@shared/lib";
+import type {
+  ReplenishmentItem,
+  ReplenishmentOrder,
+} from "@features/replenishments/types";
 import type {
   ReplenishmentDetail,
   ReplenishmentLineDetail,
+  ReplenishmentOptionUnit,
   ReplenishmentWorkflowStatus,
-} from '@features/replenishments/replenishmentTypes';
-import { ReplenishmentActionAssessment } from '../../components/ReplenishmentActionAssessment';
+} from "@features/replenishments/replenishmentTypes";
 import {
+  baseToUnitQty,
   formatDateTime,
   formatDecimalNumber,
   formatQuantity,
-  lineConversionRounding,
-  roundsUpToWhole,
+  normalizeQuantity,
+  quantityBreakdown,
   triggerTypeMeta,
-} from '../../components/replenishmentUtils';
+} from "../../components/replenishmentUtils";
 
 interface ProductLookupEntry {
   sku?: string;
   name?: string;
   imageUrl?: string;
+  units?: ReplenishmentOptionUnit[];
+}
+
+function getLineUnitSpec(
+  line: ReplenishmentLineDetail,
+  lookupUnits?: ReplenishmentOptionUnit[],
+): UnitDescriptor {
+  const code = line.enteredUom?.code || line.enteredUnit || line.baseUom?.code || "";
+  const isBase = Boolean(line.baseUom?.code && code === line.baseUom.code);
+  const matched = lookupUnits?.find((u) => u.code === code);
+  const areaMm2 = line.enteredUom?.areaMm2 ?? matched?.areaMm2 ?? null;
+  const isCarton =
+    line.enteredUom?.isCarton ?? matched?.isCarton ?? (!isBase && areaMm2 == null && Number(line.conversionSnapshot || 1) > 1);
+  return {
+    code,
+    name: line.enteredUom?.name || matched?.name || code,
+    basePerUnit: line.conversionSnapshot || matched?.basePerUnit || "1",
+    areaMm2,
+    isCarton,
+    isBase,
+  };
+}
+
+function getLineUnitsForBreakdown(
+  line: ReplenishmentLineDetail,
+  lookupUnits?: ReplenishmentOptionUnit[],
+): UnitDescriptor[] {
+  const result: UnitDescriptor[] = [];
+  const seen = new Set<string>();
+  const addUnit = (u: UnitDescriptor) => {
+    const key = u.code || u.name || "";
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    result.push(u);
+  };
+  if (line.baseUom?.code || line.baseUom?.name) {
+    addUnit({
+      code: line.baseUom.code,
+      name: line.baseUom.name || line.baseUom.code,
+      basePerUnit: "1",
+      isBase: true,
+    });
+  }
+  const unitSpec = getLineUnitSpec(line, lookupUnits);
+  if (unitSpec.code) {
+    addUnit(unitSpec);
+  }
+  (lookupUnits || []).forEach((u) =>
+    addUnit({
+      ...u,
+      isBase: Boolean(line.baseUom?.code && u.code === line.baseUom.code),
+    }),
+  );
+  return result;
 }
 
 export interface ReplenishmentLinesTabProps {
@@ -35,7 +93,6 @@ export interface ReplenishmentLinesTabProps {
   storeOrder?: ReplenishmentOrder;
   normalizedStatus: ReplenishmentWorkflowStatus;
   canApprove: boolean;
-  actionUncertain: boolean;
   approvedQtys: Record<string, number>;
   setApprovedQtys: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   lineReasons: Record<string, string>;
@@ -54,7 +111,6 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   storeOrder,
   normalizedStatus,
   canApprove,
-  actionUncertain,
   approvedQtys,
   setApprovedQtys,
   lineReasons,
@@ -67,7 +123,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   onOpenSourceModal,
   onNavigatePurchaseOrder,
 }) => {
-  const [showInlineAssessment, setShowInlineAssessment] = useState(false);
+  const [draftInputs, setDraftInputs] = useState<Record<string, string>>({});
+  const [draftErrors, setDraftErrors] = useState<Record<string, string | undefined>>({});
 
   const linkedQtyForLine = (lineId: string) =>
     (detailData?.purchaseLineLinks || [])
@@ -76,23 +133,26 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
 
   const detailColumns: ColumnsType<ReplenishmentLineDetail> = [
     {
-      title: '#',
-      dataIndex: 'lineNo',
-      key: 'lineNo',
+      title: "#",
+      dataIndex: "lineNo",
+      key: "lineNo",
       width: 48,
-      align: 'center',
+      align: "center",
       render: (val) => (
-        <span className="font-semibold text-text-secondary tabular-nums">{val}</span>
+        <span className="font-semibold text-text-secondary tabular-nums">
+          {val}
+        </span>
       ),
     },
     {
-      title: 'Sản phẩm',
-      key: 'product',
+      title: "Sản phẩm",
+      key: "product",
       width: 260,
       render: (_, line) => {
         const fallbackProd = productLookupMap.get(line.product.id);
         const sku = line.product.sku || fallbackProd?.sku;
-        const name = line.product.name || fallbackProd?.name || 'Sản phẩm không rõ';
+        const name =
+          line.product.name || fallbackProd?.name || "Sản phẩm không rõ";
         const imageUrl = line.product.imageUrl || fallbackProd?.imageUrl;
         return (
           <div className="flex items-center gap-3 py-1 min-w-0">
@@ -103,19 +163,19 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                 className="w-10 h-10 rounded-md object-cover border border-border-divider shrink-0 bg-bg-card"
               />
             ) : (
-              <div className="w-10 h-10 rounded-md border border-border-divider bg-bg-app flex items-center justify-center text-text-secondary shrink-0 text-xs font-mono font-semibold /* taste-skill-ignore */">
-                {sku ? sku.slice(0, 3) : 'SP'}
+              <div className="w-10 h-10 rounded-md border border-border-divider bg-bg-app flex items-center justify-center text-text-secondary shrink-0 text-(length:--font-size-sm) font-semibold">
+                {sku ? sku.slice(0, 3) : "SP"}
               </div>
             )}
             <div className="space-y-0.5 min-w-0">
-              <div className="font-semibold text-brand font-mono text-sm tracking-wide break-all /* taste-skill-ignore */">
-                {sku || 'Chưa có mã'}
+              <div className="font-semibold text-brand text-(length:--font-size-md) break-words">
+                {sku || "Chưa có mã"}
               </div>
-              <div className="font-semibold text-text-main text-sm break-words line-clamp-2">
+              <div className="font-semibold text-text-main text-(length:--font-size-md) break-words line-clamp-2">
                 {name}
               </div>
               {line.product.isActive === false && (
-                <Tag color="error" className="text-xs">
+                <Tag color="error" className="text-(length:--font-size-sm) text-text-main!">
                   Ngưng kinh doanh
                 </Tag>
               )}
@@ -125,42 +185,53 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       },
     },
     {
-      title: 'Nguồn & ghi chú',
-      key: 'source',
+      title: "Nguồn & ghi chú",
+      key: "source",
       width: 240,
       render: (_, line) => {
         const trigger = line.source?.triggerType
           ? triggerTypeMeta[line.source.triggerType]
           : null;
         return (
-          <div className="space-y-2 py-1 text-xs break-words">
+          <div className="space-y-2 py-1 text-(length:--font-size-sm) break-words">
             <div className="flex flex-wrap items-center gap-2">
               {trigger ? (
-                <Tag color={trigger.tagColor} className="text-xs font-semibold px-2 py-0.5">
+                <Tag
+                  color={trigger.tagColor}
+                  className="text-(length:--font-size-sm) font-semibold px-2 py-0.5 text-text-main!"
+                >
                   {trigger.label}
                 </Tag>
               ) : (
-                <Tag className="text-xs font-medium">Chưa xác định</Tag>
+                <Tag className="text-(length:--font-size-sm) font-medium text-text-main!">Chưa xác định</Tag>
               )}
               <button
                 type="button"
                 onClick={() => onOpenSourceModal(line)}
-                className="p-0 text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1 cursor-pointer bg-transparent border-0"
+                className="p-0 text-(length:--font-size-sm) font-semibold text-brand hover:underline inline-flex items-center gap-1 cursor-pointer bg-transparent border-0"
               >
                 <InfoCircleOutlined />
                 <span>Xem chi tiết</span>
               </button>
             </div>
-            {line.reasonNote && <div className="text-text-main font-medium">{line.reasonNote}</div>}
+            {line.reasonNote && (
+              <div className="text-text-main font-medium">
+                {line.reasonNote}
+              </div>
+            )}
             {line.quantityAdjustmentReason && (
-              <div className="text-xs text-text-main bg-status-warning-light p-2 rounded-md border border-status-warning-border">
-                <span className="font-semibold text-status-warning">Lý do sửa lượng: </span>
+              <div className="text-(length:--font-size-sm) text-text-main bg-status-warning-light p-2 rounded-md border border-status-warning-border">
+                <span className="font-semibold text-text-main">
+                  Lý do sửa lượng:{" "}
+                </span>
                 {line.quantityAdjustmentReason}
               </div>
             )}
             {line.independentNeedReason && (
-              <div className="text-xs text-text-main bg-status-info-light p-2 rounded-md border border-status-info-border">
-                <span className="font-semibold text-status-info">Giải trình cảnh báo: </span>
+              <div className="text-(length:--font-size-sm) text-text-main bg-status-info-light p-2 rounded-md border border-status-info-border">
+                <span className="font-semibold text-status-info">
+                  Giải trình cảnh báo:{" "}
+                </span>
                 {line.independentNeedReason}
               </div>
             )}
@@ -169,18 +240,18 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       },
     },
     {
-      title: 'Tồn khả dụng tại kho',
-      key: 'currentStock',
+      title: "Tồn khả dụng tại kho",
+      key: "currentStock",
       width: 155,
-      align: 'right',
+      align: "right",
       render: (_, line) => (
         <div className="space-y-0.5 py-1 text-right">
-          <div className="font-semibold text-text-main text-sm tabular-nums">
-            {formatDecimalNumber(line.currentStock?.availableQtyBase)}{' '}
-            {line.currentStock?.baseUom?.name || line.baseUom?.name || ''}
+          <div className="font-semibold text-text-main text-(length:--font-size-md) tabular-nums">
+            {formatDecimalNumber(line.currentStock?.availableQtyBase)}{" "}
+            {line.currentStock?.baseUom?.name || line.baseUom?.name || ""}
           </div>
           {line.currentStock?.computedAt && (
-            <div className="text-xs text-text-secondary tabular-nums">
+            <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
               Tính lúc: {formatDateTime(line.currentStock.computedAt)}
             </div>
           )}
@@ -188,34 +259,33 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       ),
     },
     {
-      title: 'Lượng yêu cầu & quy đổi',
-      key: 'requestedQty',
+      title: "Lượng yêu cầu",
+      key: "requestedQty",
       width: 195,
-      align: 'right',
+      align: "right",
       render: (_, line) => {
-        const rounding = lineConversionRounding(
-          line.enteredQty,
-          line.conversionSnapshot,
-          roundsUpToWhole(line),
+        const lookupUnits = productLookupMap.get(line.product.id)?.units;
+        const unitSpec = getLineUnitSpec(line, lookupUnits);
+        const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
+        const perCarton = Number(line.packagingSnapshot?.baseUnitsPerPackage) || undefined;
+        const displayEnteredQty = line.qtyBase
+          ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
+          : line.enteredQty;
+        const breakdown = quantityBreakdown(
+          line.qtyBase,
+          lineUnits,
+          perCarton,
+          line.product.wholeBaseUnits,
         );
         return (
           <div className="space-y-0.5 py-1 text-right">
-            <div className="font-bold text-text-main text-base tabular-nums">
-              {formatDecimalNumber(line.enteredQty)} {line.enteredUom?.name || line.enteredUom?.code || ''}
+            <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
+              {formatDecimalNumber(displayEnteredQty)}{" "}
+              {line.enteredUom?.name || line.enteredUom?.code || ""}
             </div>
-            <div className="font-semibold text-brand text-xs tabular-nums">
-              {formatDecimalNumber(line.qtyBase)}{' '}
-              {line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn'}
-            </div>
-            {rounding?.roundedUp && (
-              <div className="inline-flex items-center justify-end gap-1 text-xs font-medium text-status-info tabular-nums">
-                <InfoCircleOutlined />
-                <span>Làm tròn lên từ {rounding.rawBaseFormatted}</span>
-              </div>
-            )}
-            {line.conversionSnapshot && (
-              <div className="text-xs text-text-secondary tabular-nums">
-                (Tỷ lệ quy đổi: {line.conversionSnapshot})
+            {breakdown && (
+              <div className="font-semibold text-brand text-(length:--font-size-sm) tabular-nums">
+                {breakdown}
               </div>
             )}
           </div>
@@ -223,23 +293,46 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       },
     },
     {
-      title: 'Lượng duyệt',
-      key: 'approvedQty',
+      title: "Lượng duyệt",
+      key: "approvedQty",
       width: 220,
-      align: 'right',
+      align: "right",
       render: (_, line) => {
+        const lookupUnits = productLookupMap.get(line.product.id)?.units;
+        const unitSpec = getLineUnitSpec(line, lookupUnits);
+        const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
+        const perCarton = Number(line.packagingSnapshot?.baseUnitsPerPackage) || undefined;
+        const baseUomLabel =
+          line.baseUom?.name || line.baseUom?.code || "ĐV chuẩn";
+        const unitLabel = line.enteredUom?.name || line.enteredUom?.code || "";
+
         if (canApprove) {
-          const currentVal = approvedQtys[line.id] ?? Number(line.enteredQty || 0);
-          const isModified = currentVal !== Number(line.enteredQty || 0);
-          const approvalRounding = lineConversionRounding(
-            currentVal,
-            line.conversionSnapshot,
-            roundsUpToWhole(line),
-          );
-          const baseUomLabel = line.baseUom?.name || line.baseUom?.code || 'ĐV chuẩn';
-          const showBasePreview =
-            approvalRounding !== null &&
-            (line.enteredUom?.code !== line.baseUom?.code || approvalRounding.roundedUp);
+          const reqBase = Number(line.qtyBase || 0);
+          const currentBase = approvedQtys[line.id] ?? reqBase;
+          const displayReqQty = line.qtyBase
+            ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
+            : line.enteredQty;
+          const defaultEnteredStr = Number.isNaN(currentBase)
+            ? ""
+            : currentBase === 0
+              ? "0"
+              : baseToUnitQty(currentBase, unitSpec, line.product.wholeBaseUnits);
+          const inputValue =
+            draftInputs[line.id] !== undefined
+              ? draftInputs[line.id]
+              : defaultEnteredStr;
+          const draftErr = draftErrors[line.id];
+          const isModified = !Number.isNaN(currentBase) && currentBase !== reqBase;
+          const approvalBreakdown =
+            !Number.isNaN(currentBase) && currentBase > 0
+              ? quantityBreakdown(
+                  currentBase,
+                  lineUnits,
+                  perCarton,
+                  line.product.wholeBaseUnits,
+                )
+              : null;
+
           return (
             <div className="space-y-1.5 py-1 flex flex-col items-end">
               <div className="flex items-center justify-end gap-1.5">
@@ -248,59 +341,137 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   min={0}
                   step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
-                  max={Number(line.enteredQty || 0)}
-                  value={Number.isNaN(currentVal) ? '' : currentVal}
+                  max={Number(displayReqQty || line.enteredQty || 0)}
+                  value={inputValue}
                   status={
-                    Number.isNaN(currentVal) || currentVal > Number(line.enteredQty || 0)
-                      ? 'error'
+                    draftErr ||
+                    Number.isNaN(currentBase) ||
+                    currentBase > reqBase
+                      ? "error"
                       : undefined
                   }
                   onChange={(e) => {
-                    const val = e.target.value === '' ? Number.NaN : Number(e.target.value);
-                    if (Number.isNaN(val) || val >= 0) {
-                      setApprovedQtys((prev) => ({ ...prev, [line.id]: val }));
+                    const raw = e.target.value;
+                    setDraftInputs((prev) => ({ ...prev, [line.id]: raw }));
+                    const trimmed = raw.trim().replace(/,/g, ".");
+                    if (trimmed === "") {
+                      setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
+                      setApprovedQtys((prev) => ({
+                        ...prev,
+                        [line.id]: Number.NaN,
+                      }));
+                      return;
+                    }
+                    if (/^0(?:\.0+)?$/.test(trimmed)) {
+                      setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
+                      setApprovedQtys((prev) => ({ ...prev, [line.id]: 0 }));
+                      return;
+                    }
+                    const norm = normalizeQuantity(
+                      raw,
+                      unitSpec,
+                      line.product.wholeBaseUnits,
+                    );
+                    if (norm.error) {
+                      setDraftErrors((prev) => ({
+                        ...prev,
+                        [line.id]: norm.error,
+                      }));
+                      setApprovedQtys((prev) => ({
+                        ...prev,
+                        [line.id]: Number.NaN,
+                      }));
+                    } else {
+                      setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
+                      setApprovedQtys((prev) => ({
+                        ...prev,
+                        [line.id]: Number(norm.qtyBase),
+                      }));
+                    }
+                  }}
+                  onBlur={() => {
+                    const raw = draftInputs[line.id];
+                    if (raw === undefined) return;
+                    const trimmed = raw.trim().replace(/,/g, ".");
+                    if (/^0(?:\.0+)?$/.test(trimmed)) {
+                      setApprovedQtys((prev) => ({ ...prev, [line.id]: 0 }));
+                      setDraftInputs((prev) => {
+                        const next = { ...prev };
+                        delete next[line.id];
+                        return next;
+                      });
+                      setDraftErrors((prev) => {
+                        const next = { ...prev };
+                        delete next[line.id];
+                        return next;
+                      });
+                      return;
+                    }
+                    const norm = normalizeQuantity(
+                      raw,
+                      unitSpec,
+                      line.product.wholeBaseUnits,
+                    );
+                    if (!norm.error) {
+                      setApprovedQtys((prev) => ({
+                        ...prev,
+                        [line.id]: Number(norm.qtyBase),
+                      }));
+                      setDraftInputs((prev) => {
+                        const next = { ...prev };
+                        delete next[line.id];
+                        return next;
+                      });
+                      setDraftErrors((prev) => {
+                        const next = { ...prev };
+                        delete next[line.id];
+                        return next;
+                      });
                     }
                   }}
                   className="w-28 font-semibold text-right tabular-nums"
                 />
-                <span className="text-xs font-semibold text-text-secondary">
-                  {line.enteredUom?.name || ''}
+                <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
+                  {unitLabel}
                 </span>
               </div>
-              {showBasePreview && (
-                <div className="text-xs tabular-nums space-y-0.5 text-right">
-                  <div className="text-text-secondary font-medium">
-                    → {approvalRounding.roundedBaseFormatted} {baseUomLabel}
-                  </div>
-                  {approvalRounding.roundedUp && (
-                    <div className="inline-flex items-center justify-end gap-1 text-status-info font-medium">
-                      <InfoCircleOutlined />
-                      <span>Làm tròn lên từ {approvalRounding.rawBaseFormatted}</span>
-                    </div>
-                  )}
+              {approvalBreakdown && (
+                <div className="text-(length:--font-size-sm) text-text-secondary font-medium tabular-nums text-right">
+                  {approvalBreakdown}
                 </div>
               )}
               {isModified && (
-                <div className="text-xs text-status-warning font-medium tabular-nums">
-                  Khác đề xuất ({formatDecimalNumber(line.enteredQty)})
+                <div className="text-(length:--font-size-sm) text-text-main font-medium tabular-nums">
+                  Khác đề xuất ({formatDecimalNumber(displayReqQty)} {unitLabel})
                 </div>
               )}
-              {Number.isNaN(currentVal) && (
-                <div className="text-xs text-status-danger">Nhập lượng duyệt</div>
+              {draftErr ? (
+                <div className="text-(length:--font-size-sm) text-status-danger">
+                  {draftErr}
+                </div>
+              ) : Number.isNaN(currentBase) ? (
+                <div className="text-(length:--font-size-sm) text-status-danger">
+                  Nhập lượng duyệt
+                </div>
+              ) : null}
+              {!Number.isNaN(currentBase) && currentBase > reqBase && (
+                <div className="text-(length:--font-size-sm) text-status-danger">
+                  Không vượt lượng đề nghị
+                </div>
               )}
-              {currentVal > Number(line.enteredQty || 0) && (
-                <div className="text-xs text-status-danger">Không vượt lượng đề nghị</div>
-              )}
-              {currentVal < Number(line.enteredQty || 0) && (
+              {!Number.isNaN(currentBase) && currentBase < reqBase && (
                 <Input
                   size="small"
                   maxLength={2000}
                   placeholder="Lý do duyệt giảm (bắt buộc)"
                   aria-label={`Lý do duyệt giảm dòng ${line.lineNo}`}
-                  value={lineReasons[line.id] ?? ''}
-                  status={lineReasons[line.id]?.trim() ? undefined : 'error'}
+                  value={lineReasons[line.id] ?? ""}
+                  status={lineReasons[line.id]?.trim() ? undefined : "error"}
                   onChange={(e) =>
-                    setLineReasons((prev) => ({ ...prev, [line.id]: e.target.value }))
+                    setLineReasons((prev) => ({
+                      ...prev,
+                      [line.id]: e.target.value,
+                    }))
                   }
                 />
               )}
@@ -311,86 +482,99 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         if (line.approvedQtyBase != null) {
           const approvedNum = Number(line.approvedQtyBase);
           const linkedBase = linkedQtyForLine(line.id);
-          const baseUomLabel = line.baseUom?.name || line.baseUom?.code || '';
+          const approvedInUnit = baseToUnitQty(
+            line.approvedQtyBase,
+            unitSpec,
+            line.product.wholeBaseUnits,
+          );
           return (
             <div className="space-y-1 py-1 text-right">
-              <div className="font-bold text-status-success text-base tabular-nums">
-                {line.approvedEnteredQty != null && line.enteredUnit !== line.baseUom?.code ? (
+              <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
+                {line.enteredUnit && line.enteredUnit !== line.baseUom?.code ? (
                   <>
-                    {formatDecimalNumber(line.approvedEnteredQty)}{' '}
-                    <span className="text-xs font-semibold text-text-secondary">
-                      {line.enteredUom?.name || line.enteredUom?.code || ''} (
-                      {formatDecimalNumber(line.approvedQtyBase)} {baseUomLabel})
+                    {formatDecimalNumber(approvedInUnit)}{" "}
+                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
+                      {unitLabel} ({formatDecimalNumber(line.approvedQtyBase)}{" "}
+                      {baseUomLabel})
                     </span>
                   </>
                 ) : (
                   <>
-                    {formatDecimalNumber(line.approvedQtyBase)}{' '}
-                    <span className="text-xs font-semibold text-text-secondary">{baseUomLabel}</span>
+                    {formatDecimalNumber(line.approvedQtyBase)}{" "}
+                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
+                      {baseUomLabel}
+                    </span>
                   </>
                 )}
               </div>
-              {normalizedStatus === 'APPROVED' && approvedNum > 0 && (
-                <div className="text-xs text-text-secondary tabular-nums">
+              {normalizedStatus === "APPROVED" && approvedNum > 0 && (
+                <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                   {linkedBase > 0
                     ? `Đã lập PO: ${formatDecimalNumber(linkedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel}`
-                    : 'Chờ lập đơn mua'}
+                    : "Chờ lập đơn mua"}
                 </div>
               )}
             </div>
           );
         }
 
-        return <span className="text-text-secondary text-xs">Chưa duyệt</span>;
+        return <span className="text-text-secondary text-(length:--font-size-sm)">Chưa duyệt</span>;
       },
     },
   ];
 
   const legacyColumns: ColumnsType<ReplenishmentItem> = [
     {
-      title: 'Sản phẩm',
-      key: 'product',
+      title: "Sản phẩm",
+      key: "product",
       width: 260,
       render: (_, line) => (
         <div className="space-y-1 py-1">
-          <strong className="text-brand font-mono text-sm /* taste-skill-ignore */">
+          <strong className="text-brand text-(length:--font-size-md)">
             {line.productSku}
           </strong>
-          <div className="font-semibold text-text-main text-sm">{line.productName}</div>
-          <div className="text-xs text-text-secondary">
-            {line.colorTone || 'Chưa yêu cầu tone'} · {line.calibre || 'Chưa yêu cầu cỡ'}
+          <div className="font-semibold text-text-main text-(length:--font-size-md)">
+            {line.productName}
+          </div>
+          <div className="text-(length:--font-size-sm) text-text-secondary">
+            {line.colorTone || "Chưa yêu cầu tone"} ·{" "}
+            {line.calibre || "Chưa yêu cầu cỡ"}
           </div>
         </div>
       ),
     },
     {
-      title: 'Tồn kho',
-      key: 'stock',
+      title: "Tồn kho",
+      key: "stock",
       width: 170,
-      align: 'right',
+      align: "right",
       render: (_, line) => (
-        <div className="space-y-0.5 py-1 text-sm text-right tabular-nums">
-          <div className="font-semibold text-text-main">Tồn: {line.currentStockSqm} m²</div>
-          <div className="text-xs text-text-secondary">Tối thiểu: {line.minStockSqm} m²</div>
+        <div className="space-y-0.5 py-1 text-(length:--font-size-md) text-right tabular-nums">
+          <div className="font-semibold text-text-main">
+            Tồn: {line.currentStockSqm} m²
+          </div>
+          <div className="text-(length:--font-size-sm) text-text-secondary">
+            Tối thiểu: {line.minStockSqm} m²
+          </div>
         </div>
       ),
     },
     {
-      title: 'SL đề xuất',
-      key: 'requested',
+      title: "SL đề xuất",
+      key: "requested",
       width: 180,
-      align: 'right',
+      align: "right",
       render: (_, line) => (
-        <div className="font-semibold text-text-main text-sm text-right tabular-nums">
+        <div className="font-semibold text-text-main text-(length:--font-size-md) text-right tabular-nums">
           {formatQuantity(line, line.requestedQty)}
         </div>
       ),
     },
     {
-      title: 'SL đã duyệt',
-      key: 'approved',
+      title: "SL đã duyệt",
+      key: "approved",
       width: 220,
-      align: 'right',
+      align: "right",
       render: (_, line) =>
         canApprove ? (
           <div className="space-y-1.5 py-1 flex flex-col items-end">
@@ -403,46 +587,51 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               onChange={(event) => {
                 const quantity = Number(event.target.value);
                 if (Number.isInteger(quantity) && quantity >= 0) {
-                  setApprovedQtys((previous) => ({ ...previous, [line.id]: quantity }));
+                  setApprovedQtys((previous) => ({
+                    ...previous,
+                    [line.id]: quantity,
+                  }));
                 }
               }}
               className="w-28 font-semibold text-right tabular-nums"
             />
-            <div className="text-xs text-text-secondary font-medium tabular-nums">
+            <div className="text-(length:--font-size-sm) text-text-secondary font-medium tabular-nums">
               {formatQuantity(line, approvedQtys[line.id] ?? line.requestedQty)}
             </div>
           </div>
         ) : line.approvedQty === undefined ? (
-          <span className="text-text-secondary text-xs">Chưa duyệt</span>
+          <span className="text-text-secondary text-(length:--font-size-sm)">Chưa duyệt</span>
         ) : (
-          <span className="font-bold text-status-success text-sm tabular-nums">
+          <span className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
             {formatQuantity(line, line.approvedQty)}
           </span>
         ),
     },
     {
-      title: 'NCC đề xuất',
-      dataIndex: 'supplierName',
-      key: 'supplier',
+      title: "NCC đề xuất",
+      dataIndex: "supplierName",
+      key: "supplier",
       width: 190,
       render: (value?: string) => (
-        <span className="font-medium text-text-main text-sm">{value || 'Chưa chọn'}</span>
+        <span className="font-medium text-text-main text-(length:--font-size-md)">
+          {value || "Chưa chọn"}
+        </span>
       ),
     },
     {
-      title: 'Ghi chú / Đơn mua',
-      key: 'notes',
+      title: "Ghi chú / Đơn mua",
+      key: "notes",
       width: 180,
       render: (_, line) => (
         <div className="space-y-1.5 py-1">
-          <div className="text-xs text-text-main">{line.notes || '—'}</div>
+          <div className="text-(length:--font-size-sm) text-text-main">{line.notes || "—"}</div>
           {line.purchaseOrderId && (
             <Button
               variant="link"
               size="sm"
               leftIcon={<EyeOutlined />}
               onClick={() => onNavigatePurchaseOrder(line.purchaseOrderId!)}
-              className="p-0 text-xs font-semibold text-brand"
+              className="p-0 text-(length:--font-size-sm) font-semibold text-brand"
             >
               Xem đơn
             </Button>
@@ -453,42 +642,31 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4 pt-1">
+    <div className="visible-table-scroll w-full min-w-0 space-y-4 pt-1">
       {canApprove && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-bg-brand-soft border border-border-brand-soft rounded-md">
-            <p className="text-xs text-text-main m-0">
-              Nhập số lượng duyệt trên từng dòng; dòng có số lượng 0 sẽ không đưa vào đơn mua hàng.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {detailData && (
-                <Button
-                  size="small"
-                  variant="outline"
-                  icon={<SafetyCertificateOutlined />}
-                  onClick={() => setShowInlineAssessment((prev) => !prev)}
-                >
-                  {showInlineAssessment ? 'Ẩn kiểm tra nguồn' : 'Kiểm tra nguồn & tồn'}
-                </Button>
-              )}
-              <Button size="small" icon={<ThunderboltOutlined />} onClick={onMatchAll}>
-                Duyệt gợi ý
-              </Button>
-              <Button size="small" icon={<UndoOutlined />} onClick={onResetAllToZero}>
-                Đặt về 0
-              </Button>
-            </div>
-          </div>
-
-          {showInlineAssessment && detailData && (
-            <div className="rounded-md border border-border-divider bg-bg-card px-4">
-              <ReplenishmentActionAssessment
-                disabled={actionUncertain}
-                request={detailData}
-                mode="review"
-              />
-            </div>
-          )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            size="small"
+            icon={<ThunderboltOutlined />}
+            onClick={() => {
+              setDraftInputs({});
+              setDraftErrors({});
+              onMatchAll();
+            }}
+          >
+            Duyệt gợi ý
+          </Button>
+          <Button
+            size="small"
+            icon={<UndoOutlined />}
+            onClick={() => {
+              setDraftInputs({});
+              setDraftErrors({});
+              onResetAllToZero();
+            }}
+          >
+            Đặt về 0
+          </Button>
         </div>
       )}
 
@@ -498,19 +676,30 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
           dataSource={detailData.lines}
           rowKey="id"
           pagination={false}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
           className="[&_tbody>tr>td.ant-table-cell]:align-top!"
-          locale={{ emptyText: <EmptyState description="Chưa có dòng hàng nào" /> }}
+          locale={{
+            emptyText: <EmptyState description="Chưa có dòng hàng nào" />,
+          }}
           summary={(pageData) => {
             let totalReq = 0;
             let totalApp = 0;
             pageData.forEach((l) => {
-              totalReq += Number(l.qtyBase || l.enteredQty || 0);
-              totalApp += approvedLineBase(l);
+              const requestedBase = Number(l.qtyBase || l.enteredQty || 0);
+              totalReq += requestedBase;
+              const lineAppBase =
+                approvedQtys[l.id] !== undefined
+                  ? Number.isNaN(approvedQtys[l.id])
+                    ? 0
+                    : approvedQtys[l.id]
+                  : canApprove
+                    ? requestedBase
+                    : approvedLineBase(l) || 0;
+              totalApp += lineAppBase;
             });
             return (
               <Table.Summary fixed>
-                <Table.Summary.Row className="bg-bg-app font-semibold text-sm">
+                <Table.Summary.Row className="bg-bg-app font-semibold text-(length:--font-size-md)">
                   <Table.Summary.Cell index={0} align="center">
                     Σ
                   </Table.Summary.Cell>
@@ -523,11 +712,12 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   <Table.Summary.Cell index={3} />
                   <Table.Summary.Cell index={4} align="right">
                     <span className="text-text-main font-semibold tabular-nums">
-                      Tổng yêu cầu: {formatDecimalNumber(totalReq)} {baseUomName}
+                      Tổng yêu cầu: {formatDecimalNumber(totalReq)}{" "}
+                      {baseUomName}
                     </span>
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={5} align="right">
-                    <span className="text-status-success font-semibold tabular-nums">
+                    <span className="text-text-main font-semibold tabular-nums">
                       Tổng duyệt: {formatDecimalNumber(totalApp)} {baseUomName}
                     </span>
                   </Table.Summary.Cell>
@@ -542,7 +732,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
           dataSource={storeOrder.items}
           rowKey="id"
           pagination={false}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
           locale={{ emptyText: <EmptyState description="Chưa có dòng hàng" /> }}
           summary={(pageData) => {
             let totalReq = 0;
@@ -550,12 +740,13 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             pageData.forEach((item) => {
               totalReq += item.requestedQty * (item.sqmPerBox || 1);
               totalApp +=
-                (approvedQtys[item.id] ?? item.approvedQty ?? item.requestedQty) *
-                (item.sqmPerBox || 1);
+                (approvedQtys[item.id] ??
+                  item.approvedQty ??
+                  item.requestedQty) * (item.sqmPerBox || 1);
             });
             return (
               <Table.Summary fixed>
-                <Table.Summary.Row className="bg-bg-app font-semibold text-sm">
+                <Table.Summary.Row className="bg-bg-app font-semibold text-(length:--font-size-md)">
                   <Table.Summary.Cell index={0}>
                     <span className="font-semibold text-text-main tabular-nums">
                       Tổng cộng: {pageData.length} mặt hàng
@@ -568,7 +759,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     </span>
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={3} align="right">
-                    <span className="text-status-success font-semibold tabular-nums">
+                    <span className="text-text-main font-semibold tabular-nums">
                       Tổng duyệt: {formatDecimalNumber(totalApp)} m²
                     </span>
                   </Table.Summary.Cell>

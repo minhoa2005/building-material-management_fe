@@ -47,6 +47,8 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
         productId: product.id,
         manufacturerLot: values.manufacturerLot.trim(),
         identificationStatus: 'VERIFIED',
+        tone: values.tone.trim(),
+        calibre: values.calibre.trim(),
         manufacturedOn: values.manufacturedOn || undefined,
         piecesPerCarton: Number(values.piecesPerCarton),
         cartonLengthMm: String(values.cartonLengthMm).trim(),
@@ -121,6 +123,26 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
             }]}
           >
             <Input type="date" />
+          </Form.Item>
+          <Form.Item
+            name="tone"
+            label="Tông màu"
+            rules={[
+              { required: true, whitespace: true, message: 'Nhập mã tone in trên vỏ hộp.' },
+              { max: 20, message: 'Tối đa 20 ký tự.' },
+            ]}
+          >
+            <Input placeholder="Ví dụ: B08, A2" className="font-mono uppercase" />
+          </Form.Item>
+          <Form.Item
+            name="calibre"
+            label="Cỡ gạch (Calibre)"
+            rules={[
+              { required: true, whitespace: true, message: 'Nhập mã cỡ gạch thực tế.' },
+              { max: 20, message: 'Tối đa 20 ký tự.' },
+            ]}
+          >
+            <Input placeholder="Ví dụ: C1, C2" className="font-mono uppercase" />
           </Form.Item>
         </div>
 
