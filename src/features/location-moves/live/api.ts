@@ -13,7 +13,7 @@ export type LocationMoveLine = { id: string; lineNo: number; productName: string
   fromLocationLabel: string; toLocationLabel: string;
   sourceBalanceId: string; sourceBalanceVersion: number | null; toLocationId: string;
   enteredUnit: string; enteredQty: string; enteredUomCode: string | null;
-  baseUnit: string; perCarton?: string; plannedQtyBase: string; actualQtyBase: string; remainingQtyBase: string };
+  baseUnit: string; perCarton?: string; packagingState?: 'SEALED' | 'LOOSE'; plannedQtyBase: string; actualQtyBase: string; remainingQtyBase: string };
 export type LocationMoveDetail = LocationMoveSummary & { lines: LocationMoveLine[];
   operations: { id: string; operation: string; reason: string | null;
     performedBy: string; performedAt: string; documentVersion: number }[];
@@ -25,10 +25,11 @@ export type LocationMoveOptions = {
   balances: { id: string; version: number; qtyBase: string; locationId: string; locationCode: string | null;
     productName: string | null; productSku: string | null; manufacturerLot: string | null;
     qualityCode: string; baseUnit: string; piecesPerCarton: string; sealedOnly: boolean; ownerType: string;
+    packaging?: { sealedCartons: string; openQtyBase: string; looseQtyBase: string };
     units: { unit: string; basePerUnit: string; isCarton: boolean }[] }[];
 };
 export type LocationMoveFormLine = { sourceBalanceId: string; sourceBalanceVersion: number;
-  toLocationId: string; enteredUnit: string; enteredQty: string };
+  toLocationId: string; enteredUnit: string; enteredQty: string; packagingState?: 'SEALED' | 'LOOSE' };
 export type LocationMoveCreate = { idempotencyKey: string; warehouseId: string;
   reason: string; lines: LocationMoveFormLine[] };
 export type LocationMoveResult = { id: string; documentNo: string; workflowStatus: LocationMoveStatus;
