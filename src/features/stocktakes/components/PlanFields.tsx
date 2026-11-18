@@ -27,6 +27,19 @@ export const planFieldsBody = (v: Record<string, unknown>) => ({
 type Location = PlanningOptions['locations'][number];
 type Props = { options?: PlanningOptions; lockedWarehouseId?: string };
 
+/**
+ * Products worth filtering on: those stocked at the chosen locations, or anywhere in the warehouse while
+ * none is chosen. Already selected products stay listed so an existing filter keeps its labels.
+ */
+function productOptions(options: PlanningOptions | undefined, locations: Location[], selectedLocations: string[], selectedProducts: string[]) {
+  const stocked = options?.stockedProductIdsByLocation;
+  const scope = selectedLocations.length ? selectedLocations : locations.map(l => l.id);
+  const allowed = new Set(scope.flatMap(id => stocked?.[id] ?? []));
+  return (options?.products ?? [])
+    .filter(p => !stocked || allowed.has(p.id) || selectedProducts.includes(p.id))
+    .map(p => ({ value: p.id, label: `${p.sku} · ${p.name}` }));
+}
+
 const areaOf = (location: Location) => location.areaCode || location.locationType || 'Khác';
 
 function groupByArea(locations: Location[]) {
@@ -40,6 +53,7 @@ export function PlanFields({ options, lockedWarehouseId }: Props) {
   const form = Form.useFormInstance();
   const chosen = Form.useWatch('warehouseId', form) as string | undefined;
   const selected = (Form.useWatch('scopeLocationIds', form) as string[] | undefined) ?? [];
+  const selectedProducts = (Form.useWatch('scopeProductIds', form) as string[] | undefined) ?? [];
   const warehouseId = lockedWarehouseId ?? chosen;
   const locations = (options?.locations ?? []).filter(l => l.warehouseId === warehouseId);
   const counters = (options?.counters ?? []).filter(c => c.warehouseIds.includes(warehouseId ?? ''));
@@ -54,7 +68,7 @@ export function PlanFields({ options, lockedWarehouseId }: Props) {
     <div className="grid gap-x-6 lg:grid-cols-2">
       {!lockedWarehouseId && <Form.Item name="warehouseId" label="Kho" rules={requiredRule}>
         <Select aria-label="Kho" showSearch optionFilterProp="label" placeholder="Chọn kho"
-          onChange={() => form.setFieldsValue({ scopeLocationIds: [], assignedCounterIds: [] })}
+          onChange={() => form.setFieldsValue({ scopeLocationIds: [], scopeProductIds: [], assignedCounterIds: [] })}
           options={(options?.warehouses ?? []).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))}/>
       </Form.Item>}
       <Form.Item name="plannedAt" label="Lịch kiểm kê dự kiến" rules={requiredRule}>
@@ -82,9 +96,10 @@ export function PlanFields({ options, lockedWarehouseId }: Props) {
           options: rows.map(l => ({ value: l.id, disabled: locked.has(l.id), label: `${l.code} · ${l.name}${locked.has(l.id) ? ' — đang khóa bởi đợt khác' : ''}` })),
         }))}/>
     </Form.Item>
-    <Form.Item name="scopeProductIds" label="Chỉ kiểm các sản phẩm (tùy chọn)" extra="Để trống để kiểm mọi hàng trong các vị trí đã chọn.">
-      <Select aria-label="Sản phẩm cần kiểm" mode="multiple" showSearch optionFilterProp="label" allowClear maxTagCount="responsive"
-        placeholder="Tất cả sản phẩm" options={(options?.products ?? []).map(p => ({ value: p.id, label: `${p.sku} · ${p.name}` }))}/>
+    <Form.Item name="scopeProductIds" label="Chỉ kiểm các sản phẩm (tùy chọn)" extra="Chỉ liệt kê sản phẩm đang có tồn trong các vị trí đã chọn (hoặc trong kho nếu chưa chọn vị trí). Để trống để kiểm mọi hàng trong các vị trí đã chọn.">
+      <Select aria-label="Sản phẩm cần kiểm" mode="multiple" showSearch optionFilterProp="label" allowClear maxTagCount="responsive" disabled={!warehouseId}
+        placeholder={warehouseId ? 'Tất cả sản phẩm trong phạm vi' : 'Chọn kho trước'}
+        options={productOptions(options, locations, selected, selectedProducts)}/>
     </Form.Item>
     <Form.Item name="assignedCounterIds" label="Nhân viên kho được giao đếm" rules={[{ required: true, message: 'Giao ít nhất một nhân viên đếm' }]}>
       <Select aria-label="Nhân viên đếm" mode="multiple" showSearch optionFilterProp="label" disabled={!warehouseId}

@@ -126,17 +126,22 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     });
   });
 
-  it('keeps the decimal text typed for a partial line and signs a surplus positively', async () => {
+  it('refuses a plan that leaves part of a difference unresolved and signs a surplus positively', async () => {
     serve(fixture({ snapshots: [snapshot({ bookQtyBase: '10.1' })], counts: [count({ countedQtyBase: '10.3' }), emptyCount()] }));
     const bodies = post('/stocktakes/st-1/resolution-plans');
     staff();
     renderDetail();
-    expect(await screen.findByText('+0.2')).toBeInTheDocument();
+    expect((await screen.findAllByText('+0.2')).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0.15' } });
     fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Thừa hàng chưa nhập sổ' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
+    // An approved plan cannot be replaced, so an incomplete one is stopped before it reaches approval.
+    expect(await screen.findByText(/Phương án phải xử lý đủ toàn bộ chênh lệch/)).toBeInTheDocument();
+    expect(bodies).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Số lượng xử lý'), { target: { value: '0.2' } });
+    fireEvent.click(screen.getByRole('button', { name: submit }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.15', deltaQty: '0.15' }]);
+    expect(bodies[0].items).toEqual([{ snapshotId: 'snap-1', countId: 'c-1', actionKind: 'DELTA', qtyBase: '0.2', deltaQty: '0.2' }]);
   });
 
   it('sends the selected count recorded on the session rather than the latest attempt', async () => {
@@ -185,9 +190,9 @@ describe('UC-102 submit a resolution plan for a discrepancy', () => {
     staff();
     renderDetail();
     await screen.findByLabelText('Lý do phương án');
-    await pickOption('Cách xử lý', 'Đổi chất lượng', 0);
-    await pickOption('Đến nhóm tồn', /DAMAGED/);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Bỏ dòng' })[1]);
+    // The opposite good/damaged differences of the same lot are pre-paired as one quality change.
+    expect(screen.getAllByRole('button', { name: 'Bỏ dòng' })).toHaveLength(1);
+    expect(screen.getByText('Mọi chênh lệch đã có cách xử lý đủ số lượng.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Lý do phương án'), { target: { value: 'Hai viên vỡ' } });
     fireEvent.click(screen.getByRole('button', { name: submit }));
     await waitFor(() => expect(bodies).toHaveLength(1));

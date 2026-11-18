@@ -9,6 +9,7 @@ import { useStocktakeDetailQuery, useStocktakePlanningOptionsQuery } from './api
 import { useStocktakeLabels } from './labels';
 import { byPlanVersionDesc, coverage, hasDiscrepancy, isFullyExecuted, reconRows, selectedCountsOf, stocktakeStatusLabels } from './model';
 import { CANCELLABLE_STATUSES, CancelStocktake } from './components/CancelStocktake';
+import { REOPENABLE_STATUSES, ReopenCounting } from './components/ReopenCounting';
 import { ClosePanel } from './components/ClosePanel';
 import { CountPanel } from './components/CountPanel';
 import { ExecutionPanel } from './components/ExecutionPanel';
@@ -105,6 +106,7 @@ export function LiveStocktakePage() {
 
   const next = nextStep(status, discrepancy, closeWithPlan);
   const canCancel = canEditPlan && CANCELLABLE_STATUSES.includes(status);
+  const canReopen = canEditPlan && REOPENABLE_STATUSES.includes(status);
 
   return <main className={pageClass} style={pageStyle}>
     <BackToList/>
@@ -113,9 +115,10 @@ export function LiveStocktakePage() {
         <h1 className="flex flex-wrap items-center gap-4 !text-2xl !leading-tight font-semibold">{doc.documentNo} <Tag>{stocktakeStatusLabels[status] ?? status}</Tag></h1>
         {next && <p className="text-sm leading-normal text-text-secondary">Bước tiếp theo: {next}</p>}
       </div>
-      {(canPrintSheet || canCancel) && <div className="flex flex-wrap items-center gap-2">
+      {(canPrintSheet || canCancel || canReopen) && <div className="flex flex-wrap items-center gap-2">
         {canPrintSheet && <ExcelDocumentExportButton document={{ ...doc, items: rows }} title={doc.documentNo} />}
         {canPrintSheet && <CountSheetPrint stocktakeId={doc.id}/>}
+        {canReopen && <ReopenCounting doc={doc}/>}
         {canCancel && <CancelStocktake doc={doc}/>}
       </div>}
     </div>
