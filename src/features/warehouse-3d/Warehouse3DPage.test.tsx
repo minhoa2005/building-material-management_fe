@@ -3,12 +3,12 @@ import { MemoryRouter,Routes,Route } from 'react-router-dom';
 import { afterEach,beforeEach,it,expect,vi } from 'vitest';
 import Warehouse3DPage from './Warehouse3DPage';
 import type {Layout} from './types';
-const mocks=vi.hoisted(()=>({save:vi.fn(),allowed:true,manage:true,stored:undefined as Layout|undefined}));
-vi.mock('@shared/hooks',()=>({useHasPermission:(code:string)=>code==='warehouse_layout_function:update'?mocks.manage:mocks.allowed}));
+const mocks=vi.hoisted(()=>({save:vi.fn(),allowed:true,manage:true,role:'warehouse',stored:undefined as Layout|undefined}));
+vi.mock('@shared/hooks',()=>({useCurrentRole:()=>mocks.role,useHasPermission:(code:string)=>code==='warehouse_layout_function:update'?mocks.manage:mocks.allowed}));
 vi.mock('./Scene',()=>({Scene:()=> <div>Mô hình thử</div>}));
-vi.mock('../warehouse-stock/api',()=>({useWarehouseDetailQuery:()=>({data:{id:'wh',name:'Kho A',lengthMm:'10000',widthMm:'8000',clearHeightMm:'4000',updatedAt:'2026-11-12T00:00:00.000Z',layout3d:mocks.stored}})}));
+vi.mock('../warehouse-stock/api',()=>({useWarehouseDetailQuery:()=>({currentData:{id:'wh',name:'Kho A',lengthMm:'10000',widthMm:'8000',clearHeightMm:'4000',updatedAt:'2026-11-12T00:00:00.000Z',layout3d:mocks.stored,locations:[{id:'1'.repeat(24),code:'A-01',name:'Kệ gạch',isActive:true},{id:'2'.repeat(24),code:'NGUNG',name:'Kệ đã ngừng',isActive:false}]}})}));
 vi.mock('./api',()=>({useSaveWarehouseLayoutMutation:()=>[mocks.save,{isLoading:false}]}));
-beforeEach(()=>{mocks.allowed=true;mocks.manage=true;mocks.stored=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({data:{updatedAt:'2026-11-12T01:00:00.000Z'}})});});
+beforeEach(()=>{mocks.allowed=true;mocks.manage=true;mocks.role='warehouse';mocks.stored=undefined;mocks.save.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({data:{updatedAt:'2026-11-12T01:00:00.000Z'}})});});
 afterEach(()=>vi.unstubAllGlobals());
 const open=()=>render(<MemoryRouter initialEntries={['/warehouses/wh/design']}><Routes><Route path="/warehouses/:id/design" element={<Warehouse3DPage/>}/></Routes></MemoryRouter>);
 const positionedLayout:Layout={points:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],height:4,doors:[],functions:[{id:'f',name:'Storage'}],zones:[{
@@ -53,9 +53,13 @@ it('creates a dimensioned floor, adds a door and saves against the warehouse rev
   open();fireEvent.click(screen.getByRole('button',{name:'Tạo hình chữ nhật theo kho'}));
   expect(screen.getByRole('button',{name:'Thêm cửa'})).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Chọn cạnh tường'),{target:{value:'0'}});
+  const offset=screen.getByLabelText('Cách đầu cạnh (m)');
+  fireEvent.change(offset,{target:{value:'1,'}});
+  expect(offset).toHaveValue('1,');
+  fireEvent.change(offset,{target:{value:'1,25'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm cửa'}));
   fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));
-  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith({id:'wh',expectedUpdatedAt:'2026-11-12T00:00:00.000Z',layout:{points:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],height:4,doors:[{edge:0,offset:0,width:2,height:3}]}}));
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith({id:'wh',expectedUpdatedAt:'2026-11-12T00:00:00.000Z',layout:{points:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],height:4,doors:[{edge:0,offset:1.25,width:2,height:3}]}}));
   expect(await screen.findByText('Đã lưu bản nháp thiết kế kho.')).toBeInTheDocument();
 });
 it('retains drawing after server rejects a stale save',async()=>{
@@ -74,6 +78,8 @@ it('guides drawing and enables save only after a valid changed outline exists',a
   expect(screen.getByRole('button',{name:'Lưu bản nháp'})).toBeDisabled();
 });
 it('creates a function, region and slot and applies the complete layout',async()=>{
+  mocks.role='owner';
+  mocks.manage=false;
   open();fireEvent.click(screen.getByRole('button',{name:'Tạo hình chữ nhật theo kho'}));
   fireEvent.click(screen.getByRole('button',{name:'Khu vực & ô'}));
   fireEvent.click(screen.getByText('Chức năng khu vực (0)'));
@@ -87,12 +93,48 @@ it('creates a function, region and slot and applies the complete layout',async()
   fireEvent.click(screen.getByRole('button',{name:'Áp dụng thiết kế'}));
   await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({apply:true,layout:expect.objectContaining({functions:[expect.objectContaining({name:'Lưu trữ'})],zones:[expect.objectContaining({name:'Khu A',slots:[expect.objectContaining({name:'A-01'})]})]})})));
 });
+it('hides function management for an editor who is not the owner and lacks the function permission',()=>{
+  mocks.manage=false;
+  mocks.stored=positionedLayout;
+  open();
+  fireEvent.click(screen.getByRole('button',{name:'Khu vực & ô'}));
+  fireEvent.click(screen.getByText('Chức năng khu vực (1)'));
+  expect(screen.queryByRole('button',{name:'Thêm chức năng'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Xóa'})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Nhập khu vực'})).toBeEnabled();
+});
+it('links a drawn slot to an existing active warehouse location before saving the design',async()=>{
+  mocks.stored=positionedLayout;
+  open();
+  fireEvent.click(screen.getByRole('button',{name:'Khu vực & ô'}));
+  fireEvent.change(screen.getByRole('combobox',{name:'Khu vực đang chọn'}),{target:{value:'z'}});
+  fireEvent.change(screen.getByRole('combobox',{name:'Chọn ô'}),{target:{value:'s'}});
+  fireEvent.mouseDown(screen.getByRole('combobox',{name:'Vị trí trong kho'}));
+  expect(screen.queryByText(/Kệ đã ngừng/)).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByText('A-01 · Kệ gạch'));
+  fireEvent.click(screen.getByRole('button',{name:'Cập nhật ô'}));
+  expect(screen.getByText('A-01 · Kệ gạch')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({layout:expect.objectContaining({
+    zones:[expect.objectContaining({slots:[expect.objectContaining({id:'s',locationId:'1'.repeat(24)})]})],
+  })})));
+});
 it('allows saving an out-of-bounds region as draft but blocks applying it',async()=>{
   mocks.stored={points:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],height:4,doors:[],functions:[{id:'storage',name:'Lưu trữ'}],zones:[{id:'z',name:'Khu A',x:9,y:1,width:3,length:3,rotation:0,color:'#60a5fa',functionId:'storage',slots:[]}]};
   open();fireEvent.change(screen.getByLabelText('Chiều cao tường (m)'),{target:{value:'4.1'}});
   expect(screen.getByRole('button',{name:'Áp dụng thiết kế'})).toBeDisabled();expect(screen.getByRole('button',{name:'Lưu bản nháp'})).toBeEnabled();
   fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({layout:expect.objectContaining({height:4.1})})));
   expect(mocks.save.mock.calls[0][0].apply).toBeUndefined();
+});
+it('creates and applies a staging zone entirely outside the walls',async()=>{
+  mocks.stored={...positionedLayout,zones:[],functions:[{id:'staging',name:'Khu tập kết'}]};
+  open();
+  fireEvent.click(screen.getByRole('button',{name:'Khu vực & ô'}));
+  fireEvent.click(screen.getByRole('button',{name:'Nhập khu vực'}));
+  fireEvent.change(screen.getByLabelText('X (m)'),{target:{value:'-5'}});
+  fireEvent.click(screen.getByRole('button',{name:'Thêm khu vực'}));
+  fireEvent.click(screen.getByRole('button',{name:'Áp dụng thiết kế'}));
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({apply:true,layout:expect.objectContaining({zones:[expect.objectContaining({functionId:'staging',x:-5})]})})));
 });
 it('draws a zone and pallet slot by mouse even with an empty function catalogue',async()=>{
   mocks.manage=false;
@@ -137,4 +179,19 @@ it('selects an edge on canvas, increases its length while keeping rectangle orth
   expect(screen.getByText('Mô hình thử')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));
   await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({layout:expect.objectContaining({points:[{x:0,y:0},{x:14,y:0},{x:14,y:8},{x:0,y:8}]})})));
+});
+it('appends a downward segment using negative angle without failing coordinate bounds',()=>{
+  open();
+  fireEvent.change(screen.getByLabelText('Chiều dài cạnh (m)'),{target:{value:'5'}});
+  fireEvent.change(screen.getByLabelText('Góc cạnh (độ)'),{target:{value:'-90'}});
+  fireEvent.click(screen.getByRole('button',{name:'Thêm cạnh theo kích thước'}));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByText('T1 · 5.00 m')).toBeInTheDocument();
+});
+it('opens the draft slot linked from its storage location',()=>{
+  mocks.stored=structuredClone(positionedLayout);
+  mocks.stored.zones![0].slots[0].locationId='1'.repeat(24);
+  render(<MemoryRouter initialEntries={['/warehouses/wh/design?slotId=s']}><Routes><Route path="/warehouses/:id/design" element={<Warehouse3DPage/>}/></Routes></MemoryRouter>);
+  expect(screen.getByLabelText('Chọn ô')).toHaveValue('s');
+  expect(screen.getByRole('link',{name:'Xem vị trí lưu trữ'})).toHaveAttribute('href','/warehouses/locations/'+'1'.repeat(24));
 });

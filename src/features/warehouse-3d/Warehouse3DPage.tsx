@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button } from '@shared/ui';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Input } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
-import { useWarehouseDetailQuery, type Warehouse } from '../warehouse-stock/api';
+import { useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
 import { useSaveWarehouseLayoutMutation } from './api';
 import { Scene } from './Scene';
 import { PlanCanvas } from './PlanCanvas';
@@ -15,6 +15,28 @@ import { area, type Layout, type Point } from './types';
 import './warehouse3d.css';
 
 const QUICK_STEPS = [-1, -0.5, 0.5, 1];
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+function normalizeLayout(next: Layout): Layout {
+  if (!next.points.length) return next;
+  const minX = Math.min(...next.points.map((p) => p.x));
+  const minY = Math.min(...next.points.map((p) => p.y));
+  const shiftX = minX < 0 ? round3(-minX) : 0;
+  const shiftY = minY < 0 ? round3(-minY) : 0;
+  if (shiftX === 0 && shiftY === 0) return next;
+  return {
+    ...next,
+    points: next.points.map((p) => ({
+      x: round3(p.x + shiftX) || 0,
+      y: round3(p.y + shiftY) || 0,
+    })),
+    zones: next.zones?.map((z) => ({
+      ...z,
+      x: round3(z.x + shiftX) || 0,
+      y: round3(z.y + shiftY) || 0,
+    })),
+  };
+}
 
 function edgeLength(points: Point[], index: number, closed: boolean): number | null {
   const count = closed ? points.length : Math.max(0, points.length - 1);
@@ -28,7 +50,7 @@ function edgeLength(points: Point[], index: number, closed: boolean): number | n
 function Editor({
   warehouse,
 }: {
-  warehouse: Warehouse & { layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
+  warehouse: Warehouse & { locations: Location[]; layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
 }) {
   const navigate = useNavigate();
   const editable = useHasPermission('warehouse_location:update');
@@ -43,8 +65,12 @@ function Editor({
   const [length, setLength] = useState(5);
   const [angle, setAngle] = useState(0);
   const [edge, setEdge] = useState(-1);
-  const [panel, setPanel] = useState<'floor' | 'zones'>('floor');
-  const [selectedZone, setSelectedZone] = useState('');
+  const [params]=useSearchParams();
+  const requestedSlot=params.get('slotId');
+  const initialZone=warehouse.layout3d?.zones?.find(zone=>zone.slots.some(slot=>slot.id===requestedSlot));
+  const [selectedSlot,setSelectedSlot]=useState(initialZone&&requestedSlot?requestedSlot:'new');
+  const [panel, setPanel] = useState<'floor' | 'zones'>(initialZone?'zones':'floor');
+  const [selectedZone, setSelectedZone] = useState(initialZone?.id??'');
   const [selectedPallet, setSelectedPallet] = useState<PalletSelection>();
   const [drawingSlot, setDrawingSlot] = useState('');
   const [drawnSlot, setDrawnSlot] = useState<DrawnSlot | null>(null);
@@ -52,7 +78,10 @@ function Editor({
   const [drawn, setDrawn] = useState<DrawnRect | null>(null);
   const [applied, setApplied] = useState(warehouse.layout3dApplied ? JSON.stringify(warehouse.layout3dApplied) : '');
   const [placingDoor, setPlacingDoor] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [offsetInput, setOffsetInput] = useState('0');
+  const offset = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(offsetInput.trim())
+    ? Number(offsetInput.trim().replace(',', '.'))
+    : NaN;
   const [width, setWidth] = useState(2);
   const [doorHeight, setDoorHeight] = useState(3);
   const [error, setError] = useState('');
@@ -65,8 +94,9 @@ function Editor({
   const currentEdgeLength = hasSelectedEdge ? edgeLength(layout.points, edge, closed) : null;
 
   const commit = (next: Layout, nextClosed = closed, keepEdge = false) => {
+    const normalized = normalizeLayout(next);
     setHistory((old) => [...old.slice(-49), { layout, closed }]);
-    setLayout(next);
+    setLayout(normalized);
     setClosed(nextClosed);
     if (!nextClosed) {
       if (!keepEdge) setEdge(-1);
@@ -77,7 +107,7 @@ function Editor({
       setDrawn(null);
     }
     const targetEdge = !nextClosed && !keepEdge ? -1 : edge;
-    const syncedLength = edgeLength(next.points, targetEdge, nextClosed);
+    const syncedLength = edgeLength(normalized.points, targetEdge, nextClosed);
     if (syncedLength !== null) {
       setLength(syncedLength);
     } else if (targetEdge < 0) {
@@ -143,6 +173,7 @@ function Editor({
   const selectPallet = (selection: PalletSelection) => {
     setSelectedPallet(selection);
     setSelectedZone(selection.zoneId);
+    setSelectedSlot(selection.slotId);
   };
   const movePallet = (selection: PalletSelection, point: Point) => {
     if (!editable || isLoading) return false;
@@ -189,14 +220,22 @@ function Editor({
   const append = () => {
     const previous = layout.points.at(-1) ?? { x: 0, y: 0 };
     const next = {
-      x: Math.round((previous.x + length * Math.cos((angle * Math.PI) / 180)) * 1000) / 1000,
-      y: Math.round((previous.y + length * Math.sin((angle * Math.PI) / 180)) * 1000) / 1000,
+      x: round3(previous.x + length * Math.cos((angle * Math.PI) / 180)),
+      y: round3(previous.y + length * Math.sin((angle * Math.PI) / 180)),
     };
-    if (!Number.isFinite(length) || length <= 0 || next.x < 0 || next.y < 0 || next.x > 1000 || next.y > 1000) {
+    if (!Number.isFinite(length) || length <= 0) {
       setError('Cạnh phải có chiều dài dương, tọa độ từ 0 đến 1000 m.');
       return;
     }
-    commit({ ...layout, points: layout.points.length ? [...layout.points, next] : [previous, next] }, false);
+    const candidate = normalizeLayout({
+      ...layout,
+      points: layout.points.length ? [...layout.points, next] : [previous, next],
+    });
+    if (candidate.points.some((p) => p.x < 0 || p.y < 0 || p.x > 1000 || p.y > 1000)) {
+      setError('Cạnh phải có chiều dài dương, tọa độ từ 0 đến 1000 m.');
+      return;
+    }
+    commit(candidate, false);
   };
   const submit = async (apply = false) => {
     if (apply ? !canApply : !canSave) return;
@@ -248,7 +287,10 @@ function Editor({
         setDrawn(rect);
         setDrawingZone(false);
       }}
-      onZoneSelect={(id) => {
+      selectedSlot={selectedSlot}
+      onZoneSelect={(id,slotId) => {
+        setPanel('zones');
+        setSelectedSlot(slotId??'new');
         setSelectedZone(id);
         setDrawn(null);
       }}
@@ -262,11 +304,11 @@ function Editor({
       closed={closed}
       placingDoor={placingDoor}
       selectedEdge={edge}
-      doorOffset={offset}
+      doorOffset={Number.isFinite(offset) ? offset : 0}
       doorWidth={width}
       onDoorPosition={(wall, position) => {
         selectEdge(wall);
-        setOffset(Math.round(position * 1000) / 1000);
+        setOffsetInput(String(round3(position)));
         setPlacingDoor(false);
       }}
       onEdgeSelect={(wall) => {
@@ -276,6 +318,7 @@ function Editor({
       onWallMove={(nextPoints) => commit({ ...layout, points: nextPoints }, closed, true)}
       editable={editable && !isLoading}
       onPoint={(point) => commit({ ...layout, points: [...layout.points, point] }, false)}
+      onSegment={(start, end) => commit({ ...layout, points: [start, end] }, false)}
       onMove={(index, point) =>
         commit({ ...layout, points: layout.points.map((p, i) => (i === index ? point : p)) }, closed, true)
       }
@@ -526,7 +569,7 @@ function Editor({
                   value={edge}
                   onChange={(e) => {
                     selectEdge(Number(e.target.value));
-                    setOffset(0);
+                    setOffsetInput('0');
                     setPlacingDoor(false);
                   }}
                 >
@@ -543,7 +586,7 @@ function Editor({
               </label>
               <label>
                 Cách đầu cạnh (m)
-                <input type="number" min="0" step="any" value={offset} onChange={(e) => setOffset(Number(e.target.value))} />
+                <Input inputMode="decimal" value={offsetInput} onChange={(e) => setOffsetInput(e.target.value)} placeholder="Ví dụ: 1,25" />
               </label>
               <div className="warehouse3d-input-pair">
                 <label>
@@ -565,16 +608,19 @@ function Editor({
                 variant="outline"
                 disabled={!closed || edge < 0}
                 onClick={() => {
+                  if (!Number.isFinite(offset)) {
+                    setError('Khoảng cách từ đầu cạnh phải là số mét không âm, ví dụ 1,25.');
+                    return;
+                  }
                   const a = layout.points[edge];
                   const b = layout.points[(edge + 1) % layout.points.length];
                   if (
                     !a ||
                     !b ||
-                    offset < 0 ||
                     width <= 0 ||
                     doorHeight <= 0 ||
                     doorHeight > layout.height ||
-                    offset + width > Math.hypot(b.x - a.x, b.y - a.y) ||
+                    offset + width > Math.hypot(b.x - a.x, b.y - a.y) + 1e-8 ||
                     layout.doors.some((d) => d.edge === edge && offset < d.offset + d.width && d.offset < offset + width)
                   ) {
                     setError('Cửa phải nằm trong tường và không đè lên cửa đã có.');
@@ -606,9 +652,13 @@ function Editor({
               {closed && (
                 <ZonesPanel
                   layout={layout}
+                  locations={warehouse.locations}
                   editable={editable && !isLoading}
                   selected={selectedZone}
+                  selectedSlot={selectedSlot}
+                  onSelectSlot={setSelectedSlot}
                   onSelect={(id) => {
+                    setSelectedSlot('new');
                     setSelectedZone(id);
                     setDrawn(null);
                     setDrawingZone(false);
@@ -788,6 +838,6 @@ export default function Warehouse3DPage() {
   const { id = '' } = useParams();
   const query = useWarehouseDetailQuery(id);
   if (query.error) return <Alert type="error" message="Không tải được kho hoặc bạn không có quyền xem kho này." />;
-  if (!query.data) return <p role="status">Đang tải thiết kế kho…</p>;
-  return <Editor key={id} warehouse={query.data} />;
+  if (!query.currentData) return <p role="status">Đang tải thiết kế kho…</p>;
+  return <Editor key={id} warehouse={query.currentData} />;
 }

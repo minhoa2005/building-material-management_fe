@@ -1,3 +1,13 @@
+18/11/2026 — The Kho 3D slot editor can select an existing active location by code or name from the current warehouse detail. Optional `locationId` stays in the draft/applied layout; clearing a link or removing a design slot does not change the operational location or stock. Backend contract: `git_doc/docs/10_Kho3D/STAGE2_ZONES.md`.
+
+18/11/2026 — Warehouse forms and detail views display dimensions in metres and convert exactly to the API millimetre fields. Location height comes from the selected warehouse; picking can be selected only for STORAGE. Warehouse design accepts decimal door offsets and permits zones with staging function outside the outline. Backend contract: `git_doc/docs/10_Kho3D/STAGE2_ZONES.md` and `git_doc/docs/08_api/HIEUDT_WAREHOUSE_SCOPE.md`.
+
+18/11/2026 — BF03 optional “Thùng nguyên + viên rời”: quantity cell stacks cartons above loose pieces and shows total. One form row submits up to two positive SEALED/LOOSE items using optional packagingState; edit merges them and detail/confirmation/history label them independently. Separate stored category caps, no automatic opening or OPEN substitution. Preserve partial trips, versions and exact uncertain retries. Deploy paired BE/FE; no migration. Canonical ../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md#mixed-sealed-cartons-and-loose-pieces--18-november-2026.
+
+17/11/2026 — BF03 MoveForm shows Thùng nguyên / Trong thùng mở / Hàng rời inside Tồn tại vị trí. Exact sums use stored SEALED counts and OPEN/LOOSE quantities, independently of current conversions; unknown or inconsistent packaging shows Chưa đủ dữ liệu đóng gói. Display only; no extra query, schema or command change. Canonical ../../BE/building-material-management/git_doc/docs/08_api/location-movements/README.md#source-packaging-breakdown--17-november-2026.
+
+17/11/2026 — UC43/44 inventory list requests view=summary and shows seven overview columns with an explicit Xem link; Sales omits physical/quality/owner columns. Details retain permitted quantities and request movement history only when opened with stock_movement:read. Excel keeps default full API. BE batches stock reads/locks, projects used fields and reads detail directly by ID. Canonical ../../BE/building-material-management/git_doc/docs/08_api/HIEUDT_WAREHOUSE_SCOPE.md#inventory-list-and-detail-performance--17-november-2026. Deploy paired FE/BE; no schema/index/migration/online write.
+
 17/11/2026 — BF04 details group documents, tasks and variance behind Đơn phiếu / Nhiệm vụ / Báo cáo buttons. Destination assignment is mandatory for report creation. GOOD receipt posting automatically creates a waiting PUTAWAY TO; /transfer-tasks/:id loads projected source lines and destination-only mode=locations, selects STORAGE targets and confirms once with retained version/key on uncertain retry. Historical no-task receipts explicitly open/create/reuse via /transfer-putaway/:id; opening lists never writes. Full completion is automatic; only reasoned partial closure remains manual. Canonical ../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md#main-flow. Deploy paired BE/FE together; no online migration/backfill.
 
 17/11/2026 — BF04 dispatch creation is exclusive to /goods-issues/create, reason TRANSFER. Request details retain linked dispatches/receipts and navigate with a preselected approved request, without loading source stock or embedding creation. Existing stock_transfer:dispatch accounts can open this form for TRANSFER only; unrelated issue reasons retain goods_issue:create. Pending/uncertain creation locks reason/source/quantities and preserves retry payload/key. Canonical ../../BE/building-material-management/git_doc/docs/08_api/transfers/BF04_API.md#main-flow.
@@ -1800,10 +1810,13 @@ Thêm guide 4 bước, zoom wheel/nút, pan bằng chế độ bàn tay, kéo đ
 
 Kho 3D 12/11: pan bằng chuột phải hoặc Ctrl+kéo trái. Đặt cửa chọn cạnh/vị trí trực tiếp trên bản vẽ với preview; không mặc định tường 1, reset lựa chọn sau thêm. Schema/API giữ nguyên.
 
+18/11/2026 — Tạo/sửa vị trí cho chọn các ô đã lưu của đúng kho qua layoutBinding. Màn chi tiết tra ngược slot.locationId trong bản nháp và bản đã áp dụng; liên kết mở đúng ô theo ?slotId. Danh sách vị trí hiển thị khu vực/ô của bản nháp.
+
+
 ### Kho 3D chặng 2 — 12/11/2026
 Tab Khu vực & ô: chức năng riêng theo kho (access_control:update), vẽ vùng chữ nhật xoay, tạo ô local/tính kích thước theo pallet, kéo vùng/ô trong 2D và phản ánh 3D. Lưu bản nháp tách Áp dụng: apply:true trên API layout ghi snapshot khi containment hợp lệ, nháp ngoài kho vẫn lưu được. Vẫn dùng warehouse_location:read/update và scope. Xem STAGE2_ZONES.md trong git_doc của BE. Không tạo tồn hoặc WarehouseLocation từ ô thiết kế.
 
 Kho 3D 12/11 sửa vẽ vùng/ô: canvas có hai nút vẽ rõ ràng; cho draft chưa gán chức năng, apply vẫn chặn. Kéo ô theo hệ tọa độ khu vực, giữ preview sau thả, xác nhận ngay trên canvas qua form thuộc tính. Pointerup tự tính kích thước, không phụ thuộc preview state.
 
 ### Quyền chức năng khu vực Kho 3D — 12/11/2026
-Permission warehouse_layout_function:update dành cho thêm/sửa/xóa functions[] của layout kho. FE ZonesPanel kiểm quyền này; BE layout save kiểm permission khi functions thay đổi. warehouse_location:update vẫn cần cho ghi layout. Admin được seed mặc định; seed sync bổ sung permission còn thiếu vào DB.
+Permission warehouse_layout_function:update dành cho thêm/sửa/xóa functions[] của layout kho đối với vai trò không phải Chủ cửa hàng. Từ 18/11/2026, FE ZonesPanel và BE layout dùng quyền sửa kho của Chủ cửa hàng cho cả danh mục chức năng; OWNER có phạm vi mọi kho mà không cần phân công. Vai trò khác cần cả hai quyền và đúng kho được phân công; quyền riêng của Admin trong seed giữ nguyên.
