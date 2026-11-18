@@ -134,6 +134,8 @@ export type PlanningOptions = {
   lockedLocationIds?: string[];
   /** Active products for the optional product filter of the scope. */
   products?: { id: string; sku: string; name: string }[];
+  /** Product ids that already have stock rows at each location; lets the product filter follow the chosen scope. */
+  stockedProductIdsByLocation?: Record<string, string[]>;
   counters: { id: string; fullName?: string; warehouseIds: string[] }[];
 };
 
