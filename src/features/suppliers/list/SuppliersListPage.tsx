@@ -103,13 +103,13 @@ export const SuppliersListPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(`/suppliers/${s.id}`)}
-            className="w-fit cursor-pointer text-left font-mono text-sm font-semibold text-brand hover:underline"
+            className="w-fit cursor-pointer text-left text-(length:--font-size-md) font-semibold text-brand hover:underline"
           >
             {s.code}
           </button>
-          <span className="text-sm font-medium text-text-main">{s.name}</span>
+          <span className="text-(length:--font-size-md) font-medium text-text-main">{s.name}</span>
           {s.taxCode && (
-            <span className="font-mono text-xs text-text-secondary">Mã số thuế: {s.taxCode}</span>
+            <span className="text-(length:--font-size-sm) text-text-secondary">Mã số thuế: {s.taxCode}</span>
           )}
         </div>
       ),
@@ -119,7 +119,7 @@ export const SuppliersListPage: React.FC = () => {
       key: 'contactName',
       width: 150,
       render: (_, s) => (
-        <span className="text-sm text-text-main">{s.contactName || '—'}</span>
+        <span className="text-(length:--font-size-md) text-text-main">{s.contactName || '—'}</span>
       ),
     },
     {
@@ -127,9 +127,9 @@ export const SuppliersListPage: React.FC = () => {
       key: 'contact',
       width: 195,
       render: (_, s) => (
-        <div className="space-y-0.5 text-sm">
-          {s.phone && <div className="font-mono text-text-main">{s.phone}</div>}
-          {s.email && <div className="text-xs text-text-secondary break-all">{s.email}</div>}
+        <div className="space-y-0.5 text-(length:--font-size-md)">
+          {s.phone && <div className="text-text-main tabular-nums">{s.phone}</div>}
+          {s.email && <div className="text-(length:--font-size-sm) text-text-secondary break-all">{s.email}</div>}
           {!s.phone && !s.email && <span className="text-text-secondary">—</span>}
         </div>
       ),
@@ -142,7 +142,7 @@ export const SuppliersListPage: React.FC = () => {
       render: (st: SupplierCooperationStatus) => {
         const meta = SUPPLIER_STATUS_META[st] || SUPPLIER_STATUS_META.ACTIVE;
         return (
-          <Tag color={meta.tagColor} icon={STATUS_ICONS[st]}>
+          <Tag color={meta.tagColor} icon={STATUS_ICONS[st]} className="text-(length:--font-size-sm) text-text-main!">
             {meta.label}
           </Tag>
         );
@@ -154,7 +154,7 @@ export const SuppliersListPage: React.FC = () => {
       key: 'updatedAt',
       width: 115,
       render: (dt?: string) => (
-        <span className="text-xs text-text-secondary tabular-nums">
+        <span className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
           {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
         </span>
       ),

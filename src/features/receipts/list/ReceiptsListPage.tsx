@@ -84,18 +84,18 @@ export function ReceiptsListPage() {
         locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : 'Chưa có phiếu nhập kho phù hợp.' }}
         columns={[
           { title: 'Số phiếu', dataIndex: 'documentNo', render: (number: string, row) =>
-            <Link className="font-semibold text-brand" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },
+            <Link className="font-semibold text-brand hover:underline" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },
           { title: 'Loại phiếu', render: (_, row) => GOODS_RECEIPT_KINDS.find(kind => kind.value === row.documentKind)?.label ?? '—' },
-          { title: 'Ngày lập', render: (_, row) => formatDate(row.createdAt, 'Asia/Ho_Chi_Minh') || '—' },
+          { title: 'Ngày lập', className: 'tabular-nums', render: (_, row) => formatDate(row.createdAt, 'Asia/Ho_Chi_Minh') || '—' },
           { title: 'Kho nhập', render: (_, row) => row.header.warehouseName ?? '—' },
           { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
-          { title: 'Số dòng', dataIndex: 'lineCount', align: 'right' },
-          { title: 'Tổng số lượng', align: 'right', render: (_, row) => row.totalsByBaseUnit?.length
+          { title: 'Số dòng', dataIndex: 'lineCount', align: 'right', className: 'tabular-nums' },
+          { title: 'Tổng số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => row.totalsByBaseUnit?.length
             ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>)
             : '—' },
           { title: 'Trạng thái', render: (_, row) => {
             const status = getReceiptStatusTag(row.workflowStatus);
-            return <Tag color={status.color}>{status.label}</Tag>;
+            return <Tag color={status.color} className="text-(length:--font-size-sm) text-text-main!">{status.label}</Tag>;
           } },
         ]} />
     </div>

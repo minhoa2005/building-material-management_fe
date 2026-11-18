@@ -105,8 +105,8 @@ export function getFirstSidebarRouteForRole(
 }
 
 export const routesConfig: AppRouteItem[] = [
-  { path: '/opening-stocks', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read', sidebar: { label: 'Tồn Đầu Kỳ', key: '/opening-stocks', order: 14.5 } } },
-  { path: '/opening-stocks/:id', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Phiếu tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read' } },
+  { path: '/settings/opening-stocks', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read', sidebar: { label: 'Tồn Đầu Kỳ', key: '/settings/opening-stocks', order: 13.5 } } },
+  { path: '/settings/opening-stocks/:id', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Phiếu tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read' } },
   {
     path: '/',
     redirect: '/login',

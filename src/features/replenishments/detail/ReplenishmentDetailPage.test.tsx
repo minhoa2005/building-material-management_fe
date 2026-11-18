@@ -145,7 +145,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByRole('heading', { name: 'RR-20261027-0001' })).toBeInTheDocument();
     expect(screen.queryByText(/Phiên bản v/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Kho Hà Nội \(Kho Tổng\)/)[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Chờ duyệt').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Chờ duyệt')).toBeInTheDocument();
   });
 
   it('renders requested lines table with real-time stock and converted quantities', async () => {
@@ -188,6 +188,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     ).toBeInTheDocument();
     expect(screen.getAllByText('Thiếu hàng đơn bán').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Đánh giá khi lập yêu cầu')).toBeInTheDocument();
     expect(screen.getByText('Lượng hệ thống gợi ý:')).toBeInTheDocument();
   });
 
@@ -263,7 +264,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
 
-  it('shows rounding preview on detail conversion and approval input for area units', async () => {
+  it('shows the rounded approval total on load and updates it when quantities change', async () => {
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(
       http.get('*/replenishments/:id', () =>
@@ -301,6 +302,18 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('278 Viên')).toBeInTheDocument();
     expect(screen.getByText('→ 278 Viên')).toBeInTheDocument();
     expect(screen.getAllByText('Làm tròn lên từ 277,778')).toHaveLength(2);
+    const approvalInput = screen.getByRole('spinbutton', { name: 'Số lượng duyệt GAC-60' });
+    expect(approvalInput).toHaveValue(100);
+    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
+
+    fireEvent.change(approvalInput, { target: { value: '10' } });
+    expect(screen.getByText('Tổng duyệt: 28 Viên')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt về 0/ }));
+    expect(screen.getByText('Tổng duyệt: 0 Viên')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Duyệt gợi ý/ }));
+    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
   });
 
   it('displays rejection reason alert banner at the top when API status is REJECTED', async () => {
@@ -399,14 +412,16 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(within(dialog).getByText(/Hủy đề nghị nhập hàng: RR-20261027-0001/)).toBeInTheDocument();
   });
 
-  it('toggles inline source assessment panel for owner during review', async () => {
+  it('keeps the source check in the approval dialog', async () => {
     renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
 
-    const toggleBtn = await screen.findByRole('button', { name: /Kiểm tra nguồn & tồn/i });
-    fireEvent.click(toggleBtn);
+    const approveButton = await screen.findByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ });
+    expect(screen.queryByRole('button', { name: /Kiểm tra nguồn & tồn/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nhập số lượng duyệt trên từng dòng/)).not.toBeInTheDocument();
 
-    expect(await screen.findByRole('button', { name: /Ẩn kiểm tra nguồn/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Kiểm tra$/i })).toBeInTheDocument();
+    fireEvent.click(approveButton);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: /Kiểm tra$/i })).toBeInTheDocument();
   });
 
   it('navigates to /replenishments/:id/edit when warehouse clicks Sửa on a draft request', async () => {

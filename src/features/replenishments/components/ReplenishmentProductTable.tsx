@@ -81,19 +81,19 @@ function QuantityConversionHint({
   if (!preview) return null;
   if (!preview.roundedUp) {
     return (
-      <div className="mt-1.5 text-xs text-text-secondary tabular-nums">
+      <div className="mt-1.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
         ≈ {preview.text}
       </div>
     );
   }
   const tooltipText = `${preview.enteredQtyFormatted} ${preview.enteredUnitLabel} × ${preview.factorFormatted} = ${preview.rawBaseFormatted} ${preview.baseUnitLabel} → làm tròn lên ${preview.roundedBaseFormatted} ${preview.baseUnitLabel} nguyên${preview.actualEnteredFormatted ? ` (≈ ${preview.actualEnteredFormatted} ${preview.enteredUnitLabel} thực tế)` : ""}`;
   return (
-    <div className="mt-1.5 space-y-1 text-xs tabular-nums">
+    <div className="mt-1.5 space-y-1 text-(length:--font-size-sm) tabular-nums">
       <div className="font-medium text-text-main">→ {preview.text}</div>
       <Tooltip title={tooltipText}>
         <span
           tabIndex={0}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-status-info-light text-status-info border border-status-info-border cursor-help focus:outline-2 focus:outline-offset-1 focus:outline-brand"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-(length:--font-size-sm) font-medium bg-status-info-light text-status-info border border-status-info-border cursor-help focus:outline-2 focus:outline-offset-1 focus:outline-brand"
         >
           <InfoCircleOutlined />
           <span>Làm tròn lên</span>
@@ -213,7 +213,7 @@ export const ReplenishmentProductTable = ({
               <Input />
             </Form.Item>
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-[#f8f9fc] flex items-center justify-center">
+              <div className="w-10 h-10 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-bg-app flex items-center justify-center">
                 {imageUrl ? (
                   <img
                     src={imageUrl}
@@ -222,27 +222,27 @@ export const ReplenishmentProductTable = ({
                     loading="lazy"
                   />
                 ) : (
-                  <AppstoreOutlined className="text-lg text-text-tertiary" />
+                  <AppstoreOutlined className="text-(length:--font-size-lg) text-text-secondary" />
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div
-                  className="font-medium text-text-main line-clamp-2 leading-snug"
+                  className="font-medium text-text-main line-clamp-2 leading-normal"
                   title={product?.name}
                 >
                   {product?.name || `Mặt hàng ${index + 1}`}
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#f0f2f8] border border-border-divider text-text-main font-semibold">
+                  <span className="text-(length:--font-size-sm) px-1.5 py-0.5 rounded bg-bg-app border border-border-divider text-text-main font-semibold">
                     {product?.sku || "---"}
                   </span>
                   {dimensions && (
-                    <span className="text-xs text-text-secondary">
+                    <span className="text-(length:--font-size-sm) text-text-secondary">
                       {dimensions}
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-text-tertiary">
+                <div className="text-(length:--font-size-sm) text-text-secondary">
                   Đơn vị gốc:{" "}
                   <strong className="text-text-secondary font-medium">
                     {product?.baseUnit || "---"}
@@ -345,7 +345,7 @@ export const ReplenishmentProductTable = ({
                     size="middle"
                     disabled={isSavedDocumentLine}
                     onClick={() => setSelectedLineForModal(index)}
-                    className="flex-1 min-w-0 font-mono text-xs font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-white shadow-2xs border-solid border-border-divider disabled:bg-gray-100 disabled:text-text-muted"
+                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
                     title={
                       isSavedDocumentLine
                         ? "Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới"
@@ -358,7 +358,7 @@ export const ReplenishmentProductTable = ({
                       color={
                         docType === "stocktakes" ? "blue" : "purple"
                       }
-                      className="m-0 text-[10px] px-1 py-0 font-normal flex-shrink-0"
+                      className="m-0 text-(length:--font-size-sm) px-1 py-0 font-normal flex-shrink-0 text-text-main!"
                     >
                       {docType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
                     </Tag>
@@ -377,13 +377,13 @@ export const ReplenishmentProductTable = ({
                   )}
                 </div>
                 {isSavedDocumentLine && (
-                  <div className="text-[10px] text-amber-700 italic px-1">
+                  <div className="text-(length:--font-size-sm) text-text-main italic px-1">
                     Dòng đã lưu: xóa dòng để đổi nguồn
                   </div>
                 )}
                 {itemLabel && (
                   <div
-                    className="text-[11px] text-text-secondary truncate px-1"
+                    className="text-(length:--font-size-sm) text-text-secondary truncate px-1"
                     title={itemLabel}
                   >
                     {itemLabel}
@@ -397,7 +397,7 @@ export const ReplenishmentProductTable = ({
                 size="middle"
                 disabled={!line?.productId}
                 onClick={() => setSelectedLineForModal(index)}
-                className="w-full text-xs text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-1.5"
+                className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-1.5"
                 aria-label="Nguồn nhu cầu"
               >
                 Chọn chứng từ
@@ -581,7 +581,7 @@ export const ReplenishmentProductTable = ({
               warehouseId={warehouseId}
               requestId={requestId}
               allowed={authorized}
-              className="w-full text-xs"
+              className="w-full text-(length:--font-size-sm)"
             />
           </Form.Item>
         );
@@ -602,7 +602,7 @@ export const ReplenishmentProductTable = ({
             rows={2}
             maxLength={2000}
             placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
-            className="text-xs"
+            className="text-(length:--font-size-sm)"
           />
         </Form.Item>
       ),

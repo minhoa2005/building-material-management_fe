@@ -35,6 +35,7 @@ export interface LotListItem {
   manufacturedOn?: string | null;
   version?: number;
   createdAt?: string;
+  updatedAt?: string;
 };
 
 export interface LotStockDetail {
@@ -108,11 +109,15 @@ export interface ListLotsResponse {
   limit: number;
 }
 
-// Khớp createLotSchema của BE (strict): không có tone/calibre/căn cứ/ghi chú.
+// Khớp createLotSchema của BE (strict).
 export interface CreateLotInput {
   productId: string;
   manufacturerLot: string;
+  tone?: string;
+  calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN';
+  verificationReference?: string;
+  notes?: string;
   manufacturedOn?: string | null;
   piecesPerCarton: number;
   cartonLengthMm: string;
@@ -146,6 +151,8 @@ export const lotsApi = baseApi.injectEndpoints({
         if (params?.limit) queryParams.limit = params.limit;
         if (params?.productId) queryParams.productId = params.productId;
         if (params?.manufacturerLot?.trim()) queryParams.manufacturerLot = params.manufacturerLot.trim();
+        if (params?.tone?.trim()) queryParams.tone = params.tone.trim();
+        if (params?.calibre?.trim()) queryParams.calibre = params.calibre.trim();
         if (params?.identificationStatus) queryParams.identificationStatus = params.identificationStatus;
         if (params?.warehouseId) queryParams.warehouseId = params.warehouseId;
         return {
@@ -196,7 +203,11 @@ export const lotsApi = baseApi.injectEndpoints({
           expectedUpdatedAt: raw.expectedUpdatedAt || new Date().toISOString(),
         };
         if (raw.manufacturerLot) body.manufacturerLot = raw.manufacturerLot;
+        if (raw.tone) body.tone = raw.tone;
+        if (raw.calibre) body.calibre = raw.calibre;
         if (raw.identificationStatus) body.identificationStatus = raw.identificationStatus;
+        if (raw.verificationReference !== undefined) body.verificationReference = raw.verificationReference;
+        if (raw.notes !== undefined) body.notes = raw.notes;
         if (raw.manufacturedOn !== undefined) body.manufacturedOn = raw.manufacturedOn;
         if (raw.piecesPerCarton) body.piecesPerCarton = Number(raw.piecesPerCarton);
         if (raw.cartonLengthMm) body.cartonLengthMm = String(raw.cartonLengthMm);

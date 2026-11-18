@@ -450,11 +450,11 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       render: (_, row) => (
         <div className="min-w-[210px] space-y-0.5 py-0.5">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="font-mono font-semibold text-text-main text-xs tracking-tight">
+            <span className="font-semibold text-text-main text-(length:--font-size-md) break-words">
               {row.productSku}
             </span>
           </div>
-          <div className="text-xs text-text-secondary line-clamp-2 leading-snug font-normal" title={row.productName}>
+          <div className="text-(length:--font-size-sm) text-text-secondary line-clamp-2 leading-normal font-normal" title={row.productName}>
             {row.productName}
           </div>
         </div>
@@ -468,7 +468,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       className: 'align-top',
       render: (_, row) => (
         <div className="pt-2 whitespace-nowrap">
-          <span className="text-xs font-semibold text-text-main tabular-nums">
+          <span className="text-(length:--font-size-md) font-semibold text-text-main tabular-nums">
             {row.approvedEnteredQty.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {row.sourceUomName}
           </span>
         </div>
@@ -525,17 +525,17 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               disabled={!row.selected || row.remainingQtyBase <= 0}
               onChange={(e) => handleQtyChange(row.rowKey, e.target.value)}
               className="w-full text-right font-medium tabular-nums"
-              suffix={<span className="text-xs text-text-secondary select-none">{row.uomName}</span>}
+              suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">{row.uomName}</span>}
             />
             <div
               id={hintId}
-              className={`mt-1 text-xs leading-tight text-right tabular-nums ${qtyError ? 'text-status-danger' : 'text-text-secondary'}`}
+              className={`mt-1 text-(length:--font-size-sm) leading-normal text-right tabular-nums ${qtyError ? 'text-status-danger' : 'text-text-secondary'}`}
             >
               {qtyError ?? quantityLimitText(limit, row.uomName)}
             </div>
             {!qtyError && row.uomCode !== row.baseUomCode && (() => {
               const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '');
-              return note && <div className="mt-0.5 text-xs text-status-info tabular-nums text-right leading-tight">{note}</div>;
+              return note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums text-right leading-normal">{note}</div>;
             })()}
           </div>
         );
@@ -560,14 +560,14 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               value={row.unitPurchasePrice.replace(/^(\d+)/, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','))}
               disabled={!row.selected || row.remainingQtyBase <= 0}
               onChange={(e) => handlePriceChange(row.rowKey, e.target.value.replace(/,/g, ''))}
-              suffix={<span className="text-xs text-text-secondary select-none">/{row.uomName}</span>}
+              suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">/{row.uomName}</span>}
               className="w-full text-right font-medium tabular-nums"
             />
             {priceError ? (
-              <div className="text-xs text-status-danger mt-1 leading-tight text-right">{priceError}</div>
+              <div className="text-(length:--font-size-sm) text-status-danger mt-1 leading-normal text-right">{priceError}</div>
             ) : (
               lineAmount !== null && (
-                <div className="text-xs text-text-secondary mt-1 tabular-nums text-right">
+                <div className="text-(length:--font-size-sm) text-text-secondary mt-1 tabular-nums text-right">
                   Thành tiền: <strong className="font-semibold text-text-main">{lineAmount} ₫</strong>
                 </div>
               )
@@ -594,7 +594,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               disabled={!row.selected || row.remainingQtyBase <= 0}
               onChange={(e) => handleNoteChange(row.rowKey, e.target.value)}
             />
-            {noteError && <div className="text-xs text-status-danger mt-1 leading-tight">{noteError}</div>}
+            {noteError && <div className="text-(length:--font-size-sm) text-status-danger mt-1 leading-normal">{noteError}</div>}
           </div>
         );
       },

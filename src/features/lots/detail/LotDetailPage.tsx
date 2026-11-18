@@ -104,6 +104,7 @@ export const LotDetailPage: React.FC = () => {
       await updateLot({
         id: lot.id,
         expectedVersion: lot.version,
+        expectedUpdatedAt: lot.updatedAt,
         manufacturerLot: values.manufacturerLot?.trim(),
         tone: values.tone?.trim(),
         calibre: values.calibre?.trim(),
@@ -408,10 +409,24 @@ export const LotDetailPage: React.FC = () => {
           </Form.Item>
 
           <div className="grid grid-cols-2 gap-3">
-            <Form.Item name="tone" label="Tông màu">
+            <Form.Item
+              name="tone"
+              label="Tông màu"
+              rules={[
+                { required: lot.identificationStatus === 'VERIFIED', whitespace: true, message: 'Nhập mã tone.' },
+                { max: 20, message: 'Tối đa 20 ký tự.' },
+              ]}
+            >
               <Input disabled={lot.identityLocked} className="font-mono" />
             </Form.Item>
-            <Form.Item name="calibre" label="Cỡ gạch">
+            <Form.Item
+              name="calibre"
+              label="Cỡ gạch"
+              rules={[
+                { required: lot.identificationStatus === 'VERIFIED', whitespace: true, message: 'Nhập mã cỡ gạch.' },
+                { max: 20, message: 'Tối đa 20 ký tự.' },
+              ]}
+            >
               <Input disabled={lot.identityLocked} className="font-mono" />
             </Form.Item>
           </div>
@@ -422,12 +437,13 @@ export const LotDetailPage: React.FC = () => {
 
           <Form.Item
             name="verificationReference"
-            label="Ghi chú xác nhận"
+            label="Căn cứ xác minh"
+            rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}
           >
             <Input.TextArea rows={2} placeholder="Số tem nhãn, biên bản kiểm hàng thực tế..." />
           </Form.Item>
 
-          <Form.Item name="notes" label="Ghi chú">
+          <Form.Item name="notes" label="Ghi chú" rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}>
             <Input.TextArea rows={2} />
           </Form.Item>
 
