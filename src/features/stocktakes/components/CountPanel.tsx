@@ -6,7 +6,6 @@ import type { Labels } from '../labels';
 import { coverage, emptyLocationIds, latestCount, latestEmptyCount, ownerLabels, qualityLabels } from '../model';
 import { countUnitChoices } from '../countUnits';
 import { EmptyLocationForm, StockCountForm } from './CountForms';
-import { InlineCountEntry } from './InlineCountEntry';
 import { DiscoveredCountForm } from './DiscoveredCountForm';
 
 type Row = { key: string; locationId: string; snapshot?: Snapshot; latest?: Count };
@@ -17,16 +16,10 @@ type Props = { doc: Stocktake; labels: Labels; canCount: boolean; canReconcile: 
 /**
  * Count entry for the frozen scope. Snapshots arrive without book quantities
  * (the server omits them while COUNTING), so nothing here can reveal the expected amount.
- * First counts are typed straight into the table; recounts and notes use the dialog.
+ * Every count (first count, recount, note) is entered through the dialog.
  */
 export function CountPanel({ doc, labels, canCount, canReconcile }: Props) {
   const [target, setTarget] = useState<Target>();
-  // Every count bumps the stocktake version: rows stay disabled while any save runs and until
-  // the refreshed document reaches the version the server returned.
-  const [saving, setSaving] = useState(false);
-  const [awaitVersion, setAwaitVersion] = useState<number>();
-  const waiting = saving || (awaitVersion !== undefined && doc.version < awaitVersion);
-  const settle = (version?: number) => { setSaving(false); setAwaitVersion(version); };
   const progress = useMemo(() => coverage(doc), [doc]);
   const rows = useMemo<Row[]>(() => [
     ...doc.snapshots.map(snapshot => ({ key: snapshot.id, locationId: snapshot.locationId, snapshot, latest: latestCount(doc.counts, snapshot.id) })),
@@ -57,14 +50,10 @@ export function CountPanel({ doc, labels, canCount, canReconcile }: Props) {
     ...(canCount ? [{
       title: 'Nhập số đếm',
       render: (_: unknown, row: Row) => row.snapshot && !row.latest
-        ? <div className="flex flex-wrap items-center gap-2">
-          <InlineCountEntry stocktakeId={doc.id} version={doc.version} snapshot={row.snapshot} choices={countUnitChoices(doc, row.snapshot)}
-            rowLabel={`${labels.location(row.locationId)} · ${labels.lot(row.snapshot.batchId)}`} disabled={waiting} onSaving={() => setSaving(true)} onSettled={settle}/>
-          <Button size="small" variant="link" disabled={waiting} onClick={() => setTarget({ kind: 'ROW', row })}>Nhập kèm ghi chú</Button>
-        </div>
-        : <Button size="small" disabled={waiting} onClick={() => setTarget({ kind: 'ROW', row })}>{row.latest ? 'Đếm lại' : 'Xác nhận trống'}</Button>,
+        ? <Button size="small" variant="link" onClick={() => setTarget({ kind: 'ROW', row })}>Nhập kèm ghi chú</Button>
+        : <Button size="small" onClick={() => setTarget({ kind: 'ROW', row })}>{row.latest ? 'Đếm lại' : 'Xác nhận trống'}</Button>,
     }] : []),
-  ], [labels, canCount, doc, waiting]);
+  ], [labels, canCount]);
 
   const close = () => setTarget(undefined);
   const row = target?.kind === 'ROW' ? target.row : undefined;
