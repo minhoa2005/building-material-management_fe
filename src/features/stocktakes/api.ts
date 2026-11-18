@@ -46,6 +46,8 @@ export type PlanItem = {
     deltaQty?: string;
     fromBalanceId?: string;
     toBalanceId?: string;
+    reasonCode?: string;
+    reasonNote?: string;
   };
 };
 

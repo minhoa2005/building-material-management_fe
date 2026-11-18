@@ -44,6 +44,12 @@ export function countPayload(values: Record<string, unknown>, choices: UnitChoic
   return { countedQtyBase: converted?.total ?? '0', ...(converted?.entries.length ? { quantityEntries: converted.entries } : {}) };
 }
 
+// Counters count only good tiles into a good row; broken ones go to the damaged row (decision 18/11/2026).
+const conditionHint: Record<string, string> = {
+  GOOD: 'Chỉ đếm hàng còn tốt; viên vỡ/hỏng không tính vào số lượng ở trên. Ghi số viên vỡ tại đây để thủ kho giải trình chênh lệch.',
+  DAMAGED: 'Dòng hàng hư hỏng: đếm cả các viên vỡ mới phát hiện tại vị trí này.',
+};
+
 /** Blind count of one frozen stock line: the form never receives the book quantity. */
 export function StockCountForm({ stocktakeId, version, onDone, snapshot, choices, previous, title }: Common & { snapshot: Snapshot; choices: UnitChoice[]; previous?: Count; title: string }) {
   return <ActionForm title={title} url={`/stocktakes/${stocktakeId}/counts`} version={version}
@@ -58,7 +64,7 @@ export function StockCountForm({ stocktakeId, version, onDone, snapshot, choices
     {previous && <Alert type="info" showIcon message={`Đã đếm lần ${previous.attemptNo}. Lần đếm mới được ghi thêm, không ghi đè kết quả cũ.`}/>}
     <CountQuantityFields choices={choices}/>
     {previous && <Form.Item name="recountReason" label="Lý do đếm lại" rules={requiredRule}><Input aria-label="Lý do đếm lại"/></Form.Item>}
-    <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng" extra="Hàng vỡ hoặc lỗi vẫn tính vào số lượng đếm ở trên; ghi rõ số lượng vỡ tại đây.">
+    <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng" extra={conditionHint[snapshot.qualityStatus] ?? 'Ghi tình trạng hàng nếu có điểm bất thường.'}>
       <Input aria-label="Ghi chú tình trạng hàng"/>
     </Form.Item>
   </ActionForm>;
