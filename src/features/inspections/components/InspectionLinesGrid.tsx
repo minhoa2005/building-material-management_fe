@@ -387,15 +387,16 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     {
       title: "Thực nhận *",
       key: "enteredQty",
-      width: 110,
+      width: 130,
       align: "right",
       render: (_, line, idx) => {
         const lineErr = errors[idx];
+        const q = lineQuantities(context, line);
         return (
-          <div className="space-y-1">
+          <div className="space-y-1 text-right">
             {readOnly ? (
               <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
-                {line.enteredQty}
+                {formatQty(Number(line.enteredQty), 6)} {lineUnit(context, line)}
               </span>
             ) : (
               <Input
@@ -410,6 +411,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   handleUpdateLine(idx, { enteredQty: e.target.value })
                 }
               />
+            )}
+            {q.sqm !== undefined && q.sqm > 0 && (
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                {formatQty(q.sqm, 6)} m²
+              </div>
             )}
             {lineErr?.enteredQty && (
               <span className="block text-(length:--font-size-sm) text-status-danger">
