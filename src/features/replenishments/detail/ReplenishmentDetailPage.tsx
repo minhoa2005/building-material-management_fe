@@ -31,7 +31,6 @@ import {
   PageHeader,
   Result,
   Tabs,
-  Tag,
   message,
 } from '@shared/ui';
 import type { ReplenishmentOrder } from '@features/replenishments/types';
@@ -54,7 +53,6 @@ import {
   formatDate,
   formatDateTime,
   roundsUpToWhole,
-  workflowStatusMeta,
 } from '../components/replenishmentUtils';
 import { ReplenishmentActionDialogs } from './components/ReplenishmentActionDialogs';
 import { ReplenishmentHistoryTab } from './components/ReplenishmentHistoryTab';
@@ -529,10 +527,6 @@ const ReplenishmentDetailContent: React.FC<{
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
   const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
-  const statusMeta = workflowStatusMeta[normalizedStatus] || {
-    label: normalizedStatus,
-    color: 'default',
-  };
 
   const detailEligibleLines =
     detailData && normalizedStatus === 'APPROVED'
@@ -568,13 +562,13 @@ const ReplenishmentDetailContent: React.FC<{
 
   return (
     <PageContainer>
-      {/* 1. Unified Document Header, Pipeline Ribbon & Command Bar */}
+      {/* 1. Document Header and Pipeline Ribbon */}
       <Card className="border-border-divider rounded-md [&_.ant-card-body]:p-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="min-w-0 flex-1">
             <PageHeader
               title={
-                <span className="break-all font-mono /* taste-skill-ignore */">
+                <span className="break-words">
                   {documentNo}
                 </span>
               }
@@ -585,11 +579,6 @@ const ReplenishmentDetailContent: React.FC<{
               ]}
               className="p-0 border-0 pb-0!"
             />
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Tag color={statusMeta.color} className="text-xs font-semibold px-2.5 py-0.5">
-                {statusMeta.label}
-              </Tag>
-            </div>
           </div>
 
           <div className="lg:border-l lg:border-border-divider lg:pl-6 shrink-0 space-y-1.5">
@@ -600,75 +589,75 @@ const ReplenishmentDetailContent: React.FC<{
             />
           </div>
         </div>
+      </Card>
 
-        <div className="mt-5 pt-4 border-t border-border-divider flex flex-wrap items-center justify-between gap-3">
-          <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
-            Quay lại
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
+          Quay lại
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
+            Làm mới
           </Button>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
-              Làm mới
+          {canCancel && (
+            <Button
+              variant="danger-outline"
+              icon={<CloseCircleOutlined />}
+              onClick={() => setCancelOpen(true)}
+            >
+              Hủy phiếu
             </Button>
-            {canCancel && (
+          )}
+          {canEdit && (
+            <>
+              <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
+                Sửa
+              </Button>
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                onClick={() => setSubmitOpen(true)}
+              >
+                Gửi duyệt
+              </Button>
+            </>
+          )}
+          {canApprove && (
+            <>
               <Button
                 variant="danger-outline"
                 icon={<CloseCircleOutlined />}
-                onClick={() => setCancelOpen(true)}
+                onClick={() => setRejectOpen(true)}
               >
-                Hủy phiếu
+                Từ chối
               </Button>
-            )}
-            {canEdit && (
-              <>
-                <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
-                  Sửa
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<SendOutlined />}
-                  onClick={() => setSubmitOpen(true)}
-                >
-                  Gửi duyệt
-                </Button>
-              </>
-            )}
-            {canApprove && (
-              <>
-                <Button
-                  variant="danger-outline"
-                  icon={<CloseCircleOutlined />}
-                  onClick={() => setRejectOpen(true)}
-                >
-                  Từ chối
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => setApproveOpen(true)}
-                >
-                  Duyệt
-                </Button>
-              </>
-            )}
-            {canCreatePO && eligibleLines.length > 0 && (
               <Button
                 type="primary"
-                icon={<ShoppingCartOutlined />}
-                onClick={() => setPurchaseOpen(true)}
+                icon={<CheckCircleOutlined />}
+                onClick={() => setApproveOpen(true)}
               >
-                Tạo đơn
+                Duyệt
               </Button>
-            )}
-            {(detailData || storeOrder) && (
-              <ExcelDocumentExportButton
-                document={detailData ?? storeOrder!}
-                title={documentNo}
-              />
-            )}
-          </div>
+            </>
+          )}
+          {canCreatePO && eligibleLines.length > 0 && (
+            <Button
+              type="primary"
+              icon={<ShoppingCartOutlined />}
+              onClick={() => setPurchaseOpen(true)}
+            >
+              Tạo đơn
+            </Button>
+          )}
+          {(detailData || storeOrder) && (
+            <ExcelDocumentExportButton
+              document={detailData ?? storeOrder!}
+              title={documentNo}
+            />
+          )}
         </div>
-      </Card>
+      </div>
 
       {/* 2. Contextual Decision / Segregation-of-Duties Alerts */}
       {actionUncertain && (
@@ -762,7 +751,6 @@ const ReplenishmentDetailContent: React.FC<{
                   storeOrder={storeOrder}
                   normalizedStatus={normalizedStatus}
                   canApprove={canApprove}
-                  actionUncertain={actionUncertain}
                   approvedQtys={approvedQtys}
                   setApprovedQtys={setApprovedQtys}
                   lineReasons={lineReasons}

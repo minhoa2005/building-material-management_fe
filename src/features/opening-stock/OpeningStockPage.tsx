@@ -32,58 +32,63 @@ function OpeningImport() {
   const list = openingApi.useOpeningListQuery();
   const [preview, previewState] = openingApi.useOpeningPreviewMutation();
   const command = useOpeningCommand(), navigate = useNavigate();
-  const [warehouseId, setWarehouse] = useState(''), [openingAt, setOpeningAt] = useState('');
-  const [cutoverKey, setCutoverKey] = useState(''), [sourceDescription, setSource] = useState('');
+  const [warehouseId, setWarehouse] = useState('');
   const [rows, setRows] = useState<OpeningRow[]>([]), [filename, setFilename] = useState('');
   const [confirmEmpty, setConfirmEmpty] = useState(false), [result, setResult] = useState<Preview>();
-  const [error, setError] = useState(''), [fileBusy, setFileBusy] = useState(false);
+  const [error, setError] = useState(''), [fileBusy, setFileBusy] = useState(false), [open, setOpen] = useState(true);
   const invalidate = () => { setResult(undefined); setError(''); };
-  const body = (): ImportBody => ({ warehouseId, openingAt: new Date(openingAt + (openingAt.length === 16 ? ':00' : '') + '+07:00').toISOString(), cutoverKey, sourceDescription, confirmEmpty, rows });
+  const warehouse = options.data?.warehouses.find(w => w.id === warehouseId);
+  // shortcut: opening time = now, cutover key and source are derived while the import lives in a settings modal; restore the inputs if a back-dated cutover is needed.
+  const body = (): ImportBody => ({ warehouseId, openingAt: new Date().toISOString(), cutoverKey: `TONDAU-${warehouse?.code ?? warehouseId}`,
+    sourceDescription: confirmEmpty ? 'Xác nhận kho trống' : `File ${filename}`, confirmEmpty, rows });
   const check = async () => { setError(''); try { setResult(await preview(body()).unwrap()); } catch (error) { setError(errorText(error)); } };
-  const save = async () => { setError(''); try { const receipt = await command.run('', body()); navigate('/opening-stocks/' + encodeURIComponent(receipt.id)); } catch (error) { setError(errorText(error)); } };
+  const save = async () => { setError(''); try { const receipt = await command.run('', body()); navigate('/settings/opening-stocks/' + encodeURIComponent(receipt.id)); } catch (error) { setError(errorText(error)); } };
   const busy = fileBusy || previewState.isLoading || command.isLoading;
   const allInitialized = options.isSuccess && options.data.warehouses.length > 0 && options.data.warehouses.every(w => w.initialized);
-  const selectedInitialized = options.data?.warehouses.some(w => w.id === warehouseId && w.initialized);
+  const canImport = canCreate && options.isSuccess && !allInitialized;
   return <PageContainer>
-    <PageHeader title="Tồn đầu kỳ" subtitle="Đưa số lượng thực tế đã đối chiếu vào hệ thống khi bắt đầu sử dụng." />
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <PageHeader title="Tồn đầu kỳ" subtitle="Đưa số lượng thực tế đã đối chiếu vào hệ thống khi bắt đầu sử dụng." />
+      {canImport && <Button type="primary" leftIcon={<UploadOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>Nhập tồn đầu</Button>}
+    </div>
     <Alert type="info" showIcon message="Chỉ Chủ cửa hàng được nhập và xác nhận tồn đầu kỳ. Lưu nháp chưa tăng tồn; mỗi kho chỉ được ghi tồn đầu một lần, kể cả kho trống." />
     {(options.error || list.error) && <Alert type="error" message={errorText(options.error || list.error)} action={<Button onClick={() => { void options.refetch(); void list.refetch(); }}>Thử lại</Button>} />}
     {allInitialized && <Alert type="info" message="Các kho đã khởi tạo tồn đầu kỳ. Chỉ có thể xem lại; không được nhập tồn đầu lần nữa." />}
-    {canCreate && !allInitialized && <section className="space-y-6">
-      <h2 className="text-xl font-semibold">Nhập tồn đầu từ Excel</h2>
-      <p>Tạo kho và vị trí trong <Link to="/warehouses">Kho &amp; vị trí</Link> trước khi nhập. Mỗi dòng ghi một sản phẩm, lô, vị trí, chất lượng và quy cách. Chỉ nhập hàng thuộc cửa hàng; hàng giữ hộ và đang chuyển cần đối chiếu riêng.</p>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <label className="space-y-2"><span className="block">Kho *</span><Select aria-label="Kho tồn đầu" className="w-full" value={warehouseId || undefined} disabled={busy || command.uncertain} placeholder="Chọn kho chưa khởi tạo" options={options.data?.warehouses.map(w => ({ value: w.id, label: `${w.code} — ${w.name}${w.initialized ? ' (đã khởi tạo)' : ''}`, disabled: w.initialized }))} onChange={v => { setWarehouse(v); invalidate(); }} /></label>
-        <label className="space-y-2"><span className="block">Mốc tồn đầu (giờ Việt Nam) *</span><Input aria-label="Mốc tồn đầu" type="datetime-local" value={openingAt} disabled={busy || command.uncertain} onChange={e => { setOpeningAt(e.target.value); invalidate(); }} /></label>
-        <label className="space-y-2"><span className="block">Mã đợt khởi tạo *</span><Input value={cutoverKey} maxLength={160} disabled={busy || command.uncertain} onChange={e => { setCutoverKey(e.target.value); invalidate(); }} /></label>
-        <label className="space-y-2"><span className="block">Nguồn số liệu đã đối chiếu *</span><Input value={sourceDescription} maxLength={2000} disabled={busy || command.uncertain} onChange={e => { setSource(e.target.value); invalidate(); }} placeholder="Biên bản bàn giao hoặc báo cáo đã xác minh" /></label>
+    <Modal open={open && canImport} title="Nhập tồn đầu từ Excel" width="var(--size-modal-lg)" footer={null} maskClosable={!busy} onCancel={() => { if (!busy && !command.uncertain) setOpen(false); }}>
+      <div className="space-y-4">
+        <p>Kho cần khai báo đủ dài, rộng, chiều cao trong <Link to="/warehouses">Kho &amp; vị trí</Link>. Toàn bộ hàng vào khu tiếp nhận TONDAU-NHAN do hệ thống tự tạo; mốc tồn đầu là thời điểm lưu.</p>
+        <label className="block space-y-2"><span className="block">Kho *</span><Select aria-label="Kho tồn đầu" className="w-full" showSearch optionFilterProp="label" value={warehouseId || undefined} disabled={busy || command.uncertain} loading={options.isLoading} placeholder="Tìm và chọn kho chưa khởi tạo" options={options.data?.warehouses.map(w => ({ value: w.id, label: `${w.code} — ${w.name}${w.initialized ? ' (đã khởi tạo)' : ''}`, disabled: w.initialized }))} onChange={v => { setWarehouse(v); invalidate(); }} /></label>
+        <div className="space-y-2"><span className="block">File Excel *</span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Upload accept=".xlsx" showUploadList={false} disabled={busy || command.uncertain || confirmEmpty} beforeUpload={file => {
+              setFileBusy(true); invalidate(); setRows([]); setFilename('');
+              void parseOpeningFile(file).then(data => { setRows(data); setFilename(file.name); }).catch(e => setError(e.message)).finally(() => setFileBusy(false));
+              return false;
+            }}><Button variant="outline" className="w-full sm:w-auto" leftIcon={<UploadOutlined aria-hidden="true" />} loading={fileBusy} disabled={busy || command.uncertain || confirmEmpty}>Chọn file Excel</Button></Upload>
+            <Button variant="ghost" className="w-full sm:w-auto" leftIcon={<DownloadOutlined aria-hidden="true" />} disabled={!options.data || busy} onClick={() => void openingTemplate(options.data!.categories, options.data!.units).catch(e => setError(errorText(e)))}>Tải file mẫu</Button>
+          </div>
+          {filename && <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><p>{filename} · {rows.length} dòng</p><Button variant="ghost" disabled={busy || command.uncertain} onClick={() => { setRows([]); setFilename(''); invalidate(); }}>Bỏ file đã chọn</Button></div>}
+        </div>
+        <Checkbox checked={confirmEmpty} disabled={busy || command.uncertain || rows.length > 0} onChange={e => { setConfirmEmpty(e.target.checked); invalidate(); }}>Xác nhận toàn bộ kho trống</Checkbox>
+        {error && <Alert type="error" message={error} />}
+        {result && <>
+          {result.errors.length > 0 ? <Alert type="error" message={`${result.errors.length} lỗi cần sửa. Sửa file và chọn lại để kiểm tra.`} description={<ul>{result.errors.map(e => <li key={e.rowNumber}>{e.rowNumber ? `Dòng ${e.rowNumber}` : 'Toàn bộ file'}: {e.message}</li>)}</ul>} /> : <Alert type="success" message={confirmEmpty ? 'Kho trống đã sẵn sàng để lập phiếu xác minh.' : `${result.rows.length} dòng hợp lệ. Kiểm tra lại trước khi lưu nháp.`} />}
+          {result.rows.length > 0 && <Table rowKey="rowNumber" size="small" pagination={{ pageSize: 10 }} dataSource={result.rows} columns={[
+            { title: 'Dòng', dataIndex: 'rowNumber' }, { title: 'SKU / Sản phẩm', render: (_, r) => <>{r.sku}<br />{r.product}{r.newProduct && <Tag>Mới</Tag>}</> },
+            { title: 'Lô / Tone / Calibre', render: (_, r) => <>{r.batch}{r.newBatch && <Tag>Mới</Tag>}<br />{r.tone || '—'} / {r.calibre || '—'}</> },
+            { title: 'Số lượng gốc', align: 'right', render: (_, r) => <span className="tabular-nums">{r.quantityBase} {r.unit}</span> },
+          ]} />}
+        </>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button disabled={busy || command.uncertain} onClick={() => setOpen(false)}>Đóng</Button>
+          {result?.valid ? <Button type="primary" loading={command.isLoading} disabled={busy || !!warehouse?.initialized} onClick={() => void save()}>{command.uncertain ? 'Thử lại cùng yêu cầu lưu' : 'Lưu nháp'}</Button>
+            : <Button type="primary" loading={previewState.isLoading} disabled={busy || command.uncertain || !warehouse || warehouse.initialized || (!filename && !confirmEmpty)} onClick={() => void check()}>Kiểm tra dữ liệu</Button>}
+        </div>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button variant="outline" className="w-full sm:w-auto" leftIcon={<DownloadOutlined aria-hidden="true" />} disabled={!options.data || busy} onClick={() => void openingTemplate(options.data!.categories, options.data!.units).catch(e => setError(errorText(e)))}>Tải file mẫu</Button>
-        <Upload className="w-full sm:w-auto" accept=".xlsx" showUploadList={false} disabled={busy || command.uncertain || confirmEmpty} beforeUpload={file => {
-          setFileBusy(true); invalidate(); setRows([]); setFilename('');
-          void parseOpeningFile(file).then(data => { setRows(data); setFilename(file.name); }).catch(e => setError(e.message)).finally(() => setFileBusy(false));
-          return false;
-        }}><Button variant="outline" className="w-full sm:w-auto" leftIcon={<UploadOutlined aria-hidden="true" />} loading={fileBusy} disabled={busy || command.uncertain || confirmEmpty}>Chọn file Excel</Button></Upload>
-        <Button type="primary" className="w-full sm:w-auto" loading={previewState.isLoading} disabled={busy || command.uncertain || selectedInitialized || !warehouseId || !openingAt || !cutoverKey.trim() || !sourceDescription.trim() || (!filename && !confirmEmpty)} onClick={() => void check()}>Kiểm tra dữ liệu</Button>
-      </div>
-      {filename && <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><p>{filename} · {rows.length} dòng</p><Button variant="ghost" disabled={busy || command.uncertain} onClick={() => { setRows([]); setFilename(''); invalidate(); }}>Bỏ file đã chọn</Button></div>}
-      <Checkbox checked={confirmEmpty} disabled={busy || command.uncertain || rows.length > 0} onChange={e => { setConfirmEmpty(e.target.checked); invalidate(); }}>Xác nhận toàn bộ kho trống tại mốc khởi tạo</Checkbox>
-      {error && <Alert type="error" message={error} />}
-      {result && <>
-        <h3 className="text-lg font-semibold">Kết quả kiểm tra</h3>
-        {result.errors.length > 0 ? <Alert type="error" message={`${result.errors.length} lỗi cần sửa. Sửa file và chọn lại để kiểm tra.`} description={<ul>{result.errors.map(e => <li key={e.rowNumber}>{e.rowNumber ? `Dòng ${e.rowNumber}` : 'Toàn bộ file'}: {e.message}</li>)}</ul>} /> : <Alert type="success" message={confirmEmpty ? 'Kho trống đã sẵn sàng để lập phiếu xác minh.' : `${result.rows.length} dòng hợp lệ. Kiểm tra quy cách và vị trí trước khi lưu nháp.`} />}
-        <Table rowKey="rowNumber" dataSource={result.rows} columns={[
-          { title: 'Dòng', dataIndex: 'rowNumber' }, { title: 'SKU / Sản phẩm', render: (_, r) => <>{r.sku}<br />{r.product}{r.newProduct && <Tag>Mới</Tag>}</> },
-          { title: 'Lô', render: (_, r) => <>{r.batch}{r.newBatch && <Tag>Mới</Tag>}</> }, { title: 'Vị trí', dataIndex: 'location' },
-          { title: 'Số lượng gốc', align: 'right', render: (_, r) => <span className="tabular-nums">{r.quantityBase} {r.unit}</span> },
-        ]} />
-        <Button type="primary" className="w-full sm:w-auto" loading={command.isLoading} disabled={!result.valid || busy || selectedInitialized} onClick={() => void save()}>{command.uncertain ? 'Thử lại cùng yêu cầu lưu' : 'Lưu nháp'}</Button>
-      </>}
-    </section>}
+    </Modal>
     <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-xl font-semibold">Phiếu tồn đầu kỳ</h2><ExcelExportButton url="/opening-stocks" title="Ton dau ky" rows={list.data?.items as unknown as Record<string, unknown>[] | undefined} disabled={list.isFetching || !!list.error} /></div>
       <Table rowKey="id" loading={list.isLoading} dataSource={list.data?.items ?? []} locale={{ emptyText: 'Chưa có phiếu tồn đầu kỳ.' }} columns={[
-        { title: 'Mã phiếu', render: (_, r) => <Link to={'/opening-stocks/' + encodeURIComponent(r.id)}>{r.documentNo}</Link> },
+        { title: 'Mã phiếu', render: (_, r) => <Link to={'/settings/opening-stocks/' + encodeURIComponent(r.id)}>{r.documentNo}</Link> },
         { title: 'Kho', render: (_, r) => options.data?.warehouses.find(w => w.id === r.header.warehouseId)?.name || '—' },
         { title: 'Mốc tồn đầu', render: (_, r) => new Date(r.header.openingAt).toLocaleString('vi-VN') }, { title: 'Trạng thái', render: (_, r) => statuses[r.workflowStatus] || r.workflowStatus },
       ]} /></section>
@@ -99,17 +104,18 @@ function OpeningDetail({ id }: { id: string }) {
     try { await command.run('/' + encodeURIComponent(id) + '/' + action, { expectedVersion: document.version, reason }); setAction(undefined); setReason(''); }
     catch (error) { setError(errorText(error)); }
   };
-  return <PageContainer><div className="flex flex-wrap items-center justify-between gap-3"><Button to="/opening-stocks">Tồn đầu kỳ</Button>{document && <ExcelDocumentExportButton document={document} title={document.documentNo} />}</div><PageHeader title={document?.documentNo || 'Phiếu tồn đầu kỳ'} />
+  return <PageContainer><div className="flex flex-wrap items-center justify-between gap-3"><Button to="/settings/opening-stocks">Tồn đầu kỳ</Button>{document && <ExcelDocumentExportButton document={document} title={document.documentNo} />}</div><PageHeader title={document?.documentNo || 'Phiếu tồn đầu kỳ'} />
     {query.isLoading && <Spin />}
     {query.error && <Alert type="error" message={errorText(query.error)} />}
     {document && <><p>{statuses[document.workflowStatus]} · Kho {document.header.warehouseName} · Mốc {new Date(document.header.openingAt).toLocaleString('vi-VN')}</p><p>Nguồn: {document.header.sourceDescription}</p>
+      {document.workflowStatus === 'POSTED' && document.items.length > 0 && <Alert type="info" showIcon message="Hàng đang ở khu tiếp nhận TONDAU-NHAN. Dùng Điều chuyển vị trí để cất vào khu lưu trữ trước khi bán." action={<Link to="/location-moves">Điều chuyển vị trí</Link>} />}
       {document.workflowStatus === 'DRAFT' && <div className="flex flex-wrap gap-2">
         {canPost && <Button type="primary" onClick={() => { setError(''); setAction('post'); }}>Xác nhận và ghi tồn</Button>}
         {canCreate && own && <Button onClick={() => { setError(''); setAction('cancel'); }}>Hủy nháp</Button>}
       </div>}
       <Table rowKey="_id" dataSource={document.items} locale={{ emptyText: 'Phiếu xác nhận toàn bộ kho trống.' }} columns={[
         { title: 'SKU / Sản phẩm', render: (_, r) => <>{String(r.sku ?? '')}<br />{String(r.productNameSnapshot)}</> },
-        { title: 'Lô', dataIndex: 'manufacturerLot' }, { title: 'Vị trí', dataIndex: 'locationCode' },
+        { title: 'Lô / Tone / Calibre', render: (_, r) => <>{String(r.manufacturerLot ?? '')}<br />{String(r.tone || '—')} / {String(r.calibre || '—')}</> }, { title: 'Vị trí', dataIndex: 'locationCode' },
         { title: 'Số lượng', align: 'right', render: (_, r) => <span className="tabular-nums">{String(r.enteredQty)} {String(r.enteredUnit)}<br />{String(r.qtyBase)} {String(r.baseUnitSnapshot)}</span> },
         { title: 'Chất lượng / Bao bì', render: (_, r) => <>{String(r.qualityStatus)} / {String(r.packagingState)}</> },
       ]} />

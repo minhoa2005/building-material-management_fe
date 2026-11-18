@@ -120,7 +120,7 @@ export function CustodyDetailPage() {
       <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
         { title: 'Mặt hàng', render: (_, row) => row.productNameSnapshot ?? row.productId ?? '—' },
         { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
-        { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right' },
+        { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right', className: 'tabular-nums' },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
         ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?

@@ -10,7 +10,7 @@ export const navigationCaption = (role: string) => ({
 export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
   entries = entries.filter(entry => !['/issue-requests', '/outbound-deliveries', '/warehouse/outbound-deliveries', '/picking-tasks', '/failed-deliveries'].includes(entry.path || ''));
   const definitions = [
-    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/movements', '/opening-stocks', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
+    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/movements', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
     { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'], prefixes: [] },
     { key: 'outbound', label: role === 'sales' ? 'Bán hàng' : 'Xuất kho', icon: <ExportOutlined />, paths: ['/issue-requests', '/orders', '/outbound-deliveries', '/goods-issues', '/warehouse/outbound-deliveries', '/picking-tasks'], prefixes: [] },
     { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/transfers'], prefixes: [] },
