@@ -6,7 +6,7 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useConfirmLiveLocationMoveMutation, useCancelLiveLocationMoveMutation, type LocationMoveDetail } from './api';
 
 const lineLabel = (line: LocationMoveDetail['lines'][number]) =>
-  `${line.productName} · Lô ${line.lot?.manufacturerLot || '—'} · ${line.fromLocationLabel} → ${line.toLocationLabel}`;
+  `${line.productName}${line.packagingState==='SEALED'?' · Thùng nguyên':line.packagingState==='LOOSE'?' · Hàng rời':''} · Lô ${line.lot?.manufacturerLot || '—'} · ${line.fromLocationLabel} → ${line.toLocationLabel}`;
 
 export function MoveActions({
   doc,
@@ -59,6 +59,8 @@ export function MoveActions({
       const value = quantities[line.id]?.trim();
       if (value && (!/^\d{1,14}$/.test(value) || BigInt(value) <= 0n || BigInt(value) > BigInt(line.remainingQtyBase))) {
         next[line.id] = `Nhập số nguyên lớn hơn 0, tối đa ${line.remainingQtyBase} ${line.baseUnit}.`;
+      } else if(value&&line.packagingState==='SEALED'&&line.perCarton&&/^[1-9]\d*$/.test(line.perCarton)&&BigInt(value)%BigInt(line.perCarton)!==0n){
+        next[line.id]='Phần thùng nguyên phải chuyển đủ số viên mỗi thùng.';
       }
     }
     if (!remaining.length) return;
@@ -114,6 +116,7 @@ export function MoveActions({
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-text-main">{line.productName}</span>
               <Tag className="m-0">Lô {line.lot?.manufacturerLot || '—'}</Tag>
+              {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
             </div>
             <div className="inline-flex flex-wrap items-center gap-1.5">
               <Tag className="m-0 font-semibold">{line.fromLocationLabel}</Tag>
@@ -137,7 +140,8 @@ export function MoveActions({
             <div className="flex flex-wrap items-center gap-2">
               <CartonQtyInput
                 value={quantities[line.id] || ''}
-                perCarton={line.perCarton}
+                perCarton={line.packagingState==='LOOSE'?undefined:line.perCarton}
+                cartonOnly={line.packagingState==='SEALED'}
                 baseUnit={line.baseUnit}
                 label={`Thực chuyển ${line.productName} dòng ${line.lineNo}`}
                 disabled={locked}
