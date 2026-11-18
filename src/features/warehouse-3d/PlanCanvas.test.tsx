@@ -82,3 +82,24 @@ it('selects an edge on click and pushes/pulls a wall on drag without adding vert
   expect(onWallMove).toHaveBeenCalledWith([{x:0,y:0},{x:15,y:0},{x:15,y:8},{x:0,y:8}]);
   expect(onPoint).not.toHaveBeenCalled();
 });
+it('draws a line by dragging from an empty canvas and allows downward drawing past y=0',()=>{
+  vi.stubGlobal('PointerEvent',MouseEvent);
+  vi.stubGlobal('DOMPoint',class {constructor(public x:number,public y:number){} matrixTransform(){return this;}});
+  const onPoint=vi.fn(),onSegment=vi.fn();
+  const emptyLayout={points:[],height:4,doors:[]};
+  const {rerender}=render(<PlanCanvas layout={emptyLayout} closed={false} editable onPoint={onPoint} onSegment={onSegment} onMove={vi.fn()} onClose={vi.fn()}/>);
+  const canvas=screen.getByRole('img',{name:'Bản vẽ mặt bằng kho'});
+  Object.assign(canvas,{getScreenCTM:()=>({inverse:()=>({})}),setPointerCapture:vi.fn(),releasePointerCapture:vi.fn()});
+  fireEvent.pointerDown(canvas,{clientX:2,clientY:10,button:0});
+  fireEvent.pointerMove(canvas,{clientX:8,clientY:10});
+  fireEvent.pointerUp(canvas,{clientX:8,clientY:10});
+  expect(onSegment).toHaveBeenCalledWith({x:2,y:5},{x:8,y:5});
+
+  const openLayout={points:[{x:2,y:5},{x:8,y:5}],height:4,doors:[]};
+  rerender(<PlanCanvas layout={openLayout} closed={false} editable onPoint={onPoint} onSegment={onSegment} onMove={vi.fn()} onClose={vi.fn()}/>);
+  const lastVertex=canvas.querySelector('[data-vertex="1"]')!;
+  fireEvent.pointerDown(lastVertex,{clientX:8,clientY:10,button:0});
+  fireEvent.pointerMove(canvas,{clientX:8,clientY:19});
+  fireEvent.pointerUp(canvas,{clientX:8,clientY:19});
+  expect(onPoint).toHaveBeenCalledWith({x:8,y:-4});
+});
