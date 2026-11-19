@@ -137,7 +137,7 @@ Không dùng đề xuất 7 quy trình, tài liệu đánh giá cũ hoặc draw.
 | BF-02 | Warehouse defect/hold UC-75 → Owner disposition UC-77 → Warehouse execute UC-78 ngoài freeze; SR đi BF-08; B1 chỉ UC-104/105. |
 | BF-03 | Warehouse TO-RELOCATE UC-49/50 giữa hai vị trí cùng kho; không Owner/TR. |
 | BF-04 | Warehouse TR UC-53 → Owner UC-54 → TD draft/picking/handover UC-55 → receiver độc lập MWTR UC-120 → put-away/Owner variance UC-56 → đủ điều kiện toàn TR mới đóng. |
-| BF-05 | Owner plan UC-95 → Warehouse freeze/snapshot/count/sheet UC-96/121 → reconcile/recount UC-98 → plan/execution UC-102 → Owner approval UC-104/clear UC-105; B1 giữ khóa tới commit. |
+| BF-05 | Owner plan UC-95 → Warehouse freeze/snapshot/count/sheet UC-96/121 → reconcile/recount UC-98; mistaken empty-location confirmations use an append-only correction with reason/evidence and linked discovered stock → plan/execution UC-102 → Owner approval UC-104/clear UC-105; B1 giữ khóa tới commit. |
 | BF-06 | Sales SO UC-59/60 → WIR UC-124 → OD UC-64 → Warehouse GI draft/picking/PGI UC-67/68/71 → photo POD UC-129 → Sales PAY-CFM UC-130. |
 | BF-07 | CR từ khách đã nhận: Sales UC-81 → Warehouse custody/inspection UC-84 → Sales ordinary hoặc Owner exception UC-82 → Warehouse GR-CR UC-86. FD chưa POD: Warehouse UC-84/86 GR-FD → tái mở ròng cùng commit → Sales chọn chờ/giao lại/hủy phần đủ điều kiện. |
 | BF-08 | Warehouse SR UC-90 → Accountant agreement  → Warehouse actual GI-SR UC-91 → Accountant ACK/reconcile /close UC-92 → external reference UC-122; không Owner. |
@@ -1419,7 +1419,7 @@ Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp qu
 - **Quyền theo Report 3:** Warehouse Staff — Count / reconcile / propose within locked scope.
 - **Mã quyền trong seed hiện tại:** `stocktake:update`→WAREHOUSE.
 - **Đầu vào/điều kiện:** Owner-planned scope, resolved tasks, no overlapping freeze; Warehouse actual counts.
-- **Logic/kết quả:** Activate snapshot+freeze atomic; append BOX/PIECE/quality/owner count/recount; found row book0; hold/evidence B1 balance-neutral, không adjustment.
+- **Logic/kết quả:** Activate snapshot+freeze atomic; append BOX/PIECE/quality/owner count/recount; found row book0; xác nhận `EMPTY_LOCATION` giữ append-only. Nếu xác nhận trống sai, Warehouse Staff được giao dùng correction command riêng với `emptyCountId`, lý do và evidence để tạo snapshot/count `DISCOVERED` liên kết, không sửa lịch sử. No balance posting.
 - **Thiết kế FE:** Count inputs nullable string, explicit zero; retain attempts/new-found rows; no auto-unlock on reload/error.
 - **Điểm đặt FE:** `src/features/owner/screens/stocktakes` (khu vực code đã có; chức năng còn cần đối chiếu/hoàn thiện, xem mục 5.5).
 - **Điểm kiểm chứng:** Blank không thành zero; activation race với posting không lọt freeze; count attempts không overwrite.

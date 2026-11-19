@@ -20,7 +20,9 @@ function CountHistory({ stocktakeId, row, counts, blind }: { stocktakeId: string
     { title: 'Lần đếm', dataIndex: 'attemptNo', render: (attempt: number, count) => <span className="flex flex-wrap gap-2">Lần {attempt} {row.count?.id === count.id && <Tag>{blind ? 'Đang hiển thị' : 'Đang dùng đối chiếu'}</Tag>} {latest?.id === count.id && <Tag>Mới nhất</Tag>}</span> },
     { title: 'Số đếm', align: 'right', render: (_: unknown, count) => <Quantity value={count.countedQtyBase} unit={row.snapshot.baseUnitSnapshot}/> },
     { title: 'Thời gian (UTC+7)', dataIndex: 'countedAt', render: stocktakeTime },
-    { title: 'Lý do đếm lại', dataIndex: 'recountReason', render: (value?: string) => value || '—' },
+    { title: 'Lý do đếm lại / sửa', render: (_: unknown, count: Count) => <div className="space-y-1">
+      {count.correctionReason ? <div>Sửa xác nhận trống: {count.correctionReason}</div> : count.recountReason || '—'}
+    </div> },
     { title: 'Ghi nhận hiện trạng', dataIndex: 'conditionNote', render: (value?: string) => value || '—' },
     { title: 'Bằng chứng', dataIndex: 'evidenceIds', render: (ids: string[] | undefined, count) => ids?.length
       ? <div className="flex flex-wrap gap-2">{ids.map((id, n) => <EvidenceViewButton key={id} stocktakeId={stocktakeId} evidenceId={id} name={`bằng chứng ${n + 1} của lần đếm ${count.attemptNo}`}/>)}</div>

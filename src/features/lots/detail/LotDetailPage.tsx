@@ -362,7 +362,9 @@ export const LotDetailPage: React.FC = () => {
                     dataIndex: 'quantityBase',
                     key: 'qty',
                     align: 'right',
-                    render: (q: string) => <span className="font-mono font-bold text-brand">{q}</span>,
+                    render: (q: string | null, row) => row.blindCount
+                      ? <span>Ẩn khi đang kiểm kê</span>
+                      : <span className="font-mono font-bold text-brand">{q ?? '—'}</span>,
                   },
                 ]}
               />

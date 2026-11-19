@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Descriptions, Empty, Tag } from '@shared/ui';
 import type { Stocktake } from '../api';
 import type { Labels } from '../labels';
@@ -16,6 +17,10 @@ const descriptionStyles = { label: { color: 'var(--color-text-secondary)' } };
 export function StocktakeOverview({ doc, labels }: Props) {
   const activeLocks = new Set(doc.locks.filter(lock => lock.status === 'LOCKED').map(lock => lock.locationId));
   const snapshotLocations = new Set(doc.snapshots.map(snapshot => snapshot.locationId));
+  const correctionByEmptyCount = useMemo(
+    () => new Map(doc.counts.flatMap(count => count.correctsEmptyCountId ? [[count.correctsEmptyCountId, count] as const] : [])),
+    [doc.counts],
+  );
   return <section className="min-w-0 space-y-6 !p-6" aria-label="Thông tin và phạm vi kiểm kê">
     <Descriptions size="small" styles={descriptionStyles} column={{ xs: 1, md: 2, xl: 3 }} items={[
       { key: 'warehouse', label: 'Kho', children: labels.warehouse(doc.header.warehouseId) },
@@ -42,11 +47,16 @@ export function StocktakeOverview({ doc, labels }: Props) {
             {emptyAttempts.length > 0 && <details>
               <summary className="cursor-pointer rounded text-sm leading-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Lịch sử xác nhận trống ({emptyAttempts.length})</summary>
               <ol className="space-y-2 pt-2 text-sm leading-normal">
-                {emptyAttempts.map(count => <li key={count.id} className="break-words">
-                  Lần {count.attemptNo}: {count.countedQtyBase} · {stocktakeTime(count.countedAt)}
-                  {count.recountReason && <p>Lý do: {count.recountReason}</p>}
-                  {count.conditionNote && <p>Hiện trạng: {count.conditionNote}</p>}
-                </li>)}
+                {emptyAttempts.map(count => {
+                  const correction = correctionByEmptyCount.get(count.id);
+                  return <li key={count.id} className="break-words">
+                    Lần {count.attemptNo}: {count.countedQtyBase} · {stocktakeTime(count.countedAt)}
+                    {correction && <Tag className="ml-2">Đã sửa bằng hàng phát hiện ({correction.countedQtyBase})</Tag>}
+                    {correction?.correctionReason && <p>Lý do sửa: {correction.correctionReason}</p>}
+                    {count.recountReason && <p>Lý do đếm lại: {count.recountReason}</p>}
+                    {count.conditionNote && <p>Hiện trạng: {count.conditionNote}</p>}
+                  </li>;
+                })}
               </ol>
             </details>}
           </li>;
