@@ -117,10 +117,10 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       key: 'product',
       render: (_, r) => (
         <div className="space-y-0.5">
-          <div className="font-medium text-slate-900">{r.productName}</div>
-          {r.sku && <div className="text-xs font-mono text-slate-500">{r.sku}</div>}
+          <div className="font-medium text-text-main">{r.productName}</div>
+          {r.sku && <div className="text-(length:--font-size-sm) text-text-secondary">{r.sku}</div>}
           {r.note && (
-            <div className="text-xs text-slate-600">
+            <div className="text-(length:--font-size-sm) text-text-secondary">
               Ghi chú: {r.note}
             </div>
           )}
@@ -132,7 +132,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'uom',
       key: 'uom',
       width: 90,
-      render: (uom) => <span className="text-slate-600 text-xs">{uom}</span>,
+      render: (uom) => <span className="text-text-secondary text-(length:--font-size-sm)">{uom}</span>,
     },
     {
       title: 'Đã đặt',
@@ -142,11 +142,18 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       render: (val, r) =>
         r.orderUnitQty ? (
           <div className="tabular-nums">
-            <div className="font-semibold text-slate-800">{r.orderUnitQty}</div>
-            <div className="text-[11px] text-slate-500">= {val} {r.uom}</div>
+            <div className="font-semibold text-text-main">{r.orderUnitQty}</div>
+            <div className="text-(length:--font-size-sm) text-text-secondary">
+              = {Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {r.uom}
+            </div>
           </div>
         ) : (
-          <span className="font-semibold tabular-nums text-slate-800">{val}</span>
+          <span className="font-semibold tabular-nums text-text-main">
+            <span>{val}</span>
+            {r.uom && r.uom !== '—' && (
+              <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+            )}
+          </span>
         ),
     },
     {
@@ -154,13 +161,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'receivedQty',
       key: 'receivedQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
-            Number(val) > 0 ? 'text-emerald-700' : 'text-slate-600'
+            Number(val) > 0 ? 'text-text-main' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -169,13 +179,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'draftCommitmentQty',
       key: 'draftCommitmentQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums ${
-            Number(val) > 0 ? 'font-medium text-amber-700' : 'text-slate-400'
+            Number(val) > 0 ? 'font-medium text-text-main' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -184,13 +197,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'outstandingQty',
       key: 'outstandingQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
-            Number(val) > 0 ? 'text-blue-700' : 'text-slate-500'
+            Number(val) > 0 ? 'text-brand' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -199,13 +215,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'cancelledQty',
       key: 'cancelledQty',
       align: 'right',
-      render: (val) => (
+      render: (val, r) => (
         <span
           className={`tabular-nums ${
-            Number(val) > 0 ? 'text-rose-600 font-medium' : 'text-slate-400'
+            Number(val) > 0 ? 'text-status-danger font-medium' : 'text-text-secondary'
           }`}
         >
-          {val}
+          <span>{val}</span>
+          {r.uom && r.uom !== '—' && (
+            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
+          )}
         </span>
       ),
     },
@@ -216,22 +235,22 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       width: 120,
       render: (_, r) => {
         if (r.quantityState === 'INCOMPLETE') {
-          return <Tag color="orange">Chưa đủ căn cứ</Tag>;
+          return <Tag color="orange" className="text-(length:--font-size-sm) text-text-main!">Chưa đủ căn cứ</Tag>;
         }
         // Nothing left to receive because the remainder was short-closed, fully or after a partial receipt.
         if (Number(r.cancelledQty) > 0 && Number(r.outstandingQty) <= 0 && Number(r.draftCommitmentQty) <= 0) {
-          return <Tag color="default">Đã chốt thiếu</Tag>;
+          return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Đã chốt thiếu</Tag>;
         }
         if (r.isCompleted) {
-          return <Tag color="green">Nhập đủ</Tag>;
+          return <Tag color="green" className="text-(length:--font-size-sm) text-text-main!">Nhập đủ</Tag>;
         }
         if (Number(r.receivedQty) > 0) {
-          return <Tag color="gold">Nhập 1 phần</Tag>;
+          return <Tag color="gold" className="text-(length:--font-size-sm) text-text-main!">Nhập 1 phần</Tag>;
         }
         if (Number(r.draftCommitmentQty) > 0) {
-          return <Tag color="blue">Đang kiểm</Tag>;
+          return <Tag color="blue" className="text-(length:--font-size-sm) text-text-main!">Đang kiểm</Tag>;
         }
-        return <Tag color="default">Chưa nhận</Tag>;
+        return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Chưa nhận</Tag>;
       },
     },
   ];

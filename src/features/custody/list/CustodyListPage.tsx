@@ -34,13 +34,13 @@ export function CustodyListPage() {
         pagination={{ current: page, pageSize: 10, total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: isLoading ? <TableSkeleton rows={5} columns={7} ariaLabel="Đang tải danh sách phiếu tạm giữ" /> : undefined }}
         columns={[
-          { title: 'Số phiếu', dataIndex: 'documentNo', render: (name: string, row) => <Link className="text-brand" to={`/custody-receipts/${encodeURIComponent(row._id)}`}>{name}</Link> },
+          { title: 'Số phiếu', dataIndex: 'documentNo', render: (name: string, row) => <Link className="font-semibold text-brand hover:underline" to={`/custody-receipts/${encodeURIComponent(row._id)}`}>{name}</Link> },
           { title: 'Đơn mua hàng', render: (_, row) => row.header.purchaseOrderNo ?? row.header.purchaseOrderId ?? '—' },
           { title: 'Phiếu kiểm nguồn', render: (_, row) => row.sourceInspection?.documentNo ?? '—' },
           { title: 'Kho', render: (_, row) => row.header.warehouseName ?? '—' },
-          { title: 'Số dòng', align: 'right', render: (_, row) => row.lines?.length ?? 0 },
-          { title: 'Ngày tạo', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—' },
-          { title: 'Trạng thái', render: (_, row) => <Tag color={row.workflowStatus === 'DRAFT' ? 'warning' : 'default'}>{labels[row.workflowStatus] ?? '—'}</Tag> },
+          { title: 'Số dòng', align: 'right', className: 'tabular-nums', render: (_, row) => row.lines?.length ?? 0 },
+          { title: 'Ngày tạo', className: 'tabular-nums', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—' },
+          { title: 'Trạng thái', render: (_, row) => <Tag color={row.workflowStatus === 'DRAFT' ? 'warning' : 'default'} className="text-(length:--font-size-sm) text-text-main!">{labels[row.workflowStatus] ?? '—'}</Tag> },
         ]} />
     </div>
   </PageContainer>;

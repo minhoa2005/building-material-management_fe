@@ -9,7 +9,7 @@ type View = { x: number; y: number; width: number; height: number };
 type Rect = { x: number; y: number; width: number; length: number };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
-const clampCoord = (value: number) => Math.min(1000, Math.max(0, round1(value)));
+const roundCoord = (value: number) => Math.min(1000, Math.max(-1000, round1(value)));
 
 function snapVertex(raw: Point, points: Point[], index: number, closed: boolean): Point {
   const n = points.length;
@@ -44,6 +44,7 @@ export function PlanCanvas({
   closed,
   editable,
   onPoint,
+  onSegment,
   onMove,
   onClose,
   placingDoor = false,
@@ -59,6 +60,7 @@ export function PlanCanvas({
   onZoneMove,
   onSlotMove,
   selectedZone = '',
+  selectedSlot = '',
   drawingSlot = '',
   onSlotRectangle,
   pendingZone,
@@ -74,6 +76,7 @@ export function PlanCanvas({
   closed: boolean;
   editable: boolean;
   onPoint: (point: Point) => void;
+  onSegment?: (start: Point, end: Point) => void;
   onMove: (index: number, point: Point) => void;
   onClose: () => void;
   placingDoor?: boolean;
@@ -85,7 +88,8 @@ export function PlanCanvas({
   onWallMove?: (points: Point[]) => void;
   drawingZone?: boolean;
   onRectangle?: (rect: Rect) => void;
-  onZoneSelect?: (id: string) => void;
+  onZoneSelect?: (id: string, slotId?: string) => void;
+  selectedSlot?: string;
   onZoneMove?: (id: string, x: number, y: number) => void;
   selectedZone?: string;
   drawingSlot?: string;
@@ -110,6 +114,7 @@ export function PlanCanvas({
   const [wallPreview, setWallPreview] = useState<Point[] | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState(-1);
   const [hoverDraw, setHoverDraw] = useState<{ point: Point; snapClose: boolean } | null>(null);
+  const [dragDrawStart, setDragDrawStart] = useState<Point | null>(null);
   const drag = useRef<{
     id: number;
     start: DOMPoint;
@@ -127,8 +132,11 @@ export function PlanCanvas({
     pan: boolean;
   } | null>(null);
 
-  const extentX = Math.max(20, ...layout.points.map((p) => p.x + 3));
-  const extentY = Math.max(15, ...layout.points.map((p) => p.y + 3));
+  const bounds = [...layout.points, ...(layout.zones ?? []).flatMap(corners)];
+  const minX = Math.min(0, ...bounds.map((p) => p.x));
+  const minY = Math.min(0, ...bounds.map((p) => p.y));
+  const extentX = Math.max(20, ...bounds.map((p) => p.x + 3));
+  const extentY = Math.max(15, ...bounds.map((p) => p.y + 3));
   const prevExtentY = useRef(extentY);
   useEffect(() => {
     const delta = extentY - prevExtentY.current;
@@ -138,7 +146,7 @@ export function PlanCanvas({
     }
   }, [extentY]);
 
-  const current = view ?? { x: -1, y: -1, width: extentX + 2, height: extentY + 2 };
+  const current = view ?? { x: minX - 1, y: -1, width: extentX - minX + 2, height: extentY - minY + 2 };
   const zoom = (factor: number, anchor?: { x: number; y: number }) =>
     setView((old) => {
       const v = old ?? current;
@@ -190,7 +198,13 @@ export function PlanCanvas({
   const points = wallPreview ?? layout.points.map((p, index) => (preview?.index === index ? preview.point : p));
   const edgeCount = closed ? points.length : Math.max(0, points.length - 1);
   const activeHoverDraw =
-    !closed && editable && layout.points.length > 0 && tool === 'draw' && !drawingZone && !drawingSlot && !placingDoor
+    !closed &&
+    editable &&
+    tool === 'draw' &&
+    !drawingZone &&
+    !drawingSlot &&
+    !placingDoor &&
+    (layout.points.length > 0 || dragDrawStart !== null)
       ? hoverDraw
       : null;
 
@@ -304,6 +318,8 @@ export function PlanCanvas({
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             drag.current = null;
+            setDragDrawStart(null);
+            setHoverDraw(null);
             setPalletPreview(null);
             setZonePreview(null);
             setRectangle(null);
@@ -329,8 +345,20 @@ export function PlanCanvas({
           const targetEl = event.target as Element;
           const indexAttr = targetEl.closest('[data-vertex]')?.getAttribute('data-vertex');
           const wallAttr = targetEl.closest('[data-wall]')?.getAttribute('data-wall');
-          const index = indexAttr != null ? Number(indexAttr) : -1;
-          const wall = wallAttr != null ? Number(wallAttr) : -1;
+          const rawIndex = indexAttr != null ? Number(indexAttr) : -1;
+          const drawOutline = !closed && tool === 'draw' && !placingDoor && !drawingZone && !drawingSlot;
+          const index = drawOutline ? (rawIndex === 0 && layout.points.length >= 3 ? 0 : -1) : rawIndex;
+          const wall = drawOutline ? -1 : wallAttr != null ? Number(wallAttr) : -1;
+          const zone = targetEl.closest('[data-zone]')?.getAttribute('data-zone') ?? '';
+          const slot = targetEl.closest('[data-slot]')?.getAttribute('data-slot') ?? '';
+          const pallet = targetEl.closest('[data-pallet]')?.getAttribute('data-pallet') ?? '';
+          const pan =
+            (tool === 'pan' && !placingDoor && !drawingZone && !drawingSlot) ||
+            (closed && index < 0 && wall < 0 && !zone && !slot && !pallet && !drawingZone && !drawingSlot && !placingDoor) ||
+            event.button === 1 ||
+            event.button === 2 ||
+            event.ctrlKey ||
+            !editable;
           drag.current = {
             id: event.pointerId,
             start,
@@ -339,19 +367,17 @@ export function PlanCanvas({
             inverse,
             view: current,
             index,
-            zone: targetEl.closest('[data-zone]')?.getAttribute('data-zone') ?? '',
-            slot: targetEl.closest('[data-slot]')?.getAttribute('data-slot') ?? '',
-            pallet: targetEl.closest('[data-pallet]')?.getAttribute('data-pallet') ?? '',
+            zone,
+            slot,
+            pallet,
             wall,
             moved: false,
             canSelect: event.button === 0 && !event.ctrlKey && tool !== 'pan',
-            pan:
-              (tool === 'pan' && !placingDoor && !drawingZone && !drawingSlot) ||
-              event.button === 1 ||
-              event.button === 2 ||
-              event.ctrlKey ||
-              !editable,
+            pan,
           };
+          if (!pan && drawOutline && layout.points.length === 0) {
+            setDragDrawStart({ x: roundCoord(start.x), y: roundCoord(extentY - start.y) });
+          }
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
@@ -370,7 +396,7 @@ export function PlanCanvas({
               const matrix = svg.current?.getScreenCTM();
               if (!matrix) return;
               const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-              setHoverDraw(snapDrawPoint({ x: clampCoord(p.x), y: clampCoord(extentY - p.y) }, layout.points));
+              setHoverDraw(snapDrawPoint({ x: roundCoord(p.x), y: roundCoord(extentY - p.y) }, layout.points));
             } else if (hoverDraw) {
               setHoverDraw(null);
             }
@@ -379,6 +405,10 @@ export function PlanCanvas({
           if (d.id !== event.pointerId) return;
           const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
           if (Math.hypot(event.clientX - d.screenX, event.clientY - d.screenY) > 4) d.moved = true;
+          if (!d.pan && !closed && editable && tool === 'draw' && !drawingZone && !drawingSlot && !placingDoor && d.index < 0 && d.wall < 0) {
+            const raw = { x: roundCoord(p.x), y: roundCoord(extentY - p.y) };
+            setHoverDraw(snapDrawPoint(raw, layout.points));
+          }
           if (!d.moved) return;
 
           if (d.pan) {
@@ -397,7 +427,7 @@ export function PlanCanvas({
             const z = layout.zones?.find((zone) => zone.id === d.zone);
             if (z) setZonePreview({ id: z.id, x: z.x + p.x - d.start.x, y: z.y - (p.y - d.start.y) });
           } else if (d.index >= 0 && !placingDoor) {
-            const raw = { x: clampCoord(p.x), y: clampCoord(extentY - p.y) };
+            const raw = { x: roundCoord(p.x), y: roundCoord(extentY - p.y) };
             setPreview({ index: d.index, point: snapVertex(raw, layout.points, d.index, closed) });
           } else if (d.wall >= 0 && !placingDoor && editable && closed) {
             const nextPoints = offsetWall(layout.points, d.wall, { x: p.x - d.start.x, y: d.start.y - p.y });
@@ -408,10 +438,12 @@ export function PlanCanvas({
           const d = drag.current;
           if (!d || d.id !== event.pointerId) return;
           drag.current = null;
+          setDragDrawStart(null);
           event.currentTarget.releasePointerCapture(event.pointerId);
 
           if (d.pan) {
             if (!d.moved && d.pallet && d.canSelect) onPalletSelect?.({ zoneId: d.zone, slotId: d.slot, palletId: d.pallet });
+            else if (!d.moved && d.zone && d.canSelect && !placingDoor) onZoneSelect?.(d.zone, d.slot || undefined);
             else if (!d.moved && d.wall >= 0 && d.canSelect && !placingDoor) onEdgeSelect?.(d.wall);
             return;
           }
@@ -437,7 +469,8 @@ export function PlanCanvas({
             return;
           }
           if (d.zone && !placingDoor) {
-            onZoneSelect?.(d.zone);
+            if (d.slot) onZoneSelect?.(d.zone, d.slot);
+            else onZoneSelect?.(d.zone);
             if (d.moved && d.slot) {
               const zone = layout.zones?.find((z) => z.id === d.zone);
               const slot = zone?.slots.find((s) => s.id === d.slot);
@@ -493,7 +526,7 @@ export function PlanCanvas({
             setWallPreview(null);
             return;
           }
-          if (d.moved) {
+          if (d.moved && (d.index >= 0 || closed)) {
             if (preview) onMove(preview.index, preview.point);
             setPreview(null);
             return;
@@ -503,19 +536,32 @@ export function PlanCanvas({
             return;
           }
           if (!closed && editable && layout.points.length < 100) {
-            const raw = { x: clampCoord(d.start.x), y: clampCoord(extentY - d.start.y) };
+            const endPt = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            if (layout.points.length === 0 && d.moved) {
+              const startRaw = { x: roundCoord(d.start.x), y: roundCoord(extentY - d.start.y) };
+              const endRaw = { x: roundCoord(endPt.x), y: roundCoord(extentY - endPt.y) };
+              if (Math.hypot(endRaw.x - startRaw.x, endRaw.y - startRaw.y) >= 0.1) {
+                if (onSegment) onSegment(startRaw, endRaw);
+                else onPoint(startRaw);
+                return;
+              }
+            }
+            const targetPt = d.moved ? endPt : d.start;
+            const raw = { x: roundCoord(targetPt.x), y: roundCoord(extentY - targetPt.y) };
             const snapped = snapDrawPoint(raw, layout.points);
             if (snapped.snapClose) {
               onClose();
               return;
             }
-            if (snapped.point.x >= 0 && snapped.point.y >= 0 && snapped.point.x <= 1000 && snapped.point.y <= 1000) {
+            if (snapped.point.x >= -1000 && snapped.point.y >= -1000 && snapped.point.x <= 1000 && snapped.point.y <= 1000) {
               onPoint(snapped.point);
             }
           }
         }}
         onPointerCancel={() => {
           drag.current = null;
+          setDragDrawStart(null);
+          setHoverDraw(null);
           setPalletPreview(null);
           setPreview(null);
           setRectangle(null);
@@ -528,7 +574,7 @@ export function PlanCanvas({
             <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#b9c7d9" strokeWidth="0.02" />
           </pattern>
         </defs>
-        <rect x={current.x} y={current.y} width={current.width} height={current.height} fill="url(#warehouse-plan-grid)" />
+        <rect x={-5000} y={-5000} width={10000} height={10000} fill="url(#warehouse-plan-grid)" />
 
         {closed ? (
           <polygon
@@ -547,7 +593,8 @@ export function PlanCanvas({
         )}
 
         {activeHoverDraw && (() => {
-          const last = points[points.length - 1];
+          const last = points.length > 0 ? points[points.length - 1] : dragDrawStart;
+          if (!last) return null;
           const target = activeHoverDraw.point;
           const len = Math.hypot(target.x - last.x, target.y - last.y);
           const deg = Math.round((Math.atan2(target.y - last.y, target.x - last.x) * 180) / Math.PI);
@@ -615,7 +662,7 @@ export function PlanCanvas({
                       fill="#fff"
                       fillOpacity={0.45}
                       stroke="#334155"
-                      strokeWidth="0.04"
+                      strokeWidth={selectedZone === zone.id && selectedSlot === slot.id ? 0.12 : 0.04}
                       strokeDasharray="0.12 0.08"
                     />
                     <text
@@ -713,7 +760,7 @@ export function PlanCanvas({
               stroke={isSelected ? '#d97706' : isHovered ? '#f59e0b' : 'transparent'}
               strokeWidth={isSelected ? Math.max(0.2, current.width * 0.013) : Math.max(0.22, current.width * 0.015)}
               strokeLinecap="round"
-              pointerEvents={drawingZone || drawingSlot ? 'none' : 'stroke'}
+              pointerEvents={!closed || drawingZone || drawingSlot ? 'none' : 'stroke'}
               style={{
                 cursor: placingDoor
                   ? 'crosshair'

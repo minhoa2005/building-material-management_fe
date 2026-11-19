@@ -35,6 +35,17 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-19 - Piece-based rounding, quantity overwrite, and VNĐ currency in FE (UC-03, UC-06, UC-09, UC-15, UC-37)
+
+- **Work item:** Implement the FE part of `PLAN_lam_tron_theo_vien_RR_PO.md`: base pieces (`qtyBase`) as source of truth, automatic overwrite of area quantities on blur/unit-switch, whole-unit integer enforcement, removal of `approvedEnteredQty` and `capToApprovedEntered`, and `VNĐ` currency formatting.
+- **Tool and model:** Antigravity.
+- **Prompt summary (sanitized):** Implement the FE part of `PLAN_lam_tron_theo_vien_RR_PO.md`, without modifying BE (report any BE discrepancies only).
+- **Result used:** Added `src/shared/lib/unitQuantity.ts` (`normalizeQuantity`, `baseToUnitQty`, `quantityBreakdown`, `isWholeUnit`, `roundsAreaUnit`) matching BE conversion math; updated `formatCurrency` to `… VNĐ`; removed `approvedEnteredQty` and "Làm tròn lên" badges from RR create/edit/detail/history; replaced `capToApprovedEntered` and updated PO create/draft-edit modals, progress/items tables, inspection grid, and receipt review; updated `context.md`, `docs/rtm.md`, and `docs/ai-log.md`.
+- **Intervention:** Adopted.
+- **Human changes / reason for rejection:** None.
+- **Files affected:** `src/shared/lib/{format.ts,index.ts,unitQuantity.ts,unitQuantity.test.ts}`, `src/features/replenishments/**`, `src/features/purchase-orders/**`, `src/features/inspections/components/InspectionLinesGrid.tsx`, `src/features/receipts/detail/PurchaseReceiptReview.tsx`, `context.md`, `docs/rtm.md`, `docs/ai-log.md`.
+- **Validation performed / not performed:** `pnpm --dir fe typecheck` (`tsc --noEmit`) passed with 0 errors. `pnpm --dir fe exec eslint src/shared/lib src/features/replenishments src/features/purchase-orders src/features/inspections src/features/receipts` passed with 0 errors/warnings (`pnpm --dir fe lint` failed on 2 unrelated pre-existing files: `.claude/hooks/agent-guard.mjs` and `src/features/warehouse-3d/Scene.tsx`). Targeted Vitest passed 17/17 files (136/136 tests) for `unitQuantity`, RR, PO, inspections, and receipts; secondary formatCurrency feature suites passed 15/18 concurrent (3 cold-start timeouts at 15000ms under concurrent lint) and 3/3 (20/20 tests) when re-run standalone. Not performed: full single-pass FE Vitest suite and live browser check.
+
 ### 2026-11-18 - PO quantity hint and limit stop at the approved amount in the RR unit (UC-09)
 
 - **Work item:** Make the create and draft-edit PO dialogs match the backend rule that a line in the RR's own unit cannot exceed the approved amount.

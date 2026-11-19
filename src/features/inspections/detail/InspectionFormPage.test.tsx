@@ -455,12 +455,14 @@ it('creates a lot from the lot selector, reloads the context and selects the new
   // Carton spec is prefilled from the newest lot of the same product.
   expect(screen.getByLabelText('Dài (mm)')).toHaveValue('620');
   fireEvent.change(screen.getByLabelText('Số lô nhà máy'), { target: { value: ' L-NEW ' } });
+  fireEvent.change(screen.getByLabelText('Tông màu'), { target: { value: ' B08 ' } });
+  fireEvent.change(screen.getByLabelText('Cỡ gạch (Calibre)'), { target: { value: 'C2' } });
   fireEvent.change(screen.getByLabelText('Viên / thùng'), { target: { value: '6' } });
   fireEvent.click(screen.getByRole('button', { name: /Chọn lô/ }));
 
   await waitFor(() => expect(lotSelect.closest('.ant-select-content')).toHaveTextContent('L-NEW (6/thùng)'));
   expect(created).toEqual({
-    productId: 'product', manufacturerLot: 'L-NEW', identificationStatus: 'VERIFIED', piecesPerCarton: 6,
+    productId: 'product', manufacturerLot: 'L-NEW', identificationStatus: 'VERIFIED', tone: 'B08', calibre: 'C2', piecesPerCarton: 6,
     cartonLengthMm: '620', cartonWidthMm: '620', cartonHeightMm: '90',
   });
   await waitFor(() => expect(screen.queryByRole('button', { name: /Chọn lô/ })).not.toBeInTheDocument());

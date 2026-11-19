@@ -178,7 +178,7 @@ export const LotsListPage: React.FC = () => {
           )
         }
       />
-      <ExcelExportButton url="/lots" title="Lo hang" params={{ limit, productId, manufacturerLot: effectiveManufacturerLot || undefined, identificationStatus: statusFilter }} disabled={!!error || isFetching} />
+      <ExcelExportButton url="/lots" title="Lo hang" params={{ limit, productId, manufacturerLot: effectiveManufacturerLot || undefined, tone: effectiveTone || undefined, calibre: effectiveCalibre || undefined, identificationStatus: statusFilter }} disabled={!!error || isFetching} />
 
       {error ? (
         <Alert

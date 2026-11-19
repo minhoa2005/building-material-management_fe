@@ -2,6 +2,7 @@ import React from 'react';
 import { EmptyState, Tag } from '@shared/ui';
 import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
 import {
+  baseToUnitQty,
   decisionMeta,
   formatDateTime,
   formatDecimalNumber,
@@ -104,6 +105,23 @@ export const ReplenishmentHistoryTab: React.FC<ReplenishmentHistoryTabProps> = (
                       ? ` ${matchingLine.baseUom.name}`
                       : '';
                     const outcomeLabel = outcomeLabelMap[l.outcome] || l.outcome;
+                    const showUnitConversion = Boolean(
+                      l.approvedQtyBase != null &&
+                        matchingLine?.enteredUnit &&
+                        matchingLine.enteredUnit !== matchingLine.baseUom?.code,
+                    );
+                    const approvedEntered = showUnitConversion && matchingLine
+                      ? baseToUnitQty(
+                          l.approvedQtyBase,
+                          {
+                            code: matchingLine.enteredUnit,
+                            basePerUnit: matchingLine.conversionSnapshot || '1',
+                            areaMm2: matchingLine.enteredUom?.areaMm2,
+                            isBase: false,
+                          },
+                          matchingLine.product?.wholeBaseUnits,
+                        )
+                      : null;
                     return (
                       <Tag
                         key={l.lineId || index}
@@ -112,9 +130,8 @@ export const ReplenishmentHistoryTab: React.FC<ReplenishmentHistoryTabProps> = (
                       >
                         Dòng {lineDisplay}
                         {skuSuffix}:{' '}
-                        {l.approvedEnteredQty != null &&
-                        matchingLine?.enteredUnit !== matchingLine?.baseUom?.code
-                          ? `${formatDecimalNumber(l.approvedEnteredQty)} ${matchingLine?.enteredUom?.name ?? ''} (${formatDecimalNumber(l.approvedQtyBase)}${uomSuffix})`
+                        {showUnitConversion && approvedEntered != null
+                          ? `${formatDecimalNumber(approvedEntered)} ${matchingLine?.enteredUom?.name || matchingLine?.enteredUom?.code || ''} (${formatDecimalNumber(l.approvedQtyBase)}${uomSuffix})`
                           : `${formatDecimalNumber(l.approvedQtyBase)}${uomSuffix}`}{' '}
                         ({outcomeLabel})
                       </Tag>
