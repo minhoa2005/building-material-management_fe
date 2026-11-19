@@ -59,9 +59,16 @@ export interface ProductDetailItem extends ProductListItem {
   currentConversions: ProductConversionItem[];
 }
 
-function normalizeProductItem<T extends Partial<ProductListItem> & { baseUomId?: string }>(raw: T): T & {
+function normalizeProductItem<
+  T extends Partial<ProductListItem> & {
+    baseUomId?: string;
+    category?: string | { name?: string | null; code?: string | null } | null;
+    categoryName?: string | null;
+  },
+>(raw: T): Omit<T, 'category'> & {
   name: string;
   brand: string | null;
+  category: string | null;
   baseUom: ProductUom;
   baseUnit: string;
   thicknessMm: string | number | null;
@@ -75,11 +82,19 @@ function normalizeProductItem<T extends Partial<ProductListItem> & { baseUomId?:
           code: raw.baseUom?.code || baseUnit,
           name: raw.baseUom?.name || baseUnit,
         };
+  const rawCategory: unknown = raw.category;
+  const category =
+    typeof rawCategory === 'object' && rawCategory !== null
+      ? (rawCategory as { name?: string | null; code?: string | null }).name ??
+        (rawCategory as { name?: string | null; code?: string | null }).code ??
+        null
+      : (rawCategory as string | null | undefined) ?? raw.categoryName ?? null;
 
   return {
     ...raw,
     name: raw.name || raw.sku || 'Sản phẩm',
     brand: raw.brand || raw.manufacturerCode || null,
+    category,
     baseUom,
     baseUnit,
     thicknessMm: raw.thicknessMm ?? raw.heightMm ?? null,

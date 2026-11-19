@@ -136,4 +136,24 @@ describe('product mutations', () => {
     expect(screen.queryByRole('button', { name: /Sửa|Chỉnh sửa thông tin/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ngừng bán|ngừng kd|ngừng kinh doanh/i })).not.toBeInTheDocument();
   });
+
+  it('displays category name in the product table from category field or categoryId fallback', async () => {
+    server.use(
+      http.get('*/products', () => HttpResponse.json({
+        success: true,
+        data: {
+          items: [
+            product,
+            { ...product, id: 'direct-cat', sku: 'TILE-90', categoryId: 'wall', category: 'Gạch ốp tường' },
+          ],
+          total: 2,
+          page: 1,
+          limit: 10,
+        },
+      })),
+    );
+    renderProducts('/products', ['product:read']);
+    expect(await screen.findByText('Gạch lát nền')).toBeInTheDocument();
+    expect(screen.getByText('Gạch ốp tường')).toBeInTheDocument();
+  });
 });

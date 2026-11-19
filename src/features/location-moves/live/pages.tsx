@@ -125,6 +125,7 @@ export function LiveLocationMoveDetailPage() {
         <div className="min-w-44 space-y-1">
           <div className="font-semibold text-text-main">{line.productName}</div>
           <Tag className="m-0">Lô {line.lot?.manufacturerLot ?? '—'}</Tag>
+          {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
         </div>
       ),
     },
@@ -319,6 +320,7 @@ export function LiveLocationMoveDetailPage() {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="font-medium text-text-main">{line?.productName}</span>
                                   <Tag className="m-0">Lô {line?.lot?.manufacturerLot ?? '—'}</Tag>
+                                  {line?.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
                                   <span className="text-xs text-text-secondary">
                                     {line?.fromLocationLabel} → {line?.toLocationLabel}
                                   </span>

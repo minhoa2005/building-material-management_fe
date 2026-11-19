@@ -78,11 +78,11 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
       render: (no: string, record) => {
         const route = getDocumentRoute(record.documentKind || docKind, record.id);
         return route ? (
-          <Link to={route} className="font-mono text-sm font-semibold text-brand hover:underline">
+          <Link to={route} className="text-(length:--font-size-md) font-semibold text-brand hover:underline">
             {no}
           </Link>
         ) : (
-          <span className="font-mono text-sm font-semibold text-text-main">{no}</span>
+          <span className="text-(length:--font-size-md) font-semibold text-text-main">{no}</span>
         );
       },
     },
@@ -92,9 +92,9 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
       width: 220,
       render: (_, d) => {
         const warehouseId = d.header?.warehouseId;
-        if (!warehouseId) return <span className="text-sm text-text-secondary">—</span>;
+        if (!warehouseId) return <span className="text-(length:--font-size-md) text-text-secondary">—</span>;
         return (
-          <span className="text-sm text-text-main">
+          <span className="text-(length:--font-size-md) text-text-main">
             {warehouseNameById.get(warehouseId) || warehouseId}
           </span>
         );
@@ -107,7 +107,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
       width: 140,
       align: 'right',
       render: (dt: string) => (
-        <span className="text-sm text-text-main tabular-nums">
+        <span className="text-(length:--font-size-md) text-text-main tabular-nums">
           {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
         </span>
       ),
@@ -119,7 +119,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
       width: 160,
       render: (st: string) => {
         const meta = SUPPLIER_DOCUMENT_STATUS_META[st];
-        return <Tag color={meta?.color}>{meta?.label || st || '—'}</Tag>;
+        return <Tag color={meta?.color} className="text-(length:--font-size-sm) text-text-main!">{meta?.label || st || '—'}</Tag>;
       },
     },
   ];

@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   AppstoreOutlined,
   DeleteOutlined,
-  InfoCircleOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
 import {
@@ -14,7 +13,6 @@ import {
   Select,
   Table,
   Tag,
-  Tooltip,
   type ColumnsType,
 } from "@shared/ui";
 import type {
@@ -25,7 +23,7 @@ import type {
   ReplenishmentSourceOption,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
-import { quantityConversionPreview } from "./replenishmentUtils";
+import { normalizeQuantity, quantityBreakdown } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
   ReplenishmentSourceSelectModal,
@@ -42,9 +40,10 @@ interface DraftLine extends CreateReplenishmentLineInput {
   };
 }
 
-/** "≈ 28 Viên · 2,5 Thùng" under the quantity input. Shares the lot select's cached query. */
+/** Quantity breakdown line under the quantity input, derived from base pieces. */
 function QuantityConversionHint({
   line,
+  baseUnit,
   units,
   wholeBaseUnits,
   warehouseId,
@@ -52,6 +51,7 @@ function QuantityConversionHint({
   allowed,
 }: {
   line?: DraftLine;
+  baseUnit?: string;
   units?: ReplenishmentOptionUnit[];
   wholeBaseUnits?: boolean;
   warehouseId?: string;
@@ -69,36 +69,42 @@ function QuantityConversionHint({
   const lot = line?.lotId
     ? (lots.currentData ?? lots.data)?.pages
         ?.flatMap((page) => page?.data?.items ?? [])
-        .find((item) => item.id === line.lotId) ?? {}
+        .find((item) => item.id === line.lotId)
     : undefined;
-  const preview = quantityConversionPreview(
-    line?.enteredQty,
-    line?.enteredUnit,
-    units,
-    lot,
+
+  const unit = units?.find((u) => u.code === line?.enteredUnit);
+  if (!unit || !line?.enteredQty?.trim()) return null;
+
+  const lotPerCarton = line?.lotId ? (lot?.piecesPerCarton ?? null) : undefined;
+  const effectiveFactor =
+    unit.isCarton && line?.lotId
+      ? lot?.piecesPerCarton
+        ? String(lot.piecesPerCarton)
+        : ""
+      : unit.basePerUnit;
+  if (!effectiveFactor) return null;
+
+  const isBase = baseUnit
+    ? unit.code === baseUnit
+    : !unit.isCarton && unit.areaMm2 == null && Number(unit.basePerUnit) === 1;
+  const norm = normalizeQuantity(
+    line.enteredQty,
+    { ...unit, basePerUnit: effectiveFactor, isBase },
     wholeBaseUnits,
   );
-  if (!preview) return null;
-  if (!preview.roundedUp) {
-    return (
-      <div className="mt-1.5 text-xs text-text-secondary tabular-nums">
-        ≈ {preview.text}
-      </div>
-    );
-  }
-  const tooltipText = `${preview.enteredQtyFormatted} ${preview.enteredUnitLabel} × ${preview.factorFormatted} = ${preview.rawBaseFormatted} ${preview.baseUnitLabel} → làm tròn lên ${preview.roundedBaseFormatted} ${preview.baseUnitLabel} nguyên${preview.actualEnteredFormatted ? ` (≈ ${preview.actualEnteredFormatted} ${preview.enteredUnitLabel} thực tế)` : ""}`;
+  if (norm.error || !(Number(norm.qtyBase) > 0)) return null;
+
+  const breakdown = quantityBreakdown(
+    norm.qtyBase,
+    units,
+    lotPerCarton,
+    wholeBaseUnits,
+  );
+  if (!breakdown) return null;
+
   return (
-    <div className="mt-1.5 space-y-1 text-xs tabular-nums">
-      <div className="font-medium text-text-main">→ {preview.text}</div>
-      <Tooltip title={tooltipText}>
-        <span
-          tabIndex={0}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-status-info-light text-status-info border border-status-info-border cursor-help focus:outline-2 focus:outline-offset-1 focus:outline-brand"
-        >
-          <InfoCircleOutlined />
-          <span>Làm tròn lên</span>
-        </span>
-      </Tooltip>
+    <div className="mt-1.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
+      {breakdown}
     </div>
   );
 }
@@ -213,7 +219,7 @@ export const ReplenishmentProductTable = ({
               <Input />
             </Form.Item>
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-[#f8f9fc] flex items-center justify-center">
+              <div className="w-10 h-10 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-bg-app flex items-center justify-center">
                 {imageUrl ? (
                   <img
                     src={imageUrl}
@@ -222,27 +228,27 @@ export const ReplenishmentProductTable = ({
                     loading="lazy"
                   />
                 ) : (
-                  <AppstoreOutlined className="text-lg text-text-tertiary" />
+                  <AppstoreOutlined className="text-(length:--font-size-lg) text-text-secondary" />
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div
-                  className="font-medium text-text-main line-clamp-2 leading-snug"
+                  className="font-medium text-text-main line-clamp-2 leading-normal"
                   title={product?.name}
                 >
                   {product?.name || `Mặt hàng ${index + 1}`}
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#f0f2f8] border border-border-divider text-text-main font-semibold">
+                  <span className="text-(length:--font-size-sm) px-1.5 py-0.5 rounded bg-bg-app border border-border-divider text-text-main font-semibold">
                     {product?.sku || "---"}
                   </span>
                   {dimensions && (
-                    <span className="text-xs text-text-secondary">
+                    <span className="text-(length:--font-size-sm) text-text-secondary">
                       {dimensions}
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-text-tertiary">
+                <div className="text-(length:--font-size-sm) text-text-secondary">
                   Đơn vị gốc:{" "}
                   <strong className="text-text-secondary font-medium">
                     {product?.baseUnit || "---"}
@@ -345,7 +351,7 @@ export const ReplenishmentProductTable = ({
                     size="middle"
                     disabled={isSavedDocumentLine}
                     onClick={() => setSelectedLineForModal(index)}
-                    className="flex-1 min-w-0 font-mono text-xs font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-white shadow-2xs border-solid border-border-divider disabled:bg-gray-100 disabled:text-text-muted"
+                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
                     title={
                       isSavedDocumentLine
                         ? "Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới"
@@ -358,7 +364,7 @@ export const ReplenishmentProductTable = ({
                       color={
                         docType === "stocktakes" ? "blue" : "purple"
                       }
-                      className="m-0 text-[10px] px-1 py-0 font-normal flex-shrink-0"
+                      className="m-0 text-(length:--font-size-sm) px-1 py-0 font-normal flex-shrink-0 text-text-main!"
                     >
                       {docType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
                     </Tag>
@@ -377,13 +383,13 @@ export const ReplenishmentProductTable = ({
                   )}
                 </div>
                 {isSavedDocumentLine && (
-                  <div className="text-[10px] text-amber-700 italic px-1">
+                  <div className="text-(length:--font-size-sm) text-text-main italic px-1">
                     Dòng đã lưu: xóa dòng để đổi nguồn
                   </div>
                 )}
                 {itemLabel && (
                   <div
-                    className="text-[11px] text-text-secondary truncate px-1"
+                    className="text-(length:--font-size-sm) text-text-secondary truncate px-1"
                     title={itemLabel}
                   >
                     {itemLabel}
@@ -397,7 +403,7 @@ export const ReplenishmentProductTable = ({
                 size="middle"
                 disabled={!line?.productId}
                 onClick={() => setSelectedLineForModal(index)}
-                className="w-full text-xs text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-1.5"
+                className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-1.5"
                 aria-label="Nguồn nhu cầu"
               >
                 Chọn chứng từ
@@ -426,24 +432,33 @@ export const ReplenishmentProductTable = ({
                 rules={[
                   { required: true, message: "Nhập số lượng." },
                   {
-                    pattern: /^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/,
-                    message: "Nhập số dương, tối đa 6 số lẻ.",
-                  },
-                  {
-                    validator: (_, value) =>
-                      /^0(?:\.0+)?$/.test(String(value))
-                        ? Promise.reject(new Error("Số lượng phải lớn hơn 0."))
-                        : Promise.resolve(),
-                  },
-                  {
-                    // Mirrors the BE: whole-unit products need a whole base quantity unless an area unit rounds up.
                     validator: (_, value) => {
-                      const unit = product?.units?.find((u) => u.code === line?.enteredUnit);
-                      const factor = Number(unit?.basePerUnit);
-                      if (!unit || unit.isCarton || unit.areaMm2 != null || product?.wholeBaseUnits === false || !(factor > 0)) return Promise.resolve();
-                      const base = Number((Number(value) * factor).toFixed(6));
-                      return Number.isFinite(base) && !Number.isInteger(base)
-                        ? Promise.reject(new Error("Lượng quy đổi phải là số nguyên đơn vị gốc."))
+                      if (
+                        value === undefined ||
+                        value === null ||
+                        String(value).trim() === ""
+                      ) {
+                        return Promise.resolve();
+                      }
+                      const unitCode =
+                        form.getFieldValue(["lines", index, "enteredUnit"]) ??
+                        line?.enteredUnit;
+                      const unit = product?.units?.find(
+                        (u) => u.code === unitCode,
+                      );
+                      const res = normalizeQuantity(
+                        String(value),
+                        unit
+                          ? { ...unit, isBase: unit.code === product?.baseUnit }
+                          : {
+                              code: unitCode,
+                              isBase: !unitCode || unitCode === product?.baseUnit,
+                              basePerUnit: "1",
+                            },
+                        product?.wholeBaseUnits,
+                      );
+                      return res.error
+                        ? Promise.reject(new Error(res.error))
                         : Promise.resolve();
                     },
                   },
@@ -455,11 +470,34 @@ export const ReplenishmentProductTable = ({
                   inputMode="decimal"
                   placeholder="0"
                   className="w-full"
+                  onBlur={(e) => {
+                    const raw = e.target.value;
+                    const unitCode =
+                      form.getFieldValue(["lines", index, "enteredUnit"]) ??
+                      line?.enteredUnit;
+                    const unit = product?.units?.find(
+                      (u) => u.code === unitCode,
+                    );
+                    if (!unit || !raw.trim()) return;
+                    const res = normalizeQuantity(
+                      raw,
+                      { ...unit, isBase: unit.code === product?.baseUnit },
+                      product?.wholeBaseUnits,
+                    );
+                    if (!res.error && res.enteredQty !== raw) {
+                      form.setFieldValue(
+                        ["lines", index, "enteredQty"],
+                        res.enteredQty,
+                      );
+                      onInvalidate();
+                    }
+                  }}
                 />
               </Form.Item>
             </div>
             <QuantityConversionHint
               line={line}
+              baseUnit={product?.baseUnit}
               units={product?.units}
               wholeBaseUnits={product?.wholeBaseUnits}
               warehouseId={warehouseId}
@@ -526,6 +564,28 @@ export const ReplenishmentProductTable = ({
               options={unitOptions}
               placeholder="Chọn đơn vị"
               disabled={!line?.productId}
+              onChange={(nextUnitCode) => {
+                form.setFieldValue(["lines", index, "enteredUnit"], nextUnitCode);
+                const raw = form.getFieldValue(["lines", index, "enteredQty"]);
+                const nextUnit = availableUnits.find(
+                  (u) => u.code === nextUnitCode,
+                );
+                if (raw && String(raw).trim() && nextUnit) {
+                  const res = normalizeQuantity(
+                    String(raw),
+                    { ...nextUnit, isBase: nextUnit.code === product?.baseUnit },
+                    product?.wholeBaseUnits,
+                  );
+                  if (!res.error) {
+                    form.setFieldValue(
+                      ["lines", index, "enteredQty"],
+                      res.enteredQty,
+                    );
+                  }
+                  void form.validateFields([["lines", index, "enteredQty"]]);
+                }
+                onInvalidate();
+              }}
             />
           </Form.Item>
         );
@@ -581,7 +641,7 @@ export const ReplenishmentProductTable = ({
               warehouseId={warehouseId}
               requestId={requestId}
               allowed={authorized}
-              className="w-full text-xs"
+              className="w-full text-(length:--font-size-sm)"
             />
           </Form.Item>
         );
@@ -602,7 +662,7 @@ export const ReplenishmentProductTable = ({
             rows={2}
             maxLength={2000}
             placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
-            className="text-xs"
+            className="text-(length:--font-size-sm)"
           />
         </Form.Item>
       ),

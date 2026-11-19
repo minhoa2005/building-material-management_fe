@@ -63,6 +63,10 @@ export const LotCreatePage: React.FC = () => {
         productId: values.productId,
         manufacturerLot: values.manufacturerLot.trim(),
         identificationStatus,
+        tone: values.tone?.trim() || undefined,
+        calibre: values.calibre?.trim() || undefined,
+        verificationReference: values.verificationReference?.trim() || undefined,
+        notes: values.notes?.trim() || undefined,
         manufacturedOn: values.manufacturedOn || undefined,
         piecesPerCarton: Number(values.piecesPerCarton),
         cartonLengthMm: String(values.cartonLengthMm).trim(),
@@ -207,8 +211,44 @@ export const LotCreatePage: React.FC = () => {
             </p>
           </div>
 
-          <Form.Item name="manufacturedOn" label="Ngày sản xuất" className="sm:max-w-xs">
-            <Input type="date" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Form.Item
+              name="tone"
+              label={`Tông màu${identificationStatus === 'VERIFIED' ? ' (*)' : ''}`}
+              rules={[
+                { required: identificationStatus === 'VERIFIED', whitespace: true, message: 'Nhập mã tone in trên vỏ hộp.' },
+                { max: 20, message: 'Tối đa 20 ký tự.' },
+              ]}
+            >
+              <Input placeholder="Ví dụ: B08, A2" className="font-mono uppercase" />
+            </Form.Item>
+
+            <Form.Item
+              name="calibre"
+              label={`Cỡ gạch - Calibre${identificationStatus === 'VERIFIED' ? ' (*)' : ''}`}
+              rules={[
+                { required: identificationStatus === 'VERIFIED', whitespace: true, message: 'Nhập mã cỡ gạch thực tế.' },
+                { max: 20, message: 'Tối đa 20 ký tự.' },
+              ]}
+            >
+              <Input placeholder="Ví dụ: C1, C2" className="font-mono uppercase" />
+            </Form.Item>
+
+            <Form.Item name="manufacturedOn" label="Ngày sản xuất">
+              <Input type="date" />
+            </Form.Item>
+          </div>
+
+          <Form.Item
+            name="verificationReference"
+            label="Căn cứ xác minh"
+            rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}
+          >
+            <Input.TextArea rows={2} placeholder="Số tem nhãn, biên bản kiểm hàng thực tế..." />
+          </Form.Item>
+
+          <Form.Item name="notes" label="Ghi chú" rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}>
+            <Input.TextArea rows={2} />
           </Form.Item>
         </Card>
 

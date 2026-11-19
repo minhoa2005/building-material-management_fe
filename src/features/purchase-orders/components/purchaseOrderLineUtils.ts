@@ -39,20 +39,34 @@ function parseFactorAt12(factor: string | number): bigint | null {
   return BigInt(whole) * DECIMAL_SCALE * DECIMAL_SCALE + BigInt(fraction.padEnd(12, '0'));
 }
 
-export function maxEnteredQty(approvedBase: number, factor: string | number, roundArea = false) {
+export function maxEnteredQty(
+  approvedBase: number,
+  factor: string | number,
+  roundArea = false,
+  isCarton = !roundArea,
+) {
   const factorAt12 = parseFactorAt12(factor);
   if (factorAt12 === null) return { exact: 0, packaged: 0 };
   const baseScale = DECIMAL_SCALE * DECIMAL_SCALE;
   const approved = parseDecimalToScaled(approvedBase) ?? 0n;
   if (factorAt12 <= 0n || approved <= 0n) return { exact: 0, packaged: 0 };
 
-  // Area quantities round half up to six decimals before rounding up to whole pieces.
+  if (roundArea) {
+    // Matches BE normalizedEnteredQty: round6(approvedBase / factor).
+    const num = approved * baseScale;
+    const quotient = num / factorAt12;
+    const remainder = num % factorAt12;
+    const rounded = 2n * remainder >= factorAt12 ? quotient + 1n : quotient;
+    const exactVal = Number(formatScaledDecimal(rounded));
+    return { exact: exactVal, packaged: exactVal };
+  }
+
   const baseAt18 = approved * baseScale;
-  const exactBase = roundArea ? baseAt18 + baseScale / 2n - 1n : baseAt18;
-  return {
-    exact: Number(formatScaledDecimal(exactBase / factorAt12)),
-    packaged: Number((approved * DECIMAL_SCALE + factorAt12 - 1n) / factorAt12),
-  };
+  const exactVal = Number(formatScaledDecimal(baseAt18 / factorAt12));
+  const packagedVal = isCarton
+    ? Number((approved * DECIMAL_SCALE + factorAt12 - 1n) / factorAt12)
+    : exactVal;
+  return { exact: exactVal, packaged: packagedVal };
 }
 
 /**
@@ -92,16 +106,9 @@ export function orderedBaseNote(
   return `= ${show(result.ordered)} ${baseUnitName}`;
 }
 
-/** Ordering in the RR's own unit never exceeds what the approver entered (mirrors BE withinApproved). */
-export function capToApprovedEntered(limit: ReturnType<typeof maxEnteredQty>, approvedEntered: number | string | null | undefined) {
-  const cap = approvedEntered == null ? NaN : Number(approvedEntered);
-  if (!Number.isFinite(cap)) return limit;
-  return { exact: Math.min(limit.exact, cap), packaged: Math.min(limit.packaged, Math.floor(cap)) };
-}
-
 export function exceedsQuantityLimit(qty: bigint, limit: ReturnType<typeof maxEnteredQty>) {
   const exact = parseDecimalToScaled(limit.exact) ?? 0n;
-  return qty > exact && (qty % DECIMAL_SCALE !== 0n || qty / DECIMAL_SCALE > BigInt(limit.packaged));
+  return qty > exact && (qty % DECIMAL_SCALE !== 0n || qty / DECIMAL_SCALE > BigInt(Math.floor(limit.packaged)));
 }
 
 export function quantityLimitText({ exact, packaged }: ReturnType<typeof maxEnteredQty>, unit: string) {
@@ -130,9 +137,28 @@ export function formatUomLabel(
 }
 
 /** Line subtotal (price × entered quantity) formatted in vi-VN locale; null when incomplete or invalid. */
-export function formatLineAmount(enteredQty: string, unitPurchasePrice: string): string | null {
+export function formatLineAmount(
+  enteredQty: string,
+  unitPurchasePrice: string,
+  options?: { factor?: string | number; roundArea?: boolean },
+): string | null {
   if (!enteredQty.trim() || !unitPurchasePrice.trim()) return null;
-  const qty = parseDecimalToScaled(enteredQty);
+  let effectiveQty = enteredQty;
+  if (options?.roundArea && options.factor) {
+    const qtyScaled = parseDecimalToScaled(enteredQty);
+    const factorAt12 = parseFactorAt12(options.factor);
+    if (qtyScaled !== null && qtyScaled > 0n && factorAt12 !== null && factorAt12 > 0n) {
+      const unit12 = DECIMAL_SCALE * DECIMAL_SCALE;
+      const rawBase = (qtyScaled * factorAt12 + unit12 / 2n) / unit12;
+      const baseInt = ((rawBase + DECIMAL_SCALE - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE;
+      const num = baseInt * unit12;
+      const q = num / factorAt12;
+      const rem = num % factorAt12;
+      const normScaled = 2n * rem >= factorAt12 ? q + 1n : q;
+      effectiveQty = formatScaledDecimal(normScaled);
+    }
+  }
+  const qty = parseDecimalToScaled(effectiveQty);
   const price = parseDecimalToScaled(unitPurchasePrice);
   if (qty === null || qty <= 0n || price === null) return null;
   const amountScaled = (price * qty + DECIMAL_SCALE / 2n) / DECIMAL_SCALE;
@@ -140,11 +166,28 @@ export function formatLineAmount(enteredQty: string, unitPurchasePrice: string):
 }
 
 /** Order total (price × entered quantity), exact; invalid rows count as 0. */
-export function sumLineAmounts(lines: readonly { unitPurchasePrice: string; enteredQty: string }[]): string {
+export function sumLineAmounts(
+  lines: readonly { unitPurchasePrice: string; enteredQty: string; factor?: string | number; roundArea?: boolean }[],
+): string {
   let total = 0n;
   for (const line of lines) {
     const price = parseDecimalToScaled(line.unitPurchasePrice);
-    const qty = parseDecimalToScaled(line.enteredQty);
+    let effectiveQty = line.enteredQty;
+    if (line.roundArea && line.factor) {
+      const qtyScaled = parseDecimalToScaled(line.enteredQty);
+      const factorAt12 = parseFactorAt12(line.factor);
+      if (qtyScaled !== null && qtyScaled > 0n && factorAt12 !== null && factorAt12 > 0n) {
+        const unit12 = DECIMAL_SCALE * DECIMAL_SCALE;
+        const rawBase = (qtyScaled * factorAt12 + unit12 / 2n) / unit12;
+        const baseInt = ((rawBase + DECIMAL_SCALE - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE;
+        const num = baseInt * unit12;
+        const q = num / factorAt12;
+        const rem = num % factorAt12;
+        const normScaled = 2n * rem >= factorAt12 ? q + 1n : q;
+        effectiveQty = formatScaledDecimal(normScaled);
+      }
+    }
+    const qty = parseDecimalToScaled(effectiveQty);
     if (price !== null && qty !== null) total += price * qty;
   }
   // price × qty is at scale 12; round half-up back to scale 6 for display.

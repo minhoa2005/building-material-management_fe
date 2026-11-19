@@ -41,14 +41,14 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       dataIndex: 'documentNo',
       key: 'documentNo',
       render: (docNo: string) => (
-        <span className="font-mono font-semibold text-slate-900">{docNo}</span>
+        <span className="text-(length:--font-size-md) font-semibold text-text-main">{docNo}</span>
       ),
     },
     {
       title: 'Thời điểm nhận',
       key: 'arrivedAt',
       render: (_, record) => (
-        <span className="tabular-nums text-xs text-slate-700">
+        <span className="tabular-nums text-(length:--font-size-sm) text-text-main">
           {formatDateTime(record.header?.arrivedAt || record.createdAt)}
         </span>
       ),
@@ -57,7 +57,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       title: 'Người giao hàng',
       key: 'deliverer',
       render: (_, record) => (
-        <span className="text-xs font-medium text-slate-800">
+        <span className="text-(length:--font-size-md) font-medium text-text-main">
           {record.header?.delivererName || '—'}
         </span>
       ),
@@ -66,7 +66,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       title: 'Số phiếu giao',
       key: 'deliveryReference',
       render: (_, record) => (
-        <span className="font-mono text-xs text-slate-600">
+        <span className="text-(length:--font-size-md) text-text-main">
           {record.header?.deliveryReference || '—'}
         </span>
       ),
@@ -88,7 +88,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
           label = 'Đã hủy';
           color = 'error';
         }
-        return <Tag color={color}>{label}</Tag>;
+        return <Tag color={color} className="text-(length:--font-size-sm) text-text-main!">{label}</Tag>;
       },
     },
     {
@@ -105,7 +105,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
             Phiếu nhập
           </Button>
         ) : (
-          <span className="text-xs text-slate-400">Chưa tạo</span>
+          <span className="text-(length:--font-size-sm) text-text-secondary">Chưa tạo</span>
         ),
     },
     {

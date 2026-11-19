@@ -54,13 +54,17 @@ export function Scene({
     scene.add(wallGroup);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
     const { points, height, doors } = layout;
-    const maxX = Math.max(5, ...points.map((p) => p.x));
-    const maxY = Math.max(5, ...points.map((p) => p.y));
-    const size = Math.max(maxX, maxY, height);
-    camera.position.set(maxX / 2 + size, maxY / 2 + size, size);
+    const bounds = [...points, ...(layout.zones ?? []).flatMap(corners)];
+    const minX = Math.min(0, ...bounds.map((p) => p.x));
+    const minY = Math.min(0, ...bounds.map((p) => p.y));
+    const maxX = Math.max(5, ...bounds.map((p) => p.x));
+    const maxY = Math.max(5, ...bounds.map((p) => p.y));
+    const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+    const size = Math.max(maxX - minX, maxY - minY, height);
+    camera.position.set(centerX + size, centerY + size, size);
     camera.up.set(0, 0, 1);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(maxX / 2, maxY / 2, 0);
+    controls.target.set(centerX, centerY, 0);
     controls.enableDamping = true;
     if (viewpoint.current?.hadFloor && points.length >= 3) {
       camera.position.copy(viewpoint.current.position);
@@ -161,7 +165,7 @@ export function Scene({
 
     const grid = new THREE.GridHelper(Math.ceil(size * 2), Math.min(200, Math.ceil(size * 2)), 0xaab7c4, 0xd2dbe5);
     grid.rotation.x = Math.PI / 2;
-    grid.position.set(maxX / 2, maxY / 2, -0.02);
+    grid.position.set(centerX, centerY, -0.02);
     scene.add(grid);
     renderer.domElement.tabIndex = 0;
     renderer.domElement.setAttribute('aria-label', 'Mô hình kho 3D; chọn và kéo pallet để bố trí');

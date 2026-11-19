@@ -189,7 +189,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
           <h4 className="text-base font-semibold text-text-main flex items-center justify-between gap-2 mb-3">
             <span className="flex items-center gap-2">
               <InfoCircleOutlined className="text-brand" />
-              <span>Ảnh chụp đánh giá hệ thống tại thời điểm lập</span>
+              <span>Đánh giá khi lập yêu cầu</span>
             </span>
             {evaluationSnapshot?.evaluatedAt && (
               <span className="text-xs text-text-secondary font-normal flex items-center gap-1 tabular-nums">
