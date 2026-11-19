@@ -31,6 +31,8 @@ export type Count = {
   recountReason?: string;
   conditionNote?: string;
   evidenceIds?: string[];
+  correctsEmptyCountId?: string;
+  correctionReason?: string;
   countedAt?: string;
 };
 

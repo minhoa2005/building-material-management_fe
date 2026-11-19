@@ -32,6 +32,7 @@ export interface LotListItem {
   calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN' | string;
   hasScopedStock?: boolean;
+  blindCount?: boolean;
   manufacturedOn?: string | null;
   version?: number;
   createdAt?: string;
@@ -55,7 +56,8 @@ export interface LotStockDetail {
     code: string;
     name: string;
   } | null;
-  quantityBase: string;
+  quantityBase: string | null;
+  blindCount?: boolean;
 }
 
 export interface LotDetailItem extends LotListItem {

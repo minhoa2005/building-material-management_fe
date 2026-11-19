@@ -27,29 +27,45 @@ function OwnerIdField() {
   </Form.Item>;
 }
 
-type Props = { stocktakeId: string; version: number; locationIds: string[]; labels: Labels; onDone: () => void };
+type Props = { stocktakeId: string; version: number; locationIds: string[]; labels: Labels; correction?: { emptyCountId: string; locationId: string }; onDone: () => void };
 
 /** Stock physically found in a frozen location that is not in the book (book quantity 0). */
-export function DiscoveredCountForm({ stocktakeId, version, locationIds, labels, onDone }: Props) {
-  return <ActionForm title="Ghi nhận hàng phát hiện ngoài sổ" url={`/stocktakes/${stocktakeId}/counts`} version={version}
-    initial={{ ownerType: 'STORE', qualityStatus: 'GOOD', evidenceIds: [] }} onDone={onDone}
-    prepare={v => ({
-      targetType: 'STOCK',
-      discovered: {
-        locationId: v.locationId,
+export function DiscoveredCountForm({ stocktakeId, version, locationIds, labels, correction, onDone }: Props) {
+  return <ActionForm title={correction ? 'Sửa xác nhận trống bằng hàng phát hiện' : 'Ghi nhận hàng phát hiện ngoài sổ'}
+    url={correction ? `/stocktakes/${stocktakeId}/correct-empty-location` : `/stocktakes/${stocktakeId}/counts`} version={version}
+    initial={{ locationId: correction?.locationId, ownerType: 'STORE', qualityStatus: 'GOOD', evidenceIds: [] }} onDone={onDone}
+    prepare={v => {
+      const discovered = {
+        locationId: correction?.locationId ?? v.locationId,
         batchId: v.batchId,
         ownerType: v.ownerType,
         ...(v.ownerType !== 'STORE' ? { ownerId: v.ownerId } : {}),
         qualityStatus: v.qualityStatus,
-      },
-      countedQtyBase: v.countedQtyBase,
-      evidenceIds: v.evidenceIds,
-      ...(v.conditionNote ? { conditionNote: v.conditionNote } : {}),
-    })}>
-    <Alert type="info" showIcon message="Dùng cho hàng tìm thấy nhưng sổ không có. Hệ thống tạo dòng phát hiện với số sổ bằng 0 và bắt buộc có ảnh bằng chứng."/>
-    <Form.Item name="locationId" label="Vị trí tìm thấy" rules={requiredRule}>
-      <Select aria-label="Vị trí tìm thấy" showSearch optionFilterProp="label" options={locationIds.map(id => ({ value: id, label: labels.location(id) }))}/>
-    </Form.Item>
+      };
+      return correction ? {
+        emptyCountId: correction.emptyCountId,
+        discovered,
+        countedQtyBase: v.countedQtyBase,
+        correctionReason: v.correctionReason,
+        evidenceIds: v.evidenceIds,
+        ...(v.conditionNote ? { conditionNote: v.conditionNote } : {}),
+      } : {
+        targetType: 'STOCK', discovered, countedQtyBase: v.countedQtyBase, evidenceIds: v.evidenceIds,
+        ...(v.conditionNote ? { conditionNote: v.conditionNote } : {}),
+      };
+    }}>
+    <Alert type="info" showIcon message={correction
+      ? 'Xác nhận trống trước đó được giữ trong lịch sử. Hãy nhập số hàng thực tế, lý do sửa và ảnh bằng chứng; hệ thống sẽ ghi thêm dòng phát hiện với số sổ bằng 0.'
+      : 'Dùng cho hàng tìm thấy nhưng sổ không có. Hệ thống tạo dòng phát hiện với số sổ bằng 0 và bắt buộc có ảnh bằng chứng.'}/>
+    {correction
+      ? <>
+        <Form.Item name="locationId" hidden><Input/></Form.Item>
+        <p className="text-sm leading-normal">Vị trí: {labels.location(correction.locationId)}</p>
+        <Form.Item name="correctionReason" label="Lý do sửa xác nhận trống" rules={requiredRule}><Input aria-label="Lý do sửa xác nhận trống" maxLength={1000}/></Form.Item>
+      </>
+      : <Form.Item name="locationId" label="Vị trí tìm thấy" rules={requiredRule}>
+        <Select aria-label="Vị trí tìm thấy" showSearch optionFilterProp="label" options={locationIds.map(id => ({ value: id, label: labels.location(id) }))}/>
+      </Form.Item>}
     <Form.Item name="batchId" label="Lô hàng" rules={requiredRule}><LotSelect/></Form.Item>
     <Form.Item name="qualityStatus" label="Chất lượng" rules={requiredRule}>
       <Select aria-label="Chất lượng" options={Object.entries(qualityLabels).map(([value, label]) => ({ value, label }))}/>
