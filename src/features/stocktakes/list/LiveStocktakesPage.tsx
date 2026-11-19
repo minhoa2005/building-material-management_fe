@@ -43,22 +43,24 @@ export function LiveStocktakesPage() {
   const clearAll = () => { apply(emptyFilters); setSearchText(''); };
 
   return <main className={pageClass} style={pageStyle}>
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">Kiểm kê</h1>
-      <div className="flex gap-4">
-        <Button onClick={() => q.refetch()}>Tải lại</Button>
-        <ExcelExportButton url="/stocktakes" title="Dot kiem ke" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
-        {canCreate && <Button to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Kiểm kê</h1>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+          <div className="w-full sm:w-80">
+            <SearchFilterInput width="100%" className="max-w-full" value={searchText} placeholder="Tìm theo mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}
+              onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
+          </div>
+          <Button onClick={() => q.refetch()}>Tải lại</Button>
+          <ExcelExportButton url="/stocktakes" title="Dot kiem ke" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+          {canCreate && <Button className="w-full md:w-auto" to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
+        </div>
       </div>
-    </div>
-    <div className="flex flex-col items-end gap-2">
-      <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}
-        onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
       {tags.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
         {tags.map(t => <Tag key={t.key} closable closeIcon={<CloseOutlined aria-label={`Bỏ bộ lọc ${t.label}`}/>} onClose={e => { e.preventDefault(); apply(removeFilter(applied, t.key as FilterTagKey)); }}>{t.label}</Tag>)}
         <Button variant="ghost" size="sm" onClick={clearAll}>Xóa bộ lọc</Button>
       </div>}
-    </div>
+    </section>
     {rejected && <Alert type="warning" showIcon message={`${rejected} Bộ lọc chưa được áp dụng; giá trị đã nhập được giữ lại.`}
       action={<Button size="sm" onClick={openDrawer}>Sửa bộ lọc</Button>}/>}
     {q.error

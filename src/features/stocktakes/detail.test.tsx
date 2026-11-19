@@ -63,7 +63,8 @@ describe('UC-94 stocktake details', () => {
     expect(screen.getByText('Chưa đếm')).toBeInTheDocument();
     expect(screen.getByText('Khớp')).toBeInTheDocument();
     expect(screen.getAllByText('Viên').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Nhập số đếm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Lưu số đếm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nhập kèm ghi chú' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chốt kiểm kê' })).not.toBeInTheDocument();
     expect(inventoryRequests).toBe(0);
   });

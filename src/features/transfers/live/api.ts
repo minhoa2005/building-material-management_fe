@@ -21,7 +21,7 @@ export type DispatchReceiptSource = {
   sourceWarehouse?: { name: string }; destinationWarehouse?: { name: string };
   receivableLines?: { lineId: string; remainingQtyBase: string }[];
 };
-export type TransferOptions = { warehouses: { id: string; code: string; name: string }[]; sourceWarehouseIds: string[];
+export type TransferOptions = { warehouses: { id: string; code: string; name: string }[]; sourceWarehouseIds: string[]; /** Locations left out of the source stock while blind counted (non-Owner). */ blindCountedLocations?: number;
   locations: { id: string; code: string; warehouseId: string; locationType: string; isActive: boolean }[];
   holdingPoints: { id: string; locationId: string; type: string }[];
   balances: { id: string; version: number; availableQtyBase?:string; holdingPointId: string; batchId: string; quantityBase: string; qualityStatus: string; ownerType: string; packagingPortions?: { packagingState: 'SEALED'|'OPEN'|'LOOSE' }[] }[];

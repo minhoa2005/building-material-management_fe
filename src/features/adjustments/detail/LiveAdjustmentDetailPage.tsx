@@ -52,6 +52,6 @@ export function LiveAdjustmentDetailPage() {
     </section>
     <AdjustmentVersions versions={detail.versions} currentId={plan.id}/>
     <AdjustmentDecisions decisions={plan.reviewDecisions} labels={labels}/>
-    <AdjustmentExecutions records={plan.executionRecords} lines={plan.items} labels={labels}/>
+    <AdjustmentExecutions stocktakeId={canOpenStocktake ? stocktake.id : undefined} records={plan.executionRecords} lines={plan.items} labels={labels}/>
   </main>;
 }

@@ -77,7 +77,8 @@ export function WorkflowTracePage() {
         title: ['Lượng thực tế', 'Nguồn trước', 'Nguồn sau', 'Đích trước', 'Đích sau'][index],
         dataIndex: key,
         align: 'right' as const,
-        render: (value: string) => value ?? '—',
+        // The server withholds quantities at a location being blind counted (null with blindCount).
+        render: (value: string | null, row: TraceRecord) => (value === null && row.blindCount === true ? 'Ẩn khi đang kiểm kê' : value ?? '—'),
       })),
     ],
     reservations: ['reservedQty', 'consumedQty', 'releasedQty', 'movedQty'].map((key, index) => ({

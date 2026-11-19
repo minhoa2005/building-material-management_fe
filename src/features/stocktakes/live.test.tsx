@@ -122,7 +122,9 @@ describe('live stocktake lifecycle UI', () => {
     renderPage(<LiveStocktakePage />, '/stocktakes/st-1');
     expect(await screen.findByRole('heading', { name: /Nhập số đếm/ })).toBeInTheDocument();
     expect((await screen.findAllByText('A-01 · Kệ A')).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Nhập số đếm' })).toBeInTheDocument();
+    // Counts are entered only through the dialog; the table carries no inline unit inputs.
+    expect(screen.queryByRole('button', { name: /^Lưu số đếm/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nhập kèm ghi chú' })).toBeInTheDocument();
     // loc-2 has no snapshot, so it needs an explicit zero confirmation.
     expect(screen.getByRole('button', { name: 'Xác nhận trống' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ghi nhận hàng phát hiện ngoài sổ' })).toBeInTheDocument();

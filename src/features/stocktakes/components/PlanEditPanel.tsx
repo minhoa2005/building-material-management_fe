@@ -15,8 +15,10 @@ export function PlanEditPanel({ doc }: { doc: Stocktake }) {
         note: doc.note,
         scopeLocationIds: doc.header.scopeLocationIds,
         assignedCounterIds: doc.header.assignedCounterIds,
+        scopeProductIds: doc.header.scope?.productIds ?? [],
       }}
-      prepare={planFieldsBody}>
+      // Lot filters have no editor here; they are sent back unchanged so an update never drops them.
+      prepare={v => planFieldsBody({ ...v, scopeBatchIds: doc.header.scope?.batchIds })}>
       <PlanFields options={options.data} lockedWarehouseId={doc.header.warehouseId}/>
     </ActionForm>
   </div>;

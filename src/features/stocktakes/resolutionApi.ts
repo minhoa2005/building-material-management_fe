@@ -18,6 +18,7 @@ export type ResolutionListParams = {
   lotId?: string;
   locationId?: string;
   status?: string;
+  limit?: number;
 };
 
 export type ResolutionSummary = {
@@ -70,6 +71,8 @@ export type ResolutionLine = {
     fromBalanceId: string | null;
     toBalanceId: string | null;
     holdId: string | null;
+    reasonCode: string | null;
+    reasonNote: string | null;
   };
   snapshotId: string | null;
   fromSnapshotId: string | null;
