@@ -32,6 +32,16 @@ export const ownerLabels: Record<string, string> = { STORE: 'Cửa hàng', SUPPL
 
 export const actionLabels: Record<string, string> = { DELTA: 'Điều chỉnh tăng/giảm', RECLASS: 'Đổi chất lượng', RELOCATE: 'Đổi vị trí' };
 
+/** Why a counted quantity differs from the book; every plan line carries one (decision 18/11/2026). */
+export const reasonLabels: Record<string, string> = {
+  DAMAGED: 'Vỡ/hỏng',
+  LOST: 'Mất/thất lạc',
+  MISPLACED: 'Để nhầm vị trí/chất lượng',
+  FOUND: 'Thừa/tìm thấy',
+  RECORD_ERROR: 'Sai sót ghi sổ',
+  OTHER: 'Khác',
+};
+
 export const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 /** Latest attempt of a stock snapshot. */

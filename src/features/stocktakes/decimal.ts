@@ -44,3 +44,9 @@ export function compareDecimal(a: string, b: string): -1 | 0 | 1 {
 export const absDecimal = (value: string) => (value.startsWith('-') ? value.slice(1) : value);
 export const isZeroDecimal = (value: string) => compareDecimal(value, '0') === 0;
 export const isNegativeDecimal = (value: string) => compareDecimal(value, '0') < 0;
+
+export function mulDecimal(a: string, b: string): string {
+  const scaleA = scaleOf(a);
+  const scaleB = scaleOf(b);
+  return format(scaled(a, scaleA) * scaled(b, scaleB), scaleA + scaleB);
+}
