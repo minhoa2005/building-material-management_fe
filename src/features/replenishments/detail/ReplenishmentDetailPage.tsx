@@ -140,12 +140,26 @@ const ReplenishmentDetailContent: React.FC<{
   );
 
   const productLookupMap = useMemo(() => {
-    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string; units?: ReplenishmentOptionUnit[] }>();
+    const map = new Map<
+      string,
+      {
+        sku?: string;
+        name?: string;
+        imageUrl?: string;
+        lengthMm?: string;
+        widthMm?: string;
+        baseUnit?: string;
+        units?: ReplenishmentOptionUnit[];
+      }
+    >();
     (optionsRes?.data?.products || []).forEach((p) => {
       map.set(p.id, {
         sku: p.sku,
         name: p.name,
         imageUrl: p.imageUrls?.[0],
+        lengthMm: p.lengthMm,
+        widthMm: p.widthMm,
+        baseUnit: p.baseUnit,
         units: p.units,
       });
     });

@@ -215,9 +215,17 @@ export const ReplenishmentsListPage: React.FC = () => {
                 title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
               >
                 •{" "}
-                <span className="font-medium">
-                  {line.product.name || line.product.sku}
-                </span>
+                {line.product.sku && line.product.name ? (
+                  <>
+                    <span>{line.product.sku}</span>
+                    {" - "}
+                    <span className="font-medium">{line.product.name}</span>
+                  </>
+                ) : (
+                  <span className="font-medium">
+                    {line.product.name || line.product.sku}
+                  </span>
+                )}
                 : {formatDecimalNumber(line.enteredQty)}{" "}
                 {line.enteredUom?.name || line.enteredUom?.code || ""}
               </div>

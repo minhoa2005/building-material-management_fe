@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -479,4 +479,245 @@ it('hides "Thêm lô mới" without product_lot:create', async () => {
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Chọn số lô' }));
   expect(await screen.findByText('Lô A (4/thùng)', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Thêm lô mới/ })).not.toBeInTheDocument();
+});
+
+it('shows correction blockers with document links and locks submit when preflight is blocked', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+    http.get('*/goods-inspections/confirmed/correction-preflight', () => wrap({
+      eligible: false,
+      inspectionVersion: 8,
+      blockers: [
+        { documentType: 'goods_receipts', documentId: 'gr-1', documentNo: 'PNK-01', workflowStatus: 'POSTED', action: 'REVERSE_RECEIPT', message: 'Đảo phiếu nhập PNK-01' },
+        { documentType: 'custody_receipts', documentId: 'cr-1', documentNo: 'CRCV-01', workflowStatus: 'DRAFT', action: 'CANCEL_CUSTODY', message: 'Hủy phiếu giữ hộ CRCV-01' },
+      ],
+    })),
+  );
+
+  renderForm('/inspections/confirmed');
+  fireEvent.click(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ }));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('link', { name: 'PNK-01' })).toHaveAttribute('href', '/receipts/gr-1?kind=PURCHASE');
+  expect(within(dialog).getByRole('link', { name: 'CRCV-01' })).toHaveAttribute('href', '/custody-receipts/cr-1');
+  expect(within(dialog).getByText('Đảo phiếu nhập PNK-01')).toBeInTheDocument();
+  expect(within(dialog).getByText('Hủy phiếu giữ hộ CRCV-01')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Thực nhận')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Xác nhận sửa kết quả/ })).not.toBeInTheDocument();
+});
+
+it('marks a replaced inspection and links to its replacement', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 9, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: false },
+      replacedBy: { _id: 'replacement', documentNo: 'GIN-NEW', workflowStatus: 'DRAFT' },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+  );
+
+  renderForm('/inspections/confirmed');
+  expect(await screen.findByText(/đã được thay bằng phiếu GIN-NEW \(đang nháp\)/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Xem phiếu thay thế' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Sửa kết quả kiểm/ })).not.toBeInTheDocument();
+});
+
+it('unlocks existing fields and table when eligible, then submits via confirmation dialog without evidence', async () => {
+  user();
+  let correctionBody: unknown;
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+    http.get('*/goods-inspections/confirmed/correction-preflight', () => wrap({
+      eligible: true,
+      inspectionVersion: 8,
+      blockers: [],
+    })),
+    http.post('*/goods-inspections/confirmed/corrections', async ({ request }) => {
+      correctionBody = await request.json();
+      return wrap({ id: 'new-ins', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/confirmed']}>
+        <Routes>
+          <Route path="/inspections/new-ins" element={<Destination />} />
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ }));
+
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).toBeEnabled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.change(qtyInput, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Tệp đính kèm (tùy chọn)')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText(/Lý do sửa kết quả kiểm/), { target: { value: 'Đếm lại đủ 3 thùng' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+
+  expect(await screen.findByText('/inspections/new-ins')).toBeInTheDocument();
+  expect(correctionBody).toMatchObject({
+    expectedVersion: 8,
+    expectedPoVersion: 5,
+    reason: 'Đếm lại đủ 3 thùng',
+    operationKey: expect.any(String),
+    lines: [{
+      poLineId: 'po-line',
+      lotId: 'lot',
+      enteredQty: '3',
+      enteredUnit: 'Thùng',
+      qualityCode: 'GOOD',
+      ownershipDecision: 'ACCEPT',
+      packagingCondition: 'SEALED',
+      receivingLocationId: 'yard',
+    }],
+  });
+  expect(correctionBody).not.toHaveProperty('evidenceIds');
+  expect((correctionBody as { lines: Array<Record<string, unknown>> }).lines[0]).not.toHaveProperty('id');
+});
+
+it('displays blockers returned mid-flight by POST /corrections inside dialog and preserves operationKey on uncertain 5xx retry', async () => {
+  user();
+  const keys: string[] = [];
+  let mode: 'blocked' | '503' | 'ok' = 'blocked';
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => wrap({
+      _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+    http.get('*/goods-inspections/confirmed/correction-preflight', () => wrap({
+      eligible: true,
+      inspectionVersion: 8,
+      blockers: [],
+    })),
+    http.post('*/goods-inspections/confirmed/corrections', async ({ request }) => {
+      const body = await request.json() as { operationKey: string };
+      keys.push(body.operationKey);
+      if (mode === 'blocked') {
+        return HttpResponse.json({
+          success: false,
+          message: 'Cần xử lý 1 chứng từ trước khi sửa kết quả kiểm',
+          fieldErrors: [{
+            documentType: 'goods_receipts', documentId: 'gr-2', documentNo: 'PNK-02',
+            workflowStatus: 'DRAFT', action: 'CANCEL_RECEIPT', message: 'Hủy phiếu nhập PNK-02',
+          }],
+        }, { status: 400 });
+      }
+      if (mode === '503') {
+        mode = 'ok';
+        return HttpResponse.json({ message: 'Unavailable' }, { status: 503 });
+      }
+      return wrap({ id: 'new-ins-2', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/confirmed']}>
+        <Routes>
+          <Route path="/inspections/new-ins-2" element={<Destination />} />
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ }));
+  expect(await screen.findByLabelText('Thực nhận')).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+
+  let dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/Lý do sửa kết quả kiểm/), { target: { value: 'Sửa lại số lượng' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+
+  expect(await within(dialog).findByRole('link', { name: 'PNK-02' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /Xác nhận/ })).toBeDisabled();
+
+  mode = '503';
+  fireEvent.click(within(dialog).getByRole('button', { name: /Đóng/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/Lý do sửa kết quả kiểm/), { target: { value: 'Sửa lại số lượng' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+
+  const retryBtn = await within(dialog).findByRole('button', { name: /Thử lại/ });
+  fireEvent.click(retryBtn);
+  expect(await screen.findByText('/inspections/new-ins-2')).toBeInTheDocument();
+  expect(keys).toHaveLength(3);
+  expect(keys[2]).toBe(keys[1]);
+});
+
+it('shows the exact previous inspection document code on the replacement banner', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/replacement', () => wrap({
+      _id: 'replacement', documentNo: 'GIN-NEW', version: 1, workflowStatus: 'DRAFT',
+      header: {
+        warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z',
+        previousInspectionId: 'old-ins', correctionReason: 'Nhập nhầm số thùng',
+      },
+      items: [],
+    })),
+    http.get('*/goods-inspections/old-ins', () => wrap({
+      _id: 'old-ins', documentNo: 'GIN-OLD-007', version: 8, workflowStatus: 'CONFIRMED',
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/replacement/evidence', () => wrap({ items: [] })),
+    http.get('*/purchase-documents/old-ins/evidence', () => wrap({ items: [] })),
+  );
+
+  renderForm('/inspections/replacement');
+  expect(await screen.findByText(/Phiếu kiểm thay thế cho phiếu GIN-OLD-007/)).toBeInTheDocument();
+  expect(screen.getByText(/Lý do: Nhập nhầm số thùng/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Xem phiếu trước' })).toBeInTheDocument();
 });

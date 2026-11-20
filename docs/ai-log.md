@@ -35,6 +35,56 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-20 — Mark a replaced inspection and link to its replacement (UC-37)
+
+- Date: 2026-11-20
+- Work item / change: `InspectionFormPage` shows a warning, "Kết quả kiểm này đã được thay bằng phiếu …", with a "Xem phiếu thay thế" button when the BE detail returns `replacedBy`. The correction button is hidden because the BE sets `capabilities.correct` to false.
+- Tool and model: Claude Code (Claude Opus 5.5)
+- Prompt summary: the user asked to show on the old inspection that it was replaced and to link it to the replacement.
+- Result used: a `replacedBy` type on `ReceivingDocument`, the banner and one Vitest case.
+- Intervention: Adopted
+- Human changes: none.
+- Files affected: `src/features/purchase-orders/api/receivingApi.ts`, `src/features/inspections/detail/InspectionFormPage.tsx`, `src/features/inspections/detail/InspectionFormPage.test.tsx`, `docs/rtm.md`.
+- Validation: `InspectionFormPage.test.tsx` 20/20 and `tsc --noEmit` passed. The banner was not checked in a browser.
+
+### 2026-11-20 — FE implementation: custody cancel/reverse, optional reversal evidence, and inspection correction flow (UC-15, UC-37)
+
+- **Work item:** Implement FE phases 4 and 5 of `PLAN_dao_phieu_nhap_va_giu_ho.md`.
+- **Tool and model:** Antigravity (Gemini).
+- **Prompt summary (sanitized):** Implement the frontend part of `PLAN_dao_phieu_nhap_va_giu_ho.md`.
+- **Result used:**
+  - `custodyApi.ts`: added `cancelCustodyReceipt`, `getCustodyReversalPreflight`, and `reverseCustodyReceipt` (invalidating/providing `PurchaseOrders`).
+  - `CustodyDetailPage.tsx` & `CustodyReverseModal.tsx`: added `Hủy phiếu` (`CancelDraftModal`) for `DRAFT`, `Đảo phiếu` (`CustodyReverseModal` with preflight, required reason, optional `PurchaseEvidenceField`, and `useRetryableCommand`), `CANCELLED`/`REVERSED` status labels, and post-reversal alert `"Hàng đã gỡ khỏi sổ; sửa kết quả kiểm để nhận lại"`.
+  - `CustodyListPage.tsx`: added `CANCELLED` ("Đã hủy") and `REVERSED` ("Đã đảo") status labels and filters.
+  - `PurchaseEvidenceField.tsx` & `PurchaseReceiptReverseModal.tsx`: added optional `label` prop (`"Tệp đính kèm (tùy chọn)"`) and removed mandatory evidence blocking while preserving `evidenceBusy` guard and optional `evidenceIds` submission.
+  - `inspectionsApi.ts`, `InspectionCorrectionModals.tsx`, `InspectionFormPage.tsx`, `receivingApi.ts`, `nativeDocuments.ts`: added `capabilities.correct`, `getCorrectionPreflight`, `replaceInspection`, and dialog-assisted inline correction flow (`Sửa kết quả kiểm` -> blocker modal with links when blocked, or unlocks existing form inputs and lines table immediately when eligible -> confirmation modal with required reason, optional evidence, mid-flight `fieldErrors` blocker handling, `useRetryableCommand`, and navigation to the new `DRAFT` replacement inspection).
+  - Updated `CustodyListPage.test.tsx`, `CustodyDetailPage.test.tsx`, `ReceiptDetailPage.test.tsx`, and `InspectionFormPage.test.tsx`.
+- **Intervention:** Adopted.
+- **Human changes / reason for rejection:** None.
+- **Files affected:** `src/features/custody/**`, `src/features/inspections/**`, `src/features/purchase-orders/api/{nativeDocuments.ts,receivingApi.ts}`, `src/features/purchase-orders/detail/components/receiving/modals/{PurchaseEvidenceField.tsx,PurchaseReceiptReverseModal.tsx}`, `src/features/receipts/detail/ReceiptDetailPage.test.tsx`, `docs/rtm.md`, `docs/ai-log.md`.
+- **Validation performed / not performed:** Verified `pnpm typecheck`, targeted `eslint` on touched files, `impeccable detect`, and all 4 targeted Vitest suites (`CustodyListPage.test.tsx`, `CustodyDetailPage.test.tsx`, `ReceiptDetailPage.test.tsx`, `InspectionFormPage.test.tsx`). Not performed: full Vitest suite and live browser visual run.
+
+### 2026-11-20 — Analysis and plan: custody receipt cancel/reverse, optional evidence on reversal, inspection correction UI (UC-15, UC-37)
+
+- **Work item:** Analysis and implementation plan only. No code changed.
+  - **Findings:**
+    - No FE calls `/goods-inspections/:id/corrections`, so there is no inspection correction UI.
+    - `CustodyDetailPage` has only the put-away (`Cất giữ`) action; it has no cancel or reverse.
+    - `PurchaseReceiptReverseModal` disables submit until an evidence file is attached (lines 49 and 160).
+    - The OTHER receipt detail has no reverse action.
+  - **Decision (user):**
+    - the custody page gets `Hủy phiếu` (draft) and `Đảo phiếu` (posted, preflight, reason required, evidence optional);
+    - the receipt reverse dialog makes evidence optional;
+    - a confirmed inspection gets `Sửa kết quả kiểm`: preflight first, list the blocking documents with links, then a prefilled correction form with a required reason and optional evidence;
+    - return workflows are out of scope.
+- **Tool and model:** Claude Code (Claude Opus 5.5).
+- **Prompt summary:** Same session as the BE entry of 2026-11-20: review receipt reversal and draft cancellation, design custody cancel/reverse and correction blockers, write a plan for another agent.
+- **Result used:** Plan file `PLAN_dao_phieu_nhap_va_giu_ho.md` in the workspace root, outside the `be/` and `fe/` repositories.
+- **Intervention:** Edited.
+- **Human changes:** The user chose the rules, removed the evidence requirement, and limited the scope to receipts, custody receipts and the purchase/receiving flow.
+- **Files affected:** `fe/docs/ai-log.md`, `fe/docs/rtm.md`. Planned FE scope: `src/features/custody/{api/custodyApi.ts,detail/CustodyDetailPage.tsx,list/CustodyListPage.tsx}`, `src/features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal.tsx`, `src/features/inspections/{api/inspectionsApi.ts,detail/InspectionFormPage.tsx}` and their tests.
+- **Validation:** Code reading only. No tests or browser run, because no code changed.
+
 ### 2026-11-19 - Piece-based rounding, quantity overwrite, and VNĐ currency in FE (UC-03, UC-06, UC-09, UC-15, UC-37)
 
 - **Work item:** Implement the FE part of `PLAN_lam_tron_theo_vien_RR_PO.md`: base pieces (`qtyBase`) as source of truth, automatic overwrite of area quantities on blur/unit-switch, whole-unit integer enforcement, removal of `approvedEnteredQty` and `capToApprovedEntered`, and `VNĐ` currency formatting.

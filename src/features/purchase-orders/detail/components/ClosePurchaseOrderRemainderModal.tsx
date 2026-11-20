@@ -7,7 +7,7 @@ import {
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
 import { formatScaledDecimal, parseDecimalToScaled } from '../../components/purchaseOrderLineUtils';
-import { PurchaseEvidenceField } from './receiving/modals/PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from './receiving/modals/PurchaseEvidenceField';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export interface ClosePurchaseOrderRemainderModalProps {
@@ -32,7 +32,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
     () => Object.fromEntries(lines.map(({ line, closable }) => [line.lineId, formatScaledDecimal(closable)])),
   );
   const [reason, setReason] = useState('');
-  const [evidenceId, setEvidenceId] = useState<string>();
+  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   // Attaching evidence advances the PO version.
   const [version, setVersion] = useState(order.version);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
@@ -68,7 +68,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       }
       payload = {
         id: order.id, expectedVersion: version, operationKey: crypto.randomUUID(), reason: reason.trim(),
-        ...(evidenceId && { evidenceIds: [evidenceId] }), lines: selected,
+        ...(evidenceIds.length > 0 && { evidenceIds }), lines: selected,
       };
     }
     setError('');
@@ -154,11 +154,14 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
           <PurchaseEvidenceField
             documentId={order.id}
             version={version}
-            value={evidenceId}
+            value={evidenceIds}
             canAttach
             disabled={isLoading || uncertain}
-            onChange={setEvidenceId}
-            onAttached={(id, next) => { setEvidenceId(id); setVersion(next); }}
+            onChange={setEvidenceIds}
+            onAttached={(id, next) => {
+              setEvidenceIds(prev => (prev.includes(id) || prev.length >= MAX_EVIDENCE_FILES ? prev : [...prev, id]));
+              setVersion(next);
+            }}
             onBusy={setEvidenceBusy}
           />
           <p className="mt-1 text-sm text-text-secondary">Không bắt buộc. Nên gắn xác nhận của nhà cung cấp nếu có.</p>

@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons";
 import { Button, EmptyState, Input, Table, Tag } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
+import { formatProductSpecSummary } from "@shared/components";
 import type { UnitDescriptor } from "@shared/lib";
 import type {
   ReplenishmentItem,
@@ -32,6 +33,9 @@ interface ProductLookupEntry {
   sku?: string;
   name?: string;
   imageUrl?: string;
+  lengthMm?: string;
+  widthMm?: string;
+  baseUnit?: string;
   units?: ReplenishmentOptionUnit[];
 }
 
@@ -145,7 +149,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       ),
     },
     {
-      title: "Sản phẩm",
+      title: "Tên hàng hoá",
       key: "product",
       width: 260,
       render: (_, line) => {
@@ -154,6 +158,20 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         const name =
           line.product.name || fallbackProd?.name || "Sản phẩm không rõ";
         const imageUrl = line.product.imageUrl || fallbackProd?.imageUrl;
+        const specParts = formatProductSpecSummary(
+          fallbackProd
+            ? {
+                lengthMm: fallbackProd.lengthMm,
+                widthMm: fallbackProd.widthMm,
+                baseUnit: fallbackProd.baseUnit,
+              }
+            : null,
+          {
+            piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage ?? null,
+            packageUnit: line.packagingSnapshot?.packageUnit || "Thùng",
+            baseUnit: line.baseUom?.code || fallbackProd?.baseUnit || "Viên",
+          },
+        );
         return (
           <div className="flex items-center gap-3 py-1 min-w-0">
             {imageUrl ? (
@@ -168,12 +186,22 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               </div>
             )}
             <div className="space-y-0.5 min-w-0">
-              <div className="font-semibold text-brand text-(length:--font-size-md) break-words">
-                {sku || "Chưa có mã"}
+              <div className="font-medium text-text-main text-(length:--font-size-md) break-words">
+                {sku ? (
+                  <>
+                    <span>{sku}</span>
+                    {" - "}
+                    <span>{name}</span>
+                  </>
+                ) : (
+                  <span>{name}</span>
+                )}
               </div>
-              <div className="font-semibold text-text-main text-(length:--font-size-md) break-words line-clamp-2">
-                {name}
-              </div>
+              {specParts.length > 0 && (
+                <div className="text-(length:--font-size-sm) text-text-secondary break-words">
+                  {specParts.join(" · ")}
+                </div>
+              )}
               {line.product.isActive === false && (
                 <Tag color="error" className="text-(length:--font-size-sm) text-text-main!">
                   Ngưng kinh doanh
@@ -525,16 +553,13 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
 
   const legacyColumns: ColumnsType<ReplenishmentItem> = [
     {
-      title: "Sản phẩm",
+      title: "Tên hàng hoá",
       key: "product",
       width: 260,
       render: (_, line) => (
         <div className="space-y-1 py-1">
-          <strong className="text-brand text-(length:--font-size-md)">
-            {line.productSku}
-          </strong>
-          <div className="font-semibold text-text-main text-(length:--font-size-md)">
-            {line.productName}
+          <div className="font-medium text-text-main text-(length:--font-size-md) break-words">
+            {line.productSku ? `${line.productSku} - ${line.productName}` : line.productName}
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary">
             {line.colorTone || "Chưa yêu cầu tone"} ·{" "}

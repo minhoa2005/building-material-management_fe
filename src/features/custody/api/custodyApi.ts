@@ -28,9 +28,46 @@ export const custodyApi = baseApi.injectEndpoints({
       };
     }>({
       query: ({ id, body }) => ({ url: `/custody-receipts/${id}/post`, method: 'POST', body }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
+    }),
+    cancelCustodyReceipt: builder.mutation<ApiResponse<CommandReceipt>, {
+      id: string;
+      body: {
+        expectedVersion: number;
+        operationKey: string;
+        reason: string;
+      };
+    }>({
+      query: ({ id, body }) => ({ url: `/custody-receipts/${id}/cancel`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
+    }),
+    getCustodyReversalPreflight: builder.query<
+      ApiResponse<{ eligible: boolean; reason?: string; receiptVersion: number }>,
+      string
+    >({
+      query: id => `/custody-receipts/${id}/reversal-preflight`,
+      providesTags: ['PurchaseOrders'],
+    }),
+    reverseCustodyReceipt: builder.mutation<ApiResponse<CommandReceipt>, {
+      id: string;
+      body: {
+        expectedVersion: number;
+        operationKey: string;
+        reason: string;
+        evidenceIds?: string[];
+      };
+    }>({
+      query: ({ id, body }) => ({ url: `/custody-receipts/${id}/reverse`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
     }),
   }),
 });
 
-export const { useListCustodyReceiptsQuery, useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } = custodyApi;
+export const {
+  useListCustodyReceiptsQuery,
+  useGetCustodyReceiptQuery,
+  usePostCustodyReceiptMutation,
+  useCancelCustodyReceiptMutation,
+  useGetCustodyReversalPreflightQuery,
+  useReverseCustodyReceiptMutation,
+} = custodyApi;

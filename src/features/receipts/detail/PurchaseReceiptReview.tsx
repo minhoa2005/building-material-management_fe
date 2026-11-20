@@ -1,8 +1,17 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Descriptions, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
-import { formatDate } from '@shared/lib';
-import { formatCartons } from '@shared/components';
+import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
+import type { ColumnsType } from '@shared/ui/Table';
+import { formatCurrency, formatDate, formatViNumber, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
+import { useCurrentRole } from '@shared/hooks';
+import {
+  ProductSpecificationCell,
+  type ProductSpecInfo,
+  formatCartons,
+  useProductSpecLookup,
+} from '@shared/components';
+import type { PurchaseOrderLinePreview } from '@features/purchase-orders/api/purchaseOrdersApi';
 import type {
   ReceivingDocument,
   ReceivingDocumentLine,
@@ -17,57 +26,190 @@ export interface PurchaseReceiptReviewProps {
   onReload: () => void;
 }
 
+interface ResolvedReceiptRow {
+  line: ReceivingDocumentLine;
+  index: number;
+  spec: ProductSpecInfo | null;
+  sku: string | null;
+  name: string | null;
+  unitPrice: string | null;
+  poUnit: string | null;
+  lineAmount: string | null;
+  note: string | null;
+}
+
+function renderLotBadge(line: ReceivingDocumentLine) {
+  const lotLabel = line.lotLabelSnapshot ?? line.lotId ?? '—';
+  const lotDetails = [
+    line.lotSpec?.tone ? `Tone: ${line.lotSpec.tone}` : '',
+    line.lotSpec?.calibre ? `Cỡ: ${line.lotSpec.calibre}` : '',
+  ].filter(Boolean);
+  return (
+    <div className="space-y-1">
+      <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+        {lotLabel}
+      </span>
+      {lotDetails.length > 0 && (
+        <div className="text-(length:--font-size-sm) text-text-secondary">{lotDetails.join(' · ')}</div>
+      )}
+    </div>
+  );
+}
+
+function renderLocationCell(line: ReceivingDocumentLine) {
+  const locCode = line.destinationLocationCode ?? line.details?.receivingLocationId;
+  if (!locCode) return <span className="text-text-secondary">—</span>;
+  return (
+    <div className="space-y-0.5">
+      <span className="font-mono text-(length:--font-size-sm) font-medium text-text-main">{locCode}</span>
+      {line.destinationLocationName && (
+        <div className="text-(length:--font-size-sm) text-text-secondary">{line.destinationLocationName}</div>
+      )}
+    </div>
+  );
+}
+
 export function PurchaseReceiptReview({
   receipt,
   actions,
   onReload,
 }: PurchaseReceiptReviewProps) {
-  const lineColumns = [
+  const role = useCurrentRole().toLowerCase();
+  const canSeeFinancials = role === 'owner' || role === 'accountant';
+  const lines = useMemo(() => receipt.lines ?? [], [receipt.lines]);
+  const productLookup = useProductSpecLookup(lines);
+
+  const poLineMap = useMemo(() => {
+    const map = new Map<string, PurchaseOrderLinePreview>();
+    for (const poLine of actions.source.data?.data?.lines ?? []) {
+      map.set(poLine.lineId, poLine);
+    }
+    return map;
+  }, [actions.source.data?.data?.lines]);
+
+  const resolvedLines: ResolvedReceiptRow[] = useMemo(
+    () =>
+      lines.map((line, index) => {
+        const poLineId = line.details?.poLineId ?? line.purchaseOrderItemId ?? '';
+        const poLine = poLineId ? poLineMap.get(poLineId) : undefined;
+        const spec =
+          line.productSpec ??
+          poLine?.productSpec ??
+          (line.productId ? productLookup.get(line.productId) : undefined) ??
+          null;
+        const sku = line.productSkuSnapshot ?? spec?.sku ?? poLine?.product?.sku ?? null;
+        const name = line.productNameSnapshot ?? spec?.name ?? poLine?.product?.name ?? null;
+        const note = line.note ?? line.poLineNote ?? poLine?.note ?? line.details?.handlingNote ?? null;
+        const unitPrice = canSeeFinancials
+          ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
+          : null;
+        const poUnit = line.poEnteredUnit ?? poLine?.enteredUnit ?? poLine?.baseUom?.code ?? null;
+        const lineAmount = canSeeFinancials
+          ? (line.receivedLineAmount ??
+            (unitPrice != null &&
+            line.qtyBase &&
+            poLine?.baseUnitsPerUnit &&
+            Number(poLine.baseUnitsPerUnit) > 0
+              ? String(
+                  Math.round(
+                    Number(unitPrice) * (Number(line.qtyBase) / Number(poLine.baseUnitsPerUnit)) * 1_000_000,
+                  ) / 1_000_000,
+                )
+              : null))
+          : null;
+
+        return {
+          line,
+          index,
+          spec,
+          sku,
+          name,
+          unitPrice,
+          poUnit,
+          lineAmount,
+          note,
+        };
+      }),
+    [lines, poLineMap, productLookup, canSeeFinancials],
+  );
+
+  const showFinancials = canSeeFinancials && resolvedLines.some((r) => r.unitPrice != null && r.unitPrice !== '');
+
+  const lineColumns: ColumnsType<ResolvedReceiptRow> = [
     {
-      title: 'Mặt hàng',
+      title: 'STT',
+      key: 'index',
+      width: 56,
+      align: 'center',
+      render: (_: unknown, row: ResolvedReceiptRow) => (
+        <span className="text-(length:--font-size-sm) text-text-secondary tabular-nums font-medium">
+          {row.line.lineNo ?? row.index + 1}
+        </span>
+      ),
+    },
+    {
+      title: 'Tên hàng hoá',
       key: 'productNameSnapshot',
-      render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="font-medium text-text-main">
-          {line.productNameSnapshot ?? line.details?.poLineId ?? line._id}
-        </span>
+      width: 340,
+      render: (_: unknown, row: ResolvedReceiptRow) => (
+        <ProductSpecificationCell
+          sku={row.sku}
+          name={row.name}
+          productSpec={row.spec}
+          lotSpec={row.line.lotSpec}
+          packagingSnapshot={row.line.packagingSnapshot}
+          baseUnit={row.line.baseUnitSnapshot || row.spec?.baseUnit || 'Viên'}
+          note={row.note}
+          fallbackText={row.line.details?.poLineId ?? row.line._id}
+        />
       ),
     },
-    {
-      title: 'Mã lô',
-      key: 'lotId',
-      render: (_: unknown, line: ReceivingDocumentLine) => (
-        <span className="text-(length:--font-size-sm) bg-neutral-bg text-text-secondary px-2 py-0.5 rounded border border-border-divider">
-          {line.lotLabelSnapshot ?? line.lotId ?? '—'}
-        </span>
-      ),
-    },
-    {
-      title: 'Số lượng',
-      key: 'qty',
-      align: 'right' as const,
-      render: (_: unknown, line: ReceivingDocumentLine) => {
-        const formatVi = (val?: string | number | null) =>
-          val == null || val === ''
-            ? '—'
-            : Number.isFinite(Number(val))
-              ? Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
-              : String(val);
-        const uom = line.enteredUomCodeSnapshot;
-        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
-        const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
-        return (
-          <div className="text-right">
-            <span className="tabular-nums font-semibold text-text-main">
-              {formatVi(line.qtyBase)} {baseUnit}
-            </span>
-            {line.baseUnitSnapshot && line.packagingSnapshot?.baseUnitsPerPackage && (
-              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatCartons(line.qtyBase, line.packagingSnapshot.baseUnitsPerPackage, line.baseUnitSnapshot, line.packagingSnapshot.packageUnit)}
+    ...(showFinancials
+      ? [
+          {
+            title: 'Lô & Vị trí nhận',
+            key: 'lotAndLocation',
+            width: 170,
+            render: (_: unknown, row: ResolvedReceiptRow) => (
+              <div className="space-y-1.5">
+                {renderLotBadge(row.line)}
+                <div className="text-(length:--font-size-sm) text-text-secondary">
+                  Vị trí: {renderLocationCell(row.line)}
+                </div>
               </div>
-            )}
-            {line.enteredQty !== undefined && line.enteredQty !== line.qtyBase && (
+            ),
+          },
+        ]
+      : [
+          {
+            title: 'Mã lô',
+            key: 'lotId',
+            width: 150,
+            render: (_: unknown, row: ResolvedReceiptRow) => renderLotBadge(row.line),
+          },
+          {
+            title: 'Vị trí nhận',
+            key: 'receivingLocation',
+            width: 140,
+            render: (_: unknown, row: ResolvedReceiptRow) => renderLocationCell(row.line),
+          },
+        ]),
+    {
+      title: 'Đơn vị tính',
+      key: 'uom',
+      width: 120,
+      render: (_: unknown, { line }: ResolvedReceiptRow) => {
+        const baseUnit = line.baseUnitSnapshot || 'Viên';
+        const enteredUnit =
+          line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit || baseUnit;
+        const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
+        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        return (
+          <div className="space-y-0.5">
+            <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit}</div>
+            {perPackage != null && Number(perPackage) > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatVi(line.enteredQty)} {enteredUnit} (chứng từ)
+                ({formatViNumber(perPackage)} {baseUnit}/{pkgUnit})
               </div>
             )}
           </div>
@@ -75,14 +217,92 @@ export function PurchaseReceiptReview({
       },
     },
     {
+      title: 'Số lượng',
+      key: 'qty',
+      align: 'right',
+      width: 185,
+      render: (_: unknown, { line }: ResolvedReceiptRow) => {
+        const uom = line.enteredUomCodeSnapshot || line.enteredUnit;
+        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
+        const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
+        const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
+        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        return (
+          <div className="text-right space-y-0.5">
+            <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
+              {formatViNumber(line.qtyBase)} {baseUnit}
+            </div>
+            {perPackage != null && Number(perPackage) > 0 && (
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
+              </div>
+            )}
+            {line.enteredQty !== undefined && (line.enteredQty !== line.qtyBase || enteredUnit !== baseUnit) && (
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                {formatViNumber(line.enteredQty)} {enteredUnit} (chứng từ)
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    ...(showFinancials
+      ? [
+          {
+            title: 'Đơn giá & Thành tiền',
+            key: 'financials',
+            align: 'right' as const,
+            width: 185,
+            render: (_: unknown, row: ResolvedReceiptRow) => (
+              <div className="text-right space-y-0.5">
+                <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
+                  {row.lineAmount != null ? formatCurrency(row.lineAmount) : '—'}
+                </div>
+                {row.unitPrice != null && (
+                  <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                    ĐG: {formatCurrency(row.unitPrice)}
+                    {row.poUnit ? ` / ${row.poUnit}` : ''}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    {
       title: 'Chất lượng',
       key: 'qualityCode',
-      render: (_: unknown, line: ReceivingDocumentLine) => {
+      align: 'center',
+      width: 120,
+      render: (_: unknown, { line }: ResolvedReceiptRow) => {
         const q = getQualityTag(line.details?.qualityCode);
-        return <Tag color={q.color} className="text-(length:--font-size-sm) text-text-main!">{q.label}</Tag>;
+        return (
+          <Tag color={q.color} className="text-(length:--font-size-sm) text-text-main!">
+            {q.label}
+          </Tag>
+        );
       },
     },
   ];
+
+  const baseUnitTotals = summarizeQuantitiesByUnit(
+    resolvedLines.map(({ line }) => ({
+      qty: line.qtyBase,
+      unit: line.baseUnitSnapshot || line.enteredUomCodeSnapshot || 'Viên',
+    })),
+  );
+  const enteredUnitTotals = summarizeQuantitiesByUnit(
+    resolvedLines.map(({ line }) => ({
+      qty: line.enteredQty,
+      unit:
+        line.enteredUomCodeSnapshot ||
+        line.enteredUnit ||
+        line.packagingSnapshot?.packageUnit ||
+        line.baseUnitSnapshot ||
+        'Viên',
+    })),
+  );
+  const totalAmount = showFinancials ? sumDecimalValues(resolvedLines.map((r) => r.lineAmount)) : '0';
 
   const poDisplay =
     actions.canReadPO && receipt.header?.purchaseOrderId ? (
@@ -91,67 +311,19 @@ export function PurchaseReceiptReview({
       ) : (
         <Link
           to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
-          className="font-medium text-brand hover:underline inline-flex items-center gap-1"
+          className="font-semibold text-brand hover:underline inline-flex items-center gap-1"
         >
-          {actions.source.data?.data.documentNo || receipt.header.purchaseOrderId}
+          {actions.source.data?.data.documentNo || receipt.header.purchaseOrderNo || receipt.header.purchaseOrderId}
           <ExportOutlined className="text-(length:--font-size-sm)" />
         </Link>
       )
     ) : (
-      <span>{receipt.header?.purchaseOrderId || '—'}</span>
+      <span className="font-mono">{receipt.header?.purchaseOrderNo || receipt.header?.purchaseOrderId || '—'}</span>
     );
 
   const arrivedAtDisplay = receipt.header?.arrivedAt
     ? formatDate(receipt.header.arrivedAt, 'Asia/Ho_Chi_Minh')
     : '—';
-
-  const descriptionItems = [
-    {
-      key: 'purchaseOrderId',
-      label: 'Đơn mua',
-      children: poDisplay,
-    },
-    {
-      key: 'supplierName',
-      label: 'Nhà cung cấp',
-      children: receipt.header?.supplierName || '—',
-    },
-    {
-      key: 'warehouseName',
-      label: 'Kho lưu trữ',
-      children: receipt.header?.warehouseName || '—',
-    },
-    {
-      key: 'arrivedAt',
-      label: 'Hàng đến',
-      children: arrivedAtDisplay,
-    },
-    {
-      key: 'delivererName',
-      label: 'Người giao',
-      children: receipt.header?.delivererName || '—',
-    },
-    {
-      key: 'delivererContact',
-      label: 'SĐT giao',
-      children: receipt.header?.delivererContact || '—',
-    },
-    {
-      key: 'deliveryReference',
-      label: 'Số phiếu giao',
-      children: receipt.header?.deliveryReference || '—',
-    },
-    {
-      key: 'postedAt',
-      label: 'Ngày nhập kho',
-      children: formatDate(receipt.header?.postedAt, 'Asia/Ho_Chi_Minh') || '—',
-    },
-    {
-      key: 'postedBy',
-      label: 'Người nhập kho',
-      children: receipt.header?.postedByName || '—',
-    },
-  ];
 
   const hasAlerts =
     actions.uncertain ||
@@ -168,13 +340,69 @@ export function PurchaseReceiptReview({
 
   return (
     <div className="space-y-6">
-      {/* Thông tin chứng từ: Descriptions */}
-      <div className="rounded-lg border border-border-divider bg-bg-card p-6">
-        <Descriptions
-          items={descriptionItems}
-          size="middle"
-          column={{ xs: 1, sm: 2, md: 3 }}
-        />
+      {/* Thông tin chứng từ: Bố cục 2 khối (Nguồn đơn & Nhà cung cấp / Giao nhận & Ghi sổ) */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card title="Thông tin chứng từ & Nhà cung cấp" className="lg:col-span-7">
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Nhà cung cấp</dt>
+              <dd className="text-(length:--font-size-md) font-semibold text-text-main mt-0.5">
+                {receipt.header?.supplierName || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Đơn mua</dt>
+              <dd className="text-(length:--font-size-md) text-text-main mt-0.5">{poDisplay}</dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Số phiếu giao</dt>
+              <dd className="text-(length:--font-size-md) font-mono font-medium text-text-main mt-0.5">
+                {receipt.header?.deliveryReference || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Kho lưu trữ</dt>
+              <dd className="text-(length:--font-size-md) font-medium text-text-main mt-0.5">
+                {receipt.header?.warehouseName || '—'}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card title="Thông tin giao nhận & Nhập kho" className="lg:col-span-5">
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Người giao</dt>
+              <dd className="text-(length:--font-size-md) font-medium text-text-main mt-0.5">
+                {receipt.header?.delivererName || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">SĐT giao</dt>
+              <dd className="text-(length:--font-size-md) tabular-nums text-text-main mt-0.5">
+                {receipt.header?.delivererContact || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Hàng đến</dt>
+              <dd className="text-(length:--font-size-md) tabular-nums text-text-main mt-0.5">
+                {arrivedAtDisplay}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Ngày nhập kho</dt>
+              <dd className="text-(length:--font-size-md) tabular-nums text-text-main mt-0.5">
+                {formatDate(receipt.header?.postedAt, 'Asia/Ho_Chi_Minh') || '—'}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-(length:--font-size-sm) text-text-secondary">Người nhập kho</dt>
+              <dd className="text-(length:--font-size-md) font-medium text-text-main mt-0.5">
+                {receipt.header?.postedByName || '—'}
+              </dd>
+            </div>
+          </dl>
+        </Card>
       </div>
 
       {/* Vùng thông báo duy nhất */}
@@ -228,9 +456,52 @@ export function PurchaseReceiptReview({
         </div>
       )}
 
-      <div className="rounded-lg border border-border-divider bg-bg-card p-6">
-        <Table dataSource={receipt.lines ?? []} columns={lineColumns} rowKey="_id" pagination={false} size="middle" />
-      </div>
+      <Card title={`Chi tiết hàng hóa nhập kho (${resolvedLines.length} mặt hàng)`}>
+        <Table<ResolvedReceiptRow>
+          dataSource={resolvedLines}
+          columns={lineColumns}
+          rowKey={(row) => row.line._id}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          size="middle"
+          summary={
+            resolvedLines.length > 0
+              ? () => (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="bg-bg-app font-semibold">
+                      <Table.Summary.Cell index={0} colSpan={showFinancials ? 4 : 5}>
+                        <span className="text-text-main text-(length:--font-size-md)">
+                          Tổng cộng ({resolvedLines.length} dòng hàng)
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={showFinancials ? 4 : 5} align="right">
+                        <div className="tabular-nums text-text-main text-(length:--font-size-md)">
+                          {baseUnitTotals.map((t) => `${formatViNumber(t.total)} ${t.unit}`).join(' · ')}
+                        </div>
+                        {enteredUnitTotals.length > 0 &&
+                          enteredUnitTotals.some(
+                            (e, idx) => e.unit !== baseUnitTotals[idx]?.unit || e.total !== baseUnitTotals[idx]?.total,
+                          ) && (
+                            <div className="text-(length:--font-size-sm) font-normal text-text-secondary tabular-nums">
+                              ({enteredUnitTotals.map((t) => `${formatViNumber(t.total)} ${t.unit}`).join(' · ')})
+                            </div>
+                          )}
+                      </Table.Summary.Cell>
+                      {showFinancials && (
+                        <Table.Summary.Cell index={5} align="right">
+                          <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
+                            {formatCurrency(totalAmount)}
+                          </span>
+                        </Table.Summary.Cell>
+                      )}
+                      <Table.Summary.Cell index={6} />
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                )
+              : undefined
+          }
+        />
+      </Card>
 
       {/* Reverse Modal */}
       {actions.canReverse && actions.reverseModalOpen && (
@@ -297,7 +568,7 @@ export function PurchaseReceiptReview({
                 placeholder="Nhập lý do hủy phiếu nháp..."
               />
               {actions.reasonError && (
-                <span className="mt-1 block text-xs text-red-500">{actions.reasonError}</span>
+                <span className="mt-1 block text-(length:--font-size-sm) text-status-danger">{actions.reasonError}</span>
               )}
             </div>
           </div>
