@@ -27,7 +27,8 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Button, Loader } from '@shared/ui';
-import { PendingApprovalsLink, usePendingResolutionCount } from '@features/stocktakes';
+import { usePendingResolutionCount } from '@features/stocktakes';
+import { NotificationBell } from '@features/notifications/NotificationBell';
 import { clearSession } from '@shared/lib/authSession';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { authApi } from '@features/auth/authApi';
@@ -234,7 +235,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       <AppHeader
         onToggleMenu={() => setSidebarOpen((prev) => !prev)}
         isMenuOpen={sidebarOpen}
-        notificationsSlot={notificationsSlot ?? <PendingApprovalsLink/>}
+        notificationsSlot={notificationsSlot ?? <NotificationBell />}
         title={title}
       />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
