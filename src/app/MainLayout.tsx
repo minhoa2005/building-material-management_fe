@@ -28,7 +28,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Button, Loader } from '@shared/ui';
-import { usePendingResolutionCount } from '@features/stocktakes';
+import { usePendingReconciliationCount } from '@features/stocktakes';
 import { NotificationBell } from '@features/notifications/NotificationBell';
 import { clearSession } from '@shared/lib/authSession';
 import { clearAccessToken } from '@shared/lib/authToken';
