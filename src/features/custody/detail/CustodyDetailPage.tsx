@@ -6,6 +6,7 @@ import { useGetCustodyLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
+import { formatQuantity } from '@shared/lib/format';
 import { quantityError } from '@features/return-workflows/quantity';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
 import { useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
@@ -121,7 +122,7 @@ export function CustodyDetailPage() {
       <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
         { title: 'Mặt hàng', render: (_, row) => row.productNameSnapshot ?? row.productId ?? '—' },
         { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
-        { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right', className: 'tabular-nums' },
+        { title: 'Số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => formatQuantity(row.qtyBase, row.baseUnitSnapshot) },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
         ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?

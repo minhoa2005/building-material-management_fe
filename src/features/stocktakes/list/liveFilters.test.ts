@@ -26,7 +26,7 @@ describe('stocktake list filters', () => {
 
   it('builds removable tags with readable labels and removes by key', () => {
     const f = { warehouseId: 'w1', locationId: 'l1', status: 'PLANNED', cutoffFrom: '2026-11-01', cutoffTo: '2026-11-05' };
-    expect(filterTags(f, names).map(t => t.label)).toEqual(['Kho: WH w1', 'Phạm vi: LOC l1', 'Trạng thái: Kế hoạch', 'Cutoff: 01/11/2026 – 05/11/2026']);
+    expect(filterTags(f, names).map(t => t.label)).toEqual(['Kho: WH w1', 'Phạm vi: LOC l1', 'Trạng thái: Chờ kích hoạt', 'Cutoff: 01/11/2026 – 05/11/2026']);
     expect(removeFilter(f, 'cutoff')).toMatchObject({ cutoffFrom: '', cutoffTo: '', status: 'PLANNED' });
     expect(removeFilter(f, 'status').status).toBe('');
     expect(filterTags({ ...emptyFilters, cutoffTo: '2026-11-05' }, names)[0].label).toBe('Cutoff: đến 05/11/2026');

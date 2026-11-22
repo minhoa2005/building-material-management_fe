@@ -261,16 +261,32 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/stocktake-plans',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlansPage })),
+    ),
+    meta: {
+      title: 'Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'Kế Hoạch Kiểm Kê',
+        key: '/stocktake-plans',
+        order: 6.8,
+      },
+    },
+  },
+  {
     path: '/stocktakes',
     lazyComponent: lazy(() =>
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakesPage })),
     ),
     meta: {
-      title: 'Đợt Kiểm Kê Kho',
+      title: 'Phiếu Kiểm Kho',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
-        label: 'Kiểm Kê Kho',
+        label: 'Phiếu Kiểm Kho',
         key: '/stocktakes',
         order: 7,
       },
@@ -282,11 +298,11 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentsPage })),
     ),
     meta: {
-      title: 'Điều Chỉnh Tồn Kho',
+      title: 'Lịch Sử Phương Án',
       requiresAuth: true,
       requiredPermission: 'stock_adjustment:read',
       sidebar: {
-        label: 'Duyệt Điều Chỉnh',
+        label: 'Lịch Sử Phương Án',
         key: '/adjustments',
         order: 8,
       },
@@ -298,7 +314,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Điều Chỉnh',
+      title: 'Chi Tiết Phương Án',
       requiresAuth: true,
       requiredPermission: 'stock_adjustment:read',
     },
@@ -720,12 +736,34 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/stocktake-plans/create',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlanCreatePage })),
+    ),
+    meta: {
+      title: 'Lập Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      requiredPermission: 'stocktake:create',
+    },
+  },
+  {
+    path: '/stocktake-plans/:id',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlanPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
     path: '/stocktakes/create',
     lazyComponent: lazy(() =>
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakeCreatePage })),
     ),
     meta: {
-      title: 'Lập Kế Hoạch Kiểm Kê',
+      title: 'Tạo Phiếu Kiểm Kho',
       requiresAuth: true,
       requiredPermission: 'stocktake:create',
     },
@@ -736,7 +774,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakePage })),
     ),
     meta: {
-      title: 'Chi Tiết Đợt Kiểm Kê',
+      title: 'Chi Tiết Phiếu Kiểm Kho',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
     },

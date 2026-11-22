@@ -16,7 +16,7 @@ export function routePermission(path: string): string | undefined {
         return 'outbound_delivery:read';
     if (area === 'reports')
         return 'report:read';
-    if (area === 'stocktakes')
+    if (area === 'stocktakes' || area === 'stocktake-plans')
         return 'stocktake:read';
     if (area === 'warehouse' && parts[1] === 'outbound-deliveries')
         return 'outbound_delivery:read';

@@ -27,12 +27,14 @@ export interface LotListItem {
     name: string;
   };
   manufacturerLot: string;
+  /** Product base unit: the unit of every `quantityBase` of the lot. */
+  uomCode?: string | null;
+  uomName?: string | null;
   piecesPerCarton?: number;
   tone?: string;
   calibre?: string;
   identificationStatus: 'VERIFIED' | 'UNKNOWN' | string;
   hasScopedStock?: boolean;
-  blindCount?: boolean;
   manufacturedOn?: string | null;
   version?: number;
   createdAt?: string;
@@ -57,7 +59,6 @@ export interface LotStockDetail {
     name: string;
   } | null;
   quantityBase: string | null;
-  blindCount?: boolean;
 }
 
 export interface LotDetailItem extends LotListItem {
@@ -86,7 +87,6 @@ export interface LotMovementItem {
   changeQtyBase: string;
   resultingBalanceQtyBase: string;
   /** Set when quantities are withheld because a location is being blind counted. */
-  blindCount?: boolean;
   document?: {
     id: string;
     documentNo: string;

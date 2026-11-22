@@ -10,7 +10,7 @@ import './countSheet.css';
 const PRINTING_CLASS = 'count-sheet-printing';
 
 /**
- * Print action for the blind count sheet. The sheet is fetched on click, then
+ * Print action for the count sheet. The sheet is fetched on click, then
  * mounted directly under `<body>` only while the browser prints, so the print
  * stylesheet can hide the rest of the app without affecting other print flows.
  * Printing is read-only: a failed fetch is simply retried.

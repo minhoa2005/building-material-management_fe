@@ -27,6 +27,10 @@ import {
 } from './api';
 
 const MIXED_UNIT = '__cartons_loose__';
+type LocationChoice = { id: string; code: string; name?: string; lockedByStocktake?: boolean };
+/** A location frozen by a stocktake is listed but not selectable. */
+const locationOption = (l: LocationChoice) => ({ value: l.id, label: `${l.name?.trim() || l.code}${l.lockedByStocktake ? ' · Đang khóa kiểm kê' : ''}`, disabled: !!l.lockedByStocktake });
+
 type Selection = { unit: string; quantity: string; cartons?: string; loose?: string };
 
 function initialSelections(initial?: LocationMoveDetail): Record<string, Selection> {
@@ -431,10 +435,7 @@ export function MoveForm({
                   if (next === destination) setDestination('');
                   reset();
                 }}
-                options={locations.map((l) => ({
-                  value: l.id,
-                  label: l.name?.trim() || l.code,
-                }))}
+                options={locations.map(locationOption)}
               />
             </div>
 
@@ -452,12 +453,7 @@ export function MoveForm({
                 disabled={formDisabled || !source}
                 value={destination || undefined}
                 onChange={(value) => setDestination((value as string) ?? '')}
-                options={locations
-                  .filter((l) => l.id !== source)
-                  .map((l) => ({
-                    value: l.id,
-                    label: l.name?.trim() || l.code,
-                  }))}
+                options={locations.filter((l) => l.id !== source).map(locationOption)}
               />
             </div>
           </div>
