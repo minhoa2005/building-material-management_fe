@@ -23,17 +23,17 @@ const fixture = (workflowStatus: string): Stocktake => ({
     products: [{ id: 'p1', sku: 'SKU-TEST', name: 'Gạch thử nghiệm' }],
   },
   snapshots: [{ id: 's1', locationId: 'l1', batchId: 'b1', ownerType: 'STORE', qualityStatus: 'GOOD', bookQtyBase: '777', baseUnitSnapshot: 'Viên', origin: 'BOOK' }],
-  counts: [], resolutionPlans: [], locks: [{ id: 'lock1', locationId: 'l1', status: 'LOCKED' }],
+  counts: [], resolutionPlans: [], lines: [], locks: [{ id: 'lock1', locationId: 'l1', status: 'LOCKED' }],
 });
 
-// The extra bookQtyBase on the first row proves the layout renders only the fields it owns.
+// Rows carry the frozen book quantity and the unit (since 22/11/2026); counts and variance never appear.
 const sheet = (): CountSheet => ({
   stocktake: { id: 'st-1', documentNo: 'KK-TEST-261115-000001', workflowStatus: 'COUNTING', scopeVersion: 1, cutoffAt: '2026-11-15T01:00:00Z', activatedAt: '2026-11-15T01:00:00Z' },
   warehouse: { id: 'w1', code: 'WH-T', name: 'Kho thử nghiệm' },
   counters: [{ id: 'worker', username: 'worker', fullName: 'Nhân viên đếm' }],
   locations: [
     { locationId: 'l1', code: 'A-01', name: 'Kệ thử nghiệm', emptyConfirmation: false, rows: [
-      { snapshotId: 's1', productId: 'p1', sku: 'SKU-TEST', productName: 'Gạch thử nghiệm', batchId: 'b1', manufacturerLot: 'LOT-TEST', qualityStatus: 'GOOD', ownerType: 'STORE', ownerId: null, owner: null, baseUnit: 'Viên', bookQtyBase: '777' } as never,
+      { snapshotId: 's1', productId: 'p1', sku: 'SKU-TEST', productName: 'Gạch thử nghiệm', batchId: 'b1', manufacturerLot: 'LOT-TEST', qualityStatus: 'GOOD', ownerType: 'STORE', ownerId: null, owner: null, baseUnit: 'Viên', uomName: 'Viên', bookQtyBase: '777' },
       { snapshotId: 's2', productId: 'p2', sku: 'SKU-KHACH', productName: 'Gạch khách gửi', batchId: 'b2', manufacturerLot: 'LOT-KHACH', qualityStatus: 'DAMAGED', ownerType: 'CUSTOMER', ownerId: 'c1', owner: { code: 'KH-01', name: 'Khách A' }, baseUnit: 'Hộp' },
     ] },
     { locationId: 'l2', code: 'A-02', name: 'Kệ trống', emptyConfirmation: true, rows: [] },
@@ -54,7 +54,7 @@ const setUser = (role: string, id: string, permissions: string[]) => {
   window.dispatchEvent(new Event('storage'));
 };
 const base = ['stocktake:read', 'stocktake:export'];
-const refusal = () => screen.queryAllByRole('alert').find(a => a.classList.contains('ant-alert') && a.textContent?.includes('Bạn không được giao đếm đợt kiểm kê này'));
+const refusal = () => screen.queryAllByRole('alert').find(a => a.classList.contains('ant-alert') && a.textContent?.includes('Bạn không được giao thực hiện phiếu kiểm kho này'));
 const printButton = () => screen.queryByRole('button', { name: /In phiếu đếm/ });
 async function renderPage() {
   render(<Provider store={store}><MemoryRouter initialEntries={['/stocktakes/st-1']}>
@@ -106,14 +106,14 @@ describe('UC-121 count sheet print action', () => {
     expect(printButton()).not.toBeInTheDocument();
   });
 
-  it('fetches only on click and prints the blind sheet with blank cells, empty-location line and found-item rows', async () => {
+  it('fetches only on click and prints the count sheet with blank cells, empty-location line and found-item rows', async () => {
     printSpy.mockImplementation(() => {});
     respond('COUNTING');
     setUser('warehouse', 'worker', base);
     await renderPage();
     expect(sheetCalls()).toHaveLength(0);
     fireEvent.click(printButton()!);
-    const doc = await screen.findByRole('article', { name: 'Phiếu đếm kiểm kê' });
+    const doc = await screen.findByRole('article', { name: 'Phiếu đếm kiểm kho' });
     await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1));
     expect(sheetCalls()).toHaveLength(1);
     expect(document.documentElement).toHaveClass('count-sheet-printing');
@@ -127,14 +127,14 @@ describe('UC-121 count sheet print action', () => {
     expect(view.getByText(/15\/11\/2026/)).toBeInTheDocument();
 
     const location = within(view.getByRole('region', { name: 'Vị trí A-01' }));
-    expect(location.getByRole('columnheader', { name: 'Số lượng đếm' })).toBeInTheDocument();
+    expect(location.getByRole('columnheader', { name: 'Số lượng thực đếm' })).toBeInTheDocument();
     expect(location.getByRole('columnheader', { name: 'Ghi chú tình trạng' })).toBeInTheDocument();
     const [, soldRow, guestRow] = location.getAllByRole('row');
     expect(within(soldRow).getByText('SKU-TEST')).toBeInTheDocument();
     expect(within(soldRow).getByText('LOT-TEST')).toBeInTheDocument();
     expect(within(soldRow).getByText('Đạt')).toBeInTheDocument();
     expect(within(soldRow).getByText('Cửa hàng')).toBeInTheDocument();
-    expect(within(soldRow).getByText('Viên')).toBeInTheDocument();
+    expect(within(soldRow).getByText('777 Viên')).toBeInTheDocument();
     expect(within(guestRow).getByText('Khách hàng · Khách A')).toBeInTheDocument();
     expect(within(guestRow).getByText('Hư hỏng')).toBeInTheDocument();
     // Count and note cells are the last two cells and stay blank.
@@ -152,10 +152,9 @@ describe('UC-121 count sheet print action', () => {
     const found = within(view.getByRole('region', { name: 'Hàng phát hiện ngoài sổ' }));
     expect(found.getAllByRole('row').length).toBeGreaterThan(5);
 
-    // No book quantity, variance or book/variance wording anywhere in the printable layout.
-    expect(doc.textContent).not.toContain('777');
-    expect(doc.textContent).not.toMatch(/Số sổ \(|Sổ \(đóng băng\)|Chênh lệch/);
-    expect(view.getByText(/không có số sổ/)).toBeInTheDocument();
+    // The sheet shows the book quantity with its unit but no variance, and no blind-count wording.
+    expect(doc.textContent).not.toMatch(/Chênh lệch|đếm mù/);
+    expect(view.getByText(/Ghi số lượng thực đếm vào ô trống/)).toBeInTheDocument();
   });
 
   it('leaves the print layout when printing ends and changes nothing on the server', async () => {
@@ -165,10 +164,10 @@ describe('UC-121 count sheet print action', () => {
     await renderPage();
     for (let attempt = 1; attempt <= 2; attempt++) {
       fireEvent.click(printButton()!);
-      expect(await screen.findByRole('article', { name: 'Phiếu đếm kiểm kê' })).toBeInTheDocument();
+      expect(await screen.findByRole('article', { name: 'Phiếu đếm kiểm kho' })).toBeInTheDocument();
       await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(attempt));
       window.dispatchEvent(new Event('afterprint'));
-      await waitFor(() => expect(screen.queryByRole('article', { name: 'Phiếu đếm kiểm kê' })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('article', { name: 'Phiếu đếm kiểm kho' })).not.toBeInTheDocument());
       expect(document.documentElement).not.toHaveClass('count-sheet-printing');
     }
     // Printing twice is two fresh reads and nothing else was written.
@@ -180,16 +179,16 @@ describe('UC-121 count sheet print action', () => {
     printSpy.mockImplementation(() => {});
     let attempts = 0;
     respond('COUNTING', () => ++attempts === 1
-      ? HttpResponse.json({ success: false, message: 'Bạn không được giao đếm đợt kiểm kê này' }, { status: 403 })
+      ? HttpResponse.json({ success: false, message: 'Bạn không được giao thực hiện phiếu kiểm kho này' }, { status: 403 })
       : HttpResponse.json({ success: true, data: sheet() }));
     setUser('warehouse', 'worker', base);
     await renderPage();
     fireEvent.click(printButton()!);
     await waitFor(() => expect(refusal()).toBeInTheDocument());
     expect(printSpy).not.toHaveBeenCalled();
-    expect(screen.queryByRole('article', { name: 'Phiếu đếm kiểm kê' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Phiếu đếm kiểm kho' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('article', { name: 'Phiếu đếm kiểm kê' })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Phiếu đếm kiểm kho' })).toBeInTheDocument();
     await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1));
     expect(refusal()).toBeUndefined();
     expect(requests.filter(r => r.method !== 'GET')).toEqual([]);

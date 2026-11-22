@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, DetailPageSkeleton, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
-import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
+import { useGetCustodyLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
+import { formatQuantity } from '@shared/lib/format';
 import { quantityError } from '@features/return-workflows/quantity';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
 import { useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
@@ -20,8 +21,8 @@ export function CustodyDetailPage() {
   const query = useGetCustodyReceiptQuery(id, { skip: !id });
   const doc = query.currentData?.data;
   const warehouseId = doc?.header.warehouseId ?? '';
-  const { currentData: locationData, isFetching: loadingLocations } = useGetWarehouseLocationsQuery({ warehouseId }, { skip: !warehouseId || doc?.workflowStatus !== 'DRAFT' });
-  const locations = (locationData?.data.items ?? []).filter(loc => ['CUSTODY', 'QUARANTINE'].includes(loc.kind));
+  const { currentData: locationData, isFetching: loadingLocations, isError: locationError } = useGetCustodyLocationsQuery(warehouseId, { skip: !warehouseId || doc?.workflowStatus !== 'DRAFT' });
+  const locations = locationError ? [] : locationData?.data.items ?? [];
   const [post, { isLoading }] = usePostCustodyReceiptMutation();
   const [destinations, setDestinations] = useState<Record<string, string>>({});
   const [volumes, setVolumes] = useState<Record<string, string>>({});
@@ -115,12 +116,13 @@ export function CustodyDetailPage() {
         <Tag color={doc.workflowStatus === 'DRAFT' ? 'warning' : 'success'}>{status}</Tag>
       </Card>
     </div>
-    {editable && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
+    {editable && locationError && <Alert type="error" showIcon message="Không tải đủ vị trí tạm giữ. Vui lòng tải lại trang." />}
+    {editable && !locationError && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
     <Card title="Hàng tạm giữ">
       <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
         { title: 'Mặt hàng', render: (_, row) => row.productNameSnapshot ?? row.productId ?? '—' },
         { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
-        { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right', className: 'tabular-nums' },
+        { title: 'Số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => formatQuantity(row.qtyBase, row.baseUnitSnapshot) },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
         ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?

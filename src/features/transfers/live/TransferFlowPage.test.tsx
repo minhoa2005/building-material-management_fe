@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferFlowPage } from './TransferFlowPage';
-vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelExportButton: () => null, ExcelDocumentExportButton: () => <button>Xuất Excel</button> }));
+vi.mock('@shared/components/ExcelExportButton', async () => {
+  const { Button } = await import('@shared/ui');
+  return { ExcelExportButton: () => null, ExcelDocumentExportButton: () => <Button>Xuất Excel</Button> };
+});
 
 const defaultTransfer = {
   id: 'one',

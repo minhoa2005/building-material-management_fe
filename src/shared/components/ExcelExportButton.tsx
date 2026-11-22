@@ -44,8 +44,9 @@ export function ExcelExportButton({ url, params, title, rows, disabled, filterRo
       if (!data.length) { message.warning('Không có dữ liệu phù hợp để xuất.'); return; }
       await downloadWorkbook(title, data, params);
     } catch (error) {
-      const failure = error as { message?: string; error?: string; data?: { message?: string } };
-      message.error(failure.data?.message || failure.message || failure.error || 'Không thể xuất Excel. Hãy thử lại.');
+      // Rejected RTK Query payloads (`status` present) are already toasted by the global errorMiddleware.
+      const failure = error as { status?: unknown; message?: string };
+      if (failure.status === undefined) message.error(failure.message || 'Không thể xuất Excel. Hãy thử lại.');
     } finally { setBusy(false); }
   };
   return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Button className="w-auto shrink-0" variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button></div>;

@@ -113,7 +113,7 @@ describe('stocktake list search (UC-93)', () => {
     setUser(['stocktake:read', 'inventory:read']);
     renderPage();
     await screen.findByRole('link', { name: planned.documentNo });
-    fireEvent.change(screen.getByPlaceholderText('Tìm theo mã đợt kiểm kê'), { target: { value: ' KK-HN-2611 ' } });
+    fireEvent.change(screen.getByPlaceholderText('Tìm theo mã phiếu kiểm kho'), { target: { value: ' KK-HN-2611 ' } });
     await waitFor(() => expect(lastQuery().get('q')).toBe('KK-HN-2611'));
     expect(lastQuery().get('page')).toBe('1');
   });
@@ -123,17 +123,17 @@ describe('stocktake list search (UC-93)', () => {
     setUser(['stocktake:read', 'inventory:read']);
     renderPage();
     await screen.findByRole('link', { name: planned.documentNo });
-    fireEvent.change(screen.getByPlaceholderText('Tìm theo mã đợt kiểm kê'), { target: { value: 'ZZZ' } });
+    fireEvent.change(screen.getByPlaceholderText('Tìm theo mã phiếu kiểm kho'), { target: { value: 'ZZZ' } });
     server.use(http.get('*/stocktakes', ({ request }) => {
       requests.push(new URL(request.url));
       return HttpResponse.json({ success: true, data: { items: [], total: 0 } });
     }));
-    expect(await screen.findByText('Không có đợt kiểm kê nào khớp tìm kiếm và bộ lọc.')).toBeInTheDocument();
-    expect(screen.queryByText('Chưa có đợt kiểm kê nào')).not.toBeInTheDocument();
+    expect(await screen.findByText('Không có phiếu kiểm kho nào khớp tìm kiếm và bộ lọc.')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có phiếu kiểm kho nào')).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' }).at(-1)!);
     // Clearing returns to the unfiltered (cached) query: rows are back and the input is empty.
     expect(await screen.findByRole('link', { name: planned.documentNo })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Tìm theo mã đợt kiểm kê')).toHaveValue('');
+    expect(screen.getByPlaceholderText('Tìm theo mã phiếu kiểm kho')).toHaveValue('');
   });
 
   it('hides warehouse and scope pickers when the user cannot read inventory options', async () => {

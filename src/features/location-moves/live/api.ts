@@ -21,7 +21,7 @@ export type LocationMoveDetail = LocationMoveSummary & { lines: LocationMoveLine
     movements: { lineId: string; qtyBase: string }[] }[] };
 export type LocationMoveOptions = {
   warehouses: { id: string; name: string; code: string }[];
-  locations: { id: string; code: string; name?: string; kind: string; allocatable: boolean }[];
+  locations: { id: string; code: string; name?: string; kind: string; allocatable: boolean; /** Frozen by an active stocktake: neither a source nor a destination. */ lockedByStocktake?: boolean }[];
   balances: { id: string; version: number; qtyBase: string; locationId: string; locationCode: string | null;
     productName: string | null; productSku: string | null; manufacturerLot: string | null;
     qualityCode: string; baseUnit: string; piecesPerCarton: string; sealedOnly: boolean; ownerType: string;

@@ -1,4 +1,5 @@
 import { Table, Tag } from '@shared/ui';
+import { formatQuantity } from '@shared/lib/format';
 import type { ReceiptLineItem } from '../api/receiptsApi';
 import { getQualityTag } from './utils';
 
@@ -12,6 +13,6 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
         return <Tag color={quality.color} className="text-(length:--font-size-sm) text-text-main!">{quality.label}</Tag>;
       } },
-      { title: 'SL cơ bản', align: 'right', render: (_, row) => <span className="tabular-nums">{row.qtyBase ?? row.enteredQty} {row.baseUnitSnapshot}</span> },
+      { title: 'SL cơ bản', align: 'right', render: (_, row) => <span className="tabular-nums">{formatQuantity(row.qtyBase ?? row.enteredQty, row.baseUnitSnapshot)}</span> },
     ]} />;
 }

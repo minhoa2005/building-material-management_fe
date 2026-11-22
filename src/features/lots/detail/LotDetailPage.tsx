@@ -31,6 +31,7 @@ import {
   useUpdateLotMutation,
   type LotMovementItem,
 } from '@features/lots/api/lotsApi';
+import { formatQuantity } from '@shared/lib/format';
 
 export const LotDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -358,13 +359,11 @@ export const LotDetailPage: React.FC = () => {
                     key: 'quality',
                   },
                   {
-                    title: 'Số lượng (Đơn vị cơ bản)',
+                    title: 'Số lượng',
                     dataIndex: 'quantityBase',
                     key: 'qty',
                     align: 'right',
-                    render: (q: string | null, row) => row.blindCount
-                      ? <span>Ẩn khi đang kiểm kê</span>
-                      : <span className="font-mono font-bold text-brand">{q ?? '—'}</span>,
+                    render: (q: string | null) => <span className="font-mono font-bold text-brand">{q == null ? '—' : formatQuantity(q, lot.uomName || lot.uomCode)}</span>,
                   },
                 ]}
               />

@@ -1,4 +1,5 @@
 import { Table, type ColumnsType } from '@shared/ui';
+import { formatQuantity } from '@shared/lib/format';
 import type { CountSheet, CountSheetRow } from '../countSheetApi';
 import { ownerLabels, qualityLabels } from '../model';
 import { stocktakeTime } from './StocktakeOverview';
@@ -16,12 +17,12 @@ const ownerText = (row: CountSheetRow) => {
 };
 
 const rowColumns: ColumnsType<CountSheetRow> = [
-  { title: 'Sản phẩm', key: 'product', width: '26%', render: (_, row) => <><strong>{row.sku ?? 'Chưa có mã'}</strong><div>{row.productName ?? 'Chưa có tên'}</div></> },
+  { title: 'Sản phẩm', key: 'product', width: '24%', render: (_, row) => <><strong>{row.sku ?? 'Chưa có mã'}</strong><div>{row.productName ?? 'Chưa có tên'}</div></> },
   { title: 'Lô', key: 'lot', width: '12%', render: (_, row) => row.manufacturerLot ?? 'Chưa có dữ liệu' },
   { title: 'Chất lượng', key: 'quality', width: '10%', render: (_, row) => qualityLabels[row.qualityStatus] ?? row.qualityStatus },
   { title: 'Chủ hàng', key: 'owner', width: '14%', render: (_, row) => ownerText(row) },
-  { title: 'Đơn vị', key: 'unit', width: '8%', render: (_, row) => row.baseUnit ?? '' },
-  { title: 'Số lượng đếm', key: 'counted', width: '15%', render: blank },
+  { title: 'Số lượng tồn', key: 'book', width: '12%', render: (_, row) => formatQuantity(row.bookQtyBase, row.uomName || row.uomCode || row.baseUnit) },
+  { title: 'Số lượng thực đếm', key: 'counted', width: '14%', render: blank },
   { title: 'Ghi chú tình trạng', key: 'note', width: '15%', render: blank },
 ];
 
@@ -32,29 +33,29 @@ const foundColumns: ColumnsType<BlankRow> = [
   { title: 'Chất lượng', key: 'quality', width: '10%', render: blank },
   { title: 'Chủ hàng', key: 'owner', width: '12%', render: blank },
   { title: 'Đơn vị', key: 'unit', width: '8%', render: blank },
-  { title: 'Số lượng đếm', key: 'counted', width: '13%', render: blank },
+  { title: 'Số lượng thực đếm', key: 'counted', width: '13%', render: blank },
   { title: 'Ghi chú tình trạng', key: 'note', width: '13%', render: blank },
 ];
 
 const tableProps = { pagination: false, scroll: { x: undefined } } as const;
 
 /**
- * Blind count sheet for printing. It renders only what the count-sheet read
- * returns (no book quantity exists in that response) plus blank cells to fill by hand.
+ * Count sheet for printing. It renders what the count-sheet read returns (frozen book quantity with its unit)
+ * plus blank cells to fill by hand.
  */
 export function CountSheetDocument({ sheet }: { sheet: CountSheet }) {
   const { stocktake, warehouse, counters, locations } = sheet;
   const counterNames = counters.map(counter => counter.fullName || counter.username).filter(Boolean).join(', ');
-  return <article className="space-y-6" aria-label="Phiếu đếm kiểm kê">
+  return <article className="space-y-6" aria-label="Phiếu đếm kiểm kho">
     <header className="space-y-2">
-      <h1 className="text-2xl font-semibold">Phiếu đếm kiểm kê</h1>
+      <h1 className="text-2xl font-semibold">Phiếu đếm kiểm kho</h1>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
         <div><dt className="font-semibold">Số phiếu</dt><dd>{stocktake.documentNo}</dd></div>
         <div><dt className="font-semibold">Kho</dt><dd>{warehouse.code} · {warehouse.name}</dd></div>
         <div><dt className="font-semibold">Mốc chốt số sổ (UTC+7)</dt><dd>{stocktakeTime(stocktake.cutoffAt)}</dd></div>
         <div><dt className="font-semibold">Người đếm</dt><dd>{counterNames || 'Chưa phân công'}</dd></div>
       </dl>
-      <p>Phiếu đếm mù: ghi số lượng đếm thực tế vào ô trống, không có số sổ trên phiếu này.</p>
+      <p>Ghi số lượng thực đếm vào ô trống và đối chiếu với số lượng tồn trên phiếu.</p>
     </header>
 
     {locations.map(location => { const label = [location.code, location.name].filter(Boolean).join(' · ') || 'Vị trí chưa có dữ liệu'; return <section key={location.locationId} className="space-y-2" aria-label={`Vị trí ${location.code ?? label}`}>

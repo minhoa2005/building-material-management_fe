@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Descriptions, Empty, Tag } from '@shared/ui';
 import type { Stocktake } from '../api';
 import type { Labels } from '../labels';
@@ -21,19 +22,20 @@ export function StocktakeOverview({ doc, labels }: Props) {
     () => new Map(doc.counts.flatMap(count => count.correctsEmptyCountId ? [[count.correctsEmptyCountId, count] as const] : [])),
     [doc.counts],
   );
-  return <section className="min-w-0 space-y-6 !p-6" aria-label="Thông tin và phạm vi kiểm kê">
+  return <section className="min-w-0 space-y-6 !p-6" aria-label="Thông tin chung và vị trí kiểm kho">
     <Descriptions size="small" styles={descriptionStyles} column={{ xs: 1, md: 2, xl: 3 }} items={[
       { key: 'warehouse', label: 'Kho', children: labels.warehouse(doc.header.warehouseId) },
-      { key: 'plannedAt', label: 'Lịch dự kiến', children: stocktakeTime(doc.header.plannedAt) },
+      ...(doc.header.planId ? [{ key: 'plan', label: 'Thuộc kế hoạch', children: <Link to={`/stocktake-plans/${doc.header.planId}`}>{doc.header.planId}{doc.header.planPeriodNo != null ? ` · kỳ ${doc.header.planPeriodNo + 1}` : ''}</Link> }] : []),
+      { key: 'plannedAt', label: 'Thời điểm dự kiến', children: stocktakeTime(doc.header.plannedAt) },
       { key: 'cutoff', label: 'Mốc chốt số sổ (UTC+7)', children: doc.header.cutoffAt ? stocktakeTime(doc.header.cutoffAt) : doc.workflowStatus === 'PLANNED' ? 'Chưa kích hoạt' : 'Chưa có dữ liệu' },
-      { key: 'scope', label: 'Phạm vi', children: `${doc.header.scopeLocationIds.length} vị trí · ${activeLocks.size} đang khóa` },
+      { key: 'scope', label: 'Vị trí', children: `${doc.header.scopeLocationIds.length} vị trí · ${activeLocks.size} đang khóa` },
       { key: 'version', label: 'Phiên bản phạm vi', children: doc.header.scopeVersion },
       { key: 'reason', label: 'Lý do', children: doc.header.reason || 'Chưa có dữ liệu' },
       ...(doc.header.completedAt ? [{ key: 'completed', label: 'Hoàn tất (UTC+7)', children: stocktakeTime(doc.header.completedAt) }] : []),
     ]}/>
     <div className="space-y-4">
-      <h2 className="!text-lg font-semibold">Vị trí trong phạm vi</h2>
-      <p className="text-sm leading-normal text-text-secondary">Tên kho, vị trí, sản phẩm và lô là thông tin danh mục hiện tại. Số sổ và đơn vị được giữ theo snapshot của đợt kiểm kê.</p>
+      <h2 className="!text-lg font-semibold">Vị trí kiểm kho</h2>
+      <p className="text-sm leading-normal text-text-secondary">Vị trí được chọn một lần ở đây; bảng đếm bên dưới chỉ nhóm dòng hàng theo các vị trí này. Số sổ và đơn vị được giữ theo snapshot của phiếu.</p>
       {doc.header.scopeLocationIds.length ? <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {doc.header.scopeLocationIds.map(locationId => {
           const emptyCount = latestEmptyCount(doc.counts, locationId);
@@ -42,7 +44,7 @@ export function StocktakeOverview({ doc, labels }: Props) {
             <div className="break-words font-medium">{labels.location(locationId)}</div>
             <Tag>{activeLocks.has(locationId) ? 'Đang khóa' : 'Không có khóa đang hiệu lực'}</Tag>
             {!snapshotLocations.has(locationId) && <p className="text-sm leading-normal">
-              {doc.workflowStatus === 'PLANNED' ? 'Chưa chụp snapshot' : emptyCount && isZeroDecimal(emptyCount.countedQtyBase) ? `Đã xác nhận trống: 0 (lần ${emptyCount.attemptNo})` : 'Không có dòng snapshot · chưa xác nhận trống hợp lệ'}
+              {doc.workflowStatus === 'PLANNED' ? 'Chưa kích hoạt: chưa có số sổ' : emptyCount && isZeroDecimal(emptyCount.countedQtyBase) ? `Đã xác nhận trống: 0 (lần ${emptyCount.attemptNo})` : 'Không có dòng snapshot · chưa xác nhận trống hợp lệ'}
             </p>}
             {emptyAttempts.length > 0 && <details>
               <summary className="cursor-pointer rounded text-sm leading-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Lịch sử xác nhận trống ({emptyAttempts.length})</summary>
@@ -61,7 +63,7 @@ export function StocktakeOverview({ doc, labels }: Props) {
             </details>}
           </li>;
         })}
-      </ul> : <Empty description="Chưa có vị trí trong phạm vi"/>}
+      </ul> : <Empty description="Chưa có vị trí kiểm kho"/>}
     </div>
   </section>;
 }

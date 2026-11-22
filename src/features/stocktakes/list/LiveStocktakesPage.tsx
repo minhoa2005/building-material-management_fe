@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CloseOutlined } from '@ant-design/icons';
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, SearchFilterInput, Tag } from '@shared/ui';
@@ -17,8 +18,11 @@ const pageStyle = { maxWidth: 'none' } as const;
 export function LiveStocktakesPage() {
   const [page, setPage] = useState(1);
   const [searchText, setSearchText] = useState('');
-  const [applied, setApplied] = useState<StocktakeListFilters>(emptyFilters);
-  const [draft, setDraft] = useState<StocktakeListFilters>(emptyFilters);
+  // Deep links (for example the pending-reconciliation notice) may open the list with a status already applied.
+  const [params] = useSearchParams();
+  const initial = useMemo<StocktakeListFilters>(() => ({ ...emptyFilters, status: params.get('status') ?? '' }), [params]);
+  const [applied, setApplied] = useState<StocktakeListFilters>(initial);
+  const [draft, setDraft] = useState<StocktakeListFilters>(initial);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [rejected, setRejected] = useState('');
   const debounced = useDebounce(searchText.trim(), 300);
@@ -45,15 +49,16 @@ export function LiveStocktakesPage() {
   return <main className={pageClass} style={pageStyle}>
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Kiểm kê</h1>
+        <h1 className="text-2xl font-semibold">Phiếu kiểm kho</h1>
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           <div className="w-full sm:w-80">
-            <SearchFilterInput width="100%" className="max-w-full" value={searchText} placeholder="Tìm theo mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}
+            <SearchFilterInput width="100%" className="max-w-full" value={searchText} placeholder="Tìm theo mã phiếu kiểm kho" hasActiveFilter={hasFilters(applied)}
               onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
           </div>
           <Button onClick={() => q.refetch()}>Tải lại</Button>
-          <ExcelExportButton url="/stocktakes" title="Dot kiem ke" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
-          {canCreate && <Button className="w-full md:w-auto" to="/stocktakes/create">Lập kế hoạch kiểm kê</Button>}
+          <ExcelExportButton url="/stocktakes" title="Phieu kiem kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+          <Button variant="outline" className="w-full md:w-auto" to="/stocktake-plans">Kế hoạch kiểm kê</Button>
+          {canCreate && <Button className="w-full md:w-auto" to="/stocktakes/create">Tạo phiếu kiểm kho</Button>}
         </div>
       </div>
       {tags.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">

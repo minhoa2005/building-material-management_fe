@@ -29,9 +29,9 @@ export function AdjustmentExecutions({ stocktakeId, records, lines, labels }: Pr
     { title: 'Thời điểm', dataIndex: 'performedAt', render: (v?: string | null) => formatDateTime(v) },
     { title: 'Bằng chứng', dataIndex: 'evidence', render: (items: EvidenceRef[]) => <Evidence items={items} stocktakeId={stocktakeId}/> },
   ];
-  return <section className="space-y-4" aria-label="Ghi nhận thực hiện">
-    <h2 className="text-lg font-semibold">Ghi nhận thực hiện và bằng chứng</h2>
+  return <section className="space-y-4" aria-label="Thực hiện đã ghi nhận">
+    <h2 className="text-lg font-semibold">Thực hiện đã ghi nhận và bằng chứng</h2>
     <Table<ResolutionExecution> rowKey={r => `${r.itemId}|${r.performedAt}|${r.quantityBase}|${r.transactionId}`} dataSource={records} columns={columns}
-      pagination={false} locale={{ emptyText: 'Chưa có ghi nhận thực hiện' }}/>
+      pagination={false} locale={{ emptyText: 'Chưa có thực hiện nào được ghi nhận' }}/>
   </section>;
 }
