@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -159,4 +159,89 @@ it('navigates back to the previous page or falls back to /custody-receipts when 
 
   fireEvent.click(await screen.findByRole('button', { name: /Quay lại/ }));
   expect(await screen.findByText('Custody List Page')).toBeInTheDocument();
+});
+
+it('cancels a DRAFT custody receipt via CancelDraftModal when capabilities.cancel is true', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse', permissions: ['goods_receipt_inspection:read', 'goods_receipt_inspection:update'],
+  }));
+  let cancelled = false;
+  let cancelBody: unknown;
+  server.use(
+    http.get('*/custody-receipts/hold', () => wrap(
+      cancelled
+        ? { ...draft, workflowStatus: 'CANCELLED', version: 4, capabilities: {} }
+        : { ...draft, capabilities: { post: false, cancel: true } },
+    )),
+    http.post('*/custody-receipts/hold/cancel', async ({ request }) => {
+      cancelBody = await request.json();
+      cancelled = true;
+      return wrap({ id: 'hold', version: 4, workflowStatus: 'CANCELLED', resultRefs: [] });
+    }),
+  );
+
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Hủy phiếu/ }));
+  expect(await screen.findByText('Hủy phiếu tạm giữ CRCV-1')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Lý do/), { target: { value: 'Nhập nhầm phiếu kiểm' } });
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận/ }));
+
+  await waitFor(() => expect(cancelBody).toMatchObject({
+    expectedVersion: 3,
+    reason: 'Nhập nhầm phiếu kiểm',
+    operationKey: expect.any(String),
+  }));
+  expect(await screen.findByText('Phiếu tạm giữ đã hủy.')).toBeInTheDocument();
+  expect(screen.getByText('Đã hủy')).toBeInTheDocument();
+});
+
+it('shows reversal preflight blocker and reverses a POSTED custody receipt without mandatory evidence', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse', permissions: ['goods_receipt_inspection:read', 'goods_receipt_inspection:post', 'goods_receipt_inspection:reverse'],
+  }));
+  let eligible = false;
+  let reversed = false;
+  let reverseBody: unknown;
+  server.use(
+    http.get('*/custody-receipts/hold', () => wrap(
+      reversed
+        ? { ...draft, workflowStatus: 'REVERSED', version: 4, capabilities: {} }
+        : { ...draft, workflowStatus: 'POSTED', capabilities: { reversePreflight: true } },
+    )),
+    http.get('*/custody-receipts/hold/reversal-preflight', () => wrap(
+      eligible
+        ? { eligible: true, receiptVersion: 3 }
+        : { eligible: false, reason: 'Đảo phiếu nhập GR-1 trước', receiptVersion: 3 },
+    )),
+    http.get('*/purchase-documents/hold/evidence', () => wrap({ items: [] })),
+    http.post('*/custody-receipts/hold/reverse', async ({ request }) => {
+      reverseBody = await request.json();
+      reversed = true;
+      return wrap({ id: 'rev-1', version: 1, workflowStatus: 'POSTED', resultRefs: [] });
+    }),
+  );
+
+  const view = renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Đảo phiếu/ }));
+  expect(await screen.findByText('Đảo phiếu nhập GR-1 trước')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Đảo phiếu/ })).toBeDisabled();
+  view.unmount();
+
+  eligible = true;
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Đảo phiếu/ }));
+  expect(await screen.findByText('Tệp đính kèm (tùy chọn)')).toBeInTheDocument();
+  const submitBtn = within(screen.getByRole('dialog')).getByRole('button', { name: /Đảo phiếu/ });
+  await waitFor(() => expect(submitBtn).toBeEnabled());
+  fireEvent.change(screen.getByLabelText(/Lý do đảo phiếu/), { target: { value: 'Cần sửa lại kết quả kiểm' } });
+  fireEvent.click(submitBtn);
+
+  await waitFor(() => expect(reverseBody).toMatchObject({
+    expectedVersion: 3,
+    reason: 'Cần sửa lại kết quả kiểm',
+    operationKey: expect.any(String),
+  }));
+  expect(reverseBody).not.toHaveProperty('evidenceIds');
+  expect(await screen.findByText('Hàng đã gỡ khỏi sổ; sửa kết quả kiểm để nhận lại')).toBeInTheDocument();
+  expect(screen.getByText('Đã đảo')).toBeInTheDocument();
 });

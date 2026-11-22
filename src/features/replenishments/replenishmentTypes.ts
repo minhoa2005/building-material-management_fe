@@ -3,9 +3,9 @@ export type ReplenishmentWorkflowStatus =
   | 'SUBMITTED'
   | 'APPROVED'
   | 'REJECTED'
-  | 'REVISION_REQUIRED'
   | 'CANCELLED';
 
+// REVISE stays only to display approval history recorded before 22/11/2026.
 export type ReplenishmentApprovalDecision =
   | 'APPROVE'
   | 'REJECT'
@@ -361,7 +361,7 @@ export interface ReviewReplenishmentInput {
   id: string;
   expectedVersion: number;
   operationKey: string;
-  decision: 'APPROVE' | 'REJECT' | 'REVISE';
+  decision: 'APPROVE' | 'REJECT';
   reason: string;
   lines?: ReviewReplenishmentLineInput[];
 }
