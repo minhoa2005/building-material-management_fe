@@ -29,7 +29,7 @@ export function sourceBalances(options: TransferOptions | undefined, productId: 
 }
 
 export function allocateSourceLines(options: TransferOptions | undefined, transfer: TransferDetail, inputs: LineInputs) {
-  const staging = options?.locations.find((row) => row.locationType === 'STAGING' && row.isActive);
+  const staging = options?.locations.find((row) => row.locationType === 'STAGING' && row.isActive && !row.lockedByStocktake);
   if (!staging) {
     return {
       error: 'Kho nguồn chưa có ô tập kết đang hoạt động.',

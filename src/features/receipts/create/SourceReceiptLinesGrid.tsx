@@ -33,7 +33,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
-      <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? 'Viên'} disabled={disabled}
+      <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
         value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} /> },
     { title: 'Chất lượng', render: (_, row) =>
       <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}

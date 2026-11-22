@@ -14,7 +14,7 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
     { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'], prefixes: [] },
     { key: 'outbound', label: role === 'sales' ? 'Bán hàng' : 'Xuất kho', icon: <ExportOutlined />, paths: ['/issue-requests', '/orders', '/outbound-deliveries', '/goods-issues', '/warehouse/outbound-deliveries', '/picking-tasks'], prefixes: [] },
     { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/transfers'], prefixes: [] },
-    { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktakes', '/adjustments'], prefixes: [] },
+    { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktake-plans', '/stocktakes', '/adjustments'], prefixes: [] },
     { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Hàng lỗi & trả hàng', icon: <WarningOutlined />, paths: ['/defective-goods', '/returns', '/failed-deliveries', '/supplier-returns'], prefixes: [] },
     { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
     { key: 'administration', label: 'Tài khoản & phân quyền', icon: <SafetyCertificateOutlined />, paths: ['/accounts', '/roles'], prefixes: ['/accounts/', '/roles/'] },

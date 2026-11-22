@@ -44,7 +44,6 @@ export interface StocktakeAudit {
   countStartDate: string;
   managerName: string;
   participants: string[];
-  blindCount: boolean;
   countTimes: number;
   lockTransactions: boolean;
   totalLines: number;

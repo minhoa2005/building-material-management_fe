@@ -137,8 +137,8 @@ export const LotsListPage: React.FC = () => {
       key: 'stock',
       width: 140,
       render: (_, lot) => (
-        <Tag color={lot.blindCount ? 'warning' : lot.hasScopedStock ? 'blue' : 'default'}>
-          {lot.blindCount ? 'Đang kiểm kê' : lot.hasScopedStock ? 'Còn hàng' : 'Hết hàng'}
+        <Tag color={lot.hasScopedStock ? 'blue' : 'default'}>
+          {lot.hasScopedStock ? 'Còn hàng' : 'Hết hàng'}
         </Tag>
       ),
     },

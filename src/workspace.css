@@ -35,7 +35,7 @@
 .operations-page table tbody tr:last-child td { border-bottom: 0; }
 .operations-page table tbody tr:hover { background: var(--color-bg-row-active); }
 .operations-page a { text-underline-offset: 4px; }
-.operations-page > [role="alert"] { padding: 14px 18px; border: 1px solid var(--color-status-danger-border); background: var(--color-status-danger-light); color: var(--color-status-danger); border-radius: 10px; }
+.operations-page > [role="alert"]:not(.ant-alert) { padding: 14px 18px; border: 1px solid var(--color-status-danger-border); background: var(--color-status-danger-light); color: var(--color-status-danger); border-radius: 10px; }
 .operations-page > [role="status"] { padding: 14px 18px; border-radius: 10px; background: var(--color-status-success-light); color: var(--color-text-success); }
 .operations-page .ant-form-vertical .ant-form-item { margin-bottom: 16px !important; }
 .operations-page details { padding: 12px 0; border-bottom: 1px solid var(--color-border-divider); }

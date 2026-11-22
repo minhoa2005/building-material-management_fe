@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Modal, PageContainer, PageHeader, Spin, Table, Tag } from '@shared/ui';
 import { formatDate } from '@shared/lib';
+import { formatQuantity } from '@shared/lib/format';
 import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
@@ -178,7 +179,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
               ? [
                   {
                     title: 'Thỏa thuận NCC',
-                    render: (_: unknown, line: Line) => line.details?.agreedQty || 'Chưa xác minh',
+                    render: (_: unknown, line: Line) => (line.details?.agreedQty ? formatQuantity(line.details.agreedQty, line.baseUnitSnapshot) : 'Chưa xác minh'),
                   },
                 ]
               : []),
@@ -208,7 +209,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
               dataSource={x.lines}
               columns={[
                 { title: 'Sản phẩm', dataIndex: 'productNameSnapshot' },
-                { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right' },
+                { title: 'Số lượng', dataIndex: 'qtyBase', align: 'right', render: (value: string | undefined, line: Line) => formatQuantity(value, line.baseUnitSnapshot) },
                 { title: 'Hướng xử lý', render: (_, line: Line) => status(line.details?.outcome || '') },
                 { title: 'Phẩm cấp đích', render: (_, line: Line) => status(line.details?.targetQuality || '') },
               ]}
@@ -256,7 +257,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 dataIndex: 'itemId',
                 render: (id: string) => doc.lines?.find((l) => l._id === id)?.productNameSnapshot || id,
               },
-              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase' },
+              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.itemId)?.baseUnitSnapshot) },
               { title: 'Phiên bản', dataIndex: 'version' },
               { title: 'Người xác minh', dataIndex: 'verifiedBy' },
               { title: 'Ngày xác minh', dataIndex: 'verifiedAt', render: (value: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
@@ -275,7 +276,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
               { title: 'Lần kiểm tra', dataIndex: 'inspectionNo', render: (value?: number) => value ? `Lần ${value}` : '—' },
               { title: 'Ngày kiểm tra', dataIndex: 'inspectedAt', render: (value?: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
               { title: 'Mã người kiểm tra', dataIndex: 'inspectedBy', render: (value?: string) => value || '—' },
-              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value?: string) => value ? `${value} đơn vị gốc` : '—' },
+              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.returnLineId)?.baseUnitSnapshot ?? 'đơn vị gốc') },
               {
                 title: 'Kết quả',
                 render: (_, inspection) => (

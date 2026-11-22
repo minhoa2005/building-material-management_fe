@@ -53,7 +53,7 @@ export function PurchaseReceiptReview({
               ? Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
               : String(val);
         const uom = line.enteredUomCodeSnapshot;
-        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
+        const baseUnit = line.baseUnitSnapshot || uom || '(thiếu ĐVT)';
         const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
         return (
           <div className="text-right">
