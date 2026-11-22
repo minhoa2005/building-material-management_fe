@@ -34,6 +34,9 @@ import {
 import { getCurrentUser, useHasPermission } from '@shared/hooks';
 import { useMovementFilters } from '@shared/hooks/useMovementFilters';
 import { TransferDifferences } from './TransferDifferences';
+import { PickAssigneeSelect } from './PickAssigneeSelect';
+import { TransferPickConfirm, pickBody, pickError, type PickForm } from './TransferPickConfirm';
+import { TransferReviewLines, approvedFor, reviewLinesError, type ApprovedQuantities } from './TransferReviewLines';
 import {
   type TransferDetail,
   type TransferLine,
@@ -58,8 +61,15 @@ const errorText = (error: unknown) => {
   return 'Không thực hiện được thao tác. Hãy tải lại dữ liệu và thử lại.';
 };
 
-const baseQuantity = (value: string | null | undefined, line: TransferLine) => value == null
-  ? '—' : `${value} ${line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc'}`;
+// Every quantity on this page is shown in base units, with the entered pack unit in brackets (e.g. 120 Viên (10 Thùng)).
+const baseQuantity = (value: string | null | undefined, line: TransferLine) => {
+  if (value == null) return '—';
+  const base = `${value} ${line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc'}`;
+  const per = Number(line.baseUnitsPerUnit);
+  if (!line.enteredUnit || !Number.isFinite(per) || per <= 1) return base;
+  const packs = Number(value) / per;
+  return Number.isFinite(packs) ? `${base} (${Number(packs.toFixed(2))} ${line.enteredUnit})` : base;
+};
 
 function getTransferStep(transfer: TransferDetail): { current: number; status: 'process' | 'finish' | 'error' } {
   if (transfer.status === 'REJECTED' || transfer.status === 'CANCELLED') {
@@ -116,7 +126,9 @@ export function TransferFlowPage() {
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState('');
   const [reviewReason, setReviewReason] = useState('');
-  const [recipientNames, setRecipientNames] = useState<Record<string, string>>({});
+  const [approvedEdits, setApprovedEdits] = useState<ApprovedQuantities>({});
+  const [assignees, setAssignees] = useState<Record<string, string | undefined>>({});
+  const [pickForms, setPickForms] = useState<Record<string, PickForm>>({});
   const [panel,setPanel]=useState<'documents'|'tasks'|'reports'|null>(null);
   const reportPermission=useHasPermission('stock_transfer:update'),reviewReports=useHasPermission('stock_transfer:approve_variance');
   const [partialCloseReason, setPartialCloseReason] = useState('');
@@ -228,10 +240,13 @@ export function TransferFlowPage() {
       Number(line.approvedQtyBase ?? line.qtyBase),
   );
   const inTransit = (transfer.lineProgress ?? []).some((line) => Number(line.transitQtyBase) > 0);
+  // Dispatches that still have goods on the road and can be received now.
+  const receivableDispatchIds = (transfer.progress ?? []).filter((row) => row.lines.some((line) => Number(line.remainingQtyBase) > 0)).map((row) => row.dispatchId);
   const hasPostedReceipt = transfer.receipts.some((receipt) => receipt.status === 'POSTED');
   const hasUnresolvedDifference = (transfer.lineProgress ?? []).some(
     (line) => Number(line.unresolvedQtyBase) > 0,
   );
+  const hasWrittenOff = (transfer.lineProgress ?? []).some((line) => Number(line.writtenOffQtyBase ?? 0) > 0);
   const stepInfo = getTransferStep(transfer);
 
   const lineColumns: ColumnsType<TransferLine> = [
@@ -246,14 +261,20 @@ export function TransferFlowPage() {
       title: 'Sản phẩm',
       dataIndex: 'productName',
       key: 'productName',
-      render: (name: string) => <span className="font-semibold text-text-main">{name}</span>,
+      render: (name: string, line) => <div className="space-y-1 whitespace-normal">
+        <div className="font-semibold text-text-main">{name}</div>
+        {line.lotLabel && <div className="text-sm text-text-secondary">Lô {line.lotLabel}</div>}
+        {line.sourceLocations?.length ? <ul aria-label="Vị trí lấy hàng" className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
+          {line.sourceLocations.map(row => <li key={row.sourceBalanceId}>{row.locationCode} · {baseQuantity(row.qtyBase, line)}</li>)}
+        </ul> : null}
+      </div>,
     },
     {
       title: 'SL yêu cầu',
       dataIndex: 'qtyBase',
       key: 'qtyBase',
       align: 'right',
-      render: (val: string, line) => <span className="tabular-nums text-text-main">{line.enteredQty && line.enteredUnit ? `${line.enteredQty} ${line.enteredUnit}` : baseQuantity(val, line)}</span>,
+      render: (val: string, line) => <span className="tabular-nums text-text-main">{baseQuantity(val, line)}</span>,
     },
     {
       title: 'SL duyệt',
@@ -271,8 +292,7 @@ export function TransferFlowPage() {
         return <span className="tabular-nums font-semibold text-text-main">{baseQuantity(progress?.dispatchedQtyBase, line)}</span>;
       },
     },
-    ...(canReceive
-      ? [
+    ...([
           {
             title: 'Nhận tốt',
             key: 'receivedGood',
@@ -293,6 +313,18 @@ export function TransferFlowPage() {
               return (
                 <span className="tabular-nums text-text-danger">{baseQuantity(progress?.receivedDamagedQtyBase, line)}</span>
               );
+            },
+          },
+        ]),
+    ...(hasWrittenOff
+      ? [
+          {
+            title: 'Hao hụt ghi giảm',
+            key: 'writtenOff',
+            align: 'right' as const,
+            render: (_val: unknown, line: TransferLine) => {
+              const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
+              return <span className="tabular-nums text-text-danger">{baseQuantity(progress?.writtenOffQtyBase ?? '0', line)}</span>;
             },
           },
         ]
@@ -332,13 +364,60 @@ export function TransferFlowPage() {
     (task) => task.status === 'OPEN' && task.taskKind === 'PICK' && canDispatch,
   );
   const destinationAssigned=Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+  const openDifferences=(transfer.differences??[]).filter(row=>row.workflowStatus==='OPEN').length;
   const showReports=destinationAssigned && (reportPermission && transfer.status==='APPROVED' || Boolean(transfer.differences?.length)) || reviewReports && destinationAccess && Boolean(transfer.differences?.length);
-  const partialReady=transfer.status==='APPROVED'&&canReceive&&missingLines.length>0&&!inTransit&&hasPostedReceipt&&!hasUnresolvedDifference&&!draftDispatches.length&&!putawayReceipts.length&&transfer.tasks.every(task=>task.status==='CONFIRMED');
+  // What happens next and who does it, so nobody has to guess from the status chip.
+  const nextStep = (() => {
+    const source = transfer.sourceWarehouseName, destination = transfer.destinationWarehouseName;
+    if (transfer.status === 'PENDING_APPROVAL') return { what: 'Duyệt yêu cầu', who: 'Chủ cửa hàng' };
+    if (transfer.status === 'REVISION_REQUIRED') return { what: 'Chỉnh sửa và gửi lại yêu cầu', who: 'Người lập yêu cầu' };
+    if (transfer.status !== 'APPROVED') return null;
+    if (openDifferences) return { what: 'Quyết định hồ sơ chênh lệch (ghi giảm hao hụt hoặc đối chiếu phiếu nhận)', who: 'Chủ cửa hàng' };
+    if (openPickTasks.length || transfer.tasks.some((task) => task.taskKind === 'PICK' && task.status === 'OPEN')) return { what: 'Lấy hàng, đưa ra ô tập kết và bàn giao', who: `Thủ kho ${source}` };
+    if (draftDispatchesWithoutReq.length) return { what: 'Tạo nhiệm vụ lấy hàng', who: `Thủ kho ${source}` };
+    if (inTransit) return { what: 'Nhận hàng và kiểm đếm', who: `Thủ kho ${destination}` };
+    if (putawayReceipts.length || transfer.tasks.some((task) => task.taskKind === 'PUTAWAY' && task.status === 'OPEN')) return { what: 'Cất hàng vào ô đích', who: `Thủ kho ${destination}` };
+    if (!transfer.dispatches.length || missingLines.length) return { what: missingLines.length && transfer.dispatches.length ? 'Xuất bù phần còn thiếu hoặc đóng một phần' : 'Lập phiếu xuất', who: `Thủ kho ${source}` };
+    return null;
+  })();
+  const partialReady=transfer.status==='APPROVED'&&(canReceive||canDispatch)&&missingLines.length>0&&!inTransit&&hasPostedReceipt&&!hasUnresolvedDifference&&!draftDispatches.length&&!putawayReceipts.length&&transfer.tasks.every(task=>task.status==='CONFIRMED');
 
   const combinedDocuments = [
     ...transfer.dispatches.map((doc) => ({ ...doc, docKind: 'DISPATCH' as const })),
-    ...(canReceive ? transfer.receipts.map((doc) => ({ ...doc, docKind: 'RECEIPT' as const })) : []),
+    ...transfer.receipts.map((doc) => ({ ...doc, docKind: 'RECEIPT' as const })),
   ];
+
+  const statusAlert = message ? (
+        <Alert
+          type={uncertain ? 'warning' : message === 'Đã lưu thay đổi.' ? 'success' : 'error'}
+          showIcon
+          title={message}
+          action={
+            uncertain ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={commandBusy}
+                onClick={() => {
+                  const saved = pendingCommand.current;
+                  if (saved) void run(saved.operation, () => saved.execute());
+                }}
+              >
+                Kiểm tra / thử lại thao tác trước
+              </Button>
+            ) : undefined
+          }
+        />
+  ) : null;
+  const latestReview = [...(transfer.approvals ?? [])].sort((a, b) => String(b.decidedAt ?? '').localeCompare(String(a.decidedAt ?? '')))[0];
+  const reviewBanner = latestReview && ['REVISION_REQUIRED', 'REJECTED'].includes(transfer.status) ? (
+    <Alert
+      type={transfer.status === 'REJECTED' ? 'error' : 'warning'}
+      showIcon
+      title={transfer.status === 'REJECTED' ? 'Chủ cửa hàng đã từ chối yêu cầu' : 'Chủ cửa hàng yêu cầu chỉnh sửa trước khi duyệt lại'}
+      description={latestReview.reason || 'Không có ghi chú.'}
+    />
+  ) : null;
 
   return (
     <PageContainer>
@@ -362,6 +441,16 @@ export function TransferFlowPage() {
                   Cập nhật yêu cầu
                 </Button>
               )}
+            {transfer.status === 'APPROVED' && canReceive && receivableDispatchIds.length > 0 && (
+              <Button
+                variant="primary"
+                leftIcon={<ExportOutlined />}
+                className="w-full sm:w-auto"
+                onClick={() => navigate('/receipts/create?kind=TRANSFER&sourceId=' + encodeURIComponent(receivableDispatchIds[0]))}
+              >
+                Nhận hàng
+              </Button>
+            )}
             <Button
               variant="outline"
               leftIcon={<ReloadOutlined />}
@@ -390,10 +479,21 @@ export function TransferFlowPage() {
         />
       </SectionCard>
 
+      {reviewBanner}
+      {reviewReports && openDifferences > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Có ${openDifferences} hồ sơ chênh lệch chờ bạn quyết định`}
+          description="Đơn chuyển không thể hoàn tất khi còn hồ sơ chênh lệch mở."
+          action={<Button size="sm" variant="outline" onClick={() => setPanel('reports')}>Xem & xử lý</Button>}
+        />
+      )}
+
       <div className="flex flex-wrap gap-2">
         <Button htmlType="button" variant="outline" leftIcon={<FileTextOutlined aria-hidden="true" />} onClick={()=>setPanel('documents')}>Đơn phiếu ({combinedDocuments.length})</Button>
         <Button htmlType="button" variant="outline" leftIcon={<ProfileOutlined aria-hidden="true" />} onClick={()=>setPanel('tasks')}>Nhiệm vụ ({transfer.tasks.length})</Button>
-        {showReports&&<Button htmlType="button" variant="outline" leftIcon={<ExclamationCircleOutlined aria-hidden="true" />} onClick={()=>setPanel('reports')}>Báo cáo</Button>}
+        {showReports&&<Button htmlType="button" variant={openDifferences ? 'primary' : 'outline'} leftIcon={<ExclamationCircleOutlined aria-hidden="true" />} onClick={()=>setPanel('reports')}>Chênh lệch{openDifferences ? ` (${openDifferences} chờ xử lý)` : ''}</Button>}
       </div>
 
       <SectionCard className="mb-0!" title={<h2 className="m-0 text-base font-semibold text-text-main">Thông tin chung</h2>}>
@@ -426,28 +526,8 @@ export function TransferFlowPage() {
         </div>
       </SectionCard>
 
-      {message && (
-        <Alert
-          type={uncertain ? 'warning' : message === 'Đã lưu thay đổi.' ? 'success' : 'error'}
-          showIcon
-          title={message}
-          action={
-            uncertain ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={commandBusy}
-                onClick={() => {
-                  const saved = pendingCommand.current;
-                  if (saved) void run(saved.operation, () => saved.execute());
-                }}
-              >
-                Kiểm tra / thử lại thao tác trước
-              </Button>
-            ) : undefined
-          }
-        />
-      )}
+      {nextStep && <Alert type="info" title={`Bước tiếp theo: ${nextStep.what}`} description={`Người thực hiện: ${nextStep.who}`} />}
+      {statusAlert}
 
       {transfer.status === 'PENDING_APPROVAL' && canApprove && (
         <SectionCard
@@ -455,9 +535,10 @@ export function TransferFlowPage() {
           title={<h2 className="m-0 text-base font-semibold text-text-main">Duyệt yêu cầu</h2>}
         >
           <div className="space-y-4">
+            <TransferReviewLines transfer={transfer} edits={approvedEdits} onChange={setApprovedEdits} disabled={commandBusy} />
             <div>
               <label htmlFor="transfer-review-reason" className="mb-1.5 block text-xs font-semibold text-text-main">
-                Ghi chú duyệt hoặc lý do từ chối <span className="text-text-danger">*</span>
+                Ghi chú duyệt (không bắt buộc) hoặc lý do từ chối / yêu cầu chỉnh sửa
               </label>
               <Input.TextArea
                 id="transfer-review-reason"
@@ -472,7 +553,7 @@ export function TransferFlowPage() {
               <Button
                 variant="primary"
                 loading={commandBusy}
-                disabled={!reviewReason.trim() || commandBusy}
+                disabled={Boolean(reviewLinesError(transfer, approvedEdits)) || commandBusy}
                 leftIcon={<CheckCircleOutlined aria-hidden="true" />}
                 className="w-full sm:w-auto"
                 onClick={() =>
@@ -483,7 +564,10 @@ export function TransferFlowPage() {
                         idempotencyKey,
                         expectedVersion: transfer.version,
                         decision: 'APPROVE',
-                        reason: reviewReason.trim(),
+                        ...(reviewReason.trim() && { reason: reviewReason.trim() }),
+                        ...(transfer.lines.some((line) => approvedFor(line, approvedEdits) !== line.qtyBase) && {
+                          lines: transfer.lines.map((line) => ({ lineId: line.id, approvedQtyBase: approvedFor(line, approvedEdits) })),
+                        }),
                       },
                     }).unwrap(),
                   )
@@ -540,6 +624,7 @@ export function TransferFlowPage() {
 
       <Dialog open={panel === 'documents'} onClose={() => setPanel(null)} title="Đơn phiếu" width={640}>
         <div className="space-y-4">
+          {statusAlert}
           {transfer.status==='APPROVED'&&canDispatch&&missingLines.length>0&&<Button htmlType="button" variant="primary" leftIcon={<ExportOutlined aria-hidden="true" />} className="w-full sm:w-auto" onClick={()=>navigate('/goods-issues/create?reason=TRANSFER&transferId='+encodeURIComponent(transfer.id))}>Mở tạo phiếu xuất kho</Button>}
           {!combinedDocuments.length && <EmptyState variant="simple" description="Chưa có phiếu xuất hoặc nhận." />}
           {combinedDocuments.map(document => <SectionCard key={document.id} title={document.documentNo}>
@@ -549,8 +634,9 @@ export function TransferFlowPage() {
           </SectionCard>)}
         </div>
       </Dialog>
-      <Dialog open={panel === 'tasks'} onClose={() => {if(!commandBusy && !uncertain)setPanel(null);}} title="Nhiệm vụ" width={640}>
+      <Dialog open={panel === 'tasks'} onClose={() => {if(!commandBusy)setPanel(null);}} title="Nhiệm vụ" width={640}>
         <div className="space-y-4">
+          {statusAlert}
       {transfer.status === 'APPROVED' &&
         canDispatch &&
         draftDispatchesWithoutReq.map((row) => (
@@ -560,13 +646,14 @@ export function TransferFlowPage() {
                 <strong className="text-sm text-text-main">{row.documentNo}</strong>
                 <Tag color="default">Chờ lấy hàng</Tag>
               </div>
+              <PickAssigneeSelect warehouseId={transfer.sourceWarehouseId} value={assignees[row.id]} disabled={commandBusy} onChange={(id) => setAssignees({ ...assignees, [row.id]: id })} />
               <Button
                 variant="primary"
                 disabled={commandBusy}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run(`pick-requirement-${row.id}`, (idempotencyKey) =>
-                    requirement({ id: row.id, body: { idempotencyKey, expectedVersion: row.version } }).unwrap(),
+                    requirement({ id: row.id, body: { idempotencyKey, expectedVersion: row.version, ...(assignees[row.id] && { assigneeId: assignees[row.id] }) } }).unwrap(),
                   )
                 }
               >
@@ -585,17 +672,12 @@ export function TransferFlowPage() {
                 <Tag color="blue">{task.taskKind === 'PICK' ? 'Đưa hàng ra ô tập kết' : 'Cất hàng vào ô đích'}</Tag>
               </div>
               {task.taskKind === 'PICK' && (
-                <div className="max-w-md">
-                  <Input
-                    value={recipientNames[task.id] ?? ''}
-                    placeholder="Tên người nhận bàn giao"
-                    onChange={(event) => setRecipientNames({ ...recipientNames, [task.id]: event.target.value })}
-                  />
-                </div>
+                <TransferPickConfirm task={task} form={pickForms[task.id] ?? {}} disabled={commandBusy}
+                  onChange={(next) => setPickForms({ ...pickForms, [task.id]: next })} />
               )}
               <Button
                 variant="primary"
-                disabled={commandBusy || (task.taskKind === 'PICK' && !recipientNames[task.id]?.trim())}
+                disabled={commandBusy || (task.taskKind === 'PICK' && Boolean(pickError(task, pickForms[task.id] ?? {})))}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run(`confirm-task-${task.id}`, (idempotencyKey) =>
@@ -604,7 +686,7 @@ export function TransferFlowPage() {
                       body: {
                         idempotencyKey,
                         expectedVersion: task.version,
-                        ...(task.taskKind === 'PICK' ? { recipientName: recipientNames[task.id].trim() } : {}),
+                        ...(task.taskKind === 'PICK' ? pickBody(task, pickForms[task.id] ?? {}) : {}),
                       },
                     }).unwrap(),
                   )
@@ -627,7 +709,7 @@ export function TransferFlowPage() {
           </SectionCard>)}
         </div>
       </Dialog>
-      <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Báo cáo chênh lệch" width={640}>
+      <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Chênh lệch & hao hụt vận chuyển" width={720}>
         <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
       </Dialog>
 

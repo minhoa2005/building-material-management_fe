@@ -15,6 +15,7 @@ export const initialEntry = (line: EligibleLine, blank = false): Entry => ({
   quantity: blank ? '' : line.variants[0].remaining, quality: line.variants[0].quality,
   packaging: line.variants[0].packaging, volume: '', damageReason: '',
 });
+export const damagedKey = (lineId: string) => `${lineId}:damaged`;
 export const qualityLabels: Record<SourceQuality, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', BLOCKED: 'Cách ly' };
 
 export function allowedLocation(kind: SourceKind, quality: SourceQuality, location: WarehouseLocationOption) {
@@ -27,6 +28,8 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   locations: WarehouseLocationOption[]; disabled: boolean;
 }) {
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
+  // Transfers receive good and damaged pieces of the same dispatch line in one receipt: damaged is a second, optional entry.
+  const damaged = (row: EligibleLine): Entry => entries[damagedKey(row.id)] ?? { ...initialEntry(row, true), quality: 'DAMAGED' };
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Số lô', dataIndex: 'lot' },
@@ -35,15 +38,15 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
         value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} /> },
-    { title: 'Chất lượng', render: (_, row) =>
+    ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
       <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}
         onChange={quality => {
           const variant = row.variants.find(variant => variant.quality === quality)!;
           onChange(row.id, { ...entry(row), quality, quantity: kind === 'CUSTOMER_RETURN' ? '' : variant.remaining, packaging: variant.packaging,
             locationId: undefined, volume: '', damageReason: '' });
-        }} /> },
-    { title: 'Vị trí nhận', render: (_, row) =>
+        }} /> }]),
+    { title: kind === 'TRANSFER' ? 'Vị trí nhận hàng tốt' : 'Vị trí nhận', render: (_, row) =>
       <Select aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
         value={entry(row).locationId} options={locations.filter(loc => allowedLocation(kind, entry(row).quality, loc))
           .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
@@ -61,10 +64,18 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
       </label>}
     </div>,
   });
-  if (kind === 'TRANSFER') columns.push({
-    title: 'Lý do hư hỏng', render: (_, row) => entry(row).quality === 'DAMAGED'
-      ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={entry(row).damageReason}
-          onChange={e => onChange(row.id, { ...entry(row), damageReason: e.target.value })} /> : '—',
-  });
+  if (kind === 'TRANSFER') columns.push(
+    { title: 'SL hư hỏng (nếu có)', align: 'right', render: (_, row) =>
+      <CartonQtyInput label={`SL hư hỏng ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+        value={damaged(row).quantity} onChange={quantity => onChange(damagedKey(row.id), { ...damaged(row), quantity })} /> },
+    { title: 'Vị trí cách ly', render: (_, row) =>
+      <Select aria-label="Vị trí cách ly" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled || !damaged(row).quantity}
+        value={damaged(row).locationId} options={locations.filter(loc => allowedLocation(kind, 'DAMAGED', loc))
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+        onChange={locationId => onChange(damagedKey(row.id), { ...damaged(row), locationId })} /> },
+    { title: 'Lý do hư hỏng', render: (_, row) => damaged(row).quantity
+      ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={damaged(row).damageReason}
+          onChange={e => onChange(damagedKey(row.id), { ...damaged(row), damageReason: e.target.value })} /> : '—' },
+  );
   return <Table<EligibleLine> rowKey="id" dataSource={rows} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />;
 }
