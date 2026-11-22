@@ -38,7 +38,7 @@ export function LiveAdjustmentsPage() {
   const tags = filterTags(applied, labels);
   const filtered = !!search || hasFilters(applied);
 
-  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem yêu cầu điều chỉnh tồn kho"/></main>;
+  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem lịch sử phương án"/></main>;
 
   const apply = (next: AdjustmentFilters) => { setApplied(next); setPage(1); };
   const openDrawer = () => { setDraft(applied); setDrawerOpen(true); };
@@ -47,15 +47,16 @@ export function LiveAdjustmentsPage() {
   return <main className={pageClass} style={pageStyle}>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Yêu cầu điều chỉnh tồn kho</h1>
+        <h1 className="text-2xl font-semibold">Lịch sử phương án</h1>
+        <p className="text-text-secondary">Chỉ xem: các phương án xử lý chênh lệch kiểm kê lập trước ngày 22/11/2026. Từ nay Chủ cửa hàng duyệt chênh lệch ngay trên phiếu kiểm kê.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => q.refetch()}>Tải lại</Button>
-        <ExcelExportButton url="/stocktakes/resolution-plans" title="Dieu chinh ton kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+        <ExcelExportButton url="/stocktakes/resolution-plans" title="Lich su phuong an" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
       </div>
     </div>
     <div className="flex flex-col items-end gap-2">
-      <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã yêu cầu hoặc mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}
+      <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã phương án hoặc mã phiếu kiểm kê" hasActiveFilter={hasFilters(applied)}
         onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
       {tags.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
         {tags.map(t => <Tag key={t.key} closable closeIcon={<CloseOutlined aria-label={`Bỏ bộ lọc ${t.label}`}/>}

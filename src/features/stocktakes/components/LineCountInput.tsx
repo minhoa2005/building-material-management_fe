@@ -1,0 +1,108 @@
+import { memo, useState } from 'react';
+import { CheckCircleOutlined } from '@ant-design/icons';
+import { Button, Input, Select } from '@shared/ui';
+import { formatQuantity } from '@shared/lib/format';
+import type { StocktakeLine } from '../api';
+import { compareDecimal, isNonNegativeDecimal, subDecimal } from '../decimal';
+import { countPrecisionProblem, toCountedValue, type CountedValue, type UnitChoice } from '../countUnits';
+import { unitOf } from '../model';
+import { useDraft, type DraftStore } from './countDrafts';
+import { DifferenceCell } from './LineCells';
+
+const INVALID = 'Nhập số không âm (ví dụ 12 hoặc 12,5).';
+
+/** The unit a line is being counted in (defaults to its base unit, the first choice). */
+function useChosenUnit(units: DraftStore, id: string, choices: UnitChoice[]): UnitChoice {
+  const code = useDraft(units, id);
+  return choices.find(choice => choice.code === code) ?? choices[0];
+}
+
+type InputProps = {
+  line: StocktakeLine;
+  store: DraftStore;
+  /** Per-line unit being entered; only lines with several choices ever write to it. */
+  units: DraftStore;
+  /** Base unit first; a line with one choice shows the plain box without a unit switch. */
+  choices: UnitChoice[];
+  editable: boolean;
+  /** The Owner asked for a recount and no newer attempt exists yet: an unchanged number must still be recorded. */
+  pendingRecount: boolean;
+  /** Reason used for a recount of a line the Owner sent back; empty for ordinary lines, which then need a typed reason. */
+  defaultReason: string;
+  saving: boolean;
+  error: string;
+  onSave: (line: StocktakeLine, counted: CountedValue, reason: string) => void;
+};
+
+/**
+ * The always-visible count box of one line. Draft and reason live here, so typing does not re-render the table; the
+ * value is handed to the table only when saved (blur with a changed value, Enter or the explicit buttons). Lines whose
+ * product has more than one countable unit get a compact unit switch; what is typed converts to the base unit.
+ */
+export const LineCountInput = memo(function LineCountInput({ line, store, units, choices, editable, pendingRecount, defaultReason, saving, error, onSave }: InputProps) {
+  const id = line.snapshotId;
+  const draft = useDraft(store, id);
+  const choice = useChosenUnit(units, id, choices);
+  const base = choices[0];
+  const inBase = choice.code === base.code;
+  const [reason, setReason] = useState('');
+  const [localError, setLocalError] = useState('');
+  // Another unit has no stored typed value to show, so its box starts empty; the base unit shows the saved count.
+  const value = draft ?? (inBase ? line.countedQtyBase ?? '' : '');
+  const counted = draft === undefined ? null : toCountedValue(draft, choice, base);
+  const dirty = draft !== undefined && (inBase ? draft.trim() !== (line.countedQtyBase ?? '')
+    : counted === null ? draft.trim() !== '' : line.countedQtyBase === null || compareDecimal(counted.total, line.countedQtyBase) !== 0);
+  const needsReason = dirty && line.attemptCount > 0 && !defaultReason;
+  const shownError = localError || error;
+  const label = `Số lượng thực tế ${line.sku ?? ''} lô ${line.manufacturerLot ?? ''}`.trim();
+
+  const submit = () => {
+    const text = value.trim();
+    if (!text) return;
+    const result = toCountedValue(text, choice, base);
+    if (!result) { setLocalError(INVALID); return; }
+    const precisionProblem = countPrecisionProblem(text, result);
+    if (precisionProblem) { setLocalError(precisionProblem); return; }
+    const unchanged = line.countedQtyBase !== null && compareDecimal(result.total, line.countedQtyBase) === 0;
+    // An ordinary unchanged value is not a new count; a line sent back for recount needs its new attempt even when equal.
+    if (unchanged && !pendingRecount) { setLocalError(''); return; }
+    const reasonText = reason.trim() || defaultReason;
+    if (line.attemptCount > 0 && !reasonText) { setLocalError('Nhập lý do đếm lại rồi bấm Lưu.'); return; }
+    setLocalError('');
+    onSave(line, result, reasonText);
+  };
+
+  const switchUnit = choices.length > 1
+    ? <Select size="small" className="w-24" aria-label={`Đơn vị đếm ${line.sku ?? ''}`} value={choice.code} disabled={!editable}
+      options={choices.map(option => ({ value: option.code, label: option.name }))}
+      onChange={code => { units.set(id, code); store.set(id, undefined); setLocalError(''); }}/>
+    : undefined;
+
+  return <div className="space-y-1">
+    <Input inputMode="decimal" aria-label={label} suffix={switchUnit ? undefined : unitOf(line)} addonAfter={switchUnit}
+      value={value} disabled={!editable} status={shownError ? 'error' : undefined}
+      onChange={event => { store.set(id, event.target.value.replace(',', '.')); setLocalError(''); }}
+      // Tabbing through an untouched box must not record anything (a draft kept after a save is not a new count);
+      // only a changed value is saved on blur. Enter and the explicit buttons are the deliberate way to resubmit.
+      onBlur={() => { if (dirty) submit(); }} onPressEnter={submit}/>
+    {!inBase && counted && <div className="text-sm leading-normal tabular-nums text-text-secondary" aria-live="polite">= {formatQuantity(counted.total, base.name)}</div>}
+    {needsReason && <Input aria-label={`Lý do đếm lại ${line.sku ?? ''}`} placeholder="Lý do đếm lại" value={reason}
+      onChange={event => setReason(event.target.value)} onPressEnter={submit}
+      addonAfter={<Button size="small" variant="link" onClick={submit}>Lưu</Button>}/>}
+    {editable && pendingRecount && !dirty && !saving && value.trim() !== '' && <Button size="small" variant="outline" onClick={submit}>Xác nhận số này</Button>}
+    {shownError && <div role="alert" className="text-sm leading-normal text-text-danger">{shownError}</div>}
+    {saving ? <div className="text-sm leading-normal text-text-secondary">Đang lưu…</div>
+      : !dirty && line.attemptCount > 0 && !shownError && !pendingRecount && <div className="text-sm leading-normal text-text-secondary"><CheckCircleOutlined/> Đã lưu · lần {line.attemptCount}</div>}
+  </div>;
+});
+
+type DifferenceProps = { line: StocktakeLine; store: DraftStore; units: DraftStore; choices: UnitChoice[] };
+
+/** Difference of a line in the base unit; follows the draft (converted from the chosen unit) while it is typed. */
+export const LineDifference = memo(function LineDifference({ line, store, units, choices }: DifferenceProps) {
+  const draft = useDraft(store, line.snapshotId)?.trim();
+  const choice = useChosenUnit(units, line.snapshotId, choices);
+  const counted = draft ? toCountedValue(draft, choice, choices[0]) : null;
+  const preview = counted && isNonNegativeDecimal(counted.total) ? subDecimal(counted.total, line.bookQtyBase) : line.differenceBase;
+  return <DifferenceCell diff={preview} unit={unitOf(line)}/>;
+});

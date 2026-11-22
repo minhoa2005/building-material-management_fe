@@ -7,19 +7,15 @@ import { ActionForm, errorText } from '@features/sales-execution';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useStocktakeDetailQuery, useStocktakePlanningOptionsQuery } from './api';
 import { useStocktakeLabels } from './labels';
-import { byPlanVersionDesc, coverage, hasDiscrepancy, isFullyExecuted, reconRows, selectedCountsOf, stocktakeStatusLabels } from './model';
+import { byPlanVersionDesc, coverage, isDifferent, isLegacyStatus, lineStatusLabels, stocktakeStatusLabels } from './model';
 import { CANCELLABLE_STATUSES, CancelStocktake } from './components/CancelStocktake';
-import { REOPENABLE_STATUSES, ReopenCounting } from './components/ReopenCounting';
-import { ClosePanel } from './components/ClosePanel';
-import { CountPanel } from './components/CountPanel';
-import { ExecutionPanel } from './components/ExecutionPanel';
 import { CountSheetPrint } from './components/CountSheetPrint';
-import { PlanEditPanel } from './components/PlanEditPanel';
-import { PlanFields, planFieldsBody } from './components/PlanFields';
+import { CountTable } from './components/CountTable';
 import { PlanHistory } from './components/PlanHistory';
-import { PlanReviewPanel } from './components/PlanReviewPanel';
-import { ReconcileTable } from './components/ReconcileTable';
-import { ResolutionPlanForm } from './components/ResolutionPlanForm';
+import { ReconcileAction } from './components/ReconcileAction';
+import { ReconciliationTable } from './components/ReconciliationTable';
+import { SlipEditPanel } from './components/SlipEditPanel';
+import { SlipFields, slipFieldsBody } from './components/SlipFields';
 import { StocktakeOverview, stocktakeTime } from './components/StocktakeOverview';
 
 export { stocktakeStatusLabels };
@@ -27,17 +23,19 @@ export { LiveStocktakesPage } from './list/LiveStocktakesPage';
 
 const pageClass = 'operations-page w-full min-w-0 space-y-6 p-6';
 const pageStyle = { maxWidth: 'none' } as const;
-const BackToList = () => <Button type="link" to="/stocktakes" icon={<ArrowLeftOutlined/>} className="!px-0">Danh sách kiểm kê</Button>;
+const BackToList = () => <Button type="link" to="/stocktakes" icon={<ArrowLeftOutlined/>} className="!px-0">Danh sách phiếu kiểm kho</Button>;
 
-/** Who acts next, so every role sees why the session is waiting. */
-function nextStep(status: string, discrepancy: boolean, readyToClose: boolean): string | undefined {
+/** Who acts next, so every role sees why the slip is waiting. */
+function nextStep(status: string, recounting: boolean, discrepancy: boolean): string | undefined {
   switch (status) {
-    case 'PLANNED': return 'nhân viên kho được giao kích hoạt đóng băng phạm vi.';
-    case 'COUNTING': return 'nhân viên được giao đếm đủ mọi mục rồi đối chiếu phạm vi.';
-    case 'RECONCILING': return discrepancy ? 'nhân viên được giao gửi phương án xử lý chênh lệch.' : 'Chủ cửa hàng chốt kiểm kê.';
-    case 'PENDING_APPROVAL': return 'Chủ cửa hàng duyệt hoặc từ chối phương án.';
-    case 'APPROVED': case 'IN_PROGRESS': return readyToClose ? 'Chủ cửa hàng chốt kiểm kê.' : 'nhân viên được giao ghi nhận thực hiện đủ mọi dòng phương án.';
-    default: return undefined;
+    case 'PLANNED': return 'nhân viên kho được giao kích hoạt đóng băng vị trí.';
+    case 'COUNTING': return recounting
+      ? 'nhân viên được giao đếm lại các dòng được yêu cầu rồi đối chiếu.'
+      : 'nhân viên được giao nhập số lượng thực tế cho mọi dòng rồi đối chiếu.';
+    case 'RECONCILING': return discrepancy
+      ? 'Chủ cửa hàng duyệt chênh lệch (tồn kho cập nhật theo số thực tế) hoặc yêu cầu đếm lại.'
+      : 'Chủ cửa hàng duyệt để đóng phiếu (không có chênh lệch).';
+    default: return isLegacyStatus(status) ? 'Chủ cửa hàng yêu cầu đếm lại để đưa phiếu về quy trình hiện tại.' : undefined;
   }
 }
 
@@ -45,14 +43,16 @@ export function LiveStocktakeCreatePage() {
   const navigate = useNavigate();
   const allowed = useHasPermission('stocktake:create');
   const options = useStocktakePlanningOptionsQuery(undefined, { skip: !allowed });
-  if (!allowed) return <main className={pageClass} style={pageStyle}><Alert type="warning" showIcon message="Chỉ Chủ cửa hàng được lập kế hoạch kiểm kê."/></main>;
+  if (!allowed) return <main className={pageClass} style={pageStyle}><Alert type="warning" showIcon message="Chỉ Chủ cửa hàng được tạo phiếu kiểm kho."/></main>;
   return <main className={pageClass} style={pageStyle}>
     <BackToList/>
-    <h1 className="text-2xl font-semibold">Lập kế hoạch kiểm kê</h1>
+    <h1 className="text-2xl font-semibold">Tạo phiếu kiểm kho</h1>
+    <Alert type="info" showIcon message="Phiếu kiểm kho này tạo thủ công, không thuộc kế hoạch nào."
+      description={<>Với kiểm kho định kỳ (tháng/quý/năm), hãy lập <Button type="link" to="/stocktake-plans/create" className="!px-0">kế hoạch kiểm kê</Button> rồi tạo phiếu từ kế hoạch.</>}/>
     {options.error && <Alert type="error" showIcon message={errorText(options.error)}/>}
-    <ActionForm title="Tạo kế hoạch kiểm kê" url="/stocktakes" prepare={v => ({ ...planFieldsBody(v), warehouseId: v.warehouseId })}
+    <ActionForm title="Tạo phiếu kiểm kho" url="/stocktakes" prepare={v => ({ ...slipFieldsBody(v), warehouseId: v.warehouseId })}
       onDone={id => navigate('/stocktakes/' + id)}>
-      <PlanFields options={options.data}/>
+      <SlipFields options={options.data}/>
     </ActionForm>
   </main>;
 }
@@ -63,50 +63,40 @@ export function LiveStocktakePage() {
   const q = useStocktakeDetailQuery(id, { skip: !canRead || !id });
   const doc = q.currentData;
   const labels = useStocktakeLabels(doc?.lookups, true);
-  const canEditPlan = useHasPermission('stocktake:create');
+  const canEditSlip = useHasPermission('stocktake:create');
   const canExport = useHasPermission('stocktake:export');
   const canUpdate = useHasPermission('stocktake:update');
   const canReconcile = useHasPermission('stocktake:reconcile');
-  const canSubmitPlan = useHasPermission('stock_adjustment:create');
-  const canExecute = useHasPermission('stock_adjustment:update');
-  const canReview = useHasPermission('stock_adjustment:approve');
-  const canClose = useHasPermission('stock_adjustment:post');
-  const rows = useMemo(() => (doc ? reconRows(doc) : []), [doc]);
+  const canApprove = useHasPermission('stock_adjustment:post');
   const progress = useMemo(() => (doc ? coverage(doc) : undefined), [doc]);
 
-  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem đợt kiểm kê"/></main>;
+  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem phiếu kiểm kho"/></main>;
   if (q.error) {
     const code = 'status' in q.error ? q.error.status : undefined;
     return <main className={pageClass} style={pageStyle}>
       <Result status={code === 403 ? '403' : code === 404 ? '404' : 'error'}
-        title={code === 403 ? 'Bạn không có quyền xem đợt kiểm kê này' : code === 404 ? 'Không tìm thấy đợt kiểm kê' : 'Không tải được chi tiết kiểm kê'}
+        title={code === 403 ? 'Bạn không có quyền xem phiếu kiểm kho này' : code === 404 ? 'Không tìm thấy phiếu kiểm kho' : 'Không tải được chi tiết phiếu kiểm kho'}
         subTitle={code === 403 || code === 404 ? undefined : errorText(q.error)}
-        extra={<div className="flex flex-col justify-center gap-4 md:flex-row"><Button type="default" to="/stocktakes">Về danh sách kiểm kê</Button>{code !== 403 && code !== 404 && <Button className="w-full md:w-auto" onClick={() => q.refetch()}>Thử lại</Button>}</div>}/>
+        extra={<div className="flex flex-col justify-center gap-4 md:flex-row"><Button type="default" to="/stocktakes">Về danh sách phiếu kiểm kho</Button>{code !== 403 && code !== 404 && <Button className="w-full md:w-auto" onClick={() => q.refetch()}>Thử lại</Button>}</div>}/>
     </main>;
   }
-  if (!doc || !progress) return <main className={pageClass} style={pageStyle}><section className="!p-6"><div role="status" aria-label="Đang tải chi tiết kiểm kê"><Skeleton active paragraph={{ rows: 6 }}/></div></section></main>;
+  if (!doc || !progress) return <main className={pageClass} style={pageStyle}><section className="!p-6"><div role="status" aria-label="Đang tải chi tiết phiếu kiểm kho"><Skeleton active paragraph={{ rows: 6 }}/></div></section></main>;
 
   const status = doc.workflowStatus;
   const userId = getCurrentUser()?.id;
   const assigned = !!userId && doc.header.assignedCounterIds.includes(userId);
+  const legacy = isLegacyStatus(status);
+  const recounting = (doc.header.recountLines ?? []).length > 0;
   const plans = [...doc.resolutionPlans].sort(byPlanVersionDesc);
-  const pendingPlan = plans.find(p => p.workflowStatus === 'PENDING_APPROVAL');
-  const activePlan = plans.find(p => p.workflowStatus === 'APPROVED' || p.workflowStatus === 'EXECUTED');
-  // A session cancelled before any reconciliation stays blind: the server omits its book quantities.
-  const bookVisible = status !== 'PLANNED' && status !== 'COUNTING' && (status !== 'CANCELLED' || doc.snapshots.some(row => row.bookQtyBase !== undefined));
-  const discrepancy = bookVisible && hasDiscrepancy(rows);
-  // progress.missing counts the latest attempts; the row check below validates the explicitly selected attempt.
-  const comparisonReady = progress.missing === 0 && rows.every(row => row.count && row.bookQtyBase !== undefined);
-  // Mirrors the backend: only an activated session has a snapshot; the Owner or an assigned counter may print it.
+  const discrepancy = doc.lines.some(isDifferent);
+  const hasSettled = doc.lines.some(line => line.status === 'SETTLED');
+  // Mirrors the backend: only an activated slip has a snapshot; the Owner or an assigned counter may print it.
   const canPrintSheet = canExport && status !== 'PLANNED' && status !== 'CANCELLED' && (getCurrentUser()?.role === 'owner' || assigned);
-  const staffBlocked = (canUpdate || canReconcile || canSubmitPlan || canExecute) && !assigned && status !== 'COMPLETED';
-
-  const closeWithoutPlan = status === 'RECONCILING' && comparisonReady && !discrepancy;
-  const closeWithPlan = comparisonReady && (status === 'APPROVED' || status === 'IN_PROGRESS') && !!activePlan && isFullyExecuted(activePlan);
-
-  const next = nextStep(status, discrepancy, closeWithPlan);
-  const canCancel = canEditPlan && CANCELLABLE_STATUSES.includes(status);
-  const canReopen = canEditPlan && REOPENABLE_STATUSES.includes(status);
+  const staffBlocked = (canUpdate || canReconcile) && !assigned && status !== 'COMPLETED' && status !== 'CANCELLED';
+  const next = nextStep(status, recounting, discrepancy);
+  const canCancel = canEditSlip && CANCELLABLE_STATUSES.includes(status) && !hasSettled;
+  const showLines = status !== 'PLANNED' && doc.lines.length + progress.total > 0;
+  const exportDocument = { ...doc, items: doc.lines.map(line => ({ ...line, location: labels.location(line.locationId), status: lineStatusLabels[line.status] })) };
 
   return <main className={pageClass} style={pageStyle}>
     <BackToList/>
@@ -115,43 +105,36 @@ export function LiveStocktakePage() {
         <h1 className="flex flex-wrap items-center gap-4 !text-2xl !leading-tight font-semibold">{doc.documentNo} <Tag>{stocktakeStatusLabels[status] ?? status}</Tag></h1>
         {next && <p className="text-sm leading-normal text-text-secondary">Bước tiếp theo: {next}</p>}
       </div>
-      {(canPrintSheet || canCancel || canReopen) && <div className="flex flex-wrap items-center gap-2">
-        {canPrintSheet && <ExcelDocumentExportButton document={{ ...doc, items: rows }} title={doc.documentNo} />}
+      {(canPrintSheet || canCancel) && <div className="flex flex-wrap items-center gap-2">
+        {canPrintSheet && <ExcelDocumentExportButton document={exportDocument} title={doc.documentNo} />}
         {canPrintSheet && <CountSheetPrint stocktakeId={doc.id}/>}
-        {canReopen && <ReopenCounting doc={doc}/>}
         {canCancel && <CancelStocktake doc={doc}/>}
       </div>}
     </div>
-    {status === 'CANCELLED' && <Alert type="warning" showIcon message="Đợt kiểm kê đã hủy. Các vị trí đã được mở khóa, tồn kho không thay đổi."
+    {status === 'CANCELLED' && <Alert type="warning" showIcon message="Phiếu kiểm kho đã hủy. Các vị trí đã được mở khóa, tồn kho không thay đổi."
       description={doc.cancelReason ? `Lý do: ${doc.cancelReason}${doc.cancelledAt ? ` · ${stocktakeTime(doc.cancelledAt)}` : ''}` : undefined}/>}
+    {legacy && <Alert type="info" showIcon message="Phiếu này được lập theo quy trình cũ (phương án xử lý chênh lệch đã bỏ)."
+      description="Lịch sử phương án chỉ để xem. Chủ cửa hàng yêu cầu đếm lại để đưa phiếu về bước đếm, sau đó duyệt chênh lệch theo quy trình hiện tại."/>}
     <StocktakeOverview doc={doc} labels={labels}/>
     {q.isFetching && <Alert type="info" message="Đang cập nhật…"/>}
-    {staffBlocked && <Alert type="warning" showIcon message="Bạn không được giao thực hiện đợt kiểm kê này."/>}
+    {staffBlocked && <Alert type="warning" showIcon message="Bạn không được giao thực hiện phiếu kiểm kho này."/>}
 
-    {status === 'PLANNED' && canEditPlan && <PlanEditPanel doc={doc}/>}
-    {status === 'PLANNED' && canUpdate && assigned && <ActionForm title="Kích hoạt đóng băng phạm vi" url={`/stocktakes/${doc.id}/activate`} version={doc.version} prepare={() => ({})}>
-      <Alert type="warning" showIcon message="Kích hoạt chụp nhanh số liệu sổ và khóa toàn bộ vị trí trong phạm vi. Nếu không đóng băng được an toàn, hệ thống không để lại khóa hay ảnh chụp từng phần."/>
+    {status === 'PLANNED' && canEditSlip && <SlipEditPanel doc={doc}/>}
+    {status === 'PLANNED' && canUpdate && assigned && <ActionForm title="Kích hoạt đóng băng vị trí" url={`/stocktakes/${doc.id}/activate`} version={doc.version} prepare={() => ({})}>
+      <Alert type="warning" showIcon message="Kích hoạt chụp nhanh số sổ và khóa toàn bộ vị trí kiểm kho. Nếu không đóng băng được an toàn, hệ thống không để lại khóa hay ảnh chụp từng phần."/>
     </ActionForm>}
 
-    {status === 'COUNTING' && (canUpdate || canReconcile) && assigned
-      ? <CountPanel doc={doc} labels={labels} canCount={canUpdate} canReconcile={canReconcile}/>
-      : status === 'COUNTING' && <Alert type="info" showIcon message={`Đang đếm: đã đếm ${progress.counted}/${progress.total} mục. Số sổ được ẩn cho đến khi đối chiếu.`}/>}
+    {status === 'COUNTING' && <section className="min-w-0 space-y-4 !p-6" aria-label="Bảng đếm">
+      <h2 className="!text-lg font-semibold">Nhập số lượng thực tế</h2>
+      <Alert type="info" showIcon message={`Đã đếm ${progress.counted}/${progress.total} mục. Nhập số lượng thực tế vào từng dòng; kết quả được lưu khi rời ô nhập hoặc nhấn Enter.`}/>
+      <CountTable doc={doc} labels={labels} canCount={canUpdate && assigned}/>
+      {canReconcile && assigned && <ReconcileAction doc={doc}/>}
+    </section>}
 
-    <ReconcileTable stocktakeId={doc.id} rows={rows} labels={labels} counts={doc.counts} blind={!bookVisible} planned={status === 'PLANNED'}/>
-    {bookVisible && status !== 'CANCELLED' && !comparisonReady && <Alert type="warning" showIcon message="Chưa đủ số sổ hoặc kết quả đếm hợp lệ để đối chiếu. Không thể kết luận khớp sổ hoặc chốt trực tiếp."/>}
-
-    {status === 'RECONCILING' && comparisonReady && !discrepancy && <Alert type="success" showIcon message="Số đếm khớp số sổ. Chủ cửa hàng có thể chốt trực tiếp, không cần phương án xử lý."/>}
-    {status === 'RECONCILING' && discrepancy && (canSubmitPlan && assigned
-      ? <ResolutionPlanForm doc={doc} rows={rows} labels={labels}/>
-      : <Alert type="info" showIcon message="Có chênh lệch. Nhân viên kho được giao cần gửi phương án xử lý để Chủ cửa hàng duyệt."/>)}
-
-    {status === 'PENDING_APPROVAL' && pendingPlan && <PlanReviewPanel doc={doc} plan={pendingPlan} canReview={canReview} currentUserId={userId}/>}
-    {(status === 'APPROVED' || status === 'IN_PROGRESS') && activePlan && <ExecutionPanel doc={doc} plan={activePlan} canRecord={canExecute && assigned}/>}
-
-    {canClose && (closeWithoutPlan || closeWithPlan) && <ClosePanel doc={doc} plan={closeWithPlan ? activePlan : undefined} selectedCounts={selectedCountsOf(doc, rows)}/>}
-    {canClose && (status === 'APPROVED' || status === 'IN_PROGRESS') && !closeWithPlan && <Alert type="info" showIcon message="Chưa thể chốt: kho cần ghi nhận đủ số lượng và bằng chứng cho mọi dòng của phương án."/>}
-
-    {status === 'COMPLETED' && <Alert type="success" showIcon message="Đợt kiểm kê đã hoàn tất, tồn kho đã ghi sổ và các vị trí đã mở khóa."/>}
-    <PlanHistory plans={status === 'COMPLETED' ? plans : plans.filter(p => p._id !== pendingPlan?._id && p._id !== activePlan?._id)}/>
+    {(status === 'RECONCILING' || legacy || status === 'COMPLETED' || status === 'CANCELLED') && showLines && <ReconciliationTable doc={doc} labels={labels}
+      canApprove={canApprove && status === 'RECONCILING'} canRecount={canEditSlip && (status === 'RECONCILING' || legacy)} legacy={legacy}/>}
+    {status === 'RECONCILING' && !canApprove && !canEditSlip && <Alert type="info" showIcon message="Đã đối chiếu. Chủ cửa hàng sẽ duyệt chênh lệch hoặc yêu cầu đếm lại."/>}
+    {status === 'COMPLETED' && <Alert type="success" showIcon message="Phiếu kiểm kho đã hoàn tất, tồn kho đã cập nhật theo số thực tế và các vị trí đã mở khóa."/>}
+    <PlanHistory plans={plans}/>
   </main>;
 }

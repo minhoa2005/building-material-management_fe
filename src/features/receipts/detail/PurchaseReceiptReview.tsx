@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { formatCurrency, formatDate, formatViNumber, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
+import { formatCurrency, formatDate, formatQuantity, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
 import { useCurrentRole } from '@shared/hooks';
 import {
   ProductSpecificationCell,
@@ -30,6 +30,8 @@ interface ResolvedReceiptRow {
   line: ReceivingDocumentLine;
   index: number;
   spec: ProductSpecInfo | null;
+  baseUnit: string | null;
+  enteredUnit: string | null;
   sku: string | null;
   name: string | null;
   unitPrice: string | null;
@@ -97,6 +99,8 @@ export function PurchaseReceiptReview({
           poLine?.productSpec ??
           (line.productId ? productLookup.get(line.productId) : undefined) ??
           null;
+        const baseUnit = line.baseUnitSnapshot?.trim() || spec?.baseUnit?.trim() || null;
+        const enteredUnit = line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit || baseUnit;
         const sku = line.productSkuSnapshot ?? spec?.sku ?? poLine?.product?.sku ?? null;
         const name = line.productNameSnapshot ?? spec?.name ?? poLine?.product?.name ?? null;
         const note = line.note ?? line.poLineNote ?? poLine?.note ?? line.details?.handlingNote ?? null;
@@ -122,6 +126,8 @@ export function PurchaseReceiptReview({
           line,
           index,
           spec,
+          baseUnit,
+          enteredUnit,
           sku,
           name,
           unitPrice,
@@ -134,6 +140,8 @@ export function PurchaseReceiptReview({
   );
 
   const showFinancials = canSeeFinancials && resolvedLines.some((r) => r.unitPrice != null && r.unitPrice !== '');
+
+  const currency = actions.source.data?.data.currency || 'VND';
 
   const lineColumns: ColumnsType<ResolvedReceiptRow> = [
     {
@@ -158,7 +166,7 @@ export function PurchaseReceiptReview({
           productSpec={row.spec}
           lotSpec={row.line.lotSpec}
           packagingSnapshot={row.line.packagingSnapshot}
-          baseUnit={row.line.baseUnitSnapshot || row.spec?.baseUnit || 'Viên'}
+          baseUnit={row.baseUnit}
           note={row.note}
           fallbackText={row.line.details?.poLineId ?? row.line._id}
         />
@@ -198,18 +206,15 @@ export function PurchaseReceiptReview({
       title: 'Đơn vị tính',
       key: 'uom',
       width: 120,
-      render: (_: unknown, { line }: ResolvedReceiptRow) => {
-        const baseUnit = line.baseUnitSnapshot || 'Viên';
-        const enteredUnit =
-          line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit || baseUnit;
+      render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
         const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
         return (
           <div className="space-y-0.5">
-            <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit}</div>
-            {perPackage != null && Number(perPackage) > 0 && (
+            <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
+            {baseUnit && perPackage != null && Number(perPackage) > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                ({formatViNumber(perPackage)} {baseUnit}/{pkgUnit})
+                ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
               </div>
             )}
           </div>
@@ -221,25 +226,22 @@ export function PurchaseReceiptReview({
       key: 'qty',
       align: 'right',
       width: 185,
-      render: (_: unknown, { line }: ResolvedReceiptRow) => {
-        const uom = line.enteredUomCodeSnapshot || line.enteredUnit;
-        const baseUnit = line.baseUnitSnapshot || uom || 'Viên';
-        const enteredUnit = uom || line.packagingSnapshot?.packageUnit || baseUnit;
+      render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
         const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-              {formatViNumber(line.qtyBase)} {baseUnit}
+              {formatQuantity(line.qtyBase, baseUnit)}
             </div>
-            {perPackage != null && Number(perPackage) > 0 && (
+            {baseUnit && perPackage != null && Number(perPackage) > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>
             )}
             {line.enteredQty !== undefined && (line.enteredQty !== line.qtyBase || enteredUnit !== baseUnit) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatViNumber(line.enteredQty)} {enteredUnit} (chứng từ)
+                {formatQuantity(line.enteredQty, enteredUnit)} (chứng từ)
               </div>
             )}
           </div>
@@ -256,11 +258,11 @@ export function PurchaseReceiptReview({
             render: (_: unknown, row: ResolvedReceiptRow) => (
               <div className="text-right space-y-0.5">
                 <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-                  {row.lineAmount != null ? formatCurrency(row.lineAmount) : '—'}
+                  {row.lineAmount != null ? formatCurrency(row.lineAmount, currency) : '—'}
                 </div>
                 {row.unitPrice != null && (
                   <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                    ĐG: {formatCurrency(row.unitPrice)}
+                    ĐG: {formatCurrency(row.unitPrice, currency)}
                     {row.poUnit ? ` / ${row.poUnit}` : ''}
                   </div>
                 )}
@@ -286,20 +288,15 @@ export function PurchaseReceiptReview({
   ];
 
   const baseUnitTotals = summarizeQuantitiesByUnit(
-    resolvedLines.map(({ line }) => ({
+    resolvedLines.filter(({ baseUnit }) => baseUnit).map(({ line, baseUnit }) => ({
       qty: line.qtyBase,
-      unit: line.baseUnitSnapshot || line.enteredUomCodeSnapshot || 'Viên',
+      unit: baseUnit,
     })),
   );
   const enteredUnitTotals = summarizeQuantitiesByUnit(
-    resolvedLines.map(({ line }) => ({
+    resolvedLines.filter(({ enteredUnit }) => enteredUnit?.trim()).map(({ line, enteredUnit }) => ({
       qty: line.enteredQty,
-      unit:
-        line.enteredUomCodeSnapshot ||
-        line.enteredUnit ||
-        line.packagingSnapshot?.packageUnit ||
-        line.baseUnitSnapshot ||
-        'Viên',
+      unit: enteredUnit,
     })),
   );
   const totalAmount = showFinancials ? sumDecimalValues(resolvedLines.map((r) => r.lineAmount)) : '0';
@@ -476,21 +473,21 @@ export function PurchaseReceiptReview({
                       </Table.Summary.Cell>
                       <Table.Summary.Cell index={showFinancials ? 4 : 5} align="right">
                         <div className="tabular-nums text-text-main text-(length:--font-size-md)">
-                          {baseUnitTotals.map((t) => `${formatViNumber(t.total)} ${t.unit}`).join(' · ')}
+                          {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ') || '—'}
                         </div>
                         {enteredUnitTotals.length > 0 &&
                           enteredUnitTotals.some(
                             (e, idx) => e.unit !== baseUnitTotals[idx]?.unit || e.total !== baseUnitTotals[idx]?.total,
                           ) && (
                             <div className="text-(length:--font-size-sm) font-normal text-text-secondary tabular-nums">
-                              ({enteredUnitTotals.map((t) => `${formatViNumber(t.total)} ${t.unit}`).join(' · ')})
+                              ({enteredUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ')})
                             </div>
                           )}
                       </Table.Summary.Cell>
                       {showFinancials && (
                         <Table.Summary.Cell index={5} align="right">
                           <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
-                            {formatCurrency(totalAmount)}
+                            {formatCurrency(totalAmount, currency)}
                           </span>
                         </Table.Summary.Cell>
                       )}

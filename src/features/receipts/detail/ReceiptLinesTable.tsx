@@ -1,12 +1,20 @@
 import { Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { formatViNumber, summarizeQuantitiesByUnit } from '@shared/lib';
+import { formatQuantity, summarizeQuantitiesByUnit } from '@shared/lib';
 import { ProductSpecificationCell, formatCartons, useProductSpecLookup } from '@shared/components';
 import type { ReceiptLineItem } from '../api/receiptsApi';
 import { getQualityTag } from './utils';
 
 export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
   const productLookup = useProductSpecLookup(lines);
+  const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
+  const getBaseUnit = (row: ReceiptLineItem) => row.baseUnitSnapshot?.trim() || getProductSpec(row)?.baseUnit?.trim();
+  const getEnteredUnit = (row: ReceiptLineItem) => (
+    row.enteredUnit?.trim() || row.enteredUomCodeSnapshot?.trim() || row.packagingSnapshot?.packageUnit?.trim() || getBaseUnit(row)
+  );
+  const getQuantity = (row: ReceiptLineItem) => row.qtyBase != null
+    ? { qty: row.qtyBase, unit: getBaseUnit(row) }
+    : { qty: row.enteredQty, unit: getEnteredUnit(row) };
 
   const columns: ColumnsType<ReceiptLineItem> = [
     {
@@ -25,7 +33,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       key: 'product',
       width: 320,
       render: (_, row) => {
-        const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
+        const spec = getProductSpec(row);
         return (
           <ProductSpecificationCell
             sku={row.productSkuSnapshot ?? spec?.sku}
@@ -33,7 +41,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
             productSpec={spec}
             lotSpec={row.lotSpec}
             packagingSnapshot={row.packagingSnapshot}
-            baseUnit={row.baseUnitSnapshot || spec?.baseUnit || 'Viên'}
+            baseUnit={getBaseUnit(row)}
             note={row.note}
             fallbackText={row.productId}
           />
@@ -83,16 +91,16 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       key: 'uom',
       width: 115,
       render: (_, row) => {
-        const baseUnit = row.baseUnitSnapshot || 'Viên';
-        const enteredUnit = row.enteredUnit || row.enteredUomCodeSnapshot || row.packagingSnapshot?.packageUnit || baseUnit;
+        const baseUnit = getBaseUnit(row);
+        const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
         const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
         return (
           <div className="space-y-0.5">
-            <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit}</div>
-            {perPackage != null && Number(perPackage) > 0 && (
+            <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
+            {baseUnit && perPackage != null && Number(perPackage) > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                ({formatViNumber(perPackage)} {baseUnit}/{pkgUnit})
+                ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
               </div>
             )}
           </div>
@@ -105,24 +113,24 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       align: 'right',
       width: 180,
       render: (_, row) => {
-        const baseQty = row.qtyBase ?? row.enteredQty;
-        const baseUnit = row.baseUnitSnapshot || 'Viên';
-        const enteredUnit = row.enteredUnit || row.enteredUomCodeSnapshot || row.packagingSnapshot?.packageUnit || baseUnit;
+        const { qty, unit } = getQuantity(row);
+        const baseUnit = getBaseUnit(row);
+        const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
         const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-              {formatViNumber(baseQty)} {baseUnit}
+              {formatQuantity(qty, unit)}
             </div>
-            {perPackage != null && Number(perPackage) > 0 && row.qtyBase != null && (
+            {baseUnit && perPackage != null && Number(perPackage) > 0 && row.qtyBase != null && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>
             )}
-            {row.enteredQty !== undefined && (row.enteredQty !== baseQty || enteredUnit !== baseUnit) && (
+            {row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatViNumber(row.enteredQty)} {enteredUnit} (chứng từ)
+                {formatQuantity(row.enteredQty, enteredUnit)} (chứng từ)
               </div>
             )}
           </div>
@@ -145,12 +153,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
     },
   ];
 
-  const baseUnitTotals = summarizeQuantitiesByUnit(
-    lines.map((row) => ({
-      qty: row.qtyBase ?? row.enteredQty,
-      unit: row.baseUnitSnapshot || 'Viên',
-    })),
-  );
+  const quantityTotals = summarizeQuantitiesByUnit(lines.map(getQuantity).filter(({ unit }) => unit));
 
   return (
     <Table<ReceiptLineItem>
@@ -172,7 +175,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={5} align="right">
                     <span className="tabular-nums text-text-main text-(length:--font-size-md)">
-                      {baseUnitTotals.map((t) => `${formatViNumber(t.total)} ${t.unit}`).join(' · ')}
+                      {quantityTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ') || '—'}
                     </span>
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={6} />

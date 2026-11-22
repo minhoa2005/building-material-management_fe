@@ -82,8 +82,8 @@ describe('resolution request detail (UC-101)', () => {
     expect(screen.getByText('Nguyễn Thủ Kho')).toBeInTheDocument();
     expect(screen.getByText('WH-HN · Kho Hà Nội')).toBeInTheDocument();
     expect(screen.getByText('Đã chỉnh số lượng sau khi trả lại')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'KK-HN-261101-0001 · Đã đối chiếu' })).toHaveAttribute('href', '/stocktakes/st-1');
-    expect(screen.getByRole('link', { name: 'Mở đợt kiểm kê KK-HN-261101-0001' })).toHaveAttribute('href', '/stocktakes/st-1');
+    expect(screen.getByRole('link', { name: 'KK-HN-261101-0001 · Chờ duyệt chênh lệch' })).toHaveAttribute('href', '/stocktakes/st-1');
+    expect(screen.getByRole('link', { name: 'Mở phiếu kiểm kê KK-HN-261101-0001' })).toHaveAttribute('href', '/stocktakes/st-1');
     noDecisionControls();
   });
 
@@ -93,8 +93,8 @@ describe('resolution request detail (UC-101)', () => {
     renderPage();
     await screen.findByRole('heading', { name: /DC-HN-261101-0002/ });
     expect(within(screen.getByRole('heading', { level: 1 })).getByText('Chờ duyệt')).toBeInTheDocument();
-    expect(screen.getByText(/Màn hình chỉ xem/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Yêu cầu điều chỉnh', 'Mở đợt kiểm kê KK-HN-261101-0001']);
+    expect(screen.getByText(/Phương án cũ, chỉ xem/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Lịch sử phương án', 'Xuất Excel', 'Mở phiếu kiểm kê KK-HN-261101-0001']);
     noDecisionControls();
   });
 
@@ -106,7 +106,7 @@ describe('resolution request detail (UC-101)', () => {
     setUser(full);
     renderPage(B);
     await screen.findByRole('heading', { name: /DC-HN-261101-0002/ });
-    expect(screen.getByText('Chưa có quyết định duyệt cho phiên bản này')).toBeInTheDocument();
+    expect(screen.getByText('Phiên bản này chưa có quyết định nào được ghi nhận')).toBeInTheDocument();
     expect(screen.queryByText('Thiếu bằng chứng vỡ hàng')).not.toBeInTheDocument();
     expect(screen.getByText('Đang xem')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'DC-HN-261101-0001' }));
@@ -143,16 +143,16 @@ describe('resolution request detail (UC-101)', () => {
     server.use(http.get('*/stocktakes/resolution-plans/:planId', () => HttpResponse.json({ success: false, message: 'Forbidden' }, { status: 403 })));
     setUser(full);
     renderPage();
-    expect(await screen.findByText('Bạn không có quyền xem yêu cầu điều chỉnh này')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn không có quyền xem phương án này')).toBeInTheDocument();
     expect(screen.queryByText('Gạch men 60x60')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Về danh sách yêu cầu' })).toHaveAttribute('href', '/adjustments');
+    expect(screen.getByRole('link', { name: 'Về lịch sử phương án' })).toHaveAttribute('href', '/adjustments');
   });
 
   it('shows not found for an unknown request without rendering another record', async () => {
     server.use(http.get('*/stocktakes/resolution-plans/:planId', () => HttpResponse.json({ success: false, message: 'Not found' }, { status: 404 })));
     setUser(full);
     renderPage();
-    expect(await screen.findByText('Không tìm thấy yêu cầu điều chỉnh')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy phương án')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe('resolution request detail (UC-101)', () => {
     server.use(http.get('*/stocktakes/resolution-plans/:planId', () => HttpResponse.json({ success: false, message: 'Máy chủ bận' }, { status: 500 })));
     setUser(full);
     renderPage();
-    expect(await screen.findByText('Không tải được chi tiết yêu cầu điều chỉnh')).toBeInTheDocument();
+    expect(await screen.findByText('Không tải được chi tiết phương án')).toBeInTheDocument();
     // The global error middleware also toasts the same message.
     expect((await screen.findAllByText('Máy chủ bận')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('resolution request detail (UC-101)', () => {
     server.use(http.get('*/stocktakes/resolution-plans/:planId', () => { requested++; return HttpResponse.json({ data: detail() }); }));
     setUser(['stocktake:read']);
     renderPage();
-    expect(await screen.findByText('Bạn không có quyền xem yêu cầu điều chỉnh tồn kho')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn không có quyền xem lịch sử phương án')).toBeInTheDocument();
     expect(requested).toBe(0);
   });
 

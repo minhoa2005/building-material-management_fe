@@ -27,7 +27,7 @@ function LotSelect({ row, onChange, disabled }: { row: FormLine; onChange: (id: 
 function QtyCell({ row, onChange, disabled }: { row: FormLine; onChange: (qty: string) => void; disabled: boolean }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
-  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || 'Viên'}
+  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
     disabled={disabled} onChange={onChange} />;
 }
 

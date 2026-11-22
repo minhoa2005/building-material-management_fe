@@ -206,7 +206,7 @@ export const receivingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers'],
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers', 'NativeStock', 'WarehouseLocations'],
     }),
 
     purchaseEvidence: builder.query<ApiResponse<{ items: Array<{ id: string; originalName: string }> }>, string>({
@@ -236,7 +236,7 @@ export const receivingApi = baseApi.injectEndpoints({
         return { ...args, url };
       },
       invalidatesTags: (_r, error) =>
-        error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers'],
+        error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers', 'NativeStock', 'WarehouseLocations'],
     }),
 
   }),

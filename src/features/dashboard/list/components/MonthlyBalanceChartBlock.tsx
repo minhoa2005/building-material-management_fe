@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { RightOutlined } from '@ant-design/icons';
 import { Card, Radio } from '@shared/ui';
+import { formatQuantity } from '@shared/lib';
 
 export interface MonthlyBalanceChartBlockProps {
   monthly12Balance: Array<{
@@ -138,8 +139,8 @@ export const MonthlyBalanceChartBlock: React.FC<MonthlyBalanceChartBlockProps> =
                   <span className="text-[10px] text-text-muted font-bold block uppercase">Giá trị nhập kho</span>
                   <strong className="text-sm font-black text-text-main mt-0.5 block">
                     {chartUnit === 'value'
-                      ? `${selectedMonthData.importVal.toLocaleString()} tr`
-                      : `${Math.round(selectedMonthData.importVal * 4.2).toLocaleString()} m²`}
+                      ? `${selectedMonthData.importVal.toLocaleString('vi-VN')} triệu VNĐ`
+                      : formatQuantity(Math.round(selectedMonthData.importVal * 4.2), 'm²')}
                   </strong>
                   <span className="text-[10px] text-status-success font-semibold mt-0.5 block">+11.3% so với T09</span>
                 </div>
@@ -148,8 +149,8 @@ export const MonthlyBalanceChartBlock: React.FC<MonthlyBalanceChartBlockProps> =
                   <span className="text-[10px] text-text-muted font-bold block uppercase">Giá trị xuất kho</span>
                   <strong className="text-sm font-black text-text-muted mt-0.5 block">
                     {chartUnit === 'value'
-                      ? `${selectedMonthData.exportVal.toLocaleString()} tr`
-                      : `${Math.round(selectedMonthData.exportVal * 4.2).toLocaleString()} m²`}
+                      ? `${selectedMonthData.exportVal.toLocaleString('vi-VN')} triệu VNĐ`
+                      : formatQuantity(Math.round(selectedMonthData.exportVal * 4.2), 'm²')}
                   </strong>
                   <span className="text-[10px] text-brand font-semibold mt-0.5 block">Tiêu thụ ổn định</span>
                 </div>
@@ -158,8 +159,8 @@ export const MonthlyBalanceChartBlock: React.FC<MonthlyBalanceChartBlockProps> =
                   <span className="text-[10px] text-text-muted font-bold block uppercase">Tồn kho chốt kỳ</span>
                   <strong className="text-sm font-black text-brand mt-0.5 block">
                     {chartUnit === 'value'
-                      ? `${selectedMonthData.stockVal.toLocaleString()} tr`
-                      : `${Math.round(selectedMonthData.stockVal * 4.2).toLocaleString()} m²`}
+                      ? `${selectedMonthData.stockVal.toLocaleString('vi-VN')} triệu VNĐ`
+                      : formatQuantity(Math.round(selectedMonthData.stockVal * 4.2), 'm²')}
                   </strong>
                   <span className="text-[10px] text-text-secondary font-semibold mt-0.5 block">Đúng hạn mức tài chính</span>
                 </div>

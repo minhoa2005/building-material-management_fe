@@ -148,11 +148,19 @@ export const receiptsApi = baseApi.injectEndpoints({
     }),
     postOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/post`, method: 'POST', body }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
     }),
     cancelOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & { reason: string }>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/cancel`, method: 'POST', body }),
       invalidatesTags: ['PurchaseOrders'],
+    }),
+    reverseOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & { reason: string; evidenceIds: string[] }>({
+      query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/reverse`, method: 'POST', body }),
+      invalidatesTags: ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
+    }),
+    otherReversalPreflight: builder.query<ApiResponse<{ eligible: boolean; reason?: string; receiptVersion?: number }>, string>({
+      query: id => `/goods-receipts/other/${encodeURIComponent(id)}/reversal-preflight`,
+      providesTags: ['PurchaseOrders'],
     }),
     uploadReceiptEvidence: builder.mutation<ApiResponse<Evidence>, { id: string; file: File }>({
       query: ({ id, file }) => {
@@ -167,7 +175,7 @@ export const receiptsApi = baseApi.injectEndpoints({
         url: `/${kind === 'CUSTOMER_RETURN' ? 'customer-returns' : 'failed-deliveries'}/${encodeURIComponent(id)}/receipt`,
         method: 'POST', body,
       }),
-      invalidatesTags: ['ReturnWorkflows', 'PurchaseOrders'],
+      invalidatesTags: ['ReturnWorkflows', 'PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
     }),
   }),
 });
@@ -175,5 +183,6 @@ export const receiptsApi = baseApi.injectEndpoints({
 export const {
   useGetReceiptsListQuery, useGetGenericReceiptDetailQuery, useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation,
   useSubmitOtherReceiptMutation, useApproveOtherReceiptMutation, usePostOtherReceiptMutation, useCancelOtherReceiptMutation,
+  useReverseOtherReceiptMutation, useOtherReversalPreflightQuery,
   useUploadReceiptEvidenceMutation, useReceiveReturnSourceMutation,
 } = receiptsApi;

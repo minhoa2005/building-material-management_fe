@@ -5,6 +5,7 @@ import {
   AuditOutlined,
   BarChartOutlined,
   BarcodeOutlined,
+  CalendarOutlined,
   CheckSquareOutlined,
   DashboardOutlined,
   DatabaseOutlined,
@@ -27,7 +28,8 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Button, Loader } from '@shared/ui';
-import { PendingApprovalsLink, usePendingResolutionCount } from '@features/stocktakes';
+import { usePendingReconciliationCount } from '@features/stocktakes';
+import { NotificationBell } from '@features/notifications/NotificationBell';
 import { clearSession } from '@shared/lib/authSession';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { authApi } from '@features/auth/authApi';
@@ -75,8 +77,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [mobile, setMobile] = useState(() => !window.matchMedia('(min-width: 768px)').matches);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  // Stocktake plans waiting for this user's approval (0 unless the user may approve).
-  const pendingPlans = usePendingResolutionCount();
+  // Stocktake slips waiting for this user's reconciliation decision (0 unless the user may approve).
+  const pendingPlans = usePendingReconciliationCount();
   useEffect(() => {
     const breakpoint = window.matchMedia('(min-width: 768px)');
     const onChange = (event: MediaQueryListEvent) => { setSidebarOpen(event.matches); setMobile(!event.matches); };
@@ -138,6 +140,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <InboxOutlined />;
         case '/transfers':
           return <SwapOutlined />;
+        case '/stocktake-plans':
+          return <CalendarOutlined />;
         case '/stocktakes':
           return <AuditOutlined />;
         case '/adjustments':
@@ -216,7 +220,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
           : currentUserRole === 'accountant' && route.path === '/supplier-returns' ? 'Trả hàng NCC'
           : route.meta?.sidebar?.label || route.meta?.title || route.path,
         sectionTitle,
-        badge: route.path === '/adjustments' && pendingPlans > 0 ? pendingPlans
+        badge: route.path === '/stocktakes' && pendingPlans > 0 ? pendingPlans
           : currentUserRole !== 'owner' && route.path === '/replenishments' || currentUserRole === 'accountant' ? undefined : route.meta?.sidebar?.badge,
         badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
@@ -234,7 +238,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       <AppHeader
         onToggleMenu={() => setSidebarOpen((prev) => !prev)}
         isMenuOpen={sidebarOpen}
-        notificationsSlot={notificationsSlot ?? <PendingApprovalsLink/>}
+        notificationsSlot={notificationsSlot ?? <NotificationBell />}
         title={title}
       />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">

@@ -11,7 +11,7 @@ import { quantityError, quantityUnits, receiptPortions } from '@features/return-
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
-import { allowedLocation, initialEntry, SourceReceiptLinesGrid, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
+import { allowedLocation, damagedKey, initialEntry, SourceReceiptLinesGrid, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
 
 const sources = {
   CUSTOMER_RETURN: { resource: 'customer-returns', status: 'ACCEPTED,PARTIAL', label: 'Phiếu khách trả', party: 'Khách hàng' },
@@ -102,18 +102,26 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
       unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, variants }];
   });
-  const rows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') }))
-    .filter(({ entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n);
+  const filled = ({ entry }: { entry: Entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n;
+  const goodRows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') })).filter(filled);
+  // Transfer receipts may split one dispatch line into good and damaged quantities.
+  const damagedRows = isTransfer ? lines.flatMap(row => entries[damagedKey(row.id)] ? [{ row, entry: { ...entries[damagedKey(row.id)], quality: 'DAMAGED' as const } }] : []).filter(filled) : [];
+  const rows = [...goodRows, ...damagedRows];
 
   function validate() {
     if (!rows.length) return 'Nhập số lượng nhận cho ít nhất một dòng.';
     if (!isTransfer && !evidenceIds.length) return 'Chọn ít nhất một tệp đính kèm.';
     for (const { row, entry } of rows) {
-      const limit = row.variants.find(variant => variant.quality === entry.quality);
+      const limit = isTransfer ? row.variants[0] : row.variants.find(variant => variant.quality === entry.quality);
       const error = quantityError(entry.quantity, limit?.remaining, false, row.whole);
       if (error || !limit) return `${row.productName} · ${error ?? 'Chất lượng không khớp dòng đã kiểm.'}`;
       if (!locations.some(loc => loc.id === entry.locationId && allowedLocation(kind, entry.quality, loc))) return `Chọn vị trí nhận cho ${row.productName}.`;
       if (isTransfer && entry.quality === 'DAMAGED' && !entry.damageReason.trim()) return `Nhập lý do hư hỏng cho ${row.productName}.`;
+      if (isTransfer) {
+        const total = rows.filter(other => other.row.id === row.id).reduce((sum, other) => sum + (quantityUnits(other.entry.quantity) ?? 0n), 0n);
+        const remaining = quantityUnits(limit.remaining);
+        if (remaining !== undefined && total > remaining) return `${row.productName} · Tổng số lượng tốt và hư hỏng vượt số còn được nhập.`;
+      }
       if (kind !== 'FAILED_DELIVERY') continue;
       if (entry.packaging === 'SEALED') {
         const carton = quantityUnits(row.perPackage ?? '');

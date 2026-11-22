@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MainLayout } from './MainLayout';
 import { store } from './store';
 
-vi.mock('@shared/hooks', () => ({ useCurrentRole: () => 'warehouse', getCurrentUser: () => ({ permissions: [] }), useSessionPermissions: () => [] }));
+vi.mock('@shared/hooks', () => ({ useCurrentRole: () => 'warehouse', getCurrentUser: () => ({ permissions: [] }), useSessionPermissions: () => [], useHasPermission: () => false }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function setup(desktop: boolean) {
   let listener: (event: MediaQueryListEvent) => void = () => {};

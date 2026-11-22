@@ -12,6 +12,8 @@ import type { IssueRequestLineItem } from '@features/issue-requests/issueRequest
 import type { TileLot } from '@features/lots/types';
 import type { TileProductDetail } from '@features/products/types';
 import { type LineStockStatus, isWarehouseMatch } from '../hooks/useIssueRequestCreate';
+import { formatCurrency } from '@shared/lib/format';
+import { ISSUE_REQUEST_CURRENCY } from '@features/issue-requests/issueRequestTypes';
 
 export interface IssueRequestLinesSectionProps {
   items: IssueRequestLineItem[];
@@ -52,7 +54,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
       label: `${p.sku} • ${p.name} (${p.brand} - Men ${p.surface})`,
     }));
 
-    const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+    const formatVND = (num: number) => formatCurrency(num, ISSUE_REQUEST_CURRENCY);
 
     const columns: ColumnsType<IssueRequestLineItem> = [
       {

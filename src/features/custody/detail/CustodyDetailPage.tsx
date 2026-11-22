@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, DetailPageSkeleton, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
-import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
+import { useGetCustodyLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
-import { formatViNumber } from '@shared/lib';
+import { formatQuantity } from '@shared/lib/format';
 import { quantityError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
@@ -42,8 +42,8 @@ export function CustodyDetailPage() {
   const query = useGetCustodyReceiptQuery(id, { skip: !id });
   const doc = query.currentData?.data;
   const warehouseId = doc?.header.warehouseId ?? '';
-  const { currentData: locationData, isFetching: loadingLocations } = useGetWarehouseLocationsQuery({ warehouseId }, { skip: !warehouseId || doc?.workflowStatus !== 'DRAFT' });
-  const locations = (locationData?.data.items ?? []).filter(loc => ['CUSTODY', 'QUARANTINE'].includes(loc.kind));
+  const { currentData: locationData, isFetching: loadingLocations, isError: locationError } = useGetCustodyLocationsQuery(warehouseId, { skip: !warehouseId || doc?.workflowStatus !== 'DRAFT' });
+  const locations = locationError ? [] : locationData?.data.items ?? [];
   const [post, { isLoading }] = usePostCustodyReceiptMutation();
   const [cancelCustody] = useCancelCustodyReceiptMutation();
   const [destinations, setDestinations] = useState<Record<string, string>>({});
@@ -161,7 +161,8 @@ export function CustodyDetailPage() {
         <Tag color={statusColor(doc.workflowStatus)}>{status}</Tag>
       </Card>
     </div>
-    {editable && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
+    {editable && locationError && <Alert type="error" showIcon message="Không tải đủ vị trí tạm giữ. Vui lòng tải lại trang." />}
+    {editable && !locationError && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
     <Card title="Hàng tạm giữ">
       <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
         {
@@ -175,7 +176,7 @@ export function CustodyDetailPage() {
                 productSpec={spec}
                 lotSpec={row.lotSpec}
                 packagingSnapshot={row.packagingSnapshot}
-                baseUnit={row.baseUnitSnapshot || spec?.baseUnit || 'Viên'}
+                baseUnit={row.baseUnitSnapshot || spec?.baseUnit}
                 note={row.details?.handlingNote ?? row.note ?? null}
                 fallbackText={row.productId ?? '—'}
                 compact
@@ -206,15 +207,15 @@ export function CustodyDetailPage() {
           align: 'right',
           render: (_, row) => {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
-            const baseUnit = row.baseUnitSnapshot || spec?.baseUnit || 'Viên';
+            const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
             const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
             return (
               <div className="text-right space-y-0.5">
                 <div className="tabular-nums font-semibold text-text-main">
-                  {formatViNumber(row.qtyBase)} {baseUnit}
+                  {formatQuantity(row.qtyBase, baseUnit)}
                 </div>
-                {perPackage != null && Number(perPackage) > 0 && (
+                {baseUnit && perPackage != null && Number(perPackage) > 0 && (
                   <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                     {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
                   </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
-import { baseToUnitQty, formatCurrency, normalizeQuantity, vnToday } from '@shared/lib';
+import { baseToUnitQty, formatCurrency, normalizeQuantity, vnToday, VND_ONLY } from '@shared/lib';
 import {
   CalendarOutlined,
   CheckOutlined,
@@ -746,7 +746,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 <span>
                   Tổng tiền:{' '}
                   <strong className="text-brand font-semibold tabular-nums">
-                    {formatCurrency(totalAmount)}
+                    {formatCurrency(totalAmount, undefined, VND_ONLY)}
                   </strong>
                 </span>
               </>

@@ -3,7 +3,6 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   ClockCircleOutlined,
-  ExclamationCircleOutlined,
   FileTextOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
@@ -18,21 +17,12 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
   status,
   hasPurchaseOrder = false,
 }) => {
-  // If rejected or revision required, show specialized prominent alert badge
+  // If rejected, show specialized prominent alert badge
   if (status === 'REJECTED') {
     return (
       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-status-danger-light border border-status-danger-border text-status-danger font-semibold text-xs">
         <CloseCircleOutlined className="text-status-danger" />
         <span>Đã từ chối yêu cầu</span>
-      </div>
-    );
-  }
-
-  if (status === 'REVISION_REQUIRED') {
-    return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-status-warning-light border border-status-warning-border text-status-warning font-semibold text-xs">
-        <ExclamationCircleOutlined className="text-status-warning" />
-        <span>Yêu cầu sửa đổi bổ sung</span>
       </div>
     );
   }

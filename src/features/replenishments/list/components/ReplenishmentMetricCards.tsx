@@ -2,7 +2,6 @@ import React from 'react';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
-  ExclamationCircleOutlined,
   FileTextOutlined,
   InboxOutlined,
 } from '@ant-design/icons';
@@ -11,7 +10,6 @@ export interface ReplenishmentStats {
   totalCount: number;
   submittedCount?: number;
   approvedCount?: number;
-  revisionCount?: number;
   rejectedCount?: number;
   draftCount?: number;
   // Legacy fields for backward-compat
@@ -35,12 +33,11 @@ export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> =
   ({ stats, activeTab, onSelectTab }) => {
     const submitted = stats.submittedCount ?? stats.pendingCount ?? 0;
     const approved = stats.approvedCount ?? 0;
-    const revision = stats.revisionCount ?? 0;
     const draft = stats.draftCount ?? 0;
     const total = stats.totalCount ?? 0;
 
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
         {/* Card 1: Chờ duyệt */}
         <div
           onClick={() => onSelectTab('submitted')}
@@ -82,27 +79,7 @@ export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> =
           </div>
         </div>
 
-        {/* Card 3: Yêu cầu sửa đổi */}
-        <div
-          onClick={() => onSelectTab('revision_required')}
-          className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
-            activeTab === 'revision_required'
-              ? 'border-amber-600 bg-slate-50/50'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <ExclamationCircleOutlined className="text-amber-600" /> Yêu cầu sửa
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">{revision}</span>
-            <span className="text-xs text-slate-500">yêu cầu</span>
-          </div>
-        </div>
-
-        {/* Card 4: Bản nháp */}
+        {/* Card 3: Bản nháp */}
         <div
           onClick={() => onSelectTab('draft')}
           className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${
@@ -122,7 +99,7 @@ export const ReplenishmentMetricCards: React.FC<ReplenishmentMetricCardsProps> =
           </div>
         </div>
 
-        {/* Card 5: Tổng số yêu cầu */}
+        {/* Card 4: Tổng số yêu cầu */}
         <div
           onClick={() => onSelectTab('all')}
           className={`cursor-pointer rounded-lg border p-3.5 transition-colors ${

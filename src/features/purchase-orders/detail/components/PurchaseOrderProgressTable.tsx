@@ -45,6 +45,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
   isLoading,
 }) => {
   const role = useCurrentRole().toLowerCase();
+  const currency = order.currency || 'VND';
   const canSeeFinancials = role === 'owner' || role === 'accountant';
 
   // Merge quantities with order.lines to provide comprehensive progress tracking
@@ -282,11 +283,11 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             render: (_: unknown, r: DisplayLine) => (
               <div className="text-right space-y-0.5">
                 <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-                  {r.lineAmount != null ? formatCurrency(r.lineAmount) : '—'}
+                  {r.lineAmount != null ? formatCurrency(r.lineAmount, currency) : '—'}
                 </div>
                 {r.unitPurchasePrice != null && (
                   <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                    ĐG: {formatCurrency(r.unitPurchasePrice)}
+                    ĐG: {formatCurrency(r.unitPurchasePrice, currency)}
                     {(r.enteredUnit || r.uom) && r.uom !== '—' ? ` / ${r.enteredUnit || r.uom}` : ''}
                   </div>
                 )}
@@ -354,7 +355,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
                       </Table.Summary.Cell>
                       <Table.Summary.Cell index={7} align="right">
                         <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
-                          {formatCurrency(order.totalAmount ?? totalOrderAmount)}
+                          {formatCurrency(order.totalAmount ?? totalOrderAmount, currency)}
                         </span>
                       </Table.Summary.Cell>
                       <Table.Summary.Cell index={8} />

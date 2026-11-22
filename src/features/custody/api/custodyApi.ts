@@ -28,7 +28,7 @@ export const custodyApi = baseApi.injectEndpoints({
       };
     }>({
       query: ({ id, body }) => ({ url: `/custody-receipts/${id}/post`, method: 'POST', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots']),
     }),
     cancelCustodyReceipt: builder.mutation<ApiResponse<CommandReceipt>, {
       id: string;
@@ -58,7 +58,7 @@ export const custodyApi = baseApi.injectEndpoints({
       };
     }>({
       query: ({ id, body }) => ({ url: `/custody-receipts/${id}/reverse`, method: 'POST', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots']),
     }),
   }),
 });
