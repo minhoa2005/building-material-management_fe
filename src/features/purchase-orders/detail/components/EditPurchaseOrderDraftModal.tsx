@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
-import { formatCurrency, normalizeQuantity, vnToday } from '@shared/lib';
+import { formatCurrency, normalizeQuantity, vnToday, VND_ONLY } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery, useGetReplenishmentOptionsQuery } from '@features/replenishments';
 import {
@@ -429,6 +429,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     };
                   }),
                 ),
+                undefined,
+                VND_ONLY,
               )}
             </strong>
           </span>

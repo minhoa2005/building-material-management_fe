@@ -2,6 +2,8 @@
 import { PrinterOutlined } from '@ant-design/icons';
 import { Button, Dialog } from '@shared/ui';
 import type { IssueRequest } from '@features/issue-requests/issueRequestTypes';
+import { formatCurrency } from '@shared/lib/format';
+import { ISSUE_REQUEST_CURRENCY } from '@features/issue-requests/issueRequestTypes';
 
 export interface IssueRequestPrintModalProps {
   open: boolean;
@@ -11,8 +13,7 @@ export interface IssueRequestPrintModalProps {
 
 export const IssueRequestPrintModal: React.FC<IssueRequestPrintModalProps> = React.memo(
   ({ open, request, onClose }) => {
-    const formatVND = (num: number) =>
-      new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+    const formatVND = (num: number) => formatCurrency(num, ISSUE_REQUEST_CURRENCY);
 
     const handlePrint = () => {
       window.print();

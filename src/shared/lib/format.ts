@@ -1,17 +1,33 @@
 const CURRENCY_LABELS: Record<string, string> = { VND: 'VNĐ' };
 
-/** Display label of an ISO 4217 currency code ("VND" -> "VNĐ"); other codes are shown as given. */
-export const currencyLabel = (currencyCode?: string | null): string => {
-  const code = currencyCode?.trim().toUpperCase();
-  return code ? CURRENCY_LABELS[code] ?? code : CURRENCY_LABELS.VND;
+/** Visible placeholder shown instead of a guessed currency when neither the record nor the caller supplies one. */
+export const MISSING_CURRENCY_LABEL = '(thiếu tiền tệ)';
+
+/**
+ * Display label of an ISO 4217 currency code ("VND" -> "VNĐ"); other codes are shown as given.
+ * A missing code never defaults to a currency silently: it falls back to `defaultCurrency` when the caller states one
+ * explicitly, otherwise to the visible placeholder `(thiếu tiền tệ)`.
+ */
+export const currencyLabel = (currencyCode?: string | null, defaultCurrency?: string): string => {
+  const code = (currencyCode?.trim() || defaultCurrency?.trim())?.toUpperCase();
+  return code ? CURRENCY_LABELS[code] ?? code : MISSING_CURRENCY_LABEL;
 };
 
 /**
- * Formats an amount with its currency, e.g. `150.000 VNĐ` or `1.200,5 USD`. The currency is always shown;
- * without a code the store currency (VNĐ) is assumed.
+ * Pass as the third argument of `formatCurrency` for entities that are VND-only by design (their screens label every
+ * money field "VNĐ" and the record carries no currency code). Do not use it where the API returns a currency code.
  */
-export function formatCurrency(amount?: number | string | null, currencyCode?: string | null): string {
-  const label = currencyLabel(currencyCode);
+export const VND_ONLY = { defaultCurrency: 'VND' } as const;
+
+/**
+ * Formats an amount with its currency, e.g. `150.000 VNĐ` or `1.200,5 USD`. The currency is always shown.
+ *
+ * Pass the record's own `currencyCode`. Without one the result ends in `(thiếu tiền tệ)` so a missing currency is
+ * visible and never mistaken for VNĐ. Set `options.defaultCurrency` ("VND") only for entities that are VND-only by
+ * design (for example amounts typed into a form that labels the field "VNĐ"); a code on the record still wins.
+ */
+export function formatCurrency(amount?: number | string | null, currencyCode?: string | null, options?: { defaultCurrency?: string }): string {
+  const label = currencyLabel(currencyCode, options?.defaultCurrency);
   if (amount === undefined || amount === null || amount === '') return `0 ${label}`;
   const amountNumber = typeof amount === 'number' ? amount : Number(amount);
   if (Number.isNaN(amountNumber)) return `0 ${label}`;
@@ -27,7 +43,9 @@ const DECIMAL_TEXT = /^([+-]?)(\d+)(?:\.(\d+))?$/;
  */
 export function formatDecimal(value?: string | number | null, { signed = false }: { signed?: boolean } = {}): string {
   if (value === undefined || value === null || value === '') return '—';
-  const match = DECIMAL_TEXT.exec(String(value).trim());
+  // JS numbers may carry binary noise (0.1 + 0.2) or exponent form, so normalise to six decimals before parsing.
+  const text = typeof value === 'number' && Number.isFinite(value) ? String(Number(value.toFixed(6))) : String(value).trim();
+  const match = DECIMAL_TEXT.exec(text);
   if (!match) return String(value);
   const [, sign, whole, fraction = ''] = match;
   const trimmed = fraction.replace(/0+$/, '');

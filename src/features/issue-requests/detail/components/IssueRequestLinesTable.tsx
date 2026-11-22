@@ -8,6 +8,8 @@ import { Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { IssueRequest, IssueRequestLineItem } from '@features/issue-requests/issueRequestTypes';
 import type { LineStockCheck } from '../hooks/useIssueRequestDetail';
+import { formatCurrency } from '@shared/lib/format';
+import { ISSUE_REQUEST_CURRENCY } from '@features/issue-requests/issueRequestTypes';
 
 export interface IssueRequestLinesTableProps {
   request: IssueRequest;
@@ -19,8 +21,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
     const isPastPicking =
       request.status === 'dispatched' || request.status === 'delivered';
 
-    const formatVND = (num: number) =>
-      new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+    const formatVND = (num: number) => formatCurrency(num, ISSUE_REQUEST_CURRENCY);
 
     const columns: ColumnsType<IssueRequestLineItem> = [
       {

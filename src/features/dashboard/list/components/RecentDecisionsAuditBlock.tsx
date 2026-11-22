@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRightOutlined, HistoryOutlined } from '@ant-design/icons';
 import { Card } from '@shared/ui';
+import { formatCurrency, VND_ONLY } from '@shared/lib';
 
 export const RecentDecisionsAuditBlock: React.FC = React.memo(() => {
   return (
@@ -25,7 +26,7 @@ export const RecentDecisionsAuditBlock: React.FC = React.memo(() => {
             </div>
             <p className="mt-1 font-bold text-text-main">Phê duyệt xuất trả 24 hộp gạch mẻ men</p>
             <p className="text-[11px] text-text-secondary mt-0.5">
-              Nhà cung cấp: Tổng công ty Viglacera &bull; Bù trừ công nợ tháng 10: <strong>6.200.000 đ</strong>
+              Nhà cung cấp: Tổng công ty Viglacera &bull; Bù trừ công nợ tháng 10: <strong>{formatCurrency(6200000, undefined, VND_ONLY)}</strong>
             </p>
           </div>
           <div className="mt-2 pt-2 border-t border-border-divider/40 flex justify-between items-center text-[11px]">

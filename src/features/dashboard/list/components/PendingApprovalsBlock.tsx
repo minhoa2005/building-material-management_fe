@@ -9,6 +9,7 @@ import {
   SwapOutlined,
 } from '@ant-design/icons';
 import { Button } from '@shared/ui';
+import { formatCurrency, formatQuantity, VND_ONLY } from '@shared/lib';
 
 export interface PendingApprovalsBlockProps {
   pendingApprovals: {
@@ -77,7 +78,7 @@ export const PendingApprovalsBlock: React.FC<PendingApprovalsBlockProps> = React
                 </div>
                 <div className="flex justify-between border-t border-border-divider/40 pt-1">
                   <span className="text-text-muted">Quy mô:</span>
-                  <strong className="text-brand">450 hộp (~110.2 tr)</strong>
+                  <strong className="text-brand">450 hộp (~110,2 triệu VNĐ)</strong>
                 </div>
               </div>
             </div>
@@ -138,7 +139,7 @@ export const PendingApprovalsBlock: React.FC<PendingApprovalsBlockProps> = React
                 </div>
                 <div className="flex justify-between border-t border-border-divider/40 pt-1">
                   <span className="text-text-muted">Giá trị lệch:</span>
-                  <strong className="text-status-error">1.881.600 đ (4 hộp vỡ)</strong>
+                  <strong className="text-status-error">{formatCurrency(1881600, undefined, VND_ONLY)} ({formatQuantity(4, 'hộp')} vỡ)</strong>
                 </div>
               </div>
             </div>
@@ -197,7 +198,7 @@ export const PendingApprovalsBlock: React.FC<PendingApprovalsBlockProps> = React
                 </div>
                 <div className="flex justify-between border-t border-border-divider/40 pt-1">
                   <span className="text-text-muted">Tác động:</span>
-                  <strong className="text-status-error">-2.822.400 đ (-6 hộp)</strong>
+                  <strong className="text-status-error">{formatCurrency(-2822400, undefined, VND_ONLY)} ({formatQuantity(-6, 'hộp')})</strong>
                 </div>
               </div>
             </div>
@@ -256,7 +257,7 @@ export const PendingApprovalsBlock: React.FC<PendingApprovalsBlockProps> = React
                 </div>
                 <div className="flex justify-between border-t border-border-divider/40 pt-1">
                   <span className="text-text-muted">Giá trị trả:</span>
-                  <strong className="text-status-error">12.600.000 đ (36 hộp)</strong>
+                  <strong className="text-status-error">{formatCurrency(12600000, undefined, VND_ONLY)} ({formatQuantity(36, 'hộp')})</strong>
                 </div>
               </div>
             </div>

@@ -21,6 +21,7 @@ import {
 } from '@ant-design/icons';
 import type { IssueRequest, IssueRequestStatus } from '@features/issue-requests/issueRequestTypes';
 import { formatCurrency } from '@shared/lib/format';
+import { ISSUE_REQUEST_CURRENCY } from '@features/issue-requests/issueRequestTypes';
 
 const formatNumber = (val: number | undefined | null) =>
   (val ?? 0).toLocaleString('vi-VN');
@@ -127,7 +128,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
           <div className="rounded-lg border border-border-divider bg-white p-2.5">
             <span className="text-[11px] font-medium text-text-muted">Tổng giá trị đơn:</span>
             <p className="mt-0.5 font-semibold text-brand">
-              {formatCurrency(record.totalAmount)}
+              {formatCurrency(record.totalAmount, ISSUE_REQUEST_CURRENCY)}
             </p>
           </div>
         </div>
@@ -192,10 +193,10 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                       {formatNumber(it.weightKg)} kg
                     </td>
                     <td className="py-2 px-3 text-right text-text-secondary">
-                      {formatCurrency(it.unitPrice)}
+                      {formatCurrency(it.unitPrice, ISSUE_REQUEST_CURRENCY)}
                     </td>
                     <td className="py-2 px-3 text-right font-semibold text-text-main">
-                      {formatCurrency(it.totalAmount)}
+                      {formatCurrency(it.totalAmount, ISSUE_REQUEST_CURRENCY)}
                     </td>
                   </tr>
                 ))}
