@@ -12,7 +12,7 @@ const columns: ColumnsType<Plan> = [
 export function PlanHistory({ plans }: { plans: Plan[] }) {
   if (!plans.length) return null;
   return <section className="space-y-4">
-    <h2 className="text-lg font-semibold">Lịch sử phương án xử lý</h2>
+    <h2 className="text-lg font-semibold">Lịch sử phương án xử lý (quy trình cũ, chỉ xem)</h2>
     <Table<Plan> rowKey="_id" dataSource={plans} columns={columns} pagination={false}/>
   </section>;
 }

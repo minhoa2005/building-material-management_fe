@@ -7,7 +7,7 @@ import {
   PlusOutlined,
 } from '@ant-design/icons';
 import { Button } from '@shared/ui';
-import { ownerStore } from '@shared/lib';
+import { formatCurrency, ownerStore, VND_ONLY } from '@shared/lib';
 import {
   ExecutiveKpiStrip,
   InventoryWarningsBlock,
@@ -16,6 +16,9 @@ import {
   QuickReviewModal,
   RecentDecisionsAuditBlock,
 } from './components';
+
+/** The owner dashboard is a VND-only mock: its metrics carry no currency code. */
+const formatDashboardAmount = (amount: number) => formatCurrency(amount, undefined, VND_ONLY);
 
 export const OwnerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -36,14 +39,6 @@ export const OwnerDashboardPage: React.FC = () => {
   const metrics = ownerStore.getDashboardMetrics();
   const { pendingApprovals, inventoryWarnings, monthly12Balance } = metrics;
   const policy = ownerStore.getSalesPolicy();
-
-  const formatVND = useCallback((num: number) => {
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-      maximumFractionDigits: 0,
-    }).format(num);
-  }, []);
 
   const toggleWarning = useCallback((key: string) => {
     setExpandedWarnings((prev) => ({
@@ -170,7 +165,7 @@ export const OwnerDashboardPage: React.FC = () => {
             setWarningFilter={setWarningFilter}
             expandedWarnings={expandedWarnings}
             toggleWarning={toggleWarning}
-            formatVND={formatVND}
+            formatVND={formatDashboardAmount}
           />
         </div>
 
@@ -203,7 +198,7 @@ export const OwnerDashboardPage: React.FC = () => {
         transfers={transfers}
         adjustments={adjustments}
         returns={returns}
-        formatVND={formatVND}
+        formatVND={formatDashboardAmount}
       />
     </div>
   );

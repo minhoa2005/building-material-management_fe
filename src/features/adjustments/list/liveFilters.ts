@@ -36,7 +36,7 @@ type Names = { warehouse: (id: string) => string; location: (id: string) => stri
 export function filterTags(f: AdjustmentFilters, names: Names): FilterTag[] {
   const tags: FilterTag[] = [];
   if (f.warehouseId) tags.push({ key: 'warehouseId', label: `Kho: ${names.warehouse(f.warehouseId)}` });
-  if (f.stocktakeNo.trim()) tags.push({ key: 'stocktakeNo', label: `Đợt kiểm kê: ${f.stocktakeNo.trim()}` });
+  if (f.stocktakeNo.trim()) tags.push({ key: 'stocktakeNo', label: `Phiếu kiểm kê: ${f.stocktakeNo.trim()}` });
   if (f.lotId) tags.push({ key: 'lotId', label: `Lô: ${f.lotLabel || f.lotId}` });
   if (f.locationId) tags.push({ key: 'locationId', label: `Vị trí: ${names.location(f.locationId)}` });
   if (f.status) tags.push({ key: 'status', label: `Trạng thái: ${planStatusLabels[f.status] ?? f.status}` });

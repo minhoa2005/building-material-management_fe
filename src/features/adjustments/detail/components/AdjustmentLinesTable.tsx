@@ -50,5 +50,5 @@ export function AdjustmentLinesTable({ lines, snapshots, labels }: Props) {
       { title: 'Xử lý / đã ghi nhận', key: 'qty', align: 'right', render: (_: unknown, l) => <div className="space-y-1"><div>{quantity(l.qtyBase, l.baseUnitSnapshot)}</div><div className="text-sm text-text-secondary">Đã ghi nhận {quantity(l.executedQtyBase, l.baseUnitSnapshot)}</div></div> },
     ];
   }, [snapshots, labels]);
-  return <Table<ResolutionLine> rowKey="id" dataSource={lines} columns={columns} pagination={false} locale={{ emptyText: 'Yêu cầu chưa có dòng xử lý' }}/>;
+  return <Table<ResolutionLine> rowKey="id" dataSource={lines} columns={columns} pagination={false} locale={{ emptyText: 'Phương án chưa có dòng xử lý' }}/>;
 }

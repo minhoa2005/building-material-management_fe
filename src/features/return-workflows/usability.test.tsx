@@ -33,7 +33,7 @@ const user = () => ({ click: async (element: HTMLElement) => { fireEvent.click(e
 async function chooseFirst(title: string) {
   await waitFor(() => expect(screen.getByRole('combobox', { name: new RegExp(title, 'i') })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
-  fireEvent.click(await screen.findByText(title.includes('khách') ? /^KH-001 · Khách 1$/ : /^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
+  fireEvent.click(await screen.findByText(/^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
 }
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
@@ -51,7 +51,7 @@ it('clears a selected source and entered quantity when the warehouse changes', a
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   await user().click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
   const quantity = screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' });
   await user().type(quantity, '4');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
@@ -65,7 +65,7 @@ it('stages validated source items in a table before creating the return request'
   expect(screen.getByRole('heading', { name: 'Tạo đề nghị khách trả hàng' })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01 · Gạch mẫu'));
@@ -91,7 +91,7 @@ it('splits a customer source into independent blank parts while enforcing the co
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01 · Kho 1'));
-  await chooseFirst('khách hàng'); await chooseFirst('dòng nguồn');
+  await chooseFirst('dòng nguồn');
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Chia thêm phần' }));

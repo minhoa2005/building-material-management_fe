@@ -49,7 +49,7 @@ const pickOption = async (label: string, option: string) => {
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: label }));
   fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }));
 };
-const placeholder = 'Tìm theo mã yêu cầu hoặc mã đợt kiểm kê';
+const placeholder = 'Tìm theo mã phương án hoặc mã phiếu kiểm kê';
 
 afterEach(() => {
   cleanup();
@@ -69,7 +69,6 @@ describe('resolution request list (UC-100)', () => {
     expect(within(row).getByText('Chờ duyệt')).toBeInTheDocument();
     expect(within(row).getByText('Đã chỉnh số lượng')).toBeInTheDocument();
     expect(within(row).getByText('Nguyễn Thủ Kho')).toBeInTheDocument();
-    expect(within(row).getByText('WH-HN · Kho Hà Nội')).toBeInTheDocument();
     expect(screen.getAllByText('Đã từ chối').length).toBeGreaterThan(0);
     for (const name of [/Duyệt/, /Từ chối/, /Lập/, /Tạo/, /Ghi sổ/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
@@ -82,9 +81,9 @@ describe('resolution request list (UC-100)', () => {
     expect(lastQuery().get('status')).toBeNull();
     openDrawer();
     await pickOption('Kho', 'WH-HN · Kho Hà Nội');
-    await pickOption('Trạng thái duyệt', 'Chờ duyệt');
+    await pickOption('Trạng thái phương án', 'Chờ duyệt');
     await pickOption('Vị trí', 'A-02 · Kệ B');
-    fireEvent.change(screen.getByLabelText('Đợt kiểm kê'), { target: { value: ' KK-HN-261101-0001 ' } });
+    fireEvent.change(screen.getByLabelText('Phiếu kiểm kê'), { target: { value: ' KK-HN-261101-0001 ' } });
     await pickOption('Lô hàng', 'SKU-9 · Gạch men · Lô L-009');
     apply();
     await waitFor(() => expect(lastQuery().get('status')).toBe('PENDING_APPROVAL'));
@@ -119,10 +118,10 @@ describe('resolution request list (UC-100)', () => {
     renderPage();
     await screen.findByRole('link', { name: pending.documentNo });
     openDrawer();
-    await pickOption('Trạng thái duyệt', 'Đã hủy');
+    await pickOption('Trạng thái phương án', 'Đã hủy');
     apply();
-    expect(await screen.findByText('Không có yêu cầu điều chỉnh nào khớp tìm kiếm và bộ lọc.')).toBeInTheDocument();
-    expect(screen.queryByText('Chưa có yêu cầu điều chỉnh nào')).not.toBeInTheDocument();
+    expect(await screen.findByText('Không có phương án nào khớp tìm kiếm và bộ lọc.')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có phương án nào')).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' }).at(-1)!);
     expect(await screen.findByRole('link', { name: pending.documentNo })).toBeInTheDocument();
     expect(screen.queryByText('Trạng thái: Đã hủy')).not.toBeInTheDocument();
@@ -132,7 +131,7 @@ describe('resolution request list (UC-100)', () => {
     mockList([]);
     setUser(full);
     renderPage();
-    expect(await screen.findByText('Chưa có yêu cầu điều chỉnh nào')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có phương án nào')).toBeInTheDocument();
     expect(screen.queryByText(/khớp tìm kiếm và bộ lọc/)).not.toBeInTheDocument();
   });
 
@@ -142,7 +141,7 @@ describe('resolution request list (UC-100)', () => {
     renderPage();
     await screen.findByRole('link', { name: pending.documentNo });
     openDrawer();
-    await pickOption('Trạng thái duyệt', 'Đã duyệt');
+    await pickOption('Trạng thái phương án', 'Đã duyệt');
     apply();
     await screen.findByText('Trạng thái: Đã duyệt');
     server.use(http.get('*/stocktakes/resolution-plans', () => HttpResponse.json({ success: false, message: 'Bộ lọc không hợp lệ' }, { status: 400 })));
@@ -157,7 +156,7 @@ describe('resolution request list (UC-100)', () => {
     mockList();
     setUser(['stocktake:read', 'inventory:read']);
     renderPage();
-    expect(await screen.findByText('Bạn không có quyền xem yêu cầu điều chỉnh tồn kho')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn không có quyền xem lịch sử phương án')).toBeInTheDocument();
     expect(requests).toHaveLength(0);
     expect(screen.queryByPlaceholderText(placeholder)).not.toBeInTheDocument();
   });
@@ -169,8 +168,8 @@ describe('resolution request list (UC-100)', () => {
     await screen.findByRole('link', { name: pending.documentNo });
     expect(within(screen.getByRole('link', { name: pending.documentNo }).closest('tr')!).queryByRole('link', { name: pending.stocktakeNo })).not.toBeInTheDocument();
     openDrawer();
-    expect(await screen.findByLabelText('Đợt kiểm kê')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Phiếu kiểm kê')).toBeInTheDocument();
     for (const name of ['Kho', 'Vị trí', 'Lô hàng']) expect(screen.queryByRole('combobox', { name })).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Trạng thái duyệt' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Trạng thái phương án' })).toBeInTheDocument();
   });
 });

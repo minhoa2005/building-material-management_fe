@@ -1,5 +1,5 @@
 import { COLORS } from '../../config/colors';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Layout } from './types';
@@ -7,7 +7,47 @@ import { corners, slotCorners, palletCorners, palletHeight } from './layout-geom
 import { bindPalletInteraction, type PalletInteraction, type ScenePallet } from './scene-pallet-interaction';
 import type { PalletSelection } from './pallet-placement';
 
-export function Scene({
+let webglSupport: boolean | undefined;
+/** three.js r163+ renders through WebGL2 only. The probe runs once; creating a context per mount would leak contexts. */
+function hasWebGL() {
+  if (webglSupport === undefined) {
+    try {
+      const probe = document.createElement('canvas');
+      const context = probe.getContext('webgl2');
+      webglSupport = !!context;
+      // Release the probe context right away so it does not count against the browser's WebGL context limit.
+      context?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      webglSupport = false;
+    }
+  }
+  return webglSupport;
+}
+
+const WEBGL_FAILURE = 'Không mở được 3D. Hãy bật tăng tốc đồ họa trong trình duyệt.';
+
+export function Scene(props: SceneProps) {
+  if (!hasWebGL()) return <div className="warehouse-scene"><p role="alert">{WEBGL_FAILURE}</p></div>;
+  return <SceneCanvas {...props} />;
+}
+
+/** Per-mount failure flag kept outside React state so an effect can report a renderer failure without `setState`. */
+function useRendererFailure() {
+  const [store] = useState(() => {
+    let failed = false;
+    const listeners = new Set<() => void>();
+    return {
+      get: () => failed,
+      fail: () => { failed = true; listeners.forEach(listener => listener()); },
+      subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    };
+  });
+  return [useSyncExternalStore(store.subscribe, store.get), store.fail] as const;
+}
+
+type SceneProps = { layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
+
+function SceneCanvas({
   layout,
   editable,
   selected,
@@ -15,8 +55,9 @@ export function Scene({
   onMove,
   showWalls = true,
   selectedEdge = -1,
-}: { layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction) {
+}: SceneProps) {
   const container = useRef<HTMLDivElement>(null);
+  const [failed, reportFailure] = useRendererFailure();
   const targets = useRef<ScenePallet[]>([]);
   const options = useRef<PalletInteraction>({ editable, onSelect, onMove });
   const selection = useRef(selected);
@@ -34,7 +75,6 @@ export function Scene({
     selection.current = selected;
     for (const target of targets.current) target.outline.visible = target.selection.palletId === selected?.palletId;
   }, [selected, layout]);
-  const [failure, setFailure] = useState('');
 
   useEffect(() => {
     const host = container.current;
@@ -43,7 +83,8 @@ export function Scene({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setFailure('Không mở được 3D. Hãy bật tăng tốc đồ họa trong trình duyệt.');
+      // The probe passed but context creation failed (e.g. context limit): show the message for this mount only.
+      reportFailure();
       return;
     }
     const scene = new THREE.Scene();
@@ -210,11 +251,11 @@ export function Scene({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [layout, selectedEdge]);
+  }, [layout, selectedEdge, reportFailure]);
 
   return (
     <div className="warehouse-scene" ref={container}>
-      {failure && <p role="alert">{failure}</p>}
+      {failed && <p role="alert">{WEBGL_FAILURE}</p>}
     </div>
   );
 }

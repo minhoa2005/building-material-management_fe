@@ -28,7 +28,7 @@ export const custodyApi = baseApi.injectEndpoints({
       };
     }>({
       query: ({ id, body }) => ({ url: `/custody-receipts/${id}/post`, method: 'POST', body }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
     }),
   }),
 });
