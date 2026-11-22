@@ -215,7 +215,7 @@ export const InventoryWarningsBlock: React.FC<InventoryWarningsBlockProps> = Rea
                         <span className="font-bold text-text-main">Gạch Granite Viglacera 60x60</span>
                         <span className="text-text-muted text-[10px] block">Lô LOT-VIG-202603-A01 &bull; Đã lưu 210 ngày</span>
                       </div>
-                      <span className="font-extrabold text-text-main">79.2 m² (~19.0 tr)</span>
+                      <span className="font-extrabold text-text-main">79,2 m² (~19 triệu VNĐ)</span>
                     </div>
                     <p className="mt-1.5 text-[10px] text-text-muted">
                       Chính sách bán hàng: Cho phép chiết khấu tối đa 15% cho khách mua trọn lô.
@@ -267,7 +267,7 @@ export const InventoryWarningsBlock: React.FC<InventoryWarningsBlockProps> = Rea
                         <span className="font-bold text-status-error">20 hộp gạch mẻ men &amp; rạn cạnh</span>
                         <span className="text-text-muted text-[10px] block">Vị trí: Khu hàng lỗi KL-01-01 (Kho Đông Anh)</span>
                       </div>
-                      <span className="font-extrabold text-status-error">28.8 m² (~5.0 tr)</span>
+                      <span className="font-extrabold text-status-error">28,8 m² (~5 triệu VNĐ)</span>
                     </div>
                     <p className="mt-1.5 text-[10px] text-text-muted">
                       Đã kiểm kê đối soát, đề xuất xuất thanh lý phế liệu xây dựng hoặc hoàn trả NCC.

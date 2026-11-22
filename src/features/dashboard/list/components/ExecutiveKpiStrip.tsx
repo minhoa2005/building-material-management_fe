@@ -10,7 +10,7 @@ export const ExecutiveKpiStrip: React.FC = React.memo(() => {
           <span className="rounded bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand">+2.8% quý</span>
         </div>
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-2xl font-black text-brand">4.450 tr</span>
+          <span className="text-2xl font-black text-brand">4.450 triệu</span>
           <span className="text-xs text-text-muted">VNĐ</span>
         </div>
         <div className="mt-2 border-t border-border-divider/50 pt-2 text-[11px] text-text-secondary flex justify-between">
