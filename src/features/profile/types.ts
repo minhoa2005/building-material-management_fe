@@ -21,6 +21,7 @@ export interface MyAccount {
   warehouseIds: string[];
   warehouses: MyAccountWarehouse[];
   version: number;
+  lastLoginAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
