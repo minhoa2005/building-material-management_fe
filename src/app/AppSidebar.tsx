@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import clsx from 'clsx';
 import { useMemo, useState, type CSSProperties, type FC, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { COLORS } from '@config/colors';
 import { Avatar, Dropdown, type MenuProps } from '@shared/ui';
@@ -82,6 +82,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
     ? expandedForPage.key : activeGroup;
   const toggleGroup = (key: string) => setExpanded({ pathname: location.pathname, role, key: openGroupKey === key ? null : key });
 
+  const navigate = useNavigate();
   const displayName = userName?.trim() || 'Quản trị hệ thống';
 
   const userInitials = useMemo(() => {
@@ -102,6 +103,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         key: 'profile',
         icon: <UserOutlined />,
         label: 'Thông tin tài khoản',
+        onClick: () => navigate('/profile'),
       },
       {
         key: 'settings',
@@ -118,7 +120,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         onClick: onLogout,
       },
     ],
-    [onLogout, isLoggingOut],
+    [onLogout, isLoggingOut, navigate],
   );
 
   return (
