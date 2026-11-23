@@ -6,6 +6,7 @@ import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useConfirmUserEmailMutation, useGetUserByIdQuery, useRequestUserEmailOtpMutation, useUpdateUserMutation, useToggleUserStatusMutation, useUserOptionsQuery, type UpdateUserPayload } from '../api/accountsApi';
 import { AccountFields } from '../components/AccountFields';
 import { AccountStatusModal } from '../components/AccountStatusModal';
+import dayjs from 'dayjs';
 import '../accounts.css';
 
 export function AccountDetailPage() {
@@ -42,7 +43,7 @@ export function AccountDetailPage() {
     {loadingAccount && <p role="status">Đang tải tài khoản…</p>}
     {failure && <Alert type="error" message={failure} />}{success && <Alert type="success" message={success} />}
     {account && !error && <><section className="admin-panel"><div className="admin-heading"><h2>{account.fullName}</h2><Tag color={account.status === 'active' ? 'green' : 'red'}>{account.status === 'active' ? 'Hoạt động' : 'Đã vô hiệu hóa'}</Tag></div>
-      <dl className="admin-summary"><div><dt>Tên đăng nhập</dt><dd>{account.username}</dd></div><div><dt>Vai trò</dt><dd>{roleName}</dd></div><div><dt>Email</dt><dd>{account.email || 'Chưa cập nhật'}{allowed && <> <Button variant="link" size="sm" leftIcon={<MailOutlined aria-hidden="true" />} onClick={() => setChangingEmail(true)}>Đổi email</Button></>}</dd></div><div><dt>Điện thoại</dt><dd>{account.phone || 'Chưa cập nhật'}</dd></div><div><dt>Kho được phân công</dt><dd>{warehouses || 'Chưa phân công'}</dd></div>{account.status === 'inactive' && <div><dt>Lý do khoá</dt><dd>{account.lockReason || 'Không có lý do (dữ liệu cũ)'}</dd></div>}</dl>
+      <dl className="admin-summary"><div><dt>Tên đăng nhập</dt><dd>{account.username}</dd></div><div><dt>Vai trò</dt><dd>{roleName}</dd></div><div><dt>Email</dt><dd>{account.email || 'Chưa cập nhật'}{allowed && <> <Button variant="link" size="sm" leftIcon={<MailOutlined aria-hidden="true" />} onClick={() => setChangingEmail(true)}>Đổi email</Button></>}</dd></div><div><dt>Điện thoại</dt><dd>{account.phone || 'Chưa cập nhật'}</dd></div><div><dt>Đăng nhập gần nhất</dt><dd>{account.lastLogin ? dayjs(account.lastLogin).format('DD/MM/YYYY HH:mm') : 'Chưa ghi nhận'}</dd></div><div><dt>Kho được phân công</dt><dd>{warehouses || 'Chưa phân công'}</dd></div>{account.status === 'inactive' && <div><dt>Lý do khoá</dt><dd>{account.lockReason || 'Không có lý do (dữ liệu cũ)'}</dd></div>}</dl>
     </section>
     {allowed && <section className="admin-panel"><h2>Cập nhật thông tin</h2><Form key={JSON.stringify(account)} layout="vertical" disabled={isLoading || changing}
       initialValues={{ fullName: account.fullName, email: account.email, phone: account.phone, roleCode: account.role.toUpperCase(), warehouseIds: account.warehouseIds || [] }} onFinish={save}>
