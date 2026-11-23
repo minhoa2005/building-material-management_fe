@@ -30,7 +30,8 @@ export interface StaffAccount {
   mustChangePasswordOnFirstLogin?: boolean;
   avatar?: string;
   createdAt: string;
-  lastLogin: string;
+  /** Last successful sign-in; null when the account has never signed in since 23/11/2026. */
+  lastLogin: string | null;
   permissions?: string[];
   customPermissionOverrides?: Record<string, boolean>; // key format: `${moduleId}.${action}`
   notes?: string;
