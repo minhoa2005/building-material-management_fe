@@ -7,6 +7,7 @@ import {
   FileTextOutlined,
 } from '@ant-design/icons';
 import { Empty, Table, Tag } from '@shared/ui';
+import { formatCurrency, formatQuantity } from '@shared/lib/format';
 import type { ColumnsType } from 'antd/es/table';
 import type { StocktakeItem } from '@features/stocktakes/types';
 import type { StocktakeAdjustmentMetrics, StocktakeReportRow } from './types';
@@ -133,14 +134,14 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
           {record.increaseBoxes > 0 ? (
             <>
               <div className="font-semibold text-blue-600 text-xs">
-                +{record.increaseBoxes.toLocaleString('vi-VN')} h
+                {formatQuantity(record.increaseBoxes, 'hộp', { signed: true })}
               </div>
               <div className="text-[11px] text-slate-400">
-                +{record.increaseSqm} m²
+                {formatQuantity(record.increaseSqm, 'm²', { signed: true })}
               </div>
             </>
           ) : (
-            <span className="text-slate-400 text-xs">0</span>
+            <span className="text-slate-400 text-xs">{formatQuantity(0, 'hộp')}</span>
           )}
         </div>
       ),
@@ -155,20 +156,20 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
           {record.decreaseBoxes > 0 ? (
             <>
               <div className="font-semibold text-red-600 text-xs">
-                -{record.decreaseBoxes.toLocaleString('vi-VN')} h
+                {formatQuantity(-record.decreaseBoxes, 'hộp')}
               </div>
               <div className="text-[11px] text-slate-400">
-                -{record.decreaseSqm} m²
+                {formatQuantity(-record.decreaseSqm, 'm²')}
               </div>
             </>
           ) : (
-            <span className="text-slate-400 text-xs">0</span>
+            <span className="text-slate-400 text-xs">{formatQuantity(0, 'hộp')}</span>
           )}
         </div>
       ),
     },
     {
-      title: 'Giá trị ảnh hưởng (đ)',
+      title: 'Giá trị ảnh hưởng',
       dataIndex: 'totalDiffValue',
       key: 'totalDiffValue',
       width: 150,
@@ -179,11 +180,7 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
             val < 0 ? 'text-red-600' : val > 0 ? 'text-blue-600' : 'text-slate-700'
           }`}
         >
-          {val < 0
-            ? `-${Math.abs(val).toLocaleString('vi-VN')}`
-            : val > 0
-              ? `+${val.toLocaleString('vi-VN')}`
-              : '0'}
+          {formatCurrency(val)}
         </span>
       ),
     },
@@ -239,7 +236,7 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
         key: 'bookBoxes',
         width: 100,
         align: 'right',
-        render: (val: number) => `${val} h`,
+        render: (val: number) => formatQuantity(val, 'hộp'),
       },
       {
         title: 'Thực đếm',
@@ -247,7 +244,7 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
         key: 'finalActualBoxes',
         width: 100,
         align: 'right',
-        render: (val: number) => <span className="font-semibold">{val} h</span>,
+        render: (val: number) => <span className="font-semibold">{formatQuantity(val, 'hộp')}</span>,
       },
       {
         title: 'Lệch (hộp)',
@@ -257,7 +254,7 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
         align: 'right',
         render: (val: number) => (
           <span className={`font-bold ${val < 0 ? 'text-red-600' : 'text-blue-600'}`}>
-            {val > 0 ? `+${val}` : val} h
+            {formatQuantity(val, 'hộp', { signed: true })}
           </span>
         ),
       },
@@ -267,19 +264,17 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
         key: 'diffSqm',
         width: 110,
         align: 'right',
-        render: (val: number) => (
-          <span>{val > 0 ? `+${val}` : val} m²</span>
-        ),
+        render: (val: number) => formatQuantity(val, 'm²', { signed: true }),
       },
       {
-        title: 'Thành tiền lệch (đ)',
+        title: 'Thành tiền lệch',
         dataIndex: 'diffValue',
         key: 'diffValue',
         width: 140,
         align: 'right',
         render: (val: number) => (
           <span className={`font-semibold ${val < 0 ? 'text-red-600' : 'text-blue-600'}`}>
-            {val.toLocaleString('vi-VN')} đ
+            {formatCurrency(val)}
           </span>
         ),
       },
@@ -333,15 +328,15 @@ export const StocktakeAdjustmentTable: React.FC<StocktakeAdjustmentTableProps> =
           Độ chính xác: <span className="text-emerald-700">{metrics.avgAccuracyPercent}%</span>
         </span>
         <span>
-          Tăng: <span className="text-blue-600">+{metrics.totalIncreaseBoxes}</span> h
+          Tăng: <span className="text-blue-600">{formatQuantity(metrics.totalIncreaseBoxes, 'hộp', { signed: true })}</span>
         </span>
         <span>
-          Giảm: <span className="text-red-600">-{metrics.totalDecreaseBoxes}</span> h
+          Giảm: <span className="text-red-600">{formatQuantity(-metrics.totalDecreaseBoxes, 'hộp')}</span>
         </span>
         <span>
           Giá trị: <span className={metrics.totalNetDiffValue < 0 ? 'text-red-600' : 'text-blue-600'}>
-            {metrics.totalNetDiffValue.toLocaleString('vi-VN')}
-          </span> đ
+            {formatCurrency(metrics.totalNetDiffValue)}
+          </span>
         </span>
       </div>
     </div>

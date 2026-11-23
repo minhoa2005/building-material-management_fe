@@ -6,6 +6,7 @@ import type { Labels } from '../labels';
 import { formatQuantity } from '@shared/lib/format';
 import { latestEmptyCount, unitOf } from '../model';
 import { isZeroDecimal } from '../decimal';
+import { periodLabel } from '../plans/labels';
 
 export function stocktakeTime(value?: string | null): string {
   if (!value) return 'Chưa có dữ liệu';
@@ -26,7 +27,7 @@ export function StocktakeOverview({ doc, labels }: Props) {
   return <section className="min-w-0 space-y-6 !p-6" aria-label="Thông tin chung và vị trí kiểm kho">
     <Descriptions size="small" styles={descriptionStyles} column={{ xs: 1, md: 2, xl: 3 }} items={[
       { key: 'warehouse', label: 'Kho', children: labels.warehouse(doc.header.warehouseId) },
-      ...(doc.header.planId ? [{ key: 'plan', label: 'Thuộc kế hoạch', children: <Link to={`/stocktake-plans/${doc.header.planId}`}>{doc.header.planId}{doc.header.planPeriodNo != null ? ` · kỳ ${doc.header.planPeriodNo + 1}` : ''}</Link> }] : []),
+      ...(doc.header.planId ? [{ key: 'plan', label: 'Thuộc kế hoạch', children: <Link to={`/stocktake-plans/${doc.header.planId}`}>{doc.header.planId}{doc.header.planPeriodNo != null ? ` · kỳ ${doc.header.planPeriodNo + 1}` : ''}{doc.header.planPeriodDueAt ? ` · ${periodLabel(doc.header.planPeriodDueAt)}` : ''}</Link> }] : []),
       { key: 'plannedAt', label: 'Thời điểm dự kiến', children: stocktakeTime(doc.header.plannedAt) },
       { key: 'cutoff', label: 'Mốc chốt số sổ (UTC+7)', children: doc.header.cutoffAt ? stocktakeTime(doc.header.cutoffAt) : doc.workflowStatus === 'PLANNED' ? 'Chưa kích hoạt' : 'Chưa có dữ liệu' },
       { key: 'scope', label: 'Vị trí', children: `${doc.header.scopeLocationIds.length} vị trí · ${activeLocks.size} đang khóa` },

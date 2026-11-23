@@ -23,7 +23,8 @@ export const planCreateBody = (v: Record<string, unknown>) => ({
   ...(v.endDate ? { endDate: endOfPlanDay(String(v.endDate)) } : {}),
   ...reminder(v),
   assignedCounterIds: v.assignedCounterIds,
-  scope: scopeBody(v, true),
+  // New plans name bins only (23 Nov 2026); areas are resent only by the update body of plans that store them.
+  scope: scopeBody(v),
   ...(v.note ? { note: v.note } : {}),
 });
 
@@ -64,6 +65,6 @@ export function PlanFormFields({ options, plan }: Props) {
       <Form.Item name="reason" label="Lý do / mục đích"><Input aria-label="Lý do kế hoạch"/></Form.Item>
       <Form.Item name="note" label="Ghi chú"><Input aria-label="Ghi chú"/></Form.Item>
     </div>
-    <ScopeFields plan options={options} warehouseId={plan?.header.warehouseId}/>
+    <ScopeFields plan areaCodes={!!plan?.header.scope.areaCodes?.length} options={options} warehouseId={plan?.header.warehouseId}/>
   </>;
 }

@@ -260,7 +260,7 @@ describe('UC-97 inline count, recount and discovered item', () => {
     });
   });
 
-  it('requires a reason for a recount and sends the previous attempt with it', async () => {
+  it('recounts a counted line without asking for a reason and sends the previous attempt with a default one', async () => {
     serve(fixture({ counts: [count()] }));
     const bodies = post('/stocktakes/st-1/counts');
     countingUser();
@@ -268,15 +268,11 @@ describe('UC-97 inline count, recount and discovered item', () => {
     const box = await qtyBox();
     expect(box).toHaveValue('118');
     fireEvent.change(box, { target: { value: '119.5' } });
+    expect(screen.queryByLabelText('Lý do đếm lại SKU-1')).not.toBeInTheDocument();
     fireEvent.blur(box);
-    expect(await screen.findByText('Nhập lý do đếm lại rồi bấm Lưu.')).toBeInTheDocument();
-    expect(bodies).toHaveLength(0);
-
-    fireEvent.change(screen.getByLabelText('Lý do đếm lại SKU-1'), { target: { value: 'Kiểm tra lại pallet' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({
-      targetType: 'STOCK', snapshotId: 'snap-1', countedQtyBase: '119.5', previousCountId: 'c-1', recountReason: 'Kiểm tra lại pallet',
+      targetType: 'STOCK', snapshotId: 'snap-1', countedQtyBase: '119.5', previousCountId: 'c-1', recountReason: 'Thủ kho sửa số đếm',
       idempotencyKey: expect.any(String), expectedVersion: 2,
     });
   });
@@ -337,8 +333,12 @@ describe('UC-97 inline count, recount and discovered item', () => {
 });
 
 describe('UC-98 reconcile at full coverage', () => {
-  const reconcile = 'Đối chiếu phạm vi';
-  const covered = () => fixture({ counts: [count(), emptyCount()] });
+  const reconcile = 'Gửi kết quả cho chủ cửa hàng';
+  // The counted line differs from the book, so the counter has chosen its reason (required since 23 Nov 2026).
+  const covered = () => {
+    const doc = fixture({ counts: [count(), emptyCount()] });
+    return { ...doc, lines: doc.lines.map(line => ({ ...line, countReason: { reasonCode: 'LOST' as const } })) };
+  };
 
   it('offers reconcile at full coverage to a holder of stocktake:reconcile and sends the version', async () => {
     const state = serve(covered());
@@ -353,7 +353,7 @@ describe('UC-98 reconcile at full coverage', () => {
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ idempotencyKey: expect.any(String), expectedVersion: 2 });
 
-    expect(await screen.findByRole('heading', { name: 'Đối chiếu chênh lệch' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chốt phiếu kiểm kho' })).toBeInTheDocument();
     expect(screen.getAllByText('Số lượng tồn').length).toBeGreaterThan(0);
     expect(screen.getByText('120 Viên')).toBeInTheDocument();
     expect(screen.getByText('118 Viên')).toBeInTheDocument();
@@ -396,7 +396,7 @@ describe('UC-98 reconcile at full coverage', () => {
     renderDetail();
     fireEvent.click(await screen.findByRole('button', { name: reconcile }));
     expect(await screen.findByText('Phiên bản đã thay đổi')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Đối chiếu phạm vi/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Gửi kết quả cho chủ cửa hàng/ })).toBeEnabled();
   });
 });
 
@@ -417,7 +417,7 @@ describe('UC-99 approve differences without a closing reason', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Duyệt tất cả' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Duyệt và cập nhật tồn kho' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toEqual({ all: true, lines: [], idempotencyKey: expect.any(String), expectedVersion: 3 });
+    expect(bodies[0]).toEqual({ all: true, idempotencyKey: expect.any(String), expectedVersion: 3 });
     expect(bodies[0]).not.toHaveProperty('reason');
     expect(screen.queryByLabelText('Lý do chốt')).not.toBeInTheDocument();
   });

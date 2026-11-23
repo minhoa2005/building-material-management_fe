@@ -27,7 +27,7 @@ type InputProps = {
   editable: boolean;
   /** The Owner asked for a recount and no newer attempt exists yet: an unchanged number must still be recorded. */
   pendingRecount: boolean;
-  /** Reason used for a recount of a line the Owner sent back; empty for ordinary lines, which then need a typed reason. */
+  /** Reason recorded when a line that already has a count is counted again (the backend requires one); never typed by staff. */
   defaultReason: string;
   saving: boolean;
   error: string;
@@ -45,14 +45,12 @@ export const LineCountInput = memo(function LineCountInput({ line, store, units,
   const choice = useChosenUnit(units, id, choices);
   const base = choices[0];
   const inBase = choice.code === base.code;
-  const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState('');
   // Another unit has no stored typed value to show, so its box starts empty; the base unit shows the saved count.
   const value = draft ?? (inBase ? line.countedQtyBase ?? '' : '');
   const counted = draft === undefined ? null : toCountedValue(draft, choice, base);
   const dirty = draft !== undefined && (inBase ? draft.trim() !== (line.countedQtyBase ?? '')
     : counted === null ? draft.trim() !== '' : line.countedQtyBase === null || compareDecimal(counted.total, line.countedQtyBase) !== 0);
-  const needsReason = dirty && line.attemptCount > 0 && !defaultReason;
   const shownError = localError || error;
   const label = `Số lượng thực tế ${line.sku ?? ''} lô ${line.manufacturerLot ?? ''}`.trim();
 
@@ -66,10 +64,8 @@ export const LineCountInput = memo(function LineCountInput({ line, store, units,
     const unchanged = line.countedQtyBase !== null && compareDecimal(result.total, line.countedQtyBase) === 0;
     // An ordinary unchanged value is not a new count; a line sent back for recount needs its new attempt even when equal.
     if (unchanged && !pendingRecount) { setLocalError(''); return; }
-    const reasonText = reason.trim() || defaultReason;
-    if (line.attemptCount > 0 && !reasonText) { setLocalError('Nhập lý do đếm lại rồi bấm Lưu.'); return; }
     setLocalError('');
-    onSave(line, result, reasonText);
+    onSave(line, result, defaultReason);
   };
 
   const switchUnit = choices.length > 1
@@ -86,9 +82,6 @@ export const LineCountInput = memo(function LineCountInput({ line, store, units,
       // only a changed value is saved on blur. Enter and the explicit buttons are the deliberate way to resubmit.
       onBlur={() => { if (dirty) submit(); }} onPressEnter={submit}/>
     {!inBase && counted && <div className="text-sm leading-normal tabular-nums text-text-secondary" aria-live="polite">= {formatQuantity(counted.total, base.name)}</div>}
-    {needsReason && <Input aria-label={`Lý do đếm lại ${line.sku ?? ''}`} placeholder="Lý do đếm lại" value={reason}
-      onChange={event => setReason(event.target.value)} onPressEnter={submit}
-      addonAfter={<Button size="small" variant="link" onClick={submit}>Lưu</Button>}/>}
     {editable && pendingRecount && !dirty && !saving && value.trim() !== '' && <Button size="small" variant="outline" onClick={submit}>Xác nhận số này</Button>}
     {shownError && <div role="alert" className="text-sm leading-normal text-text-danger">{shownError}</div>}
     {saving ? <div className="text-sm leading-normal text-text-secondary">Đang lưu…</div>

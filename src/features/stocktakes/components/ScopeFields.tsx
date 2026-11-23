@@ -43,12 +43,17 @@ type Props = {
   options?: PlanningOptions;
   /** Warehouse is fixed (editing an existing slip or plan). */
   warehouseId?: string;
-  /** Plan mode: locations frozen by another slip stay selectable (a plan locks nothing) and areas may be named. */
+  /** Plan mode: locations frozen by another slip stay selectable (a plan locks nothing). */
   plan?: boolean;
+  /**
+   * Show the plan's "Khu vực kiểm" field. New plans name bins only (user decision 23 Nov 2026); the field stays for
+   * editing a plan that already stores areas, because the update resends the whole scope and would drop them silently.
+   */
+  areaCodes?: boolean;
 };
 
 /** Locations, optional product filter and counters of a slip or plan; reads `warehouseId` from the surrounding form. */
-export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = false }: Props) {
+export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = false, areaCodes: showAreaCodes = false }: Props) {
   const form = Form.useFormInstance();
   const chosen = Form.useWatch('warehouseId', form) as string | undefined;
   const selected = (Form.useWatch('scopeLocationIds', form) as string[] | undefined) ?? [];
@@ -61,26 +66,29 @@ export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = fal
   // The API resolves `areaCodes` against the real `areaCode` of locations only; `locationType` groups are quick-picks of explicit locations.
   const areaCodes = [...new Set(locations.flatMap(l => (l.areaCode ? [l.areaCode] : [])))].sort();
   const lockedHere = locations.filter(l => locked.has(l.id)).length;
+  // Quick-pick adds only locations that hold stock; empty ones would each need a separate "confirm empty" before results can be sent.
+  const stockedByLocation = options?.stockedProductIdsByLocation;
+  const quickPickable = (l: Location) => !locked.has(l.id) && (!stockedByLocation || (stockedByLocation[l.id]?.length ?? 0) > 0);
 
   const setScope = (next: string[]) => form.setFieldsValue({ scopeLocationIds: next });
-  const addArea = (rows: Location[]) => setScope([...new Set([...selected, ...rows.filter(l => !locked.has(l.id)).map(l => l.id)])]);
+  const addArea = (rows: Location[]) => setScope([...new Set([...selected, ...rows.filter(quickPickable).map(l => l.id)])]);
   const locationRule = plan
     ? [({ getFieldValue }: { getFieldValue: (name: string) => unknown }) => ({
-      validator: () => (ids(getFieldValue('scopeLocationIds')).length || ids(getFieldValue('scopeAreaCodes')).length ? Promise.resolve() : Promise.reject(new Error('Chọn ít nhất một vị trí hoặc một khu vực'))),
+      validator: () => (ids(getFieldValue('scopeLocationIds')).length || (showAreaCodes && ids(getFieldValue('scopeAreaCodes')).length) ? Promise.resolve() : Promise.reject(new Error(showAreaCodes ? 'Chọn ít nhất một vị trí hoặc một khu vực' : 'Chọn ít nhất một vị trí'))),
     })]
     : [{ required: true, message: 'Chọn ít nhất một vị trí' }];
 
   return <>
     {warehouseId && areas.length > 0 && <div className="mb-4 space-y-2">
-      <p className="text-sm leading-normal text-text-secondary">Chọn nhanh theo khu{plan ? '' : ' (bỏ qua vị trí đang khóa)'} · đã chọn {selected.length} vị trí</p>
+      <p className="text-sm leading-normal text-text-secondary">Chọn nhanh theo khu (chỉ vị trí đang có hàng{plan ? '' : ', bỏ qua vị trí đang khóa'}) · đã chọn {selected.length} vị trí</p>
       <div className="flex flex-wrap gap-2">
         {areas.map(([area, rows]) => <Button key={area} size="small" type="default" onClick={() => addArea(rows)}
-          disabled={rows.every(l => locked.has(l.id) || selected.includes(l.id))}>+ {area} ({rows.filter(l => !locked.has(l.id)).length})</Button>)}
+          disabled={rows.every(l => !quickPickable(l) || selected.includes(l.id))}>+ {area} ({rows.filter(quickPickable).length})</Button>)}
         {selected.length > 0 && <Button size="small" variant="ghost" onClick={() => setScope([])}>Bỏ chọn tất cả</Button>}
       </div>
     </div>}
     {lockedHere > 0 && <Alert className="mb-4" type="info" showIcon message={`${lockedHere} vị trí trong kho đang bị khóa bởi phiếu kiểm kho khác nên không chọn được.`}/>}
-    <Form.Item name="scopeLocationIds" label="Vị trí kiểm kho" dependencies={plan ? ['scopeAreaCodes'] : undefined} rules={locationRule}>
+    <Form.Item name="scopeLocationIds" label="Vị trí kiểm kho" required={!plan || !showAreaCodes} dependencies={plan && showAreaCodes ? ['scopeAreaCodes'] : undefined} rules={locationRule}>
       <Select aria-label="Vị trí kiểm kho" mode="multiple" showSearch optionFilterProp="label" disabled={!warehouseId} maxTagCount="responsive"
         placeholder={warehouseId ? 'Chọn các vị trí cần khóa và kiểm' : 'Chọn kho trước'}
         options={areas.map(([area, rows]) => ({
@@ -89,7 +97,7 @@ export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = fal
           options: rows.map(l => ({ value: l.id, disabled: locked.has(l.id), label: `${l.code} · ${l.name}${locked.has(l.id) ? ' — đang khóa bởi phiếu khác' : ''}` })),
         }))}/>
     </Form.Item>
-    {plan && <Form.Item name="scopeAreaCodes" label="Khu vực kiểm (tùy chọn)" extra="Mỗi lần tạo phiếu, hệ thống lấy lại các vị trí đang hoạt động của khu, nên vị trí mới trong khu được kiểm tự động."
+    {plan && showAreaCodes && <Form.Item name="scopeAreaCodes" label="Khu vực kiểm (tùy chọn)" extra="Mỗi lần tạo phiếu, hệ thống lấy các vị trí của khu đang có tồn của hàng cần kiểm. Bỏ khu để chỉ kiểm các vị trí đã chọn ở trên."
       dependencies={['scopeLocationIds']}>
       <Select aria-label="Khu vực kiểm" mode="multiple" showSearch optionFilterProp="label" allowClear disabled={!warehouseId} maxTagCount="responsive"
         placeholder={warehouseId ? 'Chọn khu vực' : 'Chọn kho trước'} options={areaCodes.map(code => ({ value: code, label: code }))}/>

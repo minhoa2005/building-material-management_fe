@@ -1,23 +1,20 @@
 import { useMemo, useState } from 'react';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { errorText } from '@features/sales-execution';
-import { Alert, Button, Checkbox, Empty, Input, Modal, Select, Table, type ColumnsType } from '@shared/ui';
+import { Alert, Button, Checkbox, Empty, Input, Modal, Table, type ColumnsType } from '@shared/ui';
 import { formatQuantity } from '@shared/lib/format';
-import type { ReasonCode, Stocktake, StocktakeLine } from '../api';
+import type { Stocktake, StocktakeLine } from '../api';
 import { useStocktakeCommand } from '../commands';
 import type { Labels } from '../labels';
-import { deltaBreakdown, groupByLocation, isDifferent, isUnsettled, latestEmptyCount, reasonLabels, unitOf } from '../model';
+import { deltaBreakdown, groupByLocation, isDifferent, isUnsettled, latestEmptyCount, reasonText, unitOf } from '../model';
 import { DifferenceCell, LineStatusTag, ProductCell, Quantity } from './LineCells';
 import { LineHistory } from './LineHistory';
 
 type GroupRow = { kind: 'group'; key: string; locationId: string; collapsed: boolean };
 type LineRow = { kind: 'line'; key: string; locationId: string; line: StocktakeLine };
 type Row = GroupRow | LineRow;
-type Reason = { code?: ReasonCode; note?: string };
 type Dialog = 'approve' | 'approve-all' | 'recount';
 
-const REASON_CODES = ['DAMAGED', 'LOST', 'MISPLACED', 'FOUND', 'RECORD_ERROR', 'OTHER'] as const satisfies readonly ReasonCode[];
-const reasonOptions = REASON_CODES.map(value => ({ value, label: reasonLabels[value] }));
 
 type Props = {
   doc: Stocktake;
@@ -33,13 +30,12 @@ type Props = {
 /**
  * Owner reconciliation: every line with book, counted and difference. Lines with a difference carry a checkbox;
  * the Owner either requests a recount of the ticked lines or approves their differences (stock is updated to the
- * counted quantity). A per-line reason is an optional label; only `OTHER` needs a note.
+ * counted quantity). The reason of each difference is chosen by the counter and only shown here (23 Nov 2026).
  */
 export function ReconciliationTable({ doc, labels, canApprove, canRecount, legacy = false }: Props) {
   const canDecide = canApprove || canRecount;
   const command = useStocktakeCommand();
   const [selected, setSelected] = useState<string[]>([]);
-  const [reasons, setReasons] = useState<Record<string, Reason>>({});
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const [note, setNote] = useState('');
@@ -70,25 +66,11 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
     return [...head, ...(isCollapsed ? [] : group.rows.map((row): LineRow => ({ kind: 'line', key: row.line.snapshotId, locationId: group.locationId, line: row.line })))];
   }), [doc.lines, doc.header.scopeLocationIds, collapsed, multiLocation]);
 
-  // An unticked line drops its reason too, so a hidden "Khác" without a note cannot block "Duyệt tất cả".
-  const forgetReasons = (ids: string[]) => setReasons(current => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
-  const toggleLine = (id: string, on: boolean) => {
-    setSelected(current => (on ? [...current, id] : current.filter(value => value !== id)));
-    if (!on) forgetReasons([id]);
-  };
-  const selectAll = (on: boolean) => {
-    if (!on) forgetReasons(selected);
-    setSelected(on ? selectableIds : []);
-  };
-  const setReason = (id: string, patch: Reason) => setReasons(current => ({ ...current, [id]: { ...current[id], ...patch } }));
+  const toggleLine = (id: string, on: boolean) => setSelected(current => (on ? [...current, id] : current.filter(value => value !== id)));
+  const selectAll = (on: boolean) => setSelected(on ? selectableIds : []);
   const allSelected = selectableIds.length > 0 && selectableIds.every(id => selected.includes(id));
   const someSelected = selectableIds.some(id => selected.includes(id));
 
-  const reasonOf = (id: string) => {
-    const reason = reasons[id];
-    return reason?.code ? { reasonCode: reason.code, ...(reason.note?.trim() ? { reasonNote: reason.note.trim() } : {}) } : {};
-  };
-  const missingNote = (dialog === 'approve-all' ? doc.lines : chosenDifferent).some(line => reasons[line.snapshotId]?.code === 'OTHER' && !reasons[line.snapshotId]?.note?.trim());
 
   const close = () => { setDialog(undefined); setError(''); };
   const submit = async () => {
@@ -98,18 +80,17 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
       const receipt = dialog === 'recount'
         ? await command.run(`${base}/recount`, { snapshotIds: chosen.map(line => line.snapshotId), ...(note.trim() ? { note: note.trim() } : {}) }, doc.version)
         : await command.run(`${base}/approve-differences`, dialog === 'approve-all'
-          ? { all: true, lines: Object.keys(reasons).filter(id => reasons[id]?.code).map(id => ({ snapshotId: id, ...reasonOf(id) })) }
-          : { lines: chosenDifferent.map(line => ({ snapshotId: line.snapshotId, ...reasonOf(line.snapshotId) })) }, doc.version);
+          ? { all: true }
+          : { lines: chosenDifferent.map(line => ({ snapshotId: line.snapshotId })) }, doc.version);
       setDone(dialog === 'recount' ? 'Đã yêu cầu đếm lại; phiếu quay về bước đếm.'
         : emptyOnly ? 'Phiếu đã hoàn tất: không có chênh lệch, các vị trí đã được mở khóa.'
         : receipt.workflowStatus === 'COMPLETED' ? 'Đã duyệt chênh lệch, tồn kho đã cập nhật và phiếu hoàn tất.' : 'Đã duyệt chênh lệch, tồn kho đã cập nhật. Phiếu vẫn mở cho các dòng còn lại.');
-      setSelected([]); setReasons({}); setNote(''); setDialog(undefined);
+      setSelected([]); setNote(''); setDialog(undefined);
     } catch (cause) { setError(errorText(cause)); }
   };
 
   const toggle = (locationId: string) => setCollapsed(current => (current.includes(locationId) ? current.filter(id => id !== locationId) : [...current, locationId]));
   const group = (row: Row) => row.kind === 'group';
-  const showReason = canApprove && !legacy;
   // Data columns after the optional checkbox column; a group header spans all of them.
   const span = 6;
 
@@ -140,17 +121,11 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
       render: (_, row) => {
         if (row.kind !== 'line') return null;
         const { line } = row;
-        const settledReason = line.settlement?.reasonCode;
-        const reason = reasons[row.key];
+        // Settled lines keep the reason posted with them; open lines show the counter's reason for the newest count.
+        const reason = line.settlement ? reasonText(line.settlement) : reasonText(line.countReason);
         return <div className="min-w-0 space-y-1">
           <LineStatusTag line={line}/>
-          {settledReason && <div className="text-sm leading-normal text-text-secondary">{reasonLabels[settledReason] ?? settledReason}</div>}
-          {showReason && selected.includes(row.key) && isDifferent(line) && <>
-            <Select<ReasonCode> size="small" allowClear className="w-full min-w-36" aria-label={`Lý do ${line.sku ?? ''}`} placeholder="Lý do (tùy chọn)" options={reasonOptions}
-              value={reason?.code} onChange={value => setReason(row.key, { code: value })}/>
-            {reason?.code === 'OTHER' && <Input size="small" aria-label={`Ghi chú lý do ${line.sku ?? ''}`} placeholder="Ghi chú (bắt buộc)" maxLength={500} value={reason.note ?? ''} status={reason.note?.trim() ? undefined : 'error'}
-              onChange={event => setReason(row.key, { note: event.target.value })}/>}
-          </>}
+          {reason && <div className="text-sm leading-normal text-text-secondary">Lý do: {reason}</div>}
         </div>;
       },
     },
@@ -165,7 +140,8 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
   const posted = approveLines.filter(isDifferent).length;
 
   return <section className="min-w-0 space-y-4" aria-label="Đối chiếu chênh lệch">
-    <h2 className="text-lg font-semibold">Đối chiếu chênh lệch</h2>
+    <h2 className="text-lg font-semibold">Chốt phiếu kiểm kho</h2>
+    <p className="text-sm leading-normal text-text-secondary">Chủ cửa hàng tích các dòng cần xử lý, sau đó duyệt chênh lệch để chốt và cập nhật tồn kho, hoặc yêu cầu đếm lại.</p>
     {done && <Alert type="success" showIcon closable message={done} onClose={() => setDone('')}/>}
     {settledCount > 0 && unsettled.length > 0 && <Alert type="info" showIcon message={`Đã duyệt ${settledCount}/${doc.lines.length} dòng. Phiếu vẫn mở và các vị trí vẫn bị khóa cho tới khi duyệt hoặc đếm lại hết các dòng còn lại.`}/>}
     {canDecide && (
@@ -191,7 +167,7 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
       </div>
     </Modal>
     <Modal open={dialog === 'approve' || dialog === 'approve-all'} onCancel={close} destroyOnHidden title={emptyOnly ? 'Hoàn tất phiếu kiểm kho' : 'Duyệt chênh lệch'}
-      footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={close}>Hủy</Button><Button loading={command.isLoading} disabled={missingNote} onClick={submit}>{emptyOnly ? 'Hoàn tất phiếu' : 'Duyệt và cập nhật tồn kho'}</Button></div>}>
+      footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={close}>Hủy</Button><Button loading={command.isLoading} onClick={submit}>{emptyOnly ? 'Hoàn tất phiếu' : 'Duyệt và cập nhật tồn kho'}</Button></div>}>
       <div className="space-y-4">
         {error && <Alert type="error" showIcon message={error}/>}
         {emptyOnly ? <Alert type="info" showIcon message="Hoàn tất phiếu: không có chênh lệch, các vị trí được mở khóa. Tồn kho không thay đổi."/> : <>
@@ -205,7 +181,6 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
         </ul>
         <Alert type="warning" showIcon message="Tồn kho sẽ được cập nhật theo số thực tế. Thao tác ghi sổ một lần và không thể hoàn tác."/>
         </>}
-        {missingNote && <Alert type="error" showIcon message="Lý do “Khác” cần có ghi chú."/>}
       </div>
     </Modal>
   </section>;

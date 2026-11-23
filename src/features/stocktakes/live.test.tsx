@@ -157,7 +157,7 @@ describe('live stocktake lifecycle UI', () => {
     }));
     setUser(['stocktake:read', 'stocktake:reconcile']);
     renderPage(<LiveStocktakePage />, '/stocktakes/st-1');
-    expect(await screen.findByRole('heading', { name: 'Đối chiếu chênh lệch' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chốt phiếu kiểm kho' })).toBeInTheDocument();
     expect(screen.getByText('120 Viên')).toBeInTheDocument();
     expect(screen.getByText('118 Viên')).toBeInTheDocument();
     expect(screen.getAllByText('Chênh lệch').length).toBeGreaterThan(0);

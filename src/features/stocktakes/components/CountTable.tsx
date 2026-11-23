@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { errorText } from '@features/sales-execution';
 import { Alert, Button, Table, Tag, type ColumnsType } from '@shared/ui';
-import type { Count, Stocktake, StocktakeLine } from '../api';
+import type { Count, ReasonCode, Stocktake, StocktakeLine } from '../api';
 import { useStocktakeCommand } from '../commands';
 import { unitChoicesOf, type CountedValue, type UnitChoice } from '../countUnits';
 import type { Labels } from '../labels';
@@ -11,6 +11,7 @@ import { createDraftStore } from './countDrafts';
 import { DiscoveredInlineForm } from './DiscoveredInlineForm';
 import { ProductCell, Quantity } from './LineCells';
 import { LineCountInput, LineDifference } from './LineCountInput';
+import { LineReasonField } from './LineReasonField';
 
 type GroupRow = { kind: 'group'; key: string; locationId: string; counted: number; total: number; collapsed: boolean };
 type LineRow = { kind: 'line'; key: string; locationId: string; line: StocktakeLine };
@@ -20,6 +21,8 @@ type Row = GroupRow | LineRow | EmptyRow;
 const COLUMN_COUNT = 5;
 const NO_CONVERSIONS: NonNullable<NonNullable<Stocktake['lookups']>['conversions']> = [];
 const DEFAULT_RECOUNT_REASON = 'Đếm lại theo yêu cầu của chủ cửa hàng';
+/** The backend requires a reason on every attempt after the first; staff are not asked to type one. */
+const SELF_CORRECTION_REASON = 'Thủ kho sửa số đếm';
 
 type Props = { doc: Stocktake; labels: Labels; canCount: boolean };
 
@@ -43,6 +46,10 @@ export function CountTable({ doc, labels, canCount }: Props) {
   const sent = useRef<Record<string, { value: string; attempts: number }>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [reasonErrors, setReasonErrors] = useState<Record<string, string>>({});
+  const [reasonSaving, setReasonSaving] = useState<Record<string, boolean>>({});
+  // Attempt count a line had when a new count was sent: its reason waits for the refetch that names the new count.
+  const [countPending, setCountPending] = useState<Record<string, number>>({});
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [discovery, setDiscovery] = useState<string>();
   const [failure, setFailure] = useState('');
@@ -81,6 +88,9 @@ export function CountTable({ doc, labels, canCount }: Props) {
     const payload = { targetType: 'STOCK', snapshotId: id, countedQtyBase: value, ...(counted.entries ? { quantityEntries: counted.entries } : {}), ...(line.attemptCount > 0 ? { previousCountId: line.latestCountId, recountReason } : {}) };
     sent.current[id] = { value, attempts: line.attemptCount };
     setSaving(current => ({ ...current, [id]: true }));
+    setCountPending(current => ({ ...current, [id]: line.attemptCount }));
+    // A new count needs a new reason: an error about the previous one no longer applies.
+    setReasonErrors(current => ({ ...current, [id]: '' }));
     queue.current = queue.current.then(async () => {
       try {
         const receipt = await runRef.current(`/stocktakes/${docId}/counts`, payload, versionRef.current);
@@ -88,9 +98,28 @@ export function CountTable({ doc, labels, canCount }: Props) {
         setErrors(current => ({ ...current, [id]: '' }));
       } catch (error) {
         delete sent.current[id];
+        setCountPending(current => { const next = { ...current }; delete next[id]; return next; });
         setErrors(current => ({ ...current, [id]: errorText(error) }));
       } finally {
         setSaving(current => ({ ...current, [id]: false }));
+      }
+    });
+  }, [docId]);
+
+  // The counter's reason for the newest count of a differing line; queued behind count saves so versions stay ordered.
+  const saveReason = useCallback((line: StocktakeLine, reasonCode: ReasonCode, reasonNote?: string) => {
+    const id = line.snapshotId;
+    const payload = { snapshotId: id, countId: line.latestCountId, reasonCode, ...(reasonNote ? { reasonNote } : {}) };
+    setReasonSaving(current => ({ ...current, [id]: true }));
+    queue.current = queue.current.then(async () => {
+      try {
+        const receipt = await runRef.current(`/stocktakes/${docId}/count-reason`, payload, versionRef.current);
+        versionRef.current = receipt.version;
+        setReasonErrors(current => ({ ...current, [id]: '' }));
+      } catch (error) {
+        setReasonErrors(current => ({ ...current, [id]: errorText(error) }));
+      } finally {
+        setReasonSaving(current => ({ ...current, [id]: false }));
       }
     });
   }, [docId]);
@@ -155,17 +184,23 @@ export function CountTable({ doc, labels, canCount }: Props) {
           const { line } = row;
           const id = line.snapshotId;
           const after = recountAfter.get(id);
-          const defaultReason = after === undefined ? '' : line.recount?.note?.trim() || DEFAULT_RECOUNT_REASON;
-          return <LineCountInput line={line} store={drafts} units={units} choices={choicesByLine.get(id) ?? [{ code: '', name: unitOf(line) ?? '', factor: '1' }]} editable={editable(line)} pendingRecount={after !== undefined && line.attemptCount <= after}
+          const pendingRecount = after !== undefined && line.attemptCount <= after;
+          const defaultReason = pendingRecount ? line.recount?.note?.trim() || DEFAULT_RECOUNT_REASON : SELF_CORRECTION_REASON;
+          return <LineCountInput line={line} store={drafts} units={units} choices={choicesByLine.get(id) ?? [{ code: '', name: unitOf(line) ?? '', factor: '1' }]} editable={editable(line)} pendingRecount={pendingRecount}
             defaultReason={defaultReason} saving={!!saving[id]} error={errors[id] ?? ''} onSave={save}/>;
         },
       },
       {
         title: 'Chênh lệch', align: 'right', onCell: row => (row.kind === 'line' ? {} : { colSpan: 0 }),
-        render: (_, row) => (row.kind === 'line' ? <LineDifference line={row.line} store={drafts} units={units} choices={choicesByLine.get(row.key) ?? [{ code: '', name: unitOf(row.line) ?? '', factor: '1' }]}/> : null),
+        render: (_, row) => (row.kind === 'line' ? <div className="space-y-2">
+          <LineDifference line={row.line} store={drafts} units={units} choices={choicesByLine.get(row.key) ?? [{ code: '', name: unitOf(row.line) ?? '', factor: '1' }]}/>
+          {/* Any unsettled differing line takes a reason, also outside a recount: the reconcile rule covers every one of them. */}
+          <LineReasonField key={row.line.latestCountId ?? 'none'} line={row.line} editable={canCount && !row.line.settlement}
+            saving={!!reasonSaving[row.key] || !!saving[row.key] || countPending[row.key] === row.line.attemptCount} error={reasonErrors[row.key] ?? ''} onSave={saveReason}/>
+        </div> : null),
       },
     ];
-  }, [correctionOf, labels, canCount, recounting, recountAfter, drafts, units, choicesByLine, saving, errors, save, confirmEmpty, toggle]);
+  }, [correctionOf, labels, canCount, recounting, recountAfter, drafts, units, choicesByLine, saving, errors, save, confirmEmpty, toggle, reasonSaving, reasonErrors, saveReason, countPending]);
 
   const single = doc.header.scopeLocationIds[0];
   return <div className="min-w-0 space-y-4">

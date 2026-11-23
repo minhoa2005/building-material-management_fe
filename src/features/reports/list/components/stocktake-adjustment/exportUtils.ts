@@ -1,3 +1,4 @@
+import { formatCurrency } from '@shared/lib/format';
 import type {
   StocktakeAdjustmentFilterParams,
   StocktakeAdjustmentMetrics,
@@ -25,7 +26,7 @@ export function exportStocktakeAdjustmentCsv(
     'SL tăng (m²)',
     'SL giảm (hộp)',
     'SL giảm (m²)',
-    'Giá trị ảnh hưởng (đ)',
+    'Giá trị ảnh hưởng',
     'Nguyên nhân chính',
     'Mã phiếu điều chỉnh',
   ];
@@ -42,7 +43,7 @@ export function exportStocktakeAdjustmentCsv(
     r.increaseSqm,
     r.decreaseBoxes,
     r.decreaseSqm,
-    r.totalDiffValue,
+    `"${formatCurrency(r.totalDiffValue)}"`,
     `"${r.primaryReason.replace(/"/g, '""')}"`,
     r.adjustmentCode || '',
   ]);
@@ -59,7 +60,7 @@ export function exportStocktakeAdjustmentCsv(
     '""',
     metrics.totalDecreaseBoxes,
     '""',
-    metrics.totalNetDiffValue,
+    `"${formatCurrency(metrics.totalNetDiffValue)}"`,
     '""',
     '""',
   ];

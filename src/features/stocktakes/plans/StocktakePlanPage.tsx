@@ -45,7 +45,7 @@ export function StocktakePlanPage() {
   const active = plan.workflowStatus === 'ACTIVE';
   const warehouse = lookups.warehouses.find(w => w.id === header.warehouseId);
   const counters = header.assignedCounterIds.map(counterId => { const c = lookups.counters.find(row => row.id === counterId); return c?.fullName || c?.username || counterId; });
-  const locations = lookups.locations.map(l => `${l.code} · ${l.name}`);
+  const locations = lookups.locations.map(l => ({ id: l.id, label: `${l.code} · ${l.name}` }));
 
   // Without `periodNo` the next period is generated; with it an earlier period whose slips were cancelled is regenerated.
   const generate = async (periodNo?: number) => {
@@ -93,11 +93,17 @@ export function StocktakePlanPage() {
         { key: 'last', label: 'Lần tạo gần nhất', children: header.lastStocktakeId ? <Link to={`/stocktakes/${header.lastStocktakeId}`}>{header.lastStocktakeId}</Link> : '—' },
         { key: 'reason', label: 'Lý do', children: header.reason || '—' },
         { key: 'counters', label: 'Nhân viên đếm', children: counters.join(', ') || '—' },
-        { key: 'locations', label: 'Vị trí', children: locations.join(', ') || '—' },
+        { key: 'locations', label: 'Vị trí', children: locations.length ? `${locations.length} vị trí` : '—' },
         { key: 'areas', label: 'Khu vực', children: header.scope.areaCodes?.join(', ') || '—' },
         { key: 'filters', label: 'Bộ lọc hàng', children: header.scope.productIds?.length || header.scope.batchIds?.length ? `${header.scope.productIds?.length ?? 0} sản phẩm · ${header.scope.batchIds?.length ?? 0} lô` : 'Mọi hàng trong phạm vi' },
         ...(plan.note ? [{ key: 'note', label: 'Ghi chú', children: plan.note }] : []),
       ]}/>
+      {locations.length > 0 && <details className="min-w-0 rounded-lg bg-bg-app p-4">
+        <summary className="cursor-pointer text-sm leading-normal text-text-main">Xem danh sách {locations.length} vị trí kiểm kê</summary>
+        <div tabIndex={0} role="region" aria-label="Danh sách vị trí kiểm kê" className="mt-3 max-h-48 space-y-1 overflow-y-auto break-words text-sm leading-normal text-text-secondary">
+          {locations.map(location => <div key={location.id}>{location.label}</div>)}
+        </div>
+      </details>}
     </section>
 
     {editing && canWrite && plan.workflowStatus !== 'ENDED' && <ActionForm key={plan.version} title="Cập nhật kế hoạch" url={`/stocktake-plans/${plan.id}/update`} version={plan.version}

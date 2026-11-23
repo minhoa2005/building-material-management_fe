@@ -3,10 +3,11 @@ import { Button, Empty, Table, Tag, type ColumnsType } from '@shared/ui';
 import { stocktakeStatusLabels } from '../../model';
 import { stocktakeTime } from '../../components/StocktakeOverview';
 import type { PlanSlip } from '../api';
+import { periodLabel } from '../labels';
 
 const baseColumns: ColumnsType<PlanSlip> = [
   { title: 'Mã phiếu', dataIndex: 'documentNo', render: (value: string, slip) => <Link to={`/stocktakes/${slip.id}`}>{value}</Link> },
-  { title: 'Kỳ', align: 'right', render: (_, slip) => <span className="tabular-nums">Kỳ {slip.periodNo + 1}</span> },
+  { title: 'Kỳ', render: (_, slip) => <span className="tabular-nums">Kỳ {slip.periodNo + 1}{slip.dueAt ? ` · ${periodLabel(slip.dueAt)}` : ''}</span> },
   { title: 'Hạn của kỳ', render: (_, slip) => stocktakeTime(slip.dueAt) },
   { title: 'Trạng thái', render: (_, slip) => <Tag>{stocktakeStatusLabels[slip.workflowStatus] ?? slip.workflowStatus}</Tag> },
   { title: 'Dự kiến kiểm', render: (_, slip) => stocktakeTime(slip.plannedAt) },

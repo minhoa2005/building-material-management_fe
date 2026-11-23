@@ -6,6 +6,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Card } from '@shared/ui';
+import { formatCurrency, formatQuantity } from '@shared/lib/format';
 import type { StocktakeAdjustmentMetrics } from './types';
 
 export interface StocktakeAdjustmentKpiCardsProps {
@@ -85,7 +86,7 @@ export const StocktakeAdjustmentKpiCards: React.FC<StocktakeAdjustmentKpiCardsPr
               {metrics.totalDiscrepancyLinesCount} <span className="text-sm font-normal text-slate-500">dòng</span>
             </div>
             <div className="text-xs text-slate-500 mt-1">
-              Thừa: <span className="font-semibold text-blue-600">+{metrics.totalIncreaseBoxes}</span> h &bull; Thiếu: <span className="font-semibold text-red-600">-{metrics.totalDecreaseBoxes}</span> h
+              Thừa: <span className="font-semibold text-blue-600">{formatQuantity(metrics.totalIncreaseBoxes, 'hộp', { signed: true })}</span> &bull; Thiếu: <span className="font-semibold text-red-600">{formatQuantity(-metrics.totalDecreaseBoxes, 'hộp')}</span>
             </div>
           </div>
           <div className="w-11 h-11 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
@@ -110,7 +111,7 @@ export const StocktakeAdjustmentKpiCards: React.FC<StocktakeAdjustmentKpiCardsPr
                     : 'text-slate-800'
               }`}
             >
-              {(metrics.totalNetDiffValue / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} <span className="text-sm font-normal text-slate-500">tr đ</span>
+              {formatCurrency(metrics.totalNetDiffValue)}
             </div>
             <div className="text-xs text-slate-500 mt-1">
               {metrics.totalNetDiffValue < 0
