@@ -17,6 +17,9 @@ import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
+const ForgotPasswordPage = lazy(() =>
+  import('@features/auth').then((m) => ({ default: m.ForgotPasswordPage })),
+);
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
 );
@@ -148,6 +151,14 @@ export const appRoutes: RouteObject[] = [{
         element: (
           <Suspense fallback={<Loader />}>
             <LoginPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/forgot',
+        element: (
+          <Suspense fallback={<Loader />}>
+            <ForgotPasswordPage />
           </Suspense>
         ),
       },

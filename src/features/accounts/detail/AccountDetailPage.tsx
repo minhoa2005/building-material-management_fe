@@ -27,7 +27,6 @@ export function AccountDetailPage() {
     if (values.email?.trim() && values.email.trim() !== account.email) changes.email = values.email.trim();
     if (values.roleCode !== account.role.toUpperCase()) changes.roleCode = values.roleCode;
     if ([...(values.warehouseIds ?? [])].sort().join('|') !== [...(account.warehouseIds ?? [])].sort().join('|')) changes.warehouseIds = values.warehouseIds ?? [];
-    if (values.password) changes.password = values.password;
     try {
       if (Object.keys(changes).length) await update({ id, data: changes }).unwrap();
       setFailure(''); setSuccess(Object.keys(changes).length ? 'Đã lưu thông tin tài khoản.' : 'Thông tin tài khoản chưa có thay đổi.');
@@ -44,7 +43,7 @@ export function AccountDetailPage() {
     </section>
     {allowed && <section className="admin-panel"><h2>Cập nhật thông tin</h2><Form key={JSON.stringify(account)} layout="vertical" disabled={isLoading || changing}
       initialValues={{ fullName: account.fullName, email: account.email, phone: account.phone, roleCode: account.role.toUpperCase(), warehouseIds: account.warehouseIds || [] }} onFinish={save}>
-      <AccountFields editing emailRequired={!!account.email} currentRole={account.role.toUpperCase()} currentWarehouseIds={account.warehouseIds} />
+      <AccountFields editing currentRole={account.role.toUpperCase()} currentWarehouseIds={account.warehouseIds} />
       <div className="admin-save-bar"><Button htmlType="submit" loading={isLoading} disabled={!options.data || !!options.error || changing}>Lưu thay đổi</Button></div>
     </Form></section>}
     {allowed && <section className="admin-panel"><div className="admin-heading"><div><h2>Trạng thái truy cập</h2><p className="admin-muted">Tài khoản bị vô hiệu hóa không thể tiếp tục sử dụng hệ thống.</p></div>

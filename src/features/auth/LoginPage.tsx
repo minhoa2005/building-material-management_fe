@@ -13,7 +13,7 @@ import {
   ShoppingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Dialog, Input, Spin, message } from "@shared/ui";
+import { Alert, Button, Checkbox, Input, Spin, message } from "@shared/ui";
 import { getAccessToken, setAccessToken } from "@shared/lib/authToken";
 import { clearSession, saveSessionProfile } from "@shared/lib/authSession";
 import { getFirstSidebarRouteForRole, roleLandingFirstOrder } from "@app/routes.config";
@@ -99,7 +99,6 @@ export const LoginPage: React.FC = () => {
   const [authRetry, setAuthRetry] = useState(0);
   const [authError, setAuthError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
   const [failedAttempts, setFailedAttempts] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
@@ -336,7 +335,7 @@ export const LoginPage: React.FC = () => {
             <Button
               variant="link"
               size="sm"
-              onClick={() => setIsForgotModalOpen(true)}
+              onClick={() => navigate("/forgot")}
               className="h-auto! min-h-0! p-0! text-xs! font-medium text-brand hover:underline"
             >
               Quên mật khẩu?
@@ -384,44 +383,6 @@ export const LoginPage: React.FC = () => {
           chặt chẽ
         </p>
       </div>
-
-      {/* Forgot Password Dialog */}
-      <Dialog
-        open={isForgotModalOpen}
-        onClose={() => setIsForgotModalOpen(false)}
-        title="Quên mật khẩu tài khoản"
-        footer={[
-          <Button
-            key="close"
-            variant="primary"
-            onClick={() => setIsForgotModalOpen(false)}
-          >
-            Đã hiểu
-          </Button>,
-        ]}
-      >
-        <div className="py-2 text-sm leading-relaxed text-text-secondary space-y-3">
-          <p>
-            Do tài khoản Tân Thương thuộc hệ thống quản trị kho và chuỗi cung
-            ứng nội bộ, mật khẩu được quản lý tập trung bởi Quản trị viên hệ
-            thống.
-          </p>
-          <div className="rounded-lg bg-bg-app p-3 text-xs text-text-main border border-border-divider">
-            <p className="font-semibold mb-1">Quy trình cấp lại mật khẩu:</p>
-            <ul className="list-disc pl-4 space-y-1 text-text-secondary">
-              <li>Liên hệ Bộ phận IT / Ban Quản trị tại quầy văn phòng.</li>
-              <li>
-                Hoặc liên hệ Hotline hỗ trợ kỹ thuật: <strong>1900 6868</strong>
-                .
-              </li>
-              <li>
-                Bạn có thể sử dụng các tài khoản <strong>Demo</strong> bên trên
-                để thử nghiệm tính năng ngay lập tức.
-              </li>
-            </ul>
-          </div>
-        </div>
-      </Dialog>
     </div>
   );
 };

@@ -19,10 +19,9 @@ export interface ListUsersParams {
 export interface CreateUserPayload {
   username: string;
   fullName: string;
-  password: string;
   roleCode: string;
   phone?: string;
-  email?: string; warehouseIds?: string[];
+  email: string; warehouseIds?: string[];
   isActive?: boolean;
 }
 
@@ -32,7 +31,6 @@ export interface UpdateUserPayload {
   phone?: string;
   email?: string; warehouseIds?: string[];
   isActive?: boolean;
-  password?: string;
 }
 
 export interface RolePermissionItem {

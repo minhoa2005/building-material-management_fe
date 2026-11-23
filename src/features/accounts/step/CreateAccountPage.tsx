@@ -12,11 +12,11 @@ export function CreateAccountPage() {
   const options = useUserOptionsQuery();
   const [create, { isLoading }] = useCreateUserMutation();
   const [error, setError] = useState('');
-  const save = async (values: CreateUserPayload & { confirmPassword?: string }) => {
+  const save = async (values: CreateUserPayload) => {
     if (!allowed || !options.data || options.error) return;
     try {
       const result = await create({ username: values.username.trim(), fullName: values.fullName.trim(), roleCode: values.roleCode,
-        password: values.password, email: values.email?.trim() || undefined, phone: values.phone?.trim(), warehouseIds: values.warehouseIds ?? [], isActive: true }).unwrap();
+        email: values.email.trim(), phone: values.phone?.trim(), warehouseIds: values.warehouseIds ?? [], isActive: true }).unwrap();
       navigate('/accounts/' + result.data.id);
     } catch (e) { setError((e as { data?: { message?: string } })?.data?.message || 'Không tạo được tài khoản. Dữ liệu bạn nhập vẫn được giữ lại.'); }
   };
