@@ -30,6 +30,7 @@ import {
 import { Button, Loader } from '@shared/ui';
 import { usePendingReconciliationCount } from '@features/stocktakes';
 import { NotificationBell } from '@features/notifications/NotificationBell';
+import { GlobalSearch } from '@features/search/GlobalSearch';
 import { clearSession } from '@shared/lib/authSession';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { authApi } from '@features/auth/authApi';
@@ -239,6 +240,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         onToggleMenu={() => setSidebarOpen((prev) => !prev)}
         isMenuOpen={sidebarOpen}
         notificationsSlot={notificationsSlot ?? <NotificationBell />}
+        searchSlot={<GlobalSearch />}
         title={title}
       />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
