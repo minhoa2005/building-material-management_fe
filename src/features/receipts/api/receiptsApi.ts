@@ -1,7 +1,8 @@
 import { baseApi } from '@shared/lib';
+import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import { receivingDocumentDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import type { PackagingSnapshot, ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
 
 export type GoodsReceiptKind =
@@ -26,16 +27,21 @@ export interface ReceiptLineItem {
   productId: string;
   productNameSnapshot?: string;
   productSkuSnapshot?: string;
+  productSpec?: ProductSpecInfo | null;
   lotId?: string;
   lotLabelSnapshot?: string;
+  lotSpec?: LotSpecInfo | null;
+  packagingSnapshot?: PackagingSnapshot;
   enteredQty: string;
   qtyBase?: string;
   enteredUomCodeSnapshot?: string;
   enteredUnit?: string;
   baseUnitSnapshot?: string;
+  note?: string;
   details?: { qualityCode?: string; receivingLocationId?: string };
   destinationLocationId?: string;
   destinationLocationCode?: string;
+  destinationLocationName?: string | null;
   qualityCode?: string;
 }
 

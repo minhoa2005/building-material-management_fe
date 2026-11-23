@@ -1,4 +1,5 @@
 import { baseApi } from '@shared/lib';
+import type { ProductSpecInfo } from '@shared/components';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -32,6 +33,14 @@ export interface PurchaseOrderLinePreview {
   /** Quantity in the unit the line was ordered in (e.g. M2); orderedQtyBase is the same amount in the base unit. */
   enteredQty?: string | null;
   enteredUnit?: string | null;
+  baseUnitsPerUnit?: string | null;
+  packagingSnapshot?: {
+    packageUnit?: string | null;
+    baseUnitsPerPackage?: string | null;
+  } | null;
+  productSpec?: ProductSpecInfo | null;
+  unitPurchasePrice?: string | null;
+  lineAmount?: string | null;
   note?: string | null;
 }
 
@@ -59,6 +68,8 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   version: number;
   replenishmentRequestId?: string | null;
   outstandingStatus: 'YES' | 'NO' | 'UNKNOWN';
+  totalAmount?: string | null;
+  currency?: string | null;
   lines: PurchaseOrderLinePreview[];
   draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
   /** DRAFT, or OPEN with no arrival/receipt/closure yet (server-computed). */
@@ -158,10 +169,14 @@ export interface ReceivingSummaryQuantity {
     _id: string;
     lineNo: number;
     productId: string;
+    productSkuSnapshot?: string;
     productNameSnapshot?: string;
+    productSpec?: ProductSpecInfo | null;
+    packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
     baseUnitSnapshot?: string;
     qtyBase: string;
     unitPurchasePrice?: string;
+    lineAmount?: string;
     note?: string | null;
     [key: string]: unknown;
   };
@@ -224,8 +239,22 @@ type NativeOrderFields = {
     lines: PurchaseOrderDraftLine[];
   } | null;
   items?: Array<{
-    _id: string; lineNo: number; productId: string; productNameSnapshot?: string;
-    baseUnitSnapshot?: string; qtyBase: string; requestItemId?: string; enteredQty?: string; enteredUnit?: string; note?: string | null;
+    _id: string;
+    lineNo: number;
+    productId: string;
+    productSkuSnapshot?: string;
+    productNameSnapshot?: string;
+    productSpec?: ProductSpecInfo | null;
+    packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
+    baseUnitsPerUnit?: string;
+    baseUnitSnapshot?: string;
+    qtyBase: string;
+    requestItemId?: string;
+    enteredQty?: string;
+    enteredUnit?: string;
+    unitPurchasePrice?: string;
+    lineAmount?: string;
+    note?: string | null;
   }>;
   quantities?: Array<{
     lineId: string; receivedQtyBase: string; outstandingQtyBase: string; openDraftCommitmentQtyBase?: string;
@@ -238,14 +267,28 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
   return (order.items ?? []).map(item => {
     const quantity = quantities.get(item._id);
     return {
-      lineId: item._id, lineNo: item.lineNo,
-      product: { id: item.productId, name: item.productNameSnapshot ?? null, sku: null },
+      lineId: item._id,
+      lineNo: item.lineNo,
+      product: {
+        id: item.productId,
+        name: item.productNameSnapshot ?? item.productSpec?.name ?? null,
+        sku: item.productSkuSnapshot ?? item.productSpec?.sku ?? null,
+      },
       baseUom: item.baseUnitSnapshot ? { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: null } : null,
-      orderedQtyBase: item.qtyBase, confirmedQtyBase: null,
-      receivedQtyBase: quantity?.receivedQtyBase ?? null, outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
+      orderedQtyBase: item.qtyBase,
+      confirmedQtyBase: null,
+      receivedQtyBase: quantity?.receivedQtyBase ?? null,
+      outstandingQtyBase: quantity?.outstandingQtyBase ?? null,
       openDraftCommitmentQtyBase: quantity?.openDraftCommitmentQtyBase ?? null,
       quantityState: quantity?.quantityState ?? 'INCOMPLETE',
-      enteredQty: item.enteredQty ?? null, enteredUnit: item.enteredUnit ?? null, note: item.note ?? null,
+      enteredQty: item.enteredQty ?? null,
+      enteredUnit: item.enteredUnit ?? null,
+      baseUnitsPerUnit: item.baseUnitsPerUnit ?? null,
+      packagingSnapshot: item.packagingSnapshot ?? null,
+      productSpec: item.productSpec ?? null,
+      unitPurchasePrice: item.unitPurchasePrice ?? null,
+      lineAmount: item.lineAmount ?? null,
+      note: item.note ?? null,
     };
   });
 }

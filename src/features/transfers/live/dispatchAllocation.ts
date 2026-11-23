@@ -1,6 +1,14 @@
 import type { TransferDetail, TransferOptions } from './api';
+import { addDecimal, compareDecimal, isNonNegativeDecimal, subDecimal } from '@shared/lib/decimal';
 
-export type LineInputs = Record<string, { sourceBalanceId?: string; stagingLocationId?: string; qtyBase?: string }>;
+export type LineInputs = Record<string, { sourceBalanceId?: string; stagingLocationId?: string; lotId?: string; qtyBase?: string }>;
+export type AllocationPreview = { requestLineId: string; productName: string; lotId: string; lotLabel: string; locationCode: string; qtyBase: string; baseUnit?: string };
+
+// Oldest lot first: manufacture date when known, otherwise the lot code (which embeds the production date).
+const lotOrder = (a: { manufacturedOn?: string | null; manufacturerLot: string }, b: { manufacturedOn?: string | null; manufacturerLot: string }) =>
+  (a.manufacturedOn ?? '').localeCompare(b.manufacturedOn ?? '') || a.manufacturerLot.localeCompare(b.manufacturerLot);
+
+const minimum = (a: string, b: string) => compareDecimal(a, b) <= 0 ? a : b;
 
 function locationForBalance(options: TransferOptions | undefined, balanceId: string) {
   const balance = options?.balances.find((row) => row.id === balanceId);
@@ -17,6 +25,7 @@ export function sourceBalances(options: TransferOptions | undefined, productId: 
       !batch ||
       !product ||
       !location ||
+      location.isActive === false ||
       location.locationType !== 'STORAGE' ||
       batch.productId !== productId ||
       balance.qualityStatus !== 'GOOD' ||
@@ -28,51 +37,97 @@ export function sourceBalances(options: TransferOptions | undefined, productId: 
   });
 }
 
-export function allocateSourceLines(options: TransferOptions | undefined, transfer: TransferDetail, inputs: LineInputs) {
-  const staging = options?.locations.find((row) => row.locationType === 'STAGING' && row.isActive && !row.lockedByStocktake);
+export function stagingLocations(options: TransferOptions | undefined) {
+  return (options?.locations ?? []).filter((row) => row.locationType === 'STAGING' && row.isActive && !row.lockedByStocktake);
+}
+
+export function allocateSourceLines(options: TransferOptions | undefined, transfer: TransferDetail, inputs: LineInputs, stagingId?: string) {
+  const staging = stagingLocations(options).find((row) => !stagingId || row.id === stagingId);
+  const preview: AllocationPreview[] = [];
+  const mixedLines: string[] = [];
   if (!staging) {
     return {
       error: 'Kho nguồn chưa có ô tập kết đang hoạt động.',
       lines: [] as { requestLineId: string; sourceBalanceId: string; stagingLocationId: string; qtyBase: string }[],
+      preview,
+      mixedLines,
     };
   }
   const lines: { requestLineId: string; sourceBalanceId: string; stagingLocationId: string; qtyBase: string }[] = [];
+  const otherDispatchLines = (transfer.dispatches ?? []).filter(doc => doc.status !== 'CANCELLED').flatMap(doc => doc.lines);
   for (const requestLine of transfer.lines) {
     const requested = inputs[requestLine.id]?.qtyBase?.trim();
     if (!requested) continue;
-    let remaining = Number(requested);
-    if (!Number.isFinite(remaining) || remaining <= 0) {
-      return { error: `Số lượng của ${requestLine.productName} không hợp lệ.`, lines: [] };
+    let remaining = requested;
+    if (!isNonNegativeDecimal(remaining) || compareDecimal(remaining, '0') <= 0) {
+      return { error: `Số lượng của ${requestLine.productName} không hợp lệ.`, lines: [], preview, mixedLines };
     }
     const progress = transfer.lineProgress?.find((row) => row.lineId === requestLine.id);
-    const approved = Number(requestLine.approvedQtyBase ?? requestLine.qtyBase);
-    const alreadyDispatched = Number(progress?.dispatchedQtyBase ?? 0);
-    const remainingApproved = approved - alreadyDispatched;
-    if (remaining > remainingApproved + 1e-9) {
+    const plan = requestLine.sourceLocations ?? [];
+    const committed = new Map<string, string>();
+    for (const line of otherDispatchLines) {
+      if (line.requestLineId === requestLine.id && line.sourceBalanceId) {
+        committed.set(line.sourceBalanceId, addDecimal(committed.get(line.sourceBalanceId) ?? '0', line.qtyBase));
+      }
+    }
+    const approved = requestLine.approvedQtyBase ?? requestLine.qtyBase;
+    const used = plan.length ? [...committed.values()].reduce(addDecimal, '0') : progress?.dispatchedQtyBase ?? '0';
+    const remainingApproved = subDecimal(approved, used);
+    if (compareDecimal(remaining, remainingApproved) > 0) {
       return {
-        error: `${requestLine.productName} chỉ còn ${Math.max(0, remainingApproved)} đơn vị được phép xuất.`,
+        error: `${requestLine.productName} chỉ còn ${compareDecimal(remainingApproved, '0') > 0 ? remainingApproved : '0'} đơn vị được phép xuất.`,
         lines: [],
+        preview,
+        mixedLines,
       };
     }
-    const candidates = sourceBalances(options, requestLine.productId).filter(
-      (row) => !requestLine.lotId || row.batch.id === requestLine.lotId,
-    );
+    const chosenLot = requestLine.lotId || inputs[requestLine.id]?.lotId;
+    let candidates = sourceBalances(options, requestLine.productId).filter(row =>
+      (!chosenLot || row.batch.id === chosenLot) && !row.lockedByStocktake && !row.location.lockedByStocktake,
+    ).sort((a, b) => lotOrder(a.batch, b.batch));
+    if (!chosenLot && !plan.length) {
+      // Prefer a single lot that covers the whole quantity so tone and size stay uniform.
+      const byLot = new Map<string, string>();
+      for (const row of candidates) byLot.set(row.batch.id, addDecimal(byLot.get(row.batch.id) ?? '0', row.availableQtyBase ?? row.quantityBase));
+      const single = candidates.find(row => compareDecimal(byLot.get(row.batch.id) ?? '0', remaining) >= 0);
+      if (single) candidates = candidates.filter(row => row.batch.id === single.batch.id);
+    }
+    const picked = new Map<string, string>();
+    const pick = (candidate: (typeof candidates)[number], limit: string) => {
+      const previous = picked.get(candidate.id) ?? '0';
+      const free = subDecimal(candidate.availableQtyBase ?? candidate.quantityBase, previous);
+      const quantity = minimum(remaining, minimum(free, limit));
+      if (compareDecimal(quantity, '0') <= 0) return '0';
+      picked.set(candidate.id, addDecimal(previous, quantity));
+      remaining = subDecimal(remaining, quantity);
+      return quantity;
+    };
+
+    let extraRemaining = remainingApproved;
+    for (const location of plan) {
+      const unfilled = subDecimal(location.qtyBase, committed.get(location.sourceBalanceId) ?? '0');
+      if (compareDecimal(unfilled, '0') <= 0) continue;
+      extraRemaining = subDecimal(extraRemaining, unfilled);
+      const candidate = candidates.find(row => row.id === location.sourceBalanceId);
+      if (candidate) pick(candidate, unfilled);
+    }
     for (const candidate of candidates) {
-      if (remaining <= 0) break;
-      const available = Number(candidate.availableQtyBase ?? candidate.quantityBase);
-      if (!Number.isFinite(available) || available <= 0) continue;
-      const quantity = Math.min(remaining, available);
-      lines.push({
-        requestLineId: requestLine.id,
-        sourceBalanceId: candidate.id,
-        stagingLocationId: staging.id,
-        qtyBase: String(quantity),
-      });
-      remaining -= quantity;
+      if (compareDecimal(remaining, '0') <= 0 || compareDecimal(extraRemaining, '0') <= 0) break;
+      extraRemaining = subDecimal(extraRemaining, pick(candidate, extraRemaining));
     }
-    if (remaining > 1e-9) {
-      return { error: `Không đủ tồn khả dụng cho ${requestLine.productName}.`, lines: [] };
+    if (compareDecimal(remaining, '0') > 0) {
+      return { error: `Không đủ tồn khả dụng${plan.length ? ' theo phân bổ và phần còn lại của yêu cầu' : ''} cho ${requestLine.productName}.`, lines: [], preview, mixedLines };
     }
+    const lotIds = new Set<string>();
+    for (const [sourceBalanceId, qtyBase] of picked) {
+      lines.push({ requestLineId: requestLine.id, sourceBalanceId, stagingLocationId: staging.id, qtyBase });
+      const row = candidates.find(item => item.id === sourceBalanceId);
+      if (row) {
+        lotIds.add(row.batch.id);
+        preview.push({ requestLineId: requestLine.id, productName: requestLine.productName, lotId: row.batch.id, lotLabel: row.batch.manufacturerLot, locationCode: row.location.code, qtyBase, baseUnit: requestLine.baseUnit });
+      }
+    }
+    if (!requestLine.lotId && lotIds.size > 1) mixedLines.push(requestLine.productName);
   }
-  return { error: '', lines };
+  return { error: '', lines, preview, mixedLines };
 }

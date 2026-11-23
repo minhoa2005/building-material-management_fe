@@ -140,12 +140,26 @@ const ReplenishmentDetailContent: React.FC<{
   );
 
   const productLookupMap = useMemo(() => {
-    const map = new Map<string, { sku?: string; name?: string; imageUrl?: string; units?: ReplenishmentOptionUnit[] }>();
+    const map = new Map<
+      string,
+      {
+        sku?: string;
+        name?: string;
+        imageUrl?: string;
+        lengthMm?: string;
+        widthMm?: string;
+        baseUnit?: string;
+        units?: ReplenishmentOptionUnit[];
+      }
+    >();
     (optionsRes?.data?.products || []).forEach((p) => {
       map.set(p.id, {
         sku: p.sku,
         name: p.name,
         imageUrl: p.imageUrls?.[0],
+        lengthMm: p.lengthMm,
+        widthMm: p.widthMm,
+        baseUnit: p.baseUnit,
         units: p.units,
       });
     });
@@ -160,7 +174,6 @@ const ReplenishmentDetailContent: React.FC<{
     if (s === 'DRAFT') return 'DRAFT';
     if (s === 'APPROVED' || s === 'PO_CREATED') return 'APPROVED';
     if (s === 'REJECTED') return 'REJECTED';
-    if (s === 'REVISION_REQUIRED') return 'REVISION_REQUIRED';
     if (s === 'CANCELLED') return 'CANCELLED';
     return 'DRAFT';
   }, [rawStatus]);
@@ -186,9 +199,7 @@ const ReplenishmentDetailContent: React.FC<{
   const canEdit =
     isWarehouseOrSales &&
     (hasUpdate || isMockStoreId) &&
-    (normalizedStatus === 'DRAFT' ||
-      normalizedStatus === 'REVISION_REQUIRED' ||
-      storeOrder?.status === 'draft');
+    (normalizedStatus === 'DRAFT' || storeOrder?.status === 'draft');
   const canCancel = Boolean(
     detailData &&
       (canEdit ||
@@ -543,9 +554,7 @@ const ReplenishmentDetailContent: React.FC<{
       : [];
 
   const rejectionDecision =
-    normalizedStatus === 'REJECTED' || normalizedStatus === 'REVISION_REQUIRED'
-      ? detailData?.latestDecision
-      : null;
+    normalizedStatus === 'REJECTED' ? detailData?.latestDecision : null;
   const decisionAlertReason = rejectionDecision?.reason || storeOrder?.rejectionReason;
 
   const editTargetId = detailData?.id || id;
@@ -672,16 +681,12 @@ const ReplenishmentDetailContent: React.FC<{
         />
       )}
 
-      {(normalizedStatus === 'REJECTED' || normalizedStatus === 'REVISION_REQUIRED') &&
+      {normalizedStatus === 'REJECTED' &&
         decisionAlertReason && (
           <Alert
-            type={normalizedStatus === 'REVISION_REQUIRED' ? 'warning' : 'error'}
+            type="error"
             showIcon
-            message={
-              normalizedStatus === 'REVISION_REQUIRED'
-                ? 'Đề nghị cần chỉnh sửa lại trước khi gửi duyệt'
-                : 'Đề nghị đã bị từ chối'
-            }
+            message="Đề nghị đã bị từ chối"
             description={
               <div className="space-y-1 text-sm">
                 <div>{decisionAlertReason}</div>

@@ -4,6 +4,7 @@ import { EyeOutlined } from '@ant-design/icons';
 import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatQuantity } from '@shared/lib/format';
+import { ProductSpecificationCell } from '@shared/components';
 import type {
   ReceivingSummaryDocument,
   ReceivingSummaryQuantity,
@@ -141,22 +142,22 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
             expandedRowRender: (record) => {
               const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
                 {
-                  title: 'Mặt hàng',
+                  title: 'Tên hàng hoá',
                   key: 'product',
                   render: (_, line) => {
                     const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
                     const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
                     return (
-                      <div className="space-y-0.5">
-                        <div className="font-medium text-text-main text-(length:--font-size-md)">
-                          {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn')}
-                        </div>
-                        {note && (
-                          <div className="text-(length:--font-size-sm) text-text-secondary">
-                            Ghi chú: {note}
-                          </div>
-                        )}
-                      </div>
+                      <ProductSpecificationCell
+                        sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
+                        name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
+                        productSpec={snapshot?.productSpec}
+                        packagingSnapshot={snapshot?.packagingSnapshot}
+                        baseUnit={snapshot?.baseUnitSnapshot}
+                        note={note || null}
+                        fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
+                        compact
+                      />
                     );
                   },
                 },

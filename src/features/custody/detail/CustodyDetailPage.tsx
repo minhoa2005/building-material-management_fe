@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeftOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, DetailPageSkeleton, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
 import { useGetCustodyLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -8,12 +8,33 @@ import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { formatQuantity } from '@shared/lib/format';
 import { quantityError } from '@features/return-workflows/quantity';
+import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import type { ReceivingDocumentLine } from '@features/purchase-orders/api/receivingApi';
-import { useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
+import { useCancelCustodyReceiptMutation, useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
+import { CustodyReverseModal } from './CustodyReverseModal';
 import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';
+import {
+  ProductSpecificationCell,
+  formatCartons,
+  useProductSpecLookup,
+} from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 
 const qualities: Record<string, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', PENDING: 'Chờ kiểm', BLOCKED: 'Cách ly' };
+const statusLabels: Record<string, string> = {
+  DRAFT: 'Chờ cất giữ',
+  POSTED: 'Đang tạm giữ',
+  CLOSED: 'Đã đóng',
+  CANCELLED: 'Đã hủy',
+  REVERSED: 'Đã đảo',
+};
+
+function statusColor(workflowStatus: string) {
+  if (workflowStatus === 'DRAFT') return 'warning';
+  if (workflowStatus === 'POSTED') return 'success';
+  if (workflowStatus === 'CANCELLED' || workflowStatus === 'REVERSED') return 'error';
+  return 'default';
+}
 
 export function CustodyDetailPage() {
   const { id = '' } = useParams();
@@ -24,9 +45,14 @@ export function CustodyDetailPage() {
   const { currentData: locationData, isFetching: loadingLocations, isError: locationError } = useGetCustodyLocationsQuery(warehouseId, { skip: !warehouseId || doc?.workflowStatus !== 'DRAFT' });
   const locations = locationError ? [] : locationData?.data.items ?? [];
   const [post, { isLoading }] = usePostCustodyReceiptMutation();
+  const [cancelCustody] = useCancelCustodyReceiptMutation();
   const [destinations, setDestinations] = useState<Record<string, string>>({});
   const [volumes, setVolumes] = useState<Record<string, string>>({});
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reverseOpen, setReverseOpen] = useState(false);
   const command = useCommandAttempt<Parameters<typeof post>[0]>();
+  const lines = doc?.lines ?? [];
+  const productLookup = useProductSpecLookup(lines);
 
   if (query.isLoading) {
     return (
@@ -54,7 +80,6 @@ export function CustodyDetailPage() {
     );
   }
 
-  const lines = doc.lines ?? [];
   const editable = doc.workflowStatus === 'DRAFT' && doc.capabilities?.post;
   const locked = isLoading || command.retry;
   const target = (line: ReceivingDocumentLine) => destinations[line._id] ?? locations[0]?._id;
@@ -84,13 +109,33 @@ export function CustodyDetailPage() {
       message.error(commandError(error, 'Chưa ghi nhận được thao tác đưa hàng vào khu tạm giữ'));
     }
   };
-  const status = doc.workflowStatus === 'DRAFT' ? 'Chờ cất giữ' : doc.workflowStatus === 'POSTED' ? 'Đang tạm giữ' : 'Đã đóng';
+  const status = statusLabels[doc.workflowStatus] ?? '—';
+  const stepStatus = doc.workflowStatus === 'DRAFT' ? 'process'
+    : doc.workflowStatus === 'CANCELLED' || doc.workflowStatus === 'REVERSED' ? 'error' : 'finish';
+  const hasFooterActions = editable || Boolean(doc.capabilities?.cancel) || Boolean(doc.capabilities?.reversePreflight);
   return <PageContainer>
     <PageHeader title={`Phiếu tạm giữ ${doc.documentNo}`} extra={<ExcelDocumentExportButton document={doc} title={doc.documentNo} />} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>
-    <Steps current={0} items={[{ title: 'Lưu vào khu tạm giữ', status: doc.workflowStatus === 'DRAFT' ? 'process' : 'finish' }]} />
+    <Steps current={0} items={[{ title: 'Lưu vào khu tạm giữ', status: stepStatus }]} />
+    {doc.workflowStatus === 'CANCELLED' && (
+      <Alert type="warning" showIcon message="Phiếu tạm giữ đã hủy." />
+    )}
+    {doc.workflowStatus === 'REVERSED' && (
+      <Alert
+        type="warning"
+        showIcon
+        message="Hàng đã gỡ khỏi sổ; sửa kết quả kiểm để nhận lại"
+        action={
+          doc.sourceInspection?.id ? (
+            <Button size="small" variant="outline" to={`/inspections/${encodeURIComponent(doc.sourceInspection.id)}`}>
+              Mở phiếu kiểm
+            </Button>
+          ) : undefined
+        }
+      />
+    )}
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
@@ -113,16 +158,72 @@ export function CustodyDetailPage() {
         </dl>
       </Card>
       <Card title="Tình trạng" className="lg:col-span-4">
-        <Tag color={doc.workflowStatus === 'DRAFT' ? 'warning' : 'success'}>{status}</Tag>
+        <Tag color={statusColor(doc.workflowStatus)}>{status}</Tag>
       </Card>
     </div>
     {editable && locationError && <Alert type="error" showIcon message="Không tải đủ vị trí tạm giữ. Vui lòng tải lại trang." />}
     {editable && !locationError && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
     <Card title="Hàng tạm giữ">
       <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
-        { title: 'Mặt hàng', render: (_, row) => row.productNameSnapshot ?? row.productId ?? '—' },
-        { title: 'Số lô', render: (_, row) => row.lotLabelSnapshot ?? row.lotId },
-        { title: 'Số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => formatQuantity(row.qtyBase, row.baseUnitSnapshot) },
+        {
+          title: 'Tên hàng hoá',
+          render: (_, row) => {
+            const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
+            return (
+              <ProductSpecificationCell
+                sku={row.productSkuSnapshot ?? spec?.sku}
+                name={row.productNameSnapshot ?? spec?.name}
+                productSpec={spec}
+                lotSpec={row.lotSpec}
+                packagingSnapshot={row.packagingSnapshot}
+                baseUnit={row.baseUnitSnapshot || spec?.baseUnit}
+                note={row.details?.handlingNote ?? row.note ?? null}
+                fallbackText={row.productId ?? '—'}
+                compact
+              />
+            );
+          },
+        },
+        {
+          title: 'Số lô',
+          render: (_, row) => (
+            <div className="space-y-0.5">
+              <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+                {row.lotLabelSnapshot ?? row.lotId ?? '—'}
+              </span>
+              {(row.lotSpec?.tone || row.lotSpec?.calibre) && (
+                <div className="text-(length:--font-size-sm) text-text-secondary">
+                  {[row.lotSpec.tone ? `Tone: ${row.lotSpec.tone}` : '', row.lotSpec.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
+            </div>
+          ),
+        },
+        {
+          title: 'Số lượng',
+          key: 'qty',
+          align: 'right',
+          render: (_, row) => {
+            const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
+            const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+            const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
+            const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+            return (
+              <div className="text-right space-y-0.5">
+                <div className="tabular-nums font-semibold text-text-main">
+                  {formatQuantity(row.qtyBase, baseUnit)}
+                </div>
+                {baseUnit && perPackage != null && Number(perPackage) > 0 && (
+                  <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                    {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                  </div>
+                )}
+              </div>
+            );
+          },
+        },
         { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
         ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
@@ -148,9 +249,59 @@ export function CustodyDetailPage() {
         }] : []),
       ]} />
     </Card>
-    {editable && <div className="sticky bottom-0 flex justify-end border-t border-slate-200 bg-white p-3">
-      <Button type="primary" leftIcon={<CheckOutlined />} disabled={!command.retry && (!valid || !locations.length)} loading={isLoading}
-        onClick={() => void handlePost()}>{command.retry ? 'Thử lại' : 'Cất giữ'}</Button>
+    {hasFooterActions && <div className="flex flex-wrap items-center justify-end gap-2 py-3">
+      {doc.capabilities?.cancel && (
+        <Button
+          variant="outline"
+          danger
+          leftIcon={<CloseOutlined />}
+          disabled={locked}
+          onClick={() => setCancelOpen(true)}
+        >
+          Hủy phiếu
+        </Button>
+      )}
+      {editable && (
+        <Button
+          type="primary"
+          leftIcon={<CheckOutlined />}
+          disabled={!command.retry && (!valid || !locations.length)}
+          loading={isLoading}
+          onClick={() => void handlePost()}
+        >
+          {command.retry ? 'Thử lại' : 'Cất giữ'}
+        </Button>
+      )}
+      {doc.capabilities?.reversePreflight && (
+        <Button
+          variant="outline"
+          danger
+          leftIcon={<RollbackOutlined />}
+          onClick={() => setReverseOpen(true)}
+        >
+          Đảo phiếu
+        </Button>
+      )}
     </div>}
+    {cancelOpen && doc.capabilities?.cancel && (
+      <CancelDraftModal
+        title={`Hủy phiếu tạm giữ ${doc.documentNo}`}
+        onClose={() => setCancelOpen(false)}
+        submit={async (reason, operationKey) => {
+          await cancelCustody({ id: doc._id, body: { expectedVersion: doc.version, operationKey, reason } }).unwrap();
+          message.success('Đã hủy phiếu tạm giữ');
+        }}
+      />
+    )}
+    {reverseOpen && doc.capabilities?.reversePreflight && (
+      <CustodyReverseModal
+        open={reverseOpen}
+        custody={doc}
+        onClose={() => setReverseOpen(false)}
+        onReversed={() => {
+          message.success('Đã đảo phiếu tạm giữ');
+        }}
+      />
+    )}
   </PageContainer>;
 }

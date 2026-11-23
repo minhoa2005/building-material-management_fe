@@ -1,4 +1,5 @@
 import { baseApi } from '@shared/lib';
+import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import type { ReceivingContext, ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
@@ -19,6 +20,10 @@ export interface InspectionLineItem {
   handlingNote?: string;
   productSkuSnapshot?: string;
   productNameSnapshot?: string;
+  productSpec?: ProductSpecInfo | null;
+  lotSpec?: LotSpecInfo | null;
+  packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
+  baseUnitSnapshot?: string;
   enteredUomCodeSnapshot?: string;
   lotLabelSnapshot?: string;
 }
@@ -34,6 +39,35 @@ export interface InspectionListParams {
 }
 
 export type InspectionContextResponse = ReceivingContext;
+
+export interface CorrectionBlocker {
+  documentType: string;
+  documentId: string;
+  documentNo: string;
+  workflowStatus: string;
+  action: string | null;
+  message: string;
+}
+
+export interface CorrectionPreflight {
+  eligible: boolean;
+  blockers: CorrectionBlocker[];
+  inspectionVersion: number;
+  reason?: string;
+}
+
+export interface InspectionCommandLinePayload {
+  id?: string;
+  poLineId: string;
+  lotId: string;
+  enteredQty: string;
+  enteredUnit?: string;
+  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
+  ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
+  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
+  handlingNote?: string;
+  receivingLocationId?: string;
+}
 
 export const inspectionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -168,6 +202,36 @@ export const inspectionsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrders'],
     }),
+
+    getCorrectionPreflight: builder.query<ApiResponse<CorrectionPreflight>, string>({
+      query: (id) => `/goods-inspections/${id}/correction-preflight`,
+      providesTags: ['PurchaseOrders'],
+    }),
+
+    replaceInspection: builder.mutation<
+      ApiResponse<CommandReceipt>,
+      {
+        id: string;
+        body: {
+          expectedPoVersion: number;
+          arrivedAt: string;
+          deliveryReference?: string;
+          deliveredBy?: string;
+          lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
+          expectedVersion: number;
+          operationKey: string;
+          reason: string;
+          evidenceIds?: string[];
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/goods-inspections/${id}/corrections`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
+    }),
   }),
 });
 
@@ -180,4 +244,7 @@ export const {
   useUpdateInspectionMutation,
   useConfirmInspectionMutation,
   useCancelInspectionMutation,
+  useGetCorrectionPreflightQuery,
+  useLazyGetCorrectionPreflightQuery,
+  useReplaceInspectionMutation,
 } = inspectionsApi;

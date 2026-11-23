@@ -176,8 +176,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
                     key={line.lineId}
                     className="text-(length:--font-size-sm) text-text-secondary flex items-center justify-between gap-2"
                   >
-                    <span className="truncate max-w-[180px]">
-                      • {line.product.name || line.product.sku}
+                    <span className="truncate max-w-[220px]">
+                      •{" "}
+                      {line.product.sku && line.product.name
+                        ? `${line.product.sku} - ${line.product.name}`
+                        : line.product.name || line.product.sku}
                     </span>
                     <span className="shrink-0 tabular-nums">
                       {line.quantityState === "INCOMPLETE" ? (

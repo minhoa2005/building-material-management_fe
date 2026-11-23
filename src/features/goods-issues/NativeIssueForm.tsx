@@ -7,8 +7,9 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useWorkflowListQuery, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '@features/return-workflows/api';
 import { CommandForm } from '@features/return-workflows/command';
 import { WorkflowQuantityInput } from '@features/return-workflows/WorkflowQuantity';
-import { useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateDispatchMutation } from '@features/transfers/live/api';
-import { allocateSourceLines, type LineInputs } from '@features/transfers/live/dispatchAllocation';
+import { useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateDispatchMutation, useCreateRequirementMutation } from '@features/transfers/live/api';
+import { PickAssigneeSelect } from '@features/transfers/live/PickAssigneeSelect';
+import { allocateSourceLines, sourceBalances, stagingLocations, type LineInputs } from '@features/transfers/live/dispatchAllocation';
 import { errorText } from './presentation';
 
 export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocked }: { reason: 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP'; initialSourceId?: string; locked: boolean; setLocked: (value: boolean) => void }) {
@@ -38,31 +39,52 @@ export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocke
 
 function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: boolean) => void }) {
   const query = useLiveTransferQuery(id), doc = query.currentData, options = useTransferOptionsQuery(doc?.sourceWarehouseId, { skip: !doc || doc.status !== 'APPROVED' });
-  const [inputs, setInputs] = useState<LineInputs>({}), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), retry = useRetryableCommand(), navigate = useNavigate();
+  const [inputs, setInputs] = useState<LineInputs>({}), [stagingId, setStagingId] = useState<string>(), [acceptMixed, setAcceptMixed] = useState(false), [assigneeId, setAssigneeId] = useState<string>(), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), [createPickTask] = useCreateRequirementMutation(), retry = useRetryableCommand(), navigate = useNavigate();
   const locked = state.isLoading || retry.uncertain;
   if (query.error || options.error) return <Alert type="error" title="Không tải được yêu cầu hoặc tồn nguồn." />;
   if (!doc) return <Loader label="Đang tải yêu cầu điều chuyển…" />;
   if (doc.status !== 'APPROVED') return <Alert type="warning" title="Chỉ lập phiếu xuất cho đơn chuyển kho đã được duyệt." />;
   if (!options.currentData) return <Loader label="Đang tải tồn kho nguồn…" />;
+  const allocation = allocateSourceLines(options.currentData, doc, inputs, stagingId);
+  const stagings = stagingLocations(options.currentData);
   const submit = async () => {
-    const allocation = allocateSourceLines(options.currentData, doc, inputs);
+    if (!retry.uncertain && allocation.mixedLines.length && !acceptMixed) { setError(`${allocation.mixedLines.join(', ')} sẽ xuất từ nhiều lô, có thể lệch tông màu hoặc kích thước. Chọn một lô hoặc tích xác nhận chấp nhận trộn lô.`); return; }
     if (!retry.uncertain && (allocation.error || !allocation.lines.length)) { setError(allocation.error || 'Nhập ít nhất một số lượng xuất.'); return; }
     setError('');
     setLocked(true);
-    try { await retry.run('dispatch', { id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: doc.version, lines: allocation.lines } }, payload => dispatch(payload).unwrap()); navigate('/transfers/' + encodeURIComponent(id)); }
+    try { const created = await retry.run('dispatch', { id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: doc.version, ...(allocation.mixedLines.length && { acceptMixedLots: true }), lines: allocation.lines } }, payload => dispatch(payload).unwrap());
+      // One step for the user: open the pick task right after the draft dispatch. If it fails, the transfer page still offers the button.
+      const draft = created as { id?: string; version?: number } | undefined;
+      if (draft?.id && draft.version) await createPickTask({ id: draft.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: draft.version, ...(assigneeId && { assigneeId }) } }).unwrap().catch(() => undefined);
+      navigate('/transfers/' + encodeURIComponent(id)); }
     catch (cause) { setError(errorText(cause)); const status = (cause as { status?: number })?.status; setLocked(!(typeof status === 'number' && status < 500)); }
   };
   return <SectionCard title={`Xuất theo ${doc.documentNo}`}><p className="mb-4">{doc.sourceWarehouseName} → {doc.destinationWarehouseName}. Phiếu xuất thuộc đơn chuyển kho này; lấy hàng và bàn giao được xác nhận sau.</p>
     <Table rowKey="id" dataSource={doc.lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
       { title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Được duyệt', align: 'right', render: (_, row) => `${row.approvedQtyBase ?? row.qtyBase} ${row.baseUnit || 'đơn vị gốc'}` },
+      { title: 'Vị trí lấy hàng', render: (_, row) => row.sourceLocations?.length ? (
+        <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
+          {row.sourceLocations.map(source => <li key={source.sourceBalanceId}>{source.locationCode} · {source.qtyBase} {row.baseUnit}</li>)}
+        </ul>
+      ) : '—' },
       { title: 'Đã xuất', align: 'right', render: (_, row) => `${doc.lineProgress?.find(progress => progress.lineId === row.id)?.dispatchedQtyBase ?? '0'} ${row.baseUnit || 'đơn vị gốc'}` },
+      { title: 'Lô xuất', render: (_, row) => {
+        if (row.lotId) return 'Theo lô đã chọn trong yêu cầu';
+        const lots = [...new Map(sourceBalances(options.currentData, row.productId).map(b => [b.batch.id, b.batch.manufacturerLot])).entries()];
+        return <Select aria-label={`Lô xuất ${row.productName}`} className="min-w-40" allowClear disabled={locked} placeholder="Tự chọn lô cũ nhất" value={inputs[row.id]?.lotId} options={lots.map(([value, label]) => ({ value, label }))} onChange={value => setInputs({ ...inputs, [row.id]: { ...inputs[row.id], lotId: value } })} />;
+      } },
       { title: 'Số lượng đợt này', render: (_, row) => {
         const batches = (options.currentData?.batches || []).filter(b => b.productId === row.productId && (!row.lotId || b.id === row.lotId));
         const sizes = [...new Set(batches.map(b => b.piecesPerCarton))];
         const product = options.currentData?.products.find(p => p.id === row.productId);
-        return <WorkflowQuantityInput allowFractionalCartons label={`Lượng xuất ${row.productName}`} disabled={locked} value={inputs[row.id]?.qtyBase || ''} onChange={value => setInputs({ ...inputs, [row.id]: { qtyBase: value } })} line={{ _id: row.id, baseUnitSnapshot: product?.baseUnit, baseUnitsPerPackage: sizes.length === 1 ? String(sizes[0]) : undefined }} />;
+        return <WorkflowQuantityInput allowFractionalCartons label={`Lượng xuất ${row.productName}`} disabled={locked} value={inputs[row.id]?.qtyBase || ''} onChange={value => setInputs({ ...inputs, [row.id]: { ...inputs[row.id], qtyBase: value } })} line={{ _id: row.id, baseUnitSnapshot: product?.baseUnit, baseUnitsPerPackage: sizes.length === 1 ? String(sizes[0]) : undefined }} />;
       } },
-    ]} />{error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại đúng lệnh đã gửi." />}
+    ]} />
+    {stagings.length > 1 && <label className="mt-4 block space-y-2"><span>Ô tập kết</span><Select aria-label="Ô tập kết" className="w-full" disabled={locked} value={stagingId ?? stagings[0]?.id} options={stagings.map(s => ({ value: s.id, label: s.code }))} onChange={setStagingId} /></label>}
+    <div className="mt-4"><PickAssigneeSelect warehouseId={doc.sourceWarehouseId} value={assigneeId} onChange={setAssigneeId} disabled={locked} /></div>
+    {allocation.preview.length > 0 && <div className="mt-4"><p className="mb-2 font-medium">Dự kiến lấy hàng</p><Table size="small" rowKey={(r) => `${r.requestLineId}:${r.lotId}:${r.locationCode}`} dataSource={allocation.preview} pagination={false} columns={[{ title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Lô', dataIndex: 'lotLabel' }, { title: 'Vị trí', dataIndex: 'locationCode' }, { title: 'Số lượng', align: 'right', render: (_, r) => `${r.qtyBase} ${r.baseUnit ?? ''}` }]} /></div>}
+    {allocation.mixedLines.length > 0 && <Alert className="mt-4" type="warning" title={`${allocation.mixedLines.join(', ')} sẽ xuất từ nhiều lô, có thể lệch tông màu hoặc kích thước.`} description={<label className="flex items-center gap-2"><input type="checkbox" checked={acceptMixed} disabled={locked} onChange={e => setAcceptMixed(e.target.checked)} />Tôi chấp nhận trộn lô cho phiếu xuất này</label>} />}
+    {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại đúng lệnh đã gửi." />}
     <Button className="mt-4 w-full min-[769px]:w-auto" loading={state.isLoading} onClick={() => void submit()}>{retry.uncertain ? 'Kiểm tra / thử lại' : 'Tạo phiếu xuất điều chuyển'}</Button>
   </SectionCard>;
 }

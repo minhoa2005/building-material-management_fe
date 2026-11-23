@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -449,4 +449,244 @@ it('renders the inspection form inside a DRAFT transfer receipt detail page', as
   expect(await screen.findByRole('heading', { name: 'MWTR-001' })).toBeInTheDocument();
   expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
   expect(screen.getByRole('button', { name: /Nhập kho/ })).toBeInTheDocument();
+});
+
+it('displays full SKU, product specifications, receiving location, summary totals, and role-gated prices on purchase receipt', async () => {
+  const enrichedFixture = {
+    ...fixture,
+    items: [
+      {
+        _id: 'line-spec-1',
+        lineNo: 1,
+        productId: 'prod-1',
+        productSkuSnapshot: 'FP96.604A1',
+        productNameSnapshot: 'Gạch lát PORCELAIN KT600x600 FP96.604 A1',
+        productSpec: {
+          sku: 'FP96.604A1',
+          name: 'Gạch lát PORCELAIN KT600x600 FP96.604 A1',
+          material: 'Porcelain',
+          surface: 'Men bóng',
+          lengthMm: '600',
+          widthMm: '600',
+          description: 'Gạch lát nền chống trầy xước',
+          baseUnit: 'Viên',
+        },
+        lotId: 'lot-1',
+        lotLabelSnapshot: 'LOT-2610-A1',
+        lotSpec: { tone: 'T1', calibre: 'C1', piecesPerCarton: 4 },
+        enteredUnit: 'Thùng',
+        baseUnitSnapshot: 'Viên',
+        packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '4' },
+        enteredQty: '27',
+        qtyBase: '108',
+        destinationLocationCode: 'REC-01',
+        destinationLocationName: 'Bãi nhận 1',
+        unitPurchasePrice: '167000',
+        poEnteredUnit: 'Thùng',
+        receivedLineAmount: '4509000',
+        details: { qualityCode: 'GOOD', packagingCondition: 'SEALED', receivingLocationId: 'receiving1' },
+      },
+    ],
+  };
+
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'accountant',
+    permissions: ['purchase_order:read', 'goods_receipt_inspection:read'],
+  }));
+  server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: enrichedFixture })));
+  const view = renderWithStore(<ReceiptDetailPage />);
+
+  expect(await screen.findByRole('columnheader', { name: 'Tên hàng hoá' })).toBeInTheDocument();
+  expect(screen.getByText('FP96.604A1')).toBeInTheDocument();
+  expect(screen.getByText('Gạch lát PORCELAIN KT600x600 FP96.604 A1')).toBeInTheDocument();
+  expect(
+    screen.getByText((_, el) => el?.tagName === 'DIV' && el.textContent === 'FP96.604A1 - Gạch lát PORCELAIN KT600x600 FP96.604 A1'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('KT: 600×600 mm')).toBeInTheDocument();
+  expect(screen.queryByText(/Mô tả:/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Chất liệu:/)).not.toBeInTheDocument();
+  expect(screen.getByText('REC-01')).toBeInTheDocument();
+  expect(screen.getByText('Tone: T1 · Cỡ: C1')).toBeInTheDocument();
+  expect(screen.getAllByText('108 Viên').length).toBeGreaterThanOrEqual(2);
+  expect(screen.getAllByText('27 Thùng').length).toBeGreaterThanOrEqual(1);
+  expect(screen.getAllByText('4.509.000 VNĐ').length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByText('Tổng cộng (1 dòng hàng)')).toBeInTheDocument();
+  view.unmount();
+
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse',
+    permissions: ['goods_receipt_inspection:read'],
+  }));
+  renderWithStore(<ReceiptDetailPage />);
+  expect(await screen.findByText('FP96.604A1')).toBeInTheDocument();
+  expect(screen.getByText('REC-01')).toBeInTheDocument();
+  expect(screen.queryByText('4.509.000 VNĐ')).not.toBeInTheDocument();
+});
+
+it('shows preflight block message and allows reversing a POSTED purchase receipt without evidence', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse',
+    permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:post', 'goods_receipt_inspection:reverse'],
+  }));
+  let eligible = false;
+  let reverseBody: unknown;
+  server.use(
+    http.get('*/goods-receipts/:id', () => HttpResponse.json({
+      success: true,
+      data: { ...fixture, capabilities: { reversePreflight: true } },
+    })),
+    http.get('*/goods-receipts/purchase/receipt1/reversal-preflight', () => HttpResponse.json({
+      success: true,
+      data: eligible
+        ? { eligible: true, receiptVersion: 2 }
+        : { eligible: false, reason: 'Hàng của phiếu đã bị chuyển, xuất hoặc mở thùng tại vị trí RCV-1', receiptVersion: 2 },
+    })),
+    http.get('*/purchase-documents/receipt1/evidence', () => HttpResponse.json({ success: true, data: { items: [] } })),
+    http.post('*/goods-receipts/purchase/receipt1/reverse', async ({ request }) => {
+      reverseBody = await request.json();
+      return HttpResponse.json({ success: true, data: { id: 'rev-1', version: 1, workflowStatus: 'POSTED' } });
+    }),
+  );
+
+  const view = renderWithStore(<ReceiptDetailPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '⋯' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Hoàn tác/ }));
+  expect(await screen.findByText('Hàng của phiếu đã bị chuyển, xuất hoặc mở thùng tại vị trí RCV-1')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Hoàn tác/ })).toBeDisabled();
+  view.unmount();
+
+  eligible = true;
+  renderWithStore(<ReceiptDetailPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '⋯' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Hoàn tác/ }));
+  expect(await screen.findByText('Tệp đính kèm (tùy chọn)')).toBeInTheDocument();
+  const submitBtn = within(screen.getByRole('dialog')).getByRole('button', { name: /Hoàn tác/ });
+  await waitFor(() => expect(submitBtn).toBeEnabled());
+  fireEvent.change(screen.getByLabelText(/Lý do hoàn tác/), { target: { value: 'Kiểm nhầm lô gạch' } });
+  fireEvent.click(submitBtn);
+
+  await waitFor(() => expect(reverseBody).toMatchObject({
+    expectedVersion: 2,
+    expectedPoVersion: 3,
+    reason: 'Kiểm nhầm lô gạch',
+    operationKey: expect.any(String),
+  }));
+  expect(reverseBody).not.toHaveProperty('evidenceIds');
+});
+
+it('allows selecting up to 5 evidence files in the reversal modal', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse',
+    permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:post', 'goods_receipt_inspection:reverse', 'goods_receipt_inspection:update'],
+  }));
+  let reverseBody: unknown;
+  const items = Array.from({ length: 6 }, (_, i) => ({ id: `ev-${i + 1}`, originalName: `anh-${i + 1}.jpg` }));
+  server.use(
+    http.get('*/goods-receipts/:id', () => HttpResponse.json({
+      success: true,
+      data: { ...fixture, capabilities: { reversePreflight: true } },
+    })),
+    http.get('*/goods-receipts/purchase/receipt1/reversal-preflight', () => HttpResponse.json({
+      success: true,
+      data: { eligible: true, receiptVersion: 2 },
+    })),
+    http.get('*/purchase-documents/receipt1/evidence', () => HttpResponse.json({ success: true, data: { items } })),
+    http.post('*/goods-receipts/purchase/receipt1/reverse', async ({ request }) => {
+      reverseBody = await request.json();
+      return HttpResponse.json({ success: true, data: { id: 'rev-1', version: 1, workflowStatus: 'POSTED' } });
+    }),
+  );
+
+  renderWithStore(<ReceiptDetailPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '⋯' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Hoàn tác/ }));
+
+  const dialog = await screen.findByRole('dialog');
+  const select = within(dialog).getByRole('combobox', { name: 'Tệp đính kèm (tùy chọn)' });
+  await waitFor(() => expect(select).toBeEnabled());
+  fireEvent.mouseDown(select);
+  for (let i = 1; i <= 5; i += 1) {
+    fireEvent.click(await screen.findByText(`anh-${i}.jpg`, { selector: '.ant-select-item-option-content' }));
+  }
+
+  expect(within(dialog).getByText('5/5 tệp')).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Chọn tệp đính kèm mới' })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText(/Lý do hoàn tác/), { target: { value: 'Đính kèm nhiều ảnh' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Hoàn tác/ }));
+
+  await waitFor(() => expect(reverseBody).toMatchObject({
+    expectedVersion: 2,
+    expectedPoVersion: 3,
+    reason: 'Đính kèm nhiều ảnh',
+    evidenceIds: ['ev-1', 'ev-2', 'ev-3', 'ev-4', 'ev-5'],
+  }));
+});
+
+it('auto-attaches a picked file without a separate attach button and allows removing it', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({
+    role: 'warehouse',
+    permissions: ['purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:post', 'goods_receipt_inspection:reverse', 'goods_receipt_inspection:update'],
+  }));
+  let attachedVersion = 2;
+  let reverseBody: unknown;
+  const items: Array<{ id: string; originalName: string }> = [];
+  server.use(
+    http.get('*/goods-receipts/:id', () => HttpResponse.json({
+      success: true,
+      data: { ...fixture, version: attachedVersion, capabilities: { reversePreflight: true } },
+    })),
+    http.get('*/goods-receipts/purchase/receipt1/reversal-preflight', () => HttpResponse.json({
+      success: true,
+      data: { eligible: true, receiptVersion: attachedVersion },
+    })),
+    http.get('*/purchase-documents/receipt1/evidence', () => HttpResponse.json({ success: true, data: { items } })),
+    http.post('*/purchase-documents/receipt1/evidence/uploads', () => HttpResponse.json({
+      success: true,
+      data: { attachmentId: 'ev-auto-1' },
+    })),
+    http.post('*/purchase-documents/receipt1/evidence/attach', () => {
+      attachedVersion = 3;
+      items.push({ id: 'ev-auto-1', originalName: 'bien-ban.jpg' });
+      return HttpResponse.json({ success: true, data: { version: 3 } });
+    }),
+    http.post('*/goods-receipts/purchase/receipt1/reverse', async ({ request }) => {
+      reverseBody = await request.json();
+      return HttpResponse.json({ success: true, data: { id: 'rev-1', version: 1, workflowStatus: 'POSTED' } });
+    }),
+  );
+
+  renderWithStore(<ReceiptDetailPage />);
+  fireEvent.click(await screen.findByRole('button', { name: '⋯' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Hoàn tác/ }));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).queryByRole('button', { name: /Đính kèm/ })).not.toBeInTheDocument();
+
+  const fileInput = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+  expect(fileInput).not.toBeNull();
+  const file = new File(['abc'], 'bien-ban.jpg', { type: 'image/jpeg' });
+  fireEvent.change(fileInput, { target: { files: [file] } });
+
+  expect(await within(dialog).findByText('1/5 tệp')).toBeInTheDocument();
+  expect(await within(dialog).findByText('bien-ban.jpg')).toBeInTheDocument();
+
+  const removeIcon = dialog.querySelector('.ant-select-selection-item-remove') as HTMLElement;
+  expect(removeIcon).not.toBeNull();
+  fireEvent.click(removeIcon);
+  expect(await within(dialog).findByText('0/5 tệp')).toBeInTheDocument();
+
+  // Re-select from dropdown and submit
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Tệp đính kèm (tùy chọn)' }));
+  fireEvent.click(await screen.findByText('bien-ban.jpg', { selector: '.ant-select-item-option-content' }));
+  expect(await within(dialog).findByText('1/5 tệp')).toBeInTheDocument();
+
+  fireEvent.change(within(dialog).getByLabelText(/Lý do hoàn tác/), { target: { value: 'Đính kèm biên bản' } });
+  const submitBtn = within(dialog).getByRole('button', { name: /Hoàn tác/ });
+  await waitFor(() => expect(submitBtn).toBeEnabled());
+  fireEvent.click(submitBtn);
+
+  await waitFor(() => expect(reverseBody).toMatchObject({
+    expectedVersion: 3,
+    evidenceIds: ['ev-auto-1'],
+  }));
 });
