@@ -31,7 +31,6 @@ export const replenishmentStatusLabels: Record<string, string> = {
   SUBMITTED: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
   REJECTED: 'Từ chối',
-  REVISION_REQUIRED: 'Yêu cầu sửa',
   CANCELLED: 'Đã hủy',
 };
 
@@ -67,13 +66,6 @@ export const workflowStatusMeta: Record<
     bgClass: 'bg-rose-50',
     textClass: 'text-rose-700',
     borderClass: 'border-rose-200',
-  },
-  REVISION_REQUIRED: {
-    label: 'Yêu cầu sửa',
-    color: 'warning',
-    bgClass: 'bg-amber-50',
-    textClass: 'text-amber-700',
-    borderClass: 'border-amber-200',
   },
 };
 

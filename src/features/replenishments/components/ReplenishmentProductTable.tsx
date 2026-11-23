@@ -233,21 +233,18 @@ export const ReplenishmentProductTable = ({
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div
-                  className="font-medium text-text-main line-clamp-2 leading-normal"
-                  title={product?.name}
+                  className="font-medium text-text-main leading-normal break-words"
+                  title={product?.sku ? `${product.sku} - ${product?.name || `Mặt hàng ${index + 1}`}` : product?.name}
                 >
-                  {product?.name || `Mặt hàng ${index + 1}`}
+                  <span>{product?.sku || "---"}</span>
+                  {" - "}
+                  <span>{product?.name || `Mặt hàng ${index + 1}`}</span>
                 </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-(length:--font-size-sm) px-1.5 py-0.5 rounded bg-bg-app border border-border-divider text-text-main font-semibold">
-                    {product?.sku || "---"}
-                  </span>
-                  {dimensions && (
-                    <span className="text-(length:--font-size-sm) text-text-secondary">
-                      {dimensions}
-                    </span>
-                  )}
-                </div>
+                {dimensions && (
+                  <div className="text-(length:--font-size-sm) text-text-secondary">
+                    KT: {dimensions}
+                  </div>
+                )}
                 <div className="text-(length:--font-size-sm) text-text-secondary">
                   Đơn vị gốc:{" "}
                   <strong className="text-text-secondary font-medium">

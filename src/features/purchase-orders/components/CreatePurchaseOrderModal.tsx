@@ -26,6 +26,7 @@ import {
   message,
 } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { ProductSpecificationCell } from '@shared/components';
 import { useCreatePurchaseOrderMutation } from '@features/purchase-orders/api/purchaseOrdersApi';
 import { useGetSupplierNamesQuery } from '@features/suppliers/api/suppliersApi';
 import {
@@ -497,23 +498,32 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       ),
     },
     {
-      title: 'Mặt hàng',
+      title: 'Tên hàng hoá',
       key: 'product',
-      width: 240,
+      width: 260,
       fixed: 'left',
       className: 'align-top',
-      render: (_, row) => (
-        <div className="min-w-[210px] space-y-0.5 py-0.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="font-semibold text-text-main text-(length:--font-size-md) break-words">
-              {row.productSku}
-            </span>
+      render: (_, row) => {
+        const productOpt = unitOptions.data?.data?.products?.find((p) => p.id === row.productId);
+        return (
+          <div className="min-w-[220px] py-0.5">
+            <ProductSpecificationCell
+              sku={row.productSku !== '—' ? row.productSku : productOpt?.sku}
+              name={row.productName !== '—' ? row.productName : productOpt?.name}
+              productSpec={
+                productOpt
+                  ? {
+                      sku: productOpt.sku,
+                      name: productOpt.name,
+                      lengthMm: productOpt.lengthMm,
+                      widthMm: productOpt.widthMm,
+                    }
+                  : null
+              }
+            />
           </div>
-          <div className="text-(length:--font-size-sm) text-text-secondary line-clamp-2 leading-normal font-normal" title={row.productName}>
-            {row.productName}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: 'Số lượng duyệt',

@@ -15,6 +15,7 @@ import {
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui";
 import { useHasPermission } from "@shared/hooks";
+import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
 import { CreateLotDialog } from "@features/lots";
 import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
@@ -237,36 +238,59 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 40,
       align: "center",
       render: (_, __, idx) => (
-        <span className="text-text-secondary text-(length:--font-size-sm) tabular-nums">{idx + 1}</span>
+        <div className={readOnly ? undefined : "flex h-8 items-center justify-center"}>
+          <span className="text-text-secondary text-(length:--font-size-sm) tabular-nums">{idx + 1}</span>
+        </div>
       ),
     },
     {
       title: "Mặt hàng",
       key: "poLineId",
-      width: 180,
+      width: 240,
       render: (_, line, idx) => {
         const poLine = context?.lines?.find((l) =>
           Boolean(l && l._id === line.poLineId),
         );
+        const contextProduct = poLine
+          ? context?.products?.find((p) => p.id === poLine.productId)
+          : undefined;
+        const batch = line.lotId
+          ? context?.batches?.find((b) => b.id === line.lotId)
+          : undefined;
+        const resolvedSpec = line.productSpec ?? poLine?.productSpec ?? contextProduct ?? null;
+        const resolvedLotSpec =
+          line.lotSpec ??
+          (batch
+            ? {
+                manufacturerLot: batch.manufacturerLot,
+                tone: batch.tone ?? null,
+                calibre: batch.calibre ?? null,
+                piecesPerCarton: batch.piecesPerCarton,
+              }
+            : null);
+
         if (readOnly) {
           return (
-            <div>
-              <div className="font-semibold text-text-main text-(length:--font-size-md)">
-                {line.productNameSnapshot || poLine?.productNameSnapshot || "—"}
-              </div>
-              {(line.productSkuSnapshot || poLine?.productSkuSnapshot) && (
-                <div className="text-(length:--font-size-sm) text-text-secondary">
-                  {line.productSkuSnapshot || poLine?.productSkuSnapshot}
-                </div>
-              )}
-              {poLine?.note && (
-                <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5">
-                  Ghi chú đơn: {poLine.note}
-                </div>
-              )}
-            </div>
+            <ProductSpecificationCell
+              sku={line.productSkuSnapshot || poLine?.productSkuSnapshot || contextProduct?.sku}
+              name={line.productNameSnapshot || poLine?.productNameSnapshot || contextProduct?.name}
+              productSpec={resolvedSpec}
+              lotSpec={resolvedLotSpec}
+              packagingSnapshot={line.packagingSnapshot}
+              baseUnit={line.baseUnitSnapshot || resolvedSpec?.baseUnit || baseUnitOf(line.poLineId)}
+              note={poLine?.note ?? null}
+              noteLabel="Ghi chú đơn"
+              compact
+            />
           );
         }
+
+        const editSpecParts = formatProductSpecSummary(resolvedSpec, {
+          piecesPerCarton: resolvedLotSpec?.piecesPerCarton,
+          packageUnit: "Thùng",
+          baseUnit: resolvedSpec?.baseUnit || baseUnitOf(line.poLineId),
+        });
+
         return (
           <div className="space-y-1">
             <Select
@@ -290,14 +314,22 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 });
               }}
               options={context?.lines?.filter(Boolean).map((p) => {
+                const optionProduct = context?.products?.find((prod) => prod.id === p.productId);
+                const sku = p.productSkuSnapshot || p.productSpec?.sku || optionProduct?.sku;
                 const baseLabel =
-                  p.productNameSnapshot || p.productSkuSnapshot || p._id;
+                  p.productNameSnapshot || p.productSpec?.name || optionProduct?.name || sku || p._id;
+                const titledLabel = sku && sku !== baseLabel ? `${sku} - ${baseLabel}` : baseLabel;
                 return {
                   value: p._id,
-                  label: p.note ? `${baseLabel} · ${p.note}` : baseLabel,
+                  label: p.note ? `${titledLabel} · ${p.note}` : titledLabel,
                 };
               })}
             />
+            {editSpecParts.length > 0 && (
+              <div className="text-(length:--font-size-sm) text-text-secondary leading-normal">
+                {editSpecParts.join(" · ")}
+              </div>
+            )}
             {poLine?.note && (
               <div className="text-(length:--font-size-sm) text-text-secondary leading-normal">
                 Ghi chú đơn: {poLine.note}
@@ -468,9 +500,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               );
               if (firstIdx !== idx) {
                 return (
-                  <span className="text-(length:--font-size-sm) text-text-secondary">
-                    Gộp với dòng {firstIdx + 1}
-                  </span>
+                  <div className={readOnly ? undefined : "flex min-h-8 items-center justify-end"}>
+                    <span className="text-(length:--font-size-sm) text-text-secondary">
+                      Gộp với dòng {firstIdx + 1}
+                    </span>
+                  </div>
                 );
               }
               const ordered = context?.quantities?.find(
@@ -491,10 +525,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   ? Number(ordered)
                   : undefined;
               return (
-                <span className="tabular-nums text-(length:--font-size-md) text-text-main">
-                  {formatQty(actual, 6)} / {formatQty(orderedQty, 6)}{" "}
-                  {baseUnitOf(line.poLineId)}
-                </span>
+                <div className={readOnly ? undefined : "flex min-h-8 items-center justify-end"}>
+                  <span className="tabular-nums text-(length:--font-size-md) text-text-main">
+                    {formatQty(actual, 6)} / {formatQty(orderedQty, 6)}{" "}
+                    {baseUnitOf(line.poLineId)}
+                  </span>
+                </div>
               );
             },
           },
@@ -609,9 +645,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         const lineErr = errors[idx];
 
         return !isAccept ? (
-          <Tag color="warning" className="text-(length:--font-size-sm) text-text-main!">
-            Kho tạm giữ
-          </Tag>
+          <div className={readOnly ? undefined : "flex h-8 items-center"}>
+            <Tag color="warning" className="text-(length:--font-size-sm) text-text-main!">
+              Kho tạm giữ
+            </Tag>
+          </div>
         ) : readOnly ? (
           <div className="text-text-main font-medium text-(length:--font-size-sm)">
             {context?.locations?.find((l) =>
@@ -723,6 +761,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   return (
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
       <Table<InspectionLineItem>
+        className="inspection-lines-table"
         rowKey={(record) =>
           record.id || record._id || `new-${lines.indexOf(record)}`
         }

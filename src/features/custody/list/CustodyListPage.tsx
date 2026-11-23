@@ -7,7 +7,22 @@ import { useHasPermission } from '@shared/hooks';
 import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import { useListCustodyReceiptsQuery } from '../api/custodyApi';
 
-const labels: Record<string, string> = { DRAFT: 'Chờ cất giữ', POSTED: 'Đang tạm giữ', CLOSED: 'Đã đóng' };
+const labels: Record<string, string> = {
+  DRAFT: 'Chờ cất giữ',
+  POSTED: 'Đang tạm giữ',
+  CLOSED: 'Đã đóng',
+  CANCELLED: 'Đã hủy',
+  REVERSED: 'Đã đảo',
+};
+
+const filterStatuses = ['DRAFT', 'POSTED', 'CANCELLED', 'REVERSED'] as const;
+
+function statusColor(status: string) {
+  if (status === 'DRAFT') return 'warning';
+  if (status === 'POSTED') return 'success';
+  if (status === 'CANCELLED' || status === 'REVERSED') return 'error';
+  return 'default';
+}
 
 export function CustodyListPage() {
   const canInspect = useHasPermission('goods_receipt_inspection:create');
@@ -21,7 +36,7 @@ export function CustodyListPage() {
       <ExcelExportButton url="/custody-receipts" title="Hang tam giu" params={{ limit: 10, status }} disabled={isFetching || isError} />
     <div className="flex flex-wrap items-center justify-between gap-4">
       <Select aria-label="Trạng thái phiếu tạm giữ" allowClear placeholder="Trạng thái" className="w-52"
-        value={status} options={Object.entries(labels).slice(0, 2).map(([value, label]) => ({ value, label }))}
+        value={status} options={filterStatuses.map(value => ({ value, label: labels[value] }))}
         onChange={value => { setStatus(value); setPage(1); }} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" leftIcon={<ReloadOutlined />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
@@ -40,7 +55,7 @@ export function CustodyListPage() {
           { title: 'Kho', render: (_, row) => row.header.warehouseName ?? '—' },
           { title: 'Số dòng', align: 'right', className: 'tabular-nums', render: (_, row) => row.lines?.length ?? 0 },
           { title: 'Ngày tạo', className: 'tabular-nums', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—' },
-          { title: 'Trạng thái', render: (_, row) => <Tag color={row.workflowStatus === 'DRAFT' ? 'warning' : 'default'} className="text-(length:--font-size-sm) text-text-main!">{labels[row.workflowStatus] ?? '—'}</Tag> },
+          { title: 'Trạng thái', render: (_, row) => <Tag color={statusColor(row.workflowStatus)} className="text-(length:--font-size-sm) text-text-main!">{labels[row.workflowStatus] ?? '—'}</Tag> },
         ]} />
     </div>
   </PageContainer>;

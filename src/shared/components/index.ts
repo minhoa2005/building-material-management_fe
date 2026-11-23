@@ -13,4 +13,5 @@ export * from './ScreenSkeleton';
 export * from './MovementDocumentHeader';
 export * from './MovementList';
 export * from './CartonQtyInput';
+export * from './ProductSpecificationCell';
 

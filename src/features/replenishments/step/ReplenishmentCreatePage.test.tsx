@@ -107,7 +107,7 @@ describe('ReplenishmentCreatePage', () => {
     expect(screen.getByText('Bạn chưa có quyền sửa đề nghị nhập hàng.')).toBeInTheDocument();
   });
 
-  it('loads a DRAFT replenishment in edit mode and shows revision note when REVISION_REQUIRED', async () => {
+  it('loads a DRAFT replenishment in edit mode', async () => {
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(
       http.get('*/replenishments/:id', () =>
@@ -117,18 +117,7 @@ describe('ReplenishmentCreatePage', () => {
             ...mockReplenishmentDetail,
             id: '671e00000000000000000201',
             documentNo: 'RR-EDIT-001',
-            workflowStatus: 'REVISION_REQUIRED',
-            latestDecision: {
-              id: 'dec-rev-1',
-              documentVersion: 1,
-              isForCurrentVersion: true,
-              decisionKind: 'REPLENISHMENT_APPROVAL',
-              decision: 'REVISE',
-              requestedBy: { id: 'u1', fullName: 'Nguyễn Văn Kho' },
-              decidedBy: { id: 'owner-1', fullName: 'Chủ Cửa Hàng' },
-              decidedAt: '2026-10-28T10:00:00.000Z',
-              reason: 'Vui lòng giảm bớt số lượng gạch 80x80',
-            },
+            workflowStatus: 'DRAFT',
           },
         }),
       ),
@@ -156,8 +145,6 @@ describe('ReplenishmentCreatePage', () => {
     expect(
       await screen.findByRole('heading', { name: /Cập nhật đề nghị nhập hàng · RR-EDIT-001/ }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Yêu cầu chỉnh sửa từ chủ cửa hàng')).toBeInTheDocument();
-    expect(screen.getByText('Vui lòng giảm bớt số lượng gạch 80x80')).toBeInTheDocument();
     expect(screen.getByLabelText('Lý do bổ sung chung')).toHaveValue(
       mockReplenishmentDetail.triggerReason,
     );
