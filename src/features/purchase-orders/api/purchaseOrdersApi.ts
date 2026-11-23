@@ -74,6 +74,8 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
   /** DRAFT, or OPEN with no arrival/receipt/closure yet (server-computed). */
   cancellable?: boolean;
+  /** CLOSED with outstanding unreceived quantity after a receipt reversal (server-computed). */
+  reopenable?: boolean;
 }
 
 export interface PurchaseOrderDraftLine {
@@ -140,6 +142,10 @@ export interface PurchaseOrderCommandInput {
 }
 
 export interface CancelPurchaseOrderInput extends PurchaseOrderCommandInput {
+  reason: string;
+}
+
+export interface ReopenPurchaseOrderInput extends PurchaseOrderCommandInput {
   reason: string;
 }
 
@@ -342,6 +348,10 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/close-remainder`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
     }),
+    reopenPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, ReopenPurchaseOrderInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/reopen`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
     reschedulePurchaseOrderExpectedOn: builder.mutation<
       ApiResponse<CreatePurchaseOrderResult>,
       ReschedulePurchaseOrderInput
@@ -469,5 +479,6 @@ export const {
   useConfirmPurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderRemainderMutation,
+  useReopenPurchaseOrderMutation,
   useReschedulePurchaseOrderExpectedOnMutation,
 } = purchaseOrdersApi;

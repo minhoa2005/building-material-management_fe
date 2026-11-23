@@ -7,6 +7,7 @@ import { EditPurchaseOrderDraftModal } from './EditPurchaseOrderDraftModal';
 import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { CancelPurchaseOrderModal } from './CancelPurchaseOrderModal';
 import { ClosePurchaseOrderRemainderModal } from './ClosePurchaseOrderRemainderModal';
+import { ReopenPurchaseOrderModal } from './ReopenPurchaseOrderModal';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
@@ -18,6 +19,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const [rescheduling, setRescheduling] = useState<boolean>(false);
   const [cancelling, setCancelling] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
@@ -29,6 +31,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const isAccountant = role === 'accountant' && hasUpdate;
   const canCancel = isAccountant && order.cancellable === true;
   const canClose = isAccountant && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const canReopen = isAccountant && order.reopenable === true;
 
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
@@ -67,14 +70,16 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         </Button>
       </div>
     )}
-    {(canCancel || canClose) && (
+    {(canCancel || canClose || canReopen) && (
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+        {canReopen && <Button className="w-full md:w-auto" variant="outline" leftIcon={<ReloadOutlined aria-hidden />} onClick={() => setReopening(true)}>Mở lại đơn</Button>}
         {canClose && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<StopOutlined aria-hidden />} onClick={() => setClosing(true)}>Chốt thiếu</Button>}
         {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming} onClick={() => setCancelling(true)}>Hủy đơn</Button>}
       </div>
     )}
     {canCancel && cancelling && <CancelPurchaseOrderModal order={order} onClose={() => setCancelling(false)} />}
     {canClose && closing && <ClosePurchaseOrderRemainderModal order={order} onClose={() => setClosing(false)} />}
+    {canReopen && reopening && <ReopenPurchaseOrderModal order={order} onClose={() => setReopening(false)} />}
     {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
     {hasUpdate && rescheduling && (
       <RescheduleExpectedOnModal
