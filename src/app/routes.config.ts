@@ -1014,6 +1014,21 @@ export const routesConfig: AppRouteItem[] = [
   },
 
   // ==========================================
+  // THÔNG TIN TÀI KHOẢN (mọi vai trò đã đăng nhập)
+  // ==========================================
+  {
+    // Kept outside /accounts/* so it does not inherit the admin-only `user:read` route permission.
+    path: '/profile',
+    lazyComponent: lazy(() =>
+      import('@features/profile').then((m) => ({ default: m.ProfilePage })),
+    ),
+    meta: {
+      title: 'Thông Tin Tài Khoản',
+      requiresAuth: true,
+    },
+  },
+
+  // ==========================================
   // QUẢN TRỊ TÀI KHOẢN & NGHIỆP VỤ KHÁC
   // ==========================================
   {
