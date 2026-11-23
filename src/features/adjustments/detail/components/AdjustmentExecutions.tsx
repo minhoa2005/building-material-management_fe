@@ -1,5 +1,6 @@
 import { Table, type ColumnsType } from '@shared/ui';
-import { EvidenceViewButton, type EvidenceRef, type ResolutionExecution, type ResolutionLine } from '@features/stocktakes';
+import { EvidenceViewButton } from '@features/stocktakes';
+import type { EvidenceRef, ResolutionExecution, ResolutionLine } from '../../resolutionApi';
 import { formatDateTime, unavailableRef } from '../../format';
 import type { DetailLabels } from '../detailLabels';
 

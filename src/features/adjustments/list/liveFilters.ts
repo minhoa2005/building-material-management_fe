@@ -1,4 +1,5 @@
-import { planStatusLabels, type ResolutionListParams } from '@features/stocktakes';
+import { planStatusLabels } from '@features/stocktakes';
+import type { ResolutionListParams } from '../resolutionApi';
 
 /** Drawer filters. Empty string means "not set". `lotLabel` only labels the removable tag. */
 export type AdjustmentFilters = {

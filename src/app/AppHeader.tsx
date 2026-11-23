@@ -9,9 +9,11 @@ export interface AppHeaderProps {
   isMenuOpen?: boolean;
   title?: string;
   notificationsSlot?: ReactNode;
+  /** Global quick search (23/11/2026). */
+  searchSlot?: ReactNode;
 }
 
-export const AppHeader: FC<AppHeaderProps> = ({ onToggleMenu, isMenuOpen = true, title, notificationsSlot }) => (
+export const AppHeader: FC<AppHeaderProps> = ({ onToggleMenu, isMenuOpen = true, title, notificationsSlot, searchSlot }) => (
   <header className="app-topbar">
     <div className="flex min-w-0 items-center gap-3">
       <Button variant="ghost" icon={isMenuOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
@@ -24,7 +26,7 @@ export const AppHeader: FC<AppHeaderProps> = ({ onToggleMenu, isMenuOpen = true,
       {title && <span className="hidden truncate border-l border-border-divider pl-5 text-sm font-semibold md:block">{title}</span>}
     </div>
     <div className="flex shrink-0 items-center gap-3">
-      <span className="hidden text-xs text-text-secondary lg:block">Không gian làm việc</span>
+      {searchSlot}
       {notificationsSlot}
     </div>
   </header>

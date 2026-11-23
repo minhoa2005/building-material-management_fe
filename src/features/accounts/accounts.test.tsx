@@ -12,6 +12,8 @@ vi.mock('./api/accountsApi', () => ({
   useUpdateUserMutation: () => [mock.update, { isLoading: false }],
   useCreateUserMutation: () => [mock.create, { isLoading: false }],
   useToggleUserStatusMutation: () => [mock.status, { isLoading: false }],
+  useRequestUserEmailOtpMutation: () => [vi.fn(), { isLoading: false }],
+  useConfirmUserEmailMutation: () => [vi.fn(), { isLoading: false }],
 }));
 beforeEach(() => {
   vi.clearAllMocks(); mock.allowed = true; mock.accountId = 'other';
@@ -53,18 +55,17 @@ describe('account management', () => {
     expect(screen.queryByRole('button', { name: 'Vô hiệu hóa tài khoản' })).not.toBeInTheDocument();
     expect(screen.getByText('Nhân viên kho riêng')).toBeInTheDocument();
   });
-  it('validates password confirmation and creates a single-role account without sending confirmation to the API', async () => {
+  it('requires an email and creates a single-role account with backend-managed credentials', async () => {
     render(<MemoryRouter><CreateAccountPage /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Tên đăng nhập'), { target: { value: 'newstaff' } });
     fireEvent.change(screen.getByLabelText('Họ tên'), { target: { value: 'Nhân viên mới' } });
-    fireEvent.change(screen.getByLabelText('Mật khẩu', { exact: true }), { target: { value: 'test-pass-123' } });
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vai trò' }));
     fireEvent.click(await screen.findByText('Nhân viên kho riêng'));
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect(await screen.findByText('Mật khẩu nhập lại chưa khớp.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true'));
     expect(mock.create).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: 'test-pass-123' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'newstaff@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    await waitFor(() => expect(mock.create).toHaveBeenCalledWith({ username: 'newstaff', fullName: 'Nhân viên mới', password: 'test-pass-123', roleCode: 'CUSTOM', email: undefined, phone: undefined, warehouseIds: [], isActive: true }));
+    await waitFor(() => expect(mock.create).toHaveBeenCalledWith({ username: 'newstaff', fullName: 'Nhân viên mới', roleCode: 'CUSTOM', email: 'newstaff@example.com', phone: undefined, warehouseIds: [], isActive: true }));
   });
 });

@@ -1,40 +1,36 @@
 import { Table, type ColumnsType } from '@shared/ui';
 import { formatQuantity } from '@shared/lib/format';
 import type { CountSheet, CountSheetRow } from '../countSheetApi';
-import { ownerLabels, qualityLabels } from '../model';
+import { StockKindTags } from './LineCells';
 import { stocktakeTime } from './StocktakeOverview';
 
 type BlankRow = { key: number };
 
-const BLANK_ROW_COUNT = 8;
-const blankRows: BlankRow[] = Array.from({ length: BLANK_ROW_COUNT }, (_, key) => ({ key }));
+// Blank rows for stock found outside the book: printed under every location, more when the slip has one location.
+const blankRowsOf = (count: number): BlankRow[] => Array.from({ length: count }, (_, key) => ({ key }));
+const FEW_BLANK_ROWS = blankRowsOf(3);
+const MANY_BLANK_ROWS = blankRowsOf(8);
 const blank = () => null;
 
-const ownerText = (row: CountSheetRow) => {
-  const type = ownerLabels[row.ownerType] ?? row.ownerType;
-  const name = row.owner?.name ?? row.owner?.code;
-  return name ? `${type} · ${name}` : type;
-};
-
+// Quality and owner are not columns: a tag appears in the product cell only for stock that is not good store stock.
 const rowColumns: ColumnsType<CountSheetRow> = [
-  { title: 'Sản phẩm', key: 'product', width: '24%', render: (_, row) => <><strong>{row.sku ?? 'Chưa có mã'}</strong><div>{row.productName ?? 'Chưa có tên'}</div></> },
-  { title: 'Lô', key: 'lot', width: '12%', render: (_, row) => row.manufacturerLot ?? 'Chưa có dữ liệu' },
-  { title: 'Chất lượng', key: 'quality', width: '10%', render: (_, row) => qualityLabels[row.qualityStatus] ?? row.qualityStatus },
-  { title: 'Chủ hàng', key: 'owner', width: '14%', render: (_, row) => ownerText(row) },
-  { title: 'Số lượng tồn', key: 'book', width: '12%', render: (_, row) => formatQuantity(row.bookQtyBase, row.uomName || row.uomCode || row.baseUnit) },
-  { title: 'Số lượng thực đếm', key: 'counted', width: '14%', render: blank },
-  { title: 'Ghi chú tình trạng', key: 'note', width: '15%', render: blank },
+  { title: 'Sản phẩm', key: 'product', width: '34%', render: (_, row) => <>
+    <strong>{row.sku ?? 'Chưa có mã'}</strong><div>{row.productName ?? 'Chưa có tên'}</div>
+    <StockKindTags qualityStatus={row.qualityStatus} ownerType={row.ownerType} ownerName={row.owner?.name ?? row.owner?.code}/>
+  </> },
+  { title: 'Lô', key: 'lot', width: '16%', render: (_, row) => row.manufacturerLot ?? 'Chưa có dữ liệu' },
+  { title: 'Số lượng tồn', key: 'book', width: '16%', render: (_, row) => formatQuantity(row.bookQtyBase, row.uomName || row.uomCode || row.baseUnit) },
+  { title: 'Số lượng thực đếm', key: 'counted', width: '16%', render: blank },
+  { title: 'Ghi chú tình trạng', key: 'note', width: '18%', render: blank },
 ];
 
+// The location is the section heading, so the found-stock table never repeats a location column.
 const foundColumns: ColumnsType<BlankRow> = [
-  { title: 'Vị trí', key: 'location', width: '12%', render: blank },
-  { title: 'Sản phẩm / SKU', key: 'product', width: '20%', render: blank },
-  { title: 'Lô', key: 'lot', width: '12%', render: blank },
-  { title: 'Chất lượng', key: 'quality', width: '10%', render: blank },
-  { title: 'Chủ hàng', key: 'owner', width: '12%', render: blank },
-  { title: 'Đơn vị', key: 'unit', width: '8%', render: blank },
-  { title: 'Số lượng thực đếm', key: 'counted', width: '13%', render: blank },
-  { title: 'Ghi chú tình trạng', key: 'note', width: '13%', render: blank },
+  { title: 'Sản phẩm / SKU', key: 'product', width: '34%', render: blank },
+  { title: 'Lô', key: 'lot', width: '16%', render: blank },
+  { title: 'Đơn vị', key: 'unit', width: '12%', render: blank },
+  { title: 'Số lượng tìm thấy', key: 'counted', width: '18%', render: blank },
+  { title: 'Ghi chú', key: 'note', width: '20%', render: blank },
 ];
 
 const tableProps = { pagination: false, scroll: { x: undefined } } as const;
@@ -55,7 +51,7 @@ export function CountSheetDocument({ sheet }: { sheet: CountSheet }) {
         <div><dt className="font-semibold">Mốc chốt số sổ (UTC+7)</dt><dd>{stocktakeTime(stocktake.cutoffAt)}</dd></div>
         <div><dt className="font-semibold">Người đếm</dt><dd>{counterNames || 'Chưa phân công'}</dd></div>
       </dl>
-      <p>Ghi số lượng thực đếm vào ô trống và đối chiếu với số lượng tồn trên phiếu.</p>
+      <p>Ghi số lượng thực đếm vào ô trống và đối chiếu với số lượng tồn trên phiếu. Hàng tìm thấy nhưng không có trong danh sách ghi vào bảng hàng phát hiện của đúng vị trí.</p>
     </header>
 
     {locations.map(location => { const label = [location.code, location.name].filter(Boolean).join(' · ') || 'Vị trí chưa có dữ liệu'; return <section key={location.locationId} className="space-y-2" aria-label={`Vị trí ${location.code ?? label}`}>
@@ -66,12 +62,10 @@ export function CountSheetDocument({ sheet }: { sheet: CountSheet }) {
           Xác nhận vị trí trống: không có hàng tại vị trí này.
         </p>
         : <Table<CountSheetRow> {...tableProps} columns={rowColumns} dataSource={location.rows} rowKey="snapshotId"/>}
+      <section className="space-y-2" aria-label={`Hàng phát hiện ngoài sổ tại ${location.code ?? label}`}>
+        <h3 className="count-sheet-location font-semibold">Hàng phát hiện ngoài sổ tại vị trí này</h3>
+        <Table<BlankRow> {...tableProps} columns={foundColumns} dataSource={locations.length > 1 ? FEW_BLANK_ROWS : MANY_BLANK_ROWS}/>
+      </section>
     </section>; })}
-
-    <section className="space-y-2" aria-label="Hàng phát hiện ngoài sổ">
-      <h2 className="count-sheet-location text-lg font-semibold">Hàng phát hiện ngoài sổ</h2>
-      <p>Ghi các mặt hàng tìm thấy nhưng không có trong danh sách trên.</p>
-      <Table<BlankRow> {...tableProps} columns={foundColumns} dataSource={blankRows}/>
-    </section>
   </article>;
 }

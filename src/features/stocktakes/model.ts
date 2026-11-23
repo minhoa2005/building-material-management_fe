@@ -59,7 +59,19 @@ export const reasonLabels: Record<string, string> = {
   OTHER: 'Khác',
 };
 
-export const OBJECT_ID = /^[a-f\d]{24}$/i;
+export const REASON_CODES = ['DAMAGED', 'LOST', 'MISPLACED', 'FOUND', 'RECORD_ERROR', 'OTHER'] as const;
+export const reasonOptions = REASON_CODES.map(value => ({ value, label: reasonLabels[value] }));
+
+/** "Vỡ/hỏng" or, for OTHER, the typed reason. */
+export function reasonText(reason?: { reasonCode?: string | null; reasonNote?: string | null } | null): string {
+  if (!reason?.reasonCode) return '';
+  const label = reasonLabels[reason.reasonCode] ?? reason.reasonCode;
+  return reason.reasonNote ? `${label}: ${reason.reasonNote}` : label;
+}
+
+/** A counted, unsettled line whose newest attempt differs from the book and still lacks the counter's reason. */
+export const missingReason = (line: StocktakeLine) =>
+  !line.settlement && !!line.latestCountId && line.differenceBase !== null && !isZeroDecimal(line.differenceBase) && !line.countReason;
 
 /** Latest zero-confirmation of a scoped location without book snapshots. */
 export function latestEmptyCount(counts: Count[], locationId: string): Count | undefined {

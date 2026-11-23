@@ -23,6 +23,7 @@ export * from './Layout';
 export * from './message';
 export * from './Modal';
 export * from './Pagination';
+export * from './Popover';
 export * from './Radio';
 export * from './Result';
 export * from './SearchFilterInput';
@@ -42,6 +43,8 @@ export * from './Typography';
 export * from './Upload';
 export { AdvancedSearchDrawer, type AdvancedSearchDrawerProps } from '../components/AdvancedSearchDrawer';
 export { EmptyState, type EmptyStateProps } from '../components/EmptyState';
+export { EmailChangeDialog, type EmailChangeDialogProps, type EmailOtpChallenge } from '../components/EmailChangeDialog';
+export { PasswordChecklist, type PasswordChecklistProps } from '../components/PasswordChecklist';
 export { FullContentModal, type FullContentModalProps } from '../components/FullContentModal';
 export { Loader, type LoaderProps } from '../components/Loader';
 export {

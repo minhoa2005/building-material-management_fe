@@ -4,7 +4,7 @@ import type {
   BackendOrdersResponseDto,
   OrderFilter,
   OrderStatus,
-} from '../src/features/orders/types';
+} from './orderTypes';
 
 let mockOrders: BackendOrderDto[] = [
   {

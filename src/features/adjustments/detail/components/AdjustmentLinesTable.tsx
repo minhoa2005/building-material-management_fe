@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Table, Tag, type ColumnsType } from '@shared/ui';
-import { actionLabels, isNegativeDecimal, isZeroDecimal, qualityLabels, reasonLabels, type ResolutionLine, type ResolutionSnapshot } from '@features/stocktakes';
+import { actionLabels, isNegativeDecimal, isZeroDecimal, qualityLabels, reasonLabels } from '@features/stocktakes';
+import type { ResolutionLine, ResolutionSnapshot } from '../../resolutionApi';
 import { UNAVAILABLE } from '../../format';
 import type { DetailLabels } from '../detailLabels';
 

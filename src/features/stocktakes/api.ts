@@ -69,6 +69,9 @@ export type LineSettlement = {
   settledAt?: string | null;
 };
 
+/** Counter's reason for the newest attempt of a differing line (23 Nov 2026); the Owner only reads it. */
+export type CountReason = { reasonCode: ReasonCode; reasonNote?: string | null; setBy?: string | null; setAt?: string | null };
+
 /** One reconciliation line of `GET /stocktakes/:id` (`lines[]`), built by the server from snapshot, attempts and header. */
 export type StocktakeLine = {
   snapshotId: string;
@@ -92,6 +95,8 @@ export type StocktakeLine = {
   status: LineStatus;
   attempts: LineAttempt[];
   settlement: LineSettlement | null;
+  /** Absent on servers before 23 Nov 2026 and on lines without a reason for their newest attempt. */
+  countReason?: CountReason | null;
   recount: { afterAttemptNo: number; requestedBy?: string | null; requestedAt?: string | null; note?: string | null } | null;
 };
 

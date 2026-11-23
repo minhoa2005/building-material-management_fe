@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { EyeOutlined } from '@ant-design/icons';
 import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { formatQuantity } from '@shared/lib/format';
 import { ProductSpecificationCell } from '@shared/components';
 import type {
   ReceivingSummaryDocument,
@@ -174,11 +175,17 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   key: 'qtyBase',
                   width: 140,
                   align: 'right',
-                  render: (_, line) => (
-                    <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
-                      {line.qtyBase}
-                    </span>
-                  ),
+                  render: (_, line) => {
+                    // The summary line carries no unit: the "Đơn vị" column shows it for order lines; a line without one
+                    // (off-order) keeps the visible missing-unit marker instead of a bare number.
+                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                    const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                    return (
+                      <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
+                        {unit ? line.qtyBase : formatQuantity(line.qtyBase)}
+                      </span>
+                    );
+                  },
                 },
               ];
 

@@ -1,206 +1,192 @@
-﻿import React, { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  ClockCircleOutlined,
-  FileDoneOutlined,
-  LineChartOutlined,
-  PlusOutlined,
+﻿import {
+  AlertOutlined, AuditOutlined, ClockCircleOutlined, DashboardOutlined, FileDoneOutlined, HistoryOutlined,
+  InboxOutlined, LineChartOutlined, ReloadOutlined, SafetyCertificateOutlined, WarningOutlined,
 } from '@ant-design/icons';
-import { Button } from '@shared/ui';
-import { formatCurrency, ownerStore, VND_ONLY } from '@shared/lib';
-import {
-  ExecutiveKpiStrip,
-  InventoryWarningsBlock,
-  MonthlyBalanceChartBlock,
-  PendingApprovalsBlock,
-  QuickReviewModal,
-  RecentDecisionsAuditBlock,
-} from './components';
+import dayjs from 'dayjs';
+import type { FC, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Alert, Button, Card, DetailPageSkeleton, EmptyState, PageContainer, PageHeader, Table, Tag } from '@shared/ui';
+import { useGetOwnerDashboardQuery, type OwnerDashboard } from '../api/dashboardApi';
 
-/** The owner dashboard is a VND-only mock: its metrics carry no currency code. */
-const formatDashboardAmount = (amount: number) => formatCurrency(amount, undefined, VND_ONLY);
+const QUALITY_LABELS: Record<string, string> = { PENDING: 'Chờ kiểm', DAMAGED: 'Hư hỏng', BLOCKED: 'Phong toả' };
+const TITLE = 'Bảng điều hành';
 
-export const OwnerDashboardPage: React.FC = () => {
-  const navigate = useNavigate();
-  const [selectedMonth, setSelectedMonth] = useState<string>('T10/26');
-  const [chartUnit, setChartUnit] = useState<'value' | 'volume'>('value');
-  const [warningFilter, setWarningFilter] = useState<'all' | 'critical' | 'warning'>('all');
-  const [expandedWarnings, setExpandedWarnings] = useState<Record<string, boolean>>({
-    lowStock: true,
-    oddLots: false,
-    agingLots: false,
-    damagedLots: false,
-    overdueOrders: true,
-  });
-  const [quickReviewType, setQuickReviewType] = useState<
-    'replenishments' | 'transfers' | 'adjustments' | 'returns' | null
-  >(null);
-
-  const metrics = ownerStore.getDashboardMetrics();
-  const { pendingApprovals, inventoryWarnings, monthly12Balance } = metrics;
-  const policy = ownerStore.getSalesPolicy();
-
-  const toggleWarning = useCallback((key: string) => {
-    setExpandedWarnings((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  }, []);
-
-  const handleQuickReview = useCallback(
-    (type: 'replenishments' | 'transfers' | 'adjustments' | 'returns') => {
-      setQuickReviewType(type);
-    },
-    [],
+function Kpi({ icon, label, value, hint, to }: { icon: ReactNode; label: string; value: number; hint?: string; to?: string }) {
+  const body = (
+    <Card className="h-full transition-shadow hover:shadow-md">
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-bg-brand-soft text-(length:--font-size-lg) text-text-brand">{icon}</span>
+        <div className="min-w-0">
+          <p className="text-(length:--font-size-sm) text-text-secondary">{label}</p>
+          <p className="text-(length:--font-size-2xl) font-bold tabular-nums text-text-main">{value.toLocaleString('vi-VN')}</p>
+          {hint && <p className="text-(length:--font-size-sm) text-text-secondary">{hint}</p>}
+        </div>
+      </div>
+    </Card>
   );
+  return to ? <Link to={to} className="block h-full" aria-label={`${label}: ${value}`}>{body}</Link> : body;
+}
 
-  const handleCloseQuickReview = useCallback(() => {
-    setQuickReviewType(null);
-  }, []);
-
-  const selectedMonthData = useMemo(() => {
-    return (
-      monthly12Balance.find((m) => m.month === selectedMonth) ||
-      monthly12Balance[monthly12Balance.length - 1]
-    );
-  }, [monthly12Balance, selectedMonth]);
-
-  const maxVal = useMemo(() => {
-    return Math.max(
-      ...monthly12Balance.flatMap((m) => [m.importVal, m.exportVal, m.stockVal]),
-    );
-  }, [monthly12Balance]);
-
-  // Quick Review Data helpers
-  const replenishments = useMemo(
-    () => ownerStore.getReplenishments().filter((r) => r.status === 'pending'),
-    [],
-  );
-  const transfers = useMemo(
-    () => ownerStore.getTransfers().filter((t) => t.status === 'discrepancy_pending'),
-    [],
-  );
-  const adjustments = useMemo(
-    () => ownerStore.getAdjustments().filter((a) => a.status === 'pending'),
-    [],
-  );
-  const returns = useMemo(
-    () => ownerStore.getSupplierReturns().filter((r) => r.status === 'pending'),
-    [],
-  );
-
+function Approvals({ data }: { data: OwnerDashboard }) {
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
-      {/* =========================================================================
-          TOP BANNER & EXECUTIVE ACTIONS
-          ========================================================================= */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border-divider/60 pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
-              <span className="h-2 w-2 rounded-full bg-brand animate-pulse" />
-              Bảng Điều Hành Chủ Cửa Hàng
-            </span>
-            <span className="text-xs text-text-muted flex items-center gap-1">
-              <ClockCircleOutlined className="text-[11px]" />
-              Cập nhật dữ liệu thời gian thực: 15:30 hôm nay
-            </span>
+    <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><AuditOutlined aria-hidden="true" />Việc chờ phê duyệt</span>} className="h-full">
+      {data.kpis.pendingApprovals === 0 ? (
+        <EmptyState variant="simple" description="Không có việc nào đang chờ bạn phê duyệt." />
+      ) : (
+        <ul className="divide-y divide-border-divider" aria-label="Việc chờ phê duyệt">
+          {data.approvals.map((queue) => (
+            <li key={queue.key} className="py-3 first:pt-0 last:pb-0">
+              <div className="flex items-center justify-between gap-2">
+                <Link to={queue.href} className="font-medium text-text-main hover:text-text-brand">{queue.label}</Link>
+                <Tag color={queue.count ? 'gold' : undefined} className="tabular-nums">{queue.count}</Tag>
+              </div>
+              {queue.items.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {queue.items.map((item) => (
+                    <Link key={item.id} to={item.href} className="rounded-md border border-border-divider px-2 py-1 font-mono text-(length:--font-size-sm) text-text-brand hover:border-border-brand">
+                      {item.documentNo}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Warnings({ data }: { data: OwnerDashboard }) {
+  const holds = Object.entries(data.warnings.qualityHolds);
+  return (
+    <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><WarningOutlined aria-hidden="true" />Cảnh báo tồn kho</span>} className="h-full">
+      <div className="space-y-6">
+        <section aria-labelledby="dash-low-stock">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 id="dash-low-stock" className="font-semibold text-text-main">Dưới ngưỡng tối thiểu</h3>
+            <Link to="/settings/sales-policy" className="text-(length:--font-size-sm) text-text-brand">Xem tất cả</Link>
           </div>
-          <h1 className="mt-1.5 text-2xl font-black tracking-tight text-text-main">
-            Trung Tâm Điều Hành Doanh Nghiệp Gạch Ốp Lát (Tân Thương)
-          </h1>
-          <p className="mt-0.5 text-xs text-text-secondary max-w-3xl">
-            Bảng điều khiển độc quyền dành cho Chủ cửa hàng: Quản trị 4 quyền phê duyệt trọng yếu, giám sát bất thường tồn kho toàn chuỗi và phân tích cân đối xuất - nhập - tồn 12 tháng.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            leftIcon={<FileDoneOutlined />}
-            onClick={() => navigate('/settings/sales-policy')}
-          >
-            Chính Sách Bán Hàng
-          </Button>
-          <Button
-            variant="outline"
-            leftIcon={<LineChartOutlined />}
-            onClick={() => navigate('/reports/stock-balance')}
-          >
-            Báo Cáo Phân Tích
-          </Button>
-          <Button
-            variant="primary"
-            leftIcon={<PlusOutlined />}
-            onClick={() => navigate('/products/create')}
-          >
-            Khai Báo Sản Phẩm Mới
-          </Button>
-        </div>
+          {data.warnings.lowStock.length === 0 ? (
+            <p className="text-(length:--font-size-sm) text-text-secondary">
+              {data.kpis.thresholdsConfigured ? 'Mọi mặt hàng đều đạt ngưỡng tối thiểu.' : 'Chưa sản phẩm nào được đặt ngưỡng tồn theo kho.'}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {data.warnings.lowStock.map((row) => (
+                <li key={`${row.product.id}:${row.warehouse.id}`} className="flex items-start justify-between gap-2">
+                  <Link to={`/products/${row.product.id}`} className="min-w-0">
+                    <span className="block truncate font-medium text-text-main">{row.product.sku} · {row.product.name}</span>
+                    <span className="block text-(length:--font-size-sm) text-text-secondary">{row.warehouse.name}</span>
+                  </Link>
+                  <span className="shrink-0 text-right text-(length:--font-size-sm) tabular-nums">
+                    <span className="block font-semibold text-text-danger">{row.availableQty} {row.product.baseUnit}</span>
+                    <span className="block text-text-secondary">tối thiểu {row.minimumQty}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="dash-quality">
+          <h3 id="dash-quality" className="mb-2 font-semibold text-text-main">Hàng chưa đạt chất lượng</h3>
+          {holds.length === 0 ? <p className="text-(length:--font-size-sm) text-text-secondary">Không có dòng tồn chờ kiểm, hư hỏng hoặc phong toả.</p> : (
+            <div className="flex flex-wrap gap-2">
+              {holds.map(([code, lines]) => <Tag key={code}>{QUALITY_LABELS[code] ?? code}: <span className="tabular-nums">{lines}</span> dòng tồn</Tag>)}
+            </div>
+          )}
+        </section>
+        <section aria-labelledby="dash-aging">
+          <h3 id="dash-aging" className="mb-2 font-semibold text-text-main">Lô tồn lâu hơn {data.warnings.agingThresholdDays} ngày</h3>
+          {data.warnings.agingLots.count === 0 ? <p className="text-(length:--font-size-sm) text-text-secondary">Không có lô nào vượt ngưỡng tồn lâu.</p> : (
+            <ul className="space-y-1">
+              {data.warnings.agingLots.items.map((lot) => (
+                <li key={lot.id} className="flex justify-between gap-2 text-(length:--font-size-sm)">
+                  <Link to={lot.href} className="truncate text-text-main hover:text-text-brand">{lot.sku} · Lô {lot.lot}</Link>
+                  <span className="shrink-0 tabular-nums text-text-secondary">từ {dayjs(lot.since).format('DD/MM/YYYY')}</span>
+                </li>
+              ))}
+              {data.warnings.agingLots.count > data.warnings.agingLots.items.length && (
+                <li className="text-(length:--font-size-sm) text-text-secondary">và {data.warnings.agingLots.count - data.warnings.agingLots.items.length} lô khác</li>
+              )}
+            </ul>
+          )}
+        </section>
       </div>
+    </Card>
+  );
+}
 
-      {/* =========================================================================
-          EXECUTIVE KPI METRIC STRIP (4 CHỈ SỐ TRỌNG YẾU TOÀN CHUỖI)
-          ========================================================================= */}
-      <ExecutiveKpiStrip />
+export const OwnerDashboardPage: FC = () => {
+  const { data, error, isLoading, isFetching, refetch } = useGetOwnerDashboardQuery(undefined, { refetchOnMountOrArgChange: true });
+  const dashboard = data?.data;
 
-      {/* =========================================================================
-          KHỐI 1 — NGHIỆP VỤ CHỜ CHỦ CỬA HÀNG PHÊ DUYỆT ĐỘC QUYỀN (4 THẺ)
-          ========================================================================= */}
-      <PendingApprovalsBlock
-        pendingApprovals={pendingApprovals}
-        onQuickReview={handleQuickReview}
+  if (isLoading) return <DetailPageSkeleton title={TITLE} ariaLabel="Đang tải bảng điều hành" tableRows={4} tableColumns={4} />;
+  if (error || !dashboard) {
+    return (
+      <PageContainer>
+        <PageHeader title={TITLE} icon={<DashboardOutlined />} />
+        <Alert type="error" showIcon message="Không tải được bảng điều hành." action={<Button variant="outline" loading={isFetching} onClick={() => void refetch()}>Thử lại</Button>} />
+      </PageContainer>
+    );
+  }
+  const { kpis } = dashboard;
+  return (
+    <PageContainer>
+      <PageHeader
+        title={TITLE}
+        icon={<DashboardOutlined />}
+        subtitle={<span className="inline-flex items-center gap-1"><ClockCircleOutlined aria-hidden="true" />Số liệu trực tiếp từ hệ thống, cập nhật lúc {dayjs(dashboard.generatedAt).format('HH:mm DD/MM/YYYY')}</span>}
+        breadcrumbItems={[TITLE]}
+        extra={<>
+          <Button variant="outline" leftIcon={<ReloadOutlined aria-hidden="true" />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
+          <Button variant="outline" leftIcon={<FileDoneOutlined aria-hidden="true" />} to="/settings/sales-policy">Chính sách & ngưỡng kho</Button>
+          <Button leftIcon={<LineChartOutlined aria-hidden="true" />} to="/reports/stock-balance">Báo cáo nhập xuất tồn</Button>
+        </>}
       />
 
-      {/* =========================================================================
-          KHỐI 2 (CẢNH BÁO TỒN KHO) & KHỐI 3 (BIỂU ĐỒ 12 THÁNG)
-          ========================================================================= */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* KHỐI 2: CẢNH BÁO TỒN KHO & DỊ THƯỜNG */}
-        <div className="lg:col-span-5">
-          <InventoryWarningsBlock
-            inventoryWarnings={inventoryWarnings}
-            policy={policy}
-            warningFilter={warningFilter}
-            setWarningFilter={setWarningFilter}
-            expandedWarnings={expandedWarnings}
-            toggleWarning={toggleWarning}
-            formatVND={formatDashboardAmount}
-          />
-        </div>
+      <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={kpis.pendingApprovals} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
+        <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`trên ${kpis.thresholdsConfigured} ngưỡng đã đặt`} to="/settings/sales-policy" />
+        <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" to="/defective-goods" />
+        <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm · ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
+      </section>
 
-        {/* KHỐI 3: BIỂU ĐỒ NHẬP - XUẤT - TỒN 12 THÁNG */}
-        <div className="lg:col-span-7">
-          <MonthlyBalanceChartBlock
-            monthly12Balance={monthly12Balance}
-            selectedMonth={selectedMonth}
-            setSelectedMonth={setSelectedMonth}
-            chartUnit={chartUnit}
-            setChartUnit={setChartUnit}
-            maxVal={maxVal}
-            selectedMonthData={selectedMonthData}
-          />
-        </div>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7"><Approvals data={dashboard} /></div>
+        <div className="min-w-0 lg:col-span-5"><Warnings data={dashboard} /></div>
       </div>
 
-      {/* =========================================================================
-          KHỐI 4 — NHẬT KÝ QUYẾT ĐỊNH GẦN ĐÂY CỦA CHỦ CỬA HÀNG (AUDIT TRAIL)
-          ========================================================================= */}
-      <RecentDecisionsAuditBlock />
-
-      {/* =========================================================================
-          QUICK REVIEW MODAL - DUYỆT TẠI CHỖ TỪ DASHBOARD
-          ========================================================================= */}
-      <QuickReviewModal
-        quickReviewType={quickReviewType}
-        onClose={handleCloseQuickReview}
-        replenishments={replenishments}
-        transfers={transfers}
-        adjustments={adjustments}
-        returns={returns}
-        formatVND={formatDashboardAmount}
-      />
-    </div>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="min-w-0 lg:col-span-7" title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><LineChartOutlined aria-hidden="true" />Hoạt động kho 12 tháng</span>}>
+          <p className="mb-4 text-(length:--font-size-sm) text-text-secondary">Số giao dịch kho đã ghi sổ mỗi tháng (không cộng số lượng vì các sản phẩm có đơn vị gốc khác nhau).</p>
+          <Table
+            size="small"
+            rowKey="month"
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            dataSource={[...dashboard.monthlyActivity].reverse()}
+            columns={[
+              { title: 'Tháng', dataIndex: 'month', render: (value: string) => dayjs(`${value}-01`).format('MM/YYYY') },
+              { title: 'Nhập kho', dataIndex: 'inbound', align: 'right', render: (v: number) => <span className="tabular-nums">{v}</span> },
+              { title: 'Xuất kho', dataIndex: 'outbound', align: 'right', render: (v: number) => <span className="tabular-nums">{v}</span> },
+              { title: 'Điều chuyển nội bộ', dataIndex: 'internal', align: 'right', render: (v: number) => <span className="tabular-nums">{v}</span> },
+            ]}
+          />
+        </Card>
+        <Card className="min-w-0 lg:col-span-5" title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><HistoryOutlined aria-hidden="true" />Quyết định gần đây</span>}>
+          {dashboard.recentDecisions.length === 0 ? <EmptyState variant="simple" description="Chưa có quyết định nào được ghi nhận." /> : (
+            <ul className="space-y-3">
+              {dashboard.recentDecisions.map((event) => (
+                <li key={event.id} className="text-(length:--font-size-sm)">
+                  <p className="font-medium text-text-main">{event.actor} · {event.actionLabel}</p>
+                  <p className="text-text-secondary">{event.subjectLabel} · <span className="font-mono">{event.subjectId}</span> · {dayjs(event.occurredAt).format('HH:mm DD/MM/YYYY')}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </PageContainer>
   );
 };
-

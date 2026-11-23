@@ -1,9 +1,9 @@
 import { BellOutlined } from '@ant-design/icons';
-import { Badge, Button, Pagination, Popover } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks';
 import { baseApi } from '@shared/lib';
+import { Badge, Button, Pagination, Popover } from '@shared/ui';
 import type { NotificationListDto, NotificationListParams, NotificationUnreadCountDto } from './types';
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectEndpoints({
@@ -79,7 +79,7 @@ export function NotificationBell() {
       </ul>
       {list.currentData && (page > 1 || list.currentData.total > list.currentData.limit) &&
         <Pagination size="small" current={page} pageSize={list.currentData.limit} total={list.currentData.total}
-          showSizeChanger={false} onChange={setPage} />}
+          showSizeChanger={false} showTotal={false} onChange={setPage} />}
     </section>
   }>
     <Button id="notification-bell" type="text" aria-label={'Thông báo, ' + totalUnread + ' chưa đọc'}

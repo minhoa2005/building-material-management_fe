@@ -157,7 +157,7 @@ describe('live stocktake lifecycle UI', () => {
     }));
     setUser(['stocktake:read', 'stocktake:reconcile']);
     renderPage(<LiveStocktakePage />, '/stocktakes/st-1');
-    expect(await screen.findByRole('heading', { name: 'Đối chiếu chênh lệch' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chốt phiếu kiểm kho' })).toBeInTheDocument();
     expect(screen.getByText('120 Viên')).toBeInTheDocument();
     expect(screen.getByText('118 Viên')).toBeInTheDocument();
     expect(screen.getAllByText('Chênh lệch').length).toBeGreaterThan(0);
@@ -201,7 +201,7 @@ describe('live stocktake lifecycle UI', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận vị trí trống' }));
     await waitFor(() => expect(screen.getByText(/Còn 1 mục chưa đếm/)).toBeInTheDocument());
     // The command succeeded and progress was refreshed from the server document.
-    expect(await screen.findByText(/Đã xác nhận trống: 0 \(lần 1\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã xác nhận trống, không có hàng \(lần 1\)/)).toBeInTheDocument();
   });
 
   it('shows no count or discovery action to a Staff member who is not assigned', async () => {
