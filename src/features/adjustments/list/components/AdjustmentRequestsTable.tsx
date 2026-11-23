@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Button, Empty, Table, Tag, type ColumnsType } from '@shared/ui';
 import { ReasonDetails } from './ReasonDetails';
-import { planStatusLabels, type ResolutionSummary } from '@features/stocktakes';
+import { planStatusLabels } from '@features/stocktakes';
+import type { ResolutionSummary } from '../../resolutionApi';
 import { formatDateTime } from '../../format';
 
 // Identifier, status and date columns keep their content width; the reason column absorbs the remaining space.

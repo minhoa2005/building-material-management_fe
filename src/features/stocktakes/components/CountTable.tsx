@@ -127,7 +127,7 @@ export function CountTable({ doc, labels, canCount }: Props) {
               <span className="font-semibold">{labels.location(row.locationId)}</span>
               <span className="font-normal text-text-secondary"> · đã đếm {row.counted}/{row.total}</span>
             </Button>
-            {canCount && !recounting && <Button size="small" variant="outline" leftIcon={<PlusOutlined/>} onClick={() => setDiscovery(row.locationId)}>Hàng phát hiện ngoài sổ</Button>}
+            {canCount && <Button size="small" variant="outline" leftIcon={<PlusOutlined/>} onClick={() => setDiscovery(row.locationId)}>Hàng phát hiện ngoài sổ</Button>}
           </div>;
           if (row.kind === 'empty') return <div className="flex flex-wrap items-center gap-2">
             <span>Vị trí không có hàng trong sổ</span>
@@ -145,9 +145,10 @@ export function CountTable({ doc, labels, canCount }: Props) {
         title: 'Số lượng thực tế', onCell: row => (row.kind === 'group' ? { colSpan: 0 } : {}),
         render: (_, row) => {
           if (row.kind === 'group') return null;
-          if (row.kind === 'empty') return canCount && !recounting
+          // During a recount only the correction stays open: re-confirming empty locations is not part of a recount.
+          if (row.kind === 'empty') return canCount
             ? <div className="flex flex-wrap gap-2">
-              <Button size="small" onClick={() => confirmEmpty(row.locationId, row.confirmed)}>{row.confirmed ? 'Xác nhận lại trống' : 'Xác nhận vị trí trống'}</Button>
+              {!recounting && <Button size="small" onClick={() => confirmEmpty(row.locationId, row.confirmed)}>{row.confirmed ? 'Xác nhận lại trống' : 'Xác nhận vị trí trống'}</Button>}
               {row.confirmed && correctionOf(row.locationId) && <Button size="small" variant="link" onClick={() => setDiscovery(row.locationId)}>Sửa bằng hàng phát hiện</Button>}
             </div>
             : null;
@@ -168,9 +169,10 @@ export function CountTable({ doc, labels, canCount }: Props) {
 
   const single = doc.header.scopeLocationIds[0];
   return <div className="min-w-0 space-y-4">
-    {recounting && <Alert type="info" showIcon message={`Đang đếm lại ${recountAfter.size} dòng theo yêu cầu của chủ cửa hàng. Chỉ các dòng này nhận kết quả mới.`}/>}
+    {recounting && <Alert type="info" showIcon message={`Đang đếm lại ${recountAfter.size} dòng theo yêu cầu của chủ cửa hàng. Chỉ các dòng này nhận kết quả mới; hàng mới tìm thấy ngoài sổ vẫn ghi nhận được.`}/>}
     {failure && <Alert type="error" showIcon message={failure}/>}
-    {!multiLocation && canCount && !recounting && single && <div className="flex justify-end">
+    {/* Stock found during a recount is new and accepted by the API, so discovery stays open then too. */}
+    {!multiLocation && canCount && single && <div className="flex justify-end">
       <Button size="small" variant="outline" leftIcon={<PlusOutlined/>} onClick={() => setDiscovery(single)}>Hàng phát hiện ngoài sổ</Button>
     </div>}
     <Table<Row> rowKey="key" dataSource={rows} columns={columns} pagination={false}

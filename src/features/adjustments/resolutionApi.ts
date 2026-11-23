@@ -1,7 +1,7 @@
 import { baseApi } from '@shared/lib';
 
 // Read-only contract of building-material-management/src/modules/stocktake-closure/stocktake-resolution.service.js.
-// Quantities are decimal strings and must stay strings (use ./decimal for arithmetic).
+// Quantities are decimal strings and must stay strings.
 type Envelope<T> = { data: T };
 
 export type ResolutionStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'EXECUTED' | 'CLOSED' | 'CANCELLED';

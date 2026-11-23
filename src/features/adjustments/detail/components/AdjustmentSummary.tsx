@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Descriptions } from '@shared/ui';
-import { stocktakeStatusLabels, type ResolutionDetail } from '@features/stocktakes';
+import { stocktakeStatusLabels } from '@features/stocktakes';
+import type { ResolutionDetail } from '../../resolutionApi';
 import { formatDateTime } from '../../format';
 import type { DetailLabels } from '../detailLabels';
 

@@ -23,6 +23,7 @@ import {
   EmptyState,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
+import { formatQuantity } from "@shared/lib/format";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
@@ -192,7 +193,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
                           {line.outstandingQtyBase &&
                             Number(line.outstandingQtyBase) > 0 && (
                               <span className="text-text-main font-semibold ml-1">
-                                (Còn {line.outstandingQtyBase})
+                                (Còn {formatQuantity(line.outstandingQtyBase, line.baseUom?.name ?? line.baseUom?.code)})
                               </span>
                             )}
                         </span>

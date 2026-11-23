@@ -3,6 +3,7 @@ import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined, ReloadOutline
 import { Alert, Button, Checkbox, Input, Tag } from '@shared/ui';
 import type { EvaluationAcknowledgment, ReplenishmentDetail, ReplenishmentEvaluation, ReplenishmentSourceInput } from '../replenishmentTypes';
 import { useEvaluateReplenishmentMutation } from '../api/replenishmentsApi';
+import { formatQuantity } from '@shared/lib/format';
 import { replenishmentDateInput } from './replenishmentUtils';
 
 export function ReplenishmentActionAssessment({
@@ -133,7 +134,7 @@ export function ReplenishmentActionAssessment({
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5 tabular-nums">
                     {row.relatedRequests.map((rr) => (
                       <li key={`${rr.id}-${rr.qtyBase}`}>
-                        Số đề nghị: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{rr.qtyBase}</strong> ({workflowStatusLabel(rr.workflowStatus)})
+                        Số đề nghị: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{formatQuantity(rr.qtyBase, line?.baseUom?.code)}</strong> ({workflowStatusLabel(rr.workflowStatus)})
                       </li>
                     ))}
                   </ul>
@@ -155,7 +156,7 @@ export function ReplenishmentActionAssessment({
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5 tabular-nums">
                     {row.incomingPurchaseOrders.map((po) => (
                       <li key={`${po.id}-${po.outstandingQtyBase}`}>
-                        Đơn mua: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{po.outstandingQtyBase}</strong> ({workflowStatusLabel(po.workflowStatus)})
+                        Đơn mua: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{formatQuantity(po.outstandingQtyBase, line?.baseUom?.code)}</strong> ({workflowStatusLabel(po.workflowStatus)})
                         {po.expectedOn ? ` - Dự kiến: ${po.expectedOn.slice(0, 10)}` : ' - Chưa có ngày dự kiến'}
                       </li>
                     ))}

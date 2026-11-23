@@ -9,7 +9,7 @@ describe('adjustment routes', () => {
     expect(canAccessAppRoute(path, route.meta, 'owner', ['stocktake:read'])).toBe(false);
   });
 
-  it('keeps the sidebar entry', () => {
-    expect(routesConfig.find(r => r.path === '/adjustments')?.meta?.sidebar?.key).toBe('/adjustments');
+  it('is reachable by URL only, without a sidebar entry', () => {
+    expect(routesConfig.find(r => r.path === '/adjustments')?.meta?.sidebar).toBeUndefined();
   });
 });

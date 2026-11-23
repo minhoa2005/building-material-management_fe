@@ -46,9 +46,17 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
-  const selectable = (line: StocktakeLine) => (legacy ? isUnsettled(line) : isDifferent(line));
-  const selectableIds = doc.lines.filter(selectable).map(line => line.snapshotId);
-  const chosen = useMemo(() => doc.lines.filter(line => selected.includes(line.snapshotId)), [doc.lines, selected]);
+  // A counted line that matches the book may still look suspicious: the Owner can tick it for a recount only.
+  const selectable = (line: StocktakeLine) => (legacy ? isUnsettled(line) : isDifferent(line) || (canRecount && line.status === 'MATCHED'));
+  // "Select all" ticks the lines that need a decision (differences), never the matching ones.
+  const selectableIds = doc.lines.filter(line => (legacy ? isUnsettled(line) : isDifferent(line))).map(line => line.snapshotId);
+  // Only unsettled lines count: a tick left on a line approved meanwhile (e.g. in another tab) must not block approval.
+  const chosen = useMemo(() => doc.lines.filter(line => isUnsettled(line) && selected.includes(line.snapshotId)), [doc.lines, selected]);
+  // Approval only applies to ticked lines that differ; ticked matching lines are only sent to recount.
+  const chosenDifferent = useMemo(() => chosen.filter(isDifferent), [chosen]);
+  // The API closes every remaining matching line together with the last differing one, so approving while a matching
+  // line is ticked for recount would silently settle it: approval waits until those lines are unticked or recounted.
+  const approveBlocked = !legacy && chosen.length > chosenDifferent.length;
   const unsettled = useMemo(() => doc.lines.filter(isUnsettled), [doc.lines]);
   const settledCount = doc.lines.length - unsettled.length;
   // A slip whose scoped locations were all confirmed empty has no line to tick: "Duyệt tất cả" completes it and unlocks the locations.
@@ -62,15 +70,25 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
     return [...head, ...(isCollapsed ? [] : group.rows.map((row): LineRow => ({ kind: 'line', key: row.line.snapshotId, locationId: group.locationId, line: row.line })))];
   }), [doc.lines, doc.header.scopeLocationIds, collapsed, multiLocation]);
 
-  const toggleLine = (id: string, on: boolean) => setSelected(current => (on ? [...current, id] : current.filter(value => value !== id)));
+  // An unticked line drops its reason too, so a hidden "Khác" without a note cannot block "Duyệt tất cả".
+  const forgetReasons = (ids: string[]) => setReasons(current => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
+  const toggleLine = (id: string, on: boolean) => {
+    setSelected(current => (on ? [...current, id] : current.filter(value => value !== id)));
+    if (!on) forgetReasons([id]);
+  };
+  const selectAll = (on: boolean) => {
+    if (!on) forgetReasons(selected);
+    setSelected(on ? selectableIds : []);
+  };
   const setReason = (id: string, patch: Reason) => setReasons(current => ({ ...current, [id]: { ...current[id], ...patch } }));
   const allSelected = selectableIds.length > 0 && selectableIds.every(id => selected.includes(id));
+  const someSelected = selectableIds.some(id => selected.includes(id));
 
   const reasonOf = (id: string) => {
     const reason = reasons[id];
     return reason?.code ? { reasonCode: reason.code, ...(reason.note?.trim() ? { reasonNote: reason.note.trim() } : {}) } : {};
   };
-  const missingNote = chosen.some(line => reasons[line.snapshotId]?.code === 'OTHER' && !reasons[line.snapshotId]?.note?.trim());
+  const missingNote = (dialog === 'approve-all' ? doc.lines : chosenDifferent).some(line => reasons[line.snapshotId]?.code === 'OTHER' && !reasons[line.snapshotId]?.note?.trim());
 
   const close = () => { setDialog(undefined); setError(''); };
   const submit = async () => {
@@ -78,10 +96,10 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
     try {
       const base = `/stocktakes/${doc.id}`;
       const receipt = dialog === 'recount'
-        ? await command.run(`${base}/recount`, { snapshotIds: selected, ...(note.trim() ? { note: note.trim() } : {}) }, doc.version)
+        ? await command.run(`${base}/recount`, { snapshotIds: chosen.map(line => line.snapshotId), ...(note.trim() ? { note: note.trim() } : {}) }, doc.version)
         : await command.run(`${base}/approve-differences`, dialog === 'approve-all'
           ? { all: true, lines: Object.keys(reasons).filter(id => reasons[id]?.code).map(id => ({ snapshotId: id, ...reasonOf(id) })) }
-          : { lines: selected.map(id => ({ snapshotId: id, ...reasonOf(id) })) }, doc.version);
+          : { lines: chosenDifferent.map(line => ({ snapshotId: line.snapshotId, ...reasonOf(line.snapshotId) })) }, doc.version);
       setDone(dialog === 'recount' ? 'Đã yêu cầu đếm lại; phiếu quay về bước đếm.'
         : emptyOnly ? 'Phiếu đã hoàn tất: không có chênh lệch, các vị trí đã được mở khóa.'
         : receipt.workflowStatus === 'COMPLETED' ? 'Đã duyệt chênh lệch, tồn kho đã cập nhật và phiếu hoàn tất.' : 'Đã duyệt chênh lệch, tồn kho đã cập nhật. Phiếu vẫn mở cho các dòng còn lại.');
@@ -103,8 +121,8 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
 
   const columns: ColumnsType<Row> = [
     ...(canDecide ? [{
-      title: <Checkbox aria-label="Chọn tất cả dòng chênh lệch" checked={allSelected} indeterminate={!allSelected && selected.length > 0} disabled={!selectableIds.length}
-        onChange={event => setSelected(event.target.checked ? selectableIds : [])}/>,
+      title: <Checkbox aria-label="Chọn tất cả dòng chênh lệch" checked={allSelected} indeterminate={!allSelected && someSelected} disabled={!selectableIds.length}
+        onChange={event => selectAll(event.target.checked)}/>,
       width: 48, onCell: headerSpan(true),
       render: (_: unknown, row: Row) => (row.kind === 'group' ? groupHeader(row) : selectable(row.line)
         ? <Checkbox aria-label={`Chọn ${row.line.sku ?? ''} lô ${row.line.manufacturerLot ?? ''}`} checked={selected.includes(row.key)} onChange={event => toggleLine(row.key, event.target.checked)}/> : null),
@@ -127,7 +145,7 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
         return <div className="min-w-0 space-y-1">
           <LineStatusTag line={line}/>
           {settledReason && <div className="text-sm leading-normal text-text-secondary">{reasonLabels[settledReason] ?? settledReason}</div>}
-          {showReason && selected.includes(row.key) && <>
+          {showReason && selected.includes(row.key) && isDifferent(line) && <>
             <Select<ReasonCode> size="small" allowClear className="w-full min-w-36" aria-label={`Lý do ${line.sku ?? ''}`} placeholder="Lý do (tùy chọn)" options={reasonOptions}
               value={reason?.code} onChange={value => setReason(row.key, { code: value })}/>
             {reason?.code === 'OTHER' && <Input size="small" aria-label={`Ghi chú lý do ${line.sku ?? ''}`} placeholder="Ghi chú (bắt buộc)" maxLength={500} value={reason.note ?? ''} status={reason.note?.trim() ? undefined : 'error'}
@@ -138,8 +156,11 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
     },
   ];
 
-  const approveLines = dialog === 'approve-all' ? unsettled : chosen;
-  const matching = approveLines.filter(line => !isDifferent(line)).length;
+  const approveLines = dialog === 'approve-all' ? unsettled : chosenDifferent;
+  // Mirrors the API: when the approved lines cover every unsettled difference, the remaining matching lines close too.
+  const approvedIds = new Set(approveLines.map(line => line.snapshotId));
+  const coversAllDifferences = unsettled.every(line => !isDifferent(line) || approvedIds.has(line.snapshotId));
+  const matching = coversAllDifferences ? unsettled.filter(line => !isDifferent(line)).length : 0;
   const totals = deltaBreakdown(approveLines.filter(isDifferent));
   const posted = approveLines.filter(isDifferent).length;
 
@@ -149,10 +170,11 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
     {settledCount > 0 && unsettled.length > 0 && <Alert type="info" showIcon message={`Đã duyệt ${settledCount}/${doc.lines.length} dòng. Phiếu vẫn mở và các vị trí vẫn bị khóa cho tới khi duyệt hoặc đếm lại hết các dòng còn lại.`}/>}
     {canDecide && (
       <div className="flex flex-wrap items-center gap-2">
-        {canRecount && <Button variant="outline" disabled={!selected.length} onClick={() => setDialog('recount')}>Yêu cầu đếm lại ({selected.length})</Button>}
-        {canApprove && !legacy && <Button disabled={!selected.length} onClick={() => setDialog('approve')}>Duyệt chênh lệch ({selected.length})</Button>}
+        {canRecount && <Button variant="outline" disabled={!chosen.length} onClick={() => setDialog('recount')}>Yêu cầu đếm lại ({chosen.length})</Button>}
+        {canApprove && !legacy && <Button disabled={!chosenDifferent.length || approveBlocked} onClick={() => setDialog('approve')}>Duyệt chênh lệch ({chosenDifferent.length})</Button>}
         {canApprove && !legacy && <Button variant="outline" disabled={!unsettled.length && !emptyOnly} onClick={() => setDialog('approve-all')}>Duyệt tất cả</Button>}
-        <span className="text-sm leading-normal text-text-secondary">Tích các dòng chênh lệch để đếm lại hoặc duyệt.</span>
+        {canApprove && approveBlocked && <span role="status" className="text-sm leading-normal text-text-secondary">Bỏ chọn dòng khớp sổ hoặc dùng Yêu cầu đếm lại.</span>}
+        <span className="text-sm leading-normal text-text-secondary">{legacy || !canRecount ? 'Tích các dòng chênh lệch để đếm lại hoặc duyệt.' : 'Tích các dòng chênh lệch để duyệt hoặc đếm lại; có thể tích cả dòng khớp sổ đáng ngờ để yêu cầu đếm lại.'}</span>
       </div>
     )}
     {doc.lines.length ? <Table<Row> rowKey="key" dataSource={rows} columns={columns} pagination={false} locale={{ expand: 'Xem lịch sử đếm', collapse: 'Ẩn lịch sử đếm' }}
@@ -164,7 +186,7 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
       footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={close}>Hủy</Button><Button loading={command.isLoading} onClick={submit}>Yêu cầu đếm lại</Button></div>}>
       <div className="space-y-4">
         {error && <Alert type="error" showIcon message={error}/>}
-        <p>Phiếu {doc.documentNo} sẽ quay về bước đếm với {selected.length} dòng được chọn. Các lần đếm trước và khóa vị trí được giữ; tồn kho không thay đổi.</p>
+        <p>Phiếu {doc.documentNo} sẽ quay về bước đếm với {chosen.length} dòng được chọn. Các lần đếm trước và khóa vị trí được giữ; tồn kho không thay đổi.</p>
         <Input.TextArea rows={3} maxLength={1000} aria-label="Ghi chú yêu cầu đếm lại" placeholder="Ghi chú cho người đếm (tùy chọn)" value={note} onChange={event => setNote(event.target.value)}/>
       </div>
     </Modal>
@@ -179,7 +201,7 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
             Tổng chênh lệch: <strong>{formatQuantity(total.net, total.unit, { signed: true })}</strong>
             {` (ghi tăng ${formatQuantity(total.increase, total.unit, { signed: true })}; ghi giảm ${formatQuantity(total.decrease, total.unit, { signed: true })})`}.
           </li>)}
-          {!totals.length && <li>Tổng chênh lệch: <strong>0</strong>.</li>}
+          {!totals.length && <li>Không có chênh lệch.</li>}
         </ul>
         <Alert type="warning" showIcon message="Tồn kho sẽ được cập nhật theo số thực tế. Thao tác ghi sổ một lần và không thể hoàn tác."/>
         </>}

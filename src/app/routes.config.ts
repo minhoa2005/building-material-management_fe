@@ -301,11 +301,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Lịch Sử Phương Án',
       requiresAuth: true,
       requiredPermission: 'stock_adjustment:read',
-      sidebar: {
-        label: 'Lịch Sử Phương Án',
-        key: '/adjustments',
-        order: 8,
-      },
+      // Legacy read-only data (resolution plans before 22/11/2026): reachable by URL, not listed in the menu.
     },
   },
   {

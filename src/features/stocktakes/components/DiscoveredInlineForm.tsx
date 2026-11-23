@@ -5,7 +5,7 @@ import { useDebounce } from '@shared/hooks/useDebounce';
 import { useStocktakeLotsQuery, type Stocktake } from '../api';
 import { useStocktakeCommand } from '../commands';
 import type { Labels } from '../labels';
-import { OBJECT_ID, ownerLabels, qualityLabels, unitOf } from '../model';
+import { unitOf } from '../model';
 import { EvidenceUploadField, evidenceRules } from './EvidenceUploadField';
 import { quantityRules, requiredRule } from './formRules';
 
@@ -16,15 +16,6 @@ function LotSelect({ value, onChange, onUnit }: { value?: string; onChange?: (va
     loading={query.isFetching} placeholder="Tìm theo mã lô của nhà sản xuất"
     notFoundContent={query.isError ? 'Không tải được danh sách lô' : 'Không có lô đã xác minh phù hợp'}
     options={(query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku} · ${l.product.name} · ` : ''}Lô ${l.manufacturerLot}` }))}/>;
-}
-
-// Only third-party owners (supplier/customer) need an owner id; the store owns its own stock.
-function OwnerIdField() {
-  const ownerType = Form.useWatch('ownerType', Form.useFormInstance()) as string | undefined;
-  if (!ownerType || ownerType === 'STORE') return null;
-  return <Form.Item name="ownerId" label="Mã chủ hàng" rules={[...requiredRule, { pattern: OBJECT_ID, message: 'Mã chủ hàng không hợp lệ' }]}>
-    <Input aria-label="Mã chủ hàng"/>
-  </Form.Item>;
 }
 
 type Props = {
@@ -38,7 +29,10 @@ type Props = {
   onCancel: () => void;
 };
 
-/** Inline form for stock found in a frozen location that is not in the book (book quantity 0). */
+/**
+ * Inline form for stock found in a frozen location that is not in the book (book quantity 0). Found stock is always
+ * recorded as good store-owned stock; damaged goods go through the defect/quarantine flow instead.
+ */
 export function DiscoveredInlineForm({ doc, locationId, labels, correction, onDone, onCancel }: Props) {
   const command = useStocktakeCommand();
   const [error, setError] = useState('');
@@ -48,12 +42,12 @@ export function DiscoveredInlineForm({ doc, locationId, labels, correction, onDo
     <h3 className="text-lg font-semibold">{correction ? 'Sửa xác nhận trống bằng hàng phát hiện' : 'Hàng phát hiện ngoài sổ'} · {labels.location(locationId)}</h3>
     <Alert type="info" showIcon message={correction
       ? 'Xác nhận trống trước đó được giữ trong lịch sử. Nhập số hàng thực tế, lý do sửa và ảnh bằng chứng; hệ thống ghi thêm dòng phát hiện với số sổ bằng 0.'
-      : 'Dùng cho hàng tìm thấy nhưng sổ không có. Hệ thống tạo dòng phát hiện với số sổ bằng 0 và bắt buộc có ảnh bằng chứng.'}/>
+      : 'Dùng cho hàng tốt của cửa hàng tìm thấy nhưng sổ không có. Hệ thống tạo dòng phát hiện với số sổ bằng 0 và bắt buộc có ảnh bằng chứng. Hàng hỏng xử lý qua chức năng kiểm tra và cách ly hàng lỗi.'}/>
     {error && <Alert type="error" showIcon message={error}/>}
-    <Form layout="vertical" initialValues={{ ownerType: 'STORE', qualityStatus: 'GOOD', evidenceIds: [] }}
+    <Form layout="vertical" initialValues={{ evidenceIds: [] }}
       onFinish={async (v: Record<string, unknown>) => {
         setError('');
-        const discovered = { locationId, batchId: v.batchId, ownerType: v.ownerType, ...(v.ownerType !== 'STORE' ? { ownerId: v.ownerId } : {}), qualityStatus: v.qualityStatus };
+        const discovered = { locationId, batchId: v.batchId, ownerType: 'STORE', qualityStatus: 'GOOD' };
         const note = v.conditionNote ? { conditionNote: v.conditionNote } : {};
         try {
           await command.run(correction ? `/stocktakes/${doc.id}/correct-empty-location` : `/stocktakes/${doc.id}/counts`,
@@ -69,13 +63,6 @@ export function DiscoveredInlineForm({ doc, locationId, labels, correction, onDo
         <Form.Item name="countedQtyBase" label={unit ? `Số lượng tìm thấy (${unit})` : 'Số lượng tìm thấy (theo đơn vị gốc của mặt hàng)'} rules={[...quantityRules, { pattern: /[1-9]/, message: 'Số lượng phải lớn hơn 0' }]}>
           <Input inputMode="decimal" aria-label="Số lượng tìm thấy" suffix={unit}/>
         </Form.Item>
-        <Form.Item name="qualityStatus" label="Chất lượng" rules={requiredRule}>
-          <Select aria-label="Chất lượng" options={Object.entries(qualityLabels).map(([value, label]) => ({ value, label }))}/>
-        </Form.Item>
-        <Form.Item name="ownerType" label="Chủ sở hữu hàng" rules={requiredRule}>
-          <Select aria-label="Chủ sở hữu" options={Object.entries(ownerLabels).map(([value, label]) => ({ value, label }))}/>
-        </Form.Item>
-        <OwnerIdField/>
         {correction && <Form.Item name="correctionReason" label="Lý do sửa xác nhận trống" rules={requiredRule}><Input aria-label="Lý do sửa xác nhận trống" maxLength={1000}/></Form.Item>}
         <Form.Item name="conditionNote" label="Ghi chú tình trạng hàng"><Input aria-label="Ghi chú tình trạng hàng"/></Form.Item>
       </div>

@@ -5,7 +5,8 @@ import { Alert, Button, Result, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { errorText } from '@features/sales-execution';
-import { useResolutionPlanListQuery, useStocktakeLabels, useStocktakeLookupsQuery } from '@features/stocktakes';
+import { useStocktakeLabels, useStocktakeLookupsQuery } from '@features/stocktakes';
+import { useResolutionPlanListQuery } from '../resolutionApi';
 import { userName, userNameMap } from '../format';
 import { AdjustmentFilterDrawer } from './components/AdjustmentFilterDrawer';
 import { AdjustmentRequestsTable, buildRequestColumns } from './components/AdjustmentRequestsTable';
@@ -52,7 +53,7 @@ export function LiveAdjustmentsPage() {
       </div>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => q.refetch()}>Tải lại</Button>
-        <ExcelExportButton url="/stocktakes/resolution-plans" title="Lich su phuong an" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+        <ExcelExportButton url="/stocktakes/resolution-plans" title="Lịch sử phương án" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
       </div>
     </div>
     <div className="flex flex-col items-end gap-2">

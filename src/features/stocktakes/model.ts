@@ -59,8 +59,6 @@ export const reasonLabels: Record<string, string> = {
   OTHER: 'Khác',
 };
 
-export const OBJECT_ID = /^[a-f\d]{24}$/i;
-
 /** Latest zero-confirmation of a scoped location without book snapshots. */
 export function latestEmptyCount(counts: Count[], locationId: string): Count | undefined {
   let latest: Count | undefined;
