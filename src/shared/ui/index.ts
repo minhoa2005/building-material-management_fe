@@ -23,6 +23,7 @@ export * from './Layout';
 export * from './message';
 export * from './Modal';
 export * from './Pagination';
+export * from './Popover';
 export * from './Radio';
 export * from './Result';
 export * from './SearchFilterInput';

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Table, Tag, type ColumnsType } from '@shared/ui';
-import { planStatusLabels, type ResolutionDecision, type ResolutionVersion } from '@features/stocktakes';
+import { planStatusLabels } from '@features/stocktakes';
+import type { ResolutionDecision, ResolutionVersion } from '../../resolutionApi';
 import { formatDateTime } from '../../format';
 import type { DetailLabels } from '../detailLabels';
 

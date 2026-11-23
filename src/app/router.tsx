@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
-import React, { Profiler, Suspense, lazy } from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   Navigate,
@@ -94,9 +94,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
   const LazyComponent = item.lazyComponent;
   const content = LazyComponent ? (
     <Suspense fallback={<Loader />}>
-      <Profiler id={item.path} onRender={(id, phase, duration) => console.log('[render]', id, phase, duration.toFixed(1))}>
-        <LazyComponent />
-      </Profiler>
+      <LazyComponent />
     </Suspense>
   ) : null;
 

@@ -57,7 +57,6 @@ export function LiveStocktakesPage() {
           </div>
           <Button onClick={() => q.refetch()}>Tải lại</Button>
           <ExcelExportButton url="/stocktakes" title="Phieu kiem kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
-          <Button variant="outline" className="w-full md:w-auto" to="/stocktake-plans">Kế hoạch kiểm kê</Button>
           {canCreate && <Button className="w-full md:w-auto" to="/stocktakes/create">Tạo phiếu kiểm kho</Button>}
         </div>
       </div>

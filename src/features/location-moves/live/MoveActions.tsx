@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRightOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, Tag } from '@shared/ui';
 import { CartonQtyInput, SectionCard } from '@shared/components';
+import { formatQuantity } from '@shared/lib/format';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useConfirmLiveLocationMoveMutation, useCancelLiveLocationMoveMutation, type LocationMoveDetail } from './api';
 
@@ -130,7 +131,7 @@ export function MoveActions({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <span className="text-text-secondary tabular-nums">
-                Đã chuyển: <strong className="text-text-main">{line.actualQtyBase}</strong>
+                Đã chuyển: <strong className="text-text-main">{formatQuantity(line.actualQtyBase, line.baseUnit)}</strong>
               </span>
               <span className="rounded-md bg-status-warning-light px-2 py-0.5 font-semibold text-amber-900 tabular-nums">
                 Còn cần chuyển: {line.remainingQtyBase} {line.baseUnit}

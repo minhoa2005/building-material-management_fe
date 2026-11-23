@@ -176,7 +176,7 @@ export const LotDetailPage: React.FC = () => {
               isPos ? 'text-status-success' : 'text-status-error'
             }`}
           >
-            {isPos ? `+${val}` : val}
+            {formatQuantity(val, lot?.uomName || lot?.uomCode, { signed: true })}
           </span>
         );
       },
@@ -188,7 +188,7 @@ export const LotDetailPage: React.FC = () => {
       width: 160,
       align: 'right',
       render: (val: string) => (
-        <span className="font-mono text-xs font-semibold">{val}</span>
+        <span className="font-mono text-xs font-semibold">{formatQuantity(val, lot?.uomName || lot?.uomCode)}</span>
       ),
     },
     {

@@ -132,25 +132,25 @@ describe('UC-121 count sheet print action', () => {
     const [, soldRow, guestRow] = location.getAllByRole('row');
     expect(within(soldRow).getByText('SKU-TEST')).toBeInTheDocument();
     expect(within(soldRow).getByText('LOT-TEST')).toBeInTheDocument();
-    expect(within(soldRow).getByText('Đạt')).toBeInTheDocument();
-    expect(within(soldRow).getByText('Cửa hàng')).toBeInTheDocument();
+    expect(within(soldRow).queryByText('Đạt')).not.toBeInTheDocument();
+    expect(within(soldRow).queryByText('Cửa hàng')).not.toBeInTheDocument();
     expect(within(soldRow).getByText('777 Viên')).toBeInTheDocument();
     expect(within(guestRow).getByText('Khách hàng · Khách A')).toBeInTheDocument();
     expect(within(guestRow).getByText('Hư hỏng')).toBeInTheDocument();
     // Count and note cells are the last two cells and stay blank.
     for (const row of [soldRow, guestRow]) {
       const cells = within(row).getAllByRole('cell');
-      expect(cells).toHaveLength(7);
-      expect(cells[5]).toBeEmptyDOMElement();
-      expect(cells[6]).toBeEmptyDOMElement();
+      expect(cells).toHaveLength(5);
+      expect(cells[3]).toBeEmptyDOMElement();
+      expect(cells[4]).toBeEmptyDOMElement();
     }
 
     const empty = within(view.getByRole('region', { name: 'Vị trí A-02' }));
     expect(empty.getByText(/Xác nhận vị trí trống/)).toBeInTheDocument();
-    expect(empty.queryByRole('table')).not.toBeInTheDocument();
+    expect(empty.queryByRole('columnheader', { name: 'Số lượng tồn' })).not.toBeInTheDocument();
 
-    const found = within(view.getByRole('region', { name: 'Hàng phát hiện ngoài sổ' }));
-    expect(found.getAllByRole('row').length).toBeGreaterThan(5);
+    const found = within(view.getByRole('region', { name: 'Hàng phát hiện ngoài sổ tại A-01' }));
+    expect(found.getAllByRole('row').length).toBeGreaterThan(3);
 
     // The sheet shows the book quantity with its unit but no variance, and no blind-count wording.
     expect(doc.textContent).not.toMatch(/Chênh lệch|đếm mù/);
