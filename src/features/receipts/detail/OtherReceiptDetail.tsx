@@ -54,7 +54,6 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
         <dl className="grid gap-4 sm:grid-cols-2">
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
-          {header.originalReceiptId && <div><dt className="text-slate-500">Phiếu gốc</dt><dd>{header.originalReceiptId}</dd></div>}
           {receipt.note && <div><dt className="text-slate-500">Ghi chú</dt><dd>{receipt.note}</dd></div>}
         </dl>
       </Card>

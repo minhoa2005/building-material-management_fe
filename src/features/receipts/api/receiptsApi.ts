@@ -78,7 +78,6 @@ export interface GenericReceiptDocument {
     goodsIssueId?: string;
     dispatchId?: string;
     transferRequestId?: string;
-    originalReceiptId?: string;
     reason?: string;
     receivedAt?: string;
     postedAt?: string;
@@ -98,7 +97,7 @@ export interface OtherReceiptLine {
   destinationLocationId: string;
   qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
 }
-type OtherDraft = { reason: string; note?: string; originalReceiptId?: string; lines: OtherReceiptLine[] };
+type OtherDraft = { reason: string; note?: string; lines: OtherReceiptLine[] };
 type CommandInput = { id: string; expectedVersion: number; operationKey: string };
 type ReceiptList = { items: GenericReceiptDocument[]; total: number; page: number; limit: number };
 type NativeReceipt = Omit<GenericReceiptDocument, 'lines'> & { items?: ReceiptLineItem[]; lines?: ReceiptLineItem[] };
@@ -134,7 +133,7 @@ export const receiptsApi = baseApi.injectEndpoints({
       query: body => ({ url: '/goods-receipts/other', method: 'POST', body }),
       invalidatesTags: ['PurchaseOrders'],
     }),
-    updateOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & Omit<OtherDraft, 'originalReceiptId'> & { originalReceiptId?: string | null }>({
+    updateOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & OtherDraft>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}`, method: 'PUT', body }),
       invalidatesTags: ['PurchaseOrders'],
     }),
