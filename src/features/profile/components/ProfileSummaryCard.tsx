@@ -1,4 +1,4 @@
-import { CalendarOutlined, CheckCircleFilled, HistoryOutlined, MailOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckCircleFilled, HistoryOutlined, LoginOutlined, MailOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
 import { Avatar, Card, Tag } from '@shared/ui';
 import { formatDateTime, initialsOf } from '../lib/profileFormat';
@@ -33,6 +33,7 @@ export function ProfileSummaryCard({ account }: { account: MyAccount }) {
       </div>
       <dl className="flex flex-col gap-4 pt-6">
         <MetaRow icon={<MailOutlined />} label="Email nhận thông báo" value={account.email || 'Chưa cập nhật'} />
+        <MetaRow icon={<LoginOutlined />} label="Đăng nhập gần nhất" value={<span className="tabular-nums">{formatDateTime(account.lastLoginAt ?? undefined)}</span>} />
         <MetaRow icon={<CalendarOutlined />} label="Ngày tạo tài khoản" value={<span className="tabular-nums">{formatDateTime(account.createdAt)}</span>} />
         <MetaRow icon={<HistoryOutlined />} label="Cập nhật gần nhất" value={<span className="tabular-nums">{formatDateTime(account.updatedAt)}</span>} />
       </dl>
