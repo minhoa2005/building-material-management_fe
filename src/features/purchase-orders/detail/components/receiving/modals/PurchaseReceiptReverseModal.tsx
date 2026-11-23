@@ -116,7 +116,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
 
         <p className="text-(length:--font-size-md) text-text-secondary">
           Thao tác hoàn tác sẽ <strong className="text-status-danger">trừ lại toàn bộ số lượng tồn kho</strong> đã
-          nhập từ phiếu này và khôi phục phần chưa nhận trên đơn mua hàng.
+          nhập từ phiếu này và khôi phục phần chưa nhận trên đơn mua hàng. Nếu đơn mua đã đóng, đơn vẫn giữ trạng thái đã đóng; Kế toán mở lại đơn để nhận tiếp.
         </p>
 
         <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1 text-text-main">
