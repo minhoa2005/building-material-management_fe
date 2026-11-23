@@ -19,7 +19,6 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, '/api'),
         },
       },
     },
@@ -68,7 +67,7 @@ export default defineConfig(({ mode }) => {
         exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}', 'src/**/*.d.ts'],
       },
       env: {
-        VITE_API_URL: 'http://localhost:8080/api/v1',
+        VITE_API_URL: 'http://localhost:8080/api',
       },
     },
   };
