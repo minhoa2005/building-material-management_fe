@@ -1,4 +1,4 @@
-import { AuditOutlined, BarChartOutlined, DatabaseOutlined, ExportOutlined, ImportOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined, WarningOutlined, AppstoreOutlined } from '@ant-design/icons';
+import { AuditOutlined, BarChartOutlined, CloudServerOutlined, DatabaseOutlined, ExportOutlined, ImportOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined, WarningOutlined, AppstoreOutlined } from '@ant-design/icons';
 import type { MenuGroup, MenuItem } from './AppSidebar';
 
 export const navigationCaption = (role: string) => ({
@@ -19,13 +19,15 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
     { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
     { key: 'administration', label: 'Tài khoản & phân quyền', icon: <SafetyCertificateOutlined />, paths: ['/accounts', '/roles'], prefixes: ['/accounts/', '/roles/'] },
     { key: 'settings', label: 'Cài đặt & danh mục', icon: <SettingOutlined />, paths: [], prefixes: ['/settings/'] },
+    // Audit log, API catalogue and server monitoring (23/11/2026).
+    { key: 'system', label: 'Quản trị hệ thống', icon: <CloudServerOutlined />, paths: ['/system/audit-logs', '/system/api-endpoints', '/system/monitor'], prefixes: ['/system/'] },
   ];
   const priorities: Record<string, string[]> = {
-    owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'administration'],
-    warehouse: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'administration'],
-    sales: ['outbound', 'stock', 'receiving', 'returns', 'reports', 'movement', 'counting', 'settings', 'administration'],
-    accountant: ['receiving', 'returns', 'reports', 'stock', 'outbound', 'movement', 'counting', 'settings', 'administration'],
-    admin: ['administration', 'settings', 'stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports'],
+    owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'system', 'administration'],
+    warehouse: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'system', 'administration'],
+    sales: ['outbound', 'stock', 'receiving', 'returns', 'reports', 'movement', 'counting', 'settings', 'system', 'administration'],
+    accountant: ['receiving', 'returns', 'reports', 'stock', 'outbound', 'movement', 'counting', 'settings', 'system', 'administration'],
+    admin: ['administration', 'system', 'settings', 'stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports'],
   };
   const order = priorities[role];
   if (order) definitions.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
