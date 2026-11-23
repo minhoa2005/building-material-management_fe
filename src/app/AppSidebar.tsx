@@ -1,7 +1,6 @@
 import {
   DownOutlined,
   LogoutOutlined,
-  SettingOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import clsx from 'clsx';
@@ -104,11 +103,6 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         icon: <UserOutlined />,
         label: 'Thông tin tài khoản',
         onClick: () => navigate('/profile'),
-      },
-      {
-        key: 'settings',
-        icon: <SettingOutlined />,
-        label: 'Cài đặt hệ thống Tân Thương',
       },
       { type: 'divider' },
       {
