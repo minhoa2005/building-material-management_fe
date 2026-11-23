@@ -124,6 +124,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Bảng Điều Hành - Chủ Cửa Hàng',
       requiresAuth: true,
       allowedRoles: ['owner'],
+      requiredPermission: 'dashboard:read',
       sidebar: {
         label: 'Bảng Điều Hành',
         sectionTitle: 'CHỦ CỬA HÀNG',
@@ -390,6 +391,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Chính Sách Bán Hàng & Ngưỡng Kho',
       requiresAuth: true,
       allowedRoles: ['owner'],
+      requiredPermission: 'sales_policy:read',
       sidebar: {
         label: 'Chính Sách Bán Hàng',
         key: '/settings/sales-policy',
@@ -1084,6 +1086,37 @@ export const routesConfig: AppRouteItem[] = [
         key: '/accounts/roles',
         order: 21,
       },
+    },
+  },
+  // System administration (23/11/2026). Access follows the permission, not only the role.
+  {
+    path: '/system/audit-logs',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.AuditLogPage }))),
+    meta: {
+      title: 'Nhật Ký Hệ Thống',
+      requiresAuth: true,
+      requiredPermission: 'audit_log:read',
+      sidebar: { label: 'Nhật Ký Hệ Thống', sectionTitle: 'HỆ THỐNG & TÀI KHOẢN', key: '/system/audit-logs', order: 22 },
+    },
+  },
+  {
+    path: '/system/api-endpoints',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.ApiCataloguePage }))),
+    meta: {
+      title: 'Danh Mục API',
+      requiresAuth: true,
+      requiredPermission: 'api_catalogue:read',
+      sidebar: { label: 'Danh Mục API', key: '/system/api-endpoints', order: 23 },
+    },
+  },
+  {
+    path: '/system/monitor',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.SystemMonitorPage }))),
+    meta: {
+      title: 'Giám Sát Server',
+      requiresAuth: true,
+      requiredPermission: 'system_monitor:read',
+      sidebar: { label: 'Giám Sát Server', key: '/system/monitor', order: 24 },
     },
   },
   { path: '/orders/create', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.CreateSalesOrderPage}))), meta: {title:'Tạo đơn bán',requiresAuth:true,requiredPermission:'sales_order:create'} },
