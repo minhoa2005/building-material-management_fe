@@ -16,7 +16,7 @@ vi.mock('@features/transfers/live/api',()=>({
     ]})}],lineProgress:[{lineId:'line',dispatchedQtyBase:'4'}],
     dispatches:mocks.planned !== 'none' ? [{status:'POSTED',lines:[{requestLineId:'line',sourceBalanceId:'balance2',qtyBase:'4'}]}] : []}}),
   useTransferOptionsQuery:(...args:unknown[])=>{mocks.options(...args);return {currentData:{
-    products:[{id:'product',baseUnit:'Viên'}],batches:[{id:'batch',productId:'product',piecesPerCarton:4}],
+    products:[{id:'product',baseUnit:'Viên'}],batches:[{id:'batch',productId:'product',manufacturerLot:'LOT-1',piecesPerCarton:4}],
     locations:[{id:'storage',locationType:'STORAGE'},{id:'storage2',locationType:'STORAGE'},{id:'storage3',locationType:'STORAGE'},{id:'stage',locationType:'STAGING',isActive:true}],
     holdingPoints:[{id:'point',locationId:'storage'},{id:'point2',locationId:'storage2'},{id:'point3',locationId:'storage3'}],
     balances:[{id:'balance',batchId:'batch',holdingPointId:'point',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'},
@@ -24,6 +24,8 @@ vi.mock('@features/transfers/live/api',()=>({
       {id:'balance3',batchId:'batch',holdingPointId:'point3',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'}],
   }};},
   useCreateDispatchMutation:()=>[mocks.dispatch,{isLoading:false}],
+  useCreateRequirementMutation:()=>[vi.fn().mockReturnValue({unwrap:()=>Promise.resolve()})],
+  usePickAssigneesQuery:()=>({data:[]}),
 }));
 beforeEach(()=>{mocks.permissions=['goods_issue:create','stock_transfer:dispatch'];mocks.status='APPROVED';mocks.planned='none';mocks.options.mockClear();mocks.catalogue.mockClear();mocks.dispatch.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'dispatch'})});});
 afterEach(cleanup);
