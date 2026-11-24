@@ -45,6 +45,12 @@ describe('API return workflow screens', () => {
     expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).not.toBeInTheDocument();
   });
+  it('shows customer return reasons to reviewers', () => {
+    state.document.lines = [{ _id: 'line-1', productId: 'product-1', productNameSnapshot: 'Gạch mẫu', qtyBase: '1', baseUnitSnapshot: 'Viên', details: { reason: 'Khách trả do sai màu' } }];
+    detail('customer-returns');
+    expect(screen.getByRole('columnheader', { name: 'Lý do trả' })).toBeInTheDocument();
+    expect(screen.getByText('Khách trả do sai màu')).toBeInTheDocument();
+  });
   it('Sales decides an inspected CR; an Owner cannot override an excluded assessment', () => {
     state.role = 'sales'; state.document.workflowStatus = 'INSPECTED'; detail('customer-returns');
     expect(screen.getByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).toBeInTheDocument(); cleanup();
@@ -57,6 +63,21 @@ describe('API return workflow screens', () => {
     state.role = 'owner'; detail('supplier-returns');
     expect(screen.queryByRole('button', { name: 'Xác minh thỏa thuận NCC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Duyệt / từ chối xử lý' })).not.toBeInTheDocument();
+  });
+  it('only offers supplier return closure after all agreed quantities are dispatched and accepted', () => {
+    state.role = 'accountant'; state.document.workflowStatus = 'AGREEMENT_PENDING';
+    state.document.lines = [{ _id: 'line-1', productId: 'product-1', qtyBase: '5', progress: { requested: '5', remaining: '5', agreed: '5', dispatched: '0', acknowledged: '0' } }];
+    detail('supplier-returns');
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument(); cleanup();
+
+    state.document.workflowStatus = 'ACKNOWLEDGED';
+    state.document.lines[0].progress = { requested: '5', remaining: '0', agreed: '5', dispatched: '5', acknowledged: '0' };
+    detail('supplier-returns');
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument(); cleanup();
+
+    state.document.lines[0].progress = { requested: '5', remaining: '0', agreed: '5.0', dispatched: '5', acknowledged: '5.00' };
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
   });
 
   it('combines status tabs with server search and resets pagination when changing status', async () => {
