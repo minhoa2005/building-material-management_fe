@@ -28,7 +28,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
-        rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} line={selected && { ...selected, baseUnitSnapshot: selected.unit }} disabled={!selected} /></Form.Item>
+        rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty ?? undefined, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} line={selected && { ...selected, baseUnitSnapshot: selected.unit }} disabled={!selected} /></Form.Item>
       {supplier && <Form.Item name={[name, 'defectHoldId']} label="Báo cáo hàng lỗi đang giữ hàng (nếu có)"><RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={!filters.balanceId} /></Form.Item>}
       {filters.purpose === 'customer-returns' && <Form.Item name={[name, 'reason']} label="Lý do trả của dòng hàng"><Input /></Form.Item>}
     </div>
@@ -193,7 +193,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     ...required,
                     {
                       validator: async (_, value: string) => {
-                        const error = quantityError(value, balance?.qtyBase, false, balance?.wholeBaseUnits);
+                        const error = quantityError(value, balance?.qtyBase ?? undefined, false, balance?.wholeBaseUnits);
                         if (error) throw new Error(error);
                       },
                     },

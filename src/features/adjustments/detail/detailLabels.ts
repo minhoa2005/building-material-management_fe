@@ -1,4 +1,4 @@
-import type { ResolutionLookups } from '@features/stocktakes';
+import type { ResolutionLookups } from '../resolutionApi';
 import { UNAVAILABLE, unavailableRef, userName, userNameMap } from '../format';
 
 export type DetailLabels = {

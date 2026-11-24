@@ -227,10 +227,10 @@ export const handlers: HttpHandler[] = [
   http.get('*/warehouses', () => HttpResponse.json({ success: true, data: { warehouses: [] } })),
   http.get('*/warehouse-locations', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   ...orderHandlers,
-  http.post('http://localhost:8080/api/v1/notifications/new-cases', () =>
+  http.post('http://localhost:8080/api/notifications/new-cases', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),
   ),
-  http.post('http://localhost:8080/api/v1/notifications/messages', () =>
+  http.post('http://localhost:8080/api/notifications/messages', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),
   ),
   http.get('*/replenishments', ({ request }) => {

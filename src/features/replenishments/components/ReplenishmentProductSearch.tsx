@@ -177,22 +177,19 @@ export const ReplenishmentProductSearch = ({
 
                     {/* Thông tin cơ bản */}
                     <div className="min-w-0 flex-1 space-y-0.5">
+                      <div
+                        className="text-sm font-medium text-text-main truncate group-hover:text-brand-primary transition-colors"
+                        title={product.sku ? `${product.sku} - ${product.name}` : product.name}
+                      >
+                        {product.sku ? `${product.sku} - ${product.name}` : product.name}
+                      </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-[#f0f2f8] border border-border-divider text-text-main group-hover:border-brand-primary/30 group-hover:text-brand-primary transition-colors">
-                          {product.sku}
-                        </span>
                         {dimensions && (
-                          <span className="text-xs text-text-secondary">{dimensions}</span>
+                          <span className="text-xs text-text-secondary">KT: {dimensions}</span>
                         )}
                         <span className="text-xs text-text-tertiary">
                           Đơn vị gốc: <strong className="text-text-secondary font-medium">{product.baseUnit}</strong>
                         </span>
-                      </div>
-                      <div
-                        className="text-sm font-medium text-text-main truncate group-hover:text-brand-primary transition-colors"
-                        title={product.name}
-                      >
-                        {product.name}
                       </div>
                     </div>
                   </div>

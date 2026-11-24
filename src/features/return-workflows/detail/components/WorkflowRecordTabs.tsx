@@ -2,6 +2,7 @@ import { Button, Card, Empty, Space, Tabs, Tag, message } from '@shared/ui';
 import { type WorkflowDocument, useLazyWorkflowEvidenceQuery } from '../../api';
 import { EvidenceUpload, errorText, historyNote, status, statusColor } from '../../workflow-ui';
 import { formatDate } from '@shared/lib';
+import { quantityLabel } from '../../WorkflowQuantity';
 
 const historyLabels: Record<string, string> = {
   CREATE_CR: 'Tạo đề nghị khách trả hàng',
@@ -68,14 +69,14 @@ export function WorkflowRecordTabs({ doc, canUploadEvidence, onUploaded }: {
             <div className="ml-4 mt-1 text-sm text-text-secondary">
               {x.lines?.map((line) => (
                 <div key={line._id}>
-                  {line.productNameSnapshot} · {line.qtyBase} · {line.details?.outcome}
+                  {line.productNameSnapshot} · {quantityLabel(line.qtyBase, line)} · {line.details?.outcome}
                 </div>
               ))}
               {x.document?.acknowledgements?.map((ack) => (
                 <div key={ack._id}>
                   Biên nhận {ack.documentNo} ·{' '}
                   <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag> ·{' '}
-                  {ack.lines?.map((line) => `${line.qtyBase} ${line.details?.outcome}`).join(', ')}
+                  {ack.lines?.map((line) => `${quantityLabel(line.qtyBase, line)} ${line.details?.outcome ?? ''}`.trim()).join(', ')}
                 </div>
               ))}
             </div>

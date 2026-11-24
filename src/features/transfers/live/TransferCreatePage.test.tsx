@@ -20,9 +20,15 @@ vi.mock('./api', () => ({
     isFetching: !!warehouseId && mocks.loading,
     currentData: warehouseId && mocks.stale ? undefined : {
       products: [{ id: 'product', sku: 'SP1', name: 'Gạch', baseUnit: 'PIECE' }],
-      locations: [{id:'loc',warehouseId:'source',locationType:'STORAGE',isActive:true}],
-      holdingPoints: [{id:'point',locationId:'loc'}],
-      balances: [{id:'balance',holdingPointId:'point',batchId:'lot',quantityBase:'240',availableQtyBase:'192',qualityStatus:'GOOD',ownerType:'STORE'}],
+      locations: [
+        {id:'loc',code:'A-01',warehouseId:'source',locationType:'STORAGE',isActive:true},
+        {id:'loc2',code:'B-02',warehouseId:'source',locationType:'STORAGE',isActive:true},
+      ],
+      holdingPoints: [{id:'point',locationId:'loc'},{id:'point2',locationId:'loc2'}],
+      balances: [
+        {id:'balance',holdingPointId:'point',batchId:'lot',quantityBase:'120',availableQtyBase:'7',qualityStatus:'GOOD',ownerType:'STORE'},
+        {id:'balance2',holdingPointId:'point2',batchId:'lot',quantityBase:'120',availableQtyBase:'185',qualityStatus:'GOOD',ownerType:'STORE'},
+      ],
       batches: [{id:'lot',productId:'product',manufacturerLot:'L1',piecesPerCarton:4}],
       units: [{code:'CARTON',name:'Thùng',isCarton:true}],
       conversions: [{productId:'product',productBatchId:null,uom:{code:'PALLET',name:'Pallet'},basePerUnit:'48'},
@@ -63,7 +69,11 @@ async function fill() {
   await selectOption('Kho nguồn', 'Kho nguồn');
   await selectOption('Kho đích', 'Kho đích');
   await selectOption('Sản phẩm', 'SP1 · Gạch');
-  fireEvent.change(screen.getByLabelText('Số lượng (PIECE)'), { target: { value: '8' } });
+  await selectOption('Lô hàng', 'L1');
+  fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (PIECE)'), { target: { value: '160' } });
+  await selectOption('Vị trí lấy hàng', 'B-02');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' }), { target: { value: '40' } });
+  expect(screen.getByText('Tổng phân bổ 40 / 160 PIECE · Còn 120 PIECE chưa phân bổ.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
   fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Bổ sung hàng cho kho đích' } });
 }
@@ -77,8 +87,46 @@ it('creates from its own route and navigates to the saved document', async () =>
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     sourceWarehouseId: 'source',
     destinationWarehouseId: 'destination',
-    lines: [{ productId: 'product', enteredUnit: 'PIECE', enteredQty: '8' }],
+    lines: [{ productId: 'product', lotId: 'lot', enteredUnit: 'PIECE', enteredQty: '160', sourceLocations: [{ sourceBalanceId: 'balance2', qtyBase: '40' }] }],
   });
+});
+
+it('shows bin stock after the lot is selected and validates each quantity and the converted total as it is entered', async () => {
+  setup();
+  await selectOption('Kho nguồn', 'Kho nguồn');
+  await selectOption('Kho đích', 'Kho đích');
+  await selectOption('Sản phẩm', 'SP1 · Gạch');
+  expect(screen.queryByRole('combobox', { name: 'Vị trí lấy hàng' })).not.toBeInTheDocument();
+  await selectOption('Lô hàng', 'L1');
+  await selectOption('Đơn vị', 'Thùng (CARTON)');
+  fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (CARTON)'), { target: { value: '2' } });
+  await selectOption('Vị trí lấy hàng', 'A-01');
+  fireEvent.click(await screen.findByText('B-02'));
+  const first = screen.getByRole('textbox', { name: 'Số lượng ô A-01 (PIECE)' });
+  const second = screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' });
+  const add = screen.getByRole('button', { name: 'Thêm dòng hàng' });
+  expect(first).toHaveAccessibleDescription('Khả dụng 7 PIECE');
+  fireEvent.change(first, { target: { value: '8' } });
+  expect(first).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText('Số lượng vượt tồn khả dụng tại ô này.')).toBeInTheDocument();
+  expect(add).toBeDisabled();
+  fireEvent.change(first, { target: { value: '3' } });
+  expect(screen.getByText(/3 \/ 8 PIECE · Còn 5 PIECE chưa phân bổ/)).toBeInTheDocument();
+  fireEvent.change(second, { target: { value: '6' } });
+  expect(screen.getByText(/9 \/ 8 PIECE · Vượt/)).toBeInTheDocument();
+  expect(add).toBeDisabled();
+  fireEvent.change(second, { target: { value: '4' } });
+  expect(screen.getByText(/7 \/ 8 PIECE · Còn 1 PIECE chưa phân bổ/)).toHaveClass('text-text-main');
+  expect(add).toBeEnabled();
+  fireEvent.click(add);
+  expect(screen.getByText('A-01 · 3 PIECE')).toBeInTheDocument();
+  expect(screen.getByText('B-02 · 4 PIECE')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Bổ sung hàng' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn chuyển kho' }));
+  await screen.findByText('Chi tiết đơn đã lưu');
+  expect(mocks.create.mock.calls[0][0].lines[0]).toMatchObject({ enteredQty: '2', enteredUnit: 'CARTON', sourceLocations: [
+    { sourceBalanceId: 'balance', qtyBase: '3' }, { sourceBalanceId: 'balance2', qtyBase: '4' },
+  ] });
 });
 
 it('preserves the original payload and operation key when retrying an uncertain result', async () => {
@@ -135,6 +183,22 @@ it('edits existing quantities and units in place and sends the original version 
   fireEvent.click(screen.getByRole('button',{name:'Lưu và gửi duyệt lại'}));
   await screen.findByText('Chi tiết đơn đã lưu');
   expect(mocks.create.mock.calls[0][0]).toMatchObject({id:'request',body:{expectedVersion:4,sourceWarehouseId:'source',destinationWarehouseId:'destination',lines:[{productId:'product',lotId:'lot',enteredUnit:'PALLET',enteredQty:'3'}]}});
+});
+
+it('reopens an allocated line and persists changes to the selected bins', async () => {
+  mocks.initial = editRequest();
+  mocks.initial.lines[0].sourceLocations = [{ sourceBalanceId: 'balance2', locationCode: 'B-02', qtyBase: '8' }];
+  setup('/transfers/request/edit');
+  expect(screen.getByText('B-02 · 8 PIECE')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sửa dòng Gạch' }));
+  const quantity = screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' });
+  expect(quantity).toHaveValue('8');
+  fireEvent.change(quantity, { target: { value: '12' } });
+  fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (CARTON)'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cập nhật dòng hàng' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu và gửi duyệt lại' }));
+  await screen.findByText('Chi tiết đơn đã lưu');
+  expect(mocks.create.mock.calls[0][0].body.lines[0].sourceLocations).toEqual([{ sourceBalanceId: 'balance2', qtyBase: '12' }]);
 });
 it('preserves invalid row input and blocks saving zero quantity or an approved request', () => {
   mocks.initial = editRequest();setup('/transfers/request/edit');

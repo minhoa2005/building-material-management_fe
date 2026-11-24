@@ -126,7 +126,7 @@ The following are domain responsibilities and UX priorities, not an exhaustive p
 
 - Prioritize receiving, put-away, picking, staging, PGI, internal movement, stocktake, and damaged-goods isolation.
 - Keep the assigned warehouse and exact product/lot/tone/calibre/bin context visible during physical operations. Enforce assigned-warehouse scope on the server as well as in the UI.
-- Blind-count screens must not reveal book quantities or variance before the permitted reconciliation stage.
+- Stocktake count screens show the frozen book quantity and its unit while counting (blind count was removed on 22 November 2026 by user decision). Every quantity carries its unit and every price its currency.
 - Make immediate quarantine distinct from approval of disposal. Warehouse Staff must not independently approve destruction or liquidation.
 - Inter-warehouse receipt must be confirmed independently of the user who confirmed dispatch.
 

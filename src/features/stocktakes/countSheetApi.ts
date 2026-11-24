@@ -1,7 +1,7 @@
 import { baseApi } from '@shared/lib';
 
 // Contract: building-material-management git_doc/docs/08_api/STOCKTAKE_LIFECYCLE.md (count sheet read, UC-121).
-// The response is blind by design: it carries no book quantity, variance or count.
+// Since 22/11/2026 rows carry the frozen book quantity and the unit; the sheet still has no counts or variance.
 type Envelope<T> = { data: T };
 
 export type CountSheetRow = {
@@ -16,6 +16,9 @@ export type CountSheetRow = {
   ownerId?: string | null;
   owner: { code: string | null; name: string | null } | null;
   baseUnit: string | null;
+  uomCode?: string | null;
+  uomName?: string | null;
+  bookQtyBase?: string | null;
 };
 
 export type CountSheetLocation = {

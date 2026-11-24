@@ -25,6 +25,7 @@ import type { ColumnsType } from '@shared/ui/Table';
 import { useCurrentRole, useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
+  useGetProductOptionsQuery,
   useGetProductsQuery,
   type ProductListItem,
 } from '@features/products/api/productsApi';
@@ -60,6 +61,17 @@ export const ProductListPage: React.FC = () => {
 
   const products = data?.data?.items || [];
   const total = data?.data?.total || 0;
+  const needsCategoryLookup = products.some((p) => !p.category && Boolean(p.categoryId));
+  const { data: optionsRes } = useGetProductOptionsQuery(undefined, {
+    skip: !needsCategoryLookup,
+  });
+  const categoryNameById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cat of optionsRes?.data?.categories ?? []) {
+      map.set(cat.id, cat.name);
+    }
+    return map;
+  }, [optionsRes]);
 
   const handleClearFilters = () => {
     setSearch('');
@@ -97,9 +109,14 @@ export const ProductListPage: React.FC = () => {
       dataIndex: 'category',
       key: 'category',
       width: 140,
-      render: (cat?: string) => (
-        <span className="text-xs text-text-secondary">{cat || '—'}</span>
-      ),
+      render: (cat?: string | null, product?: ProductListItem) => {
+        const label =
+          cat ||
+          (product?.categoryId ? categoryNameById.get(product.categoryId) : undefined);
+        return (
+          <span className="text-xs text-text-secondary">{label || '—'}</span>
+        );
+      },
     },
     {
       title: 'Kích thước (D x R x C)',

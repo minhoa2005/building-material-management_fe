@@ -81,7 +81,7 @@ describe('IssueRequestDetailPage (M-S06 · UC-83)', () => {
     expect(screen.getByText(/55 hộp/i)).toBeInTheDocument();
     expect(screen.getByText(/105.6 m²/i)).toBeInTheDocument();
     expect(screen.getByText(/1,375 kg/i)).toBeInTheDocument();
-    expect(screen.getByText(/30.096.000 đ/i)).toBeInTheDocument();
+    expect(screen.getByText(/30.096.000 VNĐ/i)).toBeInTheDocument();
   });
 
   it('shows processing block with warehouse info and links', () => {

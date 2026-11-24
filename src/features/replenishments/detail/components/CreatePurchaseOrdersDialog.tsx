@@ -5,7 +5,7 @@ import { ShoppingCartOutlined } from '@ant-design/icons';
 import { useCurrentRole } from '@shared/hooks';
 import { Alert, Button, Dialog, Form, Input, Select, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { formatCurrency } from '@shared/lib/format';
+import { formatCurrency, VND_ONLY } from '@shared/lib/format';
 import { ownerStore } from '@shared/lib';
 import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
 import type { ReplenishmentItem, ReplenishmentOrder } from '@features/replenishments/types';
@@ -95,9 +95,9 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
 
   const columns: ColumnsType<ReplenishmentItem> = [
     { title: 'Sản phẩm', key: 'product', width: 240, render: (_, line) => <div><strong>{line.productSku}</strong><div className="text-text-secondary">{line.productName}</div></div> },
-    { title: 'SL đã duyệt', key: 'quantity', width: 180, render: (_, line) => formatQuantity(line, line.approvedQty || 0) },
+    { title: 'SL đã duyệt', key: 'quantity', width: 180, align: 'right', className: 'tabular-nums', render: (_, line) => formatQuantity(line, line.approvedQty || 0) },
     { title: 'Nhà cung cấp', key: 'supplier', width: 260, render: (_, line) => <Form.Item name={['lines', line.id, 'supplierId']} className="mb-0!"><Select aria-label={`Nhà cung cấp ${line.productSku}`} placeholder="Chọn nhà cung cấp" className="w-full" options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} /></Form.Item> },
-    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => <Form.Item name={['lines', line.id, 'unitPrice']} className="mb-0!"><Input aria-label={`Đơn giá ${line.productSku}`} type="number" min={1} step="1" /></Form.Item> },
+    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => <Form.Item name={['lines', line.id, 'unitPrice']} className="mb-0!"><Input aria-label={`Đơn giá ${line.productSku}`} type="number" min={1} step="1" className="text-right tabular-nums" /></Form.Item> },
   ];
 
   return (
@@ -121,7 +121,7 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
               const total = lines.reduce((sum, line) => sum + (line.approvedQty || 0) * (line.sqmPerBox || 1) * (Number(lineValues[line.id]?.unitPrice) || 0), 0);
               return (
                 <div key={supplierId} className="rounded-lg bg-bg-neutral p-6">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-4"><strong>{supplier?.name}</strong><Tag>Nháp · {lines.length} dòng · {formatCurrency(total)}</Tag></div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-4"><strong>{supplier?.name}</strong><Tag>Nháp · {lines.length} dòng · {formatCurrency(total, undefined, VND_ONLY)}</Tag></div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Form.Item name={['groups', supplierId, 'expectedDeliveryDate']} label="Ngày giao dự kiến" rules={[{ required: true, message: 'Chọn ngày giao dự kiến.' }]}><Input type="date" aria-label={`Ngày giao dự kiến ${supplier?.name}`} min={new Date().toISOString().slice(0, 10)} /></Form.Item>
                     <Form.Item name={['groups', supplierId, 'paymentTerms']} label="Điều khoản thanh toán" initialValue={supplier?.paymentTerms || 'Thanh toán trong 30 ngày'} rules={[{ required: true, whitespace: true, message: 'Nhập điều khoản thanh toán.' }]}><Input maxLength={500} /></Form.Item>

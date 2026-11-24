@@ -1,4 +1,4 @@
-import type { UserLabel } from '@features/stocktakes';
+import type { UserLabel } from './resolutionApi';
 
 export const UNAVAILABLE = 'Không khả dụng';
 const NO_DATA = 'Chưa có dữ liệu';

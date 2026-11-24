@@ -6,12 +6,25 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { store } from '@app/store';
 import { baseApi } from '@shared/lib';
 import { server } from '@test/msw/server';
-import { stocktakeApi, type Count, type Stocktake } from './api';
+import { stocktakeApi, type Count, type Snapshot, type Stocktake, type StocktakeLine } from './api';
+import { subDecimal } from './decimal';
 import { LiveStocktakePage } from './live';
 
 const count = (id: string, snapshotId: string, quantity: string, attemptNo = 1): Count => ({
   id, snapshotId, locationId: 'l1', targetType: 'STOCK', countedQtyBase: quantity, attemptNo,
   countedAt: '2026-11-15T01:10:00Z',
+});
+/** Mirrors the server `lines[]`: one line per snapshot with its attempts (oldest first) and the difference of the newest. */
+const linesOf = (snapshots: Snapshot[], counts: Count[]): StocktakeLine[] => snapshots.map(snap => {
+  const attempts = counts.filter(c => c.snapshotId === snap.id).sort((a, b) => a.attemptNo - b.attemptNo);
+  const latest = attempts[attempts.length - 1];
+  const diff = latest ? subDecimal(latest.countedQtyBase, snap.bookQtyBase ?? '0') : null;
+  return {
+    snapshotId: snap.id, origin: snap.origin, locationId: snap.locationId, batchId: snap.batchId, productId: 'p1', sku: 'SKU-TEST', productName: 'Gạch thử nghiệm', manufacturerLot: 'LOT-TEST',
+    qualityStatus: snap.qualityStatus, ownerType: snap.ownerType, uomCode: 'PIECE', uomName: 'Viên', bookQtyBase: snap.bookQtyBase ?? '0', countedQtyBase: latest?.countedQtyBase ?? null,
+    differenceBase: diff, latestCountId: latest?.id ?? null, attemptCount: attempts.length, status: !latest ? 'NOT_COUNTED' : diff === '0' ? 'MATCHED' : 'DIFFERENCE',
+    attempts: attempts.map(a => ({ countId: a.id, attemptNo: a.attemptNo, countedQtyBase: a.countedQtyBase, recountReason: a.recountReason ?? null, countedAt: a.countedAt })), settlement: null, recount: null,
+  };
 });
 const fixture = (changes: Partial<Stocktake> = {}): Stocktake => ({
   id: 'st-1', _id: 'st-1', documentNo: 'KK-TEST-261115-000001', workflowStatus: 'RECONCILING', version: 2,
@@ -26,6 +39,7 @@ const fixture = (changes: Partial<Stocktake> = {}): Stocktake => ({
   snapshots: [{ id: 's1', locationId: 'l1', batchId: 'b1', ownerType: 'STORE', qualityStatus: 'GOOD', bookQtyBase: '10.25', baseUnitSnapshot: 'Viên', origin: 'BOOK' }],
   counts: [], resolutionPlans: [], locks: [{ id: 'lock1', locationId: 'l1', status: 'LOCKED' }],
   ...changes,
+  lines: changes.lines ?? linesOf(changes.snapshots ?? [{ id: 's1', locationId: 'l1', batchId: 'b1', ownerType: 'STORE', qualityStatus: 'GOOD', bookQtyBase: '10.25', baseUnitSnapshot: 'Viên', origin: 'BOOK' }], changes.counts ?? []),
 });
 const setUser = (permissions = ['stocktake:read']) => {
   localStorage.setItem('tile_erp_user', JSON.stringify({ id: 'reader', role: 'warehouse', permissions }));
@@ -53,72 +67,55 @@ describe('UC-94 stocktake details', () => {
     const doc = fixture();
     doc.snapshots.push({ ...doc.snapshots[0], id: 's2', qualityStatus: 'DAMAGED', bookQtyBase: '0', origin: 'DISCOVERED' });
     doc.counts = [count('zero', 's2', '0')];
+    doc.lines = linesOf(doc.snapshots, doc.counts);
     respond(doc);
     setUser();
     renderPage();
     expect(await screen.findByRole('heading', { name: /KK-TEST/ })).toBeInTheDocument();
     expect(screen.getByText('WH-T · Kho thử nghiệm')).toBeInTheDocument();
-    expect(screen.getAllByText('SKU-TEST · Gạch thử nghiệm · Lô LOT-TEST')).toHaveLength(2);
+    expect(screen.getAllByText('LOT-TEST')).toHaveLength(2);
     expect(screen.getByText('08:00:00 15/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Chưa đếm')).toBeInTheDocument();
-    expect(screen.getByText('Khớp')).toBeInTheDocument();
-    expect(screen.getAllByText('Viên').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Nhập số đếm' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Chốt kiểm kê' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Khớp').length).toBeGreaterThan(0);
+    // Book quantity with its unit, in the vi-VN number format.
+    expect(screen.getByText('10,25 Viên')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duyệt|Yêu cầu đếm lại/ })).not.toBeInTheDocument();
     expect(inventoryRequests).toBe(0);
   });
 
-  it('shows ordered recount history with selected-versus-latest markers and no evidence links', async () => {
+  it('shows the ordered attempts of a line with the recount reason and no evidence links', async () => {
     const doc = fixture({ counts: [count('c2', 's1', '10.25', 2), { ...count('c1', 's1', '9.75'), conditionNote: 'Mẻ cạnh', evidenceIds: ['private-evidence'] }] });
     doc.counts[0].recountReason = 'Kiểm tra lại vị trí';
-    doc.header.selectedCounts = [{ snapshotId: 's1', countId: 'c1' }];
+    doc.lines = linesOf(doc.snapshots, doc.counts);
     respond(doc);
     setUser();
     renderPage();
-    expect(await screen.findByText('-0.5')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem lịch sử đếm' }));
-    const history = await screen.findByRole('region', { name: 'Lịch sử đếm' });
-    expect(within(history).getByText('Đang dùng đối chiếu')).toBeInTheDocument();
-    expect(within(history).getByText('Mới nhất')).toBeInTheDocument();
-    expect(within(history).getByText('Mẻ cạnh')).toBeInTheDocument();
-    expect(within(history).getByText('Kiểm tra lại vị trí')).toBeInTheDocument();
-    const rows = within(history).getAllByRole('row');
-    expect(rows[1].textContent).toContain('Lần 1');
-    expect(rows[2].textContent).toContain('Lần 2');
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem lịch sử đếm' }));
+    const history = await screen.findByRole('list', { name: 'Lịch sử đếm của dòng' });
+    const items = within(history).getAllByRole('listitem');
+    expect(items[0].textContent).toContain('Lần 1');
+    expect(items[0].textContent).toContain('9,75 Viên');
+    expect(items[1].textContent).toContain('Lần 2');
+    expect(items[1].textContent).toContain('Kiểm tra lại vị trí');
     expect(within(history).queryByRole('link')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain('private-evidence');
   });
 
-  it('hides frozen values and variance in both DOM and the detail cache while counting', async () => {
+  it('shows frozen values and variance with their unit while counting, in the DOM and the detail cache (no blind count)', async () => {
     respond(fixture({ workflowStatus: 'COUNTING', counts: [count('c1', 's1', '9.75')] }));
     setUser();
     renderPage();
     await screen.findByRole('heading', { name: /KK-TEST/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Xem lịch sử đếm' }));
-    expect(await screen.findByText('Lịch sử đếm / đếm lại')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('10.25');
-    expect(screen.queryByText('Sổ (đóng băng)')).not.toBeInTheDocument();
-    expect(screen.queryByText('Chênh lệch')).not.toBeInTheDocument();
-    expect(stocktakeApi.endpoints.stocktakeDetail.select('st-1')(store.getState()).data?.snapshots[0].bookQtyBase).toBeUndefined();
-  });
-
-  it('does not conclude a match or offer direct closure when the frozen quantity is missing', async () => {
-    const doc = fixture({ counts: [count('c1', 's1', '0'), { ...count('e', 's1', '0'), snapshotId: null, targetType: 'EMPTY_LOCATION', locationId: 'l2' }] });
-    delete doc.snapshots[0].bookQtyBase;
-    respond(doc);
-    setUser(['stocktake:read', 'stock_adjustment:post']);
-    renderPage();
-    expect(await screen.findByText('Chưa đối chiếu')).toBeInTheDocument();
-    expect(screen.queryByText('Khớp')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Số đếm khớp số sổ/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Chốt/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('10,25 Viên')).toBeInTheDocument();
+    expect(screen.getByText('-0,5 Viên')).toBeInTheDocument();
+    expect(stocktakeApi.endpoints.stocktakeDetail.select('st-1')(store.getState()).data?.snapshots[0].bookQtyBase).toBe('10.25');
   });
 
   it('retains the scope with no snapshots and does not invent empty confirmations', async () => {
     respond(fixture({ workflowStatus: 'PLANNED', snapshots: [], locks: [] }));
     setUser();
     renderPage();
-    expect(await screen.findByText('Chưa kích hoạt: chưa chụp snapshot số sổ')).toBeInTheDocument();
+    expect((await screen.findAllByText('Chưa kích hoạt: chưa có số sổ')).length).toBeGreaterThan(0);
     expect(screen.getByText('A-02 · Kệ trống')).toBeInTheDocument();
     expect(screen.queryByText(/Đã xác nhận trống/)).not.toBeInTheDocument();
   });
@@ -128,7 +125,7 @@ describe('UC-94 stocktake details', () => {
     setUser(['stocktake:read', 'inventory:read']);
     renderPage();
     expect(await screen.findByText(/Kho chưa có thông tin/)).toBeInTheDocument();
-    expect(screen.getByText(/Lô chưa có thông tin/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Vị trí chưa có thông tin/).length).toBeGreaterThan(0);
   });
 
   it('does not request protected data without permission', async () => {
@@ -136,7 +133,7 @@ describe('UC-94 stocktake details', () => {
     server.use(http.get('*/stocktakes/:id', () => { requests++; return HttpResponse.json({ data: fixture() }); }));
     setUser([]);
     renderPage();
-    expect(await screen.findByText('Bạn không có quyền xem đợt kiểm kê')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn không có quyền xem phiếu kiểm kho')).toBeInTheDocument();
     expect(requests).toBe(0);
     expect(screen.queryByRole('heading', { name: /KK-TEST/ })).not.toBeInTheDocument();
   });
@@ -145,7 +142,7 @@ describe('UC-94 stocktake details', () => {
     server.use(http.get('*/stocktakes/:id', () => HttpResponse.json({ message: 'Private record' }, { status })));
     setUser();
     renderPage();
-    expect(await screen.findByText(status === 403 ? 'Bạn không có quyền xem đợt kiểm kê này' : 'Không tìm thấy đợt kiểm kê')).toBeInTheDocument();
+    expect(await screen.findByText(status === 403 ? 'Bạn không có quyền xem phiếu kiểm kho này' : 'Không tìm thấy phiếu kiểm kho')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryByText('Private record')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
   });
@@ -158,7 +155,7 @@ describe('UC-94 stocktake details', () => {
     }));
     setUser();
     renderPage();
-    expect(screen.getByRole('status', { name: 'Đang tải chi tiết kiểm kê' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải chi tiết phiếu kiểm kho' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByRole('heading', { name: /KK-TEST/ })).toBeInTheDocument();
     expect(requests).toBe(2);
@@ -175,8 +172,8 @@ describe('UC-94 stocktake details', () => {
     await screen.findByRole('heading', { name: /KK-TEST/ });
     fireEvent.click(screen.getByRole('link', { name: 'Next stocktake' }));
     expect(screen.queryByRole('heading', { name: /KK-TEST/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Đang tải chi tiết kiểm kê' })).toBeInTheDocument();
-    expect(await screen.findByText('Không tìm thấy đợt kiểm kê')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải chi tiết phiếu kiểm kho' })).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy phiếu kiểm kho')).toBeInTheDocument();
   });
 
   it('removes rendered protected details when read permission is lost', async () => {
@@ -186,6 +183,6 @@ describe('UC-94 stocktake details', () => {
     await screen.findByRole('heading', { name: /KK-TEST/ });
     act(() => setUser([]));
     await waitFor(() => expect(screen.queryByRole('heading', { name: /KK-TEST/ })).not.toBeInTheDocument());
-    expect(screen.getByText('Bạn không có quyền xem đợt kiểm kê')).toBeInTheDocument();
+    expect(screen.getByText('Bạn không có quyền xem phiếu kiểm kho')).toBeInTheDocument();
   });
 });

@@ -1,15 +1,32 @@
-import { addDecimal, compareDecimal, isZeroDecimal, subDecimal } from './decimal';
-import type { Count, Plan, SelectedCount, Snapshot, Stocktake } from './api';
+import { addDecimal, isNegativeDecimal, isZeroDecimal } from './decimal';
+import type { Count, LineStatus, Plan, Stocktake, StocktakeLine } from './api';
 
+/**
+ * Status of a stocktake slip (phiếu kiểm kho). `PLANNED` is the slip waiting for activation, not a plan;
+ * the recurring plan is a separate entity (see ./plans). The last three statuses only exist on slips created
+ * before 22/11/2026 (resolution-plan workflow, removed).
+ */
 export const stocktakeStatusLabels: Record<string, string> = {
-  PLANNED: 'Kế hoạch',
+  PLANNED: 'Chờ kích hoạt',
   COUNTING: 'Đang đếm (đóng băng)',
-  RECONCILING: 'Đã đối chiếu',
-  PENDING_APPROVAL: 'Chờ duyệt phương án',
-  APPROVED: 'Đã duyệt phương án',
-  IN_PROGRESS: 'Đang thực hiện phương án',
+  RECONCILING: 'Chờ duyệt chênh lệch',
+  PENDING_APPROVAL: 'Quy trình cũ · chờ duyệt phương án',
+  APPROVED: 'Quy trình cũ · đã duyệt phương án',
+  IN_PROGRESS: 'Quy trình cũ · đang thực hiện phương án',
   COMPLETED: 'Hoàn tất',
   CANCELLED: 'Đã hủy',
+};
+
+/** Slips created under the retired resolution-plan workflow; the Owner can only send them back to counting. */
+export const LEGACY_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
+export const isLegacyStatus = (status: string) => LEGACY_STATUSES.includes(status);
+
+export const lineStatusLabels: Record<LineStatus, string> = {
+  NOT_COUNTED: 'Chưa đếm',
+  MATCHED: 'Khớp',
+  DIFFERENCE: 'Chênh lệch',
+  RECOUNT_REQUESTED: 'Chờ đếm lại',
+  SETTLED: 'Đã duyệt',
 };
 
 export const planStatusLabels: Record<string, string> = {
@@ -32,16 +49,29 @@ export const ownerLabels: Record<string, string> = { STORE: 'Cửa hàng', SUPPL
 
 export const actionLabels: Record<string, string> = { DELTA: 'Điều chỉnh tăng/giảm', RECLASS: 'Đổi chất lượng', RELOCATE: 'Đổi vị trí' };
 
-export const OBJECT_ID = /^[a-f\d]{24}$/i;
+/** Why a counted quantity differs from the book; every plan line carries one (decision 18/11/2026). */
+export const reasonLabels: Record<string, string> = {
+  DAMAGED: 'Vỡ/hỏng',
+  LOST: 'Mất/thất lạc',
+  MISPLACED: 'Để nhầm vị trí/chất lượng',
+  FOUND: 'Thừa/tìm thấy',
+  RECORD_ERROR: 'Sai sót ghi sổ',
+  OTHER: 'Khác',
+};
 
-/** Latest attempt of a stock snapshot. */
-export function latestCount(counts: Count[], snapshotId: string): Count | undefined {
-  let latest: Count | undefined;
-  for (const count of counts) {
-    if (count.snapshotId === snapshotId && (!latest || count.attemptNo > latest.attemptNo)) latest = count;
-  }
-  return latest;
+export const REASON_CODES = ['DAMAGED', 'LOST', 'MISPLACED', 'FOUND', 'RECORD_ERROR', 'OTHER'] as const;
+export const reasonOptions = REASON_CODES.map(value => ({ value, label: reasonLabels[value] }));
+
+/** "Vỡ/hỏng" or, for OTHER, the typed reason. */
+export function reasonText(reason?: { reasonCode?: string | null; reasonNote?: string | null } | null): string {
+  if (!reason?.reasonCode) return '';
+  const label = reasonLabels[reason.reasonCode] ?? reason.reasonCode;
+  return reason.reasonNote ? `${label}: ${reason.reasonNote}` : label;
 }
+
+/** A counted, unsettled line whose newest attempt differs from the book and still lacks the counter's reason. */
+export const missingReason = (line: StocktakeLine) =>
+  !line.settlement && !!line.latestCountId && line.differenceBase !== null && !isZeroDecimal(line.differenceBase) && !line.countReason;
 
 /** Latest zero-confirmation of a scoped location without book snapshots. */
 export function latestEmptyCount(counts: Count[], locationId: string): Count | undefined {
@@ -58,48 +88,47 @@ export function emptyLocationIds(doc: Stocktake): string[] {
   return doc.header.scopeLocationIds.filter(id => !covered.has(id));
 }
 
+/** Unit label of a quantity: the product base unit name, falling back to its code. */
+export const unitOf = (row: { uomName?: string | null; uomCode?: string | null; baseUnitSnapshot?: string | null }): string | undefined =>
+  row.uomName || row.uomCode || row.baseUnitSnapshot || undefined;
+
 export type Coverage = { total: number; counted: number; missing: number };
 
+/** How many lines and empty locations already carry a count attempt. */
 export function coverage(doc: Stocktake): Coverage {
   const empties = emptyLocationIds(doc);
-  const counted = doc.snapshots.filter(s => latestCount(doc.counts, s.id)).length + empties.filter(l => latestEmptyCount(doc.counts, l)).length;
-  const total = doc.snapshots.length + empties.length;
+  const counted = doc.lines.filter(line => line.attemptCount > 0).length + empties.filter(l => latestEmptyCount(doc.counts, l)).length;
+  const total = doc.lines.length + empties.length;
   return { total, counted, missing: total - counted };
 }
 
-export type ReconRow = { snapshot: Snapshot; count?: Count; countedQtyBase?: string; bookQtyBase?: string; diff?: string };
+/** Lines that still await an Owner decision with a non-zero difference. */
+export const isDifferent = (line: StocktakeLine) => line.status === 'DIFFERENCE' && line.differenceBase !== null && !isZeroDecimal(line.differenceBase);
 
-/** Compares each snapshot with the selected (or latest) count. Only meaningful once book quantities are visible. */
-export function reconRows(doc: Stocktake): ReconRow[] {
-  const selected = new Map((doc.header.selectedCounts ?? []).map(row => [row.snapshotId, row.countId]));
-  return doc.snapshots.map(snapshot => {
-    const chosen = selected.get(snapshot.id);
-    const count = selected.has(snapshot.id)
-      ? doc.counts.find(c => c.id === chosen && c.snapshotId === snapshot.id)
-      : latestCount(doc.counts, snapshot.id);
-    const bookQtyBase = snapshot.bookQtyBase;
-    const diff = count && bookQtyBase !== undefined ? subDecimal(count.countedQtyBase, bookQtyBase) : undefined;
-    return { snapshot, count, countedQtyBase: count?.countedQtyBase, bookQtyBase, diff: diff && !isZeroDecimal(diff) ? diff : undefined };
-  });
+/** Lines the Owner can still approve or send back (everything not settled yet). */
+export const isUnsettled = (line: StocktakeLine) => line.status !== 'SETTLED';
+
+/** Increases and decreases per unit, so a net total of zero does not hide stock that will be added and removed. */
+export function deltaBreakdown(lines: StocktakeLine[]): { unit: string; increase: string; decrease: string; net: string }[] {
+  const totals = new Map<string, { increase: string; decrease: string }>();
+  for (const line of lines) {
+    if (line.differenceBase === null || isZeroDecimal(line.differenceBase)) continue;
+    const unit = unitOf(line) ?? '(thiếu ĐVT)';
+    const current = totals.get(unit) ?? { increase: '0', decrease: '0' };
+    totals.set(unit, isNegativeDecimal(line.differenceBase)
+      ? { ...current, decrease: addDecimal(current.decrease, line.differenceBase) }
+      : { ...current, increase: addDecimal(current.increase, line.differenceBase) });
+  }
+  return [...totals.entries()].map(([unit, { increase, decrease }]) => ({ unit, increase, decrease, net: addDecimal(increase, decrease) }));
 }
 
-export const hasDiscrepancy = (rows: ReconRow[]) => rows.some(row => row.diff);
+export type LocationGroup<T> = { locationId: string; rows: T[] };
 
-export function selectedCountsOf(doc: Stocktake, rows: ReconRow[]): SelectedCount[] {
-  if (doc.header.selectedCounts?.length) return doc.header.selectedCounts.map(({ snapshotId, countId }) => ({ snapshotId, countId }));
-  return rows.flatMap(row => (row.count ? [{ snapshotId: row.snapshot.id, countId: row.count.id }] : []));
+/** Groups rows by location, following the order of the slip scope and appending unknown locations last. */
+export function groupByLocation<T extends { locationId: string }>(rows: T[], scopeOrder: string[]): LocationGroup<T>[] {
+  const groups = new Map<string, T[]>(scopeOrder.map(id => [id, []]));
+  for (const row of rows) groups.set(row.locationId, [...(groups.get(row.locationId) ?? []), row]);
+  return [...groups.entries()].filter(([, items]) => items.length).map(([locationId, items]) => ({ locationId, rows: items }));
 }
 
 export const byPlanVersionDesc = (a: Plan, b: Plan) => b.header.planVersion - a.header.planVersion;
-
-/** Quantity already recorded per plan item. */
-export function executedQuantity(plan: Plan, itemId: string): string {
-  return plan.executionRecords.filter(r => r.itemId === itemId).reduce((sum, r) => addDecimal(sum, r.quantityBase), '0');
-}
-
-export function remainingQuantity(plan: Plan, itemId: string, qtyBase: string): string {
-  const left = subDecimal(qtyBase, executedQuantity(plan, itemId));
-  return compareDecimal(left, '0') > 0 ? left : '0';
-}
-
-export const isFullyExecuted = (plan: Plan) => plan.items.every(item => isZeroDecimal(remainingQuantity(plan, item._id, item.qtyBase)));

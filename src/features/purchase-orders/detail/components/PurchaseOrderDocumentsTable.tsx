@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { EyeOutlined } from '@ant-design/icons';
 import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { formatQuantity } from '@shared/lib/format';
+import { ProductSpecificationCell } from '@shared/components';
 import type {
   ReceivingSummaryDocument,
   ReceivingSummaryQuantity,
@@ -80,7 +82,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       dataIndex: 'kind',
       key: 'kind',
       width: 150,
-      render: (kind: ReceivingSummaryDocument['kind']) => <Tag>{documentKinds[kind]}</Tag>,
+      render: (kind: ReceivingSummaryDocument['kind']) => <Tag className="text-(length:--font-size-sm) text-text-main!">{documentKinds[kind]}</Tag>,
     },
     {
       title: 'Số phiếu',
@@ -90,7 +92,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
         <Button
           type="link"
           onClick={() => open(record)}
-          className="p-0 h-auto font-mono font-semibold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left"
+          className="p-0 h-auto text-(length:--font-size-md) font-semibold text-brand hover:underline cursor-pointer text-left"
         >
           {docNo}
         </Button>
@@ -106,7 +108,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
       title: 'Thời điểm',
       key: 'time',
       render: (_, record) => (
-        <span className="text-xs text-slate-700">
+        <span className="text-(length:--font-size-sm) text-text-main">
           {formatDateTime(record.occurredAt || record.createdAt)}
         </span>
       ),
@@ -140,22 +142,22 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
             expandedRowRender: (record) => {
               const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
                 {
-                  title: 'Mặt hàng',
+                  title: 'Tên hàng hoá',
                   key: 'product',
                   render: (_, line) => {
                     const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
                     const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
                     return (
-                      <div className="space-y-0.5">
-                        <div className="font-medium text-slate-800 text-xs">
-                          {snapshot?.productNameSnapshot || (line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn')}
-                        </div>
-                        {note && (
-                          <div className="text-xs text-slate-600">
-                            Ghi chú: {note}
-                          </div>
-                        )}
-                      </div>
+                      <ProductSpecificationCell
+                        sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
+                        name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
+                        productSpec={snapshot?.productSpec}
+                        packagingSnapshot={snapshot?.packagingSnapshot}
+                        baseUnit={snapshot?.baseUnitSnapshot}
+                        note={note || null}
+                        fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
+                        compact
+                      />
                     );
                   },
                 },
@@ -165,7 +167,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   width: 100,
                   render: (_, line) => {
                     const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                    return <span className="text-slate-600 text-xs">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                    return <span className="text-text-secondary text-(length:--font-size-sm)">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
                   },
                 },
                 {
@@ -173,17 +175,23 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                   key: 'qtyBase',
                   width: 140,
                   align: 'right',
-                  render: (_, line) => (
-                    <span className="font-semibold tabular-nums text-slate-900 text-xs">
-                      {line.qtyBase}
-                    </span>
-                  ),
+                  render: (_, line) => {
+                    // The summary line carries no unit: the "Đơn vị" column shows it for order lines; a line without one
+                    // (off-order) keeps the visible missing-unit marker instead of a bare number.
+                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                    const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                    return (
+                      <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
+                        {unit ? line.qtyBase : formatQuantity(line.qtyBase)}
+                      </span>
+                    );
+                  },
                 },
               ];
 
               return (
-                <div className="bg-slate-50 p-3 rounded border border-slate-200">
-                  <div className="text-xs font-semibold text-slate-700 mb-2">
+                <div className="bg-bg-app p-3 rounded border border-border-divider">
+                  <div className="text-(length:--font-size-sm) font-semibold text-text-main mb-2">
                     Chi tiết các dòng trong phiếu:
                   </div>
                   <Table

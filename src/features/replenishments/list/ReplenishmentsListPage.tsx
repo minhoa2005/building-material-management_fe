@@ -68,8 +68,6 @@ export const ReplenishmentsListPage: React.FC = () => {
         return "SUBMITTED";
       case "approved":
         return "APPROVED";
-      case "revision_required":
-        return "REVISION_REQUIRED";
       case "rejected":
         return "REJECTED";
       case "draft":
@@ -161,9 +159,9 @@ export const ReplenishmentsListPage: React.FC = () => {
             to={`/replenishments/${record.id}`}
             className="text-left font-bold text-brand hover:underline cursor-pointer inline-flex items-center flex-wrap gap-1 max-w-full"
           >
-            <span className="break-all font-mono text-xs">{record.documentNo}</span>
+            <span className="break-words text-(length:--font-size-md)">{record.documentNo}</span>
           </Link>
-          <span className="text-[11px] text-text-muted mt-0.5">
+          <span className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
             {formatDate(record.createdAt)}
           </span>
         </div>
@@ -176,10 +174,10 @@ export const ReplenishmentsListPage: React.FC = () => {
       width: 170,
       render: (_, record) => (
         <div className="min-w-0 pr-2">
-          <div className="font-medium text-text-main text-xs break-words">
+          <div className="font-medium text-text-main text-(length:--font-size-md) break-words">
             {record.warehouse?.name || "Kho chưa đặt tên"}
           </div>
-          <div className="text-[11px] text-text-muted font-mono mt-0.5 break-all">
+          <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5 break-words">
             {record.warehouse?.code || record.warehouse?.id}
           </div>
         </div>
@@ -195,7 +193,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           label: status,
           color: "default",
         };
-        return <Tag color={meta.color}>{meta.label}</Tag>;
+        return <Tag color={meta.color} className="text-(length:--font-size-sm) text-text-main!">{meta.label}</Tag>;
       },
     },
     {
@@ -204,10 +202,10 @@ export const ReplenishmentsListPage: React.FC = () => {
       width: 240,
       render: (_, record) => (
         <div className="min-w-0 pr-2">
-          <div className="font-semibold text-text-main text-xs">
+          <div className="font-semibold text-text-main text-(length:--font-size-md) tabular-nums">
             {record.lineCount} dòng sản phẩm
           </div>
-          <div className="text-[11px] text-text-secondary mt-0.5 space-y-0.5">
+          <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5 space-y-0.5 tabular-nums">
             {record.linePreview?.slice(0, 2).map((line) => (
               <div
                 key={line.id}
@@ -215,15 +213,23 @@ export const ReplenishmentsListPage: React.FC = () => {
                 title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
               >
                 •{" "}
-                <span className="font-medium">
-                  {line.product.name || line.product.sku}
-                </span>
+                {line.product.sku && line.product.name ? (
+                  <>
+                    <span>{line.product.sku}</span>
+                    {" - "}
+                    <span className="font-medium">{line.product.name}</span>
+                  </>
+                ) : (
+                  <span className="font-medium">
+                    {line.product.name || line.product.sku}
+                  </span>
+                )}
                 : {formatDecimalNumber(line.enteredQty)}{" "}
                 {line.enteredUom?.name || line.enteredUom?.code || ""}
               </div>
             ))}
             {record.lineCount > 2 && (
-              <div className="text-[10px] text-text-muted italic">
+              <div>
                 và {record.lineCount - 2} sản phẩm khác...
               </div>
             )}
@@ -237,7 +243,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       key: "neededOn",
       width: 120,
       render: (dateStr: string) => (
-        <div className="text-xs text-text-main font-medium">
+        <div className="text-(length:--font-size-md) text-text-main font-medium tabular-nums">
           {formatDate(dateStr)}
         </div>
       ),
@@ -248,7 +254,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       key: "createdBy",
       width: 140,
       render: (_, record) => (
-        <div className="text-xs text-text-main break-words">
+        <div className="text-(length:--font-size-md) text-text-main break-words">
           {record.createdBy?.fullName || "Hệ thống"}
         </div>
       ),
@@ -261,7 +267,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       render: (_, record) => {
         if (!record.latestDecision) {
           return (
-            <span className="text-xs text-text-muted italic">
+            <span className="text-(length:--font-size-sm) text-text-secondary">
               Chưa xét duyệt
             </span>
           );
@@ -271,12 +277,12 @@ export const ReplenishmentsListPage: React.FC = () => {
           color: "default",
         };
         return (
-          <div className="text-xs space-y-0.5">
-            <Tag color={dec.color} className="text-[11px] m-0">
+          <div className="text-(length:--font-size-sm) space-y-0.5">
+            <Tag color={dec.color} className="text-(length:--font-size-sm) m-0 text-text-main!">
               {dec.label}
             </Tag>
             {record.latestDecision.decidedBy?.fullName && (
-              <div className="text-[10px] text-text-muted break-words mt-0.5">
+              <div className="text-text-secondary break-words mt-0.5">
                 Bởi: {record.latestDecision.decidedBy.fullName}
               </div>
             )}
@@ -395,7 +401,6 @@ export const ReplenishmentsListPage: React.FC = () => {
             { key: "all", label: "Tất cả" },
             { key: "submitted", label: "Chờ duyệt" },
             { key: "approved", label: "Đã duyệt" },
-            { key: "revision_required", label: "Yêu cầu sửa" },
             { key: "rejected", label: "Từ chối" },
             { key: "draft", label: "Bản nháp" },
           ]}
@@ -426,8 +431,8 @@ export const ReplenishmentsListPage: React.FC = () => {
           dataSource={items}
           rowKey="id"
           loading={isFetching && items.length > 0}
-          scroll={{ x: 1300, y: 460 }}
-          className="[&_.ant-table-body]:min-h-[420px] [&_.ant-table-placeholder_.ant-table-cell]:h-[420px]"
+          scroll={{ x: 1300 }}
+          className="visible-table-scroll"
           pagination={{
             current: page,
             pageSize: limit,
@@ -449,7 +454,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 ariaLabel="Đang tải danh sách đề nghị nhập hàng"
               />
             ) : (
-              <div className="flex flex-col items-center justify-center min-h-[380px] w-full py-8">
+              <div className="py-6">
                 <EmptyState
                   description={
                     effectiveSearch ||

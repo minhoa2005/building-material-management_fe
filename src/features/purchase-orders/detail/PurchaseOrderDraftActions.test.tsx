@@ -275,4 +275,106 @@ describe('API-backed PO draft actions', () => {
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC ngừng sản xuất', lines: [{ poLineId: lineId, qtyBase: '60' }] });
     expect(payloads[0]).not.toHaveProperty('evidenceIds');
   });
+
+  it('shows reopen button only to accountant with update permission when reopenable is true', async () => {
+    order = { ...order, workflowStatus: 'CLOSED', draftEdit: null, cancellable: false, reopenable: true };
+    mount();
+    expect(await screen.findByRole('button', { name: /Mở lại đơn/ })).toBeInTheDocument();
+
+    for (const role of ['warehouse', 'owner', 'admin', 'sales']) {
+      cleanup();
+      mount(role);
+      await screen.findByText('Đã đóng');
+      expect(screen.queryByRole('button', { name: /Mở lại đơn/ })).not.toBeInTheDocument();
+    }
+
+    cleanup();
+    mount('accountant', ['purchase_order:read']);
+    await screen.findByText('Đã đóng');
+    expect(screen.queryByRole('button', { name: /Mở lại đơn/ })).not.toBeInTheDocument();
+
+    for (const reopenable of [false, undefined]) {
+      cleanup();
+      order = { ...order, reopenable };
+      mount();
+      await screen.findByText('Đã đóng');
+      expect(screen.queryByRole('button', { name: /Mở lại đơn/ })).not.toBeInTheDocument();
+    }
+  });
+
+  it('requires a reason before sending reopen request and submits expectedVersion, operationKey and reason', async () => {
+    order = { ...order, workflowStatus: 'CLOSED', draftEdit: null, cancellable: false, reopenable: true };
+    server.use(http.post('*/purchase-orders/:id/reopen', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      order = { ...order, version: 5, workflowStatus: 'PARTIAL', reopenable: false };
+      return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'PARTIAL' } });
+    }));
+    mount();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mở lại đơn/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Chờ nhận hàng hoặc Đã nhận một phần/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Đang nhận hàng/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mở lại đơn/ }));
+    expect(await within(dialog).findByText('Vui lòng nhập lý do mở lại đơn mua hàng.')).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByLabelText(/Lý do mở lại/), { target: { value: 'Hoàn tác phiếu nhập sai lô' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mở lại đơn/ }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(payloads[0]).toMatchObject({
+      expectedVersion: 4,
+      operationKey: expect.any(String),
+      reason: 'Hoàn tác phiếu nhập sai lô',
+    });
+    expect(payloads[0]).not.toHaveProperty('id');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Mở lại đơn/ })).not.toBeInTheDocument());
+    expect(await screen.findByText('Đã nhận một phần')).toBeInTheDocument();
+  });
+
+  it('retries an uncertain reopen failure with the exact same operationKey', async () => {
+    order = { ...order, workflowStatus: 'CLOSED', draftEdit: null, cancellable: false, reopenable: true };
+    server.use(http.post('*/purchase-orders/:id/reopen', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      return HttpResponse.error();
+    }));
+    mount();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mở lại đơn/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Lý do mở lại/), { target: { value: 'Nhận lại phần hàng hoàn tác' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mở lại đơn/ }));
+
+    const retry = await within(dialog).findByRole('button', { name: /Thử lại/ });
+    expect(within(dialog).getByRole('button', { name: /Quay lại/ })).toBeDisabled();
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(payloads).toHaveLength(2));
+    expect(payloads[1]).toEqual(payloads[0]);
+  });
+
+  it('keeps the reopen dialog open and shows the error on 409 conflict', async () => {
+    order = { ...order, workflowStatus: 'CLOSED', draftEdit: null, cancellable: false, reopenable: true };
+    server.use(http.post('*/purchase-orders/:id/reopen', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      return HttpResponse.json(
+        { success: false, message: 'Đơn mua đã thay đổi. Vui lòng tải lại trang.' },
+        { status: 409 },
+      );
+    }));
+    mount();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mở lại đơn/ }));
+    const dialog = await screen.findByRole('dialog');
+    const reasonInput = within(dialog).getByLabelText(/Lý do mở lại/);
+    fireEvent.change(reasonInput, { target: { value: 'Mở lại sau hoàn tác' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mở lại đơn/ }));
+
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(await within(dialog).findByText('Đơn mua đã thay đổi. Vui lòng tải lại trang.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(reasonInput).toHaveValue('Mở lại sau hoàn tác');
+  });
 });

@@ -182,10 +182,11 @@ it('edits an OTHER draft with its version and keeps the warehouse fixed', async 
   fireEvent.change(screen.getByLabelText(/^Số lượng nhập - số .* lẻ$/), { target: { value: '6' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   await waitFor(() => expect(body).toMatchObject({
-    expectedVersion: 2, reason: 'Kiểm kê thừa đợt 2', originalReceiptId: null,
+    expectedVersion: 2, reason: 'Kiểm kê thừa đợt 2',
     lines: [{ productId: 'product', lotId: 'lot', enteredUnit: 'PIECE', enteredQty: '6', destinationLocationId: 'yard', qualityCode: 'GOOD' }],
   }));
   expect(body).not.toHaveProperty('warehouseId');
+  expect(body).not.toHaveProperty('originalReceiptId');
   expect(await screen.findByText('at /receipts/other-1?kind=OTHER')).toBeInTheDocument();
 });
 

@@ -19,7 +19,6 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, '/api'),
         },
       },
     },
@@ -34,13 +33,18 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      // antd core alone is ~600 kB minified; app chunks stay well under 500 kB.
-      chunkSizeWarningLimit: 700,
+      // The only chunk above 700 kB is the prebuilt `exceljs.min` bundle (~930 kB). It cannot be split further and is
+      // loaded on demand through dynamic `import('exceljs')` when a user exports/imports Excel, never on initial load.
+      // The limit stays just above it so any other chunk that grows past 1000 kB still warns.
+      chunkSizeWarningLimit: 1000,
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
               { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+              // three.js is only reachable through the lazy Warehouse3DPage route; keep it out of the page chunk so
+              // it is cached independently and the route code stays small.
+              { name: 'three', test: /node_modules[\\/]three[\\/]/ },
               { name: 'antd-icons', test: /node_modules[\\/]@ant-design[\\/]icons/ },
               { name: 'rc-component', test: /node_modules[\\/]@rc-component[\\/]/ },
               { name: 'antd', test: /node_modules[\\/](antd|@ant-design)[\\/]/ },
@@ -63,7 +67,7 @@ export default defineConfig(({ mode }) => {
         exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}', 'src/**/*.d.ts'],
       },
       env: {
-        VITE_API_URL: 'http://localhost:8080/api/v1',
+        VITE_API_URL: 'http://localhost:8080/api',
       },
     },
   };

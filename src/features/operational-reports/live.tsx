@@ -2,6 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { baseApi } from '@shared/lib';
+import { formatQuantity } from '@shared/lib/format';
 import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, SectionCard, Select, Table } from '@shared/ui';
 import { errorText } from '@features/sales-execution';
 type Row = {
@@ -46,12 +47,17 @@ export const reportApi = baseApi.injectEndpoints({ endpoints: b => ({
     }) });
 const groups: [string, string][] = [['inventory', 'Tồn kho, giữ hàng và đang chuyển'], ['purchases', 'Đơn mua và lượng đã nhận'], ['receipts', 'Phiếu nhập'], ['issues', 'Lệnh giao'], ['sales', 'Đơn bán và khách thực nhận'], ['transfers', 'Điều chuyển liên kho'], ['defects', 'Hàng lỗi'], ['returns', 'Khách trả'], ['supplierReturns', 'Trả nhà cung cấp'], ['stocktakes', 'Đợt kiểm kê'], ['adjustments', 'Điều chỉnh kiểm kê']];
 const labels: Record<string, string> = { warehouse: 'Kho', location: 'Vị trí', product: 'Sản phẩm', sku: 'SKU', batch: 'Lô', unit: 'Đơn vị', quality: 'Chất lượng', owner: 'Chủ hàng', physicalQtyBase: 'Tồn vật lý', transitQtyBase: 'Đang chuyển', ownedQtyBase: 'Thuộc cửa hàng', custodyQtyBase: 'Giữ hộ', reservedQtyBase: 'Đã giữ', heldQtyBase: 'Bị chặn', availableQtyBase: 'Khả dụng', frozen: 'Đang kiểm kê', documentNo: 'Mã chứng từ', kind: 'Loại', status: 'Trạng thái', createdAt: 'Ngày lập', customerReceivedQtyBase: 'Khách thực nhận', deliveredPendingPayment: 'Chờ xác nhận đủ tiền' };
+const shown = (row: Row, key: string) => row[key];
+type ReportItem = NonNullable<Row['items']>[number];
+const itemQty = () => (v: string | undefined, item: ReportItem) => (v == null ? '—' : formatQuantity(v, item.unit));
+// Every quantity of an item row carries the unit of that same row.
+const itemColumns = [{ title: 'Sản phẩm', dataIndex: 'product' }, { title: 'Lượng gốc', dataIndex: 'qtyBase', render: itemQty() }, { title: 'Đơn vị', dataIndex: 'unit' }, { title: 'Đã nhận', dataIndex: 'receivedQtyBase', render: itemQty() }, { title: 'Còn chờ', dataIndex: 'outstandingQtyBase', render: itemQty() }, { title: 'Thực xuất', dataIndex: 'grossIssuedQtyBase', render: itemQty() }, { title: 'Giao thất bại đã về', dataIndex: 'returnedQtyBase', render: itemQty() }, { title: 'Khách thực nhận', dataIndex: 'customerReceivedQtyBase', render: itemQty() }];
 export function csvCell(value: unknown) { const text = String(value ?? ''); return '"' + (/^[=+@\-\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""') + '"'; }
 export function reportCsv(rows: Row[]) {
     const titles = { ...labels, qtyBase: 'Lượng gốc', receivedQtyBase: 'Đã nhận', outstandingQtyBase: 'Còn chờ', grossIssuedQtyBase: 'Thực xuất', returnedQtyBase: 'Giao thất bại đã về' };
     const flat = rows.flatMap(row => row.items?.length ? row.items.map(item => ({ ...row, ...item })) : [row]);
     const keys = Object.keys(titles).filter(k => flat.some(r => r[k] !== undefined));
-    return '\uFEFF' + [keys.map(k => csvCell(titles[k as keyof typeof titles])).join(','), ...flat.map(row => keys.map(k => csvCell(row[k])).join(','))].join('\r\n');
+    return '\uFEFF' + [keys.map(k => csvCell(titles[k as keyof typeof titles])).join(','), ...flat.map(row => keys.map(k => csvCell(shown(row, k))).join(','))].join('\r\n');
 }
 const groupLabels = new Map(groups);
 const routeGroup = (path: string) => path.includes('purchase') ? 'purchases' : path.includes('stocktake') ? 'adjustments' : path.includes('transfer') ? 'transfers' : 'inventory';
@@ -97,7 +103,7 @@ export function OperationalReportsPage() {
         {reversed && <Alert type="warning" showIcon message="Khoảng ngày không hợp lệ" description="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Các giá trị đã nhập được giữ nguyên, hãy chỉnh lại khoảng ngày." />}
         <SectionCard title="Kết quả báo cáo">
             {report && !reversed && <p className="mb-4 text-sm text-text-secondary">Dữ liệu lúc {new Date(report.capturedAt).toLocaleString('vi-VN')}. {group === 'inventory' ? 'Tồn hiện tại, số lượng theo đơn vị gốc từng sản phẩm.' : 'Bộ lọc ngày áp dụng ngày lập chứng từ.'}</p>}
-            {(query.error || options.error) ? <Alert type="error" message={errorText(query.error || options.error)} /> : noGroups ? <EmptyState description="Vai trò của bạn chưa được cấp nhóm báo cáo nào." /> : <Table rowKey="id" loading={query.isFetching || options.isLoading} dataSource={rows} locale={{ emptyText: <EmptyState description={reversed ? 'Chỉnh khoảng ngày để xem báo cáo.' : 'Không có dữ liệu cho lựa chọn này.'} /> }} scroll={{ x: 'max-content' }} columns={keys.map(k => ({ title: labels[k], dataIndex: k, key: k, render: (v: unknown) => typeof v === 'boolean' ? (v ? 'Có' : 'Không') : String(v ?? '—') }))} expandable={{ rowExpandable: r => !!r.items?.length, expandedRowRender: r => <Table rowKey={(_, i) => String(i)} dataSource={r.items || []} pagination={false} scroll={{ x: 'max-content' }} columns={[{ title: 'Sản phẩm', dataIndex: 'product' }, { title: 'Lượng gốc', dataIndex: 'qtyBase' }, { title: 'Đơn vị', dataIndex: 'unit' }, { title: 'Đã nhận', dataIndex: 'receivedQtyBase' }, { title: 'Còn chờ', dataIndex: 'outstandingQtyBase' }, { title: 'Thực xuất', dataIndex: 'grossIssuedQtyBase' }, { title: 'Giao thất bại đã về', dataIndex: 'returnedQtyBase' }, { title: 'Khách thực nhận', dataIndex: 'customerReceivedQtyBase' }]} /> }} />}
+            {(query.error || options.error) ? <Alert type="error" message={errorText(query.error || options.error)} /> : noGroups ? <EmptyState description="Vai trò của bạn chưa được cấp nhóm báo cáo nào." /> : <Table rowKey="id" loading={query.isFetching || options.isLoading} dataSource={rows} locale={{ emptyText: <EmptyState description={reversed ? 'Chỉnh khoảng ngày để xem báo cáo.' : 'Không có dữ liệu cho lựa chọn này.'} /> }} scroll={{ x: 'max-content' }} columns={keys.map(k => ({ title: labels[k], dataIndex: k, key: k, render: (v: unknown, r: Row) => typeof v === 'boolean' ? (v ? 'Có' : 'Không') : k.endsWith('QtyBase') && v != null ? formatQuantity(String(v), typeof r.unit === 'string' ? r.unit : undefined) : String(shown(r, k) ?? '—') }))} expandable={{ rowExpandable: r => !!r.items?.length, expandedRowRender: r => <Table rowKey={(_, i) => String(i)} dataSource={r.items || []} pagination={false} scroll={{ x: 'max-content' }} columns={itemColumns} /> }} />}
         </SectionCard>
     </PageContainer>;
 }

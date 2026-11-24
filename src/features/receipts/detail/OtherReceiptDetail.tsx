@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, ReloadOutlined, RollbackOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -12,6 +12,7 @@ import {
   usePostOtherReceiptMutation, useSubmitOtherReceiptMutation,
 } from '../api/receiptsApi';
 import { ReceiptLinesTable } from './ReceiptLinesTable';
+import { OtherReceiptReverseModal } from './OtherReceiptReverseModal';
 import { getReceiptStatusTag } from './utils';
 
 const titles = { approve: 'Phê duyệt phiếu', reject: 'Từ chối phiếu', cancel: 'Hủy phiếu nháp' };
@@ -23,11 +24,13 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   const [decide] = useApproveOtherReceiptMutation();
   const [cancel] = useCancelOtherReceiptMutation();
   const [action, setAction] = useState<keyof typeof titles>();
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const command = useCommandAttempt<{ action: 'submit' | 'post'; input: Parameters<typeof post>[0] }>();
   const [retryAction, setRetryAction] = useState<'submit' | 'post'>();
   const { header, capabilities, evidenceIds } = receipt;
   const status = getReceiptStatusTag(receipt.workflowStatus);
-  const busy = submitting.isLoading || posting.isLoading;
+  const busy = submitting.isLoading || posting.isLoading || evidenceBusy;
   const base = (operationKey: string) => ({ id: receipt._id, expectedVersion: receipt.version, operationKey });
 
   const run = async (action: 'submit' | 'post') => {
@@ -51,14 +54,13 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
         <dl className="grid gap-4 sm:grid-cols-2">
           <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
           <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
-          {header.originalReceiptId && <div><dt className="text-slate-500">Phiếu gốc</dt><dd>{header.originalReceiptId}</dd></div>}
           {receipt.note && <div><dt className="text-slate-500">Ghi chú</dt><dd>{receipt.note}</dd></div>}
         </dl>
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color={status.color}>{status.label}</Tag>
         {capabilities?.submit && <div className="mt-3 space-y-2">
-          <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} />
+          <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} onBusy={setEvidenceBusy} />
           <p className="text-slate-500">{evidenceIds?.length ?? 0} tệp đính kèm · bắt buộc khi gửi duyệt</p>
         </div>}
       </Card>
@@ -70,14 +72,16 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
       {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
         to={`/receipts/create?kind=OTHER&editId=${encodeURIComponent(receipt._id)}`}>Sửa nháp</Button>}
-      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={busy} disabled={!evidenceIds?.length}
+      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={submitting.isLoading} disabled={busy || !evidenceIds?.length}
         onClick={() => void run('submit')}>Gửi duyệt</Button>}
       {capabilities?.approve && <>
         <Button danger leftIcon={<CloseOutlined />} onClick={() => setAction('reject')}>Từ chối</Button>
         <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Duyệt</Button>
       </>}
+      {capabilities?.reverse && <Button danger leftIcon={<RollbackOutlined />} onClick={() => setReverseOpen(true)}>Hoàn tác</Button>}
       {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => void run('post')}>Nhập kho</Button>}
     </div>}
+    {reverseOpen && <OtherReceiptReverseModal receipt={receipt} onClose={() => setReverseOpen(false)} />}
     {action && <CancelDraftModal title={titles[action]} onClose={() => setAction(undefined)}
       submit={async (reason, operationKey) => {
         const input = { ...base(operationKey), reason };

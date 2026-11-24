@@ -23,9 +23,27 @@ import {
   useEditLiveLocationMoveMutation,
   type LocationMoveDetail,
   type LocationMoveOptions,
+  type LocationMoveFormLine,
 } from './api';
 
-type Selection = { unit: string; quantity: string };
+const MIXED_UNIT = '__cartons_loose__';
+type LocationChoice = { id: string; code: string; name?: string; lockedByStocktake?: boolean };
+/** A location frozen by a stocktake is listed but not selectable. */
+const locationOption = (l: LocationChoice) => ({ value: l.id, label: `${l.name?.trim() || l.code}${l.lockedByStocktake ? ' · Đang khóa kiểm kê' : ''}`, disabled: !!l.lockedByStocktake });
+
+type Selection = { unit: string; quantity: string; cartons?: string; loose?: string };
+
+function initialSelections(initial?: LocationMoveDetail): Record<string, Selection> {
+  const result:Record<string,Selection>={};
+  for(const line of initial?.lines??[]){
+    if(!line.packagingState){result[line.sourceBalanceId]={unit:line.enteredUnit,quantity:line.enteredQty};continue;}
+    const choice=result[line.sourceBalanceId]??{unit:MIXED_UNIT,quantity:'',cartons:'0',loose:'0'};
+    if(line.packagingState==='SEALED')choice.cartons=line.perCarton&&/^[1-9]\d*$/.test(line.perCarton)?String(BigInt(line.plannedQtyBase)/BigInt(line.perCarton)):'';
+    else choice.loose=line.plannedQtyBase;
+    result[line.sourceBalanceId]=choice;
+  }
+  return result;
+}
 type BalanceRow = LocationMoveOptions['balances'][number];
 type MovePrefill = { warehouseId: string; fromLocationId: string; balanceIds: string[]; reason: string };
 
@@ -53,9 +71,7 @@ export function MoveForm({
   const [reason, setReason] = useState(initial?.reason ?? prefill?.reason ?? '');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Record<string, Selection>>(
-    Object.fromEntries(
-      (initial?.lines ?? []).map((l) => [l.sourceBalanceId, { unit: l.enteredUnit, quantity: l.enteredQty }]),
-    ),
+    initialSelections(initial),
   );
   const [error, setError] = useState('');
   const [pendingPrefill, setPendingPrefill] = useState(!initial && Boolean(prefill?.balanceIds.length));
@@ -145,8 +161,22 @@ export function MoveForm({
       if (!reason.trim()) {
         throw Error('Vui lòng nhập lý do chuyển.');
       }
-      const lines = entries.map(([id, choice]) => {
+      const lines = entries.flatMap<LocationMoveFormLine>(([id, choice]) => {
         const balance = rows.find((b) => b.id === id);
+        if(choice.unit===MIXED_UNIT){
+          const cartons=choice.cartons?.trim()||'0',loose=choice.loose?.trim()||'0';
+          if(!balance?.packaging||!/^\d{1,14}$/.test(cartons)||!/^\d{1,14}$/.test(loose)||!(/^[1-9]\d*$/.test(balance.piecesPerCarton))){
+            throw Error('Nhập số thùng nguyên và viên rời bằng số nguyên không âm; cần đủ dữ liệu đóng gói.');
+          }
+          if(BigInt(cartons)+BigInt(loose)===0n)throw Error(`${balance.productSku}: nhập ít nhất một thùng hoặc một viên rời.`);
+          if(BigInt(cartons)>BigInt(balance.packaging.sealedCartons))throw Error(`${balance.productSku}: số thùng chuyển vượt số thùng nguyên tại nguồn.`);
+          if(BigInt(loose)>BigInt(balance.packaging.looseQtyBase))throw Error(`${balance.productSku}: số viên rời chuyển vượt hàng rời tại nguồn.`);
+          const common={sourceBalanceId:id,sourceBalanceVersion:balance.version,toLocationId:destination,enteredUnit:balance.baseUnit};
+          const parts:LocationMoveFormLine[]=[];
+          if(BigInt(cartons)>0n)parts.push({...common,packagingState:'SEALED',enteredQty:String(BigInt(cartons)*BigInt(balance.piecesPerCarton))});
+          if(BigInt(loose)>0n)parts.push({...common,packagingState:'LOOSE',enteredQty:String(BigInt(loose))});
+          return parts;
+        }
         const unit = balance?.units.find((u) => u.unit === choice.unit);
         if (!choice.quantity.trim()) {
           throw Error(`Vui lòng nhập số lượng chuyển cho mã hàng ${balance?.productSku || id}.`);
@@ -161,14 +191,15 @@ export function MoveForm({
         if (balance.sealedOnly && base % BigInt(balance.piecesPerCarton) !== 0n) {
           throw Error(`${balance.productSku}: chỉ chuyển nguyên thùng, không tách viên khỏi thùng.`);
         }
-        return {
+        return [{
           sourceBalanceId: id,
           sourceBalanceVersion: balance.version,
           toLocationId: destination,
           enteredUnit: choice.unit,
           enteredQty: choice.quantity,
-        };
+        }];
       });
+      if(lines.length>100)throw Error('Một lệnh tối đa 100 phần hàng; hãy chia nhỏ số dòng thùng nguyên và hàng rời.');
       const payload = {
         idempotencyKey: crypto.randomUUID(),
         reason: reason.trim(),
@@ -265,6 +296,11 @@ export function MoveForm({
           <div className="text-xs text-text-secondary">
             {row.piecesPerCarton} {row.baseUnit}/thùng
           </div>
+          {row.packaging ? <dl className="m-0 mt-2 space-y-1 text-sm text-text-secondary">
+            <div><dt className="inline">Thùng nguyên: </dt><dd className="m-0 inline">{row.packaging.sealedCartons} thùng</dd></div>
+            <div><dt className="inline">Trong thùng mở: </dt><dd className="m-0 inline">{row.packaging.openQtyBase} {row.baseUnit}</dd></div>
+            <div><dt className="inline">Hàng rời: </dt><dd className="m-0 inline">{row.packaging.looseQtyBase} {row.baseUnit}</dd></div>
+          </dl> : <div className="mt-2 text-sm text-text-secondary">Chưa đủ dữ liệu đóng gói</div>}
         </div>
       ),
     },
@@ -283,13 +319,15 @@ export function MoveForm({
             onChange={(value) =>
               setSelected((prev) => ({
                 ...prev,
-                [row.id]: { unit: value as string, quantity: '' },
+                [row.id]: value===MIXED_UNIT
+                  ? {unit:MIXED_UNIT,quantity:'',cartons:row.packaging?.sealedCartons??'',loose:row.packaging?.looseQtyBase??''}
+                  : { unit: value as string, quantity: '' },
               }))
             }
-            options={row.units.map((u) => ({
+            options={[...row.units.map((u) => ({
               value: u.unit,
               label: u.isCarton ? 'Thùng' : u.unit,
-            }))}
+            })),...(row.packaging?[{value:MIXED_UNIT,label:'Thùng nguyên + viên rời'}]:[])]}
           />
         );
       },
@@ -297,9 +335,18 @@ export function MoveForm({
     {
       title: 'Số lượng chuyển',
       key: 'quantity',
-      width: 140,
+      width: 200,
       render: (_value, row) => {
         const choice = selected[row.id];
+        if(choice?.unit===MIXED_UNIT){
+          const valid=/^\d*$/.test(choice.cartons??'')&&/^\d*$/.test(choice.loose??'')&&/^[1-9]\d*$/.test(row.piecesPerCarton);
+          const total=valid?String(BigInt(choice.cartons||'0')*BigInt(row.piecesPerCarton)+BigInt(choice.loose||'0')):'—';
+          return <div className="min-w-40 space-y-2">
+            <Input aria-label={`Thùng nguyên ${row.id}`} inputMode="numeric" placeholder="0" suffix="Thùng" disabled={formDisabled} value={choice.cartons??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,cartons:event.target.value}}));}}/>
+            <Input aria-label={`Viên rời ${row.id}`} inputMode="numeric" placeholder="0" suffix={`${row.baseUnit} rời`} disabled={formDisabled} value={choice.loose??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,loose:event.target.value}}));}}/>
+            <div className="text-sm text-text-secondary tabular-nums">Tổng: {total} {row.baseUnit}</div>
+          </div>;
+        }
         return (
           <Input
             aria-label={`Số lượng ${row.id}`}
@@ -388,10 +435,7 @@ export function MoveForm({
                   if (next === destination) setDestination('');
                   reset();
                 }}
-                options={locations.map((l) => ({
-                  value: l.id,
-                  label: l.name?.trim() || l.code,
-                }))}
+                options={locations.map(locationOption)}
               />
             </div>
 
@@ -409,12 +453,7 @@ export function MoveForm({
                 disabled={formDisabled || !source}
                 value={destination || undefined}
                 onChange={(value) => setDestination((value as string) ?? '')}
-                options={locations
-                  .filter((l) => l.id !== source)
-                  .map((l) => ({
-                    value: l.id,
-                    label: l.name?.trim() || l.code,
-                  }))}
+                options={locations.filter((l) => l.id !== source).map(locationOption)}
               />
             </div>
           </div>

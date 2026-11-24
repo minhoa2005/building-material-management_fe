@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
-import React, { Profiler, Suspense, lazy } from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   Navigate,
@@ -17,6 +17,9 @@ import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
+const ForgotPasswordPage = lazy(() =>
+  import('@features/auth').then((m) => ({ default: m.ForgotPasswordPage })),
+);
 const LoginPage = lazy(() =>
   import('@features/auth').then((m) => ({ default: m.LoginPage })),
 );
@@ -91,9 +94,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
   const LazyComponent = item.lazyComponent;
   const content = LazyComponent ? (
     <Suspense fallback={<Loader />}>
-      <Profiler id={item.path} onRender={(id, phase, duration) => console.log('[render]', id, phase, duration.toFixed(1))}>
-        <LazyComponent />
-      </Profiler>
+      <LazyComponent />
     </Suspense>
   ) : null;
 
@@ -148,6 +149,14 @@ export const appRoutes: RouteObject[] = [{
         element: (
           <Suspense fallback={<Loader />}>
             <LoginPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/forgot',
+        element: (
+          <Suspense fallback={<Loader />}>
+            <ForgotPasswordPage />
           </Suspense>
         ),
       },

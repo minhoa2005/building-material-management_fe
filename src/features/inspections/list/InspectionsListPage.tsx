@@ -65,7 +65,7 @@ export const InspectionsListPage: React.FC = () => {
       render: (docNo: string, record) => (
         <Link
           to={`/inspections/${record._id}`}
-          className="font-mono font-semibold text-slate-900 hover:text-brand hover:underline text-left"
+          className="text-(length:--font-size-md) font-semibold text-brand hover:underline text-left"
         >
           {docNo || record?.documentNo || '—'}
         </Link>
@@ -76,7 +76,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'po',
       width: 140,
       render: (_, record) => (
-        <span className="font-mono text-xs text-slate-700">
+        <span className="text-(length:--font-size-md) break-words text-text-main">
           {record?.header?.purchaseOrderId || '—'}
         </span>
       ),
@@ -86,7 +86,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'arrivedAt',
       width: 160,
       render: (_, record) => (
-        <span className="tabular-nums text-xs text-slate-600">
+        <span className="tabular-nums text-(length:--font-size-md) text-text-main">
           {formatDateTime(record?.header?.arrivedAt || record?.createdAt)}
         </span>
       ),
@@ -96,7 +96,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'deliverer',
       width: 160,
       render: (_, record) => (
-        <span className="text-xs font-medium text-slate-800">
+        <span className="text-(length:--font-size-md) font-medium text-text-main">
           {record?.header?.delivererName || '—'}
         </span>
       ),
@@ -106,7 +106,7 @@ export const InspectionsListPage: React.FC = () => {
       key: 'deliveryReference',
       width: 140,
       render: (_, record) => (
-        <span className="font-mono text-xs text-slate-600">
+        <span className="text-(length:--font-size-md) break-words text-text-main">
           {record?.header?.deliveryReference || '—'}
         </span>
       ),
@@ -129,7 +129,7 @@ export const InspectionsListPage: React.FC = () => {
           label = 'Đã hủy';
           color = 'error';
         }
-        return <Tag color={color}>{label}</Tag>;
+        return <Tag color={color} className="text-(length:--font-size-sm) text-text-main!">{label}</Tag>;
       },
     },
     {
@@ -147,7 +147,7 @@ export const InspectionsListPage: React.FC = () => {
             Phiếu nhập
           </Button>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-(length:--font-size-sm) text-text-secondary">—</span>
         ),
     },
     {

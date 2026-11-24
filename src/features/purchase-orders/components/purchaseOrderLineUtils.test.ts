@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  capToApprovedEntered,
   exceedsQuantityLimit,
   formatLineAmount,
   formatUomLabel,
@@ -12,8 +11,8 @@ import {
 } from './purchaseOrderLineUtils';
 
 describe('PO quantity limit', () => {
-  it('allows only the smallest whole-package overage', () => {
-    const limit = maxEnteredQty(10, 3);
+  it('allows only the smallest whole-package overage for carton units', () => {
+    const limit = maxEnteredQty(10, 3, false, true);
     expect(limit).toEqual({ exact: 3.333333, packaged: 4 });
     expect(quantityLimitText(limit, 'Bao')).toBe('Tối đa 4 Bao');
     for (const [qty, exceeded] of [['3.333333', false], ['4', false], ['3.333334', true], ['5', true]] as const) {
@@ -21,24 +20,29 @@ describe('PO quantity limit', () => {
     }
   });
 
+  it('allows smallest whole carton overage for 30 pieces approved at 4/carton and blocks 9 cartons', () => {
+    const limit = maxEnteredQty(30, 4, false, true);
+    expect(limit).toEqual({ exact: 7.5, packaged: 8 });
+    expect(exceedsQuantityLimit(parseDecimalToScaled('8')!, limit)).toBe(false);
+    expect(exceedsQuantityLimit(parseDecimalToScaled('9')!, limit)).toBe(true);
+  });
+
   it('does not round up a whole-unit division with decimal factors', () => {
-    const limit = maxEnteredQty(0.9, '0.3');
+    const limit = maxEnteredQty(0.9, '0.3', false, false);
     expect(limit).toEqual({ exact: 3, packaged: 3 });
     expect(quantityLimitText(limit, 'M3')).toBe('Tối đa 3 M3');
   });
 
-  it('matches the backend whole-piece area conversion', () => {
-    expect(maxEnteredQty(278, '2.777777777778', true)).toEqual({ exact: 100.08, packaged: 101 });
-  });
-});
+  it('caps area units at the normalized approved area (no whole-package overage)', () => {
+    const limit278 = maxEnteredQty(278, '2.777777777778', true);
+    expect(limit278).toEqual({ exact: 100.08, packaged: 100.08 });
+    expect(quantityLimitText(limit278, 'm²')).toBe('Tối đa 100.08 m²');
 
-describe('same-unit cap', () => {
-  it('never exceeds the RR approved entered qty', () => {
-    const limit = capToApprovedEntered(maxEnteredQty(12, '2.777777777778', true), 4);
-    expect(limit).toEqual({ exact: 4, packaged: 4 });
-    expect(exceedsQuantityLimit(parseDecimalToScaled('5')!, limit)).toBe(true);
-    expect(exceedsQuantityLimit(parseDecimalToScaled('4')!, limit)).toBe(false);
-    expect(capToApprovedEntered(limit, null)).toBe(limit);
+    // 12 pieces approved = 4.32 m²; 5 m² (14 pieces) is rejected.
+    const limit12 = maxEnteredQty(12, '2.777777777778', true);
+    expect(limit12).toEqual({ exact: 4.32, packaged: 4.32 });
+    expect(exceedsQuantityLimit(parseDecimalToScaled('4.32')!, limit12)).toBe(false);
+    expect(exceedsQuantityLimit(parseDecimalToScaled('5')!, limit12)).toBe(true);
   });
 });
 

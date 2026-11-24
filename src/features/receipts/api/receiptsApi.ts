@@ -1,7 +1,8 @@
 import { baseApi } from '@shared/lib';
+import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import { receivingDocumentDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import type { PackagingSnapshot, ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
 import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
 
 export type GoodsReceiptKind =
@@ -26,16 +27,21 @@ export interface ReceiptLineItem {
   productId: string;
   productNameSnapshot?: string;
   productSkuSnapshot?: string;
+  productSpec?: ProductSpecInfo | null;
   lotId?: string;
   lotLabelSnapshot?: string;
+  lotSpec?: LotSpecInfo | null;
+  packagingSnapshot?: PackagingSnapshot;
   enteredQty: string;
   qtyBase?: string;
   enteredUomCodeSnapshot?: string;
   enteredUnit?: string;
   baseUnitSnapshot?: string;
+  note?: string;
   details?: { qualityCode?: string; receivingLocationId?: string };
   destinationLocationId?: string;
   destinationLocationCode?: string;
+  destinationLocationName?: string | null;
   qualityCode?: string;
 }
 
@@ -72,7 +78,6 @@ export interface GenericReceiptDocument {
     goodsIssueId?: string;
     dispatchId?: string;
     transferRequestId?: string;
-    originalReceiptId?: string;
     reason?: string;
     receivedAt?: string;
     postedAt?: string;
@@ -92,7 +97,7 @@ export interface OtherReceiptLine {
   destinationLocationId: string;
   qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
 }
-type OtherDraft = { reason: string; note?: string; originalReceiptId?: string; lines: OtherReceiptLine[] };
+type OtherDraft = { reason: string; note?: string; lines: OtherReceiptLine[] };
 type CommandInput = { id: string; expectedVersion: number; operationKey: string };
 type ReceiptList = { items: GenericReceiptDocument[]; total: number; page: number; limit: number };
 type NativeReceipt = Omit<GenericReceiptDocument, 'lines'> & { items?: ReceiptLineItem[]; lines?: ReceiptLineItem[] };
@@ -128,7 +133,7 @@ export const receiptsApi = baseApi.injectEndpoints({
       query: body => ({ url: '/goods-receipts/other', method: 'POST', body }),
       invalidatesTags: ['PurchaseOrders'],
     }),
-    updateOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & Omit<OtherDraft, 'originalReceiptId'> & { originalReceiptId?: string | null }>({
+    updateOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & OtherDraft>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}`, method: 'PUT', body }),
       invalidatesTags: ['PurchaseOrders'],
     }),
@@ -142,11 +147,19 @@ export const receiptsApi = baseApi.injectEndpoints({
     }),
     postOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/post`, method: 'POST', body }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
     }),
     cancelOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & { reason: string }>({
       query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/cancel`, method: 'POST', body }),
       invalidatesTags: ['PurchaseOrders'],
+    }),
+    reverseOtherReceipt: builder.mutation<ApiResponse<CommandReceipt>, CommandInput & { reason: string; evidenceIds: string[] }>({
+      query: ({ id, ...body }) => ({ url: `/goods-receipts/other/${encodeURIComponent(id)}/reverse`, method: 'POST', body }),
+      invalidatesTags: ['PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
+    }),
+    otherReversalPreflight: builder.query<ApiResponse<{ eligible: boolean; reason?: string; receiptVersion?: number }>, string>({
+      query: id => `/goods-receipts/other/${encodeURIComponent(id)}/reversal-preflight`,
+      providesTags: ['PurchaseOrders'],
     }),
     uploadReceiptEvidence: builder.mutation<ApiResponse<Evidence>, { id: string; file: File }>({
       query: ({ id, file }) => {
@@ -161,7 +174,7 @@ export const receiptsApi = baseApi.injectEndpoints({
         url: `/${kind === 'CUSTOMER_RETURN' ? 'customer-returns' : 'failed-deliveries'}/${encodeURIComponent(id)}/receipt`,
         method: 'POST', body,
       }),
-      invalidatesTags: ['ReturnWorkflows', 'PurchaseOrders'],
+      invalidatesTags: ['ReturnWorkflows', 'PurchaseOrders', 'NativeStock', 'WarehouseLocations', 'Lots'],
     }),
   }),
 });
@@ -169,5 +182,6 @@ export const receiptsApi = baseApi.injectEndpoints({
 export const {
   useGetReceiptsListQuery, useGetGenericReceiptDetailQuery, useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation,
   useSubmitOtherReceiptMutation, useApproveOtherReceiptMutation, usePostOtherReceiptMutation, useCancelOtherReceiptMutation,
+  useReverseOtherReceiptMutation, useOtherReversalPreflightQuery,
   useUploadReceiptEvidenceMutation, useReceiveReturnSourceMutation,
 } = receiptsApi;

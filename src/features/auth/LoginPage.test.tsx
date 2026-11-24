@@ -37,7 +37,8 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
   describe('getFirstSidebarRouteForRole mapping', () => {
     it('maps correctly to the first route in sidebar for each role', () => {
-      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'purchase_order:read', 'sales_order:read'] }));
+      // /owner needs dashboard:read since 23/11/2026; the owner role holds it after the permission sync.
+      localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'purchase_order:read', 'sales_order:read', 'dashboard:read'] }));
       // Admin: mục đầu tiên trong sidebar là Quản lý tài khoản
       expect(getFirstSidebarRouteForRole('admin')).toBe('/accounts');
       expect(getFirstSidebarRouteForRole('ADMIN')).toBe('/accounts');
@@ -134,6 +135,9 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
       render(<Provider store={store}><LoginPage /></Provider>);
 
+      // The login form is no longer prefilled with demo credentials (23/11/2026).
+      fireEvent.change(document.getElementById('username') as HTMLElement, { target: { value: 'user@example.test' } });
+      fireEvent.change(document.getElementById('password') as HTMLElement, { target: { value: 'Secret123' } });
       const submitButton = screen.getByRole('button', { name: /Đăng nhập hệ thống/i });
       fireEvent.click(submitButton);
 

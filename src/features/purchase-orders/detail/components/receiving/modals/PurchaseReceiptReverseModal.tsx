@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
-import { PurchaseEvidenceField } from './PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from './PurchaseEvidenceField';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import {
   useReversePurchaseReceiptMutation,
@@ -24,10 +24,11 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
   poVersion,
   onReversed,
 }) => {
+  const reasonId = useId();
   const [reason, setReason] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const { run, uncertain } = useRetryableCommand();
-  const [evidenceId, setEvidenceId] = useState<string>();
+  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const [attachedVersion, setAttachedVersion] = useState(0);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const expectedVersion = Math.max(receipt.version, attachedVersion);
@@ -46,7 +47,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!evidenceId || evidenceBusy || (!uncertain && !isEligible)) return;
+    if (evidenceBusy || (!uncertain && !isEligible)) return;
 
     const trimmedReason = reason.trim();
     if (!trimmedReason || trimmedReason.length > 2000) {
@@ -66,7 +67,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
           expectedVersion,
           expectedPoVersion: poVersion,
           operationKey: crypto.randomUUID(),
-          evidenceIds: [evidenceId],
+          ...(evidenceIds.length > 0 ? { evidenceIds } : {}),
           reason: trimmedReason,
         },
       }, request => reverseReceipt(request).unwrap());
@@ -113,21 +114,22 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
 
         {errorMsg && <Alert type={uncertain ? 'warning' : 'error'} showIcon message={errorMsg} />}
 
-        <p className="text-sm text-slate-600">
-          Thao tác hoàn tác sẽ <strong className="text-rose-600">trừ lại toàn bộ số lượng tồn kho</strong> đã
-          nhập từ phiếu này và khôi phục phần chưa nhận trên đơn mua hàng.
+        <p className="text-(length:--font-size-md) text-text-secondary">
+          Thao tác hoàn tác sẽ <strong className="text-status-danger">trừ lại toàn bộ số lượng tồn kho</strong> đã
+          nhập từ phiếu này và khôi phục phần chưa nhận trên đơn mua hàng. Nếu đơn mua đã đóng, đơn vẫn giữ trạng thái đã đóng; Kế toán mở lại đơn để nhận tiếp.
         </p>
 
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 text-slate-700">
+        <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1 text-text-main">
           <div>• Số phiếu nhập: <span className="font-mono font-semibold">{receipt.documentNo}</span></div>
-          <div>• Số mặt hàng ảnh hưởng: <span className="font-semibold">{receipt.lines?.length ?? 0} dòng</span></div>
+          <div>• Số mặt hàng ảnh hưởng: <span className="font-semibold tabular-nums">{receipt.lines?.length ?? 0} dòng</span></div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Lý do hoàn tác <span className="text-rose-500">*</span>
+          <label htmlFor={reasonId} className="block text-(length:--font-size-sm) font-semibold text-text-secondary mb-1">
+            Lý do hoàn tác <span className="text-status-danger">*</span>
           </label>
           <Input.TextArea
+            id={reasonId}
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
@@ -141,13 +143,14 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
         </div>
 
         {open && <PurchaseEvidenceField documentId={receipt._id} version={expectedVersion}
-          value={evidenceId} canAttach={canAttach && isEligible} disabled={isReversing || uncertain}
-          onChange={setEvidenceId} onBusy={setEvidenceBusy} onAttached={(id, version) => {
-            setEvidenceId(id);
+          label="Tệp đính kèm (tùy chọn)"
+          value={evidenceIds} canAttach={canAttach && isEligible} disabled={isReversing || uncertain}
+          onChange={setEvidenceIds} onBusy={setEvidenceBusy} onAttached={(id, version) => {
+            setEvidenceIds(prev => (prev.includes(id) || prev.length >= MAX_EVIDENCE_FILES ? prev : [...prev, id]));
             setAttachedVersion(version);
           }} />}
 
-        <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+        <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
           <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isReversing}>
             Hủy
           </Button>
@@ -157,7 +160,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
             htmlType="submit"
             leftIcon={uncertain ? <ReloadOutlined /> : <RollbackOutlined />}
             loading={isReversing || isCheckingPreflight}
-            disabled={!evidenceId || evidenceBusy || (!uncertain && (!isEligible || poVersion === undefined))}
+            disabled={evidenceBusy || (!uncertain && (!isEligible || poVersion === undefined))}
           >
             {uncertain ? 'Thử lại' : 'Hoàn tác'}
           </Button>

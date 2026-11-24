@@ -5,6 +5,8 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { Button, Card } from '@shared/ui';
+import { formatCurrency } from '@shared/lib/format';
+import { ISSUE_REQUEST_CURRENCY } from '@features/issue-requests/issueRequestTypes';
 
 export interface IssueRequestFooterBarProps {
   totalLines: number;
@@ -29,7 +31,7 @@ export const IssueRequestFooterBar: React.FC<IssueRequestFooterBarProps> = React
     onSaveDraft,
     onSubmit,
   }) => {
-    const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+    const formatVND = (num: number) => formatCurrency(num, ISSUE_REQUEST_CURRENCY);
 
     return (
       <Card className="border-border-divider bg-bg-main shadow-xs sticky bottom-4 z-10">

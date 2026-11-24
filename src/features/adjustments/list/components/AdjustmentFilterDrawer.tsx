@@ -36,26 +36,26 @@ export function AdjustmentFilterDrawer({ open, draft, warehouses, locations, can
   const scopedLocations = locations.filter(l => !draft.warehouseId || l.warehouseId === draft.warehouseId);
   const set = (patch: Partial<AdjustmentFilters>) => onChange({ ...draft, ...patch });
 
-  return <AdvancedSearchDrawer open={open} onClose={onClose} onApply={onApply} onReset={onReset} title="Tìm kiếm nâng cao yêu cầu điều chỉnh" width={420}>
+  return <AdvancedSearchDrawer open={open} onClose={onClose} onApply={onApply} onReset={onReset} title="Tìm kiếm nâng cao lịch sử phương án" width={420}>
     <Form layout="vertical" className="flex flex-col gap-4">
       {warehouses.length > 0 && <Form.Item label="Kho" className="mb-0!">
         <Select<string> aria-label="Kho" allowClear showSearch optionFilterProp="label" placeholder="Tất cả kho được phép"
           value={draft.warehouseId || undefined} options={warehouses.map(toOption)}
           onChange={v => set({ warehouseId: v ?? '', locationId: '' })}/>
       </Form.Item>}
-      <Form.Item label="Trạng thái duyệt" className="mb-0!">
-        <Select<string> aria-label="Trạng thái duyệt" allowClear placeholder="Tất cả trạng thái"
+      <Form.Item label="Trạng thái phương án" className="mb-0!">
+        <Select<string> aria-label="Trạng thái phương án" allowClear placeholder="Tất cả trạng thái"
           value={draft.status || undefined} options={statusOptions} onChange={v => set({ status: v ?? '' })}/>
       </Form.Item>
-      <Form.Item label="Đợt kiểm kê" className="mb-0!" extra="Nhập đúng mã đợt kiểm kê.">
-        <Input aria-label="Đợt kiểm kê" allowClear placeholder="Ví dụ KK-HN-261101-0001" value={draft.stocktakeNo}
+      <Form.Item label="Phiếu kiểm kê" className="mb-0!" extra="Nhập đúng mã phiếu kiểm kê.">
+        <Input aria-label="Phiếu kiểm kê" allowClear placeholder="Ví dụ KK-HN-261101-0001" value={draft.stocktakeNo}
           onChange={e => set({ stocktakeNo: e.target.value })}/>
       </Form.Item>
       {canSearchLots && <Form.Item label="Lô hàng" className="mb-0!">
         <LotFilter draft={draft} onPick={(lotId, lotLabel) => set({ lotId, lotLabel })}/>
       </Form.Item>}
       {locations.length > 0 && <Form.Item label="Vị trí" className="mb-0!">
-        <Select<string> aria-label="Vị trí" allowClear showSearch optionFilterProp="label" placeholder="Yêu cầu có dòng chạm vị trí này"
+        <Select<string> aria-label="Vị trí" allowClear showSearch optionFilterProp="label" placeholder="Phương án có dòng chạm vị trí này"
           value={draft.locationId || undefined} options={scopedLocations.map(toOption)}
           onChange={v => set({ locationId: v ?? '' })}/>
       </Form.Item>}

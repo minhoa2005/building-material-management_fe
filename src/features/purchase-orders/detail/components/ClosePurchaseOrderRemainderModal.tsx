@@ -7,7 +7,7 @@ import {
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
 import { formatScaledDecimal, parseDecimalToScaled } from '../../components/purchaseOrderLineUtils';
-import { PurchaseEvidenceField } from './receiving/modals/PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from './receiving/modals/PurchaseEvidenceField';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export interface ClosePurchaseOrderRemainderModalProps {
@@ -32,7 +32,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
     () => Object.fromEntries(lines.map(({ line, closable }) => [line.lineId, formatScaledDecimal(closable)])),
   );
   const [reason, setReason] = useState('');
-  const [evidenceId, setEvidenceId] = useState<string>();
+  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   // Attaching evidence advances the PO version.
   const [version, setVersion] = useState(order.version);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
@@ -68,7 +68,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       }
       payload = {
         id: order.id, expectedVersion: version, operationKey: crypto.randomUUID(), reason: reason.trim(),
-        ...(evidenceId && { evidenceIds: [evidenceId] }), lines: selected,
+        ...(evidenceIds.length > 0 && { evidenceIds }), lines: selected,
       };
     }
     setError('');
@@ -111,13 +111,15 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
         <div className="space-y-3">
           {lines.map(({ line, closable }) => {
             const unit = line.baseUom?.code ?? '';
+            // Plain decimals (no vi-VN grouping), the same format the quantity box accepts and its error shows.
+            const unitText = unit || '(thiếu ĐVT)';
             const fieldError = submitted || quantities[line.lineId] ? lineError(line.lineId, closable) : undefined;
             return (
               <div key={line.lineId} className="grid grid-cols-1 gap-2 rounded-lg border border-border-divider p-3 sm:grid-cols-12 sm:items-center">
                 <div className="sm:col-span-7">
                   <div className="text-sm font-medium text-text-main">{line.product.name ?? line.product.sku ?? line.lineId}</div>
                   <div className="text-sm text-text-secondary tabular-nums">
-                    Đặt {line.orderedQtyBase} · Đã nhận {line.receivedQtyBase ?? '0'} · Có thể chốt {formatScaledDecimal(closable)} {unit}
+                    Đặt {line.orderedQtyBase} {unitText} · Đã nhận {line.receivedQtyBase ?? '0'} {unitText} · Có thể chốt {formatScaledDecimal(closable)} {unitText}
                   </div>
                 </div>
                 <div className="sm:col-span-5">
@@ -154,11 +156,14 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
           <PurchaseEvidenceField
             documentId={order.id}
             version={version}
-            value={evidenceId}
+            value={evidenceIds}
             canAttach
             disabled={isLoading || uncertain}
-            onChange={setEvidenceId}
-            onAttached={(id, next) => { setEvidenceId(id); setVersion(next); }}
+            onChange={setEvidenceIds}
+            onAttached={(id, next) => {
+              setEvidenceIds(prev => (prev.includes(id) || prev.length >= MAX_EVIDENCE_FILES ? prev : [...prev, id]));
+              setVersion(next);
+            }}
             onBusy={setEvidenceBusy}
           />
           <p className="mt-1 text-sm text-text-secondary">Không bắt buộc. Nên gắn xác nhận của nhà cung cấp nếu có.</p>

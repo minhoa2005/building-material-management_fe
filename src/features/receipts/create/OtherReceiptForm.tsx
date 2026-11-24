@@ -27,7 +27,7 @@ function LotSelect({ row, onChange, disabled }: { row: FormLine; onChange: (id: 
 function QtyCell({ row, onChange, disabled }: { row: FormLine; onChange: (qty: string) => void; disabled: boolean }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
-  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || 'Viên'}
+  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
     disabled={disabled} onChange={onChange} />;
 }
 
@@ -36,7 +36,6 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
   const [warehouseId, setWarehouseId] = useState(receipt?.header.warehouseId ?? '');
   const [reason, setReason] = useState(receipt?.header.reason ?? '');
   const [note, setNote] = useState(receipt?.note ?? '');
-  const [originalReceiptId, setOriginalReceiptId] = useState(receipt?.header.originalReceiptId ?? '');
   const [productSearch, setProductSearch] = useState('');
   const [lines, setLines] = useState<FormLine[]>(() => (receipt?.lines ?? []).map((row, i) => ({
     key: row._id ?? String(i), productId: row.productId, lotId: row.lotId ?? '',
@@ -71,8 +70,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     try {
       const { data } = await command.run(() => {
         const draft = { operationKey: crypto.randomUUID(), reason: reason.trim(), note: note.trim(),
-          originalReceiptId: originalReceiptId.trim() || undefined, lines: lines.map(({ key: _key, ...row }) => row) };
-        return receipt ? { ...draft, originalReceiptId: draft.originalReceiptId ?? null, id: receipt._id, expectedVersion: receipt.version } : { ...draft, warehouseId };
+          lines: lines.map(({ key: _key, ...row }) => row) };
+        return receipt ? { ...draft, id: receipt._id, expectedVersion: receipt.version } : { ...draft, warehouseId };
       }, body => ('id' in body ? update(body) : create(body)).unwrap());
       message.success('Đã lưu nháp');
       navigate(`/receipts/${encodeURIComponent(data.id)}?kind=OTHER`, { replace: true });
@@ -201,7 +200,6 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
             options={warehouses.map(row => ({ value: row.id, label: row.name }))}
             onChange={value => { setWarehouseId(value); setLines(rows => rows.map(row => ({ ...row, destinationLocationId: '' }))); }} /></label>
           <label>Lý do nhập *<Input className="mt-1" value={reason} disabled={locked} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>
-          <label>Tham chiếu phiếu gốc<Input className="mt-1" value={originalReceiptId} disabled={locked} onChange={e => setOriginalReceiptId(e.target.value)} /></label>
           <label>Ghi chú<Input className="mt-1" value={note} disabled={locked} maxLength={2000} onChange={e => setNote(e.target.value)} /></label>
         </div>
       </Card>

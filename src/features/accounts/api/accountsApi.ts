@@ -1,3 +1,4 @@
+import type { EmailOtpChallenge } from '@shared/ui';
 import { baseApi } from '@shared/lib';
 import type { StaffAccount, StaffRole } from '../types';
 
@@ -19,10 +20,9 @@ export interface ListUsersParams {
 export interface CreateUserPayload {
   username: string;
   fullName: string;
-  password: string;
   roleCode: string;
   phone?: string;
-  email?: string; warehouseIds?: string[];
+  email: string; warehouseIds?: string[];
   isActive?: boolean;
 }
 
@@ -30,9 +30,9 @@ export interface UpdateUserPayload {
   fullName?: string;
   roleCode?: string;
   phone?: string;
-  email?: string; warehouseIds?: string[];
+  /** Email is no longer accepted by PUT /users/:id; use the OTP mutations below. */
+  warehouseIds?: string[];
   isActive?: boolean;
-  password?: string;
 }
 
 export interface RolePermissionItem {
@@ -96,6 +96,15 @@ export const accountsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    requestUserEmailOtp: builder.mutation<ApiResponse<EmailOtpChallenge>, { id: string; newEmail: string }>({
+      query: ({ id, newEmail }) => ({ url: `/users/${id}/email/otp`, method: 'POST', body: { newEmail } }),
+    }),
+
+    confirmUserEmail: builder.mutation<ApiResponse<StaffAccount>, { id: string; challengeToken: string; otp: string }>({
+      query: ({ id, challengeToken, otp }) => ({ url: `/users/${id}/email`, method: 'POST', body: { challengeToken, otp } }),
+      invalidatesTags: (_res, _err, { id }) => [{ type: 'Users', id }, { type: 'Users', id: 'LIST' }],
+    }),
+
     toggleUserStatus: builder.mutation<ApiResponse<StaffAccount>, { id: string; isActive: boolean; reason?: string }>({
       query: ({ id, isActive, reason }) => ({
         url: `/users/${id}/status`,
@@ -134,6 +143,8 @@ export const { useUserOptionsQuery,usePermissionsQuery,useCreateRoleMutation,
   useCreateUserMutation,
   useUpdateUserMutation,
   useToggleUserStatusMutation,
+  useRequestUserEmailOtpMutation,
+  useConfirmUserEmailMutation,
   useGetRolesQuery,
   useUpdateRolePermissionsMutation,
 } = accountsApi;

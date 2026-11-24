@@ -23,6 +23,7 @@ import {
   EmptyState,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
+import { formatQuantity } from "@shared/lib/format";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
@@ -100,11 +101,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
             <Button
               type="link"
               to={`/purchase-orders/${order.id}`}
-              className="!p-0 !h-auto text-left font-mono font-bold text-brand hover:underline cursor-pointer"
+              className="!p-0 !h-auto text-left text-(length:--font-size-md) font-bold text-brand hover:underline cursor-pointer"
             >
               {order.documentNo}
             </Button>
-            <span className="text-[11px] text-text-muted mt-0.5">
+            <span className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
               Ngày lập:{" "}
               {order.createdAt
                 ? new Date(order.createdAt).toLocaleDateString("vi-VN")
@@ -119,10 +120,10 @@ export const PurchaseOrdersListPage: React.FC = () => {
         width: 220,
         render: (_, order) => (
           <div>
-            <div className="font-semibold text-text-main text-xs">
+            <div className="font-semibold text-text-main text-(length:--font-size-md)">
               {order.supplier?.name || "Chưa xác định"}
             </div>
-            <div className="text-[11px] text-text-muted font-mono">
+            <div className="text-(length:--font-size-sm) text-text-secondary">
               {order.supplier?.code || "—"}
             </div>
           </div>
@@ -134,10 +135,10 @@ export const PurchaseOrdersListPage: React.FC = () => {
         width: 170,
         render: (_, order) => (
           <div>
-            <div className="text-xs font-medium text-text-main">
+            <div className="text-(length:--font-size-md) font-medium text-text-main">
               {order.warehouse?.name || "Kho được giao"}
             </div>
-            <div className="text-[11px] text-text-muted font-mono">
+            <div className="text-(length:--font-size-sm) text-text-secondary">
               {order.warehouse?.code || "—"}
             </div>
           </div>
@@ -149,7 +150,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         key: "deliveryDate",
         width: 140,
         render: (dateStr?: string) => (
-          <span className="text-xs text-text-main font-medium">
+          <span className="text-(length:--font-size-md) text-text-main font-medium tabular-nums">
             {dateStr ? new Date(dateStr).toLocaleDateString("vi-VN") : "—"}
           </span>
         ),
@@ -161,7 +162,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           const preview = order.linePreview || [];
           return (
             <div className="space-y-1 py-1">
-              <div className="text-xs font-semibold text-text-main">
+              <div className="text-(length:--font-size-md) font-semibold text-text-main tabular-nums">
                 {order.lineCount} dòng mặt hàng
               </div>
               {preview.slice(0, 2).map((line) => {
@@ -173,14 +174,17 @@ export const PurchaseOrdersListPage: React.FC = () => {
                 return (
                   <div
                     key={line.lineId}
-                    className="text-[11px] text-text-secondary flex items-center justify-between gap-2"
+                    className="text-(length:--font-size-sm) text-text-secondary flex items-center justify-between gap-2"
                   >
-                    <span className="truncate max-w-[180px]">
-                      • {line.product.name || line.product.sku}
+                    <span className="truncate max-w-[220px]">
+                      •{" "}
+                      {line.product.sku && line.product.name
+                        ? `${line.product.sku} - ${line.product.name}`
+                        : line.product.name || line.product.sku}
                     </span>
-                    <span className="font-mono shrink-0">
+                    <span className="shrink-0 tabular-nums">
                       {line.quantityState === "INCOMPLETE" ? (
-                        <Tag color="orange" className="text-[10px] m-0">
+                        <Tag color="orange" className="text-(length:--font-size-sm) m-0 text-text-main!">
                           Chưa nhập đủ
                         </Tag>
                       ) : (
@@ -191,8 +195,8 @@ export const PurchaseOrdersListPage: React.FC = () => {
                           {line.baseUom?.name ?? line.baseUom?.code}
                           {line.outstandingQtyBase &&
                             Number(line.outstandingQtyBase) > 0 && (
-                              <span className="text-status-warning font-semibold ml-1">
-                                (Còn {line.outstandingQtyBase})
+                              <span className="text-text-main font-semibold ml-1">
+                                (Còn {formatQuantity(line.outstandingQtyBase, line.baseUom?.name ?? line.baseUom?.code)})
                               </span>
                             )}
                         </span>
@@ -202,7 +206,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
                 );
               })}
               {order.lineCount > 2 && (
-                <div className="text-[10px] text-text-muted italic">
+                <div className="text-(length:--font-size-sm) text-text-secondary">
                   và {order.lineCount - 2} mặt hàng khác...
                 </div>
               )}
@@ -225,7 +229,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
             CANCELLED: { label: "Đã hủy", color: "red" },
           };
           const info = map[st] ?? { label: st, color: "default" };
-          return <Tag color={info.color}>{info.label}</Tag>;
+          return <Tag color={info.color} className="text-(length:--font-size-sm) text-text-main!">{info.label}</Tag>;
         },
       },
     ],

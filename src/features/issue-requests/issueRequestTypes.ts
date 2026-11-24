@@ -1,3 +1,9 @@
+/**
+ * Issue requests are VND-only: the mock store holds `unitPrice` as đ/m² and has no per-request currency field,
+ * so every amount on these screens is shown with this explicit currency.
+ */
+export const ISSUE_REQUEST_CURRENCY = 'VND';
+
 export type IssueRequestStatus =
   | 'draft'
   | 'pending'

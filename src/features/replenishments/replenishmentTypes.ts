@@ -3,9 +3,9 @@ export type ReplenishmentWorkflowStatus =
   | 'SUBMITTED'
   | 'APPROVED'
   | 'REJECTED'
-  | 'REVISION_REQUIRED'
   | 'CANCELLED';
 
+// REVISE stays only to display approval history recorded before 22/11/2026.
 export type ReplenishmentApprovalDecision =
   | 'APPROVE'
   | 'REJECT'
@@ -33,6 +33,7 @@ export interface UomReference {
   id: string;
   code: string | null;
   name: string | null;
+  isCarton?: boolean | null;
   /** mm² of one unit; set only for area units (M2). */
   areaMm2?: string | null;
 }
@@ -59,8 +60,6 @@ export interface ReplenishmentApprovalDTO {
   lines?: Array<{
     lineId: string;
     approvedQtyBase: string | null;
-    /** Approved amount in the line's entered unit; null for decisions saved before it existed. */
-    approvedEnteredQty?: string | null;
     outcome: string;
   }>;
 }
@@ -160,9 +159,12 @@ export interface ReplenishmentCurrentStock {
 export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
   enteredUnit?: string;
   lotId?: string;
+  packagingSnapshot?: {
+    packageUnit?: string;
+    baseUnitsPerPackage?: string;
+  } | null;
   sourceInput?: ReplenishmentSourceInput;
   approvedQtyBase: string | null;
-  approvedEnteredQty?: string | null;
   reasonNote: string | null;
   quantityAdjustmentReason: string | null;
   independentNeedConfirmed?: boolean | null;
@@ -350,8 +352,6 @@ export interface SubmitReplenishmentInput {
 
 export interface ReviewReplenishmentLineInput {
   lineId: string;
-  /** Server derives the base amount from approvedEnteredQty when it is sent. */
-  approvedEnteredQty?: string;
   approvedQtyBase?: string;
   reason?: string;
 }
@@ -361,7 +361,7 @@ export interface ReviewReplenishmentInput {
   id: string;
   expectedVersion: number;
   operationKey: string;
-  decision: 'APPROVE' | 'REJECT' | 'REVISE';
+  decision: 'APPROVE' | 'REJECT';
   reason: string;
   lines?: ReviewReplenishmentLineInput[];
 }

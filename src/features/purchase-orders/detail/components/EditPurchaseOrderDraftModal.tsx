@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
-import { vnToday } from '@shared/lib';
+import { formatCurrency, normalizeQuantity, vnToday, VND_ONLY } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery, useGetReplenishmentOptionsQuery } from '@features/replenishments';
 import {
@@ -10,12 +10,13 @@ import {
   type UpdatePurchaseOrderInput,
 } from '../../api/purchaseOrdersApi';
 import {
-  capToApprovedEntered,
   exceedsQuantityLimit,
+  formatLineAmount,
   formatUomLabel,
   MAX_LINE_NOTE_LENGTH,
   maxEnteredQty,
   orderedBaseNote,
+  orderedBaseQuantity,
   parseDecimalToScaled,
   sumLineAmounts,
   quantityLimitText,
@@ -111,6 +112,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     if (!source) return null;
     const unit = unitsFor(line).find((option) => option.code === unitCode);
     const isSource = unitCode === (source.enteredUom?.code ?? line.enteredUomCode);
+    // The RR unit keeps its snapshot factor, matching the BE (a lot carton may differ from the product default).
     const factor = isSource ? source.conversionSnapshot : unit?.basePerUnit;
     if (!factor) return null;
     const otherLinkedBase = (rrDetailRes?.data?.purchaseLineLinks ?? [])
@@ -118,16 +120,18 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
     const remainingBase = Math.max(0, Number(source.approvedQtyBase || 0) - otherLinkedBase);
     const areaMm2 = isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
-    const roundArea = Boolean(source.product?.wholeBaseUnits && areaMm2 != null && unitCode !== source.baseUom?.code);
-    const base = maxEnteredQty(remainingBase, factor, roundArea);
-    return { limit: isSource ? capToApprovedEntered(base, source.approvedEnteredQty) : base, factor, roundArea, remainingBase, source };
+    const isCarton = Boolean(unit ? unit.isCarton : isSource ? source.enteredUom?.isCarton : false);
+    const isBase = unitCode === source.baseUom?.code;
+    const wholeBaseUnits = source.product?.wholeBaseUnits !== false;
+    const roundArea = Boolean(wholeBaseUnits && areaMm2 != null && !isBase);
+    const limit = maxEnteredQty(remainingBase, factor, roundArea, isCarton);
+    return { limit, factor, roundArea, isCarton, isBase, wholeBaseUnits, remainingBase, source };
   };
 
   const handleUnitChange = (line: DraftLineState, enteredUomCode: string) => {
-    const limit = limitFor(line, enteredUomCode);
-    if (!limit) return;
-    const unit = unitsFor(line).find((option) => option.code === enteredUomCode);
-    const enteredQty = String((unit?.isCarton ? limit.packaged : limit.exact) || '');
+    const ctx = limitContextFor(line, enteredUomCode);
+    if (!ctx) return;
+    const enteredQty = String((ctx.isCarton ? ctx.limit.packaged : ctx.limit.exact) || '');
     setDraftLines((prev) => prev.map((l) => l.localKey === line.localKey ? { ...l, enteredUomCode, enteredQty } : l));
   };
 
@@ -143,7 +147,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   }, [draftLines]);
 
   const getLineValidation = (line: DraftLineState) => {
-    const limit = limitFor(line);
+    const context = limitContextFor(line);
+    const limit = context?.limit ?? null;
     const parsedQty = parseDecimalToScaled(line.enteredQty);
     const showInvalidQty = Boolean(line.touchedQty || submitAttempted);
 
@@ -152,8 +157,21 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       if (showInvalidQty) {
         qtyError = 'Nhập số lượng lớn hơn 0, dùng dấu chấm cho phần thập phân.';
       }
+    } else if (
+      context &&
+      (context.isCarton || (context.isBase && context.wholeBaseUnits)) &&
+      parsedQty % 1_000_000n !== 0n
+    ) {
+      qtyError = context.isCarton
+        ? 'Số thùng phải là số nguyên'
+        : 'Số lượng theo đơn vị gốc phải là số nguyên';
     } else if (limit && exceedsQuantityLimit(parsedQty, limit)) {
       qtyError = quantityLimitText(limit, unitNameFor(line));
+    } else if (context?.roundArea) {
+      const ordered = orderedBaseQuantity(line.enteredQty, context.factor, true, context.remainingBase);
+      if (ordered && Number(ordered.over) > 0) {
+        qtyError = limit ? quantityLimitText(limit, unitNameFor(line)) : 'Số lượng đặt mua vượt giới hạn.';
+      }
     }
     const priceError = submitAttempted || line.unitPurchasePrice ? validateUnitPrice(line.unitPurchasePrice) : undefined;
     return { qtyError, noteError: validateLineNote(line.note), priceError };
@@ -167,6 +185,28 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     setDraftLines((prev) =>
       prev.map((l) => (l.localKey === localKey ? { ...l, enteredQty, touchedQty: true } : l)),
     );
+  };
+
+  const handleQtyBlur = (line: DraftLineState) => {
+    if (!line.enteredQty.trim()) return;
+    const ctx = limitContextFor(line);
+    if (!ctx) return;
+    const norm = normalizeQuantity(
+      line.enteredQty,
+      {
+        code: unitCodeFor(line),
+        basePerUnit: ctx.factor,
+        isCarton: ctx.isCarton,
+        areaMm2: ctx.roundArea ? '1' : null,
+        isBase: ctx.isBase,
+      },
+      ctx.wholeBaseUnits,
+    );
+    if (!norm.error && norm.enteredQty && norm.enteredQty !== line.enteredQty) {
+      setDraftLines((prev) =>
+        prev.map((l) => (l.localKey === line.localKey ? { ...l, enteredQty: norm.enteredQty, touchedQty: true } : l)),
+      );
+    }
   };
 
   const handleNoteChange = (localKey: string, note: string) => {
@@ -245,11 +285,25 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         }),
         lines: draftLines.map((line) => {
           const trimmedNote = line.note.trim();
+          const ctx = limitContextFor(line);
+          const norm = ctx?.roundArea
+            ? normalizeQuantity(
+                line.enteredQty,
+                {
+                  code: unitCodeFor(line),
+                  basePerUnit: ctx.factor,
+                  isCarton: ctx.isCarton,
+                  areaMm2: '1',
+                  isBase: ctx.isBase,
+                },
+                ctx.wholeBaseUnits,
+              )
+            : null;
           return {
             ...(line.persistedId ? { id: line.persistedId } : {}),
             rrLineId: line.rrLineId,
             approvalId: line.approvalId,
-            enteredQty: line.enteredQty.trim(),
+            enteredQty: norm && !norm.error ? norm.enteredQty : line.enteredQty.trim(),
             uomCode: unitCodeFor(line),
             unitPurchasePrice: line.unitPurchasePrice.trim(),
             ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -361,7 +415,24 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold text-text-main m-0">Số lượng, đơn giá &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
           <span className="text-sm text-text-secondary tabular-nums">
-            Tổng tiền: <strong className="text-brand">{Number(sumLineAmounts(draftLines)).toLocaleString('vi-VN')} VND</strong>
+            Tổng tiền:{' '}
+            <strong className="text-brand">
+              {formatCurrency(
+                sumLineAmounts(
+                  draftLines.map((l) => {
+                    const ctx = limitContextFor(l);
+                    return {
+                      unitPurchasePrice: l.unitPurchasePrice,
+                      enteredQty: l.enteredQty,
+                      factor: ctx?.factor,
+                      roundArea: ctx?.roundArea,
+                    };
+                  }),
+                ),
+                undefined,
+                VND_ONLY,
+              )}
+            </strong>
           </span>
         </div>
         {unitOptions.isError && (
@@ -440,7 +511,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-text-secondary mb-1">
-                      Đơn giá theo đơn vị đã chọn (VND)
+                      Đơn giá (VNĐ/{unitName})
                     </label>
                     <Input
                       inputMode="decimal"
@@ -449,9 +520,23 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       value={line.unitPurchasePrice}
                       disabled={locked}
                       onChange={(e) => handlePriceChange(line.localKey, e.target.value)}
+                      suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">VNĐ/{unitName}</span>}
                       className={`tabular-nums ${priceError ? 'border-rose-500! focus:border-rose-500!' : ''}`}
                     />
-                    {priceError && <div className="text-xs text-rose-600 mt-1">{priceError}</div>}
+                    {priceError ? (
+                      <div className="text-xs text-rose-600 mt-1">{priceError}</div>
+                    ) : (() => {
+                      const ctx = limitContextFor(line);
+                      const lineAmt = formatLineAmount(line.enteredQty, line.unitPurchasePrice, {
+                        factor: ctx?.factor,
+                        roundArea: ctx?.roundArea,
+                      });
+                      return lineAmt !== null && (
+                        <div className="text-xs text-text-secondary mt-1 tabular-nums">
+                          Thành tiền: <strong className="text-text-main">{lineAmt} VNĐ</strong>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-text-secondary mb-1">
@@ -467,6 +552,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       value={line.enteredQty}
                       disabled={locked}
                       onChange={(e) => handleQtyChange(line.localKey, e.target.value)}
+                      onBlur={() => handleQtyBlur(line)}
                       className="tabular-nums"
                     />
                     {qtyError ? (

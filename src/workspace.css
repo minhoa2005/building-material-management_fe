@@ -18,6 +18,8 @@
 .operations-page > section, .operations-page > form, .operations-page > .flex.flex-wrap { padding: 20px; background: var(--color-bg-card); border: 1px solid var(--color-border-divider); border-radius: 12px; }
 .operations-page :is(section,form) { min-width: 0; }
 .operations-page label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); min-width: 0; }
+/* antd form labels keep their own one-line layout: the column rule above put the required mark on its own line and stretched the label away from its field. */
+.operations-page .ant-form-item-label > label { display: inline-flex; flex-direction: row; align-items: center; gap: 0; }
 .operations-page :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]):not(.ant-input):not(.ant-select-input):not(.ant-select-search__field) { min-height: 42px; max-width: 100%; border: 1px solid var(--color-border-standard); border-radius: 8px; background: var(--color-bg-card); padding: 9px 12px; color: var(--color-text-main); font: inherit; }
 .operations-page input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--color-brand); }
 .operations-page button:not(.ant-btn):not(.ant-select-clear):not(.ant-pagination-item-link) { min-height: 42px; padding: 9px 16px; border: 1px solid var(--color-border-standard); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-brand); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
@@ -33,7 +35,7 @@
 .operations-page table tbody tr:last-child td { border-bottom: 0; }
 .operations-page table tbody tr:hover { background: var(--color-bg-row-active); }
 .operations-page a { text-underline-offset: 4px; }
-.operations-page > [role="alert"] { padding: 14px 18px; border: 1px solid var(--color-status-danger-border); background: var(--color-status-danger-light); color: var(--color-status-danger); border-radius: 10px; }
+.operations-page > [role="alert"]:not(.ant-alert) { padding: 14px 18px; border: 1px solid var(--color-status-danger-border); background: var(--color-status-danger-light); color: var(--color-status-danger); border-radius: 10px; }
 .operations-page > [role="status"] { padding: 14px 18px; border-radius: 10px; background: var(--color-status-success-light); color: var(--color-text-success); }
 .operations-page .ant-form-vertical .ant-form-item { margin-bottom: 16px !important; }
 .operations-page details { padding: 12px 0; border-bottom: 1px solid var(--color-border-divider); }

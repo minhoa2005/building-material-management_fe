@@ -34,7 +34,7 @@ const user = () => ({ click: async (element: HTMLElement) => { fireEvent.click(e
 async function chooseFirst(title: string) {
   await waitFor(() => expect(screen.getByRole('combobox', { name: new RegExp(title, 'i') })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
-  fireEvent.click(await screen.findByText(title.includes('khách') ? /^KH-001 · Khách 1$/ : /^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
+  fireEvent.click(await screen.findByText(/^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
 }
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);

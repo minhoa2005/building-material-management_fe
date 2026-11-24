@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { redactBookQuantities, type Plan, type Stocktake } from './api';
-import { coverage, hasDiscrepancy, isFullyExecuted, reconRows, remainingQuantity, selectedCountsOf } from './model';
+import type { Stocktake, StocktakeLine } from './api';
+import { coverage, deltaBreakdown, groupByLocation, isDifferent } from './model';
+
+const line = (snapshotId: string, locationId: string, changes: Partial<StocktakeLine> = {}): StocktakeLine => ({
+  snapshotId, origin: 'BOOK', locationId, batchId: 'b', productId: 'p', sku: 'SKU', productName: 'Gạch', manufacturerLot: 'L', qualityStatus: 'GOOD', ownerType: 'STORE',
+  uomCode: 'PIECE', uomName: 'Viên', bookQtyBase: '12', countedQtyBase: null, differenceBase: null, attemptCount: 0, status: 'NOT_COUNTED', attempts: [], settlement: null, recount: null, ...changes,
+});
+const counted = (snapshotId: string, locationId: string, qty: string, diff: string) =>
+  line(snapshotId, locationId, { countedQtyBase: qty, differenceBase: diff, attemptCount: 1, status: diff === '0' ? 'MATCHED' : 'DIFFERENCE' });
 
 const base = (overrides: Partial<Stocktake> = {}): Stocktake => ({
   id: 'KK - T - 261113 - 000001',
@@ -11,6 +18,7 @@ const base = (overrides: Partial<Stocktake> = {}): Stocktake => ({
   createdAt: '2026-11-13T00:00:00Z',
   header: { warehouseId: 'w', scopeVersion: 1, scopeLocationIds: ['l1', 'l2', 'l3'], assignedCounterIds: ['u'] },
   resolutionPlans: [],
+  lines: [line('s1', 'l1'), line('s2', 'l2', { origin: 'DISCOVERED', bookQtyBase: '0' })],
   snapshots: [
     { id: 's1', locationId: 'l1', batchId: 'b1', ownerType: 'STORE', qualityStatus: 'GOOD', bookQtyBase: '12', origin: 'BOOK' },
     { id: 's2', locationId: 'l2', batchId: 'b2', ownerType: 'STORE', qualityStatus: 'DAMAGED', bookQtyBase: '0', origin: 'DISCOVERED' },
@@ -20,70 +28,39 @@ const base = (overrides: Partial<Stocktake> = {}): Stocktake => ({
   ...overrides,
 });
 
-const count = (id: string, snapshotId: string | null, qty: string, attemptNo = 1, locationId = 'l1') =>
-  ({ id, snapshotId, countedQtyBase: qty, attemptNo, locationId, targetType: snapshotId ? 'STOCK' : 'EMPTY_LOCATION' }) as Stocktake['counts'][number];
+const emptyCount = (id: string, locationId: string) =>
+  ({ id, snapshotId: null, countedQtyBase: '0', attemptNo: 1, locationId, targetType: 'EMPTY_LOCATION' }) as Stocktake['counts'][number];
 
 describe('stocktake model', () => {
-  it('requires every snapshot and every location without a snapshot to be counted', () => {
+  it('requires every line and every location without a snapshot to be counted', () => {
     expect(coverage(base())).toEqual({ total: 3, counted: 0, missing: 3 });
-    const partial = base({ counts: [count('c1', 's1', '8'), count('c2', 's2', '4', 1, 'l2')] });
-    expect(coverage(partial)).toEqual({ total: 3, counted: 2, missing: 1 });
-    const full = base({ counts: [...partial.counts, count('c3', null, '0', 1, 'l3')] });
+    const partial = base({ lines: [counted('s1', 'l1', '8', '-4'), line('s2', 'l2')] });
+    expect(coverage(partial)).toEqual({ total: 3, counted: 1, missing: 2 });
+    const full = base({ lines: [counted('s1', 'l1', '8', '-4'), counted('s2', 'l2', '4', '4')], counts: [emptyCount('c3', 'l3')] });
     expect(coverage(full).missing).toBe(0);
   });
 
-  it('compares the selected counts with frozen book quantities, discovered stock having book 0', () => {
-    const doc = base({
-      workflowStatus: 'RECONCILING',
-      counts: [count('c1', 's1', '6'), count('c1b', 's1', '8', 2), count('c2', 's2', '4', 1, 'l2')],
-      header: { warehouseId: 'w', scopeVersion: 1, scopeLocationIds: ['l1', 'l2'], assignedCounterIds: ['u'], selectedCounts: [{ snapshotId: 's1', countId: 'c1b' }, { snapshotId: 's2', countId: 'c2' }] },
-    });
-    const rows = reconRows(doc);
-    expect(rows.map(r => r.diff)).toEqual(['-4', '4']);
-    expect(hasDiscrepancy(rows)).toBe(true);
-    expect(selectedCountsOf(doc, rows)).toEqual([{ snapshotId: 's1', countId: 'c1b' }, { snapshotId: 's2', countId: 'c2' }]);
+  it('flags only lines whose newest count differs from the book', () => {
+    expect(isDifferent(counted('s1', 'l1', '8', '-4'))).toBe(true);
+    expect(isDifferent(counted('s1', 'l1', '12', '0'))).toBe(false);
+    expect(isDifferent(line('s1', 'l1'))).toBe(false);
+    expect(isDifferent({ ...counted('s1', 'l1', '8', '-4'), status: 'SETTLED' })).toBe(false);
   });
 
-  it('reports no discrepancy when the latest counts match the book', () => {
-    const doc = base({ snapshots: [base().snapshots[0]], counts: [count('c1', 's1', '12')] });
-    expect(hasDiscrepancy(reconRows(doc))).toBe(false);
+  it('adds increases and decreases exactly and never across different units', () => {
+    const lines = [
+      counted('s1', 'l1', '9007199254740993.5', '0.25'),
+      counted('s2', 'l1', '1', '9007199254740993.5'),
+      { ...counted('s3', 'l1', '4', '-2'), uomName: 'Thùng' },
+    ];
+    expect(deltaBreakdown(lines)).toEqual([
+      { unit: 'Viên', increase: '9007199254740993.75', decrease: '0', net: '9007199254740993.75' },
+      { unit: 'Thùng', increase: '0', decrease: '-2', net: '-2' },
+    ]);
   });
 
-  it('removes book quantities from the cache only while counting (blind count)', () => {
-    expect(redactBookQuantities(base()).snapshots.every(s => s.bookQtyBase === undefined)).toBe(true);
-    const reconciling = base({ workflowStatus: 'RECONCILING' });
-    expect(redactBookQuantities(reconciling).snapshots[0].bookQtyBase).toBe('12');
-  });
-
-  it('does not replace a missing frozen quantity with zero', () => {
-    const doc = base({ counts: [count('c1', 's1', '8')] });
-    delete doc.snapshots[0].bookQtyBase;
-    expect(reconRows(doc)[0]).toMatchObject({ bookQtyBase: undefined, diff: undefined, countedQtyBase: '8' });
-  });
-
-  it('does not replace an explicit invalid selected attempt with a different count', () => {
-    const doc = base({ counts: [count('c1', 's1', '12'), count('foreign', 's2', '0')] });
-    for (const countId of ['missing', 'foreign', '']) {
-      doc.header.selectedCounts = [{ snapshotId: 's1', countId }];
-      expect(reconRows(doc)[0].count).toBeUndefined();
-    }
-  });
-
-  it('retains selected-versus-latest attempts and exact large fractional variance', () => {
-    const doc = base({ counts: [count('c1', 's1', '9007199254740993.5'), count('c2', 's1', '0', 2)] });
-    doc.snapshots[0].bookQtyBase = '9007199254740993.25';
-    doc.header.selectedCounts = [{ snapshotId: 's1', countId: 'c1' }];
-    expect(reconRows(doc)[0]).toMatchObject({ count: { id: 'c1' }, diff: '0.25' });
-  });
-
-  it('tracks plan execution by exact decimal quantity', () => {
-    const plan = {
-      items: [{ _id: 'i1', qtyBase: '4', productNameSnapshot: 'x', details: { actionKind: 'DELTA' } }],
-      executionRecords: [{ itemId: 'i1', quantityBase: '1.5' }],
-    } as unknown as Plan;
-    expect(remainingQuantity(plan, 'i1', '4')).toBe('2.5');
-    expect(isFullyExecuted(plan)).toBe(false);
-    plan.executionRecords.push({ itemId: 'i1', quantityBase: '2.5' });
-    expect(isFullyExecuted(plan)).toBe(true);
+  it('groups rows by location in the order of the slip scope', () => {
+    const rows = [{ locationId: 'l2' }, { locationId: 'l1' }, { locationId: 'l2' }];
+    expect(groupByLocation(rows, ['l1', 'l2', 'l3']).map(group => [group.locationId, group.rows.length])).toEqual([['l1', 1], ['l2', 2]]);
   });
 });

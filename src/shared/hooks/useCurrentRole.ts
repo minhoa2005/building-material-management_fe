@@ -83,7 +83,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'purchase_order:read', 'goods_receipt_inspection:read', 'goods_receipt_inspection:create',
     'goods_receipt_inspection:update', 'goods_receipt_inspection:post',
     'product:read', 'product_lot:read',
-    'product_lot:create', 'customer:read', 'warehouse_location:read', 'inventory:read',
+    'product_lot:create', 'product_lot:update', 'customer:read', 'warehouse_location:read', 'inventory:read',
     'stock_relocation:read', 'stock_relocation:create', 'stock_relocation:confirm',
     'stock_transfer:read', 'stock_transfer:create', 'stock_transfer:update',
     'stock_transfer:dispatch', 'stock_transfer:receive', 'sales_order:read', 'issue_request:read',

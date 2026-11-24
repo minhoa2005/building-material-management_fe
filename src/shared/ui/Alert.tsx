@@ -11,6 +11,6 @@ export type AlertProps = AntAlertProps;
  * Hộp thông báo / cảnh báo (Alert):
  * Dùng để hiển thị các thông điệp quan trọng tới người dùng (thành công, lỗi, cảnh báo, thông tin).
  */
-export const Alert: FC<AlertProps> = ({ className, ...props }) => (
-  <AntAlert className={clsx(className)} {...props} />
+export const Alert: FC<AlertProps> = ({ className, message, title, ...props }) => (
+  <AntAlert className={clsx(className)} title={title ?? message} {...props} />
 );

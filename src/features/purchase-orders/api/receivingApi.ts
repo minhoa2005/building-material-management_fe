@@ -1,4 +1,5 @@
 import { baseApi } from '@shared/lib';
+import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import { receivingDocumentDto, type NativeReceivingDocument } from './receivingMappers';
 import type { ApiResponse } from './purchaseOrdersApi';
 
@@ -31,15 +32,25 @@ export interface ReceivingDocumentLine {
   _id: string;
   lineNo?: number;
   note?: string;
+  poLineNote?: string | null;
+  purchaseOrderItemId?: string;
   holdingLocationId?: string;
   holdingLocationCode?: string;
+  destinationLocationId?: string;
+  destinationLocationCode?: string;
+  destinationLocationName?: string | null;
   productId?: string;
   productNameSnapshot?: string;
   productSkuSnapshot?: string;
+  productSpec?: ProductSpecInfo | null;
   enteredUomCodeSnapshot?: string;
   enteredUnit?: string;
   baseUnitSnapshot?: string;
   lotLabelSnapshot?: string;
+  lotSpec?: LotSpecInfo | null;
+  unitPurchasePrice?: string | null;
+  poEnteredUnit?: string | null;
+  receivedLineAmount?: string | null;
   enteredQty: string;
   qtyBase: string;
   lotId: string;
@@ -57,6 +68,7 @@ export interface ReceivingDocumentCapabilities {
   writeWarehouse?: boolean;
   edit?: boolean;
   confirm?: boolean;
+  correct?: boolean;
   post?: boolean;
   cancel?: boolean;
   reversePreflight?: boolean;
@@ -72,6 +84,7 @@ export interface ReceivingDocument {
   updatedAt?: string;
   reversed?: boolean;
   sourceInspection?: { id: string; documentNo: string };
+  replacedBy?: { _id: string; documentNo: string; workflowStatus: string } | null;
   capabilities?: ReceivingDocumentCapabilities;
   header: {
     arrivedAt?: string;
@@ -90,6 +103,9 @@ export interface ReceivingDocument {
     postedBy?: string;
     postedByName?: string;
     sourcePoVersion?: number;
+    previousInspectionId?: string;
+    correctionReason?: string;
+    cancelReason?: string;
   };
   lines?: ReceivingDocumentLine[];
   goodsReceiptId?: string | null;
@@ -109,6 +125,7 @@ export interface ReceivingContext {
     enteredUomCodeSnapshot?: string;
     baseUnitSnapshot?: string;
     productSkuSnapshot?: string;
+    productSpec?: ProductSpecInfo | null;
     note?: string | null;
   }>;
   locations: Array<{ _id: string; code: string; name?: string; kind: string }>;
@@ -116,12 +133,27 @@ export interface ReceivingContext {
     id: string;
     productId: string;
     manufacturerLot: string;
+    tone?: string | null;
+    calibre?: string | null;
     piecesPerCarton: number;
     cartonLengthMm?: string;
     cartonWidthMm?: string;
     cartonHeightMm?: string;
   }>;
-  products?: Array<{ id: string; baseUnit: string; lengthMm: string | null; widthMm: string | null }>;
+  products?: Array<{
+    id: string;
+    sku?: string | null;
+    name?: string | null;
+    manufacturerCode?: string | null;
+    material?: string | null;
+    surface?: string | null;
+    color?: string | null;
+    description?: string | null;
+    baseUnit: string;
+    lengthMm: string | null;
+    widthMm: string | null;
+    heightMm?: string | null;
+  }>;
   cartonUnits?: string[];
   quantities: Array<{
     lineId: string;
@@ -165,7 +197,7 @@ export const receivingApi = baseApi.injectEndpoints({
           expectedPoVersion: number;
           operationKey: string;
           reason: string;
-          evidenceIds: string[];
+          evidenceIds?: string[];
         };
       }
     >({
@@ -174,7 +206,7 @@ export const receivingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers'],
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers', 'NativeStock', 'WarehouseLocations'],
     }),
 
     purchaseEvidence: builder.query<ApiResponse<{ items: Array<{ id: string; originalName: string }> }>, string>({
@@ -204,7 +236,7 @@ export const receivingApi = baseApi.injectEndpoints({
         return { ...args, url };
       },
       invalidatesTags: (_r, error) =>
-        error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers'],
+        error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers', 'NativeStock', 'WarehouseLocations'],
     }),
 
   }),

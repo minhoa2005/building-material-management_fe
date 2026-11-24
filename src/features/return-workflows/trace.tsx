@@ -77,7 +77,7 @@ export function WorkflowTracePage() {
         title: ['Lượng thực tế', 'Nguồn trước', 'Nguồn sau', 'Đích trước', 'Đích sau'][index],
         dataIndex: key,
         align: 'right' as const,
-        render: (value: string) => value ?? '—',
+        render: (value: string | null) => value ?? '—',
       })),
     ],
     reservations: ['reservedQty', 'consumedQty', 'releasedQty', 'movedQty'].map((key, index) => ({

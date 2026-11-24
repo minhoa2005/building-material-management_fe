@@ -5,7 +5,8 @@ import { Alert, Button, Result, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { errorText } from '@features/sales-execution';
-import { useResolutionPlanListQuery, useStocktakeLabels, useStocktakeLookupsQuery } from '@features/stocktakes';
+import { useStocktakeLabels, useStocktakeLookupsQuery } from '@features/stocktakes';
+import { useResolutionPlanListQuery } from '../resolutionApi';
 import { userName, userNameMap } from '../format';
 import { AdjustmentFilterDrawer } from './components/AdjustmentFilterDrawer';
 import { AdjustmentRequestsTable, buildRequestColumns } from './components/AdjustmentRequestsTable';
@@ -31,16 +32,14 @@ export function LiveAdjustmentsPage() {
   const lookups = useStocktakeLookupsQuery(undefined, { skip: !canLookup });
   const labels = useStocktakeLabels();
   const users = useMemo(() => userNameMap(q.data?.lookups.users), [q.data]);
-  const warehouseNames = useMemo(() => new Map((q.data?.lookups.warehouses ?? []).map(w => [w.id, `${w.code} · ${w.name}`])), [q.data]);
   const columns = useMemo(() => buildRequestColumns({
-    warehouse: id => warehouseNames.get(id) ?? labels.warehouse(id),
     user: id => userName(users, id),
     canOpenStocktake,
-  }), [warehouseNames, labels, users, canOpenStocktake]);
+  }), [users, canOpenStocktake]);
   const tags = filterTags(applied, labels);
   const filtered = !!search || hasFilters(applied);
 
-  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem yêu cầu điều chỉnh tồn kho"/></main>;
+  if (!canRead) return <main className={pageClass} style={pageStyle}><Result status="403" title="Bạn không có quyền xem lịch sử phương án"/></main>;
 
   const apply = (next: AdjustmentFilters) => { setApplied(next); setPage(1); };
   const openDrawer = () => { setDraft(applied); setDrawerOpen(true); };
@@ -49,16 +48,16 @@ export function LiveAdjustmentsPage() {
   return <main className={pageClass} style={pageStyle}>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Yêu cầu điều chỉnh tồn kho</h1>
-        <p className="text-sm leading-normal text-text-secondary">Màn hình chỉ xem. Duyệt, ghi nhận thực hiện và chốt được thực hiện tại đợt kiểm kê.</p>
+        <h1 className="text-2xl font-semibold">Lịch sử phương án</h1>
+        <p className="text-text-secondary">Chỉ xem: các phương án xử lý chênh lệch kiểm kê lập trước ngày 22/11/2026. Từ nay Chủ cửa hàng duyệt chênh lệch ngay trên phiếu kiểm kê.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => q.refetch()}>Tải lại</Button>
-        <ExcelExportButton url="/stocktakes/resolution-plans" title="Dieu chinh ton kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+        <ExcelExportButton url="/stocktakes/resolution-plans" title="Lịch sử phương án" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
       </div>
     </div>
     <div className="flex flex-col items-end gap-2">
-      <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã yêu cầu hoặc mã đợt kiểm kê" hasActiveFilter={hasFilters(applied)}
+      <SearchFilterInput width={360} className="max-w-full" value={searchText} placeholder="Tìm theo mã phương án hoặc mã phiếu kiểm kê" hasActiveFilter={hasFilters(applied)}
         onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
       {tags.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
         {tags.map(t => <Tag key={t.key} closable closeIcon={<CloseOutlined aria-label={`Bỏ bộ lọc ${t.label}`}/>}

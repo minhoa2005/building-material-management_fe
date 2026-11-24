@@ -2,7 +2,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckSquareOutlined } from '@ant-design/icons';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
-  Alert,
   Button,
   DetailPageSkeleton,
   PageContainer,
@@ -78,17 +77,12 @@ export const ReplenishmentCreatePage: React.FC = () => {
     );
   }
 
-  if (
-    isEdit &&
-    detailData &&
-    detailData.workflowStatus !== 'DRAFT' &&
-    detailData.workflowStatus !== 'REVISION_REQUIRED'
-  ) {
+  if (isEdit && detailData && detailData.workflowStatus !== 'DRAFT') {
     return (
       <Result
         status="403"
         title="Không thể chỉnh sửa đề nghị này"
-        subTitle="Chỉ có thể chỉnh sửa đề nghị ở trạng thái Bản nháp hoặc Yêu cầu sửa."
+        subTitle="Chỉ có thể chỉnh sửa đề nghị ở trạng thái Bản nháp."
         extra={
           <Button
             variant="outline"
@@ -149,16 +143,6 @@ export const ReplenishmentCreatePage: React.FC = () => {
           Quay lại
         </Button>
       </div>
-      {isEdit &&
-        detailData?.workflowStatus === 'REVISION_REQUIRED' &&
-        detailData.latestDecision?.reason && (
-          <Alert
-            type="warning"
-            showIcon
-            message="Yêu cầu chỉnh sửa từ chủ cửa hàng"
-            description={detailData.latestDecision.reason}
-          />
-        )}
       <ReplenishmentDraftEditor
         key={initialData ? `${initialData.id}:${initialData.version}` : 'create'}
         initialData={initialData}

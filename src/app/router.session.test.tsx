@@ -27,7 +27,11 @@ describe('session navigation', () => {
     expect(replenishmentsApi.endpoints.getReplenishments.select(args)(store.getState()).data?.data.items[0].id).toBe('owner-only');
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/login'] });
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập hệ thống/i }));
+    const submit = await screen.findByRole('button', { name: /Đăng nhập hệ thống/i });
+    // The login form is no longer prefilled with demo credentials (23/11/2026).
+    fireEvent.change(document.getElementById('username') as HTMLElement, { target: { value: 'user@example.test' } });
+    fireEvent.change(document.getElementById('password') as HTMLElement, { target: { value: 'Secret123' } });
+    fireEvent.click(submit);
     await waitFor(() => expect(localStorage.getItem('claim_access_token')).toBe('sales-token'));
     expect(replenishmentsApi.endpoints.getReplenishments.select(args)(store.getState()).data).toBeUndefined();
     router.dispose();
@@ -111,7 +115,11 @@ describe('session navigation', () => {
     const visited: string[] = [];
     const unsubscribe = router.subscribe((state) => visited.push(state.location.pathname));
     render(<Provider store={store}><RouterProvider router={router} /></Provider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập hệ thống/i }));
+    const submit = await screen.findByRole('button', { name: /Đăng nhập hệ thống/i });
+    // The login form is no longer prefilled with demo credentials (23/11/2026).
+    fireEvent.change(document.getElementById('username') as HTMLElement, { target: { value: 'user@example.test' } });
+    fireEvent.change(document.getElementById('password') as HTMLElement, { target: { value: 'Secret123' } });
+    fireEvent.click(submit);
     await screen.findByText('Kho vận test');
     expect(router.state.historyAction).toBe('REPLACE');
     await router.navigate(-1);

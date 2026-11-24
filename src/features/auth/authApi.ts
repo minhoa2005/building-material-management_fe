@@ -32,6 +32,13 @@ export interface CurrentUserProfile {
   warehouseIds?: string[];
 }
 
+export interface ForgotPasswordOtpChallenge {
+  challengeToken: string;
+  maskedEmail: string;
+  expiresAt: string;
+  resendAfterSeconds: number;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   message: string;
@@ -46,6 +53,16 @@ export const authApi = baseApi.injectEndpoints({
         method: 'POST',
         body: credentials,
       }),
+    }),
+    forgotPassword: builder.mutation<{ success: boolean; message: string }, { email: string }>({
+      query: (body) => ({ url: '/auth/forgot-password', method: 'POST', body }),
+    }),
+    // Forgot password, OTP option: code to the account email, then the user chooses the new password.
+    forgotPasswordOtp: builder.mutation<ApiResponse<ForgotPasswordOtpChallenge>, { email: string }>({
+      query: (body) => ({ url: '/auth/forgot-password/otp', method: 'POST', body }),
+    }),
+    resetPasswordWithOtp: builder.mutation<{ success: boolean; message: string }, { challengeToken: string; otp: string; newPassword: string }>({
+      query: (body) => ({ url: '/auth/forgot-password/reset', method: 'POST', body }),
     }),
     logout: builder.mutation<{ success: boolean; message: string }, void>({
       query: () => ({
@@ -63,6 +80,9 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useForgotPasswordMutation,
+  useForgotPasswordOtpMutation,
+  useResetPasswordWithOtpMutation,
   useLogoutMutation,
   useGetMeQuery,
   useLazyGetMeQuery,

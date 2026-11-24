@@ -105,8 +105,8 @@ export function getFirstSidebarRouteForRole(
 }
 
 export const routesConfig: AppRouteItem[] = [
-  { path: '/opening-stocks', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read', sidebar: { label: 'Tồn Đầu Kỳ', key: '/opening-stocks', order: 14.5 } } },
-  { path: '/opening-stocks/:id', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Phiếu tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read' } },
+  { path: '/settings/opening-stocks', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read', sidebar: { label: 'Tồn Đầu Kỳ', key: '/settings/opening-stocks', order: 13.5 } } },
+  { path: '/settings/opening-stocks/:id', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Phiếu tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read' } },
   {
     path: '/',
     redirect: '/login',
@@ -124,6 +124,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Bảng Điều Hành - Chủ Cửa Hàng',
       requiresAuth: true,
       allowedRoles: ['owner'],
+      requiredPermission: 'dashboard:read',
       sidebar: {
         label: 'Bảng Điều Hành',
         sectionTitle: 'CHỦ CỬA HÀNG',
@@ -261,16 +262,32 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/stocktake-plans',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlansPage })),
+    ),
+    meta: {
+      title: 'Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+      sidebar: {
+        label: 'Kế Hoạch Kiểm Kê',
+        key: '/stocktake-plans',
+        order: 6.8,
+      },
+    },
+  },
+  {
     path: '/stocktakes',
     lazyComponent: lazy(() =>
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakesPage })),
     ),
     meta: {
-      title: 'Đợt Kiểm Kê Kho',
+      title: 'Phiếu Kiểm Kho',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
-        label: 'Kiểm Kê Kho',
+        label: 'Phiếu Kiểm Kho',
         key: '/stocktakes',
         order: 7,
       },
@@ -282,14 +299,10 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentsPage })),
     ),
     meta: {
-      title: 'Điều Chỉnh Tồn Kho',
+      title: 'Lịch Sử Phương Án',
       requiresAuth: true,
       requiredPermission: 'stock_adjustment:read',
-      sidebar: {
-        label: 'Duyệt Điều Chỉnh',
-        key: '/adjustments',
-        order: 8,
-      },
+      // Legacy read-only data (resolution plans before 22/11/2026): reachable by URL, not listed in the menu.
     },
   },
   {
@@ -298,7 +311,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/adjustments/live').then((m) => ({ default: m.LiveAdjustmentDetailPage })),
     ),
     meta: {
-      title: 'Chi Tiết Điều Chỉnh',
+      title: 'Chi Tiết Phương Án',
       requiresAuth: true,
       requiredPermission: 'stock_adjustment:read',
     },
@@ -374,6 +387,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Chính Sách Bán Hàng & Ngưỡng Kho',
       requiresAuth: true,
       allowedRoles: ['owner'],
+      requiredPermission: 'sales_policy:read',
       sidebar: {
         label: 'Chính Sách Bán Hàng',
         key: '/settings/sales-policy',
@@ -720,12 +734,34 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/stocktake-plans/create',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlanCreatePage })),
+    ),
+    meta: {
+      title: 'Lập Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      requiredPermission: 'stocktake:create',
+    },
+  },
+  {
+    path: '/stocktake-plans/:id',
+    lazyComponent: lazy(() =>
+      import('@features/stocktakes/plans').then((m) => ({ default: m.StocktakePlanPage })),
+    ),
+    meta: {
+      title: 'Chi Tiết Kế Hoạch Kiểm Kê',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'warehouse'],
+    },
+  },
+  {
     path: '/stocktakes/create',
     lazyComponent: lazy(() =>
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakeCreatePage })),
     ),
     meta: {
-      title: 'Lập Kế Hoạch Kiểm Kê',
+      title: 'Tạo Phiếu Kiểm Kho',
       requiresAuth: true,
       requiredPermission: 'stocktake:create',
     },
@@ -736,7 +772,7 @@ export const routesConfig: AppRouteItem[] = [
       import('@features/stocktakes/live').then((m) => ({ default: m.LiveStocktakePage })),
     ),
     meta: {
-      title: 'Chi Tiết Đợt Kiểm Kê',
+      title: 'Chi Tiết Phiếu Kiểm Kho',
       requiresAuth: true,
       allowedRoles: ['owner', 'warehouse'],
     },
@@ -976,6 +1012,21 @@ export const routesConfig: AppRouteItem[] = [
   },
 
   // ==========================================
+  // THÔNG TIN TÀI KHOẢN (mọi vai trò đã đăng nhập)
+  // ==========================================
+  {
+    // Kept outside /accounts/* so it does not inherit the admin-only `user:read` route permission.
+    path: '/profile',
+    lazyComponent: lazy(() =>
+      import('@features/profile').then((m) => ({ default: m.ProfilePage })),
+    ),
+    meta: {
+      title: 'Thông Tin Tài Khoản',
+      requiresAuth: true,
+    },
+  },
+
+  // ==========================================
   // QUẢN TRỊ TÀI KHOẢN & NGHIỆP VỤ KHÁC
   // ==========================================
   {
@@ -1031,6 +1082,37 @@ export const routesConfig: AppRouteItem[] = [
         key: '/accounts/roles',
         order: 21,
       },
+    },
+  },
+  // System administration (23/11/2026). Access follows the permission, not only the role.
+  {
+    path: '/system/audit-logs',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.AuditLogPage }))),
+    meta: {
+      title: 'Nhật Ký Hệ Thống',
+      requiresAuth: true,
+      requiredPermission: 'audit_log:read',
+      sidebar: { label: 'Nhật Ký Hệ Thống', sectionTitle: 'HỆ THỐNG & TÀI KHOẢN', key: '/system/audit-logs', order: 22 },
+    },
+  },
+  {
+    path: '/system/api-endpoints',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.ApiCataloguePage }))),
+    meta: {
+      title: 'Danh Mục API',
+      requiresAuth: true,
+      requiredPermission: 'api_catalogue:read',
+      sidebar: { label: 'Danh Mục API', key: '/system/api-endpoints', order: 23 },
+    },
+  },
+  {
+    path: '/system/monitor',
+    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.SystemMonitorPage }))),
+    meta: {
+      title: 'Giám Sát Server',
+      requiresAuth: true,
+      requiredPermission: 'system_monitor:read',
+      sidebar: { label: 'Giám Sát Server', key: '/system/monitor', order: 24 },
     },
   },
   { path: '/orders/create', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.CreateSalesOrderPage}))), meta: {title:'Tạo đơn bán',requiresAuth:true,requiredPermission:'sales_order:create'} },

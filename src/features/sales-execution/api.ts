@@ -9,6 +9,8 @@ export type Item = {
     enteredQty: string;
     baseUnitsPerUnit: string;
     qtyBase: string;
+    /** Base unit the `*QtyBase` quantities are expressed in (document item snapshot). */
+    baseUnitSnapshot?: string;
     unitSellingPrice?: string;
     actualQtyBase?: string;
     grossIssuedQtyBase?: string;
@@ -23,6 +25,8 @@ export type Document = {
     createdAt: string;
     items: Item[];
     header: Record<string, string>;
+    /** ISO 4217 code of a sales order; the price fields of its lines are in this currency. */
+    currencyCode?: string;
     source?: {
         sourceSystem: string;
         referenceNo: string;
@@ -33,6 +37,10 @@ export type Document = {
         originalName: string;
     }[];
     salesOrder?: { id: string; documentNo: string };
+    deliverySchedule?: {
+        documentNo: string;
+        deliveries: { id: string; seq: number; plannedOn: string; warehouseName?: string; status: string }[];
+    } | null;
     issueRequest?: { id: string; documentNo: string };
     failedDeliveryReceipts?: Document[];
     deliveryConfirmations?: Document[];
@@ -101,6 +109,7 @@ export type Options = {
         warehouseId: string;
         code: string;
         locationType: string;
+        lockedByStocktake?: boolean;
     }[];
     holdingPoints: {
         id: string;
@@ -112,6 +121,8 @@ export type Options = {
         batchId: string;
         version: number;
         availableQtyBase: string;
+        /** Stock in a location frozen by a stocktake: `availableQtyBase` is 0 and it must not be offered. */
+        lockedByStocktake?: boolean;
         quantityBase: string;
         firstReceivedAt?: string | null;
     }[];

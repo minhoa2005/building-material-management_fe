@@ -26,3 +26,26 @@ it('cancels only the untransferred remainder with an explicit reason', async () 
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do hủy' }), { target: { value: 'Dừng chuyển' } }); fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
   await waitFor(() => expect(done).toHaveBeenCalledTimes(1)); expect(mocks.cancel.mock.calls[0][0].body).toMatchObject({ expectedVersion: 2, reason: 'Dừng chuyển' }); expect(mocks.confirm).not.toHaveBeenCalled();
 });
+
+it('confirms sealed cartons and loose pieces independently while retaining both line IDs on retry', async () => {
+ const done=vi.fn();const mixed:LocationMoveDetail={...doc,lines:[
+  {...doc.lines[0],id:'sealed',packagingState:'SEALED',perCarton:'4',plannedQtyBase:'40',actualQtyBase:'0',remainingQtyBase:'40'},
+  {...doc.lines[0],id:'loose',lineNo:2,packagingState:'LOOSE',perCarton:'4',plannedQtyBase:'1',actualQtyBase:'0',remainingQtyBase:'1'},
+ ]};
+ mocks.confirm.mockReturnValueOnce({unwrap:()=>Promise.reject({status:'FETCH_ERROR'})}).mockReturnValueOnce({unwrap:()=>Promise.resolve({})});
+ render(<MemoryRouter><MoveActions doc={mixed} canConfirm canCancel onDone={done}/></MemoryRouter>);
+ const cartons=screen.getByRole('textbox',{name:'Thực chuyển Gạch dòng 1 - số Thùng'});
+ const loose=screen.getByRole('textbox',{name:'Thực chuyển Gạch dòng 2 - số PIECE lẻ'});
+ expect(screen.queryByRole('textbox',{name:'Thực chuyển Gạch dòng 1 - số PIECE lẻ'})).not.toBeInTheDocument();
+ fireEvent.change(cartons,{target:{value:'1.5'}});
+ fireEvent.click(screen.getByRole('button',{name:'Xác nhận lượng vừa chuyển'}));
+ expect(screen.getByRole('alert')).toHaveTextContent('ít nhất một dòng');
+ fireEvent.change(cartons,{target:{value:'10'}});fireEvent.change(loose,{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Xác nhận lượng vừa chuyển'}));
+ expect(screen.getByRole('dialog')).toHaveTextContent('Thùng nguyên');expect(screen.getByRole('dialog')).toHaveTextContent('Hàng rời');
+ fireEvent.click(screen.getByRole('button',{name:'Xác nhận chuyển'}));await screen.findByRole('button',{name:'Kiểm tra / thử lại'});
+ expect(cartons).toBeDisabled();expect(loose).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'Kiểm tra / thử lại'}));await waitFor(()=>expect(done).toHaveBeenCalledTimes(1));
+ expect(mocks.confirm.mock.calls[0][0]).toEqual(mocks.confirm.mock.calls[1][0]);
+ expect(mocks.confirm.mock.calls[0][0].body.lines).toEqual([{lineId:'sealed',actualQtyBase:'40'},{lineId:'loose',actualQtyBase:'1'}]);
+});
