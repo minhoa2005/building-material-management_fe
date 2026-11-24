@@ -139,9 +139,9 @@ export function ReconciliationTable({ doc, labels, canApprove, canRecount, legac
   const totals = deltaBreakdown(approveLines.filter(isDifferent));
   const posted = approveLines.filter(isDifferent).length;
 
-  return <section className="min-w-0 space-y-4" aria-label="Đối chiếu chênh lệch">
+  return <section className="min-w-0 space-y-4" aria-label="Chốt phiếu kiểm kho">
     <h2 className="text-lg font-semibold">Chốt phiếu kiểm kho</h2>
-    <p className="text-sm leading-normal text-text-secondary">Chủ cửa hàng tích các dòng cần xử lý, sau đó duyệt chênh lệch để chốt và cập nhật tồn kho, hoặc yêu cầu đếm lại.</p>
+    <p className="text-sm leading-normal text-text-secondary">Tích các dòng chênh lệch rồi duyệt để chốt và cập nhật tồn kho; có thể yêu cầu đếm lại nếu số liệu chưa hợp lý.</p>
     {done && <Alert type="success" showIcon closable message={done} onClose={() => setDone('')}/>}
     {settledCount > 0 && unsettled.length > 0 && <Alert type="info" showIcon message={`Đã duyệt ${settledCount}/${doc.lines.length} dòng. Phiếu vẫn mở và các vị trí vẫn bị khóa cho tới khi duyệt hoặc đếm lại hết các dòng còn lại.`}/>}
     {canDecide && (
