@@ -37,6 +37,10 @@ export type Document = {
         originalName: string;
     }[];
     salesOrder?: { id: string; documentNo: string };
+    deliverySchedule?: {
+        documentNo: string;
+        deliveries: { id: string; seq: number; plannedOn: string; warehouseName?: string; status: string }[];
+    } | null;
     issueRequest?: { id: string; documentNo: string };
     failedDeliveryReceipts?: Document[];
     deliveryConfirmations?: Document[];
