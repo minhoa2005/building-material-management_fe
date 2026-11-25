@@ -200,13 +200,18 @@ const ReplenishmentDetailContent: React.FC<{
     isWarehouseOrSales &&
     (hasUpdate || isMockStoreId) &&
     (normalizedStatus === 'DRAFT' || storeOrder?.status === 'draft');
+  const hasActivePurchaseOrder = Boolean(
+    detailData?.purchaseReferences?.some(
+      (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
+    ),
+  );
   const canCancel = Boolean(
     detailData &&
       (canEdit ||
         (isOwner &&
           hasApproval &&
           detailData.workflowStatus === 'APPROVED' &&
-          !detailData.purchaseReferences.length) ||
+          !hasActivePurchaseOrder) ||
         (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')),
   );
 

@@ -21,7 +21,7 @@ import {
 } from '@shared/ui';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
 import { useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
 import { OtherReceiptDetail } from './OtherReceiptDetail';
 import { SourceReceiptDetail } from './SourceReceiptDetail';

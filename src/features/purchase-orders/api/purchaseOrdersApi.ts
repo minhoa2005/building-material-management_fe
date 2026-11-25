@@ -1,14 +1,8 @@
 import { baseApi } from '@shared/lib';
 import type { ProductSpecInfo } from '@shared/components';
+import type { ApiResponse } from '@shared/api/apiResponse';
 
-export interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  code?: string;
-  fieldErrors?: Array<{ field: string; message: string }>;
-  details?: Record<string, unknown>;
-}
+export type { ApiResponse };
 
 export interface PurchaseOrderLinePreview {
   lineId: string;

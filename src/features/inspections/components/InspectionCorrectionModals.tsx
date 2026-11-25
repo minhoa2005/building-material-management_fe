@@ -5,7 +5,7 @@ import { Alert, Button, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useRetryableCommand } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
-import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import {
   useReplaceInspectionMutation,
   type CorrectionBlocker,

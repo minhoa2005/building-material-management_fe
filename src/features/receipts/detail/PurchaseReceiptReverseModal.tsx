@@ -1,13 +1,13 @@
 import React, { useId, useState } from 'react';
 import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
-import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from './PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import {
   useReversePurchaseReceiptMutation,
   useReversalPreflightQuery,
   type ReceivingDocument,
-} from '../../../../api/receivingApi';
+} from '@features/receiving/api/receivingApi';
 
 interface PurchaseReceiptReverseModalProps {
   open: boolean;

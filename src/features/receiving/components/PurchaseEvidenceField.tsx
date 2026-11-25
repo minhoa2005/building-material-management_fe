@@ -6,7 +6,7 @@ import {
   useAttachPurchaseEvidenceMutation,
   usePurchaseEvidenceQuery,
   useUploadPurchaseEvidenceMutation,
-} from '../../../../api/receivingApi';
+} from '../api/receivingApi';
 
 export const MAX_EVIDENCE_FILES = 5;
 

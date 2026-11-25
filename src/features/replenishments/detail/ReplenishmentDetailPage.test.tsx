@@ -482,6 +482,104 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(within(dialog).getByText(/Hủy đề nghị nhập hàng: RR-20261027-0001/)).toBeInTheDocument();
   });
 
+  it('shows Hủy phiếu for owner on APPROVED requests when only CANCELLED purchase orders exist in history', async () => {
+    let capturedCancelBody: Record<string, unknown> | null = null;
+    const { mockApprovedReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockApprovedReplenishmentDetail,
+            id: '671e00000000000000000104',
+            documentNo: 'RR-APPROVED-CANCELLED-PO',
+            workflowStatus: 'APPROVED',
+            purchaseReferences: [
+              {
+                id: 'po-cancelled-1',
+                documentKind: 'PO',
+                access: 'READABLE',
+                documentNo: 'PO-202610-099',
+                workflowStatus: 'CANCELLED',
+                version: 2,
+              },
+            ],
+          },
+        }),
+      ),
+      http.post('*/replenishments/:id/cancel', async ({ request }) => {
+        capturedCancelBody = (await request.json()) as Record<string, unknown> | null;
+        return HttpResponse.json({
+          success: true,
+          data: { id: '671e00000000000000000104' },
+        });
+      }),
+    );
+
+    renderApiDetail('671e00000000000000000104', 'owner', [
+      'replenishment_request:read',
+      'replenishment_request:approve',
+    ]);
+
+    const cancelBtn = await screen.findByRole('button', { name: /Hủy phiếu/i });
+    fireEvent.click(cancelBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Lý do hủy đề nghị/i), {
+      target: { value: 'PO đã hủy, không cần nhập nữa' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận hủy/i }));
+
+    await waitFor(() => expect(capturedCancelBody).not.toBeNull());
+    expect(capturedCancelBody).toMatchObject({
+      expectedVersion: 1,
+      reason: 'PO đã hủy, không cần nhập nữa',
+    });
+  });
+
+  it('hides Hủy phiếu for owner on APPROVED requests when an active purchase order exists alongside cancelled ones', async () => {
+    const { mockApprovedReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockApprovedReplenishmentDetail,
+            id: '671e00000000000000000105',
+            documentNo: 'RR-APPROVED-ACTIVE-PO',
+            workflowStatus: 'APPROVED',
+            purchaseReferences: [
+              {
+                id: 'po-cancelled-1',
+                documentKind: 'PO',
+                access: 'READABLE',
+                documentNo: 'PO-202610-099',
+                workflowStatus: 'CANCELLED',
+                version: 2,
+              },
+              {
+                id: 'po-active-1',
+                documentKind: 'PO',
+                access: 'READABLE',
+                documentNo: 'PO-202610-100',
+                workflowStatus: 'OPEN',
+                version: 1,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000105', 'owner', [
+      'replenishment_request:read',
+      'replenishment_request:approve',
+    ]);
+
+    await screen.findByRole('heading', { name: 'RR-APPROVED-ACTIVE-PO' });
+    expect(screen.queryByRole('button', { name: /Hủy phiếu/i })).not.toBeInTheDocument();
+  });
+
   it('keeps the source check in the approval dialog', async () => {
     renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
 

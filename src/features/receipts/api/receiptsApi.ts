@@ -1,8 +1,8 @@
 import { baseApi } from '@shared/lib';
 import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
-import { receivingDocumentDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
-import type { PackagingSnapshot, ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import { receivingDocumentDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
+import type { PackagingSnapshot, ReceivingDocument } from '@features/receiving/api/receivingApi';
 import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
 
 export type GoodsReceiptKind =
