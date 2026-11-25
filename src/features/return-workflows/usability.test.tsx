@@ -120,6 +120,34 @@ it('splits a customer source into independent blank parts while enforcing the co
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   expect(state.mutate.mock.calls[0][0].body.lines.map((line: Record<string, string>) => [line.salesIssueLineId, line.qtyBase])).toEqual([['source', '4'], ['source', '2']]);
 });
+it('lets Sales allocate one return request across the lots recorded on a Goods Issue', async () => {
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', sourceLots: [
+    { lotId: 'lot1', manufacturerLot: 'LOT-01', quantityBase: '4', availableQty: '4' },
+    { lotId: 'lot2', manufacturerLot: 'LOT-02', quantityBase: '2', availableQty: '2' },
+  ] }];
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  await chooseFirst('dòng nguồn');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tên khách hàng' }), { target: { value: 'Multi lot customer' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lô hàng khách trả' }));
+  fireEvent.click(await screen.findByText('LOT-01 · còn 4 Viên'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('LOT-01'));
+  await chooseFirst('dòng nguồn');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lô hàng khách trả' }));
+  fireEvent.click(await screen.findByText('LOT-02 · còn 2 Viên'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Số lượng phần 2' })).toHaveValue('1'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Verified batch labels' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  expect(state.mutate.mock.calls[0][0].body.lines.map((line: Record<string, string>) => [line.salesIssueLineId, line.lotId, line.qtyBase])).toEqual([
+    ['source', 'lot1', '2'], ['source', 'lot2', '1'],
+  ]);
+});
 const doc: WorkflowDocument = { _id: 'return', documentNo: 'SR-01', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 1, header: { warehouseId: 'w1' }, lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '10', baseUnitSnapshot: 'Viên' }], evidence: [] };
 const options = { locations: [] } as unknown as WorkflowOptions;
 it('resumes an older approved defect plan when the newest plan has already been executed', () => {
