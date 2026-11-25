@@ -6,6 +6,7 @@ import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Modal, PageContainer, PageHeader, Table, Tag, DetailPageSkeleton } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatQuantity } from '@shared/lib/format';
+import { compareDecimal } from '@shared/lib/decimal';
 import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
@@ -35,6 +36,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const can = (permission: string) => optionsQuery.data?.permissions.includes(permission) ?? false;
   const actions: [Action, string][] = [];
   const s = doc.workflowStatus;
+  const canCloseSupplierReturn = resource === 'supplier-returns' && Boolean(doc.lines?.length) && doc.lines!.every(line => {
+    const progress = line.progress;
+    return progress?.agreed !== undefined && progress.dispatched !== undefined && progress.acknowledged !== undefined &&
+      compareDecimal(progress.dispatched, progress.agreed) === 0 && compareDecimal(progress.acknowledged, progress.dispatched) === 0;
+  });
   if (resource === 'defects') {
     const proposals = doc.dispositions ?? [];
     if (can('defect:create') && ['OPEN', 'PARTIAL'].includes(s) && doc.lines?.some(line => line.progress?.proposable === undefined || Number(line.progress.proposable) > 0)) actions.push(['proposals', 'Đề xuất xử lý mới']);
@@ -69,6 +75,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       actions.push(['acknowledgement', 'Ghi biên nhận NCC']);
     if (
       can('supplier_return:close') &&
+      canCloseSupplierReturn &&
       ['ACKNOWLEDGED', 'AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s)
     )
       actions.push(['close', 'Đối chiếu và đóng phiếu']);
@@ -159,6 +166,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
               ),
             },
+            ...(resource === 'customer-returns'
+              ? [{ title: 'Lý do trả', render: (_: unknown, line: Line) => line.details?.reason || '—' }]
+              : []),
             {
               title: 'Lô',
               dataIndex: 'lotId',

@@ -482,6 +482,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
 
       // Stage 4: Accountant closes supplier return
       state.document.workflowStatus = 'ACKNOWLEDGED';
+      state.document.lines![0].progress = { requested: '100', agreed: '100', dispatched: '100', acknowledged: '100', remaining: '0' };
       const detail4 = renderRoute(
         <SupplierReturnsDetailPage />,
         '/supplier-returns/:id',

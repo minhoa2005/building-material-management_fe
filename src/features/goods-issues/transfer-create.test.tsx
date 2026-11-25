@@ -23,8 +23,8 @@ vi.mock('@features/transfers/live/api',()=>({
       {id:'balance3',batchId:'batch',holdingPointId:'point3',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'}],
   }};},
   useCreateDispatchMutation:()=>[mocks.dispatch,{isLoading:false}],
-  useCreateRequirementMutation:()=>[vi.fn(),{isLoading:false}],
-  usePickAssigneesQuery:()=>({currentData:[]}),
+  useCreateRequirementMutation:()=>[vi.fn().mockReturnValue({unwrap:()=>Promise.resolve()}),{isLoading:false}],
+  usePickAssigneesQuery:()=>({currentData:[],data:[]}),
 }));
 beforeEach(()=>{mocks.permissions=['goods_issue:create','stock_transfer:dispatch'];mocks.status='APPROVED';mocks.planned='none';mocks.options.mockClear();mocks.catalogue.mockClear();mocks.dispatch.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'dispatch'})});});
 afterEach(cleanup);
