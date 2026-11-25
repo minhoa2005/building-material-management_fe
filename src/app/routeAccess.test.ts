@@ -25,10 +25,10 @@ it('uses the receipt kind grants declared on the route', () => {
   const path = '/receipts/create';
   const meta = routesConfig.find((route) => route.path === path)?.meta;
   expect(meta?.anyPermissions).toBeDefined();
-  for (const permission of ['stock_transfer:receive', 'goods_receipt_other:create']) {
+  for (const permission of ['stock_transfer:receive', 'goods_receipt_other:create', 'customer_return:post']) {
     expect(canAccessAppRoute(path, meta, 'warehouse', [permission])).toBe(true);
   }
-  expect(canAccessAppRoute(path, meta, 'warehouse', ['customer_return:post', 'failed_delivery:post'])).toBe(false);
+  expect(canAccessAppRoute(path, meta, 'warehouse', ['failed_delivery:post'])).toBe(false);
   expect(canAccessAppRoute(path, meta, 'warehouse', ['goods_receipt_inspection:read'])).toBe(false);
 });
 it('opens issue creation for transfer dispatch grants without granting unrelated issue actions', () => {

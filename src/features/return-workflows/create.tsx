@@ -139,7 +139,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), ...(resource === 'customer-returns' && selected.sourceLots && { lotId: line.lotId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
-        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { customerName: values.customerName }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
+        const salesOrderReference = typeof values.salesOrderReference === 'string' ? values.salesOrderReference.trim() : '';
+        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderReference && { salesOrderReference }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -197,7 +198,10 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               <Form.Item name="customerName" label="Tên khách hàng" rules={required}>
                 <Input disabled={Boolean(Object.values(selectedLines)[0]?.customerName)} />
               </Form.Item>
-              <p className="text-sm text-text-muted lg:col-span-2">Chọn phiếu xuất bán đã ghi sổ; không cần đơn bán. Nếu phiếu chưa có tên khách, nhập tên tại đây.</p>
+              <Form.Item name="salesOrderReference" label="Mã đơn bán (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn đơn bán trong hệ thống.">
+                <Input maxLength={100} />
+              </Form.Item>
+              <p className="text-sm text-text-muted lg:col-span-2">Chọn dòng từ phiếu xuất bán đã ghi sổ. Nếu phiếu xuất chưa có tên khách, nhập tên tại đây.</p>
             </>}
             {resource === 'supplier-returns' && (
               <Form.Item name="supplierId" label="Nhà cung cấp" rules={required}>
