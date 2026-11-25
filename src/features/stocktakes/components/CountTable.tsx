@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button, Table, Tag, type ColumnsType } from '@shared/ui';
 import type { Count, ReasonCode, Stocktake, StocktakeLine } from '../api';
 import { useStocktakeCommand } from '../commands';

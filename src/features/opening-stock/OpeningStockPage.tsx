@@ -4,7 +4,7 @@ import { UploadOutlined, DownloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Input, Modal, PageContainer, PageHeader, Select, Table, Tag, Upload, DetailPageSkeleton } from '@shared/ui';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { openingApi, type ImportBody, type Preview } from './api';
 import { openingTemplate, parseOpeningFile, type OpeningRow } from './file';
 import { formatDateTimeVi } from '@shared/lib/format';

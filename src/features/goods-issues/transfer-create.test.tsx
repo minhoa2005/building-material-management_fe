@@ -5,7 +5,6 @@ import { GoodsIssueCreatePage } from './GoodsIssueCreatePage';
 
 const mocks=vi.hoisted(()=>({permissions:['goods_issue:create','stock_transfer:dispatch'],status:'APPROVED',planned:'none',dispatch:vi.fn(),options:vi.fn(),catalogue:vi.fn()}));
 vi.mock('@shared/hooks',()=>({useHasPermission:(permission:string)=>mocks.permissions.includes(permission),useDebounce:(value:string)=>value}));
-vi.mock('./DirectSales',()=>({DirectIssueForm:()=> <p>Form xuất bán</p>}));
 vi.mock('./api',()=>({useGoodsIssueOptionsQuery:(...args:unknown[])=>{mocks.catalogue(...args);return {currentData:{salesOnly:false}};},useCreateGoodsIssueMutation:()=>[vi.fn(),{}]}));
 vi.mock('@features/return-workflows/api',()=>({useWorkflowListQuery:()=>({}),useWorkflowDetailQuery:()=>({}),useWorkflowOptionsQuery:()=>({})}));
 vi.mock('@features/transfers/live/api',()=>({
@@ -16,14 +15,16 @@ vi.mock('@features/transfers/live/api',()=>({
     ]})}],lineProgress:[{lineId:'line',dispatchedQtyBase:'4'}],
     dispatches:mocks.planned !== 'none' ? [{status:'POSTED',lines:[{requestLineId:'line',sourceBalanceId:'balance2',qtyBase:'4'}]}] : []}}),
   useTransferOptionsQuery:(...args:unknown[])=>{mocks.options(...args);return {currentData:{
-    products:[{id:'product',baseUnit:'Viên'}],batches:[{id:'batch',productId:'product',piecesPerCarton:4}],
-    locations:[{id:'storage',locationType:'STORAGE'},{id:'storage2',locationType:'STORAGE'},{id:'storage3',locationType:'STORAGE'},{id:'stage',locationType:'STAGING',isActive:true}],
+    products:[{id:'product',baseUnit:'Viên'}],batches:[{id:'batch',productId:'product',manufacturerLot:'LOT-01',piecesPerCarton:4}],
+    locations:[{id:'storage',code:'A-01',locationType:'STORAGE'},{id:'storage2',code:'B-02',locationType:'STORAGE'},{id:'storage3',code:'C-03',locationType:'STORAGE'},{id:'stage',locationType:'STAGING',isActive:true}],
     holdingPoints:[{id:'point',locationId:'storage'},{id:'point2',locationId:'storage2'},{id:'point3',locationId:'storage3'}],
     balances:[{id:'balance',batchId:'batch',holdingPointId:'point',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'},
       {id:'balance2',batchId:'batch',holdingPointId:'point2',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'},
       {id:'balance3',batchId:'batch',holdingPointId:'point3',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'}],
   }};},
   useCreateDispatchMutation:()=>[mocks.dispatch,{isLoading:false}],
+  useCreateRequirementMutation:()=>[vi.fn(),{isLoading:false}],
+  usePickAssigneesQuery:()=>({currentData:[]}),
 }));
 beforeEach(()=>{mocks.permissions=['goods_issue:create','stock_transfer:dispatch'];mocks.status='APPROVED';mocks.planned='none';mocks.options.mockClear();mocks.catalogue.mockClear();mocks.dispatch.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'dispatch'})});});
 afterEach(cleanup);
@@ -78,13 +79,13 @@ it('fills the unallocated part from other available bins after using the plan', 
 it('uses the existing transfer permission for transfer-only accounts and rejects unapproved sources',()=>{
   mocks.permissions=['stock_transfer:dispatch'];mocks.status='PENDING_APPROVAL';setup();
   expect(screen.getByRole('alert')).toHaveTextContent('đã được duyệt');
-  expect(screen.queryByText('Form xuất bán')).not.toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Xuất bán' })).not.toBeInTheDocument();
   expect(mocks.options).toHaveBeenCalledWith('src',{skip:true});
   expect(mocks.dispatch).not.toHaveBeenCalled();
 });
 it('cannot force the transfer form using URL parameters without dispatch permission',()=>{
   mocks.permissions=['goods_issue:create'];setup();
-  expect(screen.getByText('Form xuất bán')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' })).toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Tạo phiếu xuất điều chuyển'})).not.toBeInTheDocument();
 });
 it('denies the create page when neither creation permission is present',()=>{

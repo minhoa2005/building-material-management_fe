@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest';
 import { baseApi } from '@shared/lib';
 import { server } from '../../../test/msw/server';
 import { ReceiptCreatePage } from './ReceiptCreatePage';
+import { SourceReceiptForm, SourceReceiptPicker } from './SourceReceiptForm';
 
 const wrap = (data: unknown) => HttpResponse.json({ success: true, data });
 function Location() { const location = useLocation(); return <p>at {location.pathname + location.search}</p>; }
@@ -16,11 +17,11 @@ const locations = () => wrap({ items: [
   { _id: 'quarantine', id: 'quarantine', code: 'QA-1', locationType: 'QUARANTINE' },
 ], total: 3 });
 
-function renderPage(entry: string, permissions: string[]) {
+function renderPage(entry: string, permissions: string[], element = <ReceiptCreatePage />) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions }));
   const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
   return render(<Provider store={store}><MemoryRouter initialEntries={[entry]}><Routes>
-    <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+    <Route path="/receipts/create" element={element} />
     <Route path="/receipts/:id" element={<Location />} />
   </Routes></MemoryRouter></Provider>);
 }
@@ -50,7 +51,11 @@ it('receives a locked customer return with evidence and opens the generated rece
       return wrap({ id: 'cr1', version: 6, workflowStatus: 'PARTIAL', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-9' }] });
     }),
   );
-  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read']);
+  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read'], <>
+    <h1>Phiếu nhập hàng khách trả</h1>
+    <SourceReceiptPicker kind="CUSTOMER_RETURN" id="cr1" locked onChange={() => {}} />
+    <SourceReceiptForm kind="CUSTOMER_RETURN" id="cr1" />
+  </>);
 
   expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeDisabled();
@@ -97,7 +102,8 @@ it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volu
       return wrap({ id: 'fd1', version: 3, workflowStatus: 'RECEIVED', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-fd' }] });
     }),
   );
-  renderPage('/receipts/create?kind=FAILED_DELIVERY&sourceId=fd1', ['failed_delivery:post', 'failed_delivery:read']);
+  renderPage('/receipts/create?kind=FAILED_DELIVERY&sourceId=fd1', ['failed_delivery:post', 'failed_delivery:read'],
+    <SourceReceiptForm kind="FAILED_DELIVERY" id="fd1" />);
 
   expect(await screen.findByText('Gạch lẻ')).toBeInTheDocument();
   for (const combobox of screen.getAllByRole('combobox', { name: 'Vị trí nhận' })) {
@@ -134,8 +140,9 @@ it('requires a damage reason for transfer goods and sends dispatch line IDs', as
 
   expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
   expect(screen.getByText('Kho nguồn')).toBeInTheDocument();
-  await choose('Chất lượng', 'Hư hỏng');
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí nhận' }));
+  fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText(/^SL hư hỏng Gạch men - số .* lẻ$/), { target: { value: '8' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí cách ly' }));
   expect(await screen.findByTitle('QA-1')).toBeInTheDocument();
   expect(screen.queryByTitle('RCV-1')).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle('QA-1'));
@@ -236,8 +243,6 @@ it('opens direct receipt types in-page without PURCHASE in the selector and link
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại phiếu nhập' }));
   expect(screen.queryByTitle('Nhập mua hàng')).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByTitle('Nhập hàng khách trả'));
-
-  expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeInTheDocument();
+  expect(screen.queryByTitle('Nhập hàng khách trả')).not.toBeInTheDocument();
+  expect(screen.queryByTitle('Nhập giao thất bại')).not.toBeInTheDocument();
 });

@@ -3,10 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import {
   AlertOutlined,
   AppstoreOutlined,
-  CarOutlined,
   ControlOutlined,
-  ContainerOutlined,
-  StopOutlined,
   AuditOutlined,
   BarChartOutlined,
   BarcodeOutlined,
@@ -15,7 +12,6 @@ import {
   DashboardOutlined,
   DatabaseOutlined,
   DragOutlined,
-  ExportOutlined,
   HistoryOutlined,
   ImportOutlined,
   InboxOutlined,
@@ -23,12 +19,10 @@ import {
   SafetyCertificateOutlined,
   SettingOutlined,
   ShopOutlined,
-  ShoppingCartOutlined,
   ShoppingOutlined,
   SlidersOutlined,
   SwapOutlined,
   TeamOutlined,
-  UndoOutlined,
   UserAddOutlined,
   WarningOutlined,
   AccountBookOutlined,
@@ -61,7 +55,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
   admin: '/accounts',
   owner: '/owner',
   warehouse: '/warehouse',
-  sales: '/orders',
+  sales: '/inventory',
   accountant: '/purchase-orders',
 };
 
@@ -69,7 +63,7 @@ export const rolePrimarySection: Record<string, string> = {
   admin: 'Quản trị hệ thống',
   owner: 'CHỦ CỬA HÀNG & ĐIỀU HÀNH',
   warehouse: 'PHÂN HỆ KHO VẬN',
-  sales: 'PHÂN HỆ BÁN HÀNG',
+  sales: 'KHO & HÀNG HÓA',
   accountant: 'PHÂN HỆ KẾ TOÁN',
 };
 
@@ -177,18 +171,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <WarningOutlined />;
         case '/location-moves':
           return <DragOutlined />;
-        case '/issue-requests':
-          return <ExportOutlined />;
-        case '/returns':
-          return <UndoOutlined />;
         case '/inventory/stock-alerts':
           return <AlertOutlined />;
-        case '/outbound-deliveries':
-          return <CarOutlined />;
-        case '/picking-tasks':
-          return <ContainerOutlined />;
-        case '/failed-deliveries':
-          return <StopOutlined />;
         case '/system/settings':
           return <ControlOutlined />;
         case '/settings/uoms':
@@ -200,10 +184,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <UserAddOutlined />;
         case '/accounts/roles':
           return <SafetyCertificateOutlined />;
-        case '/orders':
-          return <ShoppingCartOutlined />;
-        case '/sales':
-          return <ShopOutlined />;
         case '/accountant':
           return <AccountBookOutlined />;
         case '/warehouse':

@@ -1,3 +1,4 @@
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { Form, Select } from '@shared/ui';
 import { RecordPicker } from '../../RecordPicker';
 import { type Resource } from '../../workflow-ui';
@@ -20,7 +21,7 @@ export function WorkflowFilterFields({ resource, section }: { resource: Resource
                       value: x,
                       label: ['Nhập', 'Xuất', 'Kiểm kê', 'Điều chuyển', 'Khách trả', 'Tại kho'][i],
                     })
-                  )}
+                  ).filter(option => isDocumentKindVisible(option.value))}
                 />
               </Form.Item>
             </>

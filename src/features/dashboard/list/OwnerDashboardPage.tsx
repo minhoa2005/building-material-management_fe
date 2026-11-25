@@ -3,6 +3,7 @@
   InboxOutlined, LineChartOutlined, ReloadOutlined, SafetyCertificateOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { isOperationalShortcutVisible } from '@config/salesVisibility';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, DetailPageSkeleton, EmptyState, PageContainer, PageHeader, Table, Tag } from '@shared/ui';
@@ -27,14 +28,14 @@ function Kpi({ icon, label, value, hint, to }: { icon: ReactNode; label: string;
   return to ? <Link to={to} className="block h-full" aria-label={`${label}: ${value}`}>{body}</Link> : body;
 }
 
-function Approvals({ data }: { data: OwnerDashboard }) {
+function Approvals({ queues }: { queues: OwnerDashboard['approvals'] }) {
   return (
     <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><AuditOutlined aria-hidden="true" />Việc chờ phê duyệt</span>} className="h-full">
-      {data.kpis.pendingApprovals === 0 ? (
+      {queues.every(queue => queue.count === 0) ? (
         <EmptyState variant="simple" description="Không có việc nào đang chờ bạn phê duyệt." />
       ) : (
         <ul className="divide-y divide-border-divider" aria-label="Việc chờ phê duyệt">
-          {data.approvals.map((queue) => (
+          {queues.map((queue) => (
             <li key={queue.key} className="py-3 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
                 <Link to={queue.href} className="font-medium text-text-main hover:text-text-brand">{queue.label}</Link>
@@ -131,6 +132,7 @@ export const OwnerDashboardPage: FC = () => {
     );
   }
   const { kpis } = dashboard;
+  const approvals = dashboard.approvals.filter(queue => isOperationalShortcutVisible(queue.href));
   return (
     <PageContainer>
       <PageHeader
@@ -145,14 +147,14 @@ export const OwnerDashboardPage: FC = () => {
       />
 
       <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={kpis.pendingApprovals} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
+        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={approvals.reduce((total, queue) => total + queue.count, 0)} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
         <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`${kpis.nearThresholdItems ? `${kpis.nearThresholdItems} mặt hàng sắp hết, ` : ''}trên ${kpis.thresholdsConfigured} ngưỡng`} to="/inventory/stock-alerts" />
         <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" to="/defective-goods" />
         <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm, ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7"><Approvals data={dashboard} /></div>
+        <div className="min-w-0 lg:col-span-7"><Approvals queues={approvals} /></div>
         <div className="min-w-0 lg:col-span-5"><Warnings data={dashboard} /></div>
       </div>
 

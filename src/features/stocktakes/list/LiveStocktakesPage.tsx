@@ -5,7 +5,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { useStocktakeListQuery, useStocktakeLookupsQuery } from '../api';
 import { useStocktakeLabels } from '../labels';
 import { LiveStocktakeFilterDrawer } from './components/LiveStocktakeFilterDrawer';

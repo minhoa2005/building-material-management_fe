@@ -319,8 +319,6 @@ export function NativeWarehouseOverview(){
   const query=useWarehouseOverviewQuery(),r=query.data;
   const todo:[string,number|undefined,string,string][]=[
     ['Nhiệm vụ cất hàng chưa xong',r?.openPutaways,'/receipts','Hàng đã nhận, cần cất lên vị trí'],
-    ['Nhiệm vụ soạn hàng chưa xong',r?.openPicks,'/picking-tasks','Soạn hàng ra khu tập kết để xuất'],
-    ['Phiếu xuất kho nháp',r?.draftIssues,'/goods-issues','Phiếu xuất chưa ghi sổ'],
     ['Đơn chuyển vị trí đang mở',r?.openRelocations,'/location-moves','Chuyển hàng giữa các vị trí trong kho'],
     ['Đơn chuyển kho chưa xong',r?.pendingTransfers,'/transfers','Chờ duyệt, xuất hoặc nhận hàng'],
   ];

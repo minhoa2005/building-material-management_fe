@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { baseApi } from '@shared/lib';
 import { formatQuantity, formatDateTimeVi } from '@shared/lib/format';
 import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, SectionCard, Select, Table } from '@shared/ui';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 type Row = {
     id: string;
     items?: {

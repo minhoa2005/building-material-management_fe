@@ -1,3 +1,4 @@
+import { isDocumentKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ReloadOutlined } from '@ant-design/icons';
@@ -53,7 +54,7 @@ export function WorkflowTracePage() {
         title: 'Chứng từ',
         dataIndex: 'documentNo',
         render: (value: string, row) =>
-          documentPaths[String(row.documentKind)] ? (
+          documentPaths[String(row.documentKind)] && isSalesRouteVisible(documentPaths[String(row.documentKind)]) ? (
             <Link
               to={`${documentPaths[String(row.documentKind)]}/${row._id}`}
               className="font-medium text-status-info hover:text-text-main"
@@ -162,7 +163,7 @@ export function WorkflowTracePage() {
         <Table<TraceRecord>
           rowKey="_id"
           loading={query.isFetching}
-          dataSource={query.currentData?.items || []}
+          dataSource={(query.currentData?.items ?? []).filter(row => section !== 'documents' || isDocumentKindVisible(row.documentKind))}
           columns={columns[section]}
           scroll={{ x: 'max-content' }}
           locale={{

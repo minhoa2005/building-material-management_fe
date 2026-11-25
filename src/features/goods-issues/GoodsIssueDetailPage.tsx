@@ -1,6 +1,6 @@
-import { DirectIssueWorkspace } from './DirectSales';
+import { isGoodsIssueKindVisible } from '@config/salesVisibility';
 import { useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Alert, Button, Descriptions, Input, Modal, Select, Table, Tag, Typography, DetailPageSkeleton } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
@@ -19,7 +19,7 @@ export function GoodsIssueDetailPage() {
   if (!allowed) return <PageContainer><Alert type="error" title="Bạn không có quyền xem phiếu xuất." /></PageContainer>;
   if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu xuất…" />;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;
-  if (query.currentData.header.fulfillmentMode === 'DIRECT') return <DirectIssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
+  if (!isGoodsIssueKindVisible(query.currentData.header.issueKind)) return <PageContainer><Alert type="warning" title="Phiếu xuất bán đang tạm ẩn." /><Button to="/goods-issues">Danh sách phiếu xuất</Button></PageContainer>;
   return <IssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
 }
 
@@ -65,19 +65,16 @@ function IssueWorkspace({ doc, readError, refresh }: { doc: GoodsIssue; readErro
     setFieldErrors(errors); if (focusInvalid(errors)) return;
     ask('Xác nhận soạn hàng', <><p>{task.documentNo}</p>{lines.map(line => { const item = task.items.find(item => item._id === line.lineId)!; return <p key={line.lineId}>{taskLabel(item)}: {line.qtyBase} {item.baseUnitSnapshot}</p>; })}<p>Chuyển hàng từ ô nguồn ra tập kết. Tổng tồn kho chưa giảm.</p></>, () => run('confirm-' + task.id, { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, lines } }, payload => confirm(payload).unwrap()));
   };
-  return <PageContainer><PageHeader title={doc.documentNo} subtitle={doc.header?.issueKind === 'OTHER' ? 'Phiếu xuất khác' : 'Phiếu xuất bán'} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
+  return <PageContainer><PageHeader title={doc.documentNo} subtitle="Phiếu xuất khác" extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
     <div className="flex flex-wrap items-center gap-2"><Tag>{issueStatuses[doc.workflowStatus] || doc.workflowStatus}</Tag>{doc.capabilities.canEdit && !editing && <Button variant="outline" disabled={locked} onClick={startEdit}>Cập nhật phiếu xuất</Button>}<Button variant="outline" disabled={locked} onClick={refresh}>Làm mới</Button></div>
     {error && <Alert type="error" title={error} />}{success && <Alert type="success" title={success} />}
     {readError && <Alert type="warning" title="Chưa tải được bản mới nhất. Dữ liệu đang hiển thị là lần tải trước." />}
     {doc.workflowStatus === 'PENDING_APPROVAL' && <Alert type="info" title="Phiếu chờ Store Owner duyệt. Chưa giữ hàng, chưa tạo lệnh soạn và chưa trừ tồn." />}
-    {doc.capabilities.canApprove && <Button disabled={locked} className="w-full min-[769px]:w-auto" onClick={() => ask('Duyệt phiếu xuất', <><p>{doc.documentNo}, Tham chiếu {doc.header?.referenceNo}</p>{doc.items.map(i => <p key={i._id}>{i.productNameSnapshot}, {i.qtyBase} {i.baseUnitSnapshot}</p>)}<p>Duyệt chỉ chuyển phiếu sang Nháp để kho thực hiện, không tạo phiếu mới hoặc thay đổi tồn.</p></>, () => run('approve', { id: doc.id, action: 'approve' as const, body: body() }, payload => command(payload).unwrap()))}>Duyệt phiếu xuất</Button>}
     {retry.uncertain && <Alert type="warning" title="Chưa xác định được kết quả. Dữ liệu và mã thao tác đã gửi được giữ nguyên." action={<Button loading={busy} onClick={() => void pending.current?.()}>Kiểm tra / thử lại</Button>} />}
     <SectionCard title="Thông tin phiếu xuất"><Descriptions column={{ xs: 1, md: 2 }} items={[
       { key: 'warehouse', label: 'Kho xuất', children: doc.warehouse ? `${doc.warehouse.code}, ${doc.warehouse.name}` : '—' },
-      { key: 'reason', label: 'Lý do xuất', children: doc.header?.issueKind === 'OTHER' ? `Xuất khác, ${doc.header.reasonText}` : 'Xuất bán' },
+      { key: 'reason', label: 'Lý do xuất', children: `Xuất khác, ${doc.header.reasonText}` },
       { key: 'request', label: 'Mã tham chiếu', children: doc.header?.referenceNo || doc.issueRequest?.documentNo || '—' },
-      ...(doc.deliveryOrder ? [{ key: 'delivery', label: 'Lệnh giao', children: <Link to={'/outbound-deliveries/' + encodeURIComponent(doc.deliveryOrder.id)}>{doc.deliveryOrder.documentNo}</Link> }] : []),
-      ...(doc.salesOrder ? [{ key: 'order', label: 'Đơn bán nội bộ', children: doc.salesOrder.documentNo }] : []),
       { key: 'created', label: 'Ngày lập', children: dateLabel(doc.createdAt) }, { key: 'posted', label: 'Ngày xuất', children: dateLabel(doc.postedAt || doc.occurredAt) },
     ]} />{!editing && <p className="mt-4 text-sm text-text-secondary">Ghi chú: {doc.note || '—'}</p>}{doc.cancelReason && <p>Lý do hủy: {doc.cancelReason}</p>}</SectionCard>
     <SectionCard title="Hàng hóa"><Table rowKey="_id" dataSource={doc.items} pagination={false} scroll={{ x: 'max-content' }} columns={[

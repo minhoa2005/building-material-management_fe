@@ -1,3 +1,4 @@
+import { isOperationalShortcutVisible } from '@config/salesVisibility';
 import { BellOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -49,6 +50,7 @@ export function NotificationBell() {
     }, () => undefined);
   }
 
+  const visibleItems = (list.currentData?.items ?? []).filter(item => isOperationalShortcutVisible(item.href));
   const totalUnread = count.currentData?.count ?? 0;
   return <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={next => {
     setOpen(next);
@@ -66,9 +68,9 @@ export function NotificationBell() {
       {list.isFetching && <p role="status">Đang tải thông báo…</p>}
       {list.isError && <p role="alert">Không tải được thông báo. <Button size="small" onClick={() => void list.refetch()}>Thử lại</Button></p>}
       {markState.isError && <p role="alert">Không cập nhật được trạng thái đã đọc.</p>}
-      {!list.isFetching && list.currentData?.total === 0 && <p>Không có thông báo.</p>}
+      {!list.isFetching && list.currentData && visibleItems.length === 0 && <p>Không có thông báo.</p>}
       <ul className="divide-y divide-border-divider">
-        {list.currentData?.items.map(item => <li key={item.id} className="py-2">
+        {visibleItems.map(item => <li key={item.id} className="py-2">
           <Link to={item.href} className={item.readAt ? '' : 'font-semibold'} onClick={() => {
             if (canMark && !item.readAt) read(item.id);
             setOpen(false);

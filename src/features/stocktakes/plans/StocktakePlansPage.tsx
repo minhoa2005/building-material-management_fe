@@ -4,7 +4,7 @@ import { CloseOutlined } from '@ant-design/icons';
 import { Alert, AdvancedSearchDrawer, Breadcrumb, Button, Empty, Form, Input, Select, SearchFilterInput, Table, Tag, type ColumnsType } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { stocktakeTime } from '../components/StocktakeOverview';
 import { useStocktakePlanListQuery, type StocktakePlan } from './api';
 import { DueTag, dueStateOptions, frequencyText, periodLabel, periodMonthKey, planStatusColor, planStatusText, statusOptions } from './labels';

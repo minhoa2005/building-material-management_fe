@@ -17,7 +17,7 @@ export const AuthLayout: FC = () => (
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80">
               Quản lý kho gạch ốp lát theo lô và tone màu: mua hàng và nhận từng phần, kiểm hàng khi nhận,
-              tồn theo vị trí, chuyển kho, bán hàng và giao nhiều đợt, hàng lỗi và trả hàng, kiểm kê.
+              tồn theo vị trí, chuyển kho, hàng lỗi và trả hàng, kiểm kê.
             </p>
           </div>
         </div>
@@ -32,16 +32,15 @@ export const AuthLayout: FC = () => (
             </p>
           </li>
           <li className="py-5">
-            <h2 className="text-base font-semibold text-white">Tồn khả dụng và giao hàng nhiều đợt</h2>
+            <h2 className="text-base font-semibold text-white">Tồn khả dụng theo vị trí</h2>
             <p className="mt-1 text-sm leading-relaxed text-white/75">
-              Xem tồn theo kho, vị trí và chất lượng; lập lịch giao từng đợt cho đơn bán, soạn hàng và
-              xác nhận khách nhận.
+              Xem tồn theo kho, vị trí và chất lượng.
             </p>
           </li>
           <li className="py-5">
             <h2 className="text-base font-semibold text-white">Kiểm kê, hàng lỗi và trả hàng</h2>
             <p className="mt-1 text-sm leading-relaxed text-white/75">
-              Kiểm kê theo kế hoạch, duyệt chênh lệch, xử lý hàng lỗi, nhận hàng khách trả và trả nhà cung cấp,
+              Kiểm kê theo kế hoạch, duyệt chênh lệch, xử lý hàng lỗi và trả nhà cung cấp,
               có nhật ký cho từng thao tác.
             </p>
           </li>

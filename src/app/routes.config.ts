@@ -1,3 +1,4 @@
+import { isDocumentKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
@@ -42,6 +43,7 @@ export function canAccessAppRoute(
   role: string | undefined,
   permissions: readonly string[],
 ) {
+  if (!isSalesRouteVisible(path)) return false;
   if (meta?.requiredPermission || meta?.anyPermissions) {
     return hasRoutePermissions(meta, permissions)
       && (!meta.allowedRoles?.length || Boolean(role && meta.allowedRoles.includes(role)));
@@ -54,7 +56,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
   admin: '/accounts',
   owner: '/owner',
   warehouse: '/warehouse',
-  sales: '/sales',
+  sales: '/inventory',
   accountant: '/accountant',
 };
 
@@ -78,6 +80,7 @@ export function getFirstSidebarRouteForRole(
   const allowedSidebarRoutes = routesConfig.filter((route) => route.meta?.sidebar && canAccess(route));
 
   if (allowedSidebarRoutes.length === 0) {
+    if (primaryRole === 'sales') return '/profile';
     const anyAllowedRoute = routesConfig.find((route) => {
       if (
         route.redirect ||
@@ -520,7 +523,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions,
+      anyPermissions: receiptReadPermissions.filter(permission => !['customer_return:read', 'failed_delivery:read'].includes(permission)),
       sidebar: {
         label: 'Phiếu nhập',
         key: '/receipts',
@@ -538,7 +541,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: Object.values(receiptCreatePermission),
+      anyPermissions: Object.entries(receiptCreatePermission).filter(([kind]) => isDocumentKindVisible(kind)).map(([, permission]) => permission),
     },
   },
   {
@@ -549,7 +552,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi tiết phiếu nhập',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions,
+      anyPermissions: receiptReadPermissions.filter(permission => !['customer_return:read', 'failed_delivery:read'].includes(permission)),
     },
   },
   {
@@ -806,17 +809,6 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
-    path: '/issue-requests/:id/picking',
-    lazyComponent: lazy(() =>
-      import('@features/issue-requests/step/IssueRequestPickingPage').then((m) => ({ default: m.IssueRequestPickingPage })),
-    ),
-    meta: {
-      title: 'Soạn hàng & xuất kho',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
-    },
-  },
-  {
     path: '/purchase-orders',
     lazyComponent: lazy(() =>
       import('@features/purchase-orders/list/PurchaseOrdersListPage').then((m) => ({ default: m.PurchaseOrdersListPage })),
@@ -936,82 +928,6 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
-    path: '/issue-requests',
-    lazyComponent: lazy(() =>
-      import('@features/issue-requests/list/IssueRequestsListPage').then((m) => ({ default: m.IssueRequestsListPage })),
-    ),
-    meta: {
-      title: 'Yêu cầu xuất kho',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'sales'],
-
-    },
-  },
-  {
-    path: '/issue-requests/create',
-    lazyComponent: lazy(() =>
-      import('@features/issue-requests/step/IssueRequestCreatePage').then((m) => ({ default: m.IssueRequestCreatePage })),
-    ),
-    meta: {
-      title: 'Tạo yêu cầu xuất kho',
-      requiresAuth: true,
-      allowedRoles: ['sales'],
-    },
-  },
-  {
-    path: '/issue-requests/:id',
-    lazyComponent: lazy(() =>
-      import('@features/issue-requests/detail/IssueRequestDetailPage').then((m) => ({ default: m.IssueRequestDetailPage })),
-    ),
-    meta: {
-      title: 'Chi tiết yêu cầu xuất kho',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse', 'sales'],
-    },
-  },
-  {
-    path: '/returns',
-    lazyComponent: lazy(() =>
-      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsListPage })),
-    ),
-    meta: {
-      title: 'Hàng khách trả',
-      requiresAuth: true,
-      requiredPermission: 'customer_return:read',
-      sidebar: {
-        label: 'Hàng khách trả',
-        key: '/returns',
-        order: 22,
-      },
-    },
-  },
-  {
-    path: '/returns/create',
-    lazyComponent: lazy(() =>
-      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsCreatePage })),
-    ),
-    meta: {
-      title: 'Ghi nhận hàng khách trả',
-      requiresAuth: true,
-      requiredPermission: 'customer_return:create',
-    },
-  },
-  {
-    path: '/returns/:id',
-    lazyComponent: lazy(() =>
-      import('@features/return-workflows/pages').then((m) => ({ default: m.ReturnsDetailPage })),
-    ),
-    meta: {
-      title: 'Chi tiết hàng khách trả',
-      requiresAuth: true,
-      requiredPermission: 'customer_return:read',
-    },
-  },
-
-  // ==========================================
-  // THÔNG TIN TÀI KHOẢN (mọi vai trò đã đăng nhập)
-  // ==========================================
-  {
     // Kept outside /accounts/* so it does not inherit the admin-only `user:read` route permission.
     path: '/profile',
     lazyComponent: lazy(() =>
@@ -1123,29 +1039,6 @@ export const routesConfig: AppRouteItem[] = [
       sidebar: { label: 'Cấu hình hệ thống', key: '/system/settings', order: 24.5 },
     },
   },
-  { path: '/orders/create', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.CreateSalesOrderPage}))), meta: {title:'Tạo đơn bán',requiresAuth:true,requiredPermission:'sales_order:create'} },
-  { path: '/orders/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.SalesOrderPage}))), meta: {title:'Chi tiết đơn bán',requiresAuth:true,requiredPermission:'sales_order:read'} },
-  { path: '/outbound-deliveries', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.OutboundOrdersPage}))), meta: {title:'Lệnh giao hàng',requiresAuth:true,requiredPermission:'outbound_delivery:read',sidebar:{label:'Lệnh giao hàng',key:'/outbound-deliveries',order:30.5}} },
-  { path: '/outbound-deliveries/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.OutboundOrderPage}))), meta: {title:'Chi tiết lệnh giao',requiresAuth:true,requiredPermission:'outbound_delivery:read'} },
-  { path: '/picking-tasks', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.PickingTasksPage}))), meta: {title:'Nhiệm vụ soạn hàng',requiresAuth:true,requiredPermission:'picking_task:read',sidebar:{label:'Soạn hàng',key:'/picking-tasks',order:30.6}} },
-  { path: '/picking-tasks/:id', lazyComponent: lazy(() => import('@features/sales-execution').then(m=>({default:m.PickingTaskPage}))), meta: {title:'Chi tiết nhiệm vụ soạn',requiresAuth:true,requiredPermission:'picking_task:read'} },
-  {
-    path: '/orders',
-    lazyComponent: lazy(() =>
-      import('@features/sales-execution').then((m) => ({ default: m.SalesOrdersPage })),
-    ),
-    meta: {
-      title: 'Đơn bán',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'sales'],
-      sidebar: {
-        label: 'Đơn bán',
-        sectionTitle: 'GIÁM SÁT NGHIỆP VỤ',
-        key: '/orders',
-        order: 30,
-      },
-    },
-  },
   {
     path: '/accountant',
     lazyComponent: lazy(() =>
@@ -1159,23 +1052,6 @@ export const routesConfig: AppRouteItem[] = [
         label: 'Tổng quan kế toán',
         key: '/accountant',
         order: 1,
-      },
-    },
-  },
-  {
-    path: '/sales',
-    lazyComponent: lazy(() =>
-      import('@features/roles').then((m) => ({ default: m.SalesPage })),
-    ),
-    meta: {
-      title: 'Tổng quan bán hàng',
-      requiresAuth: true,
-      allowedRoles: ['sales'],
-      sidebar: {
-        label: 'Tổng quan bán hàng',
-        sectionTitle: 'PHÂN HỆ BÁN HÀNG',
-        key: '/sales',
-        order: 31,
       },
     },
   },
@@ -1212,39 +1088,9 @@ export const routesConfig: AppRouteItem[] = [
     meta: { title: 'Phiếu xuất kho', requiresAuth: true, requiredPermission: 'goods_issue:read', sidebar: { label: 'Phiếu xuất kho', key: '/goods-issues', order: 33 } },
   },
   {
-    path: '/warehouse/outbound-deliveries',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrdersPage }))),
-    meta: { title: 'Lệnh giao hàng', requiresAuth: true, allowedRoles: ['warehouse'] },
-  },
-  {
-    path: '/warehouse/outbound-deliveries/:id',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.OutboundOrderPage }))),
-    meta: { title: 'Chi tiết phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'] },
-  },
-  {
-    path: '/warehouse/sales-orders/:id',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrderPage }))),
-    meta: { title: 'Đơn bán liên quan', requiresAuth: true, allowedRoles: ['warehouse'] },
-  },
-  {
     path: '/defective-goods/create',
     lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.DefectsCreatePage }))),
     meta: { title: 'Kiểm tra và cách ly hàng lỗi', requiresAuth: true, requiredPermission: 'defect:create' },
-  },
-  {
-    path: '/failed-deliveries',
-    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesListPage }))),
-    meta: { title: 'Giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:read', sidebar: { label: 'Giao thất bại', key: '/failed-deliveries', order: 22.5 } },
-  },
-  {
-    path: '/failed-deliveries/create',
-    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesCreatePage }))),
-    meta: { title: 'Ghi nhận giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:inspect' },
-  },
-  {
-    path: '/failed-deliveries/:id',
-    lazyComponent: lazy(() => import('@features/return-workflows/pages').then((m) => ({ default: m.FailedDeliveriesDetailPage }))),
-    meta: { title: 'Chi tiết giao thất bại', requiresAuth: true, requiredPermission: 'failed_delivery:read' },
   },
   {
     path: '/external-references',

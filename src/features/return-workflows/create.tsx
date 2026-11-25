@@ -1,4 +1,5 @@
 import { WorkflowQuantityInput } from './WorkflowQuantity';
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -209,7 +210,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                           'Nhận khách trả',
                         ][i],
                       })
-                    )}
+                    ).filter(option => isDocumentKindVisible(option.value))}
                   />
                 </Form.Item>
                 {!['MANUAL', 'STOCKTAKE'].includes(sourceKind || '') && (

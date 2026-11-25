@@ -1,3 +1,4 @@
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { formatDate } from '@shared/lib';
 import { getReceiptStatusTag } from '../detail/utils';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery, type GenericReceiptDocument } from '../api/receiptsApi';
 
+const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => isDocumentKindVisible(item.value));
 const statuses = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED', 'REVERSED', 'CANCELLED'];
 
 /** Last 24 months as "MM/YYYY" options; replaces the native month input that rendered "---------- ----" (25/11/2026). */
@@ -35,7 +37,7 @@ export function ReceiptsListPage() {
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>();
-  const [kind, setKind] = useState(() => GOODS_RECEIPT_KINDS.find(kind => kind.value === params.get('kind'))?.value);
+  const [kind, setKind] = useState(() => visibleKinds.find(kind => kind.value === params.get('kind'))?.value);
   const [search, setSearch] = useState('');
   const [month, setMonth] = useState('');
   const [warehouseId, setWarehouseId] = useState<string>();
@@ -43,18 +45,18 @@ export function ReceiptsListPage() {
   const canListWarehouses = permissions.includes('warehouse_location:read');
   const warehouses = useGetWarehouseOptionsQuery(undefined, { skip: !canListWarehouses });
   const query = useGetReceiptsListQuery({ page, limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) });
-  const canCreateDirect = GOODS_RECEIPT_KINDS.some(
+  const canCreateDirect = visibleKinds.some(
     item => item.value !== 'PURCHASE' && permissions.includes(receiptCreatePermission[item.value]),
   );
   const canCreatePurchase = permissions.includes(receiptCreatePermission.PURCHASE);
 
   return <PageContainer>
     <PageHeader title="Phiếu nhập kho" />
-      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} disabled={query.isFetching || query.isError} />
+      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.documentKind))} disabled={query.isFetching || query.isError} />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
       <CollapsibleFilters activeCount={[kind, status, warehouseId, month, search].filter(Boolean).length} className="flex flex-wrap items-end gap-4">
         <label className="space-y-1"><span className="block text-xs text-text-secondary">Loại phiếu</span>
-          <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={GOODS_RECEIPT_KINDS}
+          <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={visibleKinds}
             value={kind} onChange={value => { setKind(value); setPage(1); }} /></label>
         <label className="space-y-1"><span className="block text-xs text-text-secondary">Trạng thái</span>
           <Select aria-label="Trạng thái" allowClear className="w-40" placeholder="Tất cả trạng thái" value={status}
@@ -88,7 +90,7 @@ export function ReceiptsListPage() {
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
     <div className="rounded-md border border-border-divider bg-white p-6 space-y-4">
-      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={query.currentData?.data.items ?? []}
+      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind))}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : 'Chưa có phiếu nhập kho phù hợp.' }}
         columns={[

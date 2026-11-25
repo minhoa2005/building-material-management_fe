@@ -21,9 +21,9 @@ for (const role of ['owner', 'warehouse', 'sales', 'accountant', 'admin', 'custo
   });
 }
 it('prioritizes daily workflows per role without duplicating units or account subroutes', () => {
-  const entries: MenuGroup[] = ['/orders', '/purchase-orders', '/accounts', '/accounts/roles', '/settings/uoms'].map(path => ({ key: path, path, label: path }));
+  const entries: MenuGroup[] = ['/goods-issues', '/purchase-orders', '/accounts', '/accounts/roles', '/settings/uoms'].map(path => ({ key: path, path, label: path }));
   expect(groupRoleNavigation(entries, 'admin')[0].label).toBe('Tài khoản & phân quyền');
-  expect(groupRoleNavigation(entries, 'sales')[0].label).toBe('Bán hàng & xuất kho');
+  expect(groupRoleNavigation(entries, 'sales')[0].label).toBe('Xuất kho');
   expect(groupRoleNavigation(entries, 'accountant')[0].label).toBe('Mua hàng & nhập kho');
   expect(navigationCaption('custom_auditor')).toBe('KHÔNG GIAN LÀM VIỆC');
 });
@@ -60,7 +60,7 @@ it('ensures all sidebar routes are classified into proper categories with nothin
 });
 
 
-it('hides the mock issue-request screen but lists delivery workflows (scope FE-06, 25/11/2026)', () => {
+it('filters detached Sales entries and preserves warehouse issues', () => {
  const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries', '/warehouse/outbound-deliveries'];
- expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/orders', '/outbound-deliveries', '/goods-issues', '/picking-tasks', '/failed-deliveries']);
+ expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/goods-issues']);
 });

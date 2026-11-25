@@ -148,15 +148,6 @@ export const executionApi = baseApi.injectEndpoints({ endpoints: b => ({
             id: string;
         }>({ query: ({ resource, id }) => `${resource}/${id}`, transformResponse: (r: Envelope<Document>) => r.data, providesTags: ['Orders'] }),
         salesExecutionOptions: b.query<Options, void>({ query: () => '/sales-orders/options', transformResponse: (r: Envelope<Options>) => r.data, providesTags: ['Orders'] }),
-        executionCommand: b.mutation<{
-            id: string;
-            replayed?: boolean;
-        }, {
-            url: string;
-            body: object;
-        }>({ query: ({ url, body }) => ({ url, method: 'POST', body }), transformResponse: (r: Envelope<{
-                id: string;
-            }>) => r.data, invalidatesTags: ['Orders', 'Transfers'] }),
         salesEvidence: b.query<{
             url: string;
             expiresAt: string;
@@ -173,4 +164,4 @@ export const executionApi = baseApi.injectEndpoints({ endpoints: b => ({
                 receipt: string;
             }>) => r.data }),
     }) });
-export const { useExecutionListQuery, useExecutionDocumentQuery, useSalesExecutionOptionsQuery, useExecutionCommandMutation, useSalesSourceUploadMutation, useLazySalesEvidenceQuery } = executionApi;
+export const { useExecutionListQuery, useExecutionDocumentQuery, useSalesExecutionOptionsQuery, useSalesSourceUploadMutation, useLazySalesEvidenceQuery } = executionApi;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useStocktakeLotsQuery, type Stocktake } from '../api';

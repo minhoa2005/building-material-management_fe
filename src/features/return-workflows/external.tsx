@@ -1,4 +1,5 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useRef, useState } from 'react';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -137,7 +138,7 @@ export function ExternalReferencesPage() {
           </Space>
         }
       />
-      <ExcelExportButton url="/external-references" title="Chung tu ngoai" params={{ limit: 25, search: effectiveSearch || undefined }} disabled={query.isFetching || !!query.error} />
+      <ExcelExportButton url="/external-references" title="Chung tu ngoai" params={{ limit: 25, search: effectiveSearch || undefined }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.referenceKind))} disabled={query.isFetching || !!query.error} />
 
       <Card className="rounded-md shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
@@ -173,7 +174,7 @@ export function ExternalReferencesPage() {
         <Table
           rowKey="_id"
           loading={query.isFetching}
-          dataSource={query.data?.items || []}
+          dataSource={(query.data?.items ?? []).filter(row => !('referenceKind' in row) || isDocumentKindVisible(row.referenceKind))}
           scroll={{ x: 'max-content' }}
           locale={{ emptyText: effectiveSearch ? 'Không có tham chiếu khớp từ khóa đã tìm.' : 'Chưa có tham chiếu chứng từ ngoài. Tham chiếu được ghi khi lập đơn bán, hoàn tiền hoặc đối chiếu chứng từ từ MISA/giấy.' }}
           pagination={{
@@ -251,7 +252,7 @@ export function ExternalReferencesPage() {
                     'Đối chiếu',
                     'Giao hàng lịch sử đã xác minh',
                   ][i],
-                }))}
+                })).filter(option => isDocumentKindVisible(option.value))}
               />
             </Form.Item>
             {historical ? (

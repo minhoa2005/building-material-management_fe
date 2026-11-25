@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { ActionForm, errorText } from '@features/sales-execution';
+import { ActionForm } from '@shared/components/DocumentActionForm';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Breadcrumb, Button } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useStocktakePlanningOptionsQuery } from '../api';
