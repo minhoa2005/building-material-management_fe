@@ -5,6 +5,7 @@ import { useHasPermission } from '@shared/hooks';
 import { baseApi } from '@shared/lib';
 import { Badge, Button, Pagination, Popover } from '@shared/ui';
 import type { NotificationListDto, NotificationListParams, NotificationUnreadCountDto } from './types';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectEndpoints({
   endpoints: builder => ({
@@ -73,7 +74,7 @@ export function NotificationBell() {
             setOpen(false);
           }}>{item.title}</Link>
           <p>{item.message}</p>
-          <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString('vi-VN')}</time>
+          <time dateTime={item.occurredAt}>{formatDateTimeVi(item.occurredAt)}</time>
           {canMark && !item.readAt && <Button type="link" size="small" onClick={() => read(item.id)}>Đánh dấu đã đọc</Button>}
         </li>)}
       </ul>

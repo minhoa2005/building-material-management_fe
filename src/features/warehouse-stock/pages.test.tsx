@@ -25,11 +25,13 @@ it('shows API failure without populating a demo location list',()=>{
  expect(screen.getByRole('alert')).toHaveTextContent('Máy chủ chưa sẵn sàng');
  expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
-it('sends product, lot and location filters to the inventory API',()=>{
+// Filters use the shared Select (25/11/2026): open the combobox and click the option.
+const pick=async(label:string,option:RegExp)=>{fireEvent.mouseDown(screen.getByRole('combobox',{name:label}));const found=await screen.findAllByText(option);fireEvent.click(found[found.length-1]);};
+it('sends product, lot and location filters to the inventory API',async()=>{
  render(<MemoryRouter><NativeInventoryPage/></MemoryRouter>);
- fireEvent.change(screen.getByLabelText('Sản phẩm'),{target:{value:'product'}});
- fireEvent.change(screen.getByLabelText('Lô hàng'),{target:{value:'lot'}});
- fireEvent.change(screen.getByLabelText('Vị trí'),{target:{value:'loc'}});
+ await pick('Sản phẩm',/^SKU/);
+ await pick('Lô hàng',/^LOT-01$/);
+ await pick('Vị trí',/^A1/);
  expect(mocks.inventory.mock.lastCall?.[0]).toMatchObject({productId:'product',batchId:'lot',locationId:'loc',page:1});
 });
 const stockRow={id:'balance',product:'Gạch thật',sku:'SKU',batch:'LOT-01',warehouse:'Kho thật',location:'A1',unit:'Viên',quality:'GOOD',ownerType:'STORE',physicalQtyBase:'100',availableQtyBase:'72',reservedQtyBase:'8',heldQtyBase:'3',pendingQtyBase:'17',usableQtyBase:'97',custodyQtyBase:'0',transitQtyBase:'0',frozen:false};
@@ -42,7 +44,7 @@ it('keeps seven overview columns and opens full quantities on the detail page',(
  expect(screen.queryByText('Đã giữ')).not.toBeInTheDocument();
  expect(screen.queryByText('Bị chặn')).not.toBeInTheDocument();
  expect(mocks.movements).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole('link',{name:'Xem chi tiết SKU · LOT-01'}));
+ fireEvent.click(screen.getByRole('link',{name:'Xem chi tiết SKU, LOT-01'}));
  expect(screen.getByRole('heading',{name:'Chi tiết số dư tồn kho'})).toBeInTheDocument();
  expect(screen.getByText('8 Viên')).toBeInTheDocument();
  expect(screen.getByText('3 Viên')).toBeInTheDocument();
@@ -66,14 +68,14 @@ it('shows Sales only available stock without empty physical-stock columns or a m
  render(<MemoryRouter initialEntries={['/inventory']}><Routes><Route path="/inventory" element={<NativeInventoryPage/>}/><Route path="/inventory/:id" element={<NativeBalancePage/>}/></Routes></MemoryRouter>);
  expect(screen.getAllByRole('columnheader')).toHaveLength(5);
  expect(screen.queryByText('Tồn vật lý')).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole('link',{name:'Xem chi tiết SKU · LOT-01'}));
+ fireEvent.click(screen.getByRole('link',{name:'Xem chi tiết SKU, LOT-01'}));
  expect(screen.getByText('72 Viên')).toBeInTheDocument();
  expect(screen.queryByText('Tồn vật lý')).not.toBeInTheDocument();
  expect(screen.queryByText('Không khóa')).not.toBeInTheDocument();
 });
-it('uses server-provided operation choices and validates date range before querying',()=>{
+it('uses server-provided operation choices and validates date range before querying',async()=>{
  render(<MemoryRouter><NativeMovementsPage/></MemoryRouter>);
- fireEvent.change(screen.getByLabelText('Loại giao dịch'),{target:{value:'TRANSFER_RECEIPT'}});
+ await pick('Loại giao dịch',/^Nhận hàng chuyển kho$/);
  expect(mocks.movements.mock.lastCall?.[0]).toMatchObject({operation:'TRANSFER_RECEIPT'});
  fireEvent.change(screen.getByLabelText('Từ ngày'),{target:{value:'2026-11-12'}});
  fireEvent.change(screen.getByLabelText('Đến ngày'),{target:{value:'2026-11-11'}});

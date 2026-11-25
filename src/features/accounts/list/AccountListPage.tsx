@@ -27,7 +27,15 @@ export function AccountListPage() {
   const [statusError, setStatusError] = useState('');
   const reset = () => { setSearch(''); setRole(undefined); setStatus(undefined); setPage(1); };
   const roleName = (row: StaffAccount) => options.data?.data.roles.find(role => role.code.toLowerCase() === row.role.toLowerCase())?.name || row.role;
-  const warehouseNames = (row: StaffAccount) => row.warehouseIds?.map(id => { const warehouse = options.data?.data.warehouses.find(item => item.id === id); return warehouse ? `${warehouse.code} · ${warehouse.name}` : 'Kho không còn hoạt động'; }).join(', ') || 'Chưa phân công';
+  // Inactive warehouses are flagged with a warning tag so the admin knows to open the account and remove them (25/11/2026).
+  const warehouseNames = (row: StaffAccount) => {
+    const ids = row.warehouseIds ?? [];
+    if (!ids.length) return 'Chưa phân công';
+    if (!options.data) return `${ids.length} kho`;
+    const active = ids.map(id => options.data?.data.warehouses.find(item => item.id === id)).filter(Boolean).map(w => `${w!.code}, ${w!.name}`);
+    const inactive = ids.length - active.length;
+    return <span>{active.join(', ')}{inactive > 0 && <Tag color="gold" className="ml-1" title="Mở tài khoản và bỏ kho đã ngừng khỏi phân công">{inactive} kho đã ngừng hoạt động</Tag>}</span>;
+  };
   const actions = (row: StaffAccount) => <div className="account-row-actions">
     <Button size="sm" variant="outline" icon={<EyeOutlined />} onClick={() => navigate('/accounts/' + row.id)}>Xem</Button>
     {canUpdate && <Button size="sm" variant={row.status === 'active' ? 'danger-outline' : 'outline'} icon={row.status === 'active' ? <LockOutlined /> : <UnlockOutlined />}

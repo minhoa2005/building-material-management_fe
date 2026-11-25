@@ -6,7 +6,6 @@ import type { Warehouse, WarehouseLocation } from '@features/warehouses/types';
 import type { StockTransfer, TransferItem } from '@features/transfers/types';
 import type { StocktakeAudit } from '@features/stocktakes/types';
 import type { StockAdjustment } from '@features/adjustments/types';
-import type { SalesPolicy } from '@features/dashboard/types';
 import type { SupplierPartner } from '@features/suppliers/types';
 import { movementStore } from '@features/inventory/movementStore';
 
@@ -20,35 +19,11 @@ const STORAGE_KEYS = {
   TRANSFERS: 'tile_erp_owner_transfers',
   STOCKTAKES: 'tile_erp_owner_stocktakes',
   ADJUSTMENTS: 'tile_erp_owner_adjustments',
-  SALES_POLICY: 'tile_erp_owner_sales_policy',
   SUPPLIERS: 'tile_erp_owner_suppliers',
 };
 
-const DEFAULT_SALES_POLICY: SalesPolicy = {
-  allowOverStockOrder: false,
-  suggestedLossRate: 0,
-  defaultOddLotThreshold: 10,
-  returnDaysWindow: 30,
-  agingInventoryThresholdDays: 180,
-  changeLog: [
-    {
-      id: 'log-1',
-      changedAt: '01/09/2026 09:00',
-      changedBy: 'Trần Văn Minh (Chủ CH)',
-      field: 'Ngưỡng lô lẻ mặc định',
-      oldValue: '15 m²',
-      newValue: '10 m²',
-    },
-    {
-      id: 'log-2',
-      changedAt: '15/08/2026 14:20',
-      changedBy: 'Trần Văn Minh (Chủ CH)',
-      field: 'Thời hạn nhận hàng trả',
-      oldValue: '45 ngày',
-      newValue: '30 ngày',
-    },
-  ],
-};
+// Sales policy was removed on 25/11/2026 (scope LI-10); the mock keeps a fixed odd-lot threshold.
+const DEFAULT_ODD_LOT_THRESHOLD_SQM = 10;
 
 const DEFAULT_SUPPLIERS: SupplierPartner[] = [
   {
@@ -3819,14 +3794,6 @@ export const mockStore = {
     return DEFAULT_ADJUSTMENTS;
   },
 
-  // Sales Policy
-  getSalesPolicy(): SalesPolicy {
-    return loadFromStorage(STORAGE_KEYS.SALES_POLICY, DEFAULT_SALES_POLICY);
-  },
-  saveSalesPolicy(policy: SalesPolicy): void {
-    saveToStorage(STORAGE_KEYS.SALES_POLICY, policy);
-  },
-
   // Suppliers
   getSuppliers(): SupplierPartner[] {
     return loadFromStorage(STORAGE_KEYS.SUPPLIERS, DEFAULT_SUPPLIERS);
@@ -3927,7 +3894,6 @@ export const mockStore = {
     const returns = this.getSupplierReturns();
     const products = this.getProducts();
     const lots = this.getLots();
-    const policy = this.getSalesPolicy();
 
     const pendingReplenishments = replenishments.filter((r) => r.status === 'pending').length;
     const pendingTransfers = transfers.filter((t) => t.status === 'discrepancy_pending').length;
@@ -3936,7 +3902,7 @@ export const mockStore = {
 
     const lowStockProducts = products.filter((p) => p.currentStockSqm < p.minStockSqm).length;
     const oddLotsSqm = lots
-      .filter((l) => l.isOddLot || l.remainingSqm < policy.defaultOddLotThreshold)
+      .filter((l) => l.isOddLot || l.remainingSqm < DEFAULT_ODD_LOT_THRESHOLD_SQM)
       .reduce((sum, l) => sum + l.remainingSqm, 0);
 
     const agingLotsValue = lots

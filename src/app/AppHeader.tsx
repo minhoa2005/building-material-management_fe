@@ -19,7 +19,7 @@ export const AppHeader: FC<AppHeaderProps> = ({ onToggleMenu, isMenuOpen = true,
       <Button variant="ghost" icon={isMenuOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
         onClick={onToggleMenu} aria-label="Đóng / Mở menu" aria-expanded={isMenuOpen}
         aria-controls="app-navigation" className="!h-11 !w-11 !p-0 !shrink-0" />
-      <Link to="/" className="app-brand" aria-label={branding.appName + ' — Trang chủ'}>
+      <Link to="/" className="app-brand" aria-label={branding.appName + ', Trang chủ'}>
         <Logo width={34} height={34} showText={false} />
         <span><strong>{branding.appName}</strong><small>Quản lý kho vận</small></span>
       </Link>

@@ -1,7 +1,12 @@
 import { Suspense, useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
+  AlertOutlined,
   AppstoreOutlined,
+  CarOutlined,
+  ControlOutlined,
+  ContainerOutlined,
+  StopOutlined,
   AuditOutlined,
   BarChartOutlined,
   BarcodeOutlined,
@@ -26,8 +31,9 @@ import {
   UndoOutlined,
   UserAddOutlined,
   WarningOutlined,
+  AccountBookOutlined,
 } from '@ant-design/icons';
-import { Button, Loader } from '@shared/ui';
+import { Button, Loader, PageSkeleton } from '@shared/ui';
 import { usePendingReconciliationCount } from '@features/stocktakes';
 import { NotificationBell } from '@features/notifications/NotificationBell';
 import { GlobalSearch } from '@features/search/GlobalSearch';
@@ -60,7 +66,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
 };
 
 export const rolePrimarySection: Record<string, string> = {
-  admin: 'QUẢN TRỊ HỆ THỐNG',
+  admin: 'Quản trị hệ thống',
   owner: 'CHỦ CỬA HÀNG & ĐIỀU HÀNH',
   warehouse: 'PHÂN HỆ KHO VẬN',
   sales: 'PHÂN HỆ BÁN HÀNG',
@@ -175,7 +181,18 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <ExportOutlined />;
         case '/returns':
           return <UndoOutlined />;
-        case '/settings/sales-policy':
+        case '/inventory/stock-alerts':
+          return <AlertOutlined />;
+        case '/outbound-deliveries':
+          return <CarOutlined />;
+        case '/picking-tasks':
+          return <ContainerOutlined />;
+        case '/failed-deliveries':
+          return <StopOutlined />;
+        case '/system/settings':
+          return <ControlOutlined />;
+        case '/settings/uoms':
+        case '/settings/opening-stocks':
           return <SettingOutlined />;
         case '/accounts':
           return <TeamOutlined />;
@@ -187,6 +204,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <ShoppingCartOutlined />;
         case '/sales':
           return <ShopOutlined />;
+        case '/accountant':
+          return <AccountBookOutlined />;
         case '/warehouse':
           return <InboxOutlined />;
         default:
@@ -217,12 +236,11 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
       return {
         key: route.meta?.sidebar?.key || route.path,
-        label: currentUserRole !== 'owner' && route.path === '/replenishments' ? 'Yêu cầu bổ sung'
-          : currentUserRole === 'accountant' && route.path === '/supplier-returns' ? 'Trả hàng NCC'
-          : route.meta?.sidebar?.label || route.meta?.title || route.path,
+        // One label per screen for every role (25/11/2026): the same page no longer has role-specific names.
+        label: route.meta?.sidebar?.label || route.meta?.title || route.path,
         sectionTitle,
-        badge: route.path === '/stocktakes' && pendingPlans > 0 ? pendingPlans
-          : currentUserRole !== 'owner' && route.path === '/replenishments' || currentUserRole === 'accountant' ? undefined : route.meta?.sidebar?.badge,
+        // Only live counts are shown as badges; static badge text was removed (it showed a fixed "12" on Đơn bán).
+        badge: route.path === '/stocktakes' && pendingPlans > 0 ? pendingPlans : undefined,
         badgeColor: route.meta?.sidebar?.badgeColor,
         icon: getIcon(route.path),
         path: route.path,
@@ -260,7 +278,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
           id="main-content-area" tabIndex={-1}
         >
           {isLoggingOut ? <Loader /> : (
-            <Suspense fallback={<Loader />}>
+            <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>
           )}

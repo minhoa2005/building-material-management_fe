@@ -67,7 +67,7 @@ export const GlobalSearch: FC = () => {
     <>
       <Button variant="outline" leftIcon={<SearchOutlined aria-hidden="true" />} onClick={() => setOpen(true)} aria-label="Tìm kiếm nhanh (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K" className="!hidden md:!inline-flex">
         <span className="text-text-secondary">Tìm kiếm…</span>
-        <kbd className="ml-4 rounded border border-border-divider px-1 font-sans text-(length:--font-size-sm) text-text-secondary">Ctrl K</kbd>
+        <kbd className="ml-4 rounded-sm border border-border-divider px-1 font-sans text-(length:--font-size-sm) text-text-secondary">Ctrl K</kbd>
       </Button>
       <Button variant="ghost" icon={<SearchOutlined />} onClick={() => setOpen(true)} aria-label="Tìm kiếm nhanh" className="!h-11 !w-11 md:!hidden" />
       <Modal open={open} onCancel={close} footer={null} title="Tìm kiếm nhanh" width="var(--size-modal-md)" destroyOnHidden afterOpenChange={(visible) => visible && inputRef.current?.focus()}>

@@ -27,7 +27,7 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
     } catch (e) { setError(errorMessage(e)); setSuccess(false); }
   };
   return <section className="admin-panel">
-    <div className="admin-heading"><h2>{role.name || role.code} · {role.userCount} tài khoản</h2>
+    <div className="admin-heading"><h2>{role.name || role.code}, {role.userCount} tài khoản</h2>
       <Tag>{role.isSystemRole ? 'Vai trò hệ thống' : 'Vai trò tùy chỉnh'}</Tag></div>
     <p className="admin-muted">{role.description || 'Chọn các quyền cho tài khoản được gán vai trò này.'}</p>
     {error && <Alert type="error" message={error} />}
@@ -89,7 +89,7 @@ export function RolePermissionsPage() {
     {roles.data?.data.length === 0 && <section className="admin-panel">Chưa có vai trò nào.</section>}
     {!!roles.data?.data.length && <div className="role-permission-workspace">
       <section className="admin-panel role-selector-panel"><h2>Chọn vai trò cần phân quyền</h2><nav className="role-selector-buttons" aria-label="Danh sách vai trò">{roles.data.data.map(role => <button key={role.id} type="button" aria-pressed={activeId === role.id} onClick={() => setSelected(role.id)}>
-        <strong>{role.name || role.code}</strong><small>{role.userCount} tài khoản · {role.permissions.length} quyền</small>
+        <strong>{role.name || role.code}</strong><small>{role.userCount} tài khoản, {role.permissions.length} quyền</small>
       </button>)}</nav></section>
       <div>{canReadUsers && <div className="role-members-action"><Button variant="outline" onClick={() => setShowAccounts(true)}>Gán tài khoản vào vai trò này</Button></div>}
         {roles.data.data.map(role => <div key={role.id} hidden={role.id !== activeId}>

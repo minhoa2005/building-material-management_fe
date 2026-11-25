@@ -19,11 +19,10 @@ import {
   Steps,
   Table,
   Tag,
-  type ColumnsType,
+  type ColumnsType, DetailPageSkeleton,
 } from '@shared/ui';
 import {
   EmptyState,
-  Loader,
   MovementDocumentHeader,
   MovementList,
   MovementStatus,
@@ -214,7 +213,7 @@ export function TransferFlowPage() {
   if (detail.isLoading) {
     return (
       <PageContainer>
-        <Loader text="Đang tải phiếu chuyển kho…" />
+        <DetailPageSkeleton compact ariaLabel="Đang tải phiếu chuyển kho…" />
       </PageContainer>
     );
   }
@@ -265,7 +264,7 @@ export function TransferFlowPage() {
         <div className="font-semibold text-text-main">{name}</div>
         {line.lotLabel && <div className="text-sm text-text-secondary">Lô {line.lotLabel}</div>}
         {line.sourceLocations?.length ? <ul aria-label="Vị trí lấy hàng" className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
-          {line.sourceLocations.map(row => <li key={row.sourceBalanceId}>{row.locationCode} · {baseQuantity(row.qtyBase, line)}</li>)}
+          {line.sourceLocations.map(row => <li key={row.sourceBalanceId}>{row.locationCode}, {baseQuantity(row.qtyBase, line)}</li>)}
         </ul> : null}
       </div>,
     },
@@ -424,7 +423,7 @@ export function TransferFlowPage() {
       <MovementDocumentHeader
         kind="transfer"
         title={transfer.documentNo}
-        subtitle="Chi tiết đơn chuyển kho · Xem bước cần thực hiện và đối chiếu số lượng."
+        subtitle="Chi tiết đơn chuyển kho. Xem bước cần thực hiện và đối chiếu số lượng."
         backTo="/transfers"
         backLabel="Danh sách đơn"
         status={transfer.status}
@@ -537,7 +536,7 @@ export function TransferFlowPage() {
           <div className="space-y-4">
             <TransferReviewLines transfer={transfer} edits={approvedEdits} onChange={setApprovedEdits} disabled={commandBusy} />
             <div>
-              <label htmlFor="transfer-review-reason" className="mb-1.5 block text-xs font-semibold text-text-main">
+              <label htmlFor="transfer-review-reason" className="mb-2 block text-xs font-semibold text-text-main">
                 Ghi chú duyệt (không bắt buộc) hoặc lý do từ chối / yêu cầu chỉnh sửa
               </label>
               <Input.TextArea
@@ -630,7 +629,7 @@ export function TransferFlowPage() {
           {combinedDocuments.map(document => <SectionCard key={document.id} title={document.documentNo}>
             <div className="mb-3 flex flex-wrap items-center gap-2"><Tag>{document.docKind === 'DISPATCH' ? 'Phiếu xuất' : 'Phiếu nhận'}</Tag><MovementStatus status={document.status} />
               {document.docKind === 'RECEIPT' && <Button htmlType="button" variant="outline" onClick={() => navigate('/receipts/'+encodeURIComponent(document.id)+'?kind=TRANSFER')}>Xem</Button>}</div>
-            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{baseQuantity(line.qtyBase,line)}{line.qualityCode === 'DAMAGED' ? ' · Hàng hỏng' : ''}</strong></li>)}</ul>
+            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{baseQuantity(line.qtyBase,line)}{line.qualityCode === 'DAMAGED' ? ', Hàng hỏng' : ''}</strong></li>)}</ul>
           </SectionCard>)}
         </div>
       </Dialog>
@@ -703,9 +702,9 @@ export function TransferFlowPage() {
             <div className="flex flex-wrap items-center justify-between gap-3"><Tag>{task.taskKind === 'PUTAWAY' ? 'Cất hàng' : 'Lấy hàng'}</Tag><MovementStatus status={task.status} />
               {task.taskKind === 'PUTAWAY' && canReceive && <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-tasks/' + encodeURIComponent(task.id))}>{task.status === 'CONFIRMED' ? 'Xem TO' : 'Chọn vị trí đích'}</Button>}</div>
           </SectionCard>)}
-          {canReceive && putawayReceipts.map(receipt => <SectionCard key={receipt.id} title={'Cất hàng · ' + receipt.documentNo}>
+          {canReceive && putawayReceipts.map(receipt => <SectionCard key={receipt.id} title={'Cất hàng, ' + receipt.documentNo}>
             <p>Phiếu nhận cũ chưa có TO. Mở cất hàng để hệ thống bổ sung nhiệm vụ, sau đó chọn vị trí đích.</p>
-            <Button htmlType="button" variant="primary" onClick={() => navigate('/transfer-putaway/' + encodeURIComponent(receipt.id) + '?version=' + receipt.version + '&requestId=' + encodeURIComponent(transfer.id))}>Mở cất hàng</Button>
+            <Button htmlType="button" variant="primary" onClick={() => navigate('/receipts/' + encodeURIComponent(receipt.id) + '/putaway?version=' + receipt.version + '&requestId=' + encodeURIComponent(transfer.id))}>Mở cất hàng</Button>
           </SectionCard>)}
         </div>
       </Dialog>
@@ -721,7 +720,7 @@ export function TransferFlowPage() {
         (transfer.status === 'APPROVED' && canDispatch && draftDispatches.length > 0)) && (
         <div className="space-y-3">
           {partialReady && (
-            <details className="rounded-lg border border-status-warning-border bg-status-warning-light p-4">
+            <details className="rounded-md border border-status-warning-border bg-status-warning-light p-4">
               <summary className="cursor-pointer text-sm font-semibold text-text-main">
                 Dừng chuyển tiếp và hoàn tất theo thực tế
               </summary>
@@ -730,7 +729,7 @@ export function TransferFlowPage() {
                   Đơn còn thiếu hàng nhưng bạn có thể ngưng các đợt tiếp theo. Hệ thống sẽ giữ lại số đã xuất/đã nhận và ghi lý do phần còn thiếu.
                 </p>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                  <label className="mb-2 block text-xs font-semibold text-text-main">
                     Lý do dừng chuyển tiếp <span className="text-text-danger">*</span>
                   </label>
                   <Input
@@ -767,7 +766,7 @@ export function TransferFlowPage() {
             transfer.createdBy === getCurrentUser()?.id &&
             ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) &&
             !transfer.dispatches.length && (
-              <details className="rounded-lg border border-status-danger-border bg-status-danger-light p-4">
+              <details className="rounded-md border border-status-danger-border bg-status-danger-light p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-text-danger">
                   Hủy yêu cầu điều chuyển
                 </summary>
@@ -776,7 +775,7 @@ export function TransferFlowPage() {
                     Chỉ hủy được yêu cầu chưa phát sinh phiếu xuất. Hãy nhập lý do để lưu lịch sử.
                   </p>
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                    <label className="mb-2 block text-xs font-semibold text-text-main">
                       Lý do hủy <span className="text-text-danger">*</span>
                     </label>
                     <Input
@@ -812,13 +811,13 @@ export function TransferFlowPage() {
           {transfer.status === 'APPROVED' &&
             canDispatch &&
             draftDispatches.map((d) => (
-              <details key={'cancel-' + d.id} className="rounded-lg border border-status-danger-border bg-bg-card p-4">
+              <details key={'cancel-' + d.id} className="rounded-md border border-status-danger-border bg-bg-card p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-text-danger">
                   Hủy phiếu xuất nháp {d.documentNo}
                 </summary>
                 <div className="space-y-3 pt-3">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-text-main">
+                    <label className="mb-2 block text-xs font-semibold text-text-main">
                       Lý do hủy <span className="text-text-danger">*</span>
                     </label>
                     <Input

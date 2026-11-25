@@ -56,7 +56,7 @@ describe('UC-108 account detail', () => {
   it('shows the account profile, role name and assigned warehouses', async () => {
     serve(baseAccount());
     renderDetail();
-    expect(await screen.findByText('staff · Nguyễn Văn A')).toBeInTheDocument();
+    expect(await screen.findByText('staff, Nguyễn Văn A')).toBeInTheDocument();
     const summary = screen.getByText('Tên đăng nhập').closest('dl') as HTMLElement;
     expect(summary).toHaveTextContent('Nhân viên bán hàng');
     expect(summary).toHaveTextContent('staff@example.test');
@@ -128,7 +128,7 @@ describe('UC-110 profile update', () => {
     expect(writes).toEqual([{ method: 'PUT', body: { fullName: 'Nguyễn Văn B', phone: '0900000002' } }]);
     expect(writes[0].body).not.toHaveProperty('isActive');
     expect(writes[0].body).not.toHaveProperty('lockReason');
-    await waitFor(() => expect(screen.getByText('staff · Nguyễn Văn B')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('staff, Nguyễn Văn B')).toBeInTheDocument());
     expect(screen.getByText('Hoạt động')).toBeInTheDocument();
   });
 
@@ -157,7 +157,7 @@ describe('UC-110 profile update', () => {
     session('admin-id', ['user:read']);
     const writes = serve(baseAccount());
     renderDetail();
-    expect(await screen.findByText('staff · Nguyễn Văn A')).toBeInTheDocument();
+    expect(await screen.findByText('staff, Nguyễn Văn A')).toBeInTheDocument();
     expect(screen.queryByLabelText('Họ tên')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vô hiệu hóa tài khoản' })).not.toBeInTheDocument();

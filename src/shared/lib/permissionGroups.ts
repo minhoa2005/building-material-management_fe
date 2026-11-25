@@ -12,6 +12,6 @@ export const PERMISSION_GROUP_NAMES: Record<string, string> = {
   delivery_confirmation: 'Xác nhận giao hàng', payment_confirmation: 'Xác nhận thanh toán',
   external_reference: 'Chứng từ ngoài', fulfilment_option: 'Phương án giao hàng',
   purchase_custody: 'Hàng giữ hộ', uom: 'Đơn vị tính', conversion: 'Quy đổi', warehouse_layout_function: 'Chức năng khu vực Kho 3D',
-  dashboard: 'Bảng điều hành', sales_policy: 'Chính sách bán hàng & ngưỡng kho', audit_log: 'Nhật ký hệ thống',
-  api_catalogue: 'Danh mục API', system_monitor: 'Giám sát server', notification: 'Thông báo', opening_stock: 'Tồn đầu kỳ',
+  dashboard: 'Bảng điều hành', audit_log: 'Nhật ký hệ thống',
+  api_catalogue: 'Danh mục API', system_monitor: 'Giám sát máy chủ', system_setting: 'Cấu hình hệ thống', notification: 'Thông báo', opening_stock: 'Tồn đầu kỳ',
 };

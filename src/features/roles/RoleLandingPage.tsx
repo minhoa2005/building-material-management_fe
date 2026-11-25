@@ -1,157 +1,88 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  AccountBookOutlined,
-  ArrowRightOutlined,
-  CrownOutlined,
-  InboxOutlined,
-  ShoppingOutlined,
-} from '@ant-design/icons';
-import { Button, Card } from '@shared/ui';
+import { ArrowRightOutlined, AccountBookOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { Button, Card, PageContainer, PageHeader } from '@shared/ui';
+import { useHasPermission } from '@shared/hooks/useCurrentRole';
+import { useExecutionListQuery } from '@features/sales-execution/api';
 
-export interface RoleLandingPageProps {
-  roleId: 'sales' | 'warehouse' | 'accountant';
-  roleName: string;
-  roleTitle: string;
+interface LandingAction {
+  label: string;
   description: string;
-  functionsList: string[];
+  to: string;
+  permission: string;
+  /** Live count shown on the card (e.g. open orders); undefined hides it. */
+  count?: { value?: number; label: string };
 }
 
-export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({
-  roleId,
-  roleName,
-  roleTitle,
-  description,
-  functionsList,
-}) => {
-  const navigate = useNavigate();
+export interface RoleLandingPageProps {
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  actions: LandingAction[];
+}
 
-  const getRoleIcon = () => {
-    switch (roleId) {
-      case 'sales':
-        return <ShoppingOutlined className="text-4xl text-brand" />;
-      case 'warehouse':
-        return <InboxOutlined className="text-4xl text-brand" />;
-      case 'accountant':
-        return <AccountBookOutlined className="text-4xl text-brand" />;
-      default:
-        return <CrownOutlined className="text-4xl text-brand" />;
-    }
-  };
-
+function ActionCard({ action }: { action: LandingAction }) {
+  const allowed = useHasPermission(action.permission);
+  if (!allowed) return null;
   return (
-    <div className="w-full min-w-0 space-y-6 p-6">
-      <Card className="border-border-divider p-6">
-        <div className="flex flex-col sm:flex-row items-center gap-6">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-bg-app border border-border-divider shadow-xs">
-            {getRoleIcon()}
-          </div>
-          <div className="flex-1 text-center sm:text-left">
-            <div className="inline-block rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand-dark mb-2">
-              Phân Hệ Nghiệp Vụ: {roleTitle}
-            </div>
-            <h1 className="text-2xl font-black text-text-main">{roleName}</h1>
-            <p className="mt-1 text-xs text-text-secondary">{description}</p>
-          </div>
-          <Button
-            variant="primary"
-            rightIcon={<ArrowRightOutlined />}
-            onClick={() => navigate('/owner')}
-          >
-            Mở Màn Hình Chủ Cửa Hàng
-          </Button>
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card title="Các chức năng phân quyền cho vai trò này" className="border-border-divider">
-          <ul className="space-y-2 text-xs text-text-secondary">
-            {functionsList.map((fn, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-light text-[10px] font-bold text-brand-dark">
-                  {idx + 1}
-                </span>
-                <span>{fn}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card title="Ghi chú điều hành" className="border-border-divider">
-          <div className="space-y-3 text-xs text-text-secondary">
-            <p>
-              Hệ thống <strong>Tân Thương</strong> hỗ trợ phân quyền chi tiết cho 4 vai trò. Màn
-              hình dành cho <strong>Chủ Cửa Hàng</strong> hiện đã được tích hợp đầy đủ dữ liệu tổng
-              quan bao quát toàn bộ quy trình.
-            </p>
-            <div className="rounded-lg bg-bg-app p-3 border border-border-divider text-[11px]">
-              <p className="font-semibold text-text-main mb-1">Thao tác nhanh:</p>
-              <p>
-                Để xem báo cáo tài chính, quản lý tồn kho theo lô, cảnh báo tone màu và công nợ tổng
-                thể, bạn có thể chuyển ngay sang giao diện điều hành của Chủ Cửa Hàng.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              className="w-full"
-              leftIcon={<CrownOutlined />}
-              onClick={() => navigate('/owner')}
-            >
-              Truy cập Dashboard Chủ Cửa Hàng (/owner)
-            </Button>
-          </div>
-        </Card>
+    <Card className="h-full border-border-divider">
+      <div className="flex h-full flex-col gap-3">
+        <div className="flex items-start justify-between gap-2"><h2 className="text-(length:--font-size-lg) font-semibold text-text-main">{action.label}</h2>{action.count && <span className="shrink-0 text-right"><strong className="block text-(length:--font-size-2xl) tabular-nums text-text-brand">{action.count.value ?? '—'}</strong><span className="text-(length:--font-size-sm) text-text-secondary">{action.count.label}</span></span>}</div>
+        <p className="flex-1 text-(length:--font-size-sm) text-text-secondary">{action.description}</p>
+        <Button variant="outline" rightIcon={<ArrowRightOutlined aria-hidden="true" />} to={action.to}>Mở</Button>
       </div>
-    </div>
+    </Card>
+  );
+}
+
+/**
+ * Overview page for a role: quick links to the screens the role uses every day, shown only when the user holds the
+ * screen's permission. Since 25/11/2026 it no longer links to the owner dashboard or lists out-of-scope functions
+ * (quotes, deposits, MISA e-invoices, profit reports — scope LI).
+ */
+export const RoleLandingPage: React.FC<RoleLandingPageProps> = ({ title, description, icon, actions }) => (
+  <PageContainer>
+    <PageHeader title={title} icon={icon} subtitle={description} breadcrumbItems={[title]} />
+    <section aria-label="Lối tắt công việc" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {actions.map((action) => <ActionCard key={action.to} action={action} />)}
+    </section>
+  </PageContainer>
+);
+
+/** Sales landing (25/11/2026): live counts of open orders and open deliveries; Sales now lands here after sign-in. */
+export const SalesPage: React.FC = () => {
+  const canOrders = useHasPermission('sales_order:read'), canDeliveries = useHasPermission('outbound_delivery:read');
+  const orders = useExecutionListQuery({ resource: '/sales-orders', page: 1, status: 'OPEN' }, { skip: !canOrders });
+  const deliveries = useExecutionListQuery({ resource: '/outbound-deliveries', page: 1, status: 'OPEN' }, { skip: !canDeliveries });
+  return (
+  <RoleLandingPage
+    title="Tổng quan bán hàng"
+    description="Lập đơn bán từ chứng từ nguồn, theo dõi giao hàng và tồn khả dụng để báo cho khách."
+    icon={<ShoppingOutlined />}
+    actions={[
+      { label: 'Đơn bán', description: 'Lập đơn bán mới và theo dõi trạng thái các đơn đã lập.', to: '/orders', permission: 'sales_order:read', count: { value: orders.data?.total, label: 'đơn đang mở' } },
+      { label: 'Lệnh giao hàng', description: 'Xem lịch và tiến độ giao của từng đơn.', to: '/outbound-deliveries', permission: 'outbound_delivery:read', count: { value: deliveries.data?.total, label: 'lệnh đang mở' } },
+      { label: 'Phiếu xuất bán', description: 'Gửi và theo dõi phiếu xuất bán chờ duyệt.', to: '/goods-issues', permission: 'goods_issue:read' },
+      { label: 'Tồn kho', description: 'Kiểm tra tồn khả dụng theo sản phẩm, lô và kho trước khi hứa với khách.', to: '/inventory', permission: 'inventory:read' },
+      { label: 'Hàng khách trả', description: 'Lập và theo dõi yêu cầu khách trả hàng.', to: '/returns', permission: 'customer_return:read' },
+      { label: 'Giao thất bại', description: 'Theo dõi các lần giao không thành công và hàng đã về kho.', to: '/failed-deliveries', permission: 'failed_delivery:read' },
+    ]}
+  />
   );
 };
 
-export const SalesPage: React.FC = () => (
-  <RoleLandingPage
-    roleId="sales"
-    roleName="Phân Hệ Nhân Viên Bán Hàng"
-    roleTitle="Kinh Doanh"
-    description="Tạo báo giá, đơn bán hàng, theo dõi tiền cọc và lịch giao nhiều lần cho công trình."
-    functionsList={[
-      'Quản lý báo giá & đàm phán giá thương lượng',
-      'Lập đơn bán hàng gồm nhiều mặt hàng',
-      'Kế hoạch giao hàng chia thành nhiều đợt',
-      'Theo dõi tiền đặt cọc & công nợ khách hàng',
-      'Báo cáo doanh số bán theo khách và sản phẩm',
-    ]}
-  />
-);
-
-export const WarehouseLandingPage: React.FC = () => (
-  <RoleLandingPage
-    roleId="warehouse"
-    roleName="Phân Hệ Thủ Kho & Điều Phối"
-    roleTitle="Kho Vận"
-    description="Kiểm đếm hàng nhập từ nhà máy, quản lý số lô, mã màu, chuẩn bị xuất kho và điều phối xe."
-    functionsList={[
-      'Quản lý nhập kho theo mã hàng, số lô & mã màu',
-      'Theo dõi tồn kho thực tế & tồn khả dụng',
-      'Kiểm kê và điều chỉnh chênh lệch kho',
-      'Lập phiếu xuất kho & cảnh báo khi xuất khác lô',
-      'Quản lý giao nhận hàng nhập từ xe nhà máy',
-    ]}
-  />
-);
-
+/** Accountant landing (25/11/2026): the documents an accountant checks every day; receivables stay out of scope (LI-02, LI-03). */
 export const AccountantPage: React.FC = () => (
   <RoleLandingPage
-    roleId="accountant"
-    roleName="Phân Hệ Kế Toán Công Nợ"
-    roleTitle="Kế Toán"
-    description="Theo dõi công nợ 2 chiều (khách hàng & nhà cung cấp), tiền thu từ lái xe và hóa đơn điện tử MISA."
-    functionsList={[
-      'Quản lý công nợ nhà cung cấp & đối chiếu',
-      'Quản lý công nợ khách hàng & thanh toán',
-      'Ghi nhận hóa đơn nhập VAT nhà cung cấp',
-      'Xuất dữ liệu hóa đơn điện tử MISA meInvoice',
-      'Báo cáo lợi nhuận gộp & giá vốn bình quân',
+    title="Tổng quan kế toán"
+    description="Lập đơn mua từ đề nghị nhập hàng đã duyệt, đối chiếu chứng từ ngoài và theo dõi trả hàng."
+    icon={<AccountBookOutlined />}
+    actions={[
+      { label: 'Đề nghị nhập hàng', description: 'Đề nghị đã duyệt đang chờ lập đơn mua.', to: '/replenishments', permission: 'replenishment_request:read' },
+      { label: 'Đơn mua hàng', description: 'Lập và theo dõi đơn mua gửi nhà cung cấp.', to: '/purchase-orders', permission: 'purchase_order:read' },
+      { label: 'Tham chiếu chứng từ ngoài', description: 'Đối chiếu chứng từ giấy/MISA đã gắn vào đơn và phiếu.', to: '/external-references', permission: 'external_reference:read' },
+      { label: 'Trả hàng nhà cung cấp', description: 'Theo dõi đề nghị trả hàng và xác nhận nhà cung cấp.', to: '/supplier-returns', permission: 'supplier_return:read' },
+      { label: 'Hàng khách trả', description: 'Xác minh chứng từ khách trả hàng.', to: '/returns', permission: 'customer_return:read' },
+      { label: 'Báo cáo mua hàng & nhập hàng', description: 'Đối chiếu đơn mua với hàng đã nhập kho.', to: '/reports/purchase-receipt', permission: 'report:read' },
     ]}
   />
 );
-
-

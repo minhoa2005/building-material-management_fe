@@ -1,121 +1,57 @@
 import type { FC } from 'react';
 import { Outlet } from 'react-router-dom';
-import {
-  AppstoreOutlined,
-  CheckCircleFilled,
-  FileProtectOutlined,
-  SafetyCertificateOutlined,
-  TruckOutlined,
-} from '@ant-design/icons';
 
 import { branding } from '@config/branding';
 
 export const AuthLayout: FC = () => (
   <main className="flex min-h-screen w-full overflow-hidden bg-bg-app">
-    {/* Left: Ceramic Tile ERP Branding & Highlights */}
-    <div className="relative hidden flex-col justify-between overflow-hidden bg-linear-to-br from-brand-900 via-brand to-brand-800 text-white lg:flex lg:w-1/2 xl:w-7/12">
-      {/* Decorative Ceramic Tile Grid Pattern */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-10"
-        style={{
-          backgroundImage: `
-            linear-gradient(to right, #ffffff 1px, transparent 1px),
-            linear-gradient(to bottom, #ffffff 1px, transparent 1px)
-          `,
-          backgroundSize: '48px 48px',
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Decorative glowing gradient orbs */}
-      <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-brand/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-brand/10 blur-3xl" />
-
-      <div className="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16">
-        {/* Top Header Badge */}
+    {/* Left: product summary */}
+    <div className="hidden flex-col justify-between bg-brand text-white lg:flex lg:w-1/2 xl:w-7/12">
+      <div className="flex h-full flex-col justify-between p-12 xl:p-16">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand/40 bg-black/40 px-3.5 py-1.5 backdrop-blur-md">
-            <span className="flex h-2 w-2 rounded-full bg-brand-light animate-pulse" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-brand-light">
-              Tân Thương • PHÂN HỆ GẠCH & VLXD
-            </span>
-          </div>
+          <p className="text-sm font-medium text-white/80">Tân Thương, phân hệ gạch và vật liệu xây dựng</p>
 
           <div className="mt-8">
-            <h1 className="text-3xl font-extrabold leading-snug tracking-tight text-white xl:text-4xl">
+            <h1 className="text-3xl font-bold leading-tight text-white xl:text-4xl">
               {branding.authHeadline}
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80">
-              Giải pháp số hóa toàn diện quy trình cung ứng gạch ốp lát: từ dự trù nhà máy,
-              quản lý kho theo số lô &amp; tone màu, điều phối vận chuyển đến quản lý công nợ và
-              phát hành hóa đơn điện tử.
+              Quản lý kho gạch ốp lát theo lô và tone màu: mua hàng và nhận từng phần, kiểm hàng khi nhận,
+              tồn theo vị trí, chuyển kho, bán hàng và giao nhiều đợt, hàng lỗi và trả hàng, kiểm kê.
             </p>
           </div>
         </div>
 
-        {/* Feature Highlights directly mapped to the 42 business functions */}
-        <div className="my-8 grid gap-4">
-          <div className="flex items-start gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:bg-white/10">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/20 text-brand-light">
-              <AppstoreOutlined className="text-xl" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Kiểm soát Xuất - Nhập theo Số Lô &amp; Mã Màu (Tone)
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/70">
-                Tự động cảnh báo và ưu tiên xuất cùng số lô, kích thước; ngăn ngừa tuyệt đối
-                tình trạng lệch sắc độ màu gạch lát nền và ốp tường cho công trình.
-              </p>
-            </div>
-          </div>
+        {/* Highlights follow the project scope FE-01…FE-09 (rewritten 25/11/2026: no receivables, cash or MISA e-invoices, scope LI-02…LI-04). */}
+        <ul className="my-8 divide-y divide-white/15 border-y border-white/15">
+          <li className="py-5">
+            <h2 className="text-base font-semibold text-white">Nhập, xuất theo lô và tone màu</h2>
+            <p className="mt-1 text-sm leading-relaxed text-white/75">
+              Truy vết từng lô gạch từ phiếu nhập tới phiếu xuất, giữ hàng cùng lô và cỡ cho một công trình
+              để tránh lệch màu.
+            </p>
+          </li>
+          <li className="py-5">
+            <h2 className="text-base font-semibold text-white">Tồn khả dụng và giao hàng nhiều đợt</h2>
+            <p className="mt-1 text-sm leading-relaxed text-white/75">
+              Xem tồn theo kho, vị trí và chất lượng; lập lịch giao từng đợt cho đơn bán, soạn hàng và
+              xác nhận khách nhận.
+            </p>
+          </li>
+          <li className="py-5">
+            <h2 className="text-base font-semibold text-white">Kiểm kê, hàng lỗi và trả hàng</h2>
+            <p className="mt-1 text-sm leading-relaxed text-white/75">
+              Kiểm kê theo kế hoạch, duyệt chênh lệch, xử lý hàng lỗi, nhận hàng khách trả và trả nhà cung cấp,
+              có nhật ký cho từng thao tác.
+            </p>
+          </li>
+        </ul>
 
-          <div className="flex items-start gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:bg-white/10">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/20 text-brand-light">
-              <TruckOutlined className="text-xl" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Tồn khả dụng &amp; Điều phối Đội xe Giao nhận
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/70">
-                Tính toán lượng tồn kho thực tế, đơn hàng NCC đang vận chuyển về và các đợt giao
-                chia nhỏ cho từng công trình khách hàng kèm biên bản ký nhận ảnh.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:bg-white/10">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/20 text-brand-light">
-              <FileProtectOutlined className="text-xl" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Đối chiếu Công nợ &amp; Tích hợp Hóa đơn Điện tử
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/70">
-                Tự động đối soát công nợ phải thu của khách và phải trả NCC, theo dõi lái xe nộp
-                tiền mặt và hỗ trợ xuất dữ liệu hóa đơn điện tử MISA meInvoice.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Trust Indicators & Copyright */}
         <div>
-          <div className="mb-6 flex flex-wrap items-center gap-6 border-t border-white/10 pt-6 text-xs text-white/80">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircleFilled className="text-brand-light" /> 42 Phân hệ Nghiệp vụ
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircleFilled className="text-brand-light" /> Xuất kho chuẩn Lô (Lot/Batch)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <SafetyCertificateOutlined className="text-brand-light" /> Bảo mật &amp; Phân quyền
-            </span>
-          </div>
-
-          <p className="text-xs text-white/50">
+          <p className="mb-4 text-sm text-white/80">
+            5 vai trò, phân quyền theo kho. Truy vết theo lô. Nhật ký thao tác.
+          </p>
+          <p className="text-sm text-white/60">
             &copy; {new Date().getFullYear()} {branding.copyrightHolder}. Bảo lưu mọi quyền lợi.
           </p>
         </div>

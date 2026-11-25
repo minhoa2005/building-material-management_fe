@@ -51,16 +51,16 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
       expect(getFirstSidebarRouteForRole('warehouse')).toBe('/warehouse');
 
       // Sales: mục đầu tiên trong sidebar là Đơn bán
-      expect(getFirstSidebarRouteForRole('sales')).toBe('/orders');
+      expect(getFirstSidebarRouteForRole('sales')).toBe('/sales');
 
       // Accountant: mục đầu tiên trong sidebar là Đơn Mua Hàng
-      expect(getFirstSidebarRouteForRole('accountant')).toBe('/purchase-orders');
+      expect(getFirstSidebarRouteForRole('accountant')).toBe('/accountant');
     });
 
     it('getTargetRouteByRole alias behaves identically', () => {
       localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'sales_order:read'] }));
       expect(getTargetRouteByRole('warehouse')).toBe('/warehouse');
-      expect(getTargetRouteByRole('sales')).toBe('/orders');
+      expect(getTargetRouteByRole('sales')).toBe('/sales');
       expect(getTargetRouteByRole('admin')).toBe('/accounts');
     });
   });
@@ -143,7 +143,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
       await waitFor(() => {
         expect(mockLogin).toHaveBeenCalled();
-        expect(mockNavigate).toHaveBeenCalledWith('/orders', { replace: true });
+        expect(mockNavigate).toHaveBeenCalledWith('/sales', { replace: true });
       });
 
       expect(localStorage.getItem('claim_access_token')).toBe('new-token-123');
