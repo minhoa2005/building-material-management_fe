@@ -49,7 +49,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
   return <Form.List name="lines" rules={[{ validator: async (_, lines) => { if (!lines?.length) throw new Error('Thêm ít nhất một dòng hàng vào danh sách.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">
     <Typography.Title level={4}>Thêm hàng vào đề nghị</Typography.Title>
     <Form form={draft} component={false} layout="vertical" onValuesChange={changed => setDraftPending(Object.keys(changed).length > 0)}>
-      <SourceLine name={0} filters={filters} disabled={disabled} supplier={supplier} selected={selected} onSelect={row => { setSelected(row); draft.setFieldValue([0, 'qtyBase'], undefined); draft.setFieldValue([0, 'lotId'], row.sourceLots?.length === 1 ? row.sourceLots[0].lotId : undefined); setError(''); }} />
+      <SourceLine name={0} filters={filters} disabled={disabled} supplier={supplier} selected={selected} onSelect={row => { setSelected(row); draft.setFieldValue([0, supplier ? 'originLineId' : 'salesIssueLineId'], row._id); draft.setFieldValue([0, 'qtyBase'], undefined); draft.setFieldValue([0, 'lotId'], row.sourceLots?.length === 1 ? row.sourceLots[0].lotId : undefined); setError(''); }} />
       <Button type="default" disabled={disabled} onClick={async () => {
         try {
           const values = await draft.validateFields();
@@ -58,7 +58,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
           if (selected.sourceLots && !chosenLot) { setError('Chọn lô hàng đã xuất trước khi thêm dòng.'); return; }
           const selectedRow = chosenLot ? { ...selected, lotId: chosenLot.lotId, lotCode: chosenLot.manufacturerLot, sourceAvailableQty: selected.sourceAvailableQty ?? selected.availableQty ?? undefined, availableQty: chosenLot.availableQty } : selected;
           if (Object.values(selectedLines).some(row => row._id === selectedRow._id && row.lotId === selectedRow.lotId)) { setError('Dòng nguồn và lô đã có trong danh sách. Xóa dòng cũ nếu cần thay đổi lượng.'); return; }
-          onSelect(fields.length, selectedRow); add(values[0]); clearDraft();
+          onSelect(fields.length, selectedRow); add({ ...values[0], [supplier ? 'originLineId' : 'salesIssueLineId']: selectedRow._id }); clearDraft();
         } catch { /* Field validation shows the input to correct. */ }
       }}>Thêm vào danh sách</Button>
       {supplier && <Button className="ms-2" variant="ghost" disabled={disabled} onClick={clearDraft}>Bỏ dòng đang nhập</Button>}
