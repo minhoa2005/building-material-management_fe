@@ -11,9 +11,6 @@ export function WorkflowFilterFields({ resource, section }: { resource: Resource
           )}
           {resource === 'defects' && section === 'primary' && (
             <>
-              <Form.Item name="lotId" label="Lô">
-                <RecordPicker kind="lots" title="Lô hàng" />
-              </Form.Item>
               <Form.Item name="sourceKind" label="Nguồn">
                 <Select
                   allowClear
@@ -26,13 +23,17 @@ export function WorkflowFilterFields({ resource, section }: { resource: Resource
                   )}
                 />
               </Form.Item>
-              <Form.Item name="locationId" label="Vị trí">
-                <RecordPicker kind="locations" title="Vị trí kho" />
-              </Form.Item>
             </>
           )}
           {resource === 'defects' && section === 'advanced' && (
             <>
+              {/* Lot and location pickers live under "Bộ lọc khác" so the list is visible without scrolling (25/11/2026). */}
+              <Form.Item name="lotId" label="Lô">
+                <RecordPicker kind="lots" title="Lô hàng" />
+              </Form.Item>
+              <Form.Item name="locationId" label="Vị trí">
+                <RecordPicker kind="locations" title="Vị trí kho" />
+              </Form.Item>
               <Form.Item name="ownerPartyId" label="Chủ sở hữu">
                 <RecordPicker kind="parties" title="Chủ hàng" />
               </Form.Item>

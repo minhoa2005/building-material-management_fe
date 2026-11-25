@@ -35,6 +35,7 @@ import {
   statusColor,
   type Values,
 } from './workflow-ui';
+import { formatDayVi } from '@shared/lib/format';
 
 export function ExternalReferencesPage() {
   const [form] = Form.useForm<Values>();
@@ -115,7 +116,7 @@ export function ExternalReferencesPage() {
     <PageContainer>
       <PageHeader
         title="Tham chiếu chứng từ ngoài"
-        breadcrumbItems={['Trang chủ', { title: 'Quản lý kho', path: '/warehouse' }, 'Tham chiếu chứng từ ngoài']}
+        breadcrumbItems={['Báo cáo & chứng từ', 'Tham chiếu chứng từ ngoài']}
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => query.refetch()}>
@@ -138,14 +139,14 @@ export function ExternalReferencesPage() {
       />
       <ExcelExportButton url="/external-references" title="Chung tu ngoai" params={{ limit: 25, search: effectiveSearch || undefined }} disabled={query.isFetching || !!query.error} />
 
-      <Card className="rounded-lg shadow-sm">
+      <Card className="rounded-md shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="flex-1 min-w-[280px] max-w-md">
             <Input
               aria-label="Tìm tham chiếu"
               placeholder="Tìm số chứng từ, hệ thống hoặc mã đối chiếu"
               allowClear
-              prefix={<SearchOutlined className="text-slate-400" />}
+              prefix={<SearchOutlined className="text-text-muted" />}
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -174,6 +175,7 @@ export function ExternalReferencesPage() {
           loading={query.isFetching}
           dataSource={query.data?.items || []}
           scroll={{ x: 'max-content' }}
+          locale={{ emptyText: effectiveSearch ? 'Không có tham chiếu khớp từ khóa đã tìm.' : 'Chưa có tham chiếu chứng từ ngoài. Tham chiếu được ghi khi lập đơn bán, hoàn tiền hoặc đối chiếu chứng từ từ MISA/giấy.' }}
           pagination={{
             current: page,
             pageSize: 25,
@@ -189,7 +191,7 @@ export function ExternalReferencesPage() {
             {
               title: 'Ngày chứng từ',
               dataIndex: 'referenceDate',
-              render: (d: string) => (d ? new Date(d).toLocaleDateString('vi-VN') : '—'),
+              render: (d: string) => (d ? formatDayVi(d) : '—'),
             },
             {
               title: 'Trạng thái',
@@ -263,7 +265,7 @@ export function ExternalReferencesPage() {
                     <Select
                       options={options.data?.warehouses.map((w) => ({
                         value: w._id,
-                        label: `${w.code} · ${w.name}`,
+                        label: `${w.code}, ${w.name}`,
                       }))}
                     />
                   </Form.Item>

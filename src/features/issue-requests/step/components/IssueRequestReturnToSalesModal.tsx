@@ -44,8 +44,8 @@ export const IssueRequestReturnToSalesModal: React.FC<IssueRequestReturnToSalesM
       }
     >
       <div className="space-y-4 py-1">
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-color-error text-xs space-y-1">
-          <div className="font-bold flex items-center gap-1.5">
+        <div className="p-3 bg-status-danger-light border border-status-danger-border rounded-md text-color-error text-xs space-y-1">
+          <div className="font-bold flex items-center gap-2">
             <ExclamationCircleOutlined /> Lưu ý giải phóng tồn kho:
           </div>
           <p className="leading-relaxed">
@@ -56,7 +56,7 @@ export const IssueRequestReturnToSalesModal: React.FC<IssueRequestReturnToSalesM
         </div>
 
         {errorMsg && (
-          <div className="p-2 bg-red-100 rounded text-color-error text-xs">
+          <div className="p-2 bg-status-danger-light rounded-sm text-color-error text-xs">
             {errorMsg}
           </div>
         )}

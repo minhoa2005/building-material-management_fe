@@ -69,7 +69,7 @@ export const IssueRequestPickingHeader: React.FC<IssueRequestPickingHeaderProps>
           )}
         </div>
       }
-      subtitle={`Kho xuất: ${request.warehouseName} · Tạo ngày: ${request.createdAt} bởi ${request.createdBy}`}
+      subtitle={`Kho xuất: ${request.warehouseName}, tạo ngày ${request.createdAt} bởi ${request.createdBy}`}
       breadcrumbItems={[
         { title: 'Yêu Cầu Xuất Kho', path: '/issue-requests' },
         { title: request.code, path: `/issue-requests/${request.id}` },

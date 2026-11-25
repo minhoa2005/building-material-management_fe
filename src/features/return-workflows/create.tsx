@@ -11,10 +11,9 @@ import {
   PageContainer,
   PageHeader,
   Select,
-  Spin,
   Table,
   Typography,
-  message,
+  message, DetailPageSkeleton,
 } from '@shared/ui';
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
@@ -27,7 +26,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
       <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Ưu tiên phiếu xuất kho có xác nhận khách đã nhận. Nguồn lịch sử được đánh dấu luồng cũ.' : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
-      <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
+      <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''}, còn đề nghị ${selected.availableQty} ${selected.unit || ''}` : undefined}
         rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, selected?.availableQty ?? undefined, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} line={selected && { ...selected, baseUnitSnapshot: selected.unit }} disabled={!selected} /></Form.Item>
       {supplier && <Form.Item name={[name, 'defectHoldId']} label="Báo cáo hàng lỗi đang giữ hàng (nếu có)"><RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={!filters.balanceId} /></Form.Item>}
       {filters.purpose === 'customer-returns' && <Form.Item name={[name, 'reason']} label="Lý do trả của dòng hàng"><Input /></Form.Item>}
@@ -76,7 +75,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const proposal = Form.useWatch('includeProposal', form) as string | undefined;
   const outcome = Form.useWatch('outcome', form) as string | undefined;
   const permission = resource === 'defects' ? 'defect:create' : resource === 'customer-returns' ? 'customer_return:create' : resource === 'supplier-returns' ? 'supplier_return:create' : 'customer_return:inspect';
-  if (query.isLoading) return <Spin />;
+  if (query.isLoading) return <DetailPageSkeleton compact ariaLabel="Đang tải biểu mẫu…" />;
   if (!query.data) return <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />;
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
   const sourceDocumentId = Object.values(selectedLines)[0]?.documentId;
@@ -115,14 +114,14 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
     <PageContainer>
       <PageHeader
         title={createLabels[resource]}
-        breadcrumbItems={['Trang chủ', { title: titles[resource], path: paths[resource] }, createLabels[resource]]}
+        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, createLabels[resource]]}
         extra={
           <Link to={paths[resource]}>
             <Button icon={<ArrowLeftOutlined />}>Về danh sách</Button>
           </Link>
         }
       />
-      <Card className="rounded-lg shadow-sm">
+      <Card className="rounded-md shadow-sm">
         <Form
           form={form}
           layout="vertical"
@@ -152,7 +151,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             <Form.Item name="warehouseId" label="Kho xử lý" rules={required}>
               <Select
                 allowClear
-                options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code} · ${w.name}` }))}
+                options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code}, ${w.name}` }))}
               />
             </Form.Item>
             {resource === 'customer-returns' && <p>Thông tin khách hàng được lấy từ chứng từ nguồn. Mỗi đề nghị trả dùng một phiếu xuất hoặc một nguồn lịch sử.</p>}

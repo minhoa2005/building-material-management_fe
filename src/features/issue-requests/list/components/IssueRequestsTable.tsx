@@ -49,41 +49,41 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
     switch (status) {
       case 'draft':
         return (
-          <Tag className="border border-slate-200 bg-slate-100 text-slate-700 text-xs font-medium">
+          <Tag className="border border-border-divider bg-bg-surface text-text-secondary text-xs font-medium">
             Bản nháp
           </Tag>
         );
       case 'pending':
         return (
-          <Tag className="border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold">
+          <Tag className="border border-status-warning-border bg-status-warning-light text-text-main text-xs font-semibold">
             <ClockCircleOutlined className="mr-1" />
             Chờ xuất kho
           </Tag>
         );
       case 'picking':
         return (
-          <Tag className="border border-blue-200 bg-blue-50 text-blue-800 text-xs font-medium">
+          <Tag className="border border-status-info-border bg-status-info-light text-text-main text-xs font-medium">
             <SyncOutlined spin className="mr-1" />
             Đang soạn hàng
           </Tag>
         );
       case 'dispatched':
         return (
-          <Tag className="border border-purple-200 bg-purple-50 text-purple-800 text-xs font-medium">
+          <Tag className="border border-border-brand-soft bg-bg-brand-soft text-text-brand text-xs font-medium">
             <CarOutlined className="mr-1" />
             Đã xuất kho
           </Tag>
         );
       case 'delivered':
         return (
-          <Tag className="border border-green-200 bg-green-50 text-green-800 text-xs font-medium">
+          <Tag className="border border-status-success-border bg-status-success-light text-status-success text-xs font-medium">
             <CheckCircleOutlined className="mr-1" />
             Đã giao
           </Tag>
         );
       case 'cancelled':
         return (
-          <Tag className="border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
+          <Tag className="border border-status-danger-border bg-status-danger-light text-status-danger text-xs font-medium">
             <CloseCircleOutlined className="mr-1" />
             Đã huỷ
           </Tag>
@@ -105,28 +105,28 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
       <div className="space-y-4 rounded-xl border border-border-divider bg-bg-card/70 p-4 text-xs">
         {/* Header row in expansion */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div className="rounded-lg border border-border-divider bg-white p-2.5">
-            <span className="text-[11px] font-medium text-text-muted">Phương thức nhận:</span>
+          <div className="rounded-md border border-border-divider bg-white p-3">
+            <span className="text-(length:--font-size-sm) font-medium text-text-muted">Phương thức nhận:</span>
             <p className="mt-0.5 font-semibold text-text-main">
               {record.deliveryMethod === 'delivery'
                 ? 'Xe công ty giao tận nơi'
                 : 'Khách hàng tự lấy tại kho'}
             </p>
           </div>
-          <div className="rounded-lg border border-border-divider bg-white p-2.5">
-            <span className="text-[11px] font-medium text-text-muted">Địa chỉ nhận hàng:</span>
+          <div className="rounded-md border border-border-divider bg-white p-3">
+            <span className="text-(length:--font-size-sm) font-medium text-text-muted">Địa chỉ nhận hàng:</span>
             <p className="mt-0.5 font-semibold text-text-main">
               {record.deliveryAddress || 'Nhận tại kho'}
             </p>
           </div>
-          <div className="rounded-lg border border-border-divider bg-white p-2.5">
-            <span className="text-[11px] font-medium text-text-muted">Tổng tải trọng:</span>
+          <div className="rounded-md border border-border-divider bg-white p-3">
+            <span className="text-(length:--font-size-sm) font-medium text-text-muted">Tổng tải trọng:</span>
             <p className="mt-0.5 font-semibold text-text-main">
               {formatNumber(record.totalWeightKg)} kg (~{(record.totalWeightKg / 1000).toFixed(2)} tấn)
             </p>
           </div>
-          <div className="rounded-lg border border-border-divider bg-white p-2.5">
-            <span className="text-[11px] font-medium text-text-muted">Tổng giá trị đơn:</span>
+          <div className="rounded-md border border-border-divider bg-white p-3">
+            <span className="text-(length:--font-size-sm) font-medium text-text-muted">Tổng giá trị đơn:</span>
             <p className="mt-0.5 font-semibold text-brand">
               {formatCurrency(record.totalAmount, ISSUE_REQUEST_CURRENCY)}
             </p>
@@ -135,31 +135,31 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
 
         {/* Notes & Special messages */}
         {record.notes && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-2.5 text-xs text-amber-900">
+          <div className="rounded-md border border-status-warning-border bg-status-warning-light/50 p-3 text-xs text-text-main">
             <strong>Ghi chú giao hàng:</strong> {record.notes}
           </div>
         )}
 
         {record.returnToSalesReason && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+          <div className="rounded-md border border-status-danger-border bg-status-danger-light p-3 text-xs text-status-danger">
             <strong>Kho trả về Sales:</strong> {record.returnToSalesReason}
           </div>
         )}
 
         {record.cancelReason && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+          <div className="rounded-md border border-status-danger-border bg-status-danger-light p-3 text-xs text-status-danger">
             <strong>Lý do huỷ phiếu:</strong> {record.cancelReason}
           </div>
         )}
 
         {/* Items Table */}
-        <div className="overflow-hidden rounded-lg border border-border-divider bg-white">
-          <div className="border-b border-border-divider bg-slate-50 px-3 py-2 text-xs font-semibold text-text-main">
+        <div className="overflow-hidden rounded-md border border-border-divider bg-white">
+          <div className="border-b border-border-divider bg-bg-surface px-3 py-2 text-xs font-semibold text-text-main">
             Danh sách {record.items.length} mặt hàng gạch ốp lát yêu cầu xuất
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border-divider bg-slate-100/60 text-[11px] font-semibold text-text-muted">
+              <thead className="border-b border-border-divider bg-bg-surface/60 text-(length:--font-size-sm) font-semibold text-text-muted">
                 <tr>
                   <th className="py-2 px-3">Mã SKU</th>
                   <th className="py-2 px-3">Tên sản phẩm gạch</th>
@@ -173,7 +173,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
               </thead>
               <tbody className="divide-y divide-border-divider">
                 {record.items.map((it) => (
-                  <tr key={it.id} className="hover:bg-slate-50/50">
+                  <tr key={it.id} className="hover:bg-bg-surface/50">
                     <td className="py-2 px-3 font-mono font-medium text-brand">
                       {it.productSku}
                     </td>
@@ -206,7 +206,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
         </div>
 
         {/* Footer info */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-(length:--font-size-sm) text-text-muted pt-1">
           <div>
             Người lập: <span className="font-semibold text-text-main">{record.createdBy}</span> lúc{' '}
             {record.createdAt}
@@ -241,7 +241,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
           </Button>
           {r.priority === 'urgent' && (
             <div>
-              <Tag className="border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800">
+              <Tag className="border border-status-warning-border bg-status-warning-light text-(length:--font-size-sm) font-bold text-text-main">
                 GẤP
               </Tag>
             </div>
@@ -285,7 +285,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
       render: (_, r) => (
         <div className="text-xs space-y-0.5">
           <div className="font-semibold text-text-main">
-            {r.items.length} mặt hàng · {formatNumber(r.totalBoxes)} hộp
+            {r.items.length} mặt hàng, {formatNumber(r.totalBoxes)} hộp
           </div>
           <div className="text-text-muted">
             {formatNumber(r.totalSqm)} m² ({formatNumber(r.totalWeightKg)} kg)
@@ -303,14 +303,14 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
           <div className="space-y-1 text-xs">
             <span
               className={`font-medium ${
-                overdue ? 'text-amber-700 font-bold' : 'text-text-secondary'
+                overdue ? 'text-text-main font-bold' : 'text-text-secondary'
               }`}
             >
               {r.deliveryDate}
             </span>
             {overdue && (
               <div>
-                <Tag className="border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800">
+                <Tag className="border border-status-warning-border bg-status-warning-light text-(length:--font-size-sm) font-bold text-text-main">
                   <ExclamationCircleOutlined className="mr-0.5" />
                   Quá hạn
                 </Tag>
@@ -325,9 +325,9 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
       key: 'statusAndActions',
       width: 190,
       render: (_, r) => (
-        <div className="flex flex-col gap-1.5 text-xs">
+        <div className="flex flex-col gap-2 text-xs">
           <div>{renderStatusBadge(r.status)}</div>
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <Button
               type="ghost"
               variant="ghost"
@@ -345,7 +345,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate(`/issue-requests/${r.id}`)}
-                className="h-6! px-2! text-xs text-text-main hover:bg-slate-100!"
+                className="h-6! px-2! text-xs text-text-main hover:bg-bg-surface!"
               >
                 <EditOutlined className="text-xs" />
                 Sửa
@@ -359,7 +359,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                 size="sm"
                 aria-label={`Huỷ yêu cầu ${r.code}`}
                 onClick={() => onOpenCancelDialog(r)}
-                className="h-6! px-2! text-xs text-status-danger hover:bg-red-50!"
+                className="h-6! px-2! text-xs text-status-danger hover:bg-status-danger-light!"
               >
                 <StopOutlined className="text-xs" />
                 Huỷ
@@ -390,7 +390,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
           </Button>
           {r.priority === 'urgent' && (
             <div>
-              <Tag className="border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800">
+              <Tag className="border border-status-warning-border bg-status-warning-light text-(length:--font-size-sm) font-bold text-text-main">
                 GẤP
               </Tag>
             </div>
@@ -408,14 +408,14 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
           <div className="space-y-1 text-xs">
             <span
               className={`font-medium ${
-                overdue ? 'text-amber-700 font-bold' : 'text-text-main'
+                overdue ? 'text-text-main font-bold' : 'text-text-main'
               }`}
             >
               {r.deliveryDate}
             </span>
             {overdue && (
               <div>
-                <Tag className="border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800">
+                <Tag className="border border-status-warning-border bg-status-warning-light text-(length:--font-size-sm) font-bold text-text-main">
                   <ExclamationCircleOutlined className="mr-0.5" />
                   Quá hạn
                 </Tag>
@@ -443,7 +443,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
       render: (_, r) => (
         <div className="text-xs space-y-0.5">
           <div className="font-semibold text-text-main">
-            {r.items.length} SKU · {formatNumber(r.totalBoxes)} hộp
+            {r.items.length} SKU, {formatNumber(r.totalBoxes)} hộp
           </div>
           <div className="text-text-muted">
             {formatNumber(r.totalSqm)} m² ({formatNumber(r.totalWeightKg)} kg)
@@ -464,7 +464,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                 Cho phép gộp lô
               </span>
             ) : (
-              <Tag className="border-0 bg-slate-100 text-[11px] font-medium text-slate-800">
+              <Tag className="border-0 bg-bg-surface text-(length:--font-size-sm) font-medium text-text-main">
                 Đúng lô chỉ định
               </Tag>
             )}
@@ -480,7 +480,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
         <div className="space-y-1 text-xs">
           <div>{renderStatusBadge(r.status)}</div>
           {r.pickerName && (
-            <div className="text-[11px] text-text-muted">
+            <div className="text-(length:--font-size-sm) text-text-muted">
               Soạn bởi: <span className="font-medium text-text-main">{r.pickerName}</span>
             </div>
           )}
@@ -492,14 +492,14 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
       key: 'actions',
       width: 180,
       render: (_, r) => (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {r.status === 'pending' && (
             <Button
               type="primary"
               variant="primary"
               size="sm"
               onClick={() => onClaimPicking(r.id)}
-              className="h-7! px-2.5! text-xs font-semibold"
+              className="h-7! px-3! text-xs font-semibold"
             >
               Nhận soạn hàng
             </Button>
@@ -511,7 +511,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
               variant="primary"
               size="sm"
               onClick={() => navigate(`/issue-requests/${r.id}/picking`)}
-              className="h-7! px-2.5! text-xs font-semibold bg-blue-700! border-blue-700!"
+              className="h-7! px-3! text-xs font-semibold bg-status-info! border-status-info!"
             >
               Soạn hàng
             </Button>
@@ -559,7 +559,7 @@ export const IssueRequestsTable: React.FC<IssueRequestsTableProps> = React.memo(
                   <Button
                     variant="primary"
                     onClick={() => navigate('/issue-requests/create')}
-                    className="flex items-center gap-1.5 text-xs font-semibold mx-auto mt-2"
+                    className="flex items-center gap-2 text-xs font-semibold mx-auto mt-2"
                   >
                     <PlusOutlined className="text-xs" />
                     Tạo yêu cầu xuất mới

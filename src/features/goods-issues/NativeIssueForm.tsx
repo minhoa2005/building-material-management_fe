@@ -64,7 +64,7 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
       { title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Được duyệt', align: 'right', render: (_, row) => `${row.approvedQtyBase ?? row.qtyBase} ${row.baseUnit || 'đơn vị gốc'}` },
       { title: 'Vị trí lấy hàng', render: (_, row) => row.sourceLocations?.length ? (
         <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
-          {row.sourceLocations.map(source => <li key={source.sourceBalanceId}>{source.locationCode} · {source.qtyBase} {row.baseUnit}</li>)}
+          {row.sourceLocations.map(source => <li key={source.sourceBalanceId}>{source.locationCode}, {source.qtyBase} {row.baseUnit}</li>)}
         </ul>
       ) : '—' },
       { title: 'Đã xuất', align: 'right', render: (_, row) => `${doc.lineProgress?.find(progress => progress.lineId === row.id)?.dispatchedQtyBase ?? '0'} ${row.baseUnit || 'đơn vị gốc'}` },

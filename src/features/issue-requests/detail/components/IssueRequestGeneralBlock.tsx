@@ -19,8 +19,8 @@ export const IssueRequestGeneralBlock: React.FC<IssueRequestGeneralBlockProps> =
       <Card className="border-border-divider bg-bg-main shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Col 1: Customer */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block flex items-center gap-1.5">
+          <div className="space-y-2">
+            <span className="text-(length:--font-size-sm) font-bold text-text-muted block flex items-center gap-2">
               <UserOutlined className="text-brand" /> Khách hàng & Liên hệ
             </span>
             <div className="font-bold text-sm text-text-main">
@@ -38,8 +38,8 @@ export const IssueRequestGeneralBlock: React.FC<IssueRequestGeneralBlockProps> =
           </div>
 
           {/* Col 2: Delivery address */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block flex items-center gap-1.5">
+          <div className="space-y-2">
+            <span className="text-(length:--font-size-sm) font-bold text-text-muted block flex items-center gap-2">
               <EnvironmentOutlined className="text-brand" /> Địa chỉ giao / Công trình
             </span>
             <p className="text-xs text-text-main font-medium leading-relaxed">
@@ -48,8 +48,8 @@ export const IssueRequestGeneralBlock: React.FC<IssueRequestGeneralBlockProps> =
           </div>
 
           {/* Col 3: Warehouse & Method */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block flex items-center gap-1.5">
+          <div className="space-y-2">
+            <span className="text-(length:--font-size-sm) font-bold text-text-muted block flex items-center gap-2">
               <HomeOutlined className="text-brand" /> Kho xuất & Hình thức
             </span>
             <div className="text-xs font-bold text-text-main">
@@ -61,8 +61,8 @@ export const IssueRequestGeneralBlock: React.FC<IssueRequestGeneralBlockProps> =
           </div>
 
           {/* Col 4: Dates & Priority */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block flex items-center gap-1.5">
+          <div className="space-y-2">
+            <span className="text-(length:--font-size-sm) font-bold text-text-muted block flex items-center gap-2">
               <CalendarOutlined className="text-brand" /> Kế hoạch giao hàng
             </span>
             <div className="text-xs text-text-main">

@@ -53,7 +53,7 @@ it('freezes reason and source when the result is uncertain and retries the origi
 it('dispatches only from allocated bins and subtracts the quantity from earlier dispatches', async () => {
   mocks.planned = 'full';
   setup();
-  expect(screen.getByText('B-02 · 6 Viên')).toBeInTheDocument();
+  expect(screen.getByText('B-02, 6 Viên')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất điều chuyển' }));
   await screen.findByText('Đơn chuyển chứa phiếu xuất');

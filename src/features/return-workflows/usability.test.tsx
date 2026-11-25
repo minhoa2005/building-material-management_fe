@@ -33,7 +33,7 @@ const user = () => ({ click: async (element: HTMLElement) => { fireEvent.click(e
 async function chooseFirst(title: string) {
   await waitFor(() => expect(screen.getByRole('combobox', { name: new RegExp(title, 'i') })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
-  fireEvent.click(await screen.findByText(/^PX-01 · Gạch mẫu · 10 Viên · Còn 6 Viên$/));
+  fireEvent.click(await screen.findByText(/^PX-01, Gạch mẫu, 10 Viên, Còn 6 Viên$/));
 }
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
@@ -44,18 +44,18 @@ it('searches and paginates in a dropdown without opening a selection modal', asy
   expect(state.calls.at(-1)?.page).toBe(2);
   fireEvent.change(screen.getByRole('combobox', { name: 'Khách hàng' }), { target: { value: 'KH-021' } });
   await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'KH-021' }));
-  fireEvent.click(await screen.findByText('KH-021 · Khách 21'));
+  fireEvent.click(await screen.findByText('KH-021, Khách 21'));
   expect(onChange).toHaveBeenCalledWith('c20');
 });
 it('clears a selected source and entered quantity when the warehouse changes', async () => {
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
-  await user().click(await screen.findByText('K01 · Kho 1'));
+  await user().click(await screen.findByText('K01, Kho 1'));
   await chooseFirst('dòng nguồn');
   const quantity = screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' });
   await user().type(quantity, '4');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
-  await user().click(await screen.findByText('K02 · Kho 2'));
+  await user().click(await screen.findByText('K02, Kho 2'));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Số lượng đề nghị' })).toHaveValue(''));
   expect(screen.getByRole('textbox', { name: 'Số lượng đề nghị' })).toBeDisabled();
   expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeInTheDocument();
@@ -64,11 +64,11 @@ it('stages validated source items in a table before creating the return request'
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   expect(screen.getByRole('heading', { name: 'Tạo đề nghị khách trả hàng' })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
-  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  fireEvent.click(await screen.findByText('K01, Kho 1'));
   await chooseFirst('dòng nguồn');
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
-  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01 · Gạch mẫu'));
+  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('PX-01, Gạch mẫu'));
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 1' })).toHaveValue('4');
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
@@ -90,7 +90,7 @@ it('does not silently propose scrapping or prefill an observed defect quantity',
 it('splits a customer source into independent blank parts while enforcing the combined source limit', async () => {
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
-  fireEvent.click(await screen.findByText('K01 · Kho 1'));
+  fireEvent.click(await screen.findByText('K01, Kho 1'));
   await chooseFirst('dòng nguồn');
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));

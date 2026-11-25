@@ -37,12 +37,12 @@ export function DirectIssueForm({ setLocked }: { setLocked: (value: boolean) => 
     {query.currentData?.orders.length === 0 && <Alert type="info" title="Chưa có đơn bán còn số lượng được xuất. Sales cần lập đơn bán trước." />}<Button variant="outline" disabled={locked} onClick={() => void query.refetch()}>Làm mới nguồn</Button>
     <SectionCard title="Đơn bán và kho xuất"><div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Form.Item name="salesOrderId" label="Đơn bán" rules={required}><Select aria-label="Đơn bán" loading={query.isFetching} showSearch optionFilterProp="label" options={query.currentData?.orders.map(o => ({ value: o.id, label: o.documentNo }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
-      <Form.Item name="warehouseId" label="Kho xuất" rules={required}><Select aria-label="Kho xuất" options={query.currentData?.warehouses.map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
+      <Form.Item name="warehouseId" label="Kho xuất" rules={required}><Select aria-label="Kho xuất" options={query.currentData?.warehouses.map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
     </div><p>Kho chọn lô và vị trí thực xuất. Tạo nháp chưa trừ tồn; ghi xuất sẽ trừ tồn trực tiếp.</p></SectionCard>
     <SectionCard title="Hàng thực xuất"><Form.List name="lines">{(fields, { add, remove }) => <div className="space-y-6">{fields.map(({ key, name }) => {
       const line = order?.lines.find(l => l.id === lines?.[name]?.salesOrderLineId);
       return <div key={key} className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
-        <Form.Item name={[name, 'salesOrderLineId']} label={`Dòng đơn bán ${name + 1}`} rules={required}><Select aria-label={`Dòng đơn bán ${name + 1}`} options={order?.lines.map(l => ({ value: l.id, label: `${l.name} · còn ${l.remainingQtyBase} ${l.unit}` }))} onChange={() => form.setFieldValue(['lines', name, 'sourceBalanceId'], undefined)} /></Form.Item>
+        <Form.Item name={[name, 'salesOrderLineId']} label={`Dòng đơn bán ${name + 1}`} rules={required}><Select aria-label={`Dòng đơn bán ${name + 1}`} options={order?.lines.map(l => ({ value: l.id, label: `${l.name}, còn ${l.remainingQtyBase} ${l.unit}` }))} onChange={() => form.setFieldValue(['lines', name, 'sourceBalanceId'], undefined)} /></Form.Item>
         <Form.Item name={[name, 'sourceBalanceId']} label={`Lô và vị trí ${name + 1}`} rules={required}><Select aria-label={`Lô và vị trí ${name + 1}`} options={query.currentData?.stockSources.filter(b => b.warehouseId === warehouseId && b.productId === line?.productId && (!line.lotId || b.lotId === line.lotId)).map(b => ({ value: b.id, label: b.label }))} /></Form.Item>
         <Form.Item name={[name, 'qtyBase']} label={`Số lượng ${name + 1} (${line?.unit || 'đơn vị gốc'})`} rules={qtyRules}><Input aria-label={`Số lượng ${name + 1}`} inputMode="decimal" /></Form.Item>
         {fields.length > 1 && <div><Button variant="outline" onClick={() => remove(name)}>Bỏ dòng {name + 1}</Button></div>}
@@ -76,13 +76,13 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
       setReview(undefined); setAction(undefined); form.resetFields(); setSuccess('Đã lưu thao tác.'); refresh();
     } catch (cause) { setError(errorText(cause)); }
   };
-  return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name} · ${doc.workflowStatus === 'POSTED' ? 'Đã ghi xuất' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
+  return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name}, ${doc.workflowStatus === 'POSTED' ? 'Đã ghi xuất' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
     {doc.salesOrder && <Button variant="outline" to={`/orders/${encodeURIComponent(doc.salesOrder.id)}`}>Đơn bán: {doc.salesOrder.documentNo}</Button>}
-    {doc.header.issuedToName && <p>Người nhận hàng rời kho: {doc.header.issuedToName} · {dateLabel(doc.postedAt)}</p>}
+    {doc.header.issuedToName && <p>Người nhận hàng rời kho: {doc.header.issuedToName}, {dateLabel(doc.postedAt)}</p>}
     <Alert type="info" title="Ghi xuất kho xác nhận hàng rời kho. Sales ghi nhận khách đã nhận sau khi kiểm tra bằng chứng từ bên ngoài hệ thống." />
     {readError && <Alert type="warning" title="Chưa tải được bản mới nhất. Hãy làm mới trước thao tác tiếp theo." />}{success && <Alert type="success" title={success} />}
     <SectionCard title="Số lượng theo dòng"><Table<IssueItem & { customerReceivedQtyBase?: string; undeliveredReturnedQtyBase?: string; unconfirmedQtyBase?: string }> rowKey="_id" dataSource={doc.items} pagination={false} scroll={{ x: 'max-content' }} columns={[
-      { title: 'Sản phẩm / Lô', render: (_, i) => <div>{i.productNameSnapshot}<p>{i.lotLabel} · {i.sourceLocations.join(', ')}</p></div> },
+      { title: 'Sản phẩm / Lô', render: (_, i) => <div>{i.productNameSnapshot}<p>{i.lotLabel}, {i.sourceLocations.join(', ')}</p></div> },
       ...([['qtyBase', 'Phiếu xuất'], ['issuedQtyBase', 'Đã xuất'], ['customerReceivedQtyBase', 'Khách đã nhận'], ['undeliveredReturnedQtyBase', 'Chưa giao đã nhập lại'], ['unconfirmedQtyBase', 'Chưa xác nhận']] as const).map(([key, label]) => ({ title: label, align: 'right' as const, render: (_: unknown, i: IssueItem & Record<string, unknown>) => `${i[key] || '0'} ${i.baseUnitSnapshot}` })),
     ]} /></SectionCard>
     <div className="flex flex-wrap gap-3">{([['post', doc.capabilities.canPost], ['cancel', doc.capabilities.canCancel], ['customer-receipt', doc.capabilities.canConfirmCustomer], ['receive-undelivered', doc.capabilities.canReceiveUndelivered]] as const).filter(([, can]) => can).map(([a]) => <Button key={a} disabled={state.isLoading || retry.uncertain} onClick={() => { form.resetFields(); if (a === 'customer-receipt') form.setFieldValue('receivedAt', localDateTimeNow()); setAction(a); setError(''); }}>{title[a]}</Button>)}<Button variant="outline" onClick={refresh}>Làm mới</Button></div>
@@ -91,7 +91,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
       {action === 'customer-receipt' && <Form.Item name="receivedAt" label="Thời điểm khách nhận" help="Mặc định là thời điểm hiện tại; thời điểm khách nhận phải sau khi ghi xuất kho." rules={required}><Input type="datetime-local" step={1} /></Form.Item>}
       {['cancel', 'receive-undelivered'].includes(action) && <Form.Item name="reason" label="Lý do" rules={required}><Input.TextArea maxLength={2000} /></Form.Item>}
       {['customer-receipt', 'receive-undelivered'].includes(action) && <>
-        <Form.Item name="lineId" label="Dòng phiếu xuất" rules={required}><Select aria-label="Dòng phiếu xuất" options={doc.items.map(i => ({ value: i._id, label: `${i.productNameSnapshot} · ${i.lotLabel}` }))} /></Form.Item>
+        <Form.Item name="lineId" label="Dòng phiếu xuất" rules={required}><Select aria-label="Dòng phiếu xuất" options={doc.items.map(i => ({ value: i._id, label: `${i.productNameSnapshot}, ${i.lotLabel}` }))} /></Form.Item>
         <Form.Item name="qtyBase" label={`Số lượng (${selected?.baseUnitSnapshot || 'đơn vị gốc'})`} rules={qtyRules}><Input inputMode="decimal" /></Form.Item>
         {action === 'receive-undelivered' && <><Form.Item name="qualityCode" label="Phẩm cấp thực nhận" rules={required}><Select aria-label="Phẩm cấp thực nhận" onChange={() => form.setFieldValue('locationId', undefined)} options={[{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hỏng' }, { value: 'BLOCKED', label: 'Bị chặn' }]} /></Form.Item>
           <Form.Item name="packagingState" label="Bao bì thực nhận" rules={required}><Select aria-label="Bao bì thực nhận" options={[...receiptPackagingOptions]} /></Form.Item>
@@ -104,9 +104,9 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
     </Form></SectionCard>}
     <Modal open={!!review} title={action && title[action]} cancelText="Quay lại" confirmLoading={state.isLoading} closable={!state.isLoading && !retry.uncertain} maskClosable={false} onCancel={() => { if (!retry.uncertain) setReview(undefined); }} onOk={() => review && void submit(review)} okText={retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận'} cancelButtonProps={{ disabled: state.isLoading || retry.uncertain }}>
       <p>{stockAction ? action === 'post' ? 'Trừ hàng thực xuất khỏi tồn kho.' : 'Nhập lại hàng chưa giao vào tồn cửa hàng. Lượng này được xuất lại theo đơn bán.' : action === 'customer-receipt' ? 'Sales xác nhận khách đã nhận số lượng này theo chứng cứ. Thao tác không thay đổi tồn kho.' : 'Hủy phiếu nháp.'}</p>
-      {review && <p>{review.recipientName || review.reason} {review.qtyBase && `· ${review.qtyBase} ${selected?.baseUnitSnapshot}`}</p>}{error && <Alert type="error" title={error} />}
+      {review && <p>{review.recipientName || review.reason} {review.qtyBase && `, ${review.qtyBase} ${selected?.baseUnitSnapshot}`}</p>}{error && <Alert type="error" title={error} />}
     </Modal>
-    {!!doc.customerReceipts?.length && <SectionCard title="Lịch sử khách nhận">{doc.customerReceipts.map(r => <p key={r._id}>{r.recipientName} · {doc.items.find(i => i._id === r.issueLineId)?.productNameSnapshot} · {r.quantityBase} {doc.items.find(i => i._id === r.issueLineId)?.baseUnitSnapshot} · {dateLabel(r.receivedAt)}</p>)}</SectionCard>}
+    {!!doc.customerReceipts?.length && <SectionCard title="Lịch sử khách nhận">{doc.customerReceipts.map(r => <p key={r._id}>{r.recipientName}, {doc.items.find(i => i._id === r.issueLineId)?.productNameSnapshot}, {r.quantityBase} {doc.items.find(i => i._id === r.issueLineId)?.baseUnitSnapshot}, {dateLabel(r.receivedAt)}</p>)}</SectionCard>}
     {!!doc.undeliveredReceipts?.length && <SectionCard title="Phiếu nhập hàng chưa giao">{doc.undeliveredReceipts.map(r => <p key={r.id}><Button variant="outline" to={`/receipts/${encodeURIComponent(r.id)}`}>{r.documentNo}</Button></p>)}</SectionCard>}
   </PageContainer>;
 }

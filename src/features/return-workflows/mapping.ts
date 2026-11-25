@@ -19,5 +19,5 @@ export function mapOptions(value: NativeOptions): WorkflowOptions {
 }
 type NativeTrace = { lot: Entity; documents: NativeDocument[]; items: Line[]; history: { action: string; occurredAt?: string; createdAt?: string }[]; movements: { _id: string; quantityBase: string; fromBefore?: string; fromAfter?: string; toBefore?: string; toAfter?: string }[]; reservations: { _id: string; reservedQty: string; consumedQty: string; releasedQty: string }[]; evidence: { _id: string; uploadedAt: string }[] };
 export function mapTrace(value: NativeTrace) {
-  return { ...value, documents: value.documents.map(mapDocument), lines: value.items, history: value.history.map((x) => ({ ...x, eventAt: x.occurredAt || x.createdAt || '' })), movements: value.movements.map((x) => ({ ...x, qtyBase: x.quantityBase })), reservations: value.reservations.map((x) => ({ ...x, qtyBase: x.reservedQty, status: `Đã dùng ${x.consumedQty} · giải phóng ${x.releasedQty}` })) };
+  return { ...value, documents: value.documents.map(mapDocument), lines: value.items, history: value.history.map((x) => ({ ...x, eventAt: x.occurredAt || x.createdAt || '' })), movements: value.movements.map((x) => ({ ...x, qtyBase: x.quantityBase })), reservations: value.reservations.map((x) => ({ ...x, qtyBase: x.reservedQty, status: `Đã dùng ${x.consumedQty}, giải phóng ${x.releasedQty}` })) };
 }

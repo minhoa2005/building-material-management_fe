@@ -8,6 +8,7 @@ import { type WorkflowDocument, useWorkflowListQuery, useWorkflowOptionsQuery } 
 import { WorkflowFilterFields } from './components/WorkflowFilterFields';
 import { workflowStatuses } from './workflowStatuses';
 import { errorText, paths, status, statusColor, titles, createLabels, recordNames, type Resource } from '../workflow-ui';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export function WorkflowListPage({ resource }: { resource: Resource }) {
   const [filterForm] = Form.useForm();
@@ -75,7 +76,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
             <Form.Item label={`Tìm ${recordNames[resource]}`}>
               <Input
                 allowClear
-                prefix={<SearchOutlined className="text-slate-400" />}
+                prefix={<SearchOutlined className="text-text-muted" />}
                 value={searchTerm}
                 onChange={(event) => {
                   setSearchTerm(event.target.value);
@@ -121,7 +122,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
         </Form>
       </Card>
       <Card className="rounded-xl border-border-divider shadow-xs">
-        <Tabs
+        <Tabs className="status-tabs-wrap"
           activeKey={filters.status || 'ALL'}
           onChange={(value) => {
             const next = { ...filters };
@@ -157,7 +158,12 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
                     ? `Không có ${recordNames[resource]} khớp tìm kiếm và bộ lọc.`
                     : create ? `Chưa có ${recordNames[resource]}. Chọn ${createLabels[resource]} để bắt đầu.` : `Chưa có ${recordNames[resource]}.`
                 }
-              />
+              >
+                {/* Empty state carries the create action so the next step is one click away (25/11/2026). */}
+                {create && !search && !Object.keys(filters).length && (
+                  <Button variant="primary" leftIcon={<PlusOutlined aria-hidden="true" />} onClick={() => navigate(`${paths[resource]}/create`)}>{createLabels[resource]}</Button>
+                )}
+              </Empty>
             ),
           }}
           pagination={{
@@ -186,7 +192,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
             {
               title: 'Ngày tạo',
               dataIndex: 'createdAt',
-              render: (s: string) => (s ? new Date(s).toLocaleString('vi-VN') : '—'),
+              render: (s: string) => (s ? formatDateTimeVi(s) : '—'),
             },
             { title: 'Ghi chú', dataIndex: 'note' },
             {

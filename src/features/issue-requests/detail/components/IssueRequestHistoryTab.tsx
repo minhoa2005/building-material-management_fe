@@ -52,7 +52,7 @@ export const IssueRequestHistoryTab: React.FC<IssueRequestHistoryTabProps> = Rea
         dataIndex: 'actor',
         width: 200,
         render: (val: string) => (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-text-main">
+          <div className="flex items-center gap-2 text-xs font-semibold text-text-main">
             <UserOutlined className="text-text-muted" />
             <span>{val}</span>
           </div>
@@ -65,7 +65,7 @@ export const IssueRequestHistoryTab: React.FC<IssueRequestHistoryTabProps> = Rea
           <div className="space-y-1">
             <strong className="text-xs text-text-main block">{record.action}</strong>
             {(record.fromStatus || record.toStatus) && (
-              <div className="flex items-center gap-1.5 text-xs text-text-muted">
+              <div className="flex items-center gap-2 text-xs text-text-muted">
                 {record.fromStatus && (
                   <>
                     <span>Từ:</span>
@@ -74,7 +74,7 @@ export const IssueRequestHistoryTab: React.FC<IssueRequestHistoryTabProps> = Rea
                 )}
                 {record.toStatus && (
                   <>
-                    <span>→ Đến:</span>
+                    <span>Đến:</span>
                     {getStatusTag(record.toStatus)}
                   </>
                 )}
@@ -97,7 +97,7 @@ export const IssueRequestHistoryTab: React.FC<IssueRequestHistoryTabProps> = Rea
 
     return (
       <Card className="border-border-divider bg-bg-main shadow-2xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-border-divider/50 pb-2.5">
+        <div className="flex items-center gap-2 border-b border-border-divider/50 pb-3">
           <HistoryOutlined className="text-brand" />
           <h2 className="text-sm font-bold text-text-main">
             Nhật Ký Lịch Sử Chuyển Trạng Thái ({historyList.length} mốc sự kiện)

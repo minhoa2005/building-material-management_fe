@@ -21,6 +21,7 @@ import {
   useWorkflowTraceRecordsQuery,
 } from './api';
 import { errorText, status, statusColor } from './workflow-ui';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const sections: { key: TraceSection; label: string }[] = [
   { key: 'documents', label: 'Chứng từ' },
@@ -37,7 +38,7 @@ const documentPaths: Record<string, string> = {
   SUPPLIER_RETURN: '/supplier-returns',
 };
 
-const date = (value: unknown) => (value ? new Date(String(value)).toLocaleString('vi-VN') : '—');
+const date = (value: unknown) => (value ? formatDateTimeVi(String(value)) : '—');
 
 export function WorkflowTracePage() {
   const { id = '' } = useParams();
@@ -55,7 +56,7 @@ export function WorkflowTracePage() {
           documentPaths[String(row.documentKind)] ? (
             <Link
               to={`${documentPaths[String(row.documentKind)]}/${row._id}`}
-              className="font-medium text-blue-600 hover:text-blue-800"
+              className="font-medium text-status-info hover:text-text-main"
             >
               {value}
             </Link>
@@ -125,7 +126,7 @@ export function WorkflowTracePage() {
       <PageHeader
         title="Truy xuất nguồn gốc lô"
         subtitle={`Mã lô: ${query.data?.lot.manufacturerLot || id}`}
-        breadcrumbItems={['Trang chủ', { title: 'Quản lý lô', path: '/lots' }, 'Truy xuất nguồn gốc']}
+        breadcrumbItems={[{ title: 'Lô hàng', path: '/lots' }, 'Truy xuất nguồn gốc']}
         extra={
           <Button icon={<ReloadOutlined />} onClick={() => query.refetch()}>
             Tải lại
@@ -133,7 +134,7 @@ export function WorkflowTracePage() {
         }
       />
 
-      <Card className="rounded-lg shadow-sm">
+      <Card className="rounded-md shadow-sm">
         <Tabs
           activeKey={section}
           items={sections}

@@ -16,7 +16,7 @@ function renderComponent(query = '', state?: unknown) {
   );
 }
 
-describe('IssueRequestCreatePage (M-S07 · UC-84)', () => {
+describe('IssueRequestCreatePage (M-S07, UC-84)', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -31,7 +31,7 @@ describe('IssueRequestCreatePage (M-S07 · UC-84)', () => {
 
     // Title and breadcrumb badge
     expect(screen.getByRole('heading', { name: /Tạo Yêu Cầu Xuất Kho/i })).toBeInTheDocument();
-    expect(screen.getByText(/M-S07 • UC-84/i)).toBeInTheDocument();
+    expect(screen.getByText(/M-S07, UC-84/i)).toBeInTheDocument();
 
     // Group 1: Customer fields
     expect(screen.getByText(/Thông Tin Khách Hàng & Giao Hàng/i)).toBeInTheDocument();

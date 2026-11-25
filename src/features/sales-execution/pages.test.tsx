@@ -25,8 +25,8 @@ describe('connected sales workspace', () => {
         mocks.document.mockReturnValue({ data: { id: 'so', documentNo: 'SO-1', version: 1, workflowStatus: 'OPEN', header: {}, items: [],
             deliverySchedule: { documentNo: 'LG-1', deliveries: [{ id: 'd', seq: 1, plannedOn: '2026-12-01T00:00:00Z', warehouseName: 'Kho A', status: 'PLANNED' }] } } });
         render(<MemoryRouter><SalesOrderPage /></MemoryRouter>);
-        expect(screen.getByText(/Lịch giao dự kiến · LG-1/)).toBeInTheDocument();
-        expect(screen.getByText(/Kho A · Dự kiến/)).toBeInTheDocument();
+        expect(screen.getByText(/Lịch giao dự kiến, LG-1/)).toBeInTheDocument();
+        expect(screen.getByText(/Kho A, Dự kiến/)).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Lập phiếu xuất kho' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Hủy đơn và lịch giao' }));
         expect(screen.getByLabelText('Lý do hủy')).toBeInTheDocument();

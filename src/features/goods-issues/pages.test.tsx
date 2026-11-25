@@ -42,9 +42,9 @@ async function fillManualForm(quantity = '4') {
   fireEvent.click(await screen.findByText('Xuất khác'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
-  fireEvent.click(await screen.findByText('K1 · Kho 1'));
+  fireEvent.click(await screen.findByText('K1, Kho 1'));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sản phẩm 1' }).parentElement!);
-  fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+  fireEvent.click(await screen.findByText('SKU1, Gạch'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Mã tham chiếu' }), { target: { value: 'MISA-001' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
 }
@@ -135,7 +135,7 @@ it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece resu
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
   await fillManualForm('0.1');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị 1' }).parentElement!);
-  fireEvent.click(await screen.findByText('Thùng · 4 Viên/đơn vị'));
+  fireEvent.click(await screen.findByText('Thùng, 4 Viên/đơn vị'));
   fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' }));
   await screen.findByText('Quy đổi phải ra số nguyên đơn vị gốc.');
   expect(mocks.create).not.toHaveBeenCalled();
@@ -166,12 +166,12 @@ it('distinguishes same-product picking lines by lot and bins in entry and confir
     { _id: 'pick-b', productNameSnapshot: 'Gạch', lotLabel: 'B2', sourceLocation: 'A2', stagingLocation: 'OUT2', qtyBase: '4', actualQtyBase: '0', baseUnitSnapshot: 'Viên' },
   ] }];
   renderAt(<GoodsIssueDetailPage />);
-  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch · Lô B1 · A1 → OUT1'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch · Lô B2 · A2 → OUT2'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch, Lô B1, A1 → OUT1'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch, Lô B2, A2 → OUT2'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận soạn thực tế' }));
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText('Gạch · Lô B1 · A1 → OUT1: 2 Viên')).toBeInTheDocument();
-  expect(within(dialog).getByText('Gạch · Lô B2 · A2 → OUT2: 3 Viên')).toBeInTheDocument();
+  expect(within(dialog).getByText('Gạch, Lô B1, A1 → OUT1: 2 Viên')).toBeInTheDocument();
+  expect(within(dialog).getByText('Gạch, Lô B2, A2 → OUT2: 3 Viên')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
   expect(mocks.confirm.mock.calls[0][0]).toMatchObject({ id: 'task', body: { expectedVersion: 2, lines: [{ lineId: 'pick-a', qtyBase: '2' }, { lineId: 'pick-b', qtyBase: '3' }] } });

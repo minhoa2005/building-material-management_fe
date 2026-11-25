@@ -370,7 +370,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         },
       ];
       const list = renderRoute(<FailedDeliveriesListPage />, '/failed-deliveries', '/failed-deliveries');
-      expect(screen.getAllByText('Giao thất bại — hàng quay về')[0]).toBeInTheDocument();
+      expect(screen.getAllByText('Giao thất bại, hàng quay về')[0]).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'FD-2026-001' })).toBeInTheDocument();
       list.unmount();
 
