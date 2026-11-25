@@ -45,7 +45,6 @@ import { groupRoleNavigation } from './roleNavigation';
 export interface MainLayoutProps {
   groups?: MenuGroup[];
   userName?: string;
-  userEmail?: string;
   onLogout?: () => void;
   notificationsSlot?: ReactNode;
   title?: string;
@@ -70,7 +69,6 @@ export const rolePrimarySection: Record<string, string> = {
 export const MainLayout: FC<MainLayoutProps> = ({
   groups: propGroups,
   userName: defaultUserName = 'Chủ cửa hàng (Admin)',
-  userEmail: defaultUserEmail = 'admin@ceratile.vn',
   onLogout,
   notificationsSlot,
   title,
@@ -103,7 +101,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const activeRole = useCurrentRole();
   const permissions = useSessionPermissions();
   const currentUserName = savedUser?.name || defaultUserName;
-  const currentUserEmail = savedUser?.email || defaultUserEmail;
   const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
 
   const handleLogout = async () => {
@@ -248,7 +245,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
           groups={groups}
           isOpen={sidebarOpen}
           userName={currentUserName}
-          userEmail={currentUserEmail}
           onLogout={handleLogout}
           isLoggingOut={isLoggingOut}
         />

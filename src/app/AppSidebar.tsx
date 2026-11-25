@@ -35,7 +35,6 @@ export interface AppSidebarProps {
   groups: MenuGroup[];
   isOpen: boolean;
   userName?: string;
-  userEmail?: string;
   onLogout?: () => void;
   isLoggingOut?: boolean;
 }
@@ -65,7 +64,6 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   groups,
   isOpen,
   userName,
-  userEmail,
   onLogout,
   isLoggingOut = false,
 }) => {
@@ -164,7 +162,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate text-(length:--font-size-md) font-bold text-text-main">{displayName}</div>
-              <div className="truncate text-(length:--font-size-sm) text-text-muted">{roleLabel}{userEmail ? `, ${userEmail}` : ''}</div>
+              <div className="truncate text-(length:--font-size-sm) text-text-muted">{roleLabel}</div>
             </div>
           </button>
         </Dropdown>

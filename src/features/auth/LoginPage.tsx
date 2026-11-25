@@ -165,7 +165,7 @@ export const LoginPage: React.FC = () => {
           Tân Thương
         </h2>
         <p className="mt-1 text-xs text-text-secondary">
-          Hệ thống Quản lý Kinh doanh &amp; Kho Gạch Ốp Lát
+          Hệ thống Quản lý Kho Gạch Ốp Lát
         </p>
       </div>
 
@@ -254,14 +254,6 @@ export const LoginPage: React.FC = () => {
           {loading ? "Đang xác thực..." : "Đăng nhập hệ thống"}
         </Button>
       </form>
-
-      {/* Footer Security Note */}
-      <div className="mt-8 border-t border-border-divider pt-4 text-center">
-        <p className="text-(length:--font-size-sm) text-text-muted">
-          Hệ thống bảo mật kết nối nội bộ. Kiểm soát truy cập phân quyền
-          chặt chẽ
-        </p>
-      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Input } from '@shared/ui';
+import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
+import { Alert, Button, message as toast } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
 import { useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
 import { useSaveWarehouseLayoutMutation } from './api';
@@ -9,13 +10,17 @@ import { PlanCanvas } from './PlanCanvas';
 import { PalletPlacement } from './PalletPlacement';
 import { findPallet, placePallet, type PalletSelection } from './pallet-placement';
 import { layoutProblem } from './validation';
-import { ZonesPanel, type DrawnRect, type DrawnSlot } from './ZonesPanel';
-import { applicationIssues, containmentIssues, heightWarnings, resizeEdge } from './layout-geometry';
-import { area, type Layout, type Point } from './types';
+import { NewZoneForm, ZoneDetails, type DrawnRect, type DrawnSlot } from './ZonesPanel';
+import { applicationIssues, containmentIssues, heightWarnings, offsetWall, resizeEdge } from './layout-geometry';
+import { area, type Layout, type Point, type Slot } from './types';
+import { drawingSlots, nextSlotName, nextZoneName, takenSlotNames } from './drawing-slots';
+import { DesignTools, PlanLegend, type ActiveTool, type DesignMode } from './DesignTools';
+import { DoorForm, EdgeDetails, OutlineDraft, WarehouseOverview } from './FloorInspector';
+import { LocationLinks } from './LocationLinks';
 import './warehouse3d.css';
 
-const QUICK_STEPS = [-1, -0.5, 0.5, 1];
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
+const STEPS = ['Vẽ đường bao', 'Cửa và kích thước', 'Khu vực và ô', 'Kiểm tra và áp dụng'];
 
 function normalizeLayout(next: Layout): Layout {
   if (!next.points.length) return next;
@@ -26,15 +31,8 @@ function normalizeLayout(next: Layout): Layout {
   if (shiftX === 0 && shiftY === 0) return next;
   return {
     ...next,
-    points: next.points.map((p) => ({
-      x: round3(p.x + shiftX) || 0,
-      y: round3(p.y + shiftY) || 0,
-    })),
-    zones: next.zones?.map((z) => ({
-      ...z,
-      x: round3(z.x + shiftX) || 0,
-      y: round3(z.y + shiftY) || 0,
-    })),
+    points: next.points.map((p) => ({ x: round3(p.x + shiftX) || 0, y: round3(p.y + shiftY) || 0 })),
+    zones: next.zones?.map((z) => ({ ...z, x: round3(z.x + shiftX) || 0, y: round3(z.y + shiftY) || 0 })),
   };
 }
 
@@ -49,39 +47,46 @@ function edgeLength(points: Point[], index: number, closed: boolean): number | n
 
 function Editor({
   warehouse,
+  refreshWarehouse,
 }: {
   warehouse: Warehouse & { locations: Location[]; layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
+  refreshWarehouse: () => Promise<unknown>;
 }) {
   const navigate = useNavigate();
   const editable = useHasPermission('warehouse_location:update');
+  const canCreateLocation = useHasPermission('warehouse_location:create');
   const [layout, setLayout] = useState<Layout>(
     warehouse.layout3d ?? { points: [], height: Number(warehouse.clearHeightMm) / 1000 || 4, doors: [] },
   );
   const [closed, setClosed] = useState(!!warehouse.layout3d);
   const [history, setHistory] = useState<{ layout: Layout; closed: boolean }[]>([]);
   const [stamp, setStamp] = useState(warehouse.updatedAt);
-  const [mode, setMode] = useState<'2d' | '3d' | 'split'>('2d');
+  const [params, setParams] = useSearchParams();
+  const requestedView = params.get('view');
+  const [mode, setMode] = useState<DesignMode>(requestedView === '3d' || requestedView === 'split' ? requestedView : '2d');
   const [showWalls, setShowWalls] = useState(true);
+  const [canvasTool, setCanvasTool] = useState<'select' | 'edit' | 'pan'>('select');
   const [length, setLength] = useState(5);
   const [angle, setAngle] = useState(0);
   const [edge, setEdge] = useState(-1);
-  const [params]=useSearchParams();
-  const requestedSlot=params.get('slotId');
-  const initialZone=warehouse.layout3d?.zones?.find(zone=>zone.slots.some(slot=>slot.id===requestedSlot));
-  const [selectedSlot,setSelectedSlot]=useState(initialZone&&requestedSlot?requestedSlot:'new');
-  const [panel, setPanel] = useState<'floor' | 'zones'>(initialZone?'zones':'floor');
-  const [selectedZone, setSelectedZone] = useState(initialZone?.id??'');
+  const requestedLocation = params.get('locationId');
+  const requestedSlot = params.get('slotId') ?? (requestedLocation ? drawingSlots(warehouse.layout3d).find(slot => slot.locationId === requestedLocation)?.id : null) ?? null;
+  const initialZone = warehouse.layout3d?.zones?.find(zone => zone.slots.some(slot => slot.id === requestedSlot));
+  // Location the user came here to place on the drawing; new slots are pre-linked to it until one is.
+  const [targetLocation, setTargetLocation] = useState(requestedLocation && warehouse.locations.some(location => location.id === requestedLocation) ? requestedLocation : '');
+  const [floorSelected, setFloorSelected] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState(initialZone && requestedSlot ? requestedSlot : 'new');
+  const [selectedZone, setSelectedZone] = useState(initialZone?.id ?? '');
   const [selectedPallet, setSelectedPallet] = useState<PalletSelection>();
   const [drawingSlot, setDrawingSlot] = useState('');
   const [drawnSlot, setDrawnSlot] = useState<DrawnSlot | null>(null);
   const [drawingZone, setDrawingZone] = useState(false);
+  const [creatingZone, setCreatingZone] = useState(false);
   const [drawn, setDrawn] = useState<DrawnRect | null>(null);
   const [applied, setApplied] = useState(warehouse.layout3dApplied ? JSON.stringify(warehouse.layout3dApplied) : '');
   const [placingDoor, setPlacingDoor] = useState(false);
   const [offsetInput, setOffsetInput] = useState('0');
-  const offset = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(offsetInput.trim())
-    ? Number(offsetInput.trim().replace(',', '.'))
-    : NaN;
+  const offset = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(offsetInput.trim()) ? Number(offsetInput.trim().replace(',', '.')) : NaN;
   const [width, setWidth] = useState(2);
   const [doorHeight, setDoorHeight] = useState(3);
   const [error, setError] = useState('');
@@ -93,6 +98,14 @@ function Editor({
   const hasSelectedEdge = edge >= 0 && edge < edgeCount;
   const currentEdgeLength = hasSelectedEdge ? edgeLength(layout.points, edge, closed) : null;
 
+  const stopDrawing = () => {
+    setPlacingDoor(false);
+    setDrawingZone(false);
+    setDrawingSlot('');
+    setDrawnSlot(null);
+    setDrawn(null);
+    setCreatingZone(false);
+  };
   const commit = (next: Layout, nextClosed = closed, keepEdge = false) => {
     const normalized = normalizeLayout(next);
     setHistory((old) => [...old.slice(-49), { layout, closed }]);
@@ -100,32 +113,28 @@ function Editor({
     setClosed(nextClosed);
     if (!nextClosed) {
       if (!keepEdge) setEdge(-1);
-      setPlacingDoor(false);
-      setDrawingZone(false);
-      setDrawingSlot('');
-      setDrawnSlot(null);
-      setDrawn(null);
+      stopDrawing();
     }
     const targetEdge = !nextClosed && !keepEdge ? -1 : edge;
     const syncedLength = edgeLength(normalized.points, targetEdge, nextClosed);
-    if (syncedLength !== null) {
-      setLength(syncedLength);
-    } else if (targetEdge < 0) {
-      // Keep user's draw length when no edge is selected.
-    } else {
-      setEdge(-1);
-    }
+    if (syncedLength !== null) setLength(syncedLength);
+    else if (targetEdge >= 0) setEdge(-1);
     setDirty(true);
     setMessage('');
     setError('');
   };
 
+  const clearSelection = () => {
+    setFloorSelected(false);
+    setSelectedZone('');
+    setSelectedSlot('new');
+    setSelectedPallet(undefined);
+  };
   const selectEdge = (nextEdge: number) => {
+    clearSelection();
     setEdge(nextEdge);
     const currentLen = edgeLength(layout.points, nextEdge, closed);
-    if (currentLen !== null) {
-      setLength(currentLen);
-    }
+    if (currentLen !== null) setLength(currentLen);
   };
 
   const updateEdgeLength = (targetEdge: number, nextLength: number) => {
@@ -135,45 +144,57 @@ function Editor({
       setError('Cạnh phải có độ dài từ 0,01 đến 1000 m và nằm trong vùng 0–1000 m.');
       return;
     }
-    const nextZones =
-      resized.shift.x !== 0 || resized.shift.y !== 0
-        ? layout.zones?.map((z) => ({
-            ...z,
-            x: Math.round((z.x + resized.shift.x) * 1000) / 1000,
-            y: Math.round((z.y + resized.shift.y) * 1000) / 1000,
-          }))
-        : layout.zones;
+    const nextZones = resized.shift.x !== 0 || resized.shift.y !== 0
+      ? layout.zones?.map((z) => ({ ...z, x: round3(z.x + resized.shift.x), y: round3(z.y + resized.shift.y) }))
+      : layout.zones;
     const nextDoors = layout.doors.map((door) =>
-      door.edge === targetEdge && door.width <= nextLength
-        ? { ...door, offset: Math.round(Math.min(door.offset, nextLength - door.width) * 1000) / 1000 }
-        : door,
+      door.edge === targetEdge && door.width <= nextLength ? { ...door, offset: round3(Math.min(door.offset, nextLength - door.width)) } : door,
     );
     commit({ ...layout, points: resized.points, zones: nextZones, doors: nextDoors }, closed, true);
-    setLength(Math.round(nextLength * 1000) / 1000);
+    setLength(round3(nextLength));
   };
 
   const problem = closed ? layoutProblem(layout) : 'Khép kín mặt bằng để tiếp tục.';
   const spatialIssues = closed ? applicationIssues(layout) : [];
   const warnings = heightWarnings(layout);
-  const canApply = editable && closed && !problem && !spatialIssues.length && !isLoading && applied !== JSON.stringify(layout);
-  const editZones = (next: Layout) => {
-    const issue = layoutProblem(next);
+  const unchangedSinceApply = applied === JSON.stringify(layout);
+  const canApply = editable && closed && !problem && !spatialIssues.length && !isLoading && !unchangedSinceApply;
+  const canSave = editable && closed && dirty && !problem && !isLoading;
+  const validateZones = (next: Layout) => {
+    const issue = layoutProblem(next) || containmentIssues(next).join(' ');
     if (issue) {
       setError(issue);
       return false;
     }
-    const outside = containmentIssues(next);
-    if (outside.length) {
-      setError(outside.join(' '));
-      return false;
-    }
-    commit(next);
     return true;
   };
+  // Placing a location ends as soon as one of its slots exists: a toast confirms it and the banner goes away.
+  const endPlacement = () => {
+    setTargetLocation('');
+    if (params.has('locationId')) setParams(current => { const next = new URLSearchParams(current); next.delete('locationId'); return next; }, { replace: true });
+  };
+  const editZones = (next: Layout) => {
+    if (!validateZones(next)) return false;
+    commit(next);
+    const placing = targetLocation && warehouse.locations.find(location => location.id === targetLocation);
+    const slot = placing ? (next.zones ?? []).flatMap(zone => zone.slots.map(item => ({ zone, item }))).find(({ item }) => item.locationId === placing.id) : undefined;
+    if (placing && slot) {
+      toast.success(`Đã gắn vị trí ${placing.code} với ${slot.zone.name} / ${slot.item.name}. Bấm Lưu bản nháp để lưu liên kết.`);
+      endPlacement();
+    }
+    return true;
+  };
+  const selectSlot = (zoneId: string, slotId = 'new') => {
+    setFloorSelected(false);
+    setSelectedZone(zoneId);
+    setSelectedSlot(slotId);
+    setSelectedPallet(undefined);
+    setEdge(-1);
+    stopDrawing();
+  };
   const selectPallet = (selection: PalletSelection) => {
+    selectSlot(selection.zoneId, selection.slotId);
     setSelectedPallet(selection);
-    setSelectedZone(selection.zoneId);
-    setSelectedSlot(selection.slotId);
   };
   const movePallet = (selection: PalletSelection, point: Point) => {
     if (!editable || isLoading) return false;
@@ -182,6 +203,47 @@ function Editor({
     if (current.pallet.x === point.x && current.pallet.y === point.y) return true;
     return editZones(placePallet(layout, selection, point));
   };
+  // Arrow keys nudge the selected pallet, slot, zone or wall: 10 cm, Shift = 1 m, Alt = 1 cm. Ignored while typing in a field.
+  const nudge = (dx: number, dy: number) => {
+    if (!editable || isLoading || !closed) return false;
+    const zone = layout.zones?.find(item => item.id === selectedZone);
+    if (!zone) {
+      // A wall only moves across itself; the arrow along the wall does nothing.
+      const moved = edge >= 0 ? offsetWall(layout.points, edge, { x: dx, y: dy }) : null;
+      if (!moved || moved.every((p, i) => p.x === layout.points[i].x && p.y === layout.points[i].y)) return false;
+      commit({ ...layout, points: moved }, closed, true);
+      return true;
+    }
+    const fix = (value: number) => Math.round(value * 1000) / 1000;
+    if (selectedPallet) {
+      const item = findPallet(layout, selectedPallet);
+      if (!item) return false;
+      const x = fix(Math.min(Math.max(0, item.pallet.x + dx), item.slot.width - item.pallet.width));
+      const y = fix(Math.min(Math.max(0, item.pallet.y + dy), item.slot.length - item.pallet.length));
+      return (x !== item.pallet.x || y !== item.pallet.y) && movePallet(selectedPallet, { x, y });
+    }
+    const slot = zone.slots.find(item => item.id === selectedSlot);
+    if (slot) {
+      const x = fix(Math.min(Math.max(0, slot.x + dx), zone.width - slot.width));
+      const y = fix(Math.min(Math.max(0, slot.y + dy), zone.length - slot.length));
+      if (x === slot.x && y === slot.y) return false;
+      return editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zone.id ? { ...item, slots: item.slots.map(other => (other.id === slot.id ? { ...other, x, y } : other)) } : item)) });
+    }
+    return editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zone.id ? { ...item, x: fix(item.x + dx), y: fix(item.y + dy) } : item)) });
+  };
+  const nudgeRef = useRef(nudge);
+  useEffect(() => { nudgeRef.current = nudge; });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+      const target = event.target as HTMLElement | null;
+      if (!direction || event.ctrlKey || event.metaKey || target?.closest('input, select, textarea, [contenteditable="true"], [role="combobox"], [role="listbox"]')) return;
+      const step = event.shiftKey ? 1 : event.altKey ? 0.01 : 0.1;
+      if (nudgeRef.current(direction[0] * step, direction[1] * step)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const undo = () => {
     const previous = history.at(-1);
     if (!previous || !editable || isLoading) return;
@@ -195,642 +257,402 @@ function Editor({
     setMessage('');
     setError('');
   };
-  const canSave = editable && closed && dirty && !problem && !isLoading;
-  const step = !closed ? 0 : problem ? 1 : mode === '3d' ? 3 : panel === 'zones' ? 2 : 1;
+  const step = !closed ? 0 : problem ? 1 : mode === '3d' ? 3 : layout.zones?.length ? 2 : 1;
+
+  // Tools. Each one ends any other drawing mode first so only one thing follows the pointer.
+  // Chọn only picks things (dragging moves the view); Chỉnh sửa also drags, moves and resizes them.
+  const chooseSelectTool = () => { stopDrawing(); setCanvasTool('select'); };
+  const chooseEditTool = () => { stopDrawing(); setCanvasTool('edit'); };
+  const choosePanTool = () => { stopDrawing(); setCanvasTool('pan'); };
   const startZone = () => {
-    setPanel('zones');
+    stopDrawing();
+    clearSelection();
+    setEdge(-1);
+    setCanvasTool(current => (current === 'pan' ? 'select' : current));
     if (mode === '3d') setMode('2d');
-    setPlacingDoor(false);
-    setSelectedZone('');
     setDrawingZone(true);
-    setDrawingSlot('');
-    setDrawn(null);
-    setDrawnSlot(null);
+  };
+  const typeZone = () => {
+    stopDrawing();
+    clearSelection();
+    setEdge(-1);
+    setCreatingZone(true);
   };
   const startSlot = (zoneId: string) => {
-    setPanel('zones');
-    if (mode === '3d') setMode('2d');
-    setPlacingDoor(false);
-    setDrawingZone(false);
+    stopDrawing();
+    setEdge(-1);
+    setSelectedPallet(undefined);
+    setCanvasTool(current => (current === 'pan' ? 'select' : current));
+    if (mode === '3d') setMode('split');
     setDrawingSlot(zoneId);
     setSelectedZone(zoneId);
-    setDrawn(null);
-    setDrawnSlot(null);
+    setSelectedSlot('new');
+  };
+  const startDoor = () => {
+    stopDrawing();
+    clearSelection();
+    setCanvasTool(current => (current === 'pan' ? 'select' : current));
+    if (mode === '3d') setMode('2d');
+    setEdge(-1);
+    setPlacingDoor(true);
+  };
+  // A finished outline is selected in Chỉnh sửa so its corners and walls can be adjusted straight away.
+  const finishOutline = (next: Layout) => {
+    commit(next, true);
+    clearSelection();
+    setEdge(-1);
+    setFloorSelected(true);
+    setCanvasTool(current => (current === 'pan' ? current : 'edit'));
+  };
+  const selectFloor = () => { clearSelection(); setEdge(-1); setPlacingDoor(false); setFloorSelected(true); };
+  /** A rectangle drawn on the canvas becomes a zone at once, selected with its handles (rename it in the details). */
+  const addDrawnZone = (rect: DrawnRect) => {
+    const zone = { id: crypto.randomUUID(), name: nextZoneName(layout), ...rect, rotation: 0, color: '#60a5fa', functionId: layout.functions?.[0]?.id ?? '', slots: [] };
+    setDrawingZone(false);
+    if (!editZones({ ...layout, zones: [...(layout.zones ?? []), zone] })) return;
+    selectSlot(zone.id);
+    setCanvasTool('edit');
+  };
+  /** Same for a slot: added to the zone layer it was drawn in, named `<zone>-NN`, linked to the location being placed. */
+  const addDrawnSlot = (zoneId: string, rect: DrawnRect) => {
+    setDrawingSlot('');
+    const zone = layout.zones?.find(item => item.id === zoneId);
+    if (!zone) return;
+    const placing = warehouse.locations.find(location => location.id === targetLocation);
+    const linked = !!placing && (layout.zones ?? []).some(item => item.slots.some(slot => slot.locationId === placing.id));
+    const preset = placing && !linked && placing.isActive ? placing.id : undefined;
+    const slot: Slot = { id: crypto.randomUUID(), name: nextSlotName(zone, takenSlotNames(layout, warehouse.locations.map(location => location.code))), ...rect, ...(preset && { locationId: preset }) };
+    if (!editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zoneId ? { ...item, slots: [...item.slots, slot] } : item)) })) return;
+    selectSlot(zoneId, slot.id);
+    setCanvasTool('edit');
+  };
+  const rectangle = () => finishOutline({
+    ...layout,
+    points: [
+      { x: 0, y: 0 },
+      { x: Number(warehouse.lengthMm) / 1000 || 10, y: 0 },
+      { x: Number(warehouse.lengthMm) / 1000 || 10, y: Number(warehouse.widthMm) / 1000 || 8 },
+      { x: 0, y: Number(warehouse.widthMm) / 1000 || 8 },
+    ],
+    doors: [],
+  });
+  const redraw = () => {
+    if (window.confirm('Xóa bản vẽ hiện tại để vẽ lại?')) commit({ ...layout, points: [], doors: [] }, false);
   };
   const append = () => {
     const previous = layout.points.at(-1) ?? { x: 0, y: 0 };
-    const next = {
-      x: round3(previous.x + length * Math.cos((angle * Math.PI) / 180)),
-      y: round3(previous.y + length * Math.sin((angle * Math.PI) / 180)),
-    };
+    const next = { x: round3(previous.x + length * Math.cos((angle * Math.PI) / 180)), y: round3(previous.y + length * Math.sin((angle * Math.PI) / 180)) };
     if (!Number.isFinite(length) || length <= 0) {
       setError('Cạnh phải có chiều dài dương, tọa độ từ 0 đến 1000 m.');
       return;
     }
-    const candidate = normalizeLayout({
-      ...layout,
-      points: layout.points.length ? [...layout.points, next] : [previous, next],
-    });
+    const candidate = normalizeLayout({ ...layout, points: layout.points.length ? [...layout.points, next] : [previous, next] });
     if (candidate.points.some((p) => p.x < 0 || p.y < 0 || p.x > 1000 || p.y > 1000)) {
       setError('Cạnh phải có chiều dài dương, tọa độ từ 0 đến 1000 m.');
       return;
     }
     commit(candidate, false);
   };
-  const submit = async (apply = false) => {
-    if (apply ? !canApply : !canSave) return;
+  const addDoor = () => {
+    if (!Number.isFinite(offset)) {
+      setError('Khoảng cách từ đầu cạnh phải là số mét không âm, ví dụ 1,25.');
+      return;
+    }
+    const a = layout.points[edge];
+    const b = layout.points[(edge + 1) % layout.points.length];
+    if (!a || !b || width <= 0 || doorHeight <= 0 || doorHeight > layout.height || offset + width > Math.hypot(b.x - a.x, b.y - a.y) + 1e-8
+      || layout.doors.some((d) => d.edge === edge && offset < d.offset + d.width && d.offset < offset + width)) {
+      setError('Cửa phải nằm trong tường và không đè lên cửa đã có.');
+      return;
+    }
+    commit({ ...layout, doors: [...layout.doors, { edge, offset, width, height: doorHeight }] });
+    setEdge(-1);
+    setPlacingDoor(false);
+  };
+
+  const persist = async (next: Layout, apply = false, createLocationForSlots?: string[]) => {
     try {
-      const result = await save({ id: warehouse.id, layout, expectedUpdatedAt: stamp, ...(apply && { apply: true }) }).unwrap();
+      const result = await save({ id: warehouse.id, layout: next, expectedUpdatedAt: stamp, ...(apply && { apply: true }), ...(createLocationForSlots && { createLocationForSlots }) }).unwrap();
       setStamp(result.data.updatedAt);
       setDirty(false);
-      if (apply) setApplied(JSON.stringify(layout));
-      setMessage(apply ? 'Đã áp dụng thiết kế kho.' : 'Đã lưu bản nháp thiết kế kho.');
+      // New slots come back linked to the locations the server created for them.
+      const created = result.data.createdLocations ?? [];
+      const stored = created.length && result.data.layout ? result.data.layout : next;
+      if (created.length) setLayout(stored);
+      if (apply) setApplied(JSON.stringify(stored));
+      const synced = result.data.syncedLocations ?? [];
+      const unsynced = (result.data.warnings ?? []).filter(warning => warning.includes('không tự đồng bộ kích thước'));
+      setMessage([
+        apply ? 'Đã áp dụng thiết kế kho.' : 'Đã lưu bản nháp thiết kế kho.',
+        created.length && `Đã tạo ${created.length} vị trí mới từ ô: ${created.join(', ')}.`,
+        synced.length && `Đã cập nhật kích thước sử dụng của vị trí ${synced.join(', ')} theo ô trên bản vẽ.`,
+        ...unsynced,
+        ...(result.data.warnings ?? []).filter(warning => warning.includes('quyền tạo vị trí')),
+      ].filter(Boolean).join(' '));
       setError('');
+      if (synced.length || created.length) void refreshWarehouse();
+      return { layout: stored, created };
     } catch (cause) {
       setError((cause as { data?: { message?: string } })?.data?.message ?? 'Không lưu được thiết kế. Dữ liệu đang vẽ vẫn được giữ lại.');
+      return null;
     }
   };
+  const submit = (apply = false) => {
+    if (apply ? canApply : canSave) void persist(layout, apply);
+  };
+  const createLocation = async (next: Layout, slotId: string) => {
+    if (!canCreateLocation || !editable || isLoading || !validateZones(next)) return;
+    const normalized = normalizeLayout(next);
+    // The server creates the location (code = slot name) and links it in the same save; the user stays on the drawing.
+    const saved = await persist(normalized, false, [slotId]);
+    if (!saved) return;
+    const zone = saved.layout.zones?.find(item => item.slots.some(slot => slot.id === slotId));
+    const slot = zone?.slots.find(item => item.id === slotId);
+    setLayout(saved.layout);
+    if (zone) selectSlot(zone.id, slotId);
+    if (slot?.locationId) toast.success(`Đã tạo vị trí ${saved.created.join(', ') || slot.name} và gán cho ô ${slot.name}.`);
+    else toast.warning(`Đã lưu bản nháp nhưng ô ${slot?.name ?? ''} chưa được gán vị trí.`);
+  };
+
+  const slots = drawingSlots(layout);
+  const byLocation = new Map<string, typeof slots>();
+  for (const slot of slots) {
+    if (slot.locationId) byLocation.set(slot.locationId, [...(byLocation.get(slot.locationId) ?? []), slot]);
+  }
+  const locationCodes = new Map(warehouse.locations.map(location => [location.id, location.code]));
+  const target = warehouse.locations.find(location => location.id === targetLocation);
+  const targetLinked = !!target && byLocation.has(target.id);
+  const currentSlot = slots.find(slot => slot.zoneId === selectedZone && slot.id === selectedSlot);
+  const updateSlot = (slotId: string, change: (slot: Slot) => Slot) => editZones({
+    ...layout,
+    zones: layout.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot => slot.id === slotId ? change(slot) : slot) })),
+  });
+  const activeZone = layout.zones?.find(zone => zone.id === selectedZone);
+  const palletInFocus = selectedPallet && findPallet(layout, selectedPallet);
+  const placeLocation = (locationId: string) => {
+    setTargetLocation(locationId);
+    if (mode === '3d') setMode('split');
+  };
+
+  const activeTool: ActiveTool = placingDoor ? 'door' : drawingZone ? 'zone' : drawingSlot ? 'slot'
+    : canvasTool === 'pan' ? 'pan' : !closed ? 'outline' : canvasTool === 'edit' ? 'edit' : 'select';
+  const hint = !closed
+    ? 'Bấm lên lưới để đặt từng đỉnh, bấm đỉnh đầu tiên để khép kín. Hoặc dùng Tạo hình chữ nhật theo kho.'
+    : problem ? problem
+      : placingDoor ? 'Bấm vào một bức tường để đặt cửa, rồi kiểm tra kích thước cửa ở cột Chi tiết.'
+        : drawingZone ? 'Kéo từ một góc tới góc đối diện để vẽ khu vực.'
+          : drawingSlot ? `Kéo bên trong ${activeZone?.name ?? 'khu vực'} để vẽ ô thuộc khu vực này.`
+            : drawn || drawnSlot ? 'Kiểm tra thông tin ở cột Chi tiết rồi bấm Thêm để xác nhận.'
+              : canvasTool === 'pan' ? 'Kéo để di chuyển khung nhìn. Dùng Chọn hoặc Chỉnh sửa để quay lại bản vẽ.'
+                : canvasTool === 'edit' ? 'Chỉnh sửa: kéo khu vực, ô, pallet, đỉnh hoặc tường để di chuyển; kéo ô vuông nhỏ ở mép ô để đổi kích thước; phím mũi tên dịch mục đang chọn.'
+                  : 'Chọn: bấm khu vực, ô, pallet hoặc tường để xem chi tiết; kéo để di chuyển khung nhìn. Phím mũi tên dịch mục đang chọn; dùng Chỉnh sửa để kéo, đổi kích thước.';
+  const saveState = !editable ? 'Chỉ xem' : isLoading ? 'Đang lưu…' : dirty ? (problem ? 'Chưa lưu được' : 'Có thay đổi chưa lưu')
+    : warehouse.layout3d || message ? 'Đã lưu' : 'Chưa có thiết kế';
+  const applyHint = !closed || problem ? problem ?? undefined
+    : spatialIssues.length ? `${spatialIssues.length} vấn đề cần sửa trước khi áp dụng`
+      : unchangedSinceApply ? 'Bản vẽ này đã được áp dụng' : undefined;
+
+  const inspectorTitle = !closed ? 'Đường bao'
+    : drawn || creatingZone ? 'Khu vực mới'
+      : palletInFocus ? `Pallet ${palletInFocus.pallet.code}`
+        : activeZone ? `Khu vực ${activeZone.name}`
+          : placingDoor ? 'Đặt cửa'
+            : hasSelectedEdge ? `Tường T${edge + 1}`
+              : floorSelected ? 'Mặt bằng'
+                : 'Tổng quan kho';
+  const backToOverview = (activeZone || hasSelectedEdge || placingDoor || creatingZone || drawn || floorSelected) && closed;
 
   const renderPlanCanvas = () => (
     <PlanCanvas
+      controls="zoom"
+      tool={canvasTool === 'pan' ? 'pan' : 'draw'}
+      onToolChange={next => setCanvasTool(next === 'pan' ? 'pan' : 'select')}
+      onDeselect={() => { clearSelection(); setEdge(-1); }}
       selectedPallet={selectedPallet}
       onPalletSelect={selectPallet}
       onPalletMove={movePallet}
-      onCancelRectangle={() => {
-        setDrawn(null);
-        setDrawnSlot(null);
-        setDrawingZone(false);
-        setDrawingSlot('');
-      }}
-      onStartZone={startZone}
-      onStartSlot={() => startSlot(selectedZone)}
+      onCancelRectangle={stopDrawing}
       drawingSlot={drawingSlot}
       pendingZone={drawn}
       pendingSlot={drawnSlot}
-      onSlotRectangle={(zoneId, rect) => {
-        setDrawnSlot({ zoneId, rect });
-        setDrawingSlot('');
-      }}
-      onSlotMove={(zoneId, slotId, x, y) =>
-        editZones({
-          ...layout,
-          zones: layout.zones?.map((zone) =>
-            zone.id === zoneId
-              ? { ...zone, slots: zone.slots.map((slot) => (slot.id === slotId ? { ...slot, x, y } : slot)) }
-              : zone,
-          ),
-        })
-      }
+      onSlotRectangle={addDrawnSlot}
+      onSlotMove={(_zoneId, slotId, x, y) => updateSlot(slotId, slot => ({ ...slot, x, y }))}
       drawingZone={drawingZone}
       selectedZone={selectedZone}
-      onRectangle={(rect) => {
-        setDrawn(rect);
-        setDrawingZone(false);
-      }}
+      onRectangle={addDrawnZone}
       selectedSlot={selectedSlot}
-      onZoneSelect={(id,slotId) => {
-        setPanel('zones');
-        setSelectedSlot(slotId??'new');
-        setSelectedZone(id);
-        setDrawn(null);
-      }}
-      onZoneMove={(id, x, y) =>
-        editZones({
-          ...layout,
-          zones: layout.zones?.map((zone) => (zone.id === id ? { ...zone, x, y } : zone)),
-        })
-      }
+      onZoneSelect={selectSlot}
+      onZoneMove={(id, x, y) => editZones({ ...layout, zones: layout.zones?.map((zone) => (zone.id === id ? { ...zone, x, y } : zone)) })}
       layout={layout}
+      locationCodes={locationCodes}
+      onSlotResize={(_zoneId, slotId, rect) => updateSlot(slotId, slot => ({ ...slot, ...rect }))}
       closed={closed}
       placingDoor={placingDoor}
       selectedEdge={edge}
       doorOffset={Number.isFinite(offset) ? offset : 0}
       doorWidth={width}
       onDoorPosition={(wall, position) => {
-        selectEdge(wall);
+        setEdge(wall);
         setOffsetInput(String(round3(position)));
-        setPlacingDoor(false);
       }}
       onEdgeSelect={(wall) => {
         selectEdge(wall);
         setPlacingDoor(false);
       }}
       onWallMove={(nextPoints) => commit({ ...layout, points: nextPoints }, closed, true)}
-      editable={editable && !isLoading}
+      editable={editable && !isLoading && (canvasTool !== 'select' || !closed || drawingZone || !!drawingSlot || placingDoor)}
       onPoint={(point) => commit({ ...layout, points: [...layout.points, point] }, false)}
       onSegment={(start, end) => commit({ ...layout, points: [start, end] }, false)}
-      onMove={(index, point) =>
-        commit({ ...layout, points: layout.points.map((p, i) => (i === index ? point : p)) }, closed, true)
-      }
-      onClose={() => commit(layout, true)}
+      onMove={(index, point) => commit({ ...layout, points: layout.points.map((p, i) => (i === index ? point : p)) }, closed, true)}
+      onClose={() => finishOutline(layout)}
+      floorSelected={floorSelected}
+      onFloorSelect={selectFloor}
+      onZoneResize={zone => editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zone.id ? zone : item)) })}
     />
+  );
+  const renderScene = () => (
+    <Scene layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading}
+      selected={selectedPallet} onSelect={selectPallet} onSelectSlot={selectSlot} onMove={movePallet} />
   );
 
   return (
-    <main className="warehouse3d-page">
-      <header className="warehouse3d-header">
-        <div>
-          <span>THIẾT KẾ KHO</span>
-          <h1>{warehouse.name}</h1>
-          <p>Vẽ mặt bằng 2D và xem mô hình 3D. Kích thước tính bằng mét.</p>
+    <main className="warehouse3d-page design-page">
+      <header className="design-topbar">
+        <div className="design-title">
+          <Button variant="ghost" leftIcon={<ArrowLeftOutlined aria-hidden />} onClick={() => {
+            if (!dirty || window.confirm('Thiết kế có thay đổi chưa lưu. Bạn muốn rời trang?')) navigate('/warehouses/' + warehouse.id);
+          }}>Về chi tiết kho</Button>
+          <div>
+            <span className="design-eyebrow">Thiết kế kho</span>
+            <h1>{warehouse.name}</h1>
+          </div>
         </div>
-        <div className="warehouse3d-actions">
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (!dirty || window.confirm('Thiết kế có thay đổi chưa lưu. Bạn muốn rời trang?'))
-                navigate('/warehouses/' + warehouse.id);
-            }}
-          >
-            Về chi tiết kho
-          </Button>
-          {editable && (
-            <Button className="warehouse3d-save" loading={isLoading} disabled={!canSave} onClick={() => void submit()}>
-              Lưu bản nháp
-            </Button>
-          )}
-          {editable && (
-            <Button variant="outline" disabled={!canApply} onClick={() => void submit(true)}>
-              Áp dụng thiết kế
-            </Button>
-          )}
+        <ol className="design-steps" aria-label="Các bước thiết kế">
+          {STEPS.map((label, index) => (
+            <li key={label} aria-current={index === step ? 'step' : undefined} className={index < step ? 'complete' : ''}>
+              <strong>{index < step ? <CheckCircleOutlined aria-label="Đã xong" /> : index + 1}</strong>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="design-topbar-actions">
+          <span className="design-save-state" role="status">{saveState}{closed ? ` · ${area(layout.points).toFixed(2)} m²` : ''}</span>
+          {editable && <Button variant="outline" leftIcon={<UndoOutlined aria-hidden />} disabled={!history.length || isLoading} onClick={undo}>Hoàn tác</Button>}
+          {editable && <Button className="warehouse3d-save" leftIcon={<SaveOutlined aria-hidden />} loading={isLoading} disabled={!canSave} onClick={() => void submit()}>Lưu bản nháp</Button>}
+          {editable && <Button variant="outline" leftIcon={<CheckCircleOutlined aria-hidden />} disabled={!canApply} title={applyHint} onClick={() => void submit(true)}>Áp dụng thiết kế</Button>}
         </div>
       </header>
 
-      <ol className="warehouse3d-steps" aria-label="Các bước thiết kế">
-        {['Vẽ đường bao', 'Cửa và kích thước', 'Khu vực và ô pallet', 'Kiểm tra và áp dụng'].map((label, index) => (
-          <li key={label} aria-current={index === step ? 'step' : undefined} className={index < step ? 'complete' : ''}>
-            <strong>{index + 1}</strong>
-            <span>{label}</span>
-          </li>
-        ))}
-      </ol>
+      <div className="design-body">
+        <DesignTools mode={mode} onMode={setMode} can3d={closed && !problem} showWalls={showWalls} onToggleWalls={() => setShowWalls(!showWalls)}
+          active={activeTool} closed={closed} editable={editable && !isLoading} hasZone={!!activeZone}
+          onSelect={chooseSelectTool} onEdit={chooseEditTool} onPan={choosePanTool} onRectangle={rectangle} onRedraw={redraw} onDoor={startDoor}
+          onDrawZone={startZone} onTypeZone={typeZone} onDrawSlot={() => activeZone && startSlot(activeZone.id)}
+          zones={layout.zones ?? []} layer={activeZone?.id ?? ''} onLayer={zoneId => (zoneId ? selectSlot(zoneId) : clearSelection())} />
 
-      <div className="warehouse3d-guide" role="status">
-        {!closed
-          ? 'Bước 1: Bấm lần lượt quanh mép kho để vẽ, hoặc bấm chọn một cạnh (T1, T2…) để tăng/giảm độ dài. Đặt ít nhất 3 đỉnh rồi bấm điểm đầu để khép kín.'
-          : problem
-            ? problem
-            : mode === '3d'
-              ? 'Bước 4: Xoay kiểm tra mô hình, rồi bấm Lưu thiết kế.'
-              : panel === 'zones'
-                ? 'Bước 3: Chọn chức năng, vẽ khu vực và tạo các ô pallet. Các vùng không được chồng lấn.'
-                : 'Bước 2: Bấm cạnh bất kỳ để chỉnh độ dài, kéo thẳng tường như SketchUp, hoặc bật Song song 2D & 3D để xem trực tiếp.'}
-      </div>
-
-      {error && <Alert type="error" message={error} />}
-      {message && <Alert type="success" message={message} />}
-      {!!spatialIssues.length && (
-        <Alert type="warning" message={'Lưu bản nháp được, chưa thể áp dụng: ' + spatialIssues.join(' ')} />
-      )}
-      {!!warnings.length && (
-        <Alert
-          type="warning"
-          message="Cảnh báo chiều cao, vẫn có thể lưu và áp dụng"
-          description={
-            <ul>
-              {warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          }
-        />
-      )}
-      {!editable && <Alert type="info" message="Bạn đang xem thiết kế. Cần quyền cập nhật kho để chỉnh sửa." />}
-
-      <div className="warehouse3d-layout">
-        <aside className="warehouse3d-tools">
-          <div className="warehouse3d-actions">
-            <Button variant={panel === 'floor' ? 'primary' : 'outline'} onClick={() => setPanel('floor')}>
-              Mặt bằng & cửa
-            </Button>
-            <Button
-              disabled={!closed}
-              variant={panel === 'zones' ? 'primary' : 'outline'}
-              onClick={() => {
-                setPanel('zones');
-                setPlacingDoor(false);
-              }}
-            >
-              Khu vực & ô
-            </Button>
+        <section className="design-canvas" aria-label="Sơ đồ kho">
+          <div className="design-hint" role="status">
+            <span>{hint}</span>
+            {(drawingZone || drawingSlot || placingDoor || drawn || drawnSlot) && <Button size="sm" variant="ghost" leftIcon={<CloseOutlined aria-hidden />} onClick={stopDrawing}>Hủy thao tác</Button>}
           </div>
-
-          <h2>{panel === 'floor' ? '1. Vẽ mặt bằng' : 'Khu vực và ô đặt pallet'}</h2>
-          <p>
-            {panel === 'floor'
-              ? 'Bấm trên lưới để đặt các đỉnh, hoặc chọn cạnh (T1, T2…) để kéo/nhập độ dài. Góc 0° hướng phải, 90° hướng lên.'
-              : 'Chọn vùng trên bản vẽ để sửa hoặc tạo khu vực mới bên dưới.'}
-          </p>
-
-          <fieldset disabled={!editable || isLoading}>
-            <div className="zone-tools-grid" hidden={panel !== 'floor'}>
-              <div className="warehouse3d-actions">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    commit(
-                      {
-                        ...layout,
-                        points: [
-                          { x: 0, y: 0 },
-                          { x: Number(warehouse.lengthMm) / 1000 || 10, y: 0 },
-                          { x: Number(warehouse.lengthMm) / 1000 || 10, y: Number(warehouse.widthMm) / 1000 || 8 },
-                          { x: 0, y: Number(warehouse.widthMm) / 1000 || 8 },
-                        ],
-                        doors: [],
-                      },
-                      true,
-                    )
-                  }
-                >
-                  Tạo hình chữ nhật theo kho
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (window.confirm('Xóa bản vẽ hiện tại để vẽ lại?'))
-                      commit({ ...layout, points: [], doors: [] }, false);
-                  }}
-                >
-                  Vẽ lại từ đầu
-                </Button>
-              </div>
-
-              <label>
-                Chọn cạnh để sửa độ dài
-                <select
-                  aria-label="Chọn cạnh để sửa độ dài"
-                  value={hasSelectedEdge ? edge : -1}
-                  onChange={(e) => selectEdge(Number(e.target.value))}
-                >
-                  <option value={-1}>Chưa chọn cạnh</option>
-                  {Array.from({ length: edgeCount }, (_, i) => {
-                    const len = edgeLength(layout.points, i, closed) ?? 0;
-                    return (
-                      <option key={i} value={i}>
-                        Cạnh {i + 1} (T{i + 1}), {len.toFixed(2)} m
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              <label>
-                Chiều dài cạnh (m)
-                <input
-                  type="number"
-                  min="0.01"
-                  step="any"
-                  value={Number.isNaN(length) ? '' : length}
-                  onChange={(e) => setLength(e.target.value === '' ? Number.NaN : Number(e.target.value))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && hasSelectedEdge) {
-                      e.preventDefault();
-                      updateEdgeLength(edge, length);
-                    }
-                  }}
-                />
-              </label>
-
-              <div className="warehouse3d-actions">
-                <Button
-                  variant="outline"
-                  disabled={!hasSelectedEdge}
-                  onClick={() => updateEdgeLength(edge, length)}
-                >
-                  Cập nhật độ dài cạnh
-                </Button>
-                {QUICK_STEPS.map((delta) => (
-                  <Button
-                    key={delta}
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Nhanh ${delta > 0 ? '+' : ''}${delta} m`}
-                    disabled={!hasSelectedEdge || currentEdgeLength === null || currentEdgeLength + delta < 0.01}
-                    onClick={() =>
-                      currentEdgeLength !== null &&
-                      updateEdgeLength(edge, Math.round((currentEdgeLength + delta) * 1000) / 1000)
-                    }
-                  >
-                    {delta > 0 ? `+${delta}` : delta} m
-                  </Button>
-                ))}
-              </div>
-
-              <label>
-                Góc cạnh (độ)
-                <input type="number" step="1" value={angle} onChange={(e) => setAngle(Number(e.target.value))} />
-              </label>
-              <Button disabled={closed || layout.points.length >= 100} variant="outline" onClick={append}>
-                Thêm cạnh theo kích thước
-              </Button>
-              <div className="warehouse3d-actions">
-                <Button variant="outline" disabled={layout.points.length < 3 || closed} onClick={() => commit(layout, true)}>
-                  Khép kín mặt bằng
-                </Button>
-              </div>
-              <label>
-                Chiều cao tường (m)
-                <input
-                  type="number"
-                  min="0.1"
-                  max="100"
-                  step="any"
-                  value={layout.height}
-                  onChange={(e) => {
-                    const height = Number(e.target.value);
-                    if (height > 0) commit({ ...layout, height });
-                  }}
-                />
-              </label>
-
-              <h2>2. Cửa nhập / xuất hàng</h2>
-              <Button
-                variant="outline"
-                disabled={!closed || !!problem}
-                onClick={() => {
-                  if (mode === '3d') setMode('2d');
-                  setPlacingDoor(true);
-                  setDrawingZone(false);
-                  setEdge(-1);
-                }}
-              >
-                Chọn vị trí cửa trên bản vẽ
-              </Button>
-              <p>
-                {edge < 0
-                  ? 'Chưa chọn tường. Bấm nút trên, sau đó bấm vị trí trên một tường.'
-                  : `Đang đặt cửa trên tường ${edge + 1}. Nét đứt xanh là vị trí cửa dự kiến.`}
-              </p>
-              <label>
-                Chọn cạnh tường
-                <select
-                  value={edge}
-                  onChange={(e) => {
-                    selectEdge(Number(e.target.value));
-                    setOffsetInput('0');
-                    setPlacingDoor(false);
-                  }}
-                >
-                  <option value={-1}>Chưa chọn tường</option>
-                  {layout.points.map((p, i) => {
-                    const next = layout.points[(i + 1) % layout.points.length];
-                    return (
-                      <option key={i} value={i}>
-                        Tường {i + 1}, {Math.hypot(p.x - next.x, p.y - next.y).toFixed(2)} m
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-              <label>
-                Cách đầu cạnh (m)
-                <Input inputMode="decimal" value={offsetInput} onChange={(e) => setOffsetInput(e.target.value)} placeholder="Ví dụ: 1,25" />
-              </label>
-              <div className="warehouse3d-input-pair">
-                <label>
-                  Rộng cửa (m)
-                  <input type="number" min="0.1" step="any" value={width} onChange={(e) => setWidth(Number(e.target.value))} />
-                </label>
-                <label>
-                  Cao cửa (m)
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="any"
-                    value={doorHeight}
-                    onChange={(e) => setDoorHeight(Number(e.target.value))}
-                  />
-                </label>
-              </div>
-              <Button
-                variant="outline"
-                disabled={!closed || edge < 0}
-                onClick={() => {
-                  if (!Number.isFinite(offset)) {
-                    setError('Khoảng cách từ đầu cạnh phải là số mét không âm, ví dụ 1,25.');
-                    return;
-                  }
-                  const a = layout.points[edge];
-                  const b = layout.points[(edge + 1) % layout.points.length];
-                  if (
-                    !a ||
-                    !b ||
-                    width <= 0 ||
-                    doorHeight <= 0 ||
-                    doorHeight > layout.height ||
-                    offset + width > Math.hypot(b.x - a.x, b.y - a.y) + 1e-8 ||
-                    layout.doors.some((d) => d.edge === edge && offset < d.offset + d.width && d.offset < offset + width)
-                  ) {
-                    setError('Cửa phải nằm trong tường và không đè lên cửa đã có.');
-                    return;
-                  }
-                  commit({ ...layout, doors: [...layout.doors, { edge, offset, width, height: doorHeight }] });
-                  setEdge(-1);
-                  setPlacingDoor(false);
-                }}
-              >
-                Thêm cửa
-              </Button>
-              {layout.doors.map((door, i) => (
-                <div className="warehouse3d-door" key={i}>
-                  <span>
-                    Cửa {i + 1}, Tường {door.edge + 1}, {door.width} × {door.height} m
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="danger-outline"
-                    onClick={() => commit({ ...layout, doors: layout.doors.filter((_, index) => index !== i) })}
-                  >
-                    Xóa
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <div hidden={panel !== 'zones'}>
-              {closed && (
-                <ZonesPanel
-                  layout={layout}
-                  locations={warehouse.locations}
-                  editable={editable && !isLoading}
-                  selected={selectedZone}
-                  selectedSlot={selectedSlot}
-                  onSelectSlot={setSelectedSlot}
-                  onSelect={(id) => {
-                    setSelectedSlot('new');
-                    setSelectedZone(id);
-                    setDrawn(null);
-                    setDrawingZone(false);
-                  }}
-                  onChange={editZones}
-                  drawn={drawn}
-                  onConsumeDrawing={() => {
-                    setDrawn(null);
-                    setDrawingZone(false);
-                  }}
-                  onDraw={startZone}
-                  onDrawSlot={startSlot}
-                  drawnSlot={drawnSlot}
-                  onConsumeSlot={() => {
-                    setDrawnSlot(null);
-                    setDrawingSlot('');
-                  }}
-                />
-              )}
-            </div>
-          </fieldset>
-        </aside>
-
-        <section className="warehouse3d-workspace">
-          <div className="warehouse3d-toolbar">
-            <div className="warehouse3d-actions">
-              <Button variant={mode === '2d' ? 'primary' : 'outline'} onClick={() => setMode('2d')}>
-                Mặt bằng 2D
-              </Button>
-              <Button
-                disabled={!closed || !!problem}
-                variant={mode === 'split' ? 'primary' : 'outline'}
-                onClick={() => setMode('split')}
-              >
-                Song song 2D & 3D
-              </Button>
-              <Button
-                disabled={!closed || !!problem}
-                variant={mode === '3d' ? 'primary' : 'outline'}
-                onClick={() => setMode('3d')}
-              >
-                Mô hình 3D
-              </Button>
-            </div>
-            {(mode === '3d' || mode === 'split') && (
-              <Button variant="outline" aria-pressed={!showWalls} onClick={() => setShowWalls(!showWalls)}>
-                {showWalls ? 'Ẩn tường' : 'Hiện tường'}
-              </Button>
-            )}
-            {editable && (
-              <Button variant="outline" disabled={!history.length || isLoading} onClick={undo}>
-                Hoàn tác
-              </Button>
-            )}
-            <span>
-              {closed ? `${area(layout.points).toFixed(2)} m²` : `${layout.points.length} đỉnh, Chưa khép kín`},{' '}
-              {dirty ? 'Chưa lưu' : warehouse.layout3d || message ? 'Đã lưu' : 'Chưa có thiết kế'}
-            </span>
+          {target && (
+            <Alert type={targetLinked ? 'success' : 'info'} className="design-banner"
+              message={targetLinked
+                ? `Vị trí ${target.code} đã gắn với ${byLocation.get(target.id)?.map(slot => slot.label).join(', ')}.`
+                : `Đang gán vị trí ${target.code} · ${target.name} lên bản vẽ.`}
+              description={targetLinked ? undefined : !closed
+                ? 'Vẽ và khép kín mặt bằng trước, sau đó tạo khu vực và ô.'
+                : 'Chọn hoặc vẽ một khu vực, rồi vẽ ô hoặc tạo một ô phủ cả khu vực: ô mới tự chọn vị trí này. Ô đã có: chọn ô rồi bấm Gán vào ô đang chọn trong Danh sách vị trí.'}
+              closable={targetLinked} onClose={endPlacement}
+              action={targetLinked ? undefined : <Button size="sm" variant="outline" onClick={endPlacement}>Bỏ chế độ gán</Button>} />
+          )}
+          {error && <Alert type="error" className="design-banner" message={error} closable onClose={() => setError('')} />}
+          {message && <Alert type="success" className="design-banner" message={message} closable onClose={() => setMessage('')} />}
+          {!editable && <Alert type="info" className="design-banner" message="Bạn đang xem thiết kế. Cần quyền cập nhật kho để chỉnh sửa." />}
+          {closed && !!layout.zones?.length && <PlanLegend />}
+          <div className={`design-stage design-stage-${mode === '3d' && !closed ? '2d' : mode}`}>
+            {mode === '3d' && closed ? renderScene()
+              : mode === 'split' && closed ? <><div className="design-pane">{renderPlanCanvas()}</div><div className="design-pane">{renderScene()}</div></>
+                : <div className="design-pane">{renderPlanCanvas()}</div>}
           </div>
-
-          {hasSelectedEdge && layout.points[edge] && (
-            <div className="warehouse3d-edge-bar" role="region" aria-label="Chỉnh độ dài cạnh đang chọn">
-              <strong>
-                Đang chọn Cạnh {edge + 1} (T{edge + 1})
-              </strong>
-              <div className="warehouse3d-actions">
-                <input
-                  type="number"
-                  min="0.01"
-                  max="1000"
-                  step="any"
-                  aria-label="Độ dài cạnh đang chọn (m)"
-                  disabled={!editable || isLoading}
-                  value={Number.isNaN(length) ? '' : length}
-                  onChange={(e) => setLength(e.target.value === '' ? Number.NaN : Number(e.target.value))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      updateEdgeLength(edge, length);
-                    }
-                  }}
-                />
-                {QUICK_STEPS.map((delta) => (
-                  <Button
-                    key={delta}
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      !editable || isLoading || currentEdgeLength === null || currentEdgeLength + delta < 0.01
-                    }
-                    onClick={() =>
-                      currentEdgeLength !== null &&
-                      updateEdgeLength(edge, Math.round((currentEdgeLength + delta) * 1000) / 1000)
-                    }
-                  >
-                    {delta > 0 ? `+${delta}` : delta} m
-                  </Button>
-                ))}
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!editable || isLoading}
-                  onClick={() => updateEdgeLength(edge, length)}
-                >
-                  Áp dụng độ dài
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setEdge(-1)}>
-                  Bỏ chọn cạnh
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {closed && (
-            <PalletPlacement
-              layout={layout}
-              selected={selectedPallet}
-              onSelect={selectPallet}
-              onMove={movePallet}
-              editable={editable && !isLoading}
-            />
-          )}
-
-          {mode === '3d' ? (
-            <>
-              <Scene
-                layout={layout}
-                showWalls={showWalls}
-                selectedEdge={edge}
-                editable={editable && !isLoading}
-                selected={selectedPallet}
-                onSelect={selectPallet}
-                onMove={movePallet}
-              />
-              <p className="warehouse3d-hint">
-                Kéo pallet để bố trí, Kéo nền để xoay góc nhìn, Cuộn để zoom, Chuột phải hoặc Ctrl + kéo để di chuyển góc nhìn.
-              </p>
-            </>
-          ) : mode === 'split' ? (
-            <div className="warehouse3d-split">
-              <div className="warehouse3d-split-pane">{renderPlanCanvas()}</div>
-              <div className="warehouse3d-split-pane">
-                <Scene
-                  layout={layout}
-                  showWalls={showWalls}
-                  selectedEdge={edge}
-                  editable={editable && !isLoading}
-                  selected={selectedPallet}
-                  onSelect={selectPallet}
-                  onMove={movePallet}
-                />
-                <p className="warehouse3d-hint">
-                  Mô hình 3D cập nhật trực tiếp theo bản vẽ 2D, Kéo nền để xoay, Cuộn để zoom.
-                </p>
-              </div>
-            </div>
-          ) : (
-            renderPlanCanvas()
-          )}
-
-          {editable && (
-            <p className="warehouse3d-save-status">
-              {!dirty
-                ? warehouse.layout3d || message
-                  ? 'Thiết kế đã được lưu.'
-                  : 'Chưa có thiết kế để lưu.'
-                : problem || 'Thiết kế hợp lệ. Bạn có thể lưu.'}
-            </p>
-          )}
         </section>
+
+        <aside className="design-inspector" aria-label="Chi tiết thiết kế">
+          <div className="design-inspector-head">
+            <div><span className="design-eyebrow">Chi tiết</span><h2>{inspectorTitle}</h2></div>
+            {backToOverview && <Button size="sm" variant="ghost" onClick={() => { clearSelection(); setEdge(-1); stopDrawing(); }}>Tổng quan</Button>}
+          </div>
+          <dl className="design-stats">
+            <div><dt>Diện tích</dt><dd>{closed ? `${area(layout.points).toFixed(2)} m²` : '—'}</dd></div>
+            <div><dt>Tường cao</dt><dd>{layout.height} m</dd></div>
+            <div><dt>Khu / ô</dt><dd>{layout.zones?.length ?? 0} / {slots.length}</dd></div>
+            <div><dt>Vị trí gán ô</dt><dd>{byLocation.size} / {warehouse.locations.length}</dd></div>
+          </dl>
+
+          <div className="design-inspector-body">
+            {!closed ? (
+              <>
+                <OutlineDraft layout={layout} length={length} angle={angle} onLength={setLength} onAngle={setAngle} onAppend={append} onClose={() => finishOutline(layout)} editable={editable && !isLoading} />
+                <WarehouseHeight layout={layout} editable={editable && !isLoading} onHeight={height => commit({ ...layout, height })} />
+              </>
+            ) : drawn || creatingZone ? (
+              <NewZoneForm layout={layout} drawn={drawn} onCancel={stopDrawing}
+                onSave={value => { if (editZones({ ...layout, zones: [...(layout.zones ?? []), value] })) { stopDrawing(); selectSlot(value.id); } }} />
+            ) : palletInFocus && selectedPallet ? (
+              <>
+                <PalletPlacement layout={layout} selected={selectedPallet} onSelect={selectPallet} onMove={movePallet} editable={editable && !isLoading} />
+                <Button variant="outline" onClick={() => setSelectedPallet(undefined)}>Về ô {palletInFocus.slot.name}</Button>
+              </>
+            ) : activeZone ? (
+              <ZoneDetails layout={layout} zone={activeZone} locations={warehouse.locations} editable={editable && !isLoading}
+                selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} onChange={editZones}
+                onClose={clearSelection} onDeleted={clearSelection}
+                onCreateLocation={canCreateLocation && editable ? (next, slotId) => void createLocation(next, slotId) : undefined}
+                drawnSlot={drawnSlot} onConsumeSlot={() => { setDrawnSlot(null); setDrawingSlot(''); }}
+                presetLocationId={target && !targetLinked && target.isActive ? target.id : undefined} />
+            ) : placingDoor || hasSelectedEdge ? (
+              <>
+                {hasSelectedEdge && currentEdgeLength !== null && (
+                  <EdgeDetails edge={edge} length={length} current={currentEdgeLength} onLength={setLength}
+                    onApply={value => updateEdgeLength(edge, value)} onClear={() => { setEdge(-1); setPlacingDoor(false); }} editable={editable && !isLoading} />
+                )}
+                <DoorForm layout={layout} edge={edge} onEdge={value => { setEdge(value); setOffsetInput('0'); }} offset={offsetInput} onOffset={setOffsetInput}
+                  width={width} onWidth={setWidth} height={doorHeight} onHeight={setDoorHeight} onAdd={addDoor} editable={editable && !isLoading} />
+              </>
+            ) : (
+              <WarehouseOverview floorOnly={floorSelected} layout={layout} editable={editable && !isLoading} onHeight={height => commit({ ...layout, height })} onChange={editZones}
+                onEdge={selectEdge} onZone={zoneId => selectSlot(zoneId)} onDeleteDoor={index => commit({ ...layout, doors: layout.doors.filter((_, i) => i !== index) })} />
+            )}
+
+            {closed && (
+              <LocationLinks locations={warehouse.locations} zones={layout.zones ?? []} byLocation={byLocation} unlinked={slots.filter(slot => !slot.locationId)}
+                current={currentSlot} target={targetLocation} canAssign={editable && !isLoading} busy={isLoading} open={!!targetLocation}
+                onSlot={slot => selectSlot(slot.zoneId, slot.id)}
+                onLink={(slotId, locationId) => { if (updateSlot(slotId, slot => ({ ...slot, locationId }))) toast.success(`Đã gán vị trí ${warehouse.locations.find(location => location.id === locationId)?.code ?? ''} vào ô. Bấm Lưu bản nháp để lưu liên kết.`); }}
+                onPlace={placeLocation} />
+            )}
+
+            {(!!spatialIssues.length || !!warnings.length) && (
+              <details className="design-disclosure" open>
+                <summary>Kiểm tra thiết kế ({spatialIssues.length + warnings.length})</summary>
+                {!!spatialIssues.length && <Alert type="warning" message={'Lưu bản nháp được, chưa thể áp dụng: ' + spatialIssues.join(' ')} />}
+                {!!warnings.length && <Alert type="warning" message="Cảnh báo chiều cao, vẫn có thể lưu và áp dụng"
+                  description={<ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>} />}
+              </details>
+            )}
+          </div>
+        </aside>
       </div>
     </main>
+  );
+}
+
+function WarehouseHeight({ layout, editable, onHeight }: { layout: Layout; editable: boolean; onHeight: (height: number) => void }) {
+  return (
+    <fieldset disabled={!editable} className="design-form design-section">
+      <label>Chiều cao tường (m)<input type="number" min="0.1" max="100" step="any" value={layout.height}
+        onChange={e => { const height = Number(e.target.value); if (height > 0) onHeight(height); }} /></label>
+    </fieldset>
   );
 }
 
@@ -839,5 +661,5 @@ export default function Warehouse3DPage() {
   const query = useWarehouseDetailQuery(id);
   if (query.error) return <Alert type="error" message="Không tải được kho hoặc bạn không có quyền xem kho này." />;
   if (!query.currentData) return <p role="status">Đang tải thiết kế kho…</p>;
-  return <Editor key={id} warehouse={query.currentData} />;
+  return <Editor key={id} warehouse={query.currentData} refreshWarehouse={query.refetch} />;
 }
