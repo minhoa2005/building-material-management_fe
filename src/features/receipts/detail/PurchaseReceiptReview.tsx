@@ -48,11 +48,11 @@ function renderLotBadge(line: ReceivingDocumentLine) {
   ].filter(Boolean);
   return (
     <div className="space-y-1">
-      <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+      <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
         {lotLabel}
       </span>
       {lotDetails.length > 0 && (
-        <div className="text-(length:--font-size-sm) text-text-secondary">{lotDetails.join(' · ')}</div>
+        <div className="text-(length:--font-size-sm) text-text-secondary">{lotDetails.join(', ')}</div>
       )}
     </div>
   );
@@ -179,7 +179,7 @@ export function PurchaseReceiptReview({
             key: 'lotAndLocation',
             width: 170,
             render: (_: unknown, row: ResolvedReceiptRow) => (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {renderLotBadge(row.line)}
                 <div className="text-(length:--font-size-sm) text-text-secondary">
                   Vị trí: {renderLocationCell(row.line)}
@@ -473,14 +473,14 @@ export function PurchaseReceiptReview({
                       </Table.Summary.Cell>
                       <Table.Summary.Cell index={showFinancials ? 4 : 5} align="right">
                         <div className="tabular-nums text-text-main text-(length:--font-size-md)">
-                          {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ') || '—'}
+                          {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
                         </div>
                         {enteredUnitTotals.length > 0 &&
                           enteredUnitTotals.some(
                             (e, idx) => e.unit !== baseUnitTotals[idx]?.unit || e.total !== baseUnitTotals[idx]?.total,
                           ) && (
                             <div className="text-(length:--font-size-sm) font-normal text-text-secondary tabular-nums">
-                              ({enteredUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ')})
+                              ({enteredUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ')})
                             </div>
                           )}
                       </Table.Summary.Cell>

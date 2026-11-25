@@ -74,14 +74,10 @@ export const IssueRequestDetailHeader: React.FC<IssueRequestDetailHeaderProps> =
             >
               Danh sách yêu cầu
             </Button>
-            <span className="text-text-muted">•</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-semibold text-brand">
-              <ExportOutlined /> M-S06 • UC-83
-            </span>
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-black tracking-tight text-text-main">
+            <h1 className="text-2xl font-bold text-text-main">
               {request.code}
             </h1>
             {getStatusTag(request.status)}
@@ -94,7 +90,7 @@ export const IssueRequestDetailHeader: React.FC<IssueRequestDetailHeaderProps> =
           </div>
 
           <p className="mt-1 text-xs text-text-secondary">
-            Khách hàng: <strong className="text-text-main">{request.customerName}</strong> • Tạo ngày{' '}
+            Khách hàng: <strong className="text-text-main">{request.customerName}</strong>, Tạo ngày{' '}
             {request.createdAt} bởi <span className="font-semibold">{request.createdBy}</span>
           </p>
         </div>

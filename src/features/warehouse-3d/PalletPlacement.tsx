@@ -7,7 +7,7 @@ import type { Layout, Point } from './types';
 export function PalletPlacement({layout,selected,onSelect,onMove,editable}:{layout:Layout;selected?:PalletSelection;
   onSelect:(value:PalletSelection)=>void;onMove:(value:PalletSelection,position:Point)=>boolean;editable:boolean}) {
   const options=(layout.zones??[]).flatMap(zone=>zone.slots.flatMap(slot=>(slot.pallets??[]).map(pallet=>({
-    value:pallet.id,label:`${pallet.code} · ${zone.name} / ${slot.name}`,selection:{zoneId:zone.id,slotId:slot.id,palletId:pallet.id},
+    value:pallet.id,label:`${pallet.code}, ${zone.name} / ${slot.name}`,selection:{zoneId:zone.id,slotId:slot.id,palletId:pallet.id},
   }))));
   const current=findPallet(layout,selected);
   if(!options.length)return null;

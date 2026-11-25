@@ -36,7 +36,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
     <Card className='border-[#e6e8f0] bg-white p-5 rounded-xl shadow-2xs space-y-4'>
       <div className='flex items-center gap-2 border-b border-[#e6e8f0] pb-3'>
         <ExperimentOutlined className='text-base text-[#11025e]' />
-        <h2 className='m-0 text-base font-bold text-gray-900'>
+        <h2 className='m-0 text-base font-bold text-text-main'>
           Thông Số Kỹ Thuật & Tiêu Chuẩn Xuất Xưởng
         </h2>
       </div>
@@ -48,7 +48,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Phẩm cấp kiểm định
                 </span>
               }
@@ -65,7 +65,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Theo tiêu chuẩn nhà máy
             </span>
           </div>
@@ -74,7 +74,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Mã mẻ nung lò
                 </span>
               }
@@ -87,7 +87,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Mã kíp nung vỏ bao bì
             </span>
           </div>
@@ -96,7 +96,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Độ biến sắc (Shade)
                 </span>
               }
@@ -116,7 +116,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Chỉ số biến sắc bề mặt
             </span>
           </div>
@@ -128,7 +128,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Ngày sản xuất (≤ hôm nay)
                 </span>
               }
@@ -142,7 +142,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Ngày xuất xưởng tại nhà máy
             </span>
           </div>
@@ -151,7 +151,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Nhà cung cấp
                 </span>
               }
@@ -174,7 +174,7 @@ export const LotSpecsCard: React.FC<LotSpecsCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Đơn vị sản xuất / phân phối
             </span>
           </div>

@@ -29,7 +29,7 @@ export function SlipFields({ options, lockedWarehouseId }: Props) {
       {!lockedWarehouseId && <Form.Item name="warehouseId" label="Kho" rules={requiredRule}>
         <Select aria-label="Kho" showSearch optionFilterProp="label" placeholder="Chọn kho"
           onChange={() => form.setFieldsValue({ scopeLocationIds: [], scopeProductIds: [], assignedCounterIds: [] })}
-          options={(options?.warehouses ?? []).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))}/>
+          options={(options?.warehouses ?? []).map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }))}/>
       </Form.Item>}
       <Form.Item name="plannedAt" label="Thời điểm kiểm kho dự kiến" rules={requiredRule}>
         <Input type="datetime-local" aria-label="Thời điểm kiểm kho dự kiến"/>

@@ -47,7 +47,7 @@ export const ReplenishmentHistoryTab: React.FC<ReplenishmentHistoryTabProps> = (
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Tag color={dec.color} className="font-semibold text-xs px-2.5 py-0.5">
+                <Tag color={dec.color} className="font-semibold text-xs px-3 py-0.5">
                   {dec.label}
                 </Tag>
                 {approval.isForCurrentVersion && (

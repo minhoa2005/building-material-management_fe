@@ -19,9 +19,9 @@ beforeEach(()=>{
 });
 afterEach(cleanup);
 function setup(start=false) {
-  render(<StrictMode><MemoryRouter initialEntries={[start?'/transfer-putaway/receipt?version=1&requestId=request':'/transfer-tasks/task']}><Routes>
+  render(<StrictMode><MemoryRouter initialEntries={[start?'/receipts/receipt/putaway?version=1&requestId=request':'/transfer-tasks/task']}><Routes>
     <Route path="/transfer-tasks/:id" element={start?<p>TO đang mở</p>:<TransferPutawayPage />} />
-    <Route path="/transfer-putaway/:id" element={<TransferPutawayStartPage />} />
+    <Route path="/receipts/:id/putaway" element={<TransferPutawayStartPage />} />
     <Route path="/transfers/request" element={<p>Đơn chuyển</p>} />
   </Routes></MemoryRouter></StrictMode>);
 }

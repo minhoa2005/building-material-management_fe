@@ -16,7 +16,7 @@ export type LocationInput={layoutBinding?:{slotIds:string[];expectedUpdatedAt:st
 const data=<T,>(r:{data:T})=>r.data;
 const api=baseApi.injectEndpoints({endpoints:b=>({
  warehouseOptions:b.query<{warehouses:WarehouseOption[];locations?:{id:string;warehouseId:string;code:string;name:string}[];products?:{id:string;sku:string;name:string}[];batches?:{id:string;productId:string;manufacturerLot:string}[];operations?:string[]},'locations'|'inventory'|'movements'>({query:kind=>kind==='locations'?'/warehouses':kind==='inventory'?'/inventory/options':'/stock-movements/options',transformResponse:data,providesTags:['NativeStock']}),
- warehouseOverview:b.query<{warehouseCount:number;locationCount:number;balanceCount:number;openRelocations:number;pendingTransfers:number},void>({query:()=>'/warehouse-overview',transformResponse:data,providesTags:['NativeStock']}),
+ warehouseOverview:b.query<{warehouseCount:number;locationCount:number;balanceCount:number;openRelocations:number;pendingTransfers:number;openPutaways?:number;openPicks?:number;draftIssues?:number},void>({query:()=>'/warehouse-overview',transformResponse:data,providesTags:['NativeStock']}),
  warehouseCatalogue:b.query<{items:Warehouse[];total:number;capturedAt:string},void>({query:()=>'/warehouse-catalogue',transformResponse:data,providesTags:['NativeStock']}),
  warehouseDetail:b.query<Warehouse & {locations:Location[]},string>({query:id=>'/warehouse-catalogue/'+id,transformResponse:data,providesTags:['NativeStock']}),
  saveWarehouse:b.mutation<{id:string;updatedAt:string},{id?:string;body:WarehouseInput}>({query:({id,body})=>({url:'/warehouse-catalogue'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['NativeStock','WarehouseLocations']}),

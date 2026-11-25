@@ -17,11 +17,10 @@ import {
   Table,
   Tag,
   Timeline,
-  type ColumnsType,
+  type ColumnsType, DetailPageSkeleton, TableSkeleton,
 } from '@shared/ui';
 import {
   EmptyState,
-  Loader,
   MovementDocumentHeader,
   MovementFacts,
   MovementList,
@@ -133,7 +132,7 @@ export function LiveLocationMoveDetailPage() {
       title: 'Vị trí nguồn → Vị trí đích',
       key: 'route',
       render: (_value, line) => (
-        <div className="inline-flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex flex-wrap items-center gap-2">
           <Tag className="m-0 font-semibold">{line.fromLocationLabel}</Tag>
           <ArrowRightOutlined className="text-xs text-text-secondary" aria-hidden="true" />
           <Tag color="blue" className="m-0 font-semibold">
@@ -177,7 +176,7 @@ export function LiveLocationMoveDetailPage() {
         ) : (
           <span
             className={`tabular-nums ${
-              data?.workflowStatus === 'CANCELLED' ? 'text-text-secondary' : 'font-bold text-amber-800'
+              data?.workflowStatus === 'CANCELLED' ? 'text-text-secondary' : 'font-bold text-text-main'
             }`}
           >
             {val} {line.baseUnit}
@@ -188,7 +187,7 @@ export function LiveLocationMoveDetailPage() {
 
   return (
     <PageContainer>
-      {isLoading && <Loader text="Đang tải đơn chuyển vị trí…" />}
+      {isLoading && <TableSkeleton ariaLabel="Đang tải đơn chuyển vị trí…" />}
       {error && <Alert type="error" showIcon title={errorMessage(error)} />}
 
       {data && (
@@ -279,7 +278,7 @@ export function LiveLocationMoveDetailPage() {
             width={640}
             className="max-w-[calc(100vw-24px)]"
             icon={<HistoryOutlined aria-hidden="true" />}
-            title={`Lịch sử lần chuyển · ${data.documentNo}`}
+            title={`Lịch sử lần chuyển, ${data.documentNo}`}
             footer={
               <div className="flex flex-col-reverse gap-2 border-t border-border-divider pt-3 sm:flex-row sm:justify-end">
                 <Button variant="outline" className="w-full sm:w-auto" onClick={() => setHistoryOpen(false)}>
@@ -297,14 +296,12 @@ export function LiveLocationMoveDetailPage() {
                     key: posting.id,
                     color: 'green',
                     content: (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
                           <span className="font-semibold text-text-main">Đã chuyển {posting.movements.length} dòng</span>
-                          <span>·</span>
                           <span className="tabular-nums">{formatDateTime(posting.postedAt)}</span>
                           {posting.performedByName && (
                             <>
-                              <span>·</span>
                               <span>{posting.performedByName}</span>
                             </>
                           )}
@@ -315,9 +312,9 @@ export function LiveLocationMoveDetailPage() {
                             return (
                               <div
                                 key={index}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-bg-surface/70 px-3 py-1.5 text-sm"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-bg-surface/70 px-3 py-2 text-sm"
                               >
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-text-main">{line?.productName}</span>
                                   <Tag className="m-0">Lô {line?.lot?.manufacturerLot ?? '—'}</Tag>
                                   {line?.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
@@ -325,7 +322,7 @@ export function LiveLocationMoveDetailPage() {
                                     {line?.fromLocationLabel} → {line?.toLocationLabel}
                                   </span>
                                 </div>
-                                <span className="font-semibold tabular-nums text-emerald-800">
+                                <span className="font-semibold tabular-nums text-status-success">
                                   +{movement.qtyBase} {line?.baseUnit}
                                 </span>
                               </div>
@@ -378,7 +375,7 @@ export function LiveLocationMoveEditorPage() {
       />
 
       {id && detail.isFetching && !data ? (
-        <Loader text="Đang tải đơn…" />
+        <DetailPageSkeleton compact ariaLabel="Đang tải đơn…" />
       ) : detail.error ? (
         <Alert type="error" showIcon title={errorMessage(detail.error)} />
       ) : !canCreate || !editable ? (

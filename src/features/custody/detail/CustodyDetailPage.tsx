@@ -139,22 +139,22 @@ export function CustodyDetailPage() {
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-slate-500">Phiếu liên quan</dt>
+          <div><dt className="text-text-secondary">Phiếu liên quan</dt>
             <dd className="space-y-1">
               {doc.header.purchaseOrderId && <div>
-                <span className="text-slate-500">Đơn mua: </span>
+                <span className="text-text-secondary">Đơn mua: </span>
                 <Link className="text-brand" to={`/purchase-orders/${encodeURIComponent(doc.header.purchaseOrderId)}`}>
                   {doc.header.purchaseOrderNo || doc.header.purchaseOrderId}
                 </Link>
               </div>}
               {doc.sourceInspection && <div>
-                <span className="text-slate-500">Phiếu kiểm: </span>
+                <span className="text-text-secondary">Phiếu kiểm: </span>
                 <Link className="text-brand" to={`/inspections/${encodeURIComponent(doc.sourceInspection.id)}`}>{doc.sourceInspection.documentNo}</Link>
               </div>}
               {!doc.header.purchaseOrderId && !doc.sourceInspection && '—'}
             </dd></div>
-          <div><dt className="text-slate-500">Nhà cung cấp</dt><dd>{doc.header.supplierName ?? '—'}</dd></div>
-          <div><dt className="text-slate-500">Kho</dt><dd>{doc.header.warehouseName ?? '—'}</dd></div>
+          <div><dt className="text-text-secondary">Nhà cung cấp</dt><dd>{doc.header.supplierName ?? '—'}</dd></div>
+          <div><dt className="text-text-secondary">Kho</dt><dd>{doc.header.warehouseName ?? '—'}</dd></div>
         </dl>
       </Card>
       <Card title="Tình trạng" className="lg:col-span-4">
@@ -188,14 +188,14 @@ export function CustodyDetailPage() {
           title: 'Số lô',
           render: (_, row) => (
             <div className="space-y-0.5">
-              <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+              <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
                 {row.lotLabelSnapshot ?? row.lotId ?? '—'}
               </span>
               {(row.lotSpec?.tone || row.lotSpec?.calibre) && (
                 <div className="text-(length:--font-size-sm) text-text-secondary">
                   {[row.lotSpec.tone ? `Tone: ${row.lotSpec.tone}` : '', row.lotSpec.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '']
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </div>
               )}
             </div>
@@ -229,7 +229,7 @@ export function CustodyDetailPage() {
         { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
           <Select aria-label="Vị trí tạm giữ" className="min-w-40" loading={loadingLocations} disabled={locked}
             value={target(row)} placeholder="Chọn vị trí"
-            options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+            options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
             onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
           row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
         ...(editable && lines.some(measured) ? [{

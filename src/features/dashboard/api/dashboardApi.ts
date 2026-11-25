@@ -17,7 +17,28 @@ export interface StockAlertRow {
   targetQty: string;
   availableQty: string;
   shortageQty: string;
-  status: 'BELOW' | 'OK';
+  status: 'BELOW' | 'NEAR' | 'OK';
+  /** PRODUCT: the product's own threshold for the warehouse; DEFAULT: the administrator's default minimum. */
+  source: 'PRODUCT' | 'DEFAULT';
+}
+
+/** Numbers the administrator configures (25/11/2026). */
+export interface SystemSettingsValues {
+  defaultMinimumQty: string;
+  nearThresholdPercent: number;
+  dashboardLowStockRows: number;
+  dashboardAgingLotRows: number;
+  dashboardApprovalItems: number;
+  dashboardRecentDecisions: number;
+}
+
+export interface SystemSettingsResponse {
+  settings: SystemSettingsValues;
+  defaults: SystemSettingsValues;
+  version: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  changeLog: { id: string; changedAt: string; changedBy: string; field: string; oldValue: unknown; newValue: unknown }[];
 }
 
 export interface OwnerDashboard {
@@ -25,6 +46,7 @@ export interface OwnerDashboard {
   kpis: {
     pendingApprovals: number;
     lowStockItems: number;
+    nearThresholdItems: number;
     thresholdsConfigured: number;
     qualityHoldLines: number;
     agingLots: number;
@@ -42,42 +64,26 @@ export interface OwnerDashboard {
   recentDecisions: { id: string; action: string; actionLabel: string; subjectType: string; subjectLabel: string; subjectId: string; actor: string; occurredAt: string; reason: string | null }[];
 }
 
-export interface SalesPolicyValues {
-  allowOverStockOrder: boolean;
-  suggestedLossRate: number;
-  defaultOddLotThreshold: number;
-  returnDaysWindow: number;
-  agingInventoryThresholdDays: number;
-}
-
-export interface SalesPolicyResponse {
-  policy: SalesPolicyValues;
-  version: number;
-  updatedAt: string | null;
-  updatedBy: string | null;
-  changeLog: { id: string; changedAt: string; changedBy: string; field: string; oldValue: unknown; newValue: unknown }[];
-}
-
 export const dashboardApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getOwnerDashboard: builder.query<Envelope<OwnerDashboard>, void>({
       query: () => '/dashboard/owner',
       keepUnusedDataFor: 30,
     }),
-    getSalesPolicy: builder.query<Envelope<SalesPolicyResponse>, void>({
-      query: () => '/settings/sales-policy',
+    getStockAlerts: builder.query<Envelope<{ items: StockAlertRow[]; summary: { total: number; below: number; near: number } }>, { status?: StockAlertRow['status'] } | void>({
+      query: (args) => ({ url: '/stock-alerts', params: args && args.status ? { status: args.status } : undefined }),
     }),
-    updateSalesPolicy: builder.mutation<Envelope<SalesPolicyResponse>, SalesPolicyValues & { version: number }>({
-      query: (body) => ({ url: '/settings/sales-policy', method: 'PUT', body }),
+    getSystemSettings: builder.query<Envelope<SystemSettingsResponse>, void>({
+      query: () => '/settings/system',
+    }),
+    updateSystemSettings: builder.mutation<Envelope<SystemSettingsResponse>, SystemSettingsValues & { version: number }>({
+      query: (body) => ({ url: '/settings/system', method: 'PUT', body }),
       async onQueryStarted(_body, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
-          dispatch(dashboardApi.util.upsertQueryData('getSalesPolicy', undefined, data));
+          dispatch(dashboardApi.util.upsertQueryData('getSystemSettings', undefined, data));
         } catch { /* Shown by the page and the global error middleware. */ }
       },
-    }),
-    getStockAlerts: builder.query<Envelope<{ items: StockAlertRow[]; summary: { total: number; below: number } }>, { status?: 'BELOW' | 'OK' } | void>({
-      query: (args) => ({ url: '/stock-alerts', params: args && args.status ? { status: args.status } : undefined }),
     }),
     scanStockAlerts: builder.mutation<Envelope<{ evaluated: number; below: number; created: number }>, void>({
       query: () => ({ url: '/stock-alerts/scan', method: 'POST' }),
@@ -87,5 +93,5 @@ export const dashboardApi = baseApi.injectEndpoints({
 });
 
 export const {
-  useGetOwnerDashboardQuery, useGetSalesPolicyQuery, useUpdateSalesPolicyMutation, useGetStockAlertsQuery, useScanStockAlertsMutation,
+  useGetOwnerDashboardQuery, useGetStockAlertsQuery, useScanStockAlertsMutation, useGetSystemSettingsQuery, useUpdateSystemSettingsMutation,
 } = dashboardApi;

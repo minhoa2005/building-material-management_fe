@@ -76,7 +76,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
     const customerOptions = [
       ...CUSTOMER_PRESETS.map((c) => ({
         value: c.id,
-        label: `${c.name} • ${c.phone}`,
+        label: `${c.name}, ${c.phone}`,
       })),
       {
         value: 'new',
@@ -89,7 +89,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
       return {
         value: w.id,
         label: isSuggested
-          ? `${w.name} ★ (Gợi ý: đủ cùng tone ${suggestedWarehouse.coveredCount}/${suggestedWarehouse.totalCount} dòng)`
+          ? `${w.name} (Gợi ý: đủ cùng tone ${suggestedWarehouse.coveredCount}/${suggestedWarehouse.totalCount} dòng)`
           : w.name,
       };
     });
@@ -101,7 +101,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand">
               1
             </span>
-            <h2 className="text-sm font-bold text-text-main uppercase tracking-wider">
+            <h2 className="text-sm font-bold text-text-main">
               Thông Tin Khách Hàng &amp; Giao Hàng
             </h2>
           </div>
@@ -110,7 +110,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Chọn khách hàng */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-text-main flex items-center gap-1">
               <UserOutlined className="text-brand" />
               Khách hàng / Đối tác <span className="text-status-error">*</span>
@@ -125,7 +125,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Tên khách hàng */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-text-main flex items-center gap-1">
               Tên liên hệ / Công trình <span className="text-status-error">*</span>
             </label>
@@ -145,7 +145,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Số điện thoại */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-text-main flex items-center gap-1">
               <PhoneOutlined className="text-brand" />
               Số điện thoại liên hệ <span className="text-status-error">*</span>
@@ -165,11 +165,11 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Địa chỉ giao hàng / công trình */}
-          <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+          <div className="space-y-2 md:col-span-2 lg:col-span-3">
             <label className="text-xs font-semibold text-text-main flex items-center gap-1">
               <EnvironmentOutlined className="text-brand" />
               Địa chỉ nhận hàng / Vị trí công trình <span className="text-status-error">*</span>
-              <span className="text-[11px] font-normal text-text-muted ml-auto">
+              <span className="text-(length:--font-size-sm) font-normal text-text-muted ml-auto">
                 {deliveryAddress.length}/255 ký tự
               </span>
             </label>
@@ -189,14 +189,14 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Kho xuất hàng */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-text-main flex items-center gap-1">
                 <BankOutlined className="text-brand" />
                 Kho xuất hàng <span className="text-status-error">*</span>
               </label>
               {suggestedWarehouse && suggestedWarehouse.totalCount > 0 && (
-                <Tag color="warning" className="text-[10px] m-0! px-1.5! py-0">
+                <Tag color="warning" className="text-(length:--font-size-sm) m-0! px-2! py-0">
                   Gợi ý tối ưu tone
                 </Tag>
               )}
@@ -208,7 +208,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
               options={warehouseOptions}
             />
             {suggestedWarehouse && suggestedWarehouse.totalCount > 0 && (
-              <p className="text-[11px] text-text-muted mt-0.5">
+              <p className="text-(length:--font-size-sm) text-text-muted mt-0.5">
                 Gợi ý: <strong>{suggestedWarehouse.warehouse.name}</strong> có cùng tone đủ cho{' '}
                 <span className="text-brand font-semibold">
                   {suggestedWarehouse.coveredCount}/{suggestedWarehouse.totalCount}
@@ -219,7 +219,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Ngày giao mong muốn */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-text-main flex items-center gap-1">
               <CalendarOutlined className="text-brand" />
               Ngày giao mong muốn <span className="text-status-error">*</span>
@@ -240,7 +240,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
 
           {/* Mức ưu tiên & Hình thức giao */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label className="text-xs font-semibold text-text-main flex items-center gap-1">
                 <ThunderboltOutlined className="text-status-warning" />
                 Ưu tiên
@@ -255,7 +255,7 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
                 ]}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label className="text-xs font-semibold text-text-main flex items-center gap-1">
                 <CarOutlined className="text-brand" />
                 Hình thức
@@ -273,10 +273,10 @@ export const IssueRequestHeaderSection: React.FC<IssueRequestHeaderSectionProps>
           </div>
 
           {/* Ghi chú giao hàng */}
-          <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+          <div className="space-y-2 md:col-span-2 lg:col-span-3">
             <label className="text-xs font-semibold text-text-main flex items-center justify-between">
               <span>Ghi chú điều phối / Vận chuyển</span>
-              <span className="text-[11px] font-normal text-text-muted">
+              <span className="text-(length:--font-size-sm) font-normal text-text-muted">
                 {generalNotes.length}/500 ký tự
               </span>
             </label>

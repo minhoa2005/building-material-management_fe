@@ -115,11 +115,11 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
             const unitText = unit || '(thiếu ĐVT)';
             const fieldError = submitted || quantities[line.lineId] ? lineError(line.lineId, closable) : undefined;
             return (
-              <div key={line.lineId} className="grid grid-cols-1 gap-2 rounded-lg border border-border-divider p-3 sm:grid-cols-12 sm:items-center">
+              <div key={line.lineId} className="grid grid-cols-1 gap-2 rounded-md border border-border-divider p-3 sm:grid-cols-12 sm:items-center">
                 <div className="sm:col-span-7">
                   <div className="text-sm font-medium text-text-main">{line.product.name ?? line.product.sku ?? line.lineId}</div>
                   <div className="text-sm text-text-secondary tabular-nums">
-                    Đặt {line.orderedQtyBase} {unitText} · Đã nhận {line.receivedQtyBase ?? '0'} {unitText} · Có thể chốt {formatScaledDecimal(closable)} {unitText}
+                    Đặt {line.orderedQtyBase} {unitText}, Đã nhận {line.receivedQtyBase ?? '0'} {unitText}, Có thể chốt {formatScaledDecimal(closable)} {unitText}
                   </div>
                 </div>
                 <div className="sm:col-span-5">
@@ -130,9 +130,9 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
                     disabled={locked}
                     suffix={unit}
                     onChange={(event) => setQuantities(prev => ({ ...prev, [line.lineId]: event.target.value }))}
-                    className={`tabular-nums ${fieldError ? 'border-rose-500! focus:border-rose-500!' : ''}`}
+                    className={`tabular-nums ${fieldError ? 'border-status-danger! focus:border-status-danger!' : ''}`}
                   />
-                  {fieldError && <div className="mt-1 text-xs text-rose-600">{fieldError}</div>}
+                  {fieldError && <div className="mt-1 text-xs text-status-danger">{fieldError}</div>}
                 </div>
               </div>
             );

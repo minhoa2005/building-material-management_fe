@@ -3,6 +3,7 @@ import { EditOutlined, MailOutlined, PhoneOutlined } from '@ant-design/icons';
 import { Button, Card } from '@shared/ui';
 import type { SupplierDetailItem } from '@features/suppliers/api/suppliersApi';
 import { SupplierCopyButton } from './SupplierCopyButton';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export interface SupplierProfileSidebarProps {
   supplier: SupplierDetailItem;
@@ -12,7 +13,7 @@ export interface SupplierProfileSidebarProps {
 
 function formatDateTime(value?: string | null): string {
   if (!value) return '—';
-  return new Date(value).toLocaleString('vi-VN');
+  return formatDateTimeVi(value);
 }
 
 /**
@@ -73,7 +74,7 @@ export const SupplierProfileSidebar: React.FC<SupplierProfileSidebarProps> = ({
               <dt className="text-xs text-text-secondary">Số điện thoại</dt>
               <dd className="mt-1">
                 {supplier.phone ? (
-                  <span className="inline-flex items-center gap-1.5 font-mono font-medium text-text-main">
+                  <span className="inline-flex items-center gap-2 font-mono font-medium text-text-main">
                     <PhoneOutlined aria-hidden="true" className="text-xs text-text-secondary" />
                     <span>{supplier.phone}</span>
                   </span>
@@ -92,7 +93,7 @@ export const SupplierProfileSidebar: React.FC<SupplierProfileSidebarProps> = ({
               <dt className="text-xs text-text-secondary">Email liên hệ</dt>
               <dd className="mt-1">
                 {supplier.email ? (
-                  <span className="inline-flex items-center gap-1.5 break-all font-medium text-text-main">
+                  <span className="inline-flex items-center gap-2 break-all font-medium text-text-main">
                     <MailOutlined aria-hidden="true" className="shrink-0 text-xs text-text-secondary" />
                     <span>{supplier.email}</span>
                   </span>
@@ -130,11 +131,11 @@ export const SupplierProfileSidebar: React.FC<SupplierProfileSidebarProps> = ({
 
         <div className="mt-4">
           {supplier.notes ? (
-            <div className="rounded-lg border border-border-divider bg-bg-app p-4 text-sm leading-relaxed whitespace-pre-wrap text-text-main">
+            <div className="rounded-md border border-border-divider bg-bg-app p-4 text-sm leading-relaxed whitespace-pre-wrap text-text-main">
               {supplier.notes}
             </div>
           ) : (
-            <p className="rounded-lg border border-dashed border-border-divider bg-bg-app p-4 text-sm text-text-secondary">
+            <p className="rounded-md border border-dashed border-border-divider bg-bg-app p-4 text-sm text-text-secondary">
               Chưa có ghi chú cho nhà cung cấp này.
             </p>
           )}

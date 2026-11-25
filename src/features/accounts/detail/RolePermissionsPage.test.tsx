@@ -28,7 +28,7 @@ describe('native role permissions', () => {
   });
   it('shows custom server roles and saves exactly their granted permissions', async () => {
     render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    expect(screen.getByText('Nhân viên soạn riêng · 2 tài khoản')).toBeInTheDocument();
+    expect(screen.getByText('Nhân viên soạn riêng, 2 tài khoản')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read'] }));
   });

@@ -36,7 +36,7 @@ export const DEFAULT_ROLE_MATRICES: Record<StaffRole, RolePermissionMatrix> = {
   accountant: {
     role: 'accountant',
     roleName: 'Kế toán',
-    roleTitle: 'Kế toán công nợ',
+    roleTitle: 'Mua hàng & công nợ',
     description: 'Quản lý đơn mua hàng, công nợ nhà cung cấp và duyệt thanh toán.',
     isSystem: true,
     actions: {},

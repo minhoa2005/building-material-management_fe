@@ -37,7 +37,7 @@ function renderPickingPage(requestId = 'req-120') {
   );
 }
 
-describe('IssueRequestPickingPage (M-N34 · Soạn Hàng & Xác Nhận Xuất Kho)', () => {
+describe('IssueRequestPickingPage (M-N34, Soạn Hàng & Xác Nhận Xuất Kho)', () => {
   beforeEach(() => {
     localStorage.clear();
     issueRequestStore.resetToDefaults();

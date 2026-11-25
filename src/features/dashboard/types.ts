@@ -1,19 +1,3 @@
-export interface SalesPolicy {
-  allowOverStockOrder: boolean;
-  suggestedLossRate: number; // 0-15 %
-  defaultOddLotThreshold: number; // m²
-  returnDaysWindow: number; // ngày
-  agingInventoryThresholdDays: number; // ngày
-  changeLog: {
-    id: string;
-    changedAt: string;
-    changedBy: string;
-    field: string;
-    oldValue: string | number | boolean;
-    newValue: string | number | boolean;
-  }[];
-}
-
 export interface StoreOwnerKpi {
   totalRevenue: number;
   grossProfit: number;

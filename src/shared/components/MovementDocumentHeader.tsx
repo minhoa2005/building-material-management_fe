@@ -30,7 +30,7 @@ const STATUS_STYLE: Record<string, { color: string; icon: ReactNode }> = {
 export function MovementStatus({ status }: { status: string }) {
   const meta = STATUS_STYLE[status] ?? { color: 'default', icon: undefined };
   return (
-    <Tag color={meta.color} icon={meta.icon} className="m-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+    <Tag color={meta.color} icon={meta.icon} className="m-0 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold">
       {movementStatuses[status] ?? status}
     </Tag>
   );
@@ -40,42 +40,42 @@ const stageNotes: Record<string, { boxClass: string; labelClass: string; text: s
   OPEN: {
     boxClass: 'border-status-info-border bg-status-info-light',
     labelClass: 'text-status-info',
-    text: 'Chờ thực chuyển · Đối chiếu hàng hóa và vị trí trước khi xác nhận.',
+    text: 'Chờ thực chuyển, Đối chiếu hàng hóa và vị trí trước khi xác nhận.',
   },
   PENDING_APPROVAL: {
     boxClass: 'border-status-warning-border bg-status-warning-light',
     labelClass: 'text-status-warning',
-    text: 'Chờ duyệt · Yêu cầu chưa được phép xuất hàng.',
+    text: 'Chờ duyệt, Yêu cầu chưa được phép xuất hàng.',
   },
   REVISION_REQUIRED: {
     boxClass: 'border-status-warning-border bg-status-warning-light',
     labelClass: 'text-status-warning',
-    text: 'Cần chỉnh sửa · Người lập kiểm tra và cập nhật lại yêu cầu.',
+    text: 'Cần chỉnh sửa, Người lập kiểm tra và cập nhật lại yêu cầu.',
   },
   APPROVED: {
     boxClass: 'border-status-info-border bg-status-info-light',
     labelClass: 'text-status-info',
-    text: 'Đang thực hiện · Theo dõi xuất, nhận và cất hàng trước khi hoàn tất đơn.',
+    text: 'Đang thực hiện, Theo dõi xuất, nhận và cất hàng trước khi hoàn tất đơn.',
   },
   CONFIRMED: {
     boxClass: 'border-status-success-border bg-status-success-light',
     labelClass: 'text-text-success',
-    text: 'Đã hoàn thành · Xem chi tiết hàng hóa và lịch sử cập nhật tồn bên dưới.',
+    text: 'Đã hoàn thành, Xem chi tiết hàng hóa và lịch sử cập nhật tồn bên dưới.',
   },
   COMPLETED: {
     boxClass: 'border-status-success-border bg-status-success-light',
     labelClass: 'text-text-success',
-    text: 'Đã hoàn thành · Xem chứng từ xuất, nhận và nhiệm vụ liên quan bên dưới.',
+    text: 'Đã hoàn thành, Xem chứng từ xuất, nhận và nhiệm vụ liên quan bên dưới.',
   },
   CANCELLED: {
     boxClass: 'border-border-divider bg-bg-surface',
     labelClass: 'text-text-secondary',
-    text: 'Đã hủy · Hồ sơ được giữ lại để tra cứu.',
+    text: 'Đã hủy, Hồ sơ được giữ lại để tra cứu.',
   },
   REJECTED: {
     boxClass: 'border-status-danger-border bg-status-danger-light',
     labelClass: 'text-text-danger',
-    text: 'Đã từ chối · Xem thông tin yêu cầu và các chứng từ liên quan.',
+    text: 'Đã từ chối, Xem thông tin yêu cầu và các chứng từ liên quan.',
   },
 };
 
@@ -118,9 +118,9 @@ export function MovementDocumentHeader({
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="m-0 text-2xl font-bold tracking-tight text-text-main">{title}</h1>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="m-0 text-2xl font-bold text-text-main">{title}</h1>
             {status && <MovementStatus status={status} />}
           </div>
           {subtitle && <p className="m-0 text-sm text-text-secondary">{subtitle}</p>}
@@ -139,7 +139,7 @@ export function MovementDocumentHeader({
       </div>
 
       {stage && (
-        <div role="status" className={`flex flex-col gap-1 rounded-lg border px-4 py-3 sm:flex-row sm:items-baseline sm:gap-2.5 ${stage.boxClass}`}>
+        <div role="status" className={`flex flex-col gap-1 rounded-md border px-4 py-3 sm:flex-row sm:items-baseline sm:gap-3 ${stage.boxClass}`}>
           <span className={`shrink-0 text-xs font-semibold ${stage.labelClass}`}>
             Bước hiện tại:
           </span>

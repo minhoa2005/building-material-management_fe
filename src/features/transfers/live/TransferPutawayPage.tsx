@@ -1,7 +1,7 @@
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { useNavigate,useParams,useSearchParams } from 'react-router-dom';
 import { CheckCircleOutlined,ReloadOutlined } from '@ant-design/icons';
-import { Alert,Button,Dialog,Select,Table,Tag } from '@shared/ui';
+import { Alert,Button,Dialog,Select,Table,Tag, DetailPageSkeleton } from '@shared/ui';
 import { Loader,PageContainer,PageHeader,SectionCard } from '@shared/components';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useConfirmTransferTaskMutation,useCreateRequirementMutation,useTransferOptionsQuery,useTransferPutawayTaskQuery } from './api';
@@ -15,7 +15,7 @@ export function TransferPutawayPage() {
   const [destinations,setDestinations]=useState<Record<string,string>>({}),[review,setReview]=useState(false),[error,setError]=useState('');
   const locked=state.isLoading||retry.uncertain;
   if(query.error)return <PageContainer><Alert type="error" title="Không có quyền hoặc không tải được TO cất hàng." /></PageContainer>;
-  if(!task)return <PageContainer><Loader text="Đang tải TO cất hàng…" /></PageContainer>;
+  if(!task)return <DetailPageSkeleton ariaLabel="Đang tải TO cất hàng…" />;
   const locations=(options.currentData?.locations||[]).filter(row=>row.locationType==='STORAGE'&&row.isActive);
   const selected=task.lines.map(row=>({receiptLineId:row.receiptLineId,locationId:destinations[row.receiptLineId]??row.toLocationId??''}));
   const ready=selected.length>0&&selected.every(row=>locations.some(location=>location.id===row.locationId));
@@ -27,7 +27,7 @@ export function TransferPutawayPage() {
     } catch(cause){setError(errorText(cause));}
   };
   return <PageContainer>
-    <PageHeader title={`Cất hàng · ${task.documentNo}`} subtitle={`Kho đích: ${task.warehouseLabel||'Không còn trong danh mục'} · Phiếu nhận ${task.receiptNo}`} extra={<Button htmlType="button" variant="outline" disabled={locked} onClick={()=>navigate('/transfers/'+encodeURIComponent(task.requestId))}>Về đơn chuyển kho</Button>} />
+    <PageHeader title={`Cất hàng, ${task.documentNo}`} subtitle={`Kho đích: ${task.warehouseLabel||'Không còn trong danh mục'}, Phiếu nhận ${task.receiptNo}`} extra={<Button htmlType="button" variant="outline" disabled={locked} onClick={()=>navigate('/transfers/'+encodeURIComponent(task.requestId))}>Về đơn chuyển kho</Button>} />
     <div className="flex flex-wrap items-center gap-2"><Tag>{task.status==='CONFIRMED'?'Đã cất hàng':'Chờ chọn vị trí đích'}</Tag>
       <Button htmlType="button" variant="outline" leftIcon={<ReloadOutlined aria-hidden="true" />} disabled={locked} onClick={()=>void query.refetch()}>Tải lại</Button></div>
     {task.status==='CONFIRMED'&&<Alert type="success" showIcon title={task.requestStatus==='COMPLETED'?'Đã cất hàng. Đơn chuyển kho tự động hoàn thành.':'Đã cất hàng. Đơn chuyển vẫn mở để xử lý lượng còn thiếu hoặc các nhiệm vụ khác.'} />}
@@ -38,14 +38,14 @@ export function TransferPutawayPage() {
         {title:'Sản phẩm / lô',render:(_,row)=><div><span>{row.productName}</span><div className="mt-1 text-sm text-text-secondary">Lô: {row.lotLabel||'Chưa có nhãn lô'}</div></div>},
         {title:'Vị trí nhận',render:(_,row)=>row.fromLocationLabel||'Không còn trong danh mục'},
         {title:'Số lượng',align:'right',render:(_,row)=><span className="tabular-nums">{row.qtyBase} {row.baseUnit}</span>},
-        {title:'Vị trí đích',render:(_,row,index)=>task.status==='CONFIRMED'?row.toLocationLabel||'Không còn trong danh mục':<Select aria-label={`Vị trí đích dòng ${index+1} ${row.productName}`} className="w-full min-w-48" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ" loading={options.isFetching} disabled={locked||options.isFetching} value={destinations[row.receiptLineId]??row.toLocationId??undefined} onChange={value=>setDestinations(current=>({...current,[row.receiptLineId]:value as string}))} options={locations.map(location=>({value:location.id,label:location.lockedByStocktake?`${location.code} · Đang khóa kiểm kê`:location.code,disabled:!!location.lockedByStocktake}))} />},
+        {title:'Vị trí đích',render:(_,row,index)=>task.status==='CONFIRMED'?row.toLocationLabel||'Không còn trong danh mục':<Select aria-label={`Vị trí đích dòng ${index+1} ${row.productName}`} className="w-full min-w-48" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ" loading={options.isFetching} disabled={locked||options.isFetching} value={destinations[row.receiptLineId]??row.toLocationId??undefined} onChange={value=>setDestinations(current=>({...current,[row.receiptLineId]:value as string}))} options={locations.map(location=>({value:location.id,label:location.lockedByStocktake?`${location.code}, Đang khóa kiểm kê`:location.code,disabled:!!location.lockedByStocktake}))} />},
       ]} />
       {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&<Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>setReview(true)}>Cất hàng</Button>}
     </SectionCard>
     {error&&!review&&<Alert type="error" title={error} />}
-    <Dialog open={review} onClose={()=>{if(!locked)setReview(false);}} title={`Xác nhận cất hàng · ${task.documentNo}`}>
+    <Dialog open={review} onClose={()=>{if(!locked)setReview(false);}} title={`Xác nhận cất hàng, ${task.documentNo}`}>
       <p>Hàng sẽ được chuyển từ ô kiểm nhận vào các vị trí sau và ghi nhận vào tồn kho.</p>
-      <ul>{task.lines.map((line,index)=><li key={line.receiptLineId}>{line.productName} · Lô {line.lotLabel||'chưa có nhãn'}: {line.qtyBase} {line.baseUnit} → {locations.find(location=>location.id===selected[index].locationId)?.code||line.toLocationLabel}</li>)}</ul>
+      <ul>{task.lines.map((line,index)=><li key={line.receiptLineId}>{line.productName}, Lô {line.lotLabel||'chưa có nhãn'}: {line.qtyBase} {line.baseUnit} → {locations.find(location=>location.id===selected[index].locationId)?.code||line.toLocationLabel}</li>)}</ul>
       {error&&<Alert type="error" title={error} />}
       {retry.uncertain&&<Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên vị trí, số lượng và mã thao tác đã gửi." />}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end"><Button htmlType="button" variant="outline" disabled={locked} onClick={()=>setReview(false)}>Quay lại</Button><Button htmlType="button" variant="primary" loading={state.isLoading} disabled={state.isLoading} onClick={()=>void submit()}>{retry.uncertain?'Kiểm tra / thử lại':'Xác nhận cất hàng'}</Button></div>

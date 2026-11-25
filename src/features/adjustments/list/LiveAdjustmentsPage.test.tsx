@@ -65,7 +65,7 @@ describe('resolution request list (UC-100)', () => {
     const row = (await screen.findByRole('link', { name: pending.documentNo })).closest('tr')!;
     expect(screen.getByRole('link', { name: pending.documentNo })).toHaveAttribute('href', '/adjustments/p2');
     expect(within(row).getByRole('link', { name: pending.stocktakeNo })).toHaveAttribute('href', '/stocktakes/st-1');
-    expect(within(row).getByText('v2 · 3 dòng')).toBeInTheDocument();
+    expect(within(row).getByText('v2, 3 dòng')).toBeInTheDocument();
     expect(within(row).getByText('Chờ duyệt')).toBeInTheDocument();
     expect(within(row).getByText('Đã chỉnh số lượng')).toBeInTheDocument();
     expect(within(row).getByText('Nguyễn Thủ Kho')).toBeInTheDocument();
@@ -80,11 +80,11 @@ describe('resolution request list (UC-100)', () => {
     await screen.findByRole('link', { name: pending.documentNo });
     expect(lastQuery().get('status')).toBeNull();
     openDrawer();
-    await pickOption('Kho', 'WH-HN · Kho Hà Nội');
+    await pickOption('Kho', 'WH-HN, Kho Hà Nội');
     await pickOption('Trạng thái phương án', 'Chờ duyệt');
-    await pickOption('Vị trí', 'A-02 · Kệ B');
+    await pickOption('Vị trí', 'A-02, Kệ B');
     fireEvent.change(screen.getByLabelText('Phiếu kiểm kê'), { target: { value: ' KK-HN-261101-0001 ' } });
-    await pickOption('Lô hàng', 'SKU-9 · Gạch men · Lô L-009');
+    await pickOption('Lô hàng', 'SKU-9, Gạch men, Lô L-009');
     apply();
     await waitFor(() => expect(lastQuery().get('status')).toBe('PENDING_APPROVAL'));
     expect(lastQuery().get('warehouseId')).toBe('wh-1');
@@ -93,7 +93,7 @@ describe('resolution request list (UC-100)', () => {
     expect(lastQuery().get('lotId')).toBe('lot-9');
     expect(lastQuery().get('page')).toBe('1');
     expect(await screen.findByText('Trạng thái: Chờ duyệt')).toBeInTheDocument();
-    expect(screen.getByText('Lô: SKU-9 · Gạch men · Lô L-009')).toBeInTheDocument();
+    expect(screen.getByText('Lô: SKU-9, Gạch men, Lô L-009')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Trạng thái: Chờ duyệt').closest('.ant-tag')!.querySelector('.ant-tag-close-icon')!);
     await waitFor(() => expect(lastQuery().get('status')).toBeNull());

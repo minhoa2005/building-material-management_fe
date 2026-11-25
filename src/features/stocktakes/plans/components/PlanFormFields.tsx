@@ -2,6 +2,15 @@ import dayjs from 'dayjs';
 import { Form, Input, Select } from '@shared/ui';
 import type { PlanningOptions } from '../../api';
 import { requiredRule } from '../../components/formRules';
+
+/** A plan title must say something (25/11/2026): at least 5 characters with two words or letters, not digits or one repeated key. */
+export function meaningfulTitle(value?: string): boolean {
+  const text = (value ?? '').trim();
+  if (!text) return true;
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  return text.length >= 5 && letters.length >= 3 && new Set(letters.toLocaleLowerCase('vi')).size >= 3;
+}
+const titleRule = { validator: (_: unknown, value?: string) => meaningfulTitle(value) ? Promise.resolve() : Promise.reject(new Error('Tiêu đề cần có nghĩa: tối thiểu 5 ký tự, có chữ, không lặp một ký tự.')) };
 import { ScopeFields, scopeBody } from '../../components/ScopeFields';
 import type { StocktakePlan } from '../api';
 import { frequencyOptions } from '../labels';
@@ -51,9 +60,9 @@ export function PlanFormFields({ options, plan }: Props) {
       {!editing && <Form.Item name="warehouseId" label="Kho" rules={requiredRule}>
         <Select aria-label="Kho" showSearch optionFilterProp="label" placeholder="Chọn kho"
           onChange={() => form.setFieldsValue({ scopeLocationIds: [], scopeAreaCodes: [], scopeProductIds: [], assignedCounterIds: [] })}
-          options={(options?.warehouses ?? []).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))}/>
+          options={(options?.warehouses ?? []).map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }))}/>
       </Form.Item>}
-      <Form.Item name="title" label="Tiêu đề kế hoạch" rules={requiredRule}><Input aria-label="Tiêu đề kế hoạch" maxLength={200}/></Form.Item>
+      <Form.Item name="title" label="Tiêu đề kế hoạch" extra="Ví dụ: Kiểm kê định kỳ dãy A kho trung tâm." rules={[...requiredRule, titleRule]}><Input aria-label="Tiêu đề kế hoạch" maxLength={200}/></Form.Item>
       {!editing && <Form.Item name="frequency" label="Tần suất" rules={requiredRule}>
         <Select aria-label="Tần suất" options={frequencyOptions} placeholder="Tháng / Quý / Năm"/>
       </Form.Item>}

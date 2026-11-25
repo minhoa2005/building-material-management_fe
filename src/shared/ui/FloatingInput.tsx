@@ -79,9 +79,9 @@ export type FloatingInputType =
 export type FloatingInputSize = 'small' | 'middle' | 'large';
 
 const SIZE_CLASSES: Record<FloatingInputSize, string> = {
-  small: 'h-[40px] min-h-[40px] max-h-[40px] text-xs px-2.5 py-0.5',
+  small: 'h-[40px] min-h-[40px] max-h-[40px] text-xs px-3 py-0.5',
   middle: 'h-[40px] min-h-[40px] max-h-[40px] text-sm px-3 py-0.5',
-  large: 'h-[40px] min-h-[40px] max-h-[40px] text-base px-3.5 py-1',
+  large: 'h-[40px] min-h-[40px] max-h-[40px] text-base px-4 py-1',
 };
 
 const DEFAULT_RANGE_PLACEHOLDER: [string, string] = ['Từ ngày', 'Đến ngày'];
@@ -400,11 +400,11 @@ export const FloatingInput: FC<FloatingInputProps> = ({
     <div className={clsx('flex w-full flex-col', className)}>
       <div
         className={clsx(
-          'relative box-border flex w-full items-center rounded-md border transition-all duration-200',
+          'relative box-border flex w-full items-center rounded-md border transition-colors duration-200',
           type === 'textarea'
-            ? 'h-auto! max-h-none! min-h-12.5! items-start px-2.5 pt-2'
+            ? 'h-auto! max-h-none! min-h-12.5! items-start px-3 pt-2'
             : mode === 'multiple' || mode === 'tags'
-              ? 'h-auto! max-h-none! min-h-10! items-center px-2.5 py-1'
+              ? 'h-auto! max-h-none! min-h-10! items-center px-3 py-1'
               : SIZE_CLASSES[size],
           disabled
             ? 'cursor-not-allowed border-border-standard bg-bg-surface text-text-muted'
@@ -421,7 +421,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             htmlFor={generatedId}
             style={DEFAULT_LABEL_STYLE}
             className={clsx(
-              'pointer-events-none absolute left-2.5 z-10 flex select-none items-center gap-1 px-1 text-[11.5px] font-semibold leading-none transition-colors duration-150',
+              'pointer-events-none absolute left-2.5 z-10 flex select-none items-center gap-1 px-1 text-(length:--font-size-sm) font-semibold leading-none transition-colors duration-150',
               disabled
                 ? 'text-text-muted'
                 : isError
@@ -436,7 +436,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             {required ? <span className="font-bold text-status-danger">*</span> : null}
             {tooltip ? (
               <Tooltip title={tooltip}>
-                <InfoCircleOutlined className="cursor-help text-[10px] text-text-muted" />
+                <InfoCircleOutlined className="cursor-help text-(length:--font-size-sm) text-text-muted" />
               </Tooltip>
             ) : null}
           </label>
@@ -448,12 +448,12 @@ export const FloatingInput: FC<FloatingInputProps> = ({
       </div>
 
       {isError && typeof error === 'string' ? (
-        <span className="mt-1 pl-1 text-[11.5px] font-normal leading-tight text-status-danger">
+        <span className="mt-1 pl-1 text-(length:--font-size-sm) font-normal leading-tight text-status-danger">
           {error}
         </span>
       ) : null}
       {!isError && helperText ? (
-        <span className="mt-1 pl-1 text-[11.5px] font-normal leading-tight text-text-muted">
+        <span className="mt-1 pl-1 text-(length:--font-size-sm) font-normal leading-tight text-text-muted">
           {helperText}
         </span>
       ) : null}

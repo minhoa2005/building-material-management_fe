@@ -53,7 +53,7 @@ export function EvidenceUploadField({ stocktakeId, label, value = [], onChange }
     <Upload accept={ACCEPTED.join(',')} showUploadList={false} disabled={uploading.isLoading} beforeUpload={beforeUpload}>
       <Button type="default" icon={<UploadOutlined/>} loading={uploading.isLoading}>Tải ảnh/PDF bằng chứng</Button>
     </Upload>
-    <p className="text-sm leading-normal text-text-secondary">PNG, JPEG hoặc PDF · tối đa 5 MB mỗi tệp.</p>
+    <p className="text-sm leading-normal text-text-secondary">PNG, JPEG hoặc PDF, tối đa 5 MB mỗi tệp.</p>
     {shown.length > 0 && <ul className="space-y-1" aria-label={`${label} đã tải`}>
       {shown.map(file => <li key={file.id} className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 break-words">{file.originalName}</span>

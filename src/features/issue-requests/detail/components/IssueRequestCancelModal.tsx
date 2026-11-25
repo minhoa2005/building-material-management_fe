@@ -51,14 +51,14 @@ export const IssueRequestCancelModal: React.FC<IssueRequestCancelModalProps> = R
         }
       >
         <div className="space-y-4 py-1 text-xs">
-          <div className="rounded-lg bg-status-error/10 border border-status-error/30 p-3 text-status-error flex items-start gap-2">
+          <div className="rounded-md bg-status-error/10 border border-status-error/30 p-3 text-status-error flex items-start gap-2">
             <ExclamationCircleOutlined className="mt-0.5 shrink-0 text-base" />
             <p className="leading-relaxed">
               Thao tác này sẽ chuyển yêu cầu xuất kho sang trạng thái <strong>Đã huỷ</strong>. Bộ phận kho vận sẽ không thể tiếp nhận soạn hàng cho phiếu này nữa.
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="font-semibold text-text-main block">
               Lý do huỷ bỏ <span className="text-status-error">*</span>:
             </label>

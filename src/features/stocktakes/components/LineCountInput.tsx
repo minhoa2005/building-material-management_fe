@@ -85,7 +85,7 @@ export const LineCountInput = memo(function LineCountInput({ line, store, units,
     {editable && pendingRecount && !dirty && !saving && value.trim() !== '' && <Button size="small" variant="outline" onClick={submit}>Xác nhận số này</Button>}
     {shownError && <div role="alert" className="text-sm leading-normal text-text-danger">{shownError}</div>}
     {saving ? <div className="text-sm leading-normal text-text-secondary">Đang lưu…</div>
-      : !dirty && line.attemptCount > 0 && !shownError && !pendingRecount && <div className="text-sm leading-normal text-text-secondary"><CheckCircleOutlined/> Đã lưu · lần {line.attemptCount}</div>}
+      : !dirty && line.attemptCount > 0 && !shownError && !pendingRecount && <div className="text-sm leading-normal text-text-secondary"><CheckCircleOutlined/> Đã lưu, lần {line.attemptCount}</div>}
   </div>;
 });
 

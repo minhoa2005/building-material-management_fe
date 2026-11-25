@@ -42,7 +42,7 @@ export function SourceReceiptPicker({ kind, id, locked, className = 'min-w-64', 
     onOpenChange={setOpen} onChange={value => { onChange(value); setSearch(''); setPage(1); }}
     showSearch={{ filterOption: false, onSearch: value => { setSearch(value.trim()); setPage(1); } }}
     notFoundContent={active.isError ? 'Không tải được danh sách' : 'Không có chứng từ đủ điều kiện'}
-    popupRender={menu => <>{menu}<div className="flex items-center justify-between border-t border-slate-200 p-2" onMouseDown={e => e.preventDefault()}>
+    popupRender={menu => <>{menu}<div className="flex items-center justify-between border-t border-border-divider p-2" onMouseDown={e => e.preventDefault()}>
       <Button size="small" disabled={page <= 1 || active.isFetching} onClick={() => setPage(page - 1)}>Trước</Button>
       <span>Trang {page}</span>
       <Button size="small" disabled={page * (transfer ? 20 : 25) >= (active.currentData?.total ?? 0) || active.isFetching}
@@ -114,19 +114,19 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     for (const { row, entry } of rows) {
       const limit = isTransfer ? row.variants[0] : row.variants.find(variant => variant.quality === entry.quality);
       const error = quantityError(entry.quantity, limit?.remaining, false, row.whole);
-      if (error || !limit) return `${row.productName} · ${error ?? 'Chất lượng không khớp dòng đã kiểm.'}`;
+      if (error || !limit) return `${row.productName}, ${error ?? 'Chất lượng không khớp dòng đã kiểm.'}`;
       if (!locations.some(loc => loc.id === entry.locationId && allowedLocation(kind, entry.quality, loc))) return `Chọn vị trí nhận cho ${row.productName}.`;
       if (isTransfer && entry.quality === 'DAMAGED' && !entry.damageReason.trim()) return `Nhập lý do hư hỏng cho ${row.productName}.`;
       if (isTransfer) {
         const total = rows.filter(other => other.row.id === row.id).reduce((sum, other) => sum + (quantityUnits(other.entry.quantity) ?? 0n), 0n);
         const remaining = quantityUnits(limit.remaining);
-        if (remaining !== undefined && total > remaining) return `${row.productName} · Tổng số lượng tốt và hư hỏng vượt số còn được nhập.`;
+        if (remaining !== undefined && total > remaining) return `${row.productName}, Tổng số lượng tốt và hư hỏng vượt số còn được nhập.`;
       }
       if (kind !== 'FAILED_DELIVERY') continue;
       if (entry.packaging === 'SEALED') {
         const carton = quantityUnits(row.perPackage ?? '');
         const quantity = quantityUnits(entry.quantity);
-        if (!carton || quantity === undefined || quantity % carton !== 0n) return `${row.productName} · SL phải là bội số của quy cách thùng nguyên.`;
+        if (!carton || quantity === undefined || quantity % carton !== 0n) return `${row.productName}, SL phải là bội số của quy cách thùng nguyên.`;
       } else if (entry.volume && quantityError(entry.volume)) return `Thể tích thực đo của ${row.productName} phải là số dương hợp lệ.`;
     }
   }
@@ -171,16 +171,16 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-slate-500">{source.party}</dt><dd>{party || '—'}</dd></div>
-          <div><dt className="text-slate-500">Kho nhập</dt><dd>{warehouseName || warehouseId || '—'}</dd></div>
-          <div><dt className="text-slate-500">Thời điểm nhập</dt><dd>{arrival}</dd></div>
+          <div><dt className="text-text-secondary">{source.party}</dt><dd>{party || '—'}</dd></div>
+          <div><dt className="text-text-secondary">Kho nhập</dt><dd>{warehouseName || warehouseId || '—'}</dd></div>
+          <div><dt className="text-text-secondary">Thời điểm nhập</dt><dd>{arrival}</dd></div>
         </dl>
         {!isTransfer && <label className="mt-4 block">Ghi chú<Input className="mt-1" maxLength={2000}
           value={note} disabled={locked} onChange={e => setNote(e.target.value)} /></label>}
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color="warning">Chờ nhập kho</Tag>
-        {sourceDoc && <p className="mt-2"><span className="text-slate-500">Tham chiếu </span>{sourceDoc.documentNo}</p>}
+        {sourceDoc && <p className="mt-2"><span className="text-text-secondary">Tham chiếu </span>{sourceDoc.documentNo}</p>}
       </Card>
     </div>
     {id && query.isError && <Alert type="error" message="Không tải được phiếu nguồn" />}

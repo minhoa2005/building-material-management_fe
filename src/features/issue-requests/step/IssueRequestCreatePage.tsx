@@ -75,9 +75,9 @@ export const IssueRequestCreatePage: React.FC = () => {
             >
               Danh sách yêu cầu
             </Button>
-            <span className="sr-only">M-S07 • UC-84</span>
+            <span className="sr-only">M-S07, UC-84</span>
           </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
+          <h1 className="mt-1 text-2xl font-bold text-text-main">
             Tạo Yêu Cầu Xuất Kho
           </h1>
           <p className="text-xs text-text-secondary">
@@ -87,16 +87,16 @@ export const IssueRequestCreatePage: React.FC = () => {
 
         {/* Policy hint banner */}
         <div className="rounded-xl border border-border-divider bg-bg-main p-3 text-xs text-text-muted max-w-sm">
-          <div className="flex items-center gap-1.5 font-semibold text-text-main mb-1">
+          <div className="flex items-center gap-2 font-semibold text-text-main mb-1">
             <InfoCircleOutlined className="text-brand" />
-            Chính sách bán hàng hiện tại:
+            Quy tắc lập yêu cầu xuất:
           </div>
-          <div className="text-[11px] space-y-0.5">
+          <div className="text-(length:--font-size-sm) space-y-0.5">
             <div>
-              • Hao hụt gợi ý: <strong>{salesPolicy.suggestedLossRate ?? 5}%</strong> (áp dụng khi tính m²)
+              Hao hụt gợi ý: <strong>{salesPolicy.suggestedLossRate ?? 5}%</strong> (áp dụng khi tính m²)
             </div>
             <div>
-              • Đặt vượt tồn: <strong>{salesPolicy.allowOverStockOrder ? 'Cho phép' : 'Chặn gửi yêu cầu'}</strong>
+              Đặt vượt tồn: <strong>{salesPolicy.allowOverStockOrder ? 'Cho phép' : 'Chặn gửi yêu cầu'}</strong>
             </div>
           </div>
         </div>

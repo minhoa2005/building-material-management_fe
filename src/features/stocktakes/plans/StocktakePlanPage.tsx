@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { ActionForm, errorText } from '@features/sales-execution';
-import { Alert, Button, Descriptions, Result, Skeleton, Tag } from '@shared/ui';
+import { ActionForm } from '@shared/components/DocumentActionForm';
+import { errorText } from '@shared/lib/documentError';
+import { Alert, Breadcrumb, Button, Descriptions, Result, Skeleton, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { stocktakeTime } from '../components/StocktakeOverview';
 import { useStocktakePlanningOptionsQuery } from '../api';
@@ -45,7 +46,7 @@ export function StocktakePlanPage() {
   const active = plan.workflowStatus === 'ACTIVE';
   const warehouse = lookups.warehouses.find(w => w.id === header.warehouseId);
   const counters = header.assignedCounterIds.map(counterId => { const c = lookups.counters.find(row => row.id === counterId); return c?.fullName || c?.username || counterId; });
-  const locations = lookups.locations.map(l => ({ id: l.id, label: `${l.code} · ${l.name}` }));
+  const locations = lookups.locations.map(l => ({ id: l.id, label: `${l.code}, ${l.name}` }));
 
   // Without `periodNo` the next period is generated; with it an earlier period whose slips were cancelled is regenerated.
   const generate = async (periodNo?: number) => {
@@ -58,6 +59,7 @@ export function StocktakePlanPage() {
   };
 
   return <main className={pageClass}>
+    <Breadcrumb items={[{ title: <Link to="/stocktakes">Kiểm kê</Link> }, { title: <Link to="/stocktake-plans">Kế hoạch kiểm kê</Link> }, { title: plan.documentNo }]}/>
     <BackToList/>
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-1">
@@ -83,11 +85,11 @@ export function StocktakePlanPage() {
 
     <section className="min-w-0 space-y-4 !p-6" aria-label="Thông tin kế hoạch">
       <Descriptions size="small" styles={descriptionStyles} column={{ xs: 1, md: 2, xl: 3 }} items={[
-        { key: 'warehouse', label: 'Kho', children: warehouse ? `${warehouse.code} · ${warehouse.name}` : 'Chưa có dữ liệu' },
+        { key: 'warehouse', label: 'Kho', children: warehouse ? `${warehouse.code}, ${warehouse.name}` : 'Chưa có dữ liệu' },
         { key: 'frequency', label: 'Tần suất', children: frequencyText[header.frequency] },
         { key: 'start', label: 'Bắt đầu', children: stocktakeTime(header.startDate) },
         { key: 'end', label: 'Kết thúc', children: header.endDate ? stocktakeTime(header.endDate) : 'Không giới hạn' },
-        { key: 'next', label: 'Kỳ tiếp theo', children: header.nextDueAt ? `Kỳ ${header.nextPeriodNo + 1} · ${stocktakeTime(header.nextDueAt)}` : '—' },
+        { key: 'next', label: 'Kỳ tiếp theo', children: header.nextDueAt ? `Kỳ ${header.nextPeriodNo + 1}, ${stocktakeTime(header.nextDueAt)}` : '—' },
         { key: 'reminder', label: 'Nhắc trước hạn', children: `${header.reminderDays} ngày` },
         { key: 'generated', label: 'Phiếu đã tạo', children: `${header.generatedCount} phiếu` },
         { key: 'last', label: 'Lần tạo gần nhất', children: header.lastStocktakeId ? <Link to={`/stocktakes/${header.lastStocktakeId}`}>{header.lastStocktakeId}</Link> : '—' },
@@ -95,10 +97,10 @@ export function StocktakePlanPage() {
         { key: 'counters', label: 'Nhân viên đếm', children: counters.join(', ') || '—' },
         { key: 'locations', label: 'Vị trí', children: locations.length ? `${locations.length} vị trí` : '—' },
         { key: 'areas', label: 'Khu vực', children: header.scope.areaCodes?.join(', ') || '—' },
-        { key: 'filters', label: 'Bộ lọc hàng', children: header.scope.productIds?.length || header.scope.batchIds?.length ? `${header.scope.productIds?.length ?? 0} sản phẩm · ${header.scope.batchIds?.length ?? 0} lô` : 'Mọi hàng trong phạm vi' },
+        { key: 'filters', label: 'Bộ lọc hàng', children: header.scope.productIds?.length || header.scope.batchIds?.length ? `${header.scope.productIds?.length ?? 0} sản phẩm, ${header.scope.batchIds?.length ?? 0} lô` : 'Mọi hàng trong phạm vi' },
         ...(plan.note ? [{ key: 'note', label: 'Ghi chú', children: plan.note }] : []),
       ]}/>
-      {locations.length > 0 && <details className="min-w-0 rounded-lg bg-bg-app p-4">
+      {locations.length > 0 && <details className="min-w-0 rounded-md bg-bg-app p-4">
         <summary className="cursor-pointer text-sm leading-normal text-text-main">Xem danh sách {locations.length} vị trí kiểm kê</summary>
         <div tabIndex={0} role="region" aria-label="Danh sách vị trí kiểm kê" className="mt-3 max-h-48 space-y-1 overflow-y-auto break-words text-sm leading-normal text-text-secondary">
           {locations.map(location => <div key={location.id}>{location.label}</div>)}

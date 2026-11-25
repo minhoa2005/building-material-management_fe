@@ -36,14 +36,14 @@ export const LotHeader: React.FC<LotHeaderProps> = ({
           </div>
           <div>
             <div className='flex items-center gap-2'>
-              <Title level={2} className='mb-0! text-xl! font-bold text-gray-900 sm:text-2xl!'>
+              <Title level={2} className='mb-0! text-xl! font-bold text-text-main sm:text-2xl!'>
                 Tạo Lô Hàng Mới (UC-16)
               </Title>
               <span className='rounded-md bg-[#eceafb] px-2 py-0.5 text-xs font-semibold text-[#11025e]'>
                 Khai báo nhập kho
               </span>
             </div>
-            <Text className='text-sm text-gray-500'>
+            <Text className='text-sm text-text-secondary'>
               Khai báo mã lô, tone màu sắc độ và cỡ kích thước calibre khi nhập kho hoặc trước khi phân loại.
             </Text>
           </div>

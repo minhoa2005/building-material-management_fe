@@ -122,15 +122,15 @@ export const WarehousePage: React.FC = () => {
   const getShadeTag = (shade?: string) => {
     switch (shade) {
       case 'V1':
-        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V1 • Đồng nhất</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-(length:--font-size-sm)">V1, Đồng nhất</Tag>;
       case 'V2':
-        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V2 • Biến đổi nhẹ</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-(length:--font-size-sm)">V2, Biến đổi nhẹ</Tag>;
       case 'V3':
-        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V3 • Vân đá tự nhiên</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-(length:--font-size-sm)">V3, Vân đá tự nhiên</Tag>;
       case 'V4':
-        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V4 • Biến đổi tự do</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-(length:--font-size-sm)">V4, Biến đổi tự do</Tag>;
       default:
-        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-[11px]">V1 • Chuẩn</Tag>;
+        return <Tag className="bg-bg-surface text-text-secondary border-border-divider font-mono text-(length:--font-size-sm)">V1, Chuẩn</Tag>;
     }
   };
 
@@ -141,7 +141,7 @@ export const WarehousePage: React.FC = () => {
       align: 'left',
       fixed: 'left',
       render: (_, prod) => (<div className=""><div className="font-bold text-text-main">{prod.name}</div>
-                    <div className="font-mono text-[11px] text-text-muted">{prod.sku}</div></div>),
+                    <div className="font-mono text-(length:--font-size-sm) text-text-muted">{prod.sku}</div></div>),
     },
     {
       key: 'column-1',
@@ -154,26 +154,26 @@ export const WarehousePage: React.FC = () => {
       title: <>Kích Thước &amp; Đóng Gói</>,
       align: 'left',
       render: (_, prod) => (<div className=""><div>{prod.dimensions}</div>
-                    <div className="text-[11px] text-text-muted">{prod.packaging}</div></div>),
+                    <div className="text-(length:--font-size-sm) text-text-muted">{prod.packaging}</div></div>),
     },
     {
       key: 'column-3',
       title: <>Số Lô &amp; Mã Màu (Tone)</>,
       align: 'left',
-      render: (_, prod) => (<div className=""><div className="font-bold text-brand-dark flex items-center gap-1.5">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand-light text-brand text-[10px] font-mono font-bold">
+      render: (_, prod) => (<div className=""><div className="font-bold text-brand-dark flex items-center gap-2">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand-light text-brand text-(length:--font-size-sm) font-mono font-bold">
                         Lô
                       </span>
                       {prod.batchNumber}
                     </div>
-                    <div className="text-[11px] font-medium text-text-secondary">{prod.colorTone}</div></div>),
+                    <div className="text-(length:--font-size-sm) font-medium text-text-secondary">{prod.colorTone}</div></div>),
     },
     {
       key: 'column-4',
       title: <>Độ Biến Sắc &amp; Calibre</>,
       align: 'left',
       render: (_, prod) => (<div className=""><div>{getShadeTag(prod.shadeVariation)}</div>
-                    <div className="text-[10px] text-text-muted mt-0.5">
+                    <div className="text-(length:--font-size-sm) text-text-muted mt-0.5">
                       {prod.calibre || 'Calibre 0 (Chuẩn)'}
                     </div></div>),
     },
@@ -185,7 +185,7 @@ export const WarehousePage: React.FC = () => {
                       {prod.stockQty.toLocaleString('vi-VN')} m²
                     </div>
                     {prod.totalBoxes ? (
-                      <div className="text-[10px] text-text-muted">
+                      <div className="text-(length:--font-size-sm) text-text-muted">
                         ~{prod.totalBoxes.toLocaleString('vi-VN')} thùng
                       </div>
                     ) : null}</div>),
@@ -195,7 +195,7 @@ export const WarehousePage: React.FC = () => {
       title: <>Khả Dụng</>,
       align: 'center',
       render: (_, prod) => (<div className="text-center"><span
-                      className={`inline-block rounded-full px-2.5 py-0.5 font-bold font-mono ${
+                      className={`inline-block rounded-full px-3 py-0.5 font-bold font-mono ${
                         prod.availableQty > 0
                           ? 'bg-brand-light text-brand-dark'
                           : 'bg-bg-app text-text-muted'
@@ -208,7 +208,7 @@ export const WarehousePage: React.FC = () => {
       key: 'column-7',
       title: <>Vị Trí Kệ Kho</>,
       align: 'left',
-      render: (_, prod) => (<div className=""><span className="rounded bg-bg-app px-2 py-1 font-mono text-[11px] text-text-main border border-border-divider">
+      render: (_, prod) => (<div className=""><span className="rounded-sm bg-bg-app px-2 py-1 font-mono text-(length:--font-size-sm) text-text-main border border-border-divider">
                       {prod.warehouseLocation}
                     </span></div>),
     },
@@ -219,16 +219,16 @@ export const WarehousePage: React.FC = () => {
       render: (_, prod) => (
         <div className="text-center">
           {prod.status === 'available' ? (
-            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
-              <CheckCircleOutlined className="text-[10px]" /> Còn Hàng
+            <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold bg-brand-light text-brand border border-border-brand/30">
+              <CheckCircleOutlined className="text-(length:--font-size-sm)" /> Còn Hàng
             </span>
           ) : prod.status === 'low_stock' ? (
-            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
-              <WarningOutlined className="text-[10px]" /> Sắp Hết
+            <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
+              <WarningOutlined className="text-(length:--font-size-sm)" /> Sắp Hết
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
-              <CloseCircleOutlined className="text-[10px]" /> Hết Hàng
+            <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold bg-status-error/10 text-status-error border border-status-error/30">
+              <CloseCircleOutlined className="text-(length:--font-size-sm)" /> Hết Hàng
             </span>
           )}
         </div>
@@ -258,13 +258,13 @@ export const WarehousePage: React.FC = () => {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand-dark">
-              <span className="h-2 w-2 rounded-full bg-brand animate-pulse" />
-              Tân Thương &bull; Phân Hệ Kho Vận &amp; Điều Phối Lô Gạch
+            <span className="inline-flex items-center gap-2 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand-dark">
+
+              Tân Thương, phân hệ kho vận và điều phối lô gạch
             </span>
             <span className="text-xs text-text-muted">Kho Tổng Miền Bắc</span>
           </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-text-main">
+          <h1 className="mt-1 text-2xl font-bold text-text-main">
             Quản Lý Lô Gạch &amp; Nhập Xuất Tồn Kho
           </h1>
           <p className="text-xs text-text-secondary">
@@ -272,7 +272,7 @@ export const WarehousePage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -303,15 +303,15 @@ export const WarehousePage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-border-divider">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               Tổng Tồn Kho Thực Tế
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand-light text-brand">
               <DropboxOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-text-main">
+            <div className="text-2xl font-bold text-text-main">
               {totalInventoryM2.toLocaleString('vi-VN')} m²
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -322,15 +322,15 @@ export const WarehousePage: React.FC = () => {
 
         <Card className="border-border-divider">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               Tồn Khả Dụng Để Xuất Bán
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand-light text-brand">
               <CheckCircleOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-brand">
+            <div className="text-2xl font-bold text-brand">
               {totalAvailableM2.toLocaleString('vi-VN')} m²
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -341,15 +341,15 @@ export const WarehousePage: React.FC = () => {
 
         <Card className="border-border-divider">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               Đang Giữ Chỗ Chờ Giao
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand-light text-brand">
               <AppstoreOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-text-main">
+            <div className="text-2xl font-bold text-text-main">
               {totalReservedM2.toLocaleString('vi-VN')} m²
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -360,15 +360,15 @@ export const WarehousePage: React.FC = () => {
 
         <Card className="border-border-divider">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               Số Mẻ Lô Đang Quản Lý
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-light text-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-brand-light text-brand">
               <AlertOutlined />
             </span>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-text-main">
+            <div className="text-2xl font-bold text-text-main">
               {products.length} Mẻ Lô
             </div>
             <div className="mt-1 text-xs text-text-secondary">
@@ -383,12 +383,12 @@ export const WarehousePage: React.FC = () => {
       </div>
 
       {/* Warning Rule Notice Box */}
-      <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-3.5 space-y-1 text-xs">
-        <div className="font-bold text-brand flex items-center gap-1.5">
+      <div className="rounded-xl border border-border-brand/40 bg-brand-light/30 p-4 space-y-1 text-xs">
+        <div className="font-bold text-brand flex items-center gap-2">
           <AuditOutlined />
           Nguyên tắc xuất kho gạch ốp lát (Quy tắc xuất chuẩn Lô):
         </div>
-        <p className="text-text-secondary leading-relaxed text-[11px]">
+        <p className="text-text-secondary leading-relaxed text-(length:--font-size-sm)">
           Ưu tiên tuyệt đối xuất nguyên vẹn cùng một Số Lô (Lot) và Mã Màu (Tone) cho mỗi công trình để tránh sai lệch sắc độ. Nếu bắt buộc phải xuất 2 lô khác nhau, thủ kho phải thông báo với Giám sát công trình và ghi chú rõ vào biên bản giao nhận.
         </p>
       </div>
@@ -427,13 +427,13 @@ export const WarehousePage: React.FC = () => {
 
           {/* Active Filter Tags */}
           {activeAdvancedCount > 0 && (
-            <div className="mt-3 pt-3 border-t border-border-divider/60 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-text-muted mr-1 font-medium">Đang lọc theo:</span>
+            <div className="mt-3 pt-3 border-t border-border-divider/60 flex flex-wrap items-center gap-2">
+              <span className="text-(length:--font-size-sm) text-text-muted mr-1 font-medium">Đang lọc theo:</span>
               {brandFilter !== 'all' && (
                 <Tag
                   closable
                   onClose={() => setBrandFilter('all')}
-                  className="rounded-full bg-brand-light border-border-brand/30 text-brand text-xs px-2.5 py-0.5"
+                  className="rounded-full bg-brand-light border-border-brand/30 text-brand text-xs px-3 py-0.5"
                 >
                   Nhãn hàng: {brandFilter}
                 </Tag>
@@ -442,7 +442,7 @@ export const WarehousePage: React.FC = () => {
                 <Tag
                   closable
                   onClose={() => setStatusFilter('all')}
-                  className={`rounded-full text-xs px-2.5 py-0.5 ${
+                  className={`rounded-full text-xs px-3 py-0.5 ${
                     statusFilter === 'out_of_stock' || statusFilter === 'low_stock'
                       ? 'bg-status-error/10 border-status-error/30 text-status-error font-semibold'
                       : 'bg-brand-light border-border-brand/30 text-brand font-semibold'
@@ -460,7 +460,7 @@ export const WarehousePage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={handleClearAdvancedFilters}
-                className="text-xs text-text-muted hover:text-status-error h-6! px-1.5!"
+                className="text-xs text-text-muted hover:text-status-error h-6! px-2!"
               >
                 Đặt lại
               </Button>
@@ -505,7 +505,7 @@ export const WarehousePage: React.FC = () => {
       >
         {selectedProduct && (
           <div className="space-y-3 text-xs text-text-secondary py-2">
-            <div className="rounded-lg border border-border-divider bg-bg-app p-3 space-y-2">
+            <div className="rounded-md border border-border-divider bg-bg-app p-3 space-y-2">
               <div className="flex justify-between">
                 <span className="text-text-muted">Mã Hàng (SKU):</span>
                 <span className="font-mono font-bold text-brand">{selectedProduct.sku}</span>
@@ -516,7 +516,7 @@ export const WarehousePage: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Thương Hiệu &amp; Danh Mục:</span>
-                <span>{selectedProduct.brand} &bull; {selectedProduct.category}</span>
+                <span>{selectedProduct.brand} , {selectedProduct.category}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Kích Thước &amp; Quy Cách:</span>
@@ -599,7 +599,7 @@ export const WarehousePage: React.FC = () => {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-text-main mb-1.5">
+            <label className="block text-xs font-semibold text-text-main mb-2">
               Nhãn Hàng / Thương Hiệu:
             </label>
             <Select
@@ -617,7 +617,7 @@ export const WarehousePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-text-main mb-1.5">
+            <label className="block text-xs font-semibold text-text-main mb-2">
               Trạng Thái Tồn Kho:
             </label>
             <Select

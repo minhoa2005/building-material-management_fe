@@ -4,7 +4,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Result, SearchFilterInput, Tag } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { useStocktakeLabels, useStocktakeLookupsQuery } from '@features/stocktakes';
 import { useResolutionPlanListQuery } from '../resolutionApi';
 import { userName, userNameMap } from '../format';

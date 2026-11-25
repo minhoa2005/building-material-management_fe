@@ -788,7 +788,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               return (
                 <section
                   key={item.lineIndex}
-                  className="rounded-lg border border-border-divider p-4 space-y-4 text-sm"
+                  className="rounded-md border border-border-divider p-4 space-y-4 text-sm"
                 >
                   <header className="flex items-start justify-between gap-2">
                     <h3 className="font-semibold text-text-main">
@@ -879,7 +879,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                   )}
 
                   {item.warningRequired && (
-                    <div className="rounded-lg border border-warning-border bg-warning-bg/40 p-4 space-y-3">
+                    <div className="rounded-md border border-warning-border bg-warning-bg/40 p-4 space-y-3">
                       <Checkbox
                         checked={Boolean(item.independentNeedConfirmed)}
                         onChange={(e) =>

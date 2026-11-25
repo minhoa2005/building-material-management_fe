@@ -2,12 +2,8 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightOutlined,
-  CheckCircleOutlined,
   ClearOutlined,
-  ClockCircleOutlined,
-  CloseCircleOutlined,
   EyeOutlined,
-  InboxOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -36,7 +32,7 @@ export const movementStatuses: Record<string, string> = {
   CONFIRMED: 'Đã hoàn thành',
   CANCELLED: 'Đã hủy',
   PENDING_APPROVAL: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt · Chờ thực hiện',
+  APPROVED: 'Đã duyệt, Chờ thực hiện',
   REJECTED: 'Đã từ chối',
   COMPLETED: 'Đã hoàn thành',
 };
@@ -96,52 +92,14 @@ export function MovementList({
       filters.to,
   );
 
-  const statItems = [
-    {
-      label: 'Chưa hoàn thành',
-      value: summary?.incomplete,
-      icon: <ClockCircleOutlined />,
-      cardClass: 'border-status-warning-border bg-status-warning-light',
-      iconClass: 'bg-white text-amber-800 border border-status-warning-border',
-      labelClass: 'text-amber-900 font-semibold',
-      highlight: true,
-    },
-    {
-      label: 'Tổng số đơn',
-      value: summary?.total,
-      icon: <InboxOutlined />,
-      cardClass: 'border-border-divider bg-bg-card',
-      iconClass: 'bg-bg-surface text-text-main',
-      labelClass: 'text-text-secondary font-medium',
-      highlight: false,
-    },
-    {
-      label: 'Đã hoàn thành',
-      value: summary?.completed,
-      icon: <CheckCircleOutlined />,
-      cardClass: 'border-border-divider bg-bg-card',
-      iconClass: 'bg-status-success-light text-emerald-800',
-      labelClass: 'text-text-secondary font-medium',
-      highlight: false,
-    },
-    {
-      label: mode === 'move' ? 'Đã hủy' : 'Đã hủy / từ chối',
-      value: summary?.cancelled,
-      icon: <CloseCircleOutlined />,
-      cardClass: 'border-border-divider bg-bg-card',
-      iconClass: 'bg-bg-surface text-text-secondary',
-      labelClass: 'text-text-secondary font-medium',
-      highlight: false,
-    },
-  ];
 
   const sortOptions = [
     { value: 'createdAt:desc', label: 'Ngày tạo: mới nhất' },
     { value: 'createdAt:asc', label: 'Ngày tạo: cũ nhất' },
-    { value: 'warehouse:asc', label: mode === 'move' ? 'Kho: A → Z' : 'Kho nguồn: A → Z' },
-    ...(mode === 'transfer' ? [{ value: 'destinationWarehouse:asc', label: 'Kho đích: A → Z' }] : []),
+    { value: 'warehouse:asc', label: mode === 'move' ? 'Kho: A đến Z' : 'Kho nguồn: A đến Z' },
+    ...(mode === 'transfer' ? [{ value: 'destinationWarehouse:asc', label: 'Kho đích: A đến Z' }] : []),
     { value: 'workflowStatus:asc', label: 'Trạng thái: theo nhóm' },
-    { value: 'documentNo:asc', label: 'Mã đơn: A → Z' },
+    { value: 'documentNo:asc', label: 'Mã đơn: A đến Z' },
   ];
 
   const columns: ColumnsType<MovementRow> = [
@@ -187,7 +145,7 @@ export function MovementList({
             dataIndex: 'destination',
             key: 'destination',
             render: (value?: string) => (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-text-brand">
+              <span className="inline-flex items-center gap-2 font-semibold text-text-brand">
                 <ArrowRightOutlined className="text-xs text-text-secondary" aria-hidden="true" />
                 {value || '—'}
               </span>
@@ -230,33 +188,6 @@ export function MovementList({
 
   return (
     <div className="space-y-5">
-      <section aria-label="Tổng quan đơn trong phạm vi được xem">
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {statItems.map((stat) => (
-            <div
-              key={stat.label}
-              className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${stat.cardClass}`}
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base ${stat.iconClass}`}
-                aria-hidden="true"
-              >
-                {stat.icon}
-              </span>
-              <div className="min-w-0">
-                <div className={`text-xs ${stat.labelClass}`}>{stat.label}</div>
-                <div
-                  className={`tabular-nums text-text-main ${
-                    stat.highlight ? 'text-2xl font-bold' : 'text-xl font-bold'
-                  }`}
-                >
-                  {stat.value ?? '—'}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {extra}
 
@@ -293,6 +224,7 @@ export function MovementList({
         }
       >
         <div className="space-y-4">
+          {summary && <p className="m-0 text-(length:--font-size-sm) text-text-secondary tabular-nums">{summary.incomplete ?? 0} đơn chưa hoàn thành, {summary.completed ?? 0} đã hoàn thành, {summary.cancelled ?? 0} {mode === 'move' ? 'đã hủy' : 'đã hủy / từ chối'}</p>}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc nhanh theo trạng thái">
             <Button
               size="sm"
@@ -300,7 +232,7 @@ export function MovementList({
               aria-pressed={!filters.status}
               onClick={() => update({ status: '' })}
             >
-              Tất cả
+              Tất cả{summary?.total != null ? ` (${summary.total})` : ''}
             </Button>
             {statuses.map((status) => {
               const active = filters.status === status;
@@ -394,7 +326,7 @@ export function MovementList({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 rounded-lg bg-bg-surface/70 px-3 py-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 rounded-md bg-bg-surface/70 px-3 py-3 sm:grid-cols-3">
             <div className="min-w-0">
               <label htmlFor="movement-filter-from" className="mb-1 block text-xs font-medium text-text-secondary">
                 Từ ngày

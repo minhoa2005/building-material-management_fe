@@ -8,14 +8,16 @@ import {
   DefectsDetailPage,
   DefectsListPage,
   ExternalReferencesPage,
-  FailedDeliveriesDetailPage,
-  FailedDeliveriesListPage,
-  ReturnsDetailPage,
-  ReturnsListPage,
   SupplierReturnsDetailPage,
   SupplierReturnsListPage,
   WorkflowTracePage,
 } from './pages';
+import {
+  FailedDeliveriesDetailPage,
+  FailedDeliveriesListPage,
+  ReturnsDetailPage,
+  ReturnsListPage,
+} from './customer-pages';
 import type { LookupRow, WorkflowDocument } from './api';
 
 const state = vi.hoisted(() => ({
@@ -370,7 +372,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         },
       ];
       const list = renderRoute(<FailedDeliveriesListPage />, '/failed-deliveries', '/failed-deliveries');
-      expect(screen.getAllByText('Giao thất bại — hàng quay về')[0]).toBeInTheDocument();
+      expect(screen.getAllByText('Giao thất bại, hàng quay về')[0]).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'FD-2026-001' })).toBeInTheDocument();
       list.unmount();
 
@@ -501,7 +503,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('tab', { name: 'Giữ chỗ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Chứng cứ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Lịch sử thao tác' })).toBeInTheDocument();
-      expect(screen.getByText('CR-2026-001')).toBeInTheDocument();
+      expect(screen.queryByText('CR-2026-001')).not.toBeInTheDocument();
       trace.unmount();
     });
   });

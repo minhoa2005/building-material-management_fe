@@ -23,8 +23,8 @@ export const CreateLotModal: React.FC<CreateLotModalProps> = ({
       onClose={onClose}
       title={
         <div className='flex items-center gap-2'>
-          <PlusSquareOutlined className='text-indigo-700' />
-          <span className='font-bold text-gray-900'>
+          <PlusSquareOutlined className='text-text-brand' />
+          <span className='font-bold text-text-main'>
             Khai Báo Lô Hàng Mới (UC-16)
           </span>
         </div>

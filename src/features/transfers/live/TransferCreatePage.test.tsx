@@ -68,12 +68,12 @@ async function selectOption(label: string, optionText: string) {
 async function fill() {
   await selectOption('Kho nguồn', 'Kho nguồn');
   await selectOption('Kho đích', 'Kho đích');
-  await selectOption('Sản phẩm', 'SP1 · Gạch');
+  await selectOption('Sản phẩm', 'SP1, Gạch');
   await selectOption('Lô hàng', 'L1');
   fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (PIECE)'), { target: { value: '160' } });
   await selectOption('Vị trí lấy hàng', 'B-02');
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' }), { target: { value: '40' } });
-  expect(screen.getByText('Tổng phân bổ 40 / 160 PIECE · Còn 120 PIECE chưa phân bổ.')).toBeInTheDocument();
+  expect(screen.getByText('Tổng phân bổ 40 / 160 PIECE, Còn 120 PIECE chưa phân bổ.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
   fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Bổ sung hàng cho kho đích' } });
 }
@@ -95,7 +95,7 @@ it('shows bin stock after the lot is selected and validates each quantity and th
   setup();
   await selectOption('Kho nguồn', 'Kho nguồn');
   await selectOption('Kho đích', 'Kho đích');
-  await selectOption('Sản phẩm', 'SP1 · Gạch');
+  await selectOption('Sản phẩm', 'SP1, Gạch');
   expect(screen.queryByRole('combobox', { name: 'Vị trí lấy hàng' })).not.toBeInTheDocument();
   await selectOption('Lô hàng', 'L1');
   await selectOption('Đơn vị', 'Thùng (CARTON)');
@@ -111,16 +111,16 @@ it('shows bin stock after the lot is selected and validates each quantity and th
   expect(screen.getByText('Số lượng vượt tồn khả dụng tại ô này.')).toBeInTheDocument();
   expect(add).toBeDisabled();
   fireEvent.change(first, { target: { value: '3' } });
-  expect(screen.getByText(/3 \/ 8 PIECE · Còn 5 PIECE chưa phân bổ/)).toBeInTheDocument();
+  expect(screen.getByText(/3 \/ 8 PIECE, Còn 5 PIECE chưa phân bổ/)).toBeInTheDocument();
   fireEvent.change(second, { target: { value: '6' } });
-  expect(screen.getByText(/9 \/ 8 PIECE · Vượt/)).toBeInTheDocument();
+  expect(screen.getByText(/9 \/ 8 PIECE, Vượt/)).toBeInTheDocument();
   expect(add).toBeDisabled();
   fireEvent.change(second, { target: { value: '4' } });
-  expect(screen.getByText(/7 \/ 8 PIECE · Còn 1 PIECE chưa phân bổ/)).toHaveClass('text-text-main');
+  expect(screen.getByText(/7 \/ 8 PIECE, Còn 1 PIECE chưa phân bổ/)).toHaveClass('text-text-main');
   expect(add).toBeEnabled();
   fireEvent.click(add);
-  expect(screen.getByText('A-01 · 3 PIECE')).toBeInTheDocument();
-  expect(screen.getByText('B-02 · 4 PIECE')).toBeInTheDocument();
+  expect(screen.getByText('A-01, 3 PIECE')).toBeInTheDocument();
+  expect(screen.getByText('B-02, 4 PIECE')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Bổ sung hàng' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn chuyển kho' }));
   await screen.findByText('Chi tiết đơn đã lưu');
@@ -151,7 +151,7 @@ it('blocks the editor when the create permission is absent', () => {
 it('shows source stock in pieces, cartons and equivalent pallets when selecting a product and lot', async () => {
   setup();
   await selectOption('Kho nguồn', 'Kho nguồn');
-  await selectOption('Sản phẩm', 'SP1 · Gạch');
+  await selectOption('Sản phẩm', 'SP1, Gạch');
   const stock = screen.getByRole('region', {name:'Tồn kho nguồn'});
   expect(stock).toHaveTextContent('Viên240192');
   expect(stock).toHaveTextContent('Thùng6048');
@@ -189,7 +189,7 @@ it('reopens an allocated line and persists changes to the selected bins', async 
   mocks.initial = editRequest();
   mocks.initial.lines[0].sourceLocations = [{ sourceBalanceId: 'balance2', locationCode: 'B-02', qtyBase: '8' }];
   setup('/transfers/request/edit');
-  expect(screen.getByText('B-02 · 8 PIECE')).toBeInTheDocument();
+  expect(screen.getByText('B-02, 8 PIECE')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Sửa dòng Gạch' }));
   const quantity = screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' });
   expect(quantity).toHaveValue('8');

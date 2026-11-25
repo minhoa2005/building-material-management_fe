@@ -139,7 +139,7 @@ describe('live stocktake lifecycle UI', () => {
     setUser(['stocktake:read', 'stocktake:update', 'stocktake:reconcile', 'inventory:read']);
     renderPage(<LiveStocktakePage />, '/stocktakes/st-1');
     expect(await screen.findByRole('heading', { name: /Nhập số lượng thực tế/ })).toBeInTheDocument();
-    expect((await screen.findAllByText(/A-01 · Kệ A/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/A-01, Kệ A/)).length).toBeGreaterThan(0);
     // The count box is always visible and carries the unit; the book quantity is shown with its unit.
     expect(screen.getByLabelText('Số lượng thực tế SKU-1 lô LOT-1')).toBeInTheDocument();
     expect(screen.getByText('120 Viên')).toBeInTheDocument();

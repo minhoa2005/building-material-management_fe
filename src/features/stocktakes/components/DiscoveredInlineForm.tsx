@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useStocktakeLotsQuery, type Stocktake } from '../api';
@@ -15,7 +15,7 @@ function LotSelect({ value, onChange, onUnit }: { value?: string; onChange?: (va
   return <Select aria-label="Lô hàng" showSearch filterOption={false} value={value} onChange={(id: string) => { onChange?.(id); onUnit(unitOf((query.data ?? []).find(lot => lot.id === id) ?? {})); }} onSearch={setSearch}
     loading={query.isFetching} placeholder="Tìm theo mã lô của nhà sản xuất"
     notFoundContent={query.isError ? 'Không tải được danh sách lô' : 'Không có lô đã xác minh phù hợp'}
-    options={(query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku} · ${l.product.name} · ` : ''}Lô ${l.manufacturerLot}` }))}/>;
+    options={(query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku}, ${l.product.name}, ` : ''}Lô ${l.manufacturerLot}` }))}/>;
 }
 
 type Props = {
@@ -38,8 +38,8 @@ export function DiscoveredInlineForm({ doc, locationId, labels, correction, onDo
   const [error, setError] = useState('');
   // Base unit of the chosen lot; shown beside the quantity as soon as a lot is picked.
   const [unit, setUnit] = useState<string>();
-  return <section className="min-w-0 space-y-4 rounded-lg bg-bg-app p-6" aria-label="Hàng phát hiện ngoài sổ">
-    <h3 className="text-lg font-semibold">{correction ? 'Sửa xác nhận trống bằng hàng phát hiện' : 'Hàng phát hiện ngoài sổ'} · {labels.location(locationId)}</h3>
+  return <section className="min-w-0 space-y-4 rounded-md bg-bg-app p-6" aria-label="Hàng phát hiện ngoài sổ">
+    <h3 className="text-lg font-semibold">{correction ? 'Sửa xác nhận trống bằng hàng phát hiện' : 'Hàng phát hiện ngoài sổ'}, {labels.location(locationId)}</h3>
     <Alert type="info" showIcon message={correction
       ? 'Xác nhận trống trước đó được giữ trong lịch sử. Nhập số hàng thực tế, lý do sửa và ảnh bằng chứng; hệ thống ghi thêm dòng phát hiện với số sổ bằng 0.'
       : 'Dùng cho hàng tốt của cửa hàng tìm thấy nhưng sổ không có. Hệ thống tạo dòng phát hiện với số sổ bằng 0 và bắt buộc có ảnh bằng chứng. Hàng hỏng xử lý qua chức năng kiểm tra và cách ly hàng lỗi.'}/>

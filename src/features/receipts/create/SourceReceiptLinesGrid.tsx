@@ -49,7 +49,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: kind === 'TRANSFER' ? 'Vị trí nhận hàng tốt' : 'Vị trí nhận', render: (_, row) =>
       <Select aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
         value={entry(row).locationId} options={locations.filter(loc => allowedLocation(kind, entry(row).quality, loc))
-          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
         onChange={locationId => onChange(row.id, { ...entry(row), locationId })} /> },
   ];
   if (kind === 'FAILED_DELIVERY') columns.push({
@@ -71,7 +71,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Vị trí cách ly', render: (_, row) =>
       <Select aria-label="Vị trí cách ly" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled || !damaged(row).quantity}
         value={damaged(row).locationId} options={locations.filter(loc => allowedLocation(kind, 'DAMAGED', loc))
-          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
         onChange={locationId => onChange(damagedKey(row.id), { ...damaged(row), locationId })} /> },
     { title: 'Lý do hư hỏng', render: (_, row) => damaged(row).quantity
       ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={damaged(row).damageReason}

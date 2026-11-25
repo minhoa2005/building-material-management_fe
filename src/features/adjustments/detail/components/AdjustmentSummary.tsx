@@ -10,7 +10,7 @@ const descriptionStyles = { label: { color: 'var(--color-text-secondary)' } };
 
 export function AdjustmentSummary({ detail, labels, canOpenStocktake }: Props) {
   const { plan, stocktake } = detail;
-  const stocktakeText = `${stocktake.documentNo} · ${stocktakeStatusLabels[stocktake.workflowStatus] ?? stocktake.workflowStatus}`;
+  const stocktakeText = `${stocktake.documentNo}, ${stocktakeStatusLabels[stocktake.workflowStatus] ?? stocktake.workflowStatus}`;
   return <section className="min-w-0 !p-6" aria-label="Thông tin phương án">
     <Descriptions size="small" styles={descriptionStyles} column={{ xs: 1, md: 2, xl: 3 }} items={[
       { key: 'stocktake', label: 'Phiếu kiểm kê nguồn', children: canOpenStocktake ? <Link to={`/stocktakes/${stocktake.id}`}>{stocktakeText}</Link> : stocktakeText },

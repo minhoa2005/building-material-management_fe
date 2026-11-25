@@ -9,7 +9,7 @@ import {
   useRouteError,
   type RouteObject,
 } from 'react-router-dom';
-import { Button, Loader } from '@shared/ui';
+import { Button, Loader, PageSkeleton } from '@shared/ui';
 import { getAccessToken } from '@shared/lib/authToken';
 import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
@@ -93,7 +93,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
 
   const LazyComponent = item.lazyComponent;
   const content = LazyComponent ? (
-    <Suspense fallback={<Loader />}>
+    <Suspense fallback={<PageSkeleton />}>
       <LazyComponent />
     </Suspense>
   ) : null;
@@ -116,10 +116,7 @@ const RouteErrorFallback: React.FC = () => {
   const error = useRouteError() as Error | undefined;
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-app p-6">
-      <div className="max-w-md w-full bg-white rounded-xl shadow-lg border border-border-divider p-8 text-center">
-        <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-50 flex items-center justify-center text-status-error font-bold text-xl">
-          !
-        </div>
+      <div className="max-w-md w-full bg-white rounded-md border border-border-divider p-8 text-center">
         <h2 className="text-xl font-bold text-text-main mb-2">Đã có lỗi xảy ra</h2>
         <p className="text-sm text-text-muted mb-6">
           {error?.message || 'Có sự cố khi tải trang, vui lòng thử lại hoặc tải lại trình duyệt.'}

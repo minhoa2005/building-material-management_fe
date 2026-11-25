@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { Alert, Button, Result, Skeleton, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { planStatusLabels } from '@features/stocktakes';
 import { useResolutionPlanDetailQuery } from '../resolutionApi';

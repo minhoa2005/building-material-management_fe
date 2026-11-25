@@ -1,4 +1,5 @@
-import { ActionForm, errorText } from '@features/sales-execution';
+import { ActionForm } from '@shared/components/DocumentActionForm';
+import { errorText } from '@shared/lib/documentError';
 import { Alert } from '@shared/ui';
 import { useStocktakePlanningOptionsQuery, type Stocktake } from '../api';
 import { SlipFields, slipFieldsBody, toLocalInput } from './SlipFields';

@@ -39,10 +39,10 @@ export function PermissionChecklist({ catalogue, value = [], onChange, disabled 
         <thead><tr><th>Chức năng</th><th>Chọn cả nhóm</th><th>Xem</th><th>Tạo mới</th><th>Chỉnh sửa</th><th>Quyền khác</th></tr></thead>
         <tbody>{groups.map(([group, items]) => {
           const count = items.filter(p => selected.has(p.code)).length;
-          const renderPermission = (p: CataloguePermission) => <Checkbox key={p.code} disabled={disabled} checked={selected.has(p.code)} onChange={e => toggle([p.code], e.target.checked)} aria-label={p.name || p.code}>{p.name || p.code}</Checkbox>;
+          const renderPermission = (p: CataloguePermission) => <span key={p.code} title={p.description || p.name}><Checkbox disabled={disabled} checked={selected.has(p.code)} onChange={e => toggle([p.code], e.target.checked)} aria-label={p.name || p.code}>{p.name || p.code}</Checkbox></span>;
           const cell = (action: string) => {
             const p = items.find(item => item.code === `${group}:${action}`);
-            return p ? <Checkbox disabled={disabled} checked={selected.has(p.code)} onChange={e => toggle([p.code], e.target.checked)} aria-label={p.name || p.code} /> : <span className="permission-unavailable" aria-label="Không có quyền này">—</span>;
+            return p ? <span title={p.description || p.name}><Checkbox disabled={disabled} checked={selected.has(p.code)} onChange={e => toggle([p.code], e.target.checked)} aria-label={p.name || p.code} /></span> : <span className="permission-unavailable" aria-label="Không có quyền này">—</span>;
           };
           const others = items.filter(p => !['read', 'create', 'update'].includes(p.code.split(':')[1]));
           return <tr key={group}>
@@ -54,6 +54,6 @@ export function PermissionChecklist({ catalogue, value = [], onChange, disabled 
         })}</tbody>
       </table>
     </div>
-    <p className="admin-muted">Tick nhóm chỉ thay đổi các quyền đang hiển thị trong nhóm đó.</p>
+    <p className="admin-muted">Tick nhóm chỉ thay đổi các quyền đang hiển thị trong nhóm đó. Rê chuột lên ô chọn để xem mô tả quyền.</p>
   </div>;
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Modal, PageContainer, PageHeader, Spin, Table, Tag } from '@shared/ui';
+import { Alert, Button, Card, Modal, PageContainer, PageHeader, Table, Tag, DetailPageSkeleton } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatQuantity } from '@shared/lib/format';
 import { compareDecimal } from '@shared/lib/decimal';
@@ -20,7 +20,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const optionsQuery = useWorkflowOptionsQuery();
   const doc = query.data;
 
-  if (query.isLoading) return <Spin className="p-8 block text-center" />;
+  if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải chứng từ…" />;
   if (!doc)
     return (
       <PageContainer className="grid grid-cols-1 content-start gap-6 space-y-0!">

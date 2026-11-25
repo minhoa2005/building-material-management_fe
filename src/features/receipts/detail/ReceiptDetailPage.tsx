@@ -1,3 +1,4 @@
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
@@ -42,6 +43,7 @@ export function ReceiptDetailPage() {
       ? <Alert type="error" message="Không tìm thấy hoặc không có quyền xem phiếu nhập" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />
       : <DetailPageSkeleton compact ariaLabel="Đang tải phiếu nhập kho" tableRows={4} tableColumns={4} />}
   </PageContainer>;
+  if (!isDocumentKindVisible(doc.documentKind)) return <PageContainer><Alert type="warning" title="Phiếu nhập liên quan đến bán hàng đang tạm ẩn." /><Button onClick={goBack}>Quay lại</Button></PageContainer>;
   if (doc.documentKind === 'OTHER') return <OtherReceiptDetail key={doc._id} receipt={doc} />;
   if (doc.documentKind === 'PURCHASE' && doc.purchase) {
     return <PurchaseReceiptDetail key={doc._id} receipt={doc.purchase} reload={() => void query.refetch()} />;
@@ -160,7 +162,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         ]}
         title={
           receipt && statusTag ? (
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-3">
               <span>{receipt.documentNo}</span>
               <Tag color={statusTag.color}>{statusTag.label}</Tag>
             </span>

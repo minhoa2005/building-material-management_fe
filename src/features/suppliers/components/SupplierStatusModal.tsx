@@ -147,7 +147,7 @@ export const SupplierStatusModal: React.FC<SupplierStatusModalProps> = ({
       }
     >
       <form onSubmit={handleConfirm} className="space-y-5 pt-2">
-        <dl className="grid grid-cols-1 gap-3 rounded-lg border border-border-divider bg-bg-app p-4 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 rounded-md border border-border-divider bg-bg-app p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-text-secondary">Nhà cung cấp</dt>
             <dd className="mt-1 font-semibold text-text-main">
@@ -163,7 +163,7 @@ export const SupplierStatusModal: React.FC<SupplierStatusModalProps> = ({
           </div>
         </dl>
 
-        <fieldset className="space-y-2.5">
+        <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-text-main">
             Chọn trạng thái mới <span className="text-status-danger">*</span>
           </legend>
@@ -175,7 +175,7 @@ export const SupplierStatusModal: React.FC<SupplierStatusModalProps> = ({
               setApiErrorMsg('');
             }}
             disabled={isLoading}
-            className="flex w-full flex-col gap-2.5"
+            className="flex w-full flex-col gap-3"
           >
             {STATUS_ORDER.map((statusKey) => {
               const meta = SUPPLIER_STATUS_META[statusKey];
@@ -187,7 +187,7 @@ export const SupplierStatusModal: React.FC<SupplierStatusModalProps> = ({
                 <label
                   key={statusKey}
                   className={clsx(
-                    'flex items-start gap-3 rounded-lg border p-3 transition-colors',
+                    'flex items-start gap-3 rounded-md border p-3 transition-colors',
                     optionDisabled
                       ? 'cursor-not-allowed border-border-divider bg-bg-surface opacity-60'
                       : isSelected
@@ -209,7 +209,7 @@ export const SupplierStatusModal: React.FC<SupplierStatusModalProps> = ({
           </Radio.Group>
         </fieldset>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label
             htmlFor="supplier-status-reason"
             className="block text-sm font-semibold text-text-main"

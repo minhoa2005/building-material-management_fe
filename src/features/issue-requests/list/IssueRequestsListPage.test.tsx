@@ -24,7 +24,7 @@ function renderComponent(role = 'sales', warehouseName = 'Kho Hà Nội (Kho T�
   );
 }
 
-describe('IssueRequestsListPage (M-S05 · M-N33 · UC-82)', () => {
+describe('IssueRequestsListPage (M-S05, M-N33, UC-82)', () => {
   beforeEach(() => {
     localStorage.clear();
     issueRequestStore.resetToDefaults();
@@ -39,8 +39,7 @@ describe('IssueRequestsListPage (M-S05 · M-N33 · UC-82)', () => {
     renderComponent('sales');
 
     // Title and code
-    expect(screen.getByRole('heading', { name: 'Yêu Cầu Xuất Kho' })).toBeInTheDocument();
-    expect(screen.getByText('M-S05')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Yêu cầu xuất kho' })).toBeInTheDocument();
 
     // Action buttons
     expect(screen.getByRole('button', { name: /Tạo yêu cầu xuất/i })).toBeInTheDocument();
@@ -109,8 +108,7 @@ describe('IssueRequestsListPage (M-S05 · M-N33 · UC-82)', () => {
     renderComponent('warehouse', 'Kho Hà Nội (Kho Tổng)');
 
     // Header title and tags
-    expect(screen.getByRole('heading', { name: 'Hàng Đợi Soạn Hàng & Xuất Kho' })).toBeInTheDocument();
-    expect(screen.getByText('M-N33')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hàng đợi soạn hàng và xuất kho' })).toBeInTheDocument();
     expect(screen.getAllByText('Kho Hà Nội (Kho Tổng)').length).toBeGreaterThanOrEqual(1);
 
     // No "Tạo yêu cầu xuất" button for warehouse

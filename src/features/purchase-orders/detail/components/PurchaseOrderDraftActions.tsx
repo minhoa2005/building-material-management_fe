@@ -98,7 +98,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       </div>}>
       <div className="space-y-4 py-4">
         <p>Nhà cung cấp: <strong>{confirming.supplier?.name}</strong></p>
-        <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong> · {confirming.lines.length} mặt hàng.</p>
+        <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
         <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, mọi thay đổi phải theo quy trình điều chỉnh. Thao tác này chưa tăng tồn kho.</p>
         {error && <Alert type="error" showIcon message={error} />}
         {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả xác nhận. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />}

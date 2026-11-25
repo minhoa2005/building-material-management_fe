@@ -39,34 +39,34 @@ export const IssueRequestFooterBar: React.FC<IssueRequestFooterBarProps> = React
           {/* Summary KPIs */}
           <div className="flex flex-wrap items-center gap-6 divide-x divide-border-divider/60">
             <div>
-              <span className="text-[11px] font-semibold text-text-muted uppercase block">Số dòng hàng</span>
+              <span className="text-(length:--font-size-sm) font-semibold text-text-muted block">Số dòng hàng</span>
               <strong className="text-base font-bold text-text-main">{totalLines} dòng</strong>
             </div>
 
             <div className="pl-6">
-              <span className="text-[11px] font-semibold text-text-muted uppercase block">Tổng số hộp</span>
+              <span className="text-(length:--font-size-sm) font-semibold text-text-muted block">Tổng số hộp</span>
               <strong className="text-base font-bold text-text-main">
                 {totalBoxes.toLocaleString()} <span className="text-xs font-normal text-text-muted">hộp</span>
               </strong>
             </div>
 
             <div className="pl-6">
-              <span className="text-[11px] font-semibold text-text-muted uppercase block">Tổng diện tích thực</span>
+              <span className="text-(length:--font-size-sm) font-semibold text-text-muted block">Tổng diện tích thực</span>
               <strong className="text-base font-bold text-brand">
                 {totalSqm.toLocaleString()} <span className="text-xs font-normal text-text-muted">m²</span>
               </strong>
             </div>
 
             <div className="pl-6">
-              <span className="text-[11px] font-semibold text-text-muted uppercase block">Tổng tải trọng</span>
+              <span className="text-(length:--font-size-sm) font-semibold text-text-muted block">Tổng tải trọng</span>
               <strong className="text-base font-bold text-text-main">
                 {totalWeightKg.toLocaleString()} <span className="text-xs font-normal text-text-muted">kg (≈ {(totalWeightKg / 1000).toFixed(2)} tấn)</span>
               </strong>
             </div>
 
             <div className="pl-6">
-              <span className="text-[11px] font-semibold text-text-muted uppercase block">Tổng giá trị dự kiến</span>
-              <strong className="text-lg font-black text-brand font-mono">
+              <span className="text-(length:--font-size-sm) font-semibold text-text-muted block">Tổng giá trị dự kiến</span>
+              <strong className="text-lg font-bold text-brand font-mono">
                 {formatVND(totalAmount)}
               </strong>
             </div>

@@ -22,7 +22,7 @@ beforeEach(() => {
   mocks.salesOnly = false;
   for (const fn of [mocks.create, mocks.command, mocks.update, mocks.confirm]) fn.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'saved' }) });
   mocks.list.mockClear();
-  mocks.detail = { id: 'issue', header: { issueKind: 'SALE' }, documentNo: 'GI-1', workflowStatus: 'DRAFT', version: 3, note: 'Đợt 1', createdAt: '2026-11-16T00:00:00Z', warehouse: { code: 'K1', name: 'Kho 1' }, deliveryOrder: { id: 'delivery', documentNo: 'OD-1' }, issueRequest: { documentNo: 'WIR-1' }, salesOrder: { documentNo: 'SO-1' },
+  mocks.detail = { id: 'issue', header: { issueKind: 'OTHER', referenceNo: 'REF-1' }, documentNo: 'GI-1', workflowStatus: 'DRAFT', version: 3, note: 'Đợt 1', createdAt: '2026-11-16T00:00:00Z', warehouse: { code: 'K1', name: 'Kho 1' }, deliveryOrder: { id: 'delivery', documentNo: 'OD-1' }, issueRequest: { documentNo: 'WIR-1' }, salesOrder: { documentNo: 'SO-1' },
     items: [{ _id: 'line', productNameSnapshot: 'Gạch', lotLabel: 'B1', qtyBase: '8', baseUnitSnapshot: 'Viên', sourceLocations: ['A1'], stagingLocations: ['OUT'], preparedQtyBase: '8', issuedQtyBase: '0' }], tasks: [], stagingLocations: [], capabilities: { canEdit: true, canCancel: false, canCreatePicking: false, canPost: false } };
 });
 function renderAt(page: React.ReactNode, route = '/goods-issues/issue') {
@@ -34,20 +34,36 @@ function routerFor(page: React.ReactNode, route: string) {
 it('shows the real GI list, source request and permission-aware create action', () => {
   renderAt(<GoodsIssueListPage />, '/goods-issues');
   expect(screen.getByRole('link', { name: 'GI-1' })).toHaveAttribute('href', '/goods-issues/issue');
-  expect(screen.getByText('SO-1')).toBeInTheDocument();
+  expect(screen.getByText('REF-1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tạo phiếu xuất' })).toBeInTheDocument();
 });
 async function fillManualForm(quantity = '4') {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
-  fireEvent.click(await screen.findByText('Xuất khác'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
-  fireEvent.click(await screen.findByText('K1 · Kho 1'));
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sản phẩm 1' }).parentElement!);
+  fireEvent.click(await screen.findByText('K1, Kho 1'));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
   fireEvent.click(await screen.findByText('SKU1 · Gạch'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Mã tham chiếu' }), { target: { value: 'MISA-001' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mã chứng từ bên ngoài' }), { target: { value: 'MISA-001' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
 }
+it('hides sale issue creation and keeps other issue options with Sales detached', () => {
+  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+  expect(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' })).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
+  expect(screen.queryByRole('option', { name: 'Xuất bán' })).not.toBeInTheDocument();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+it('adds a searched product to an editable issue list and removes it', async () => {
+  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+  expect(screen.getByText('Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
+  fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+  expect(screen.getByRole('textbox', { name: 'Số lượng 1' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Đơn vị 1' })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ghi chú dòng 1' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ sản phẩm 1' }));
+  expect(screen.queryByRole('textbox', { name: 'Số lượng 1' })).not.toBeInTheDocument();
+});
 it('creates from a manually entered order code without a local order and keeps the payload on uncertain retry', async () => {
   mocks.create.mockReturnValueOnce({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) });
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
@@ -125,17 +141,17 @@ it('associates invalid quantities with their fields and preserves the entered va
   expect(plan).toHaveAccessibleDescription('Nhập số lượng lớn hơn 0, tối đa 6 số lẻ.');
   expect(mocks.update).not.toHaveBeenCalled();
 });
-it('Sales creates an order before Warehouse issues stock', () => {
- mocks.salesOnly = true; renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
- expect(screen.getByText('Sales lập đơn bán; Kho lập phiếu xuất theo đơn.')).toBeInTheDocument();
- expect(screen.getByRole('button', {name:'Tạo đơn bán'})).toBeInTheDocument();
- expect(screen.queryByRole('textbox', {name:'Mã tham chiếu'})).not.toBeInTheDocument();
+it('does not open a sale-only catalogue for an operator whose only issue option is sale', () => {
+  mocks.salesOnly = true;
+  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+  expect(screen.getByRole('alert')).toHaveTextContent('Bạn không có quyền tạo phiếu xuất');
+  expect(mocks.create).not.toHaveBeenCalled();
 });
 it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece result', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
   await fillManualForm('0.1');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị 1' }).parentElement!);
-  fireEvent.click(await screen.findByText('Thùng · 4 Viên/đơn vị'));
+  fireEvent.click(await screen.findByText('Thùng, 4 Viên/đơn vị'));
   fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' }));
   await screen.findByText('Quy đổi phải ra số nguyên đơn vị gốc.');
   expect(mocks.create).not.toHaveBeenCalled();
@@ -145,19 +161,13 @@ it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece resu
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   expect(mocks.create.mock.calls[0][0]).toMatchObject({ lines: [{ productId: 'product', quantity: '1.5', conversionId: 'box' }] });
 });
-it('Owner approves the existing pending issue by a versioned status command', async () => {
-  mocks.detail.workflowStatus = 'PENDING_APPROVAL'; mocks.detail.manualReference = true;
-  mocks.detail.deliveryOrder = null; mocks.detail.issueRequest = null; mocks.detail.salesOrder = null;
-  mocks.detail.header = { issueKind: 'SALE', referenceNo: 'MISA-001' }; mocks.detail.capabilities = { canApprove: true };
+it('hides a pending sales issue even when its approval capability is granted', () => {
+  mocks.detail.header = { issueKind: 'SALE', referenceNo: 'MISA-001' };
+  mocks.detail.capabilities = { canApprove: true };
   renderAt(<GoodsIssueDetailPage />);
-  expect(screen.getByText('MISA-001')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Duyệt phiếu xuất' }));
-  expect(mocks.command).not.toHaveBeenCalled();
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận' }));
-  await waitFor(() => expect(mocks.command).toHaveBeenCalled());
-  expect(mocks.command.mock.calls[0][0]).toMatchObject({ id: 'issue', action: 'approve', body: { expectedVersion: 3 } });
-  expect(mocks.create).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'Tạo lệnh soạn' })).not.toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Phiếu xuất bán đang tạm ẩn');
+  expect(screen.queryByRole('button', { name: 'Duyệt phiếu xuất' })).not.toBeInTheDocument();
+  expect(screen.queryByText('MISA-001')).not.toBeInTheDocument();
 });
 it('distinguishes same-product picking lines by lot and bins in entry and confirmation', async () => {
   mocks.detail.capabilities = {};
@@ -166,30 +176,19 @@ it('distinguishes same-product picking lines by lot and bins in entry and confir
     { _id: 'pick-b', productNameSnapshot: 'Gạch', lotLabel: 'B2', sourceLocation: 'A2', stagingLocation: 'OUT2', qtyBase: '4', actualQtyBase: '0', baseUnitSnapshot: 'Viên' },
   ] }];
   renderAt(<GoodsIssueDetailPage />);
-  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch · Lô B1 · A1 → OUT1'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch · Lô B2 · A2 → OUT2'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch, Lô B1, A1 → OUT1'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Vừa soạn Gạch, Lô B2, A2 → OUT2'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận soạn thực tế' }));
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText('Gạch · Lô B1 · A1 → OUT1: 2 Viên')).toBeInTheDocument();
-  expect(within(dialog).getByText('Gạch · Lô B2 · A2 → OUT2: 3 Viên')).toBeInTheDocument();
+  expect(within(dialog).getByText('Gạch, Lô B1, A1 → OUT1: 2 Viên')).toBeInTheDocument();
+  expect(within(dialog).getByText('Gạch, Lô B2, A2 → OUT2: 3 Viên')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
   expect(mocks.confirm.mock.calls[0][0]).toMatchObject({ id: 'task', body: { expectedVersion: 2, lines: [{ lineId: 'pick-a', qtyBase: '2' }, { lineId: 'pick-b', qtyBase: '3' }] } });
 });
 
-it('direct issue posts without picking and keeps an uncertain command for retry', async () => {
- mocks.detail.header = { issueKind: 'SALE', fulfillmentMode: 'DIRECT' };
- mocks.detail.capabilities = { canPost: true };
- mocks.command.mockReturnValueOnce({unwrap: () => Promise.reject({status: 'FETCH_ERROR'})});
- renderAt(<GoodsIssueDetailPage />);
- expect(screen.queryByText('Tạo lệnh soạn')).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole('button', {name:'Ghi xuất kho'}));
- fireEvent.change(screen.getByLabelText('Người nhận hàng rời kho'), {target:{value:'Driver'}});
- fireEvent.click(screen.getByRole('button', {name:'Xem lại và xác nhận'}));
- const dialog=await screen.findByRole('dialog');
- fireEvent.click(within(dialog).getByRole('button', {name:'Xác nhận'}));
- fireEvent.click(await within(dialog).findByRole('button', {name:'Kiểm tra / thử lại'}));
- await waitFor(()=>expect(mocks.command).toHaveBeenCalledTimes(2));
- expect(mocks.command.mock.calls[0][0]).toEqual(mocks.command.mock.calls[1][0]);
- expect(mocks.command.mock.calls[0][0]).toMatchObject({path:'goods-issues/issue/post',body:{expectedVersion:3,recipientName:'Driver'}});
+it('hides a direct sales issue from the shared list', () => {
+  mocks.detail.header = { issueKind: 'SALE', fulfillmentMode: 'DIRECT' };
+  renderAt(<GoodsIssueListPage />, '/goods-issues');
+  expect(screen.queryByRole('link', { name: 'GI-1' })).not.toBeInTheDocument();
 });

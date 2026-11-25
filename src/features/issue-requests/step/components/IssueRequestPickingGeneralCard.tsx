@@ -45,7 +45,7 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           {/* Khách hàng & SĐT */}
           <div className="space-y-1">
-            <span className="font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+            <span className="font-semibold text-text-muted flex items-center gap-2 text-(length:--font-size-sm)">
               <UserOutlined className="text-brand-primary" /> Khách hàng & Liên hệ
             </span>
             <div className="font-bold text-text-primary text-sm">
@@ -61,7 +61,7 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
 
           {/* Địa chỉ giao hàng */}
           <div className="space-y-1">
-            <span className="font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+            <span className="font-semibold text-text-muted flex items-center gap-2 text-(length:--font-size-sm)">
               <EnvironmentOutlined className="text-brand-primary" /> Địa chỉ giao nhận
             </span>
             <div className="font-medium text-text-primary">
@@ -79,7 +79,7 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
 
           {/* Kho xuất & Ngày hẹn */}
           <div className="space-y-1 pt-2 border-t border-border-default">
-            <span className="font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+            <span className="font-semibold text-text-muted flex items-center gap-2 text-(length:--font-size-sm)">
               <HomeOutlined className="text-brand-primary" /> Kho xuất hàng
             </span>
             <div className="font-semibold text-text-primary">
@@ -94,7 +94,7 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
 
           {/* Ngày hẹn giao */}
           <div className="space-y-1 pt-2 border-t border-border-default">
-            <span className="font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+            <span className="font-semibold text-text-muted flex items-center gap-2 text-(length:--font-size-sm)">
               <CalendarOutlined className="text-brand-primary" /> Thời hạn bàn giao
             </span>
             <div className="font-semibold text-text-primary">
@@ -111,7 +111,7 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
       <Card className="rounded-xl border border-border-default bg-white p-5 shadow-xs flex flex-col justify-between">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-text-primary text-xs uppercase tracking-wider">
+            <span className="font-bold text-text-primary text-xs">
               Tiến độ gán lô & Soạn hàng
             </span>
             {isFullyAssigned ? (
@@ -133,15 +133,15 @@ export const IssueRequestPickingGeneralCard: React.FC<IssueRequestPickingGeneral
               </span>
               <span className="font-bold text-brand-primary">{progressPercent}%</span>
             </div>
-            <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-bg-surface rounded-full h-2.5 overflow-hidden">
               <div
-                className={`h-2.5 rounded-full transition-all duration-300 ${
+                className={`h-2.5 rounded-full ${
                   isFullyAssigned ? 'bg-color-success' : 'bg-brand-primary'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <div className="flex justify-between text-[11px] text-text-muted mt-1">
+            <div className="flex justify-between text-(length:--font-size-sm) text-text-muted mt-1">
               <span>Đã phân bổ: {totalAssignedBoxes} hộp</span>
               <span>Tổng cần: {totalRequiredBoxes} hộp</span>
             </div>

@@ -1,4 +1,5 @@
 import { WorkflowQuantityInput } from './WorkflowQuantity';
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -11,10 +12,9 @@ import {
   PageContainer,
   PageHeader,
   Select,
-  Spin,
   Table,
   Typography,
-  message,
+  message, DetailPageSkeleton,
 } from '@shared/ui';
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
@@ -87,7 +87,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const proposal = Form.useWatch('includeProposal', form) as string | undefined;
   const outcome = Form.useWatch('outcome', form) as string | undefined;
   const permission = resource === 'defects' ? 'defect:create' : resource === 'customer-returns' ? 'customer_return:create' : resource === 'supplier-returns' ? 'supplier_return:create' : 'customer_return:inspect';
-  if (query.isLoading) return <Spin />;
+  if (query.isLoading) return <DetailPageSkeleton compact ariaLabel="Đang tải biểu mẫu…" />;
   if (!query.data) return <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />;
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
   const sourceDocumentId = Object.values(selectedLines)[0]?.documentId;
@@ -141,14 +141,14 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
     <PageContainer>
       <PageHeader
         title={createLabels[resource]}
-        breadcrumbItems={['Trang chủ', { title: titles[resource], path: paths[resource] }, createLabels[resource]]}
+        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, createLabels[resource]]}
         extra={
           <Link to={paths[resource]}>
             <Button icon={<ArrowLeftOutlined />}>Về danh sách</Button>
           </Link>
         }
       />
-      <Card className="rounded-lg shadow-sm">
+      <Card className="rounded-md shadow-sm">
         <Form
           form={form}
           layout="vertical"
@@ -178,7 +178,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             <Form.Item name="warehouseId" label="Kho xử lý" rules={required}>
               <Select
                 allowClear
-                options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code} · ${w.name}` }))}
+                options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code}, ${w.name}` }))}
               />
             </Form.Item>
             {resource === 'customer-returns' && <>
@@ -241,7 +241,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                           'Nhận khách trả',
                         ][i],
                       })
-                    )}
+                    ).filter(option => isDocumentKindVisible(option.value))}
                   />
                 </Form.Item>
                 {!['MANUAL', 'STOCKTAKE'].includes(sourceKind || '') && (

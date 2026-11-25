@@ -67,7 +67,7 @@ export function heightWarnings(layout) {
   const warnings=[];
   for(const zone of layout.zones||[])for(const slot of zone.slots||[])for(const pallet of slot.pallets||[]){
     const height=palletHeight(pallet),limit=zone.maxHeight??layout.maxStackHeight??layout.height;
-    if(height>limit+EPS)warnings.push(`Pallet ${pallet.code} · ${zone.name} / ${slot.name}: cao ${height.toFixed(3)} m, giới hạn ${limit.toFixed(3)} m, vượt ${(height-limit).toFixed(3)} m.`);
+    if(height>limit+EPS)warnings.push(`Pallet ${pallet.code}, ${zone.name} / ${slot.name}: cao ${height.toFixed(3)} m, giới hạn ${limit.toFixed(3)} m, vượt ${(height-limit).toFixed(3)} m.`);
   }
   return warnings;
 }

@@ -48,7 +48,7 @@ export const IssueRequestsListPage: React.FC = () => {
         items={[
           {
             title: (
-              <span className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-main cursor-pointer">
+              <span className="flex items-center gap-2 text-xs text-text-muted hover:text-text-main cursor-pointer">
                 <HomeOutlined />
                 Trang chủ
               </span>
@@ -57,7 +57,7 @@ export const IssueRequestsListPage: React.FC = () => {
           {
             title: (
               <span className="text-xs font-semibold text-text-main">
-                {isWarehouse ? 'Hàng Đợi Soạn Hàng (M-N33)' : 'Yêu Cầu Xuất Kho (M-S05)'}
+                {isWarehouse ? 'Hàng đợi soạn hàng' : 'Yêu cầu xuất kho'}
               </span>
             ),
           },

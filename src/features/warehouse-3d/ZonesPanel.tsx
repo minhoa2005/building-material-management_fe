@@ -26,7 +26,7 @@ export function ZonesPanel({selectedSlot,onSelectSlot,layout,locations,editable,
     {error&&<Alert type="error" message={error}/>}
     {editable&&<div className="warehouse3d-actions"><Button variant="outline" onClick={()=>{setCreating(true);onDraw();}}>Vẽ khu vực trên mặt bằng</Button><Button variant="outline" onClick={()=>{onConsumeDrawing();setCreating(true);onSelect('');}}>Nhập khu vực</Button></div>}
     {!layout.functions?.length&&<p>Chưa có chức năng: bạn vẫn có thể vẽ và lưu bản nháp. Cần gán chức năng trước khi áp dụng thiết kế.</p>}
-    <label>Khu vực đang chọn<select value={selected} onChange={e=>{onConsumeDrawing();setCreating(false);onSelect(e.target.value);}}><option value="">Chọn khu vực</option>{layout.zones?.map(z=><option key={z.id} value={z.id}>{z.name} · {z.slots.length} ô</option>)}</select></label>
+    <label>Khu vực đang chọn<select value={selected} onChange={e=>{onConsumeDrawing();setCreating(false);onSelect(e.target.value);}}><option value="">Chọn khu vực</option>{layout.zones?.map(z=><option key={z.id} value={z.id}>{z.name}, {z.slots.length} ô</option>)}</select></label>
     {(creating||drawn)&&!zone&&editable?<ZoneForm key={JSON.stringify(drawn)} layout={layout} initial={undefined} drawn={drawn} onSave={value=>{if(onChange({...layout,zones:[...(layout.zones??[]),value]})){setCreating(false);onConsumeDrawing();onSelect(value.id);}}} onCancel={()=>{setCreating(false);onConsumeDrawing();}}/>:zone?<>
       <ZoneForm key={JSON.stringify(zone)} layout={layout} initial={zone} drawn={null} readOnly={!editable} onSave={value=>onChange({...layout,zones:layout.zones?.map(z=>z.id===value.id?value:z)})} onCancel={()=>onSelect('')}/>
       <p>Giới hạn hiệu lực: <strong>{zone.maxHeight??layout.maxStackHeight??layout.height} m</strong></p>
@@ -49,7 +49,7 @@ function ZoneForm({layout,initial,drawn,onSave,onCancel,readOnly=false}:{layout:
 }
 function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,drawn,onDraw,onConsume,warehouseLimit}:{selected:string;setSelected:(id:string)=>void;warehouseLimit:number;zone:Zone;locations:LocationChoice[];editable:boolean;drawn:DrawnRect|null;onDraw:()=>void;onConsume:()=>void;onSave:(zone:Zone)=>boolean}){
   const initial=drawn?undefined:zone.slots.find(slot=>slot.id===selected);
-  return <section><h3>Ô trong {zone.name}</h3>{editable&&<Button variant="outline" onClick={()=>{setSelected('new');onDraw();}}>Vẽ ô pallet trong khu vực</Button>}{drawn&&<p>Đã vẽ khung ô. Kiểm tra tên/kích thước rồi bấm Thêm ô để xác nhận.</p>}<label>Chọn ô<select value={drawn?'new':selected} onChange={e=>{onConsume();setSelected(e.target.value);}}><option value="new">Thêm ô mới</option>{zone.slots.map(slot=><option key={slot.id} value={slot.id}>{slot.name} · {slot.width} × {slot.length} m</option>)}</select></label>
+  return <section><h3>Ô trong {zone.name}</h3>{editable&&<Button variant="outline" onClick={()=>{setSelected('new');onDraw();}}>Vẽ ô pallet trong khu vực</Button>}{drawn&&<p>Đã vẽ khung ô. Kiểm tra tên/kích thước rồi bấm Thêm ô để xác nhận.</p>}<label>Chọn ô<select value={drawn?'new':selected} onChange={e=>{onConsume();setSelected(e.target.value);}}><option value="new">Thêm ô mới</option>{zone.slots.map(slot=><option key={slot.id} value={slot.id}>{slot.name}, {slot.width} × {slot.length} m</option>)}</select></label>
     <SlotForm key={drawn?JSON.stringify(drawn):JSON.stringify(initial)??'new'} initial={initial} drawn={drawn} zone={zone} locations={locations} readOnly={!editable} onSave={slot=>{const slots=initial?zone.slots.map(s=>s.id===slot.id?slot:s):[...zone.slots,slot];if(onSave({...zone,slots})){onConsume();setSelected(slot.id);}}}/>
     {initial&&<PalletsEditor key={initial.id} limit={zone.maxHeight??warehouseLimit} slot={initial} editable={editable} onSave={slot=>onSave({...zone,slots:zone.slots.map(s=>s.id===slot.id?slot:s)})}/>}
     {editable&&initial&&<Button variant="danger-outline" onClick={()=>{if(onSave({...zone,slots:zone.slots.filter(s=>s.id!==initial.id)}))setSelected('new');}}>Xóa ô</Button>}
@@ -62,7 +62,7 @@ function SlotForm({initial,zone,locations,readOnly,onSave,drawn}:{initial?:Slot;
   const hasActiveLocations=locations.some(location=>location.isActive);
   const locationOptions=locations.filter(location=>location.isActive||location.id===initial?.locationId).map(location=>({
     value:location.id,
-    label:[location.code,location.name,!location.isActive&&'Ngừng hoạt động'].filter(Boolean).join(' · '),
+    label:[location.code,location.name,!location.isActive&&'Ngừng hoạt động'].filter(Boolean).join(', '),
   }));
   if(slot.locationId&&!locationOptions.some(option=>option.value===slot.locationId)){
     locationOptions.push({value:slot.locationId,label:'Vị trí đã gán không còn trong danh mục'});

@@ -49,6 +49,7 @@ import {
   validateLineNote,
   validateUnitPrice,
 } from './purchaseOrderLineUtils';
+import { formatDayVi } from '@shared/lib/format';
 
 export interface CreatePurchaseOrderModalProps {
   open: boolean;
@@ -532,7 +533,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       align: 'right',
       className: 'align-top',
       render: (_, row) => (
-        <div className="pt-1.5 space-y-0.5 whitespace-nowrap">
+        <div className="pt-2 space-y-0.5 whitespace-nowrap">
           <div className="text-(length:--font-size-md) font-semibold text-text-main tabular-nums">
             {Number(row.approvedSourceQty).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {row.sourceUomName}
           </div>
@@ -680,15 +681,15 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   const approvedRrOptions = useMemo(() => {
     return eligibleRrs.map((rr) => ({
       value: rr.id,
-      label: `${rr.documentNo} · ${rr.warehouse?.name || 'Kho nhận'} · Ngày cần: ${
-        rr.neededOn ? new Date(rr.neededOn).toLocaleDateString('vi-VN') : '—'
+      label: `${rr.documentNo}, ${rr.warehouse?.name || 'Kho nhận'}, Ngày cần: ${
+        rr.neededOn ? formatDayVi(rr.neededOn) : '—'
       } (${rr.lineCount} mặt hàng)`,
     }));
   }, [eligibleRrs]);
 
   const supplierField = (
     <div>
-      <label className="text-xs font-semibold text-text-main mb-1.5 flex items-center gap-1.5">
+      <label className="text-xs font-semibold text-text-main mb-2 flex items-center gap-2">
         <ShopOutlined className="text-text-secondary" />
         <span>Nhà cung cấp</span>
         <span className="text-status-danger">*</span>
@@ -714,7 +715,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
   const expectedOnField = (
     <div>
-      <label htmlFor="po-expected-on" className="text-xs font-semibold text-text-main mb-1.5 flex items-center gap-1.5">
+      <label htmlFor="po-expected-on" className="text-xs font-semibold text-text-main mb-2 flex items-center gap-2">
         <CalendarOutlined className="text-text-secondary" />
         <span>Ngày giao hàng dự kiến</span>
       </label>
@@ -739,7 +740,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       footer={
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border-divider">
           <div className="text-xs text-text-secondary flex items-center gap-2">
-            <span>Đã chọn: <strong className="text-text-main font-semibold">{selectedLines.length}</strong> dòng</span>
+            {activeReplenishment ? <span>Đã chọn: <strong className="text-text-main font-semibold">{selectedLines.length}</strong> dòng</span> : <span>Chọn đề nghị nhập hàng để lập đơn.</span>}
             {selectedLines.length > 0 && (
               <>
                 <span className="text-border-divider">|</span>
@@ -778,13 +779,13 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
             message={formError}
             icon={<WarningOutlined />}
             showIcon
-            className="rounded-lg"
+            className="rounded-md"
           />
         )}
 
         {/* 1. Thông tin chung */}
-        <div className="bg-bg-app rounded-xl border border-border-divider p-3.5 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-text-main uppercase tracking-wider">
+        <div className="bg-bg-app rounded-xl border border-border-divider p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-text-main">
             <FileTextOutlined className="text-brand" />
             <span>Thông tin chung</span>
           </div>
@@ -792,7 +793,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           {!isRrPreSelected ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div className="lg:col-span-6">
-                <label className="block text-xs font-semibold text-text-main mb-1.5">
+                <label className="block text-xs font-semibold text-text-main mb-2">
                   Đề nghị nhập hàng <span className="text-status-danger">*</span>
                 </label>
                 <Select
@@ -812,12 +813,12 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                     (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
                   }
                 />
-                <div className="text-xs text-text-secondary mt-1.5 flex items-center gap-1">
+                <div className="text-xs text-text-secondary mt-2 flex items-center gap-1">
                   <InfoCircleOutlined className="text-text-secondary" />
                   <span>Chỉ hiển thị các đề nghị đã được duyệt và chưa lập đơn mua hàng.</span>
                 </div>
                 {eligibleRrs.length === 0 && !isLoadingApprovedRrs && (
-                  <div className="text-xs text-status-warning mt-2 bg-status-warning-light p-2.5 rounded-lg border border-status-warning-border">
+                  <div className="text-xs text-status-warning mt-2 bg-status-warning-light p-3 rounded-md border border-status-warning-border">
                     Hiện không có đề nghị nhập hàng nào đã duyệt và chưa lập đơn.
                   </div>
                 )}
@@ -829,7 +830,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 px-3 py-2 bg-bg-card rounded-lg border border-border-divider text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 px-3 py-2 bg-bg-card rounded-md border border-border-divider text-xs">
                 <div>
                   <span className="text-text-secondary block mb-0.5">Theo đề nghị nhập hàng:</span>
                   <span className="font-mono font-bold text-brand text-sm">
@@ -846,7 +847,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                   <span className="text-text-secondary block mb-0.5">Hạn cần hàng:</span>
                   <span className="font-medium text-text-main">
                     {activeReplenishment?.neededOn
-                      ? new Date(activeReplenishment.neededOn).toLocaleDateString('vi-VN')
+                      ? formatDayVi(activeReplenishment.neededOn)
                       : '—'}
                   </span>
                 </div>
@@ -870,12 +871,17 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           />
         )}
 
+        {/* Before a request is chosen, say what will appear here instead of an empty area (25/11/2026). */}
+        {!activeReplenishment && !isLoadingDetail && (
+          <EmptyState variant="simple" description="Chọn một đề nghị nhập hàng đã duyệt ở trên để hiện các dòng hàng, số lượng và đơn giá cần đặt." />
+        )}
+
         {/* 2. Chi tiết hàng hóa đề nghị mua */}
         {activeReplenishment && !isLoadingDetail && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-text-main uppercase tracking-wider">
+                <span className="text-xs font-semibold text-text-main">
                   Danh mục hàng hóa đề nghị mua
                 </span>
                 <Tag color="blue" className="text-xs font-medium font-mono">

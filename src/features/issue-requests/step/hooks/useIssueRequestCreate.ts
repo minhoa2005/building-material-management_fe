@@ -19,6 +19,8 @@ export interface LineStockStatus {
   assignedLotAvailSqm?: number;
 }
 
+const ISSUE_REQUEST_RULES = { suggestedLossRate: 0, allowOverStockOrder: false } as const;
+
 const getTodayString = () => {
   const now = new Date();
   const y = now.getFullYear();
@@ -47,7 +49,8 @@ export const useIssueRequestCreate = () => {
   const products = useMemo(() => ownerStore.getProducts().filter((p) => p.status === 'active'), []);
   const lots = useMemo(() => ownerStore.getLots(), []);
   const warehouses = useMemo(() => ownerStore.getWarehouses(), []);
-  const salesPolicy = useMemo(() => ownerStore.getSalesPolicy(), []);
+  // Fixed rules for this mock screen: the configurable sales policy was removed on 25/11/2026 (scope LI-10).
+  const salesPolicy = ISSUE_REQUEST_RULES;
 
   // Helper to compute line calculations
   const computeLineCalculations = useCallback(

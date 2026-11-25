@@ -97,8 +97,8 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
         )}
 
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Mã đơn vị {isEdit && <span className="text-slate-400 font-normal">(Không thể đổi)</span>}
+          <label className="block text-xs font-semibold text-text-secondary mb-1">
+            Mã đơn vị {isEdit && <span className="text-text-muted font-normal">(Không thể đổi)</span>}
           </label>
           <Input
             value={code}
@@ -109,15 +109,15 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
             maxLength={60}
           />
           {!isEdit && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-text-secondary">
               Viết hoa, không dấu, không trùng và không đổi được sau khi tạo.
             </p>
           )}
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Tên đơn vị <span className="text-rose-500">*</span>
+          <label className="block text-xs font-semibold text-text-secondary mb-1">
+            Tên đơn vị <span className="text-status-danger">*</span>
           </label>
           <Input
             value={name}
@@ -129,8 +129,8 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Diện tích (mm²) {isEdit && <span className="text-slate-400 font-normal">(Không thể đổi)</span>}
+          <label className="block text-xs font-semibold text-text-secondary mb-1">
+            Diện tích (mm²) {isEdit && <span className="text-text-muted font-normal">(Không thể đổi)</span>}
           </label>
           <Input
             value={areaMm2}
@@ -141,13 +141,13 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
             maxLength={21}
           />
           {!isEdit && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-text-secondary">
               Chỉ nhập cho đơn vị đo diện tích (m² = 1.000.000). Tự quy đổi theo kích thước gạch; không đổi được sau khi tạo.
             </p>
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+        <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
           <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isLoading}>
             Hủy
           </Button>

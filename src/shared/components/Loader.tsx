@@ -15,6 +15,6 @@ export const Loader: FC<LoaderProps> = ({ label = 'Đang tải...', text }) => (
     className="flex h-full min-h-[240px] w-full flex-1 flex-col items-center justify-center gap-3 p-6"
   >
     <Spin size="large" />
-    <span className="text-[13.5px] text-text-secondary">{text ?? label}</span>
+    <span className="text-(length:--font-size-sm) text-text-secondary">{text ?? label}</span>
   </div>
 );

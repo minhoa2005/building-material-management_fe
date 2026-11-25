@@ -96,7 +96,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
           showSearch={{ filterOption: false, onSearch: setProductSearch }}
           options={products.map((product) => ({
             value: product.id,
-            label: `${product.sku} · ${product.name}`,
+            label: `${product.sku}, ${product.name}`,
           }))}
           onChange={(value) => {
             const product = products.find((product) => product.id === value);
@@ -167,7 +167,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
             )
             .map((loc) => ({
               value: loc.id,
-              label: loc.name ? `${loc.code} · ${loc.name}` : loc.code,
+              label: loc.name ? `${loc.code}, ${loc.name}` : loc.code,
             }))}
           onChange={(destinationLocationId) =>
             patch(row.key, { destinationLocationId })

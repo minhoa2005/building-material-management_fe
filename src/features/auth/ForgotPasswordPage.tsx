@@ -10,8 +10,8 @@ type Failure = { status?: number | string; data?: { message?: string; details?: 
 const messageOf = (error: unknown, fallback: string) => (error as Failure)?.data?.message || fallback;
 const fieldError = (error: unknown, field: string) => (error as Failure)?.data?.fieldErrors?.find((item) => item.path === `body.${field}`)?.message;
 
-const INPUT_CLASS = "h-11! rounded-lg border-border-standard";
-const BUTTON_CLASS = "h-11! w-full! rounded-lg font-semibold";
+const INPUT_CLASS = "h-11! rounded-md border-border-standard";
+const BUTTON_CLASS = "h-11! w-full! rounded-md font-semibold";
 
 function useCountdown() {
   const [until, setUntil] = useState(0);
@@ -92,7 +92,7 @@ export const ForgotPasswordPage: React.FC = () => {
   return (
     <div className="w-full">
       <div className="mb-6 text-center">
-        <h2 className="text-(length:--font-size-2xl) font-bold tracking-tight text-text-main">{heading}</h2>
+        <h2 className="text-(length:--font-size-2xl) font-bold text-text-main">{heading}</h2>
         {subtitle && <p className="mt-1 text-(length:--font-size-sm) text-text-secondary">{subtitle}</p>}
       </div>
 
@@ -161,7 +161,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 <Radio
                   key={option.value}
                   value={option.value}
-                  className={`m-0! w-full rounded-lg border p-4 ${method === option.value ? "border-border-brand bg-bg-brand-soft" : "border-border-standard"}`}
+                  className={`m-0! w-full rounded-md border p-4 ${method === option.value ? "border-border-brand bg-bg-brand-soft" : "border-border-standard"}`}
                 >
                   <span className="flex items-start gap-2">
                     <span className="mt-0.5 text-text-brand">{option.icon}</span>

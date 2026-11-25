@@ -287,7 +287,7 @@ export function PlanCanvas({
               setTool('pan');
             }}
           >
-            ✋ Kéo khung nhìn
+            Kéo khung nhìn
           </Button>
         </div>
         <div className="warehouse3d-actions">
@@ -630,7 +630,7 @@ export function PlanCanvas({
                   strokeWidth="0.06"
                   paintOrder="stroke"
                 >
-                  {len.toFixed(2)} m · {deg}°
+                  {len.toFixed(2)} m, {deg}°
                 </text>
               )}
             </g>
@@ -653,7 +653,7 @@ export function PlanCanvas({
                   style={{ cursor: editable ? 'move' : 'pointer' }}
                 />
                 <text x={origin.x + 0.15} y={extentY - origin.y - 0.25} fontSize={Math.max(0.25, current.width * 0.012)} fill="#111827" pointerEvents="none">
-                  {zone.name} · {layout.functions?.find((f) => f.id === zone.functionId)?.name ?? ''}
+                  {zone.name}, {layout.functions?.find((f) => f.id === zone.functionId)?.name ?? ''}
                 </text>
                 {zone.slots.map((slot) => (
                   <g key={slot.id} data-slot={slot.id}>
@@ -700,7 +700,7 @@ export function PlanCanvas({
                           style={{ cursor: editable ? 'grab' : 'pointer' }}
                         >
                           <title>
-                            {pallet.code} · {palletHeight(pallet).toFixed(3)} m{over ? ' · Vượt giới hạn' : ''}
+                            {pallet.code}, {palletHeight(pallet).toFixed(3)} m{over ? ', Vượt giới hạn' : ''}
                           </title>
                         </polygon>
                       );
@@ -870,7 +870,7 @@ export function PlanCanvas({
                     fontWeight={isSelected ? 700 : 600}
                     fill={isSelected ? '#92400e' : '#1e293b'}
                   >
-                    T{i + 1} · {len.toFixed(2)} m
+                    T{i + 1}, {len.toFixed(2)} m
                   </text>
                 </g>
               )}
@@ -899,7 +899,7 @@ export function PlanCanvas({
         })}
       </svg>
       <p className="warehouse3d-hint">
-        Bấm cạnh hoặc nhãn kích thước (T1, T2…) để chọn và tăng/giảm độ dài · Kéo thẳng cạnh tường để đẩy/kéo như SketchUp · Kéo đỉnh để chỉnh góc · Cuộn chuột để zoom · Chuột phải hoặc Ctrl + kéo để di chuyển · Nhấn 0 để vừa bản vẽ.
+        Bấm cạnh hoặc nhãn kích thước (T1, T2…) để chọn và tăng/giảm độ dài, Kéo thẳng cạnh tường để đẩy/kéo như SketchUp, Kéo đỉnh để chỉnh góc, Cuộn chuột để zoom, Chuột phải hoặc Ctrl + kéo để di chuyển, Nhấn 0 để vừa bản vẽ.
       </p>
     </>
   );

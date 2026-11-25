@@ -42,7 +42,7 @@ export interface ApiEndpointInput { method?: HttpMethod; url?: string; name?: st
 
 export interface MonitorOverview {
   checkedAt: string;
-  server: { status: 'OK' | 'DEGRADED'; startedAt: string; uptimeSeconds: number; node: string; platform: string; hostname: string | null; memory: { rssMb: number; heapUsedMb: number; heapTotalMb: number }; loadAverage: number[] | null; environment: string };
+  server: { status: 'OK' | 'DEGRADED'; startedAt: string; uptimeSeconds: number; node: string; platform: string; hostname: string | null; memory: { rssMb: number; heapUsedMb: number; heapTotalMb: number } | null; loadAverage: number[] | null; environment: string };
   requests: { total: number; errors5xx: number; errors4xx: number; last5Minutes: number; last5MinutesErrors: number; p50Ms: number; p95Ms: number; sample: number };
   database: { state: number; stateLabel: string; pingMs: number | null; name?: string; collections?: number | null; dataSizeMb?: number | null; storageSizeMb?: number | null };
   errors: { open: number; last24h: number };
@@ -81,7 +81,7 @@ export const systemApi = baseApi.enhanceEndpoints({ addTagTypes: ['AuditLogs', '
     getAuditLog: builder.query<Envelope<AuditLogDetail>, string>({
       query: (id) => `/system/audit-logs/${id}`,
     }),
-    getApiEndpoints: builder.query<Envelope<Page<ApiEndpointRow> & { modules: string[]; summary: Record<string, number> }>, ApiEndpointQuery>({
+    getApiEndpoints: builder.query<Envelope<Page<ApiEndpointRow> & { modules: string[]; summary: Record<string, number>; moduleCounts?: { module: string; count: number; missing: number }[] }>, ApiEndpointQuery>({
       query: (params) => ({ url: '/system/api-endpoints', params: clean(params) }),
       providesTags: ['ApiEndpoints'],
     }),
@@ -117,7 +117,7 @@ export const systemApi = baseApi.enhanceEndpoints({ addTagTypes: ['AuditLogs', '
 });
 
 export const {
-  useGetAuditLogsQuery, useGetAuditLogOptionsQuery, useGetAuditLogQuery,
+  useGetAuditLogsQuery, useLazyGetAuditLogsQuery, useGetAuditLogOptionsQuery, useGetAuditLogQuery,
   useGetApiEndpointsQuery, useSyncApiEndpointsMutation, useCreateApiEndpointMutation, useUpdateApiEndpointMutation, useDeleteApiEndpointMutation,
   useGetMonitorQuery, useGetErrorLogsQuery, useResolveErrorLogMutation,
 } = systemApi;

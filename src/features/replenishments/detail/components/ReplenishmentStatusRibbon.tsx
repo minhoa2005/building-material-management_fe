@@ -20,7 +20,7 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
   // If rejected, show specialized prominent alert badge
   if (status === 'REJECTED') {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-status-danger-light border border-status-danger-border text-status-danger font-semibold text-xs">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-status-danger-light border border-status-danger-border text-status-danger font-semibold text-xs">
         <CloseCircleOutlined className="text-status-danger" />
         <span>Đã từ chối yêu cầu</span>
       </div>
@@ -29,7 +29,7 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
 
   if (status === 'CANCELLED') {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-xs">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-xs">
         <CloseCircleOutlined className="text-neutral-text" />
         <span>Đã hủy yêu cầu</span>
       </div>
@@ -70,7 +70,7 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
                 />
               )}
               <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors ${
+                className={`flex items-center gap-2 px-3 py-1 rounded-md border transition-colors ${
                   isCurrent
                     ? 'bg-brand text-text-inverse border-brand font-semibold'
                     : isDone

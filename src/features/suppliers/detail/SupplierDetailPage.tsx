@@ -38,6 +38,7 @@ import {
   SupplierHistoryTab,
   SupplierProfileSidebar,
 } from './components';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const STATUS_ICONS: Record<SupplierCooperationStatus, React.ReactNode> = {
   ACTIVE: <CheckCircleOutlined aria-hidden="true" />,
@@ -126,7 +127,7 @@ export const SupplierDetailPage: React.FC = () => {
     const list = warehousesRes?.data?.warehouses ?? [];
     for (const wh of list) {
       const key = wh.id || wh._id;
-      if (key) map.set(key, `${wh.code} — ${wh.name}`);
+      if (key) map.set(key, `${wh.code}, ${wh.name}`);
     }
     return map;
   }, [warehousesRes]);
@@ -192,9 +193,9 @@ export const SupplierDetailPage: React.FC = () => {
         icon={<ShopOutlined aria-hidden="true" />}
         breadcrumbItems={[{ title: 'Nhà cung cấp', path: '/suppliers' }, supplier.code]}
         subtitle={
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-sm text-text-secondary">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-sm text-text-secondary">
             <span className="inline-flex items-center gap-1">
-              <span className="rounded-md bg-bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-text-main">
+              <span className="rounded-md bg-bg-surface px-3 py-0.5 font-mono text-xs font-semibold text-text-main">
                 Mã: {supplier.code}
               </span>
               <SupplierCopyButton value={supplier.code} label="mã nhà cung cấp" />
@@ -214,7 +215,7 @@ export const SupplierDetailPage: React.FC = () => {
             <span className="tabular-nums">
               Cập nhật:{' '}
               <span className="text-text-main">
-                {supplier.updatedAt ? new Date(supplier.updatedAt).toLocaleString('vi-VN') : '—'}
+                {supplier.updatedAt ? formatDateTimeVi(supplier.updatedAt) : '—'}
               </span>
             </span>
           </div>
@@ -266,8 +267,8 @@ export const SupplierDetailPage: React.FC = () => {
           showIcon
           title={
             supplier.status === 'TERMINATED'
-              ? 'Nhà cung cấp đã ngừng hợp tác — Chỉ lưu trữ hồ sơ và chứng từ lịch sử.'
-              : 'Nhà cung cấp đang tạm dừng hợp tác — Không thể chọn khi lập đơn mua hàng mới.'
+              ? 'Nhà cung cấp đã ngừng hợp tác, Chỉ lưu trữ hồ sơ và chứng từ lịch sử.'
+              : 'Nhà cung cấp đang tạm dừng hợp tác, Không thể chọn khi lập đơn mua hàng mới.'
           }
           description={supplier.statusReason ? `Lý do: ${supplier.statusReason}` : undefined}
         />

@@ -18,12 +18,12 @@ type Props = {
   onClose: () => void;
 };
 
-const toOption = (o: Option) => ({ value: o.id, label: `${o.code} · ${o.name}` });
+const toOption = (o: Option) => ({ value: o.id, label: `${o.code}, ${o.name}` });
 
 function LotFilter({ draft, onPick }: { draft: AdjustmentFilters; onPick: (id: string, label: string) => void }) {
   const [search, setSearch] = useState('');
   const query = useStocktakeLotsQuery(useDebounce(search.trim(), 300));
-  const options = (query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku} · ${l.product.name} · ` : ''}Lô ${l.manufacturerLot}` }));
+  const options = (query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku}, ${l.product.name}, ` : ''}Lô ${l.manufacturerLot}` }));
   // The chosen lot stays selectable even when a later search no longer lists it.
   if (draft.lotId && !options.some(o => o.value === draft.lotId)) options.unshift({ value: draft.lotId, label: draft.lotLabel || draft.lotId });
   return <Select<string> aria-label="Lô hàng" allowClear showSearch filterOption={false} placeholder="Tìm theo mã lô của nhà sản xuất"

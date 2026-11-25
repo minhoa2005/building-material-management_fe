@@ -122,7 +122,7 @@ describe('UC-121 count sheet print action', () => {
 
     const view = within(doc);
     expect(view.getByText('KK-TEST-261115-000001')).toBeInTheDocument();
-    expect(view.getByText('WH-T · Kho thử nghiệm')).toBeInTheDocument();
+    expect(view.getByText('WH-T, Kho thử nghiệm')).toBeInTheDocument();
     expect(view.getByText('Nhân viên đếm')).toBeInTheDocument();
     expect(view.getByText(/15\/11\/2026/)).toBeInTheDocument();
 
@@ -135,7 +135,7 @@ describe('UC-121 count sheet print action', () => {
     expect(within(soldRow).queryByText('Đạt')).not.toBeInTheDocument();
     expect(within(soldRow).queryByText('Cửa hàng')).not.toBeInTheDocument();
     expect(within(soldRow).getByText('777 Viên')).toBeInTheDocument();
-    expect(within(guestRow).getByText('Khách hàng · Khách A')).toBeInTheDocument();
+    expect(within(guestRow).getByText('Khách hàng, Khách A')).toBeInTheDocument();
     expect(within(guestRow).getByText('Hư hỏng')).toBeInTheDocument();
     // Count and note cells are the last two cells and stay blank.
     for (const row of [soldRow, guestRow]) {

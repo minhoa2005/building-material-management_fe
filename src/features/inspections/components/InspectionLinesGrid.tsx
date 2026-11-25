@@ -89,7 +89,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     .map((location) => ({
       value: location._id,
       label: location.name
-        ? `${location.name} · ${location.code}`
+        ? `${location.name}, ${location.code}`
         : location.code,
     }));
   const defaultReceivingLocationId = receivingLocations[0]?.value || "";
@@ -321,13 +321,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 const titledLabel = sku && sku !== baseLabel ? `${sku} - ${baseLabel}` : baseLabel;
                 return {
                   value: p._id,
-                  label: p.note ? `${titledLabel} · ${p.note}` : titledLabel,
+                  label: p.note ? `${titledLabel}, ${p.note}` : titledLabel,
                 };
               })}
             />
             {editSpecParts.length > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary leading-normal">
-                {editSpecParts.join(" · ")}
+                {editSpecParts.join(", ")}
               </div>
             )}
             {poLine?.note && (
@@ -795,7 +795,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               Xóa hết
             </Button>
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-text-secondary">
             Tổng số: {lines.length} dòng
           </span>
         </div>
@@ -811,7 +811,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 lotDialogPoLine.productSkuSnapshot,
               ]
                 .filter(Boolean)
-                .join(" · ") || lotDialogPoLine.productId,
+                .join(", ") || lotDialogPoLine.productId,
           }}
           defaults={
             lotDialogDefaults && {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DownloadOutlined } from '@ant-design/icons';
 import { baseApi } from '@shared/lib';
-import { Button, message } from '@shared/ui';
+import { Button, Tooltip, message } from '@shared/ui';
 import { downloadWorkbook, type ExportRow } from '@shared/lib/excel';
 
 type Args = { url: string; params?: Record<string, unknown> };
@@ -33,7 +33,9 @@ const api = baseApi.injectEndpoints({ endpoints: b => ({
     }
   } }),
 }) });
-export function ExcelExportButton({ url, params, title, rows, disabled, filterRows }: Args & { title: string; rows?: ExportRow[]; disabled?: boolean; filterRows?: (rows: ExportRow[]) => ExportRow[] }) {
+// A disabled export always says why (25/11/2026: the button was greyed out on many pages without explanation).
+const DEFAULT_DISABLED_REASON = 'Chưa xuất được: danh sách đang tải, tải bị lỗi hoặc bộ lọc chưa hợp lệ.';
+export function ExcelExportButton({ url, params, title, rows, disabled, filterRows, disabledReason = DEFAULT_DISABLED_REASON }: Args & { title: string; rows?: ExportRow[]; disabled?: boolean; filterRows?: (rows: ExportRow[]) => ExportRow[]; disabledReason?: string }) {
   const [load] = api.useExcelExportRowsMutation();
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -49,7 +51,7 @@ export function ExcelExportButton({ url, params, title, rows, disabled, filterRo
       if (failure.status === undefined) message.error(failure.message || 'Không thể xuất Excel. Hãy thử lại.');
     } finally { setBusy(false); }
   };
-  return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Button className="w-auto shrink-0" variant="outline" aria-label="Xuất Excel" leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button></div>;
+  return <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-2"><Tooltip title={disabled ? disabledReason : undefined}><span className="inline-flex"><Button className="w-auto shrink-0" variant="outline" aria-label={disabled ? `Xuất Excel, ${disabledReason}` : 'Xuất Excel'} leftIcon={<DownloadOutlined aria-hidden="true" />} loading={busy} disabled={disabled} onClick={() => void run()}>Xuất Excel</Button></span></Tooltip></div>;
 }
 
 export function ExcelDocumentExportButton<T extends object>({ document, title }: { document: T; title: string }) {

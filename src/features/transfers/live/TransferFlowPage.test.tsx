@@ -77,7 +77,7 @@ it('labels request and operational quantities with their own units and places da
   render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /></Routes></MemoryRouter>);
   expect(screen.getByText('2 Thùng')).toBeInTheDocument();
   expect(screen.getByText('8 Viên')).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Vị trí lấy hàng' })).toHaveTextContent('A-01 · 3 ViênB-02 · 5 Viên');
+  expect(screen.getByRole('list', { name: 'Vị trí lấy hàng' })).toHaveTextContent('A-01, 3 ViênB-02, 5 Viên');
   expect(screen.getAllByText('4 Viên')).toHaveLength(2);
   expect(screen.getByText('Ngày tạo').closest('dl')?.className).toContain('md:grid-cols-2');
   expect(Array.from(screen.getByText('Ngày tạo').closest('dl')!.querySelectorAll('dt')).map(node=>node.textContent)).toEqual(['Kho nguồn','Kho đích','Lý do chuyển','Ngày tạo']);

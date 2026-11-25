@@ -157,7 +157,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     // Requested entered quantity & breakdown
     expect(screen.getAllByText('50 Thùng').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('50 Thùng · 72 Mét vuông')).toBeInTheDocument();
+    expect(screen.getByText('50 Thùng, 72 Mét vuông')).toBeInTheDocument();
 
     // Current warehouse available stock
     expect(screen.getByText('15,5 Mét vuông')).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     // Modal opens
     expect(
-      await screen.findByText(/Chi tiết Nguồn nhu cầu & Đánh giá hệ thống · Dòng #1/),
+      await screen.findByText(/Chi tiết Nguồn nhu cầu & Đánh giá hệ thống, Dòng #1/),
     ).toBeInTheDocument();
     expect(screen.getAllByText('Thiếu hàng đơn bán').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
@@ -308,7 +308,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
 
     expect(await screen.findByText('100,08 m²')).toBeInTheDocument();
-    expect(screen.getAllByText('278 Viên · 100,08 m²').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('278 Viên, 100,08 m²').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
     const approvalInput = screen.getByRole('spinbutton', { name: 'Số lượng duyệt GAC-60' });
     expect(approvalInput).toHaveValue(100.08);

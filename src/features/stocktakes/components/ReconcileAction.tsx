@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button } from '@shared/ui';
 import type { Stocktake } from '../api';
 import { useStocktakeCommand } from '../commands';

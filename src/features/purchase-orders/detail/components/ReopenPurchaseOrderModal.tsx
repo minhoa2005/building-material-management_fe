@@ -61,8 +61,8 @@ export function ReopenPurchaseOrderModal({ order, onClose }: ReopenPurchaseOrder
     >
       <div className="space-y-4 py-4">
         <p>
-          Nhà cung cấp: <strong>{order.supplier?.name ?? '—'}</strong> · Kho nhận:{' '}
-          <strong>{order.warehouse?.name ?? '—'}</strong> · {order.lines.length} mặt hàng.
+          Nhà cung cấp: <strong>{order.supplier?.name ?? '—'}</strong>, Kho nhận:{' '}
+          <strong>{order.warehouse?.name ?? '—'}</strong>, {order.lines.length} mặt hàng.
         </p>
         <p>
           Đơn mua sẽ trở về trạng thái Chờ nhận hàng hoặc Đã nhận một phần. Phần số lượng đã chốt thiếu trước đó vẫn

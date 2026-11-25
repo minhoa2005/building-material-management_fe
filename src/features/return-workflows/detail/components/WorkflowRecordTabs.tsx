@@ -64,18 +64,18 @@ export function WorkflowRecordTabs({ doc, canUploadEvidence, onUploaded }: {
 
         {doc.linkedDocuments?.map((x, i) => (
           <div key={i} className="py-2 border-b border-border-divider last:border-b-0">
-            <span className="font-medium">{x.document?.documentNo}</span> · {x.relationCode} ·{' '}
+            <span className="font-medium">{x.document?.documentNo}</span>, {x.relationCode},{' '}
             <Tag color={statusColor(x.document?.workflowStatus || '')}>{status(x.document?.workflowStatus || '')}</Tag>
             <div className="ml-4 mt-1 text-sm text-text-secondary">
               {x.lines?.map((line) => (
                 <div key={line._id}>
-                  {line.productNameSnapshot} · {quantityLabel(line.qtyBase, line)} · {line.details?.outcome}
+                  {line.productNameSnapshot}, {quantityLabel(line.qtyBase, line)}, {line.details?.outcome}
                 </div>
               ))}
               {x.document?.acknowledgements?.map((ack) => (
                 <div key={ack._id}>
-                  Biên nhận {ack.documentNo} ·{' '}
-                  <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag> ·{' '}
+                  Biên nhận {ack.documentNo},{' '}
+                  <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag>,{' '}
                   {ack.lines?.map((line) => `${quantityLabel(line.qtyBase, line)} ${line.details?.outcome ?? ''}`.trim()).join(', ')}
                 </div>
               ))}

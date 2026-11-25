@@ -193,7 +193,7 @@ export const InspectionFormPage: React.FC = () => {
     value: po.id,
     label: [po.documentNo, po.supplier?.name, po.warehouse?.name]
       .filter(Boolean)
-      .join(" · "),
+      .join(", "),
   }));
   if (targetPoId && !poOptions.some((option) => option.value === targetPoId)) {
     poOptions.unshift({
@@ -343,10 +343,10 @@ export const InspectionFormPage: React.FC = () => {
         (cartonUnit &&
         row.enteredUnit === cartonUnit &&
         !Number.isInteger(Number(row.enteredQty))
-          ? "Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng"
+          ? "Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng"
           : undefined) ??
         (row.packagingCondition === "SEALED" && loose > 0
-          ? "Hàng nguyên thùng phải đủ số viên theo quy cách — phần lẻ ghi dòng riêng là hàng lẻ"
+          ? "Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
           : undefined) ??
         (row.ownershipDecision === "ACCEPT" && overHeadroom(row.poLineId)
           ? "Tổng nhận vượt số lượng đơn mua còn lại"
@@ -727,7 +727,7 @@ export const InspectionFormPage: React.FC = () => {
                 ? `Phiếu kiểm thay thế cho phiếu ${previousInspectionNo}`
                 : "Phiếu kiểm thay thế cho phiếu trước đó"}
               {inspectionDoc.header.correctionReason
-                ? ` · Lý do: ${inspectionDoc.header.correctionReason}`
+                ? `, Lý do: ${inspectionDoc.header.correctionReason}`
                 : ""}
             </>
           }
@@ -750,13 +750,13 @@ export const InspectionFormPage: React.FC = () => {
       {/* Thông tin chung + Theo dõi tình trạng (2 khối 8:4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Khung Thông tin chung (8 cột) */}
-        <Card className="lg:col-span-8 rounded-lg border border-slate-200 bg-white">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">
+        <Card className="lg:col-span-8 rounded-md border border-border-divider bg-white">
+          <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2 mb-4">
             Thông tin chung
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Đơn mua hàng *
               </label>
               {choosePo ? (
@@ -790,9 +790,9 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">Nhà cung cấp</label>
+              <label className="block text-text-secondary mb-1">Nhà cung cấp</label>
               {targetPoId && poDetailQuery.isFetching && !poData ? (
-                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                <div className="flex h-8 items-center rounded-sm border border-border-divider bg-bg-surface/40 px-3">
                   <InlineValueSkeleton
                     ariaLabel="Đang tải nhà cung cấp"
                     className="w-32"
@@ -809,11 +809,11 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Kho tiếp nhận *
               </label>
               {targetPoId && poDetailQuery.isFetching && !poData ? (
-                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                <div className="flex h-8 items-center rounded-sm border border-border-divider bg-bg-surface/40 px-3">
                   <InlineValueSkeleton
                     ariaLabel="Đang tải kho tiếp nhận"
                     className="w-28"
@@ -830,7 +830,7 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Số phiếu giao NCC
               </label>
               <Input
@@ -842,7 +842,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Người giao hàng
               </label>
               <Input
@@ -854,7 +854,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 SĐT người giao
               </label>
               <Input
@@ -874,7 +874,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Thời điểm nhận *
               </label>
               <Input
@@ -889,14 +889,14 @@ export const InspectionFormPage: React.FC = () => {
         </Card>
 
         {/* Khung Theo dõi tình trạng (4 cột) */}
-        <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
+        <Card className="lg:col-span-4 rounded-md border border-border-divider bg-white">
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2">
               Theo dõi tình trạng
             </h3>
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-700">Trạng thái:</span>
+                <span className="font-medium text-text-secondary">Trạng thái:</span>
                 <Tag
                   color={
                     isConfirmed ? "success" : isCancelled ? "error" : "warning"
@@ -909,9 +909,9 @@ export const InspectionFormPage: React.FC = () => {
                       : "Bản nháp"}
                 </Tag>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <span className="font-medium text-slate-700">Nhập kho:</span>
-                <strong className="text-right text-emerald-700 font-semibold tabular-nums">
+              <div className="flex items-center justify-between gap-2 border-t border-border-divider pt-3">
+                <span className="font-medium text-text-secondary">Nhập kho:</span>
+                <strong className="text-right text-status-success font-semibold tabular-nums">
                   {acceptedSummary.matched.length
                     ? acceptedSummary.text
                     : lines.length
@@ -921,15 +921,15 @@ export const InspectionFormPage: React.FC = () => {
               </div>
               {custodySummary.hasQty && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-700">Tạm giữ:</span>
-                  <strong className="text-right text-amber-700 font-semibold tabular-nums">
+                  <span className="font-medium text-text-secondary">Tạm giữ:</span>
+                  <strong className="text-right text-text-main font-semibold tabular-nums">
                     {custodySummary.text}
                   </strong>
                 </div>
               )}
               {rejectedSummary.hasQty && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-700">Từ chối:</span>
+                  <span className="font-medium text-text-secondary">Từ chối:</span>
                   <strong className="text-right text-status-danger font-semibold tabular-nums">
                     {rejectedSummary.text}
                   </strong>
@@ -941,10 +941,10 @@ export const InspectionFormPage: React.FC = () => {
       </div>
 
       {/* Bảng Chi Tiết Hàng Hóa (Editable Grid) */}
-      <Card className="rounded-lg border border-slate-200 bg-white">
+      <Card className="rounded-md border border-border-divider bg-white">
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <h3 className="text-sm font-bold text-slate-800">
+          <div className="flex items-center justify-between border-b border-border-divider pb-2">
+            <h3 className="text-sm font-bold text-text-main">
               Chi tiết kiểm hàng
             </h3>
           </div>

@@ -138,10 +138,10 @@ export const CustodyReverseModal: React.FC<CustodyReverseModalProps> = ({
 
         <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1 text-text-main">
           <div>
-            • Số phiếu tạm giữ: <span className="font-mono font-semibold">{custody.documentNo}</span>
+            Số phiếu tạm giữ: <span className="font-mono font-semibold">{custody.documentNo}</span>
           </div>
           <div>
-            • Số dòng ảnh hưởng: <span className="font-semibold tabular-nums">{custody.lines?.length ?? 0} dòng</span>
+            Số dòng ảnh hưởng: <span className="font-semibold tabular-nums">{custody.lines?.length ?? 0} dòng</span>
           </div>
         </div>
 

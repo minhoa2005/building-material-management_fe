@@ -1,3 +1,4 @@
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { Form, Select } from '@shared/ui';
 import { RecordPicker } from '../../RecordPicker';
 import { type Resource } from '../../workflow-ui';
@@ -11,9 +12,6 @@ export function WorkflowFilterFields({ resource, section }: { resource: Resource
           )}
           {resource === 'defects' && section === 'primary' && (
             <>
-              <Form.Item name="lotId" label="Lô">
-                <RecordPicker kind="lots" title="Lô hàng" />
-              </Form.Item>
               <Form.Item name="sourceKind" label="Nguồn">
                 <Select
                   allowClear
@@ -23,16 +21,20 @@ export function WorkflowFilterFields({ resource, section }: { resource: Resource
                       value: x,
                       label: ['Nhập', 'Xuất', 'Kiểm kê', 'Điều chuyển', 'Khách trả', 'Tại kho'][i],
                     })
-                  )}
+                  ).filter(option => isDocumentKindVisible(option.value))}
                 />
-              </Form.Item>
-              <Form.Item name="locationId" label="Vị trí">
-                <RecordPicker kind="locations" title="Vị trí kho" />
               </Form.Item>
             </>
           )}
           {resource === 'defects' && section === 'advanced' && (
             <>
+              {/* Lot and location pickers live under "Bộ lọc khác" so the list is visible without scrolling (25/11/2026). */}
+              <Form.Item name="lotId" label="Lô">
+                <RecordPicker kind="lots" title="Lô hàng" />
+              </Form.Item>
+              <Form.Item name="locationId" label="Vị trí">
+                <RecordPicker kind="locations" title="Vị trí kho" />
+              </Form.Item>
               <Form.Item name="ownerPartyId" label="Chủ sở hữu">
                 <RecordPicker kind="parties" title="Chủ hàng" />
               </Form.Item>

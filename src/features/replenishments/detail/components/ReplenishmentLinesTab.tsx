@@ -199,7 +199,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               </div>
               {specParts.length > 0 && (
                 <div className="text-(length:--font-size-sm) text-text-secondary break-words">
-                  {specParts.join(" · ")}
+                  {specParts.join(", ")}
                 </div>
               )}
               {line.product.isActive === false && (
@@ -362,8 +362,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               : null;
 
           return (
-            <div className="space-y-1.5 py-1 flex flex-col items-end">
-              <div className="flex items-center justify-end gap-1.5">
+            <div className="space-y-2 py-1 flex flex-col items-end">
+              <div className="flex items-center justify-end gap-2">
                 <Input
                   type="number"
                   min={0}
@@ -562,7 +562,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             {line.productSku ? `${line.productSku} - ${line.productName}` : line.productName}
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary">
-            {line.colorTone || "Chưa yêu cầu tone"} ·{" "}
+            {line.colorTone || "Chưa yêu cầu tone"},{" "}
             {line.calibre || "Chưa yêu cầu cỡ"}
           </div>
         </div>
@@ -602,7 +602,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       align: "right",
       render: (_, line) =>
         canApprove ? (
-          <div className="space-y-1.5 py-1 flex flex-col items-end">
+          <div className="space-y-2 py-1 flex flex-col items-end">
             <Input
               type="number"
               min={0}
@@ -648,7 +648,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       key: "notes",
       width: 180,
       render: (_, line) => (
-        <div className="space-y-1.5 py-1">
+        <div className="space-y-2 py-1">
           <div className="text-(length:--font-size-sm) text-text-main">{line.notes || "—"}</div>
           {line.purchaseOrderId && (
             <Button

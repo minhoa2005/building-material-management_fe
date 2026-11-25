@@ -1,3 +1,4 @@
+import { isOperationalShortcutVisible } from '@config/salesVisibility';
 import { BellOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { useHasPermission } from '@shared/hooks';
 import { baseApi } from '@shared/lib';
 import { Badge, Button, Pagination, Popover } from '@shared/ui';
 import type { NotificationListDto, NotificationListParams, NotificationUnreadCountDto } from './types';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectEndpoints({
   endpoints: builder => ({
@@ -48,6 +50,7 @@ export function NotificationBell() {
     }, () => undefined);
   }
 
+  const visibleItems = (list.currentData?.items ?? []).filter(item => isOperationalShortcutVisible(item.href));
   const totalUnread = count.currentData?.count ?? 0;
   return <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={next => {
     setOpen(next);
@@ -65,15 +68,15 @@ export function NotificationBell() {
       {list.isFetching && <p role="status">Đang tải thông báo…</p>}
       {list.isError && <p role="alert">Không tải được thông báo. <Button size="small" onClick={() => void list.refetch()}>Thử lại</Button></p>}
       {markState.isError && <p role="alert">Không cập nhật được trạng thái đã đọc.</p>}
-      {!list.isFetching && list.currentData?.total === 0 && <p>Không có thông báo.</p>}
+      {!list.isFetching && list.currentData && visibleItems.length === 0 && <p>Không có thông báo.</p>}
       <ul className="divide-y divide-border-divider">
-        {list.currentData?.items.map(item => <li key={item.id} className="py-2">
+        {visibleItems.map(item => <li key={item.id} className="py-2">
           <Link to={item.href} className={item.readAt ? '' : 'font-semibold'} onClick={() => {
             if (canMark && !item.readAt) read(item.id);
             setOpen(false);
           }}>{item.title}</Link>
           <p>{item.message}</p>
-          <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString('vi-VN')}</time>
+          <time dateTime={item.occurredAt}>{formatDateTimeVi(item.occurredAt)}</time>
           {canMark && !item.readAt && <Button type="link" size="small" onClick={() => read(item.id)}>Đánh dấu đã đọc</Button>}
         </li>)}
       </ul>

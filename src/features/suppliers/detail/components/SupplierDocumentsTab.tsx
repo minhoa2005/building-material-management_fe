@@ -8,6 +8,7 @@ import type {
   SupplierDocumentKind,
 } from '@features/suppliers/api/suppliersApi';
 import { SUPPLIER_DOCUMENT_STATUS_META } from '@features/suppliers/constants';
+import { formatDayVi } from '@shared/lib/format';
 
 export interface SupplierDocumentsTabProps {
   docKind: SupplierDocumentKind;
@@ -108,7 +109,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
       align: 'right',
       render: (dt: string) => (
         <span className="text-(length:--font-size-md) text-text-main tabular-nums">
-          {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
+          {dt ? formatDayVi(dt) : '—'}
         </span>
       ),
     },
@@ -134,7 +135,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({
           items={DOCUMENT_KIND_OPTIONS.map((opt) => {
             const allowed = permissions[opt.key];
             const labelContent = (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 {!allowed ? <LockOutlined aria-hidden="true" className="text-xs" /> : null}
                 <span>{opt.label}</span>
               </span>

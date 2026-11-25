@@ -96,6 +96,8 @@ export const AppSidebar: FC<AppSidebarProps> = ({
     return initials || 'QT';
   }, [displayName, userName]);
 
+  const roleLabel = ({ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' } as Record<string, string>)[role] ?? 'Vai trò tùy chỉnh';
+
   const menuItems: MenuProps['items'] = useMemo(
     () => [
       {
@@ -119,10 +121,10 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
   return (
     <aside
-      id="app-navigation" aria-label="Điều hướng chính" className="app-sidebar flex h-full flex-col overflow-hidden transition-all duration-300"
+      id="app-navigation" aria-label="Điều hướng chính" className="app-sidebar flex h-full flex-col overflow-hidden"
       style={isOpen ? OPEN_STYLE : CLOSED_STYLE}
     >
-      <nav aria-label="Menu nghiệp vụ" className="sidebar-navigation flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
+      <nav aria-label="Menu nghiệp vụ" className="sidebar-navigation flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <div className="sidebar-caption">{navigationCaption(role)}</div>
         {groups.map(group => {
           const hasItems = !!group.items?.length;
@@ -144,7 +146,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                 {group.items?.map(item => <Link key={item.key} to={item.path} aria-current={item.path === activePath ? 'page' : undefined}
                   className={clsx('sidebar-sub-link', item.path === activePath && 'is-active')}>
                   <span className="sidebar-sub-dot" aria-hidden="true" /><span className="sidebar-label">{item.label}</span>
-                  {item.badge != null && <span className="sidebar-badge">{item.badge}</span>}
+                  {item.badge != null && <span className="sidebar-badge" title={`${item.badge} việc đang chờ xử lý`}>{item.badge}</span>}
                 </Link>)}
               </div>
             </>}
@@ -152,22 +154,19 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         })}
       </nav>
 
-      <div className="mx-5 mb-3 text-[11px] text-text-muted">{{ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' }[role] ?? 'Vai trò tùy chỉnh'}</div>
-
       {/* User profile dropdown at the bottom of the sidebar */}
-      <div className="border-t border-border-divider p-3">
+      {/* The role is shown inside the account card: as a separate line it overlapped the last menu items (25/11/2026). */}
+      <div className="shrink-0 border-t border-border-divider p-3">
         <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="topLeft">
-          <div className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-bg-neutral-pill">
+          <button type="button" aria-label={`Tài khoản ${displayName}, mở thông tin tài khoản hoặc đăng xuất`} className="flex w-full cursor-pointer select-none items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left transition-colors hover:bg-bg-neutral-pill">
             <Avatar size={32} style={AVATAR_STYLE} className="shrink-0">
               {userInitials}
             </Avatar>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-bold text-text-main">{displayName}</div>
-              {userEmail ? (
-                <div className="truncate text-[11px] text-text-muted">{userEmail}</div>
-              ) : null}
+              <div className="truncate text-(length:--font-size-md) font-bold text-text-main">{displayName}</div>
+              <div className="truncate text-(length:--font-size-sm) text-text-muted">{roleLabel}{userEmail ? `, ${userEmail}` : ''}</div>
             </div>
-          </div>
+          </button>
         </Dropdown>
       </div>
     </aside>

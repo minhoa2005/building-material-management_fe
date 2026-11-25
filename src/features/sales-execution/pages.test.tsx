@@ -6,7 +6,8 @@ import { Form, Input } from '@shared/ui';
 import { ActionForm, SalesOrdersPage, SalesOrderPage } from './pages';
 import { DeliveryPlanFields } from './DeliveryPlanFields';
 const mocks = vi.hoisted(() => ({ send: vi.fn(), list: vi.fn(), document: vi.fn() }));
-vi.mock('./api', () => ({ useExecutionCommandMutation: () => [mocks.send, { isLoading: false }], useExecutionListQuery: mocks.list, useExecutionDocumentQuery: mocks.document, useSalesExecutionOptionsQuery: () => ({}), useLazySalesEvidenceQuery: () => [vi.fn(), {}], useSalesSourceUploadMutation: vi.fn() }));
+vi.mock('@shared/api/documentCommandApi', () => ({ useDocumentCommandMutation: () => [mocks.send, { isLoading: false }] }));
+vi.mock('./api', () => ({ useExecutionListQuery: mocks.list, useExecutionDocumentQuery: mocks.document, useSalesExecutionOptionsQuery: () => ({}), useLazySalesEvidenceQuery: () => [vi.fn(), {}], useSalesSourceUploadMutation: vi.fn() }));
 vi.mock('@shared/hooks/useCurrentRole', () => ({ useHasPermission: () => true }));
 beforeEach(() => { vi.clearAllMocks(); mocks.list.mockReturnValue({ data: { items: [], total: 0 }, isLoading: false, refetch: vi.fn() }); });
 afterEach(cleanup);
@@ -25,8 +26,8 @@ describe('connected sales workspace', () => {
         mocks.document.mockReturnValue({ data: { id: 'so', documentNo: 'SO-1', version: 1, workflowStatus: 'OPEN', header: {}, items: [],
             deliverySchedule: { documentNo: 'LG-1', deliveries: [{ id: 'd', seq: 1, plannedOn: '2026-12-01T00:00:00Z', warehouseName: 'Kho A', status: 'PLANNED' }] } } });
         render(<MemoryRouter><SalesOrderPage /></MemoryRouter>);
-        expect(screen.getByText(/Lịch giao dự kiến · LG-1/)).toBeInTheDocument();
-        expect(screen.getByText(/Kho A · Dự kiến/)).toBeInTheDocument();
+        expect(screen.getByText(/Lịch giao dự kiến, LG-1/)).toBeInTheDocument();
+        expect(screen.getByText(/Kho A, Dự kiến/)).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Lập phiếu xuất kho' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Hủy đơn và lịch giao' }));
         expect(screen.getByLabelText('Lý do hủy')).toBeInTheDocument();

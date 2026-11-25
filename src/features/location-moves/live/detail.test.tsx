@@ -100,13 +100,13 @@ it('combines general info with move lines without refresh or subtitle and opens 
 
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận số lượng chuyển' }));
   const confirmDialog = await screen.findByRole('dialog');
-  expect(within(confirmDialog).getByText('Xác nhận lượng chuyển · LCV-01')).toBeInTheDocument();
+  expect(within(confirmDialog).getByText('Xác nhận lượng chuyển, LCV-01')).toBeInTheDocument();
   expect(within(confirmDialog).getByRole('button', { name: 'Đóng' })).toBeInTheDocument();
   expect(within(confirmDialog).getByRole('button', { name: 'Xác nhận lượng vừa chuyển' })).toBeInTheDocument();
   fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Đóng' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Lịch sử chuyển hàng' }));
-  const historyTitle = await screen.findByText('Lịch sử lần chuyển · LCV-01');
+  const historyTitle = await screen.findByText('Lịch sử lần chuyển, LCV-01');
   const historyDialog = historyTitle.closest('[role="dialog"]') as HTMLElement;
   expect(historyDialog).toBeInTheDocument();
   expect(within(historyDialog).getByText(/Nguyễn Văn A/)).toBeInTheDocument();
