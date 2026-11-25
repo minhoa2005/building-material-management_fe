@@ -632,6 +632,108 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     expect(await screen.findByText('Edit Replenishment Page')).toBeInTheDocument();
   });
+
+  it('displays cancellation reason, actor, and time on detail banner and history tab when CANCELLED', async () => {
+    const { mockApprovedReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockApprovedReplenishmentDetail,
+            id: '671e00000000000000000106',
+            documentNo: 'RR-CANCELLED-001',
+            workflowStatus: 'CANCELLED',
+            cancelReason: 'Đã điều chuyển hàng từ kho khác sang nên hủy đề nghị',
+            cancelledAt: '2026-11-25T09:30:00.000Z',
+            cancelledBy: { id: 'owner-1', fullName: 'Trần Văn Chủ' },
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000106', 'warehouse', ['replenishment_request:read']);
+
+    expect(await screen.findByText('Đề nghị đã bị hủy')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Đã điều chuyển hàng từ kho khác sang nên hủy đề nghị').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Người hủy: Trần Văn Chủ/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Lịch sử duyệt/i }));
+    expect(screen.getByText('Đã hủy phiếu')).toBeInTheDocument();
+    expect(screen.getByText('Trần Văn Chủ')).toBeInTheDocument();
+  });
+
+  it('displays per-line reduction reason only for reduced lines in table and history tab', async () => {
+    const { mockApprovedReplenishmentDetail } = await import('@test/msw/handlers');
+    const firstLine = mockApprovedReplenishmentDetail.lines[0];
+    const secondLine = {
+      ...firstLine,
+      id: 'line-full-2',
+      lineNo: 2,
+      product: { ...firstLine.product, id: 'prod-2', sku: 'GACH-FULL', name: 'Gạch duyệt đủ' },
+      qtyBase: '20',
+      approvedQtyBase: '20',
+    };
+    const reducedFirstLine = {
+      ...firstLine,
+      id: 'line-reduced-1',
+      qtyBase: '20',
+      approvedQtyBase: '12',
+    };
+    const approval = {
+      id: 'appr-reduce-1',
+      documentVersion: 2,
+      isForCurrentVersion: true,
+      decisionKind: 'REPLENISHMENT_APPROVAL',
+      decision: 'APPROVE' as const,
+      requestedBy: { id: 'wh-1', fullName: 'Nhân viên kho' },
+      decidedBy: { id: 'owner-1', fullName: 'Chủ cửa hàng' },
+      decidedAt: '2026-11-25T08:00:00.000Z',
+      reason: 'Duyệt theo nhu cầu thực tế',
+      lines: [
+        {
+          lineId: 'line-reduced-1',
+          approvedQtyBase: '12',
+          outcome: 'APPROVE',
+          reason: 'Kho còn tồn lô cũ nên giảm bớt số lượng nhập',
+        },
+        {
+          lineId: 'line-full-2',
+          approvedQtyBase: '20',
+          outcome: 'APPROVE',
+          reason: 'Duyệt theo nhu cầu thực tế',
+        },
+      ],
+    };
+
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockApprovedReplenishmentDetail,
+            id: '671e00000000000000000107',
+            documentNo: 'RR-REDUCED-001',
+            workflowStatus: 'APPROVED',
+            lines: [reducedFirstLine, secondLine],
+            latestDecision: approval,
+            approvalHistory: [approval],
+          },
+        }),
+      ),
+    );
+
+    renderApiDetail('671e00000000000000000107', 'warehouse', ['replenishment_request:read']);
+
+    expect(await screen.findByRole('heading', { name: 'RR-REDUCED-001' })).toBeInTheDocument();
+    // Appears in lines table and history tab (forceRender), only for the reduced line.
+    expect(
+      screen.getAllByText('Kho còn tồn lô cũ nên giảm bớt số lượng nhập'),
+    ).toHaveLength(2);
+    expect(screen.getAllByText(/Lý do duyệt giảm:/i)).toHaveLength(2);
+  });
 });
 
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { ArrowLeftOutlined, CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
@@ -25,6 +25,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
   const submitting = useRef(false);
+  const confirmTrigger = useRef<HTMLElement | null>(null);
   const canManage = role === 'accountant' && hasUpdate && order.workflowStatus === 'DRAFT'
     && !!order.warehouse && !!order.supplier;
   const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
@@ -32,6 +33,22 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const canCancel = isAccountant && order.cancellable === true;
   const canClose = isAccountant && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const canReopen = isAccountant && order.reopenable === true;
+
+  const openConfirm = (event: MouseEvent<HTMLElement>) => {
+    confirmTrigger.current = event.currentTarget;
+    if (pending.current?.expectedVersion !== order.version) {
+      pending.current = null;
+      setUncertain(false);
+    }
+    setError('');
+    setConfirming(order);
+  };
+
+  const closeConfirm = () => {
+    if (submitting.current) return;
+    setConfirming(null);
+    requestAnimationFrame(() => confirmTrigger.current?.focus());
+  };
 
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
@@ -56,7 +73,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   return <>
     {canManage && <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
       {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa nháp</Button>}
-      <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={() => { setError(''); setConfirming(order); }}>Mở đơn</Button>
+      <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={openConfirm}>Mở đơn</Button>
     </div>}
     {canReschedule && (
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
@@ -88,9 +105,9 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       />
     )}
     {hasUpdate && confirming && <Dialog open title={`Mở đơn mua ${confirming.documentNo}`}
-      onClose={() => { if (!submitting.current && !uncertain) setConfirming(null); }}
+      onClose={closeConfirm}
       footer={<div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={isLoading || uncertain} onClick={() => setConfirming(null)}>Quay lại</Button>
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={isLoading} onClick={closeConfirm}>Quay lại</Button>
         <Button type="primary" leftIcon={uncertain ? <ReloadOutlined aria-hidden /> : <CheckOutlined aria-hidden />} loading={isLoading}
           aria-label={uncertain ? 'Thử lại' : 'Mở đơn'} onClick={() => void handleConfirm()}>
           {uncertain ? 'Thử lại' : 'Mở đơn'}
@@ -101,7 +118,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
         <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, mọi thay đổi phải theo quy trình điều chỉnh. Thao tác này chưa tăng tồn kho.</p>
         {error && <Alert type="error" showIcon message={error} />}
-        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả xác nhận. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />}
+        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Bạn có thể thử lại hoặc quay lại chi tiết đơn." />}
       </div>
     </Dialog>}
   </>;

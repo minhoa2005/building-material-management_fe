@@ -125,7 +125,7 @@ it('retries an uncertain draft save with the same creation key, then opens the s
   expect(keys[1]).toBe(keys[0]);
 });
 
-it('blocks a fractional carton count and asks for the loose part on its own line', async () => {
+it('blocks a fractional carton count on save before the debounce fires', async () => {
   user();
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
@@ -134,16 +134,45 @@ it('blocks a fractional carton count and asks for the loose part on its own line
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
   expect(qtyInput).toHaveValue('');
-  fireEvent.change(qtyInput, { target: { value: '19' } });
+  fireEvent.change(qtyInput, { target: { value: '16' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị' }));
   const unitOptions = await screen.findAllByText('Thùng');
   fireEvent.click(unitOptions[unitOptions.length - 1]);
-  // 19 pieces at 4/carton converts on the same line to 4.75 cartons without auto-splitting.
+  // A valid count of 16 pieces converts to 4 cartons on the same line.
   expect(screen.getAllByLabelText('Thực nhận')).toHaveLength(1);
-  expect(screen.getByDisplayValue('4.75')).toBeInTheDocument();
-  fireEvent.change(screen.getByDisplayValue('4.75'), { target: { value: '2.5' } });
+  expect(qtyInput).toHaveValue('4');
+  fireEvent.change(qtyInput, { target: { value: '2.5' } });
+  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
-  expect(await screen.findByText(/Số thùng phải là số nguyên/)).toBeInTheDocument();
+  expect(screen.getByText('Giá trị không hợp lệ')).toBeInTheDocument();
+  expect(qtyInput).toHaveAccessibleDescription(/Số thùng phải là số nguyên/);
+});
+
+it('shows the detailed quantity error after typing pauses and clears it after a valid edit', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+  );
+  renderForm('/inspections/create?poId=po');
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
+  fireEvent.change(qtyInput, { target: { value: '3' } });
+  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+
+  const warning = await screen.findByText('Giá trị không hợp lệ');
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.mouseEnter(warning);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(/Hàng nguyên thùng phải đủ số viên/);
+
+  fireEvent.change(qtyInput, { target: { value: '4' } });
+  expect(screen.getByText('Giá trị không hợp lệ')).toBeInTheDocument();
+  await waitFor(() => expect(qtyInput).not.toHaveAttribute('aria-invalid'));
+  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+
+  fireEvent.change(qtyInput, { target: { value: '' } });
+  expect(await screen.findByText('Giá trị không hợp lệ')).toBeInTheDocument();
+  expect(qtyInput).toHaveAccessibleDescription(/Nhập số lớn hơn 0/);
 });
 
 it('reloads a saved draft from line details and updates it with its version', async () => {

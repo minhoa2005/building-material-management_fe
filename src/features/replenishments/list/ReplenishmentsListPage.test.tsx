@@ -69,16 +69,22 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
     expect(screen.getAllByText('Chờ duyệt').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('switches status tabs properly', async () => {
+  it('switches status tabs properly including Đã hủy and omits Quyết định mới nhất column', async () => {
     renderListPage('owner');
 
     const approvedTab = await screen.findByRole('tab', { name: 'Đã duyệt' });
     fireEvent.click(approvedTab);
     expect(approvedTab).toHaveAttribute('aria-selected', 'true');
 
+    const cancelledTab = screen.getByRole('tab', { name: 'Đã hủy' });
+    fireEvent.click(cancelledTab);
+    expect(cancelledTab).toHaveAttribute('aria-selected', 'true');
+
     const draftTab = screen.getByRole('tab', { name: 'Bản nháp' });
     fireEvent.click(draftTab);
     expect(draftTab).toHaveAttribute('aria-selected', 'true');
+
+    expect(screen.queryByRole('columnheader', { name: 'Quyết định mới nhất' })).not.toBeInTheDocument();
   });
 
   it('allows entering a debounced search term for documentNo without a search button', async () => {
