@@ -243,6 +243,6 @@ it('opens direct receipt types in-page without PURCHASE in the selector and link
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại phiếu nhập' }));
   expect(screen.queryByTitle('Nhập mua hàng')).not.toBeInTheDocument();
-  expect(screen.queryByTitle('Nhập hàng khách trả')).not.toBeInTheDocument();
+  expect(screen.getByTitle('Nhập hàng khách trả')).toBeInTheDocument();
   expect(screen.queryByTitle('Nhập giao thất bại')).not.toBeInTheDocument();
 });

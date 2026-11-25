@@ -523,7 +523,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions.filter(permission => !['customer_return:read', 'failed_delivery:read'].includes(permission)),
+      anyPermissions: receiptReadPermissions.filter(permission => permission !== 'failed_delivery:read'),
       sidebar: {
         label: 'Phiếu nhập',
         key: '/receipts',
@@ -552,7 +552,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi tiết phiếu nhập',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions.filter(permission => !['customer_return:read', 'failed_delivery:read'].includes(permission)),
+      anyPermissions: receiptReadPermissions.filter(permission => permission !== 'failed_delivery:read'),
     },
   },
   {
@@ -887,6 +887,26 @@ export const routesConfig: AppRouteItem[] = [
       requiredPermission: 'replenishment_request:update',
       allowedRoles: ['warehouse', 'sales'],
     },
+  },
+  {
+    path: '/returns',
+    lazyComponent: lazy(() => import('@features/return-workflows/customer-pages').then(m => ({ default: m.ReturnsListPage }))),
+    meta: {
+      title: 'Hàng khách trả',
+      requiresAuth: true,
+      requiredPermission: 'customer_return:read',
+      sidebar: { label: 'Hàng khách trả', key: '/returns', order: 22 },
+    },
+  },
+  {
+    path: '/returns/create',
+    lazyComponent: lazy(() => import('@features/return-workflows/customer-pages').then(m => ({ default: m.ReturnsCreatePage }))),
+    meta: { title: 'Tạo yêu cầu khách trả hàng', requiresAuth: true, requiredPermission: 'customer_return:create' },
+  },
+  {
+    path: '/returns/:id',
+    lazyComponent: lazy(() => import('@features/return-workflows/customer-pages').then(m => ({ default: m.ReturnsDetailPage }))),
+    meta: { title: 'Chi tiết hàng khách trả', requiresAuth: true, requiredPermission: 'customer_return:read' },
   },
   {
     path: '/supplier-returns/create',

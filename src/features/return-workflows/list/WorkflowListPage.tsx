@@ -9,6 +9,7 @@ import { WorkflowFilterFields } from './components/WorkflowFilterFields';
 import { workflowStatuses } from './workflowStatuses';
 import { errorText, paths, status, statusColor, titles, createLabels, recordNames, type Resource } from '../workflow-ui';
 import { formatDateTimeVi } from '@shared/lib/format';
+import { isSalesRouteVisible } from '@config/salesVisibility';
 
 export function WorkflowListPage({ resource }: { resource: Resource }) {
   const [filterForm] = Form.useForm();
@@ -62,7 +63,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
                 </Button>
               </Link>
             )}
-            {resource === 'customer-returns' && optionQuery.data?.permissions.includes('customer_return:inspect') && (
+            {resource === 'customer-returns' && isSalesRouteVisible('/failed-deliveries') && optionQuery.data?.permissions.includes('failed_delivery:read') && (
               <Link className="w-full sm:w-auto" to="/failed-deliveries">
                 <Button className="w-full sm:w-auto" type="default">Giao thất bại</Button>
               </Link>
@@ -100,7 +101,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               />
             </Form.Item>
             <WorkflowFilterFields resource={resource} section="primary" />
-            {['customer-returns', 'failed-deliveries'].includes(resource) &&
+            {['customer-returns', 'failed-deliveries'].includes(resource) && isSalesRouteVisible('/failed-deliveries') &&
               optionQuery.data?.permissions.includes('customer_return:inspect') && (
                 <Form.Item label="Loại hàng quay về">
                   <Select

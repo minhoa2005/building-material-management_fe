@@ -72,7 +72,8 @@ it('fills and locks the customer name from a Goods Issue snapshot', async () => 
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách phiếu PX-01'));
   expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeDisabled();
 });
-it('stages validated source items in a table before creating the return request', async () => {
+it.each(['', '  EXT-SO-019  '])('stages a posted issue before creating a return with optional reference %j', async reference => {
+  state.sourceRows[0].documentKind = 'GI_SALE';
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   expect(screen.getByRole('heading', { name: 'Tạo đề nghị khách trả hàng' })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
@@ -85,6 +86,7 @@ it('stages validated source items in a table before creating the return request'
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 1' })).toHaveValue('4');
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
+  fireEvent.change(screen.getByRole('textbox', { name: /Mã đơn bán/ }), { target: { value: reference } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: 'Dòng chưa thêm' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   await screen.findByText('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');
@@ -92,7 +94,10 @@ it('stages validated source items in a table before creating the return request'
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
-  expect(state.mutate.mock.calls[0][0].body).toMatchObject({ customerName: 'Khách từ phiếu xuất', lines: [{ salesIssueLineId: 'source', qtyBase: '4', reason: 'Khách trả hàng' }] });
+  const { body } = state.mutate.mock.calls[0][0];
+  expect(body).toMatchObject({ customerName: 'Khách từ phiếu xuất', lines: [{ salesIssueLineId: 'source', qtyBase: '4', reason: 'Khách trả hàng' }] });
+  expect(body.salesOrderReference).toBe(reference.trim() || undefined);
+  expect(body).not.toHaveProperty('salesOrderId');
 });
 it('does not silently propose scrapping or prefill an observed defect quantity', () => {
   render(<MemoryRouter><WorkflowCreatePage resource="defects" /></MemoryRouter>);
