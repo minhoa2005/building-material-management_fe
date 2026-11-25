@@ -43,7 +43,7 @@ async function fillManualForm(quantity = '4') {
   fireEvent.click(await screen.findByText('K1, Kho 1'));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
   fireEvent.click(await screen.findByText('SKU1 · Gạch'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Mã tham chiếu' }), { target: { value: 'MISA-001' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mã chứng từ bên ngoài' }), { target: { value: 'MISA-001' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
 }
 it('hides sale issue creation and keeps other issue options with Sales detached', () => {
