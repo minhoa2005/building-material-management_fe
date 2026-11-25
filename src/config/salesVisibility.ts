@@ -1,6 +1,6 @@
 const salesPaths = [
   '/sales', '/orders', '/sales-orders', '/outbound-deliveries', '/picking-tasks', '/issue-requests',
-  '/warehouse/sales-orders', '/warehouse/outbound-deliveries', '/returns', '/failed-deliveries',
+  '/warehouse/sales-orders', '/warehouse/outbound-deliveries', '/failed-deliveries',
 ];
 
 function matchesPath(href: string, root: string) {
@@ -14,7 +14,7 @@ export function isSalesRouteVisible(href: string) {
 
 const salesDocumentKinds = new Set<unknown>([
   'SALES_ORDER', 'ISSUE_REQUEST', 'OUTBOUND_DELIVERY', 'GI_SALE',
-  'CUSTOMER_RETURN', 'FAILED_DELIVERY', 'HISTORICAL_DELIVERY',
+  'FAILED_DELIVERY', 'HISTORICAL_DELIVERY',
 ]);
 
 export function isDocumentKindVisible(kind: unknown) {
@@ -30,6 +30,6 @@ export function isOperationalShortcutVisible(href: string) {
   if (!isSalesRouteVisible(href)) return false;
   const documentId = href.split(/[/?#]/)[2] ?? '';
   if (matchesPath(href, '/goods-issues')) return /^PXK-/i.test(documentId);
-  if (matchesPath(href, '/receipts')) return /^(PNM|PNK|PN%C4%90C|PNĐC)-/i.test(documentId);
+  if (matchesPath(href, '/receipts')) return /^(PNM|PNK|PNKT|PN%C4%90C|PNĐC)-/i.test(documentId);
   return true;
 }

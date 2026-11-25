@@ -16,10 +16,10 @@ export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocke
   const navigate = useNavigate(), [sourceId, setSource] = useState(initialSourceId), [search, setSearch] = useState(''), [page, setPage] = useState(1);
   const q = useDebounce(search.trim(), 300), resource = reason === 'SUPPLIER_RETURN' ? 'supplier-returns' : 'defects';
   const transfers = useLiveTransfersQuery({ page, limit: 25, ...(q && { q }), status: 'APPROVED' }, { skip: reason !== 'TRANSFER' });
-  const workflows = useWorkflowListQuery({ resource, page, ...(q && { search: q }), ...(reason === 'SCRAP' && { filters: { disposition: 'SCRAP' } }) }, { skip: reason === 'TRANSFER' });
+  const workflows = useWorkflowListQuery({ resource, page, ...(q && { search: q }), filters: reason === 'SUPPLIER_RETURN' ? { status: 'READY,PARTIAL' } : { disposition: 'SCRAP' } }, { skip: reason === 'TRANSFER' });
   const detail = useWorkflowDetailQuery({ resource, id: sourceId }, { skip: reason === 'TRANSFER' || !sourceId });
   const options = useWorkflowOptionsQuery(undefined, { skip: reason === 'TRANSFER' || !sourceId });
-  const records = reason === 'TRANSFER' ? (transfers.currentData?.items || []).map(d => ({ id: d.id, documentNo: d.documentNo })) : (workflows.currentData?.items || []).filter(d => reason === 'SUPPLIER_RETURN' ? ['READY', 'PARTIAL'].includes(d.workflowStatus) : !['CANCELLED', 'CLOSED', 'COMPLETED'].includes(d.workflowStatus)).map(d => ({ id: d._id, documentNo: d.documentNo }));
+  const records = reason === 'TRANSFER' ? (transfers.currentData?.items || []).map(d => ({ id: d.id, documentNo: d.documentNo })) : (workflows.currentData?.items || []).filter(d => reason === 'SUPPLIER_RETURN' || !['CANCELLED', 'CLOSED', 'COMPLETED'].includes(d.workflowStatus)).map(d => ({ id: d._id, documentNo: d.documentNo }));
   const total = reason === 'TRANSFER' ? transfers.currentData?.total || 0 : workflows.currentData?.total || 0;
   const source = detail.currentData;
   const sourceRule = reason === 'TRANSFER' ? 'Chọn yêu cầu điều chuyển đã duyệt còn lượng chưa xuất.' : reason === 'SUPPLIER_RETURN' ? 'Chọn đề nghị có thỏa thuận trả NCC, ở trạng thái sẵn sàng hoặc đang trả dở.' : 'Chọn báo cáo có phương án hủy đã duyệt còn lượng chưa thực hiện.';
@@ -31,9 +31,10 @@ export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocke
     </label><div className="mt-4 flex items-center gap-3"><Button variant="outline" disabled={locked || page <= 1} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page}</span><Button variant="outline" disabled={locked || page * 25 >= total} onClick={() => setPage(page + 1)}>Sau</Button></div>
       {(transfers.error || workflows.error) && <Alert type="error" title="Chưa tải được chứng từ nguồn." action={<Button onClick={() => void (reason === 'TRANSFER' ? transfers.refetch() : workflows.refetch())}>Thử lại</Button>} />}
     </SectionCard>
-    {reason === 'TRANSFER' ? sourceId && <TransferIssueForm key={sourceId} id={sourceId} setLocked={setLocked} /> : sourceId && (detail.isFetching || options.isFetching) ? <Loader label="Đang tải chứng từ nguồn…" /> : (detail.error || options.error) ? <Alert type="error" title="Không tải được chứng từ nguồn." /> : source && options.data ? reason === 'SCRAP' && !scrapSource?.dispositions?.length ? <Alert type="info" title="Chứng từ chưa có phần hủy được duyệt còn cần thực hiện." /> : <SectionCard title={reason === 'SUPPLIER_RETURN' ? 'Xuất trả theo thỏa thuận NCC' : 'Thực hiện hủy theo phương án'}>
-      <CommandForm key={sourceId + reason} resource={resource} doc={reason === 'SCRAP' ? scrapSource! : source} action={reason === 'SCRAP' ? 'execute' : 'dispatch'} o={options.data} onDone={() => navigate((reason === 'SCRAP' ? '/defective-goods/' : '/supplier-returns/') + encodeURIComponent(sourceId))} />
-    </SectionCard> : null}
+    {reason === 'TRANSFER' ? sourceId && <TransferIssueForm key={sourceId} id={sourceId} setLocked={setLocked} /> : source && options.data ? reason === 'SUPPLIER_RETURN' && !locked && !['READY', 'PARTIAL'].includes(source.workflowStatus) ? <Alert type="info" title="Đề nghị không còn ở trạng thái cho phép xuất trả." action={<Button to={`${sourcePath}/${encodeURIComponent(sourceId)}`}>Xem đề nghị</Button>} /> : reason === 'SCRAP' && !scrapSource?.dispositions?.length ? <Alert type="info" title="Chứng từ chưa có phần hủy được duyệt còn cần thực hiện." /> : <SectionCard title={reason === 'SUPPLIER_RETURN' ? 'Xuất trả theo thỏa thuận NCC' : 'Thực hiện hủy theo phương án'}>
+      {reason === 'SUPPLIER_RETURN' && source.warehouseName && <p className="mb-4 text-sm text-text-secondary">Kho xuất: {source.warehouseName}</p>}
+      <CommandForm key={sourceId + reason} resource={resource} doc={reason === 'SCRAP' ? scrapSource! : source} action={reason === 'SCRAP' ? 'execute' : 'dispatch'} o={options.data} onLockChange={reason === 'SUPPLIER_RETURN' ? setLocked : undefined} onDone={() => navigate(`${sourcePath}/${encodeURIComponent(sourceId)}`)} />
+    </SectionCard> : sourceId && (detail.isFetching || options.isFetching) ? <Loader label="Đang tải chứng từ nguồn…" /> : (detail.error || options.error) ? <Alert type="error" title="Không tải được chứng từ nguồn." action={<Button onClick={() => { void detail.refetch(); void options.refetch(); }}>Thử lại</Button>} /> : null}
   </>;
 }
 

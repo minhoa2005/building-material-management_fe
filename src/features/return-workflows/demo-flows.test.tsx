@@ -1,5 +1,5 @@
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
-import { cleanup, render as renderUi, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ConfigProvider } from '@shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -318,7 +318,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         documentKind: 'CUSTOMER_RETURN',
         workflowStatus: 'OPEN',
         version: 1,
-        header: { intakeMode: 'DIRECT' },
+        header: { intakeMode: 'DIRECT', salesOrderReference: 'EXT-SO-019' },
         lines: [
           {
             _id: 'cr-line-1',
@@ -331,6 +331,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       };
       const detail1 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
       expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+      expect(screen.getByText('EXT-SO-019')).toBeInTheDocument();
       detail1.unmount();
 
       // 3. Sales makes commercial decision
@@ -482,6 +483,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
 
       // Stage 4: Accountant closes supplier return
       state.document.workflowStatus = 'ACKNOWLEDGED';
+      state.document.lines![0].progress = { requested: '100', agreed: '100', dispatched: '100', acknowledged: '100', remaining: '0' };
       const detail4 = renderRoute(
         <SupplierReturnsDetailPage />,
         '/supplier-returns/:id',
@@ -489,6 +491,30 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       );
       expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
       detail4.unmount();
+
+      state.document.canCloseSupplierReturn = false;
+      renderRoute(<SupplierReturnsDetailPage />, '/supplier-returns/:id', '/supplier-returns/sr-01');
+      expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument();
+    });
+
+    it('reuses the same closure request when the connection drops during confirmation', async () => {
+      state.role = 'accountant';
+      state.document = {
+        _id: 'sr-retry', documentNo: 'SR-RETRY', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 4, canCloseSupplierReturn: true,
+      };
+      state.mutate.mockReturnValueOnce({ unwrap: async () => { throw { status: 'FETCH_ERROR' }; } });
+      renderRoute(<SupplierReturnsDetailPage />, '/supplier-returns/:id', '/supplier-returns/sr-retry');
+      fireEvent.click(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' }));
+      const formDialog = within(await screen.findByRole('dialog', { name: 'Đối chiếu và đóng phiếu' }));
+      fireEvent.change(formDialog.getByRole('textbox', { name: /Lý do/ }), { target: { value: 'Đủ chứng từ và khớp thực nhận' } });
+      fireEvent.submit(formDialog.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }).closest('form')!);
+      const review = within((await screen.findByText('Xác nhận phạm vi thực hiện')).closest<HTMLElement>('[role="dialog"]')!);
+      fireEvent.click(review.getByRole('button', { name: 'Xác nhận thực hiện' }));
+      const retry = await review.findByRole('button', { name: 'Thử lại đúng thao tác' });
+      expect(review.getByRole('button', { name: 'Quay lại chỉnh sửa' })).toBeDisabled();
+      fireEvent.click(retry);
+      await waitFor(() => expect(state.mutate).toHaveBeenCalledTimes(2));
+      expect(state.mutate.mock.calls[1][0]).toEqual(state.mutate.mock.calls[0][0]);
     });
   });
 
@@ -502,7 +528,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('tab', { name: 'Giữ chỗ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Chứng cứ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Lịch sử thao tác' })).toBeInTheDocument();
-      expect(screen.queryByText('CR-2026-001')).not.toBeInTheDocument();
+      expect(screen.getByText('CR-2026-001')).toBeInTheDocument();
       trace.unmount();
     });
   });

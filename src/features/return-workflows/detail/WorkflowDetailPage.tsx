@@ -6,15 +6,18 @@ import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Modal, PageContainer, PageHeader, Table, Tag, DetailPageSkeleton } from '@shared/ui';
 import { formatDate } from '@shared/lib';
 import { formatQuantity } from '@shared/lib/format';
+import { compareDecimal } from '@shared/lib/decimal';
 import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../api';
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { CommandForm, type Action } from '../command';
+import { commandLimit } from '../commandQuantities';
 import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
 
 export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const { id = '' } = useParams();
   const [action, setAction] = useState<Action>();
+  const [commandLocked, setCommandLocked] = useState(false);
   const query = useWorkflowDetailQuery({ resource, id });
   const optionsQuery = useWorkflowOptionsQuery();
   const doc = query.data;
@@ -35,6 +38,13 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const can = (permission: string) => optionsQuery.data?.permissions.includes(permission) ?? false;
   const actions: [Action, string][] = [];
   const s = doc.workflowStatus;
+  const supplierReturn = resource === 'supplier-returns';
+  const unsettledLines = (supplierReturn ? doc.lines ?? [] : []).filter(line => {
+    const progress = line.progress;
+    return progress?.agreed === undefined || progress.dispatched === undefined || progress.acknowledged === undefined ||
+      compareDecimal(progress.dispatched, progress.agreed) !== 0 || compareDecimal(progress.acknowledged, progress.dispatched) !== 0;
+  });
+  const canCloseSupplierReturn = supplierReturn && (doc.canCloseSupplierReturn ?? (Boolean(doc.lines?.length) && unsettledLines.length === 0));
   if (resource === 'defects') {
     const proposals = doc.dispositions ?? [];
     if (can('defect:create') && ['OPEN', 'PARTIAL'].includes(s) && doc.lines?.some(line => line.progress?.proposable === undefined || Number(line.progress.proposable) > 0)) actions.push(['proposals', 'Đề xuất xử lý mới']);
@@ -69,6 +79,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       actions.push(['acknowledgement', 'Ghi biên nhận NCC']);
     if (
       can('supplier_return:close') &&
+      canCloseSupplierReturn &&
       ['ACKNOWLEDGED', 'AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s)
     )
       actions.push(['close', 'Đối chiếu và đóng phiếu']);
@@ -76,6 +87,14 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
 
   const receiptKind = resource === 'customer-returns' ? 'CUSTOMER_RETURN'
     : resource === 'failed-deliveries' ? 'FAILED_DELIVERY' : undefined;
+  const dispatchDocs = supplierReturn ? (doc.linkedDocuments ?? []).filter(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
+  const hasDispatch = dispatchDocs.length > 0 || ['DISPATCHED', 'ACKNOWLEDGED'].includes(s);
+  const hasPendingAcknowledgement = dispatchDocs.some(link => link.lines?.some(line => commandLimit('acknowledgement', resource, line, doc) !== '0'));
+  const hasAgreement = Boolean(doc.agreements?.length) || ['READY', 'PARTIAL', 'DISPATCHED', 'ACKNOWLEDGED', 'COMPLETED'].includes(s);
+  const hasDisputedAcknowledgement = dispatchDocs.some(link => link.document?.acknowledgements?.some(entry => entry.workflowStatus !== 'SUPERSEDED' && (entry.items ?? entry.lines ?? []).some(line => ['REJECTED', 'DAMAGED'].includes(line.details?.outcome ?? ''))));
+  const closed = ['COMPLETED', 'CLOSED'].includes(s);
+  const preferred = (['close', ...(hasPendingAcknowledgement || s === 'DISPATCHED' ? ['acknowledgement'] : []), 'dispatch', 'agreement', 'acknowledgement'] as Action[]).find(key => actions.some(([candidate]) => candidate === key));
+  const renderAction = ([key, label]: [Action, string], primary: boolean) => <Button key={key} className="w-full min-[769px]:w-auto" type={primary ? 'primary' : 'default'} onClick={() => setAction(key)}>{label}</Button>;
   const canCreateReceipt = receiptKind && can(receiptCreatePermission[receiptKind]) && Boolean(doc.receivableLines?.length);
   const warehouseName = doc.warehouseName ||
     optionsQuery.data?.warehouses.find((x) => x._id === doc.header?.warehouseId)?.name ||
@@ -85,6 +104,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const details = [
     { label: 'Kho', value: warehouseName },
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
+    ...(resource === 'customer-returns' ? [{ label: 'Mã đơn bán tham chiếu', value: doc.header?.salesOrderReference || '—' }] : []),
     { label: 'Phiên bản', value: String(doc.version) },
     { label: 'Ngày tạo', value: doc.createdAt ? formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh') : '—' },
     { label: 'Ghi chú', value: doc.note || doc.header?.reason || '—' },
@@ -113,21 +133,37 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 Lập phiếu nhập
               </Button>
             )}
-            {actions.map(([key, label], index) => (
-              <Button
-                key={key}
-                type={!canCreateReceipt && index === 0 ? 'primary' : 'default'}
-                onClick={() => setAction(key)}
-              >
-                {label}
-              </Button>
-            ))}
+            {!supplierReturn && actions.map((item, index) => renderAction(item, !canCreateReceipt && index === 0))}
             <ExcelDocumentExportButton document={doc} title={doc.documentNo} />
           </div>
         }
       />
 
       {query.error && <Alert type="error" showIcon message={errorText(query.error)} className="rounded-xl border-border-divider shadow-xs" />}
+
+      {supplierReturn && <Card title="Tiến độ trả nhà cung cấp" className="min-w-0 rounded-xl border-border-divider">
+        <div className="space-y-4">
+          <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[769px]:grid-cols-4">
+            {[
+              { title: 'Xác minh thỏa thuận', role: 'Kế toán', state: closed || hasAgreement ? 'Đã xác minh' : s === 'REFUSED' ? 'NCC từ chối' : 'Chờ xác minh' },
+              { title: 'Xuất trả hàng', role: 'Nhân viên kho', state: hasDispatch ? s === 'PARTIAL' ? 'Đã có đợt xuất' : 'Đã xuất trả' : closed ? 'Không phát sinh xuất trả' : 'Chưa xuất' },
+              { title: 'Ghi biên nhận NCC', role: 'Kế toán', state: hasDisputedAcknowledgement ? 'Có dòng cần đối chiếu' : hasDispatch ? hasPendingAcknowledgement || s === 'DISPATCHED' || s === 'PARTIAL' ? 'Đối chiếu từng đợt' : 'Đã ghi nhận' : closed ? 'Không phát sinh biên nhận' : 'Chưa có phiếu xuất' },
+              { title: 'Đối chiếu và đóng phiếu', role: 'Kế toán', state: closed ? 'Đã đóng' : canCloseSupplierReturn ? 'Đã khớp số lượng' : 'Chưa khớp số lượng' },
+            ].map((step, index) => <li key={step.title} className="min-w-0 space-y-1 border-t border-border-divider pt-3">
+              <div className="font-semibold text-text-main">{index + 1}. {step.title}</div>
+              <div className="text-sm text-text-secondary">{step.role}</div>
+              <div className="text-sm text-text-main">{step.state}</div>
+            </li>)}
+          </ol>
+          {s === 'PARTIAL' && <Alert type="info" showIcon message="Phiếu còn xử lý một phần. Có thể xuất tiếp hoặc ghi biên nhận cho các đợt đã xuất." />}
+          {s === 'REFUSED' && <Alert type="warning" showIcon message="Nhà cung cấp từ chối. Xem thỏa thuận, biên nhận và chứng cứ để đối chiếu." />}
+          {!closed && hasDisputedAcknowledgement && <Alert type="warning" showIcon message="Có biên nhận từ chối hoặc ghi nhận hàng hỏng. Đối chiếu chứng cứ và đính chính biên nhận nếu cần trước khi đóng phiếu." />}
+          {!closed && can('supplier_return:close') && !canCloseSupplierReturn && unsettledLines.length > 0 && hasAgreement && <Alert type="info" showIcon message={`Còn ${unsettledLines.length} dòng chưa khớp lượng thỏa thuận, thực xuất và NCC xác nhận. Kiểm tra bảng tiến độ từng dòng trước khi đóng phiếu.`} />}
+          {optionsQuery.isLoading && <p role="status" className="text-sm text-text-secondary">Đang tải thao tác được phép…</p>}
+          {optionsQuery.isError && <Alert type="error" showIcon message="Chưa tải được thao tác được phép." action={<Button onClick={() => void optionsQuery.refetch()}>Thử lại</Button>} />}
+          {actions.length > 0 && <div className="flex flex-wrap gap-2">{[...actions.filter(([key]) => key === preferred), ...actions.filter(([key]) => key !== preferred)].map(item => renderAction(item, item[0] === preferred))}</div>}
+        </div>
+      </Card>}
 
       <Card title="Thông tin chung" className="rounded-xl border-border-divider shadow-xs">
         <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
@@ -159,6 +195,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
               ),
             },
+            ...(resource === 'customer-returns'
+              ? [{ title: 'Lý do trả', render: (_: unknown, line: Line) => line.details?.reason || '—' }]
+              : []),
             {
               title: 'Lô',
               dataIndex: 'lotId',
@@ -306,7 +345,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       <Modal
         title={actions.find(([key]) => key === action)?.[1]}
         open={!!action}
-        onCancel={() => setAction(undefined)}
+        onCancel={() => { if (!commandLocked) setAction(undefined); }}
+        closable={!commandLocked}
+        keyboard={!commandLocked}
         footer={null}
         destroyOnHidden
         mask={{ closable: false }}
@@ -319,7 +360,9 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
             doc={doc}
             action={action}
             o={optionsQuery.data}
+            onLockChange={supplierReturn ? setCommandLocked : undefined}
             onDone={() => {
+              setCommandLocked(false);
               setAction(undefined);
               query.refetch();
             }}
