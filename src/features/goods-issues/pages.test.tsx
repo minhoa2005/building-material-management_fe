@@ -138,11 +138,17 @@ it('associates invalid quantities with their fields and preserves the entered va
   expect(plan).toHaveAccessibleDescription('Nhập số lượng lớn hơn 0, tối đa 6 số lẻ.');
   expect(mocks.update).not.toHaveBeenCalled();
 });
-it('Sales creates an order before Warehouse issues stock', () => {
+it('Sales creates a standalone SALE issue from an external reference', async () => {
  mocks.salesOnly = true; renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
- expect(screen.getByText('Sales lập đơn bán; Kho lập phiếu xuất theo đơn.')).toBeInTheDocument();
- expect(screen.getByRole('button', {name:'Tạo đơn bán'})).toBeInTheDocument();
- expect(screen.queryByRole('textbox', {name:'Mã tham chiếu'})).not.toBeInTheDocument();
+ fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
+ fireEvent.click(await screen.findByText('K1 · Kho 1'));
+ fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
+ fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+ fireEvent.change(screen.getByRole('textbox', { name: 'Mã tham chiếu' }), { target: { value: 'MISA-001' } });
+ fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: '4' } });
+ fireEvent.click(screen.getByRole('button', { name: 'Gửi phiếu chờ duyệt' }));
+ await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+ expect(mocks.create.mock.calls[0][0]).toMatchObject({ issueKind: 'SALE', referenceNo: 'MISA-001', lines: [{ productId: 'product', quantity: '4' }] });
 });
 it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece result', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
