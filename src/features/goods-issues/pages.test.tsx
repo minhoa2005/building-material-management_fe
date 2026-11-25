@@ -12,7 +12,7 @@ vi.mock('./api', () => ({
   useDirectIssueOptionsQuery: () => ({ currentData: {orders: [], warehouses: [], stockSources: []} }),
   useGoodsIssuesQuery: (filters: unknown) => { mocks.list(filters); return { currentData: { items: [mocks.detail], total: 1 }, refetch: vi.fn() }; },
   useGoodsIssueQuery: () => ({ currentData: mocks.detail, error: mocks.readError ? { status: 'FETCH_ERROR' } : undefined, refetch: vi.fn() }),
-  useGoodsIssueOptionsQuery: () => ({ data: { salesOnly: mocks.salesOnly, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], warehouses: [{ id: 'warehouse', code: 'K1', name: 'Kho 1' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } }),
+  useGoodsIssueOptionsQuery: ({ warehouseId }: { warehouseId?: string }) => warehouseId ? { currentData: { availableByProduct: warehouseId === 'warehouse' ? { product: '20' } : { product: '2' } } } : { data: { salesOnly: mocks.salesOnly, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], warehouses: [{ id: 'warehouse', code: 'K1', name: 'Kho 1' }, { id: 'warehouse2', code: 'K2', name: 'Kho 2' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } },
   useCreateGoodsIssueMutation: () => [mocks.create, { isLoading: false }], useUpdateGoodsIssueMutation: () => [mocks.update], useGoodsIssueCommandMutation: () => [mocks.command], useConfirmIssuePickingMutation: () => [mocks.confirm],
 }));
 afterEach(cleanup);
@@ -41,7 +41,10 @@ async function fillManualForm(quantity = '4') {
   fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
   fireEvent.click(await screen.findByText('K1, Kho 1'));
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
+  const search = () => screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' });
+  await waitFor(() => expect(search()).toBeEnabled());
+  fireEvent.mouseDown(search());
+  fireEvent.change(search(), { target: { value: 'SKU1' } });
   fireEvent.click(await screen.findByText('SKU1 · Gạch'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Mã chứng từ bên ngoài' }), { target: { value: 'MISA-001' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
@@ -55,14 +58,27 @@ it('hides sale issue creation and keeps other issue options with Sales detached'
 });
 it('adds a searched product to an editable issue list and removes it', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
-  expect(screen.getByText('Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.')).toBeInTheDocument();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
-  fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+  expect(screen.getByText('Chọn kho xuất để thêm sản phẩm.')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' })).toBeDisabled();
+  await fillManualForm();
   expect(screen.getByRole('textbox', { name: 'Số lượng 1' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Đơn vị 1' })).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Ghi chú dòng 1' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Bỏ sản phẩm 1' }));
   expect(screen.queryByRole('textbox', { name: 'Số lượng 1' })).not.toBeInTheDocument();
+});
+it('keeps entered quantities when the warehouse changes and requires fixing shortages', async () => {
+  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+  await fillManualForm();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
+  fireEvent.click(await screen.findByText('K2, Kho 2'));
+  const quantity = screen.getByRole('textbox', { name: 'Số lượng 1' });
+  expect(quantity).toHaveValue('4');
+  expect(await screen.findByText(/Kho chỉ còn 2 Viên/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' })).toBeDisabled();
+  fireEvent.change(quantity, { target: { value: '2' } });
+  await waitFor(() => expect(screen.queryByText(/Kho chỉ còn 2 Viên/)).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' })).toBeEnabled();
 });
 it('creates from a manually entered order code without a local order and keeps the payload on uncertain retry', async () => {
   mocks.create.mockReturnValueOnce({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) });
