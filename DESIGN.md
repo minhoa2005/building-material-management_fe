@@ -39,7 +39,7 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
   | Adjacent buttons; toolbar items; filter tags | 8px | `gap-2` |
 
 - Control heights come from the theme: 32px (compact, table rows and toolbars), 40px (default), 48px (large). Primary buttons on mobile are at least 40px high.
-- Use one radius token per control family: Button, Input, Select, and Card share the same `--radius-*` token. Do not mix radii on one screen.
+- Radii follow a 4px ladder and the concentric rule (inner radius = outer radius minus the padding between them, never below 4): `--radius-xs` 4px (tags, checkboxes), `--radius-md` 8px (Button, Input, Select, up to 40px high), `--radius-lg` 12px (48px controls and items nested in a card), `--radius-xl` 16px (Card, panel, table container), `--radius-2xl` 20px (Modal, Drawer). Button, Input, and Select share one token. Supporting browsers draw these corners as continuous curves (`corner-shape: squircle`); circles and pills keep plain radii.
 - Modal and drawer widths use the `--size-modal-*` and `--size-drawer-width` tokens, not ad hoc pixel widths.
 - Group related information with whitespace and headings before adding borders or nested cards.
 - Make the page title, current context, and next action obvious. Allow one primary action per section; use secondary, text, or overflow actions for the rest.
