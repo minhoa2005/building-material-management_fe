@@ -15,8 +15,11 @@ function setup(editable=true) {
   const outline=new THREE.LineSegments();
   const target:ScenePallet={mesh,outline,selection:{zoneId:'z',slotId:'s',palletId:'p'},origin:{x:0,y:0},rotation:0};
   const controls={enabled:true},onSelect=vi.fn(),onMove=vi.fn<(selection:PalletSelection,position:Point)=>boolean>(()=>true);
-  const cleanup=bindPalletInteraction(canvas,camera,controls,[target],()=>({editable,onSelect,onMove}));
-  return {canvas,controls,mesh,onSelect,onMove,cleanup};
+  const onSelectSlot=vi.fn();
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial());
+  const cleanup=bindPalletInteraction(canvas,camera,controls,[target],()=>({editable,onSelect,onMove,onSelectSlot}),
+    [{mesh:floor,zoneId:'zone',slotId:'slot'}]);
+  return {canvas,controls,mesh,onSelect,onMove,onSelectSlot,cleanup};
 }
 it('picks the 3D mesh, previews movement and commits once on release',()=>{
   const test=setup();
@@ -32,6 +35,17 @@ it('selects on a click without issuing a move',()=>{
   const test=setup();fireEvent.pointerDown(test.canvas,{clientX:200,clientY:200,button:0});
   fireEvent.pointerUp(test.canvas,{clientX:200,clientY:200});
   expect(test.onSelect).toHaveBeenCalledTimes(1);expect(test.onMove).not.toHaveBeenCalled();expect(test.controls.enabled).toBe(true);
+  test.cleanup();
+});
+it('selects an empty slot on click and leaves floor drags to the camera',()=>{
+  const test=setup();
+  fireEvent.pointerDown(test.canvas,{clientX:270,clientY:200,button:0});
+  fireEvent.pointerUp(test.canvas,{clientX:300,clientY:200});
+  expect(test.onSelectSlot).not.toHaveBeenCalled();
+  fireEvent.pointerDown(test.canvas,{clientX:270,clientY:200,button:0});
+  fireEvent.pointerUp(test.canvas,{clientX:270,clientY:200});
+  expect(test.onSelectSlot).toHaveBeenCalledWith('zone','slot');
+  expect(test.controls.enabled).toBe(true);
   test.cleanup();
 });
 it.each(['Escape','pointercancel'])('cancels a 3D preview with %s without committing',action=>{
