@@ -21,8 +21,8 @@ export function isDocumentKindVisible(kind: unknown) {
   return !salesDocumentKinds.has(kind);
 }
 
-export function isGoodsIssueKindVisible(kind: unknown) {
-  return kind === 'OTHER';
+export function isGoodsIssueKindVisible(kind: unknown, fulfillmentMode?: unknown) {
+  return kind === 'OTHER' || kind === 'SALE' && fulfillmentMode !== 'DIRECT';
 }
 
 // Shortcut responses omit the document kind for mixed receipt and issue routes.

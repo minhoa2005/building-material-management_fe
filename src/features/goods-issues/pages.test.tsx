@@ -12,7 +12,7 @@ vi.mock('./api', () => ({
   useDirectIssueOptionsQuery: () => ({ currentData: {orders: [], warehouses: [], stockSources: []} }),
   useGoodsIssuesQuery: (filters: unknown) => { mocks.list(filters); return { currentData: { items: [mocks.detail], total: 1 }, refetch: vi.fn() }; },
   useGoodsIssueQuery: () => ({ currentData: mocks.detail, error: mocks.readError ? { status: 'FETCH_ERROR' } : undefined, refetch: vi.fn() }),
-  useGoodsIssueOptionsQuery: ({ warehouseId }: { warehouseId?: string }) => warehouseId ? { currentData: { availableByProduct: warehouseId === 'warehouse' ? { product: '20' } : { product: '2' } } } : { data: { salesOnly: mocks.salesOnly, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], warehouses: [{ id: 'warehouse', code: 'K1', name: 'Kho 1' }, { id: 'warehouse2', code: 'K2', name: 'Kho 2' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } },
+  useGoodsIssueOptionsQuery: ({ warehouseId }: { warehouseId?: string }) => warehouseId ? { currentData: { availableByProduct: warehouseId === 'warehouse' ? { product: '20' } : { product: '2' }, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } } : { data: { salesOnly: mocks.salesOnly, conversions: [{ id: 'box', productId: 'product', unit: 'Thùng', basePerUnit: '4' }], warehouses: [{ id: 'warehouse', code: 'K1', name: 'Kho 1' }, { id: 'warehouse2', code: 'K2', name: 'Kho 2' }], products: [{ id: 'product', sku: 'SKU1', name: 'Gạch', baseUnit: 'Viên', wholeBaseUnits: true }] } },
   useCreateGoodsIssueMutation: () => [mocks.create, { isLoading: false }], useUpdateGoodsIssueMutation: () => [mocks.update], useGoodsIssueCommandMutation: () => [mocks.command], useConfirmIssuePickingMutation: () => [mocks.confirm],
 }));
 afterEach(cleanup);
@@ -37,8 +37,8 @@ it('shows the real GI list, source request and permission-aware create action', 
   expect(screen.getByText('REF-1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tạo phiếu xuất' })).toBeInTheDocument();
 });
-async function fillManualForm(quantity = '4') {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
+async function fillManualForm(quantity = '4', issueKind: 'SALE' | 'OTHER' = 'OTHER') {
+  if (issueKind === 'OTHER') fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
   fireEvent.click(await screen.findByText('K1, Kho 1'));
   const search = () => screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' });
@@ -46,15 +46,21 @@ async function fillManualForm(quantity = '4') {
   fireEvent.mouseDown(search());
   fireEvent.change(search(), { target: { value: 'SKU1' } });
   fireEvent.click(await screen.findByText('SKU1 · Gạch'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Mã chứng từ bên ngoài' }), { target: { value: 'MISA-001' } });
+  fireEvent.change(screen.getByRole('textbox', { name: issueKind === 'SALE' ? 'Mã đơn hàng bên ngoài' : 'Mã chứng từ bên ngoài' }), { target: { value: 'MISA-001' } });
+  if (issueKind === 'SALE') {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tên khách hàng (không bắt buộc)' }), { target: { value: 'Nguyễn Minh An' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' }), { target: { value: '0900000000' } });
+  }
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
 }
-it('hides sale issue creation and keeps other issue options with Sales detached', () => {
+it('lets Sales create a standalone sale with an external reference and optional customer snapshot', async () => {
+  mocks.salesOnly = true;
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
-  expect(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' })).toBeInTheDocument();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
-  expect(screen.queryByRole('option', { name: 'Xuất bán' })).not.toBeInTheDocument();
-  expect(mocks.create).not.toHaveBeenCalled();
+  await fillManualForm('8', 'SALE');
+  expect(screen.getByRole('button', { name: 'Gửi phiếu chờ duyệt' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi phiếu chờ duyệt' }));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ issueKind: 'SALE', warehouseId: 'warehouse', referenceNo: 'MISA-001', customerName: 'Nguyễn Minh An', customerPhone: '0900000000', expectedVersion: 1, lines: [{ productId: 'product', quantity: '8' }] });
 });
 it('adds a searched product to an editable issue list and removes it', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
@@ -67,18 +73,19 @@ it('adds a searched product to an editable issue list and removes it', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Bỏ sản phẩm 1' }));
   expect(screen.queryByRole('textbox', { name: 'Số lượng 1' })).not.toBeInTheDocument();
 });
-it('keeps entered quantities when the warehouse changes and requires fixing shortages', async () => {
+it('clears selected products when the warehouse changes and loads the new warehouse availability', async () => {
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
   await fillManualForm();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
   fireEvent.click(await screen.findByText('K2, Kho 2'));
-  const quantity = screen.getByRole('textbox', { name: 'Số lượng 1' });
-  expect(quantity).toHaveValue('4');
+  expect(screen.queryByRole('textbox', { name: 'Số lượng 1' })).not.toBeInTheDocument();
+  expect(screen.getByText('Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.')).toBeInTheDocument();
+  const search = screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' });
+  await waitFor(() => expect(search).toBeEnabled());
+  fireEvent.mouseDown(search); fireEvent.change(search, { target: { value: 'SKU1' } }); fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: '3' } });
   expect(await screen.findByText(/Kho chỉ còn 2 Viên/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' })).toBeDisabled();
-  fireEvent.change(quantity, { target: { value: '2' } });
-  await waitFor(() => expect(screen.queryByText(/Kho chỉ còn 2 Viên/)).not.toBeInTheDocument());
-  expect(screen.getByRole('button', { name: 'Tạo phiếu xuất nháp' })).toBeEnabled();
 });
 it('creates from a manually entered order code without a local order and keeps the payload on uncertain retry', async () => {
   mocks.create.mockReturnValueOnce({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) });
@@ -157,10 +164,10 @@ it('associates invalid quantities with their fields and preserves the entered va
   expect(plan).toHaveAccessibleDescription('Nhập số lượng lớn hơn 0, tối đa 6 số lẻ.');
   expect(mocks.update).not.toHaveBeenCalled();
 });
-it('does not open a sale-only catalogue for an operator whose only issue option is sale', () => {
+it('opens the standalone sale form when the catalogue is sale-only', () => {
   mocks.salesOnly = true;
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
-  expect(screen.getByRole('alert')).toHaveTextContent('Bạn không có quyền tạo phiếu xuất');
+  expect(screen.getByRole('textbox', { name: 'Mã đơn hàng bên ngoài' })).toBeInTheDocument();
   expect(mocks.create).not.toHaveBeenCalled();
 });
 it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece result', async () => {
@@ -177,13 +184,19 @@ it('accepts 1.5 cartons at four pieces and rejects a fractional whole-piece resu
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   expect(mocks.create.mock.calls[0][0]).toMatchObject({ lines: [{ productId: 'product', quantity: '1.5', conversionId: 'box' }] });
 });
-it('hides a pending sales issue even when its approval capability is granted', () => {
-  mocks.detail.header = { issueKind: 'SALE', referenceNo: 'MISA-001' };
+it('shows a pending standalone sale with its reference/customer and lets its different Owner approve it', async () => {
+  mocks.detail.header = { issueKind: 'SALE', referenceNo: 'MISA-001', customerName: 'Nguyễn Minh An', customerPhone: '0900000000' };
   mocks.detail.capabilities = { canApprove: true };
+  const detailItems = mocks.detail.items as Record<string, unknown>[];
+  detailItems[0] = { ...detailItems[0], enteredQty: '1.5', enteredUnit: 'Thùng', qtyBase: '6', baseUnitsPerUnit: '4', baseUnitSnapshot: 'PIECE', baseUnitName: 'Viên' };
   renderAt(<GoodsIssueDetailPage />);
-  expect(screen.getByRole('alert')).toHaveTextContent('Phiếu xuất bán đang tạm ẩn');
-  expect(screen.queryByRole('button', { name: 'Duyệt phiếu xuất' })).not.toBeInTheDocument();
-  expect(screen.queryByText('MISA-001')).not.toBeInTheDocument();
+  expect(screen.getByText('MISA-001')).toBeInTheDocument();
+  expect(screen.getByText('Nguyễn Minh An, 0900000000')).toBeInTheDocument();
+  expect(screen.getByText('1.5 Thùng = 6 Viên')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt phiếu xuất' }));
+  expect(screen.getByText(/chưa giữ hàng và chưa làm thay đổi tồn kho/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+  await waitFor(() => expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({ id: 'issue', action: 'approve', body: { expectedVersion: 3, idempotencyKey: expect.any(String) } })));
 });
 it('distinguishes same-product picking lines by lot and bins in entry and confirmation', async () => {
   mocks.detail.capabilities = {};
