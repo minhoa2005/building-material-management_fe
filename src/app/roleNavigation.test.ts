@@ -61,6 +61,6 @@ it('ensures all sidebar routes are classified into proper categories with nothin
 
 
 it('filters detached Sales entries and preserves warehouse issues', () => {
- const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries', '/warehouse/outbound-deliveries'];
- expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/goods-issues']);
+ const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries', '/warehouse/outbound-deliveries', '/returns'];
+ expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/goods-issues', '/returns']);
 });

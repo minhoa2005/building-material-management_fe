@@ -318,7 +318,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         documentKind: 'CUSTOMER_RETURN',
         workflowStatus: 'OPEN',
         version: 1,
-        header: { intakeMode: 'DIRECT' },
+        header: { intakeMode: 'DIRECT', salesOrderReference: 'EXT-SO-019' },
         lines: [
           {
             _id: 'cr-line-1',
@@ -331,6 +331,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       };
       const detail1 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
       expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+      expect(screen.getByText('EXT-SO-019')).toBeInTheDocument();
       detail1.unmount();
 
       // 3. Sales makes commercial decision
@@ -527,7 +528,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('tab', { name: 'Giữ chỗ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Chứng cứ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Lịch sử thao tác' })).toBeInTheDocument();
-      expect(screen.queryByText('CR-2026-001')).not.toBeInTheDocument();
+      expect(screen.getByText('CR-2026-001')).toBeInTheDocument();
       trace.unmount();
     });
   });

@@ -25,7 +25,8 @@ export function RecordPicker({ kind, title, value, onChange, onSelect, filters =
   const [page, setPage] = useState(1);
   const query = useWorkflowLookupQuery({ kind, ...filters, page, ...(effectiveSearch && { search: effectiveSearch }) }, { skip: !open || disabled });
   const rows = (query.currentData?.items ?? []).filter(row =>
-    (kind !== 'documents' && kind !== 'sources') || isDocumentKindVisible(row.documentKind));
+    (kind !== 'documents' && kind !== 'sources') || isDocumentKindVisible(row.documentKind) ||
+    (kind === 'sources' && filters.purpose === 'customer-returns' && ['GI_SALE', 'HISTORICAL_DELIVERY'].includes(row.documentKind ?? '')));
   const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase != null ? `${row.qtyBase} ${row.unit || ''}` : '', row.availableQty != null ? `Còn ${row.availableQty} ${row.unit || ''}` : '', row.lockedByStocktake ? (filters.purpose === 'defects' ? STOCKTAKE_LOCK_DEFECT_TAG : 'Đang khóa kiểm kê') : ''].filter(Boolean).join(', '), disabled: (kind === 'sources' && row.availableQty === '0') || lockedStock(kind, row, filters) }));
   if (value && selected?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(selected), disabled: false });
   return <div className="w-full min-w-0 space-y-2">
