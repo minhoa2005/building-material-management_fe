@@ -4,7 +4,7 @@ import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchase
 import {
   useReceivingCommandMutation,
   type ReceivingDocument,
-} from '@features/purchase-orders/api/receivingApi';
+} from '@features/receiving/api/receivingApi';
 
 export function useReceiptActions(
   receipt?: ReceivingDocument,

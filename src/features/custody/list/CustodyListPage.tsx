@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
 import { useListCustodyReceiptsQuery } from '../api/custodyApi';
 import { formatDateTimeVi } from '@shared/lib/format';
 

@@ -1,8 +1,8 @@
 import { baseApi } from '@shared/lib';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
-import { receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
+import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
+import { receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
 
 type CustodyQuery = { page?: number; limit?: number; status?: string; warehouseId?: string; purchaseOrderId?: string };
 

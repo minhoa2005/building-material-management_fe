@@ -1,4 +1,4 @@
-import type { ApiResponse } from './purchaseOrdersApi';
+import type { ApiResponse } from '@shared/api/apiResponse';
 import type { IntakeLine, ReceivingContext, ReceivingDocument, ReceivingDocumentLine } from './receivingApi';
 
 export type NativeReceivingDocument = ReceivingDocument & {

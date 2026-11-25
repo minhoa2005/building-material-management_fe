@@ -15,8 +15,8 @@ import type { PurchaseOrderLinePreview } from '@features/purchase-orders/api/pur
 import type {
   ReceivingDocument,
   ReceivingDocumentLine,
-} from '@features/purchase-orders/api/receivingApi';
-import { PurchaseReceiptReverseModal } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseReceiptReverseModal';
+} from '@features/receiving/api/receivingApi';
+import { PurchaseReceiptReverseModal } from './PurchaseReceiptReverseModal';
 import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
 import { getCommandErrorMessage, getQualityTag } from './utils';
 

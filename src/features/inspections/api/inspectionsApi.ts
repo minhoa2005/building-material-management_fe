@@ -1,8 +1,8 @@
 import { baseApi } from '@shared/lib';
 import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
-import type { ReceivingContext, ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
-import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/purchase-orders/api/receivingMappers';
+import type { ReceivingContext, ReceivingDocument } from '@features/receiving/api/receivingApi';
+import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
 import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
 
 export interface InspectionLineItem {

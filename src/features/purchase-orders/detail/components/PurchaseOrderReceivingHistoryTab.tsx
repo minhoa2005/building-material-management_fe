@@ -6,7 +6,7 @@ import type { ColumnsType } from '@shared/ui/Table';
 import {
   useReceivingTripsQuery,
   type ReceivingDocument,
-} from '../../api/receivingApi';
+} from '@features/receiving/api/receivingApi';
 
 export interface PurchaseOrderReceivingHistoryTabProps {
   poId: string;

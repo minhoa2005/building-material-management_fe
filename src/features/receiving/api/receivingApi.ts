@@ -1,7 +1,7 @@
 import { baseApi } from '@shared/lib';
 import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import { receivingDocumentDto, type NativeReceivingDocument } from './receivingMappers';
-import type { ApiResponse } from './purchaseOrdersApi';
+import type { ApiResponse } from '@shared/api/apiResponse';
 
 export interface IntakeLine {
   clientLineKey?: string;

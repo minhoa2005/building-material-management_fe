@@ -1,5 +1,5 @@
 import { baseApi } from '@shared/lib';
-import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
+import type { ApiResponse } from '@shared/api/apiResponse';
 
 export type WarehouseOption = { id: string; _id: string; code: string; name: string; isActive?: boolean };
 export type LocationKind = 'RECEIVING' | 'STORAGE' | 'STAGING' | 'QUARANTINE' | 'CUSTODY';

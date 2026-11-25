@@ -7,7 +7,7 @@ import {
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
 import { formatScaledDecimal, parseDecimalToScaled } from '../../components/purchaseOrderLineUtils';
-import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from './receiving/modals/PurchaseEvidenceField';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export interface ClosePurchaseOrderRemainderModalProps {
