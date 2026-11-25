@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
@@ -22,14 +22,14 @@ export function GoodsIssueCreatePage() {
     ...(transfer ? [{ value: 'TRANSFER', label: 'Xuất điều chuyển' }] : []), ...(allowed && supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : []),
     ...(allowed && scrap ? [{ value: 'SCRAP', label: 'Hủy hàng' }] : []), ...(allowed ? [{ value: 'OTHER', label: 'Xuất khác' }] : []),
   ] : [])];
+  const reasonSelector = <label className="block space-y-2"><span>Lý do xuất *</span><Select aria-label="Lý do xuất" className="w-full" value={selected} disabled={locked || catalogue.isFetching} options={reasons} onChange={value => setReason(value as Reason)} /></label>;
   return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Lập phiếu xuất bán theo chứng từ tham chiếu ngoài hệ thống, hoặc chọn lý do xuất khác." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
     {!allowed && !transfer ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
-      <SectionCard title="Lý do xuất"><label className="block space-y-2"><span>Lý do xuất *</span><Select aria-label="Lý do xuất" className="w-full" value={selected} disabled={locked || catalogue.isFetching} options={reasons} onChange={value => setReason(value as Reason)} /></label></SectionCard>
-      {catalogue.error && selected !== 'TRANSFER' ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /> : selected === 'SALE' || selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} setLocked={setLocked} /> : <NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected} initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked} />}
+      {catalogue.error && selected !== 'TRANSFER' ? <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /></> : selected === 'SALE' || selected === 'OTHER' ? <ManualIssueForm key={selected} kind={selected} options={options} reasonSelector={reasonSelector} setLocked={setLocked} /> : <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected} initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked} /></>}
     </>}
   </PageContainer>;
 }
-function ManualIssueForm({ kind, options, setLocked }: { kind: 'SALE' | 'OTHER'; options?: IssueOptions; setLocked: (value: boolean) => void }) {
+function ManualIssueForm({ kind, options, reasonSelector, setLocked }: { kind: 'SALE' | 'OTHER'; options?: IssueOptions; reasonSelector: ReactNode; setLocked: (value: boolean) => void }) {
   const [form] = Form.useForm<Values>(), navigate = useNavigate(), retry = useRetryableCommand();
   const [create, state] = useCreateGoodsIssueMutation(), [error, setError] = useState('');
   const lines = Form.useWatch('lines', form) as Values['lines'] | undefined;
@@ -44,17 +44,12 @@ function ManualIssueForm({ kind, options, setLocked }: { kind: 'SALE' | 'OTHER';
       setLocked(!(typeof status === 'number' && status < 500));
     }
   };
-  return <Form<Values> form={form} layout="vertical" disabled={locked} onFinish={submit} onFinishFailed={({ errorFields }) => { if (errorFields[0]) form.scrollToField(errorFields[0].name, { focus: true }); }} initialValues={{ lines: [] }}>
-    <SectionCard title="Chứng từ tham chiếu"><div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
-      <Form.Item name="warehouseId" label="Kho xuất" rules={[{ required: true, message: 'Chọn kho xuất.' }]}><Select aria-label="Kho xuất" options={(options?.warehouses || []).map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }))} /></Form.Item>
-      <Form.Item name="referenceNo" label={kind === 'SALE' ? 'Mã đơn hàng MISA eShop' : 'Mã chứng từ tham chiếu'} rules={[{ required: true, whitespace: true, message: 'Nhập mã tham chiếu.' }, { max: 160 }]}><Input aria-label="Mã tham chiếu" maxLength={160} /></Form.Item>
-    </div>{kind === 'OTHER' && <Form.Item name="reasonText" label="Nội dung lý do xuất khác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do xuất.' }, { max: 500 }]}><Input.TextArea aria-label="Nội dung lý do xuất khác" maxLength={500} rows={2} /></Form.Item>}
-      {kind === 'SALE' && <p className="text-sm text-text-secondary">Không cần tạo đơn bán trên hệ thống này.</p>}
-      {pendingApproval && <Alert type="info" title="Phiếu sẽ chờ Store Owner duyệt. Duyệt chỉ đổi trạng thái trên phiếu, chưa giữ hàng hoặc trừ tồn." />}
-    </SectionCard>
-    <SectionCard title="Sản phẩm cần xuất"><Form.List name="lines" rules={[{ validator: async (_, rows: Values['lines']) => { if (!rows?.length) throw new Error('Thêm ít nhất một sản phẩm.'); if (new Set(rows.map(r => r.productId)).size !== rows.length) throw new Error('Mỗi sản phẩm chỉ chọn một lần.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">
+  return <Form<Values> form={form} layout="vertical" className="space-y-6" disabled={locked} onFinish={submit} onFinishFailed={({ errorFields }) => { if (errorFields[0]) form.scrollToField(errorFields[0].name, { focus: true }); }} initialValues={{ lines: [] }}>
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+      <section aria-label="Danh sách sản phẩm" className="min-w-0 xl:col-span-8 2xl:col-span-9">
+    <SectionCard title="Danh sách sản phẩm"><Form.List name="lines" rules={[{ validator: async (_, rows: Values['lines']) => { if (!rows?.length) throw new Error('Thêm ít nhất một sản phẩm.'); if (new Set(rows.map(r => r.productId)).size !== rows.length) throw new Error('Mỗi sản phẩm chỉ chọn một lần.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">
       <label className="block space-y-2"><span>Tìm sản phẩm để thêm vào danh sách</span><Select aria-label="Tìm sản phẩm để thêm" showSearch optionFilterProp="label" value={null} placeholder="Tìm theo mã hoặc tên sản phẩm" className="w-full" disabled={locked || fields.length >= 100} onChange={productId => add({ productId, conversionId: 'BASE', quantity: '' })} options={(options?.products || []).filter(p => !lines?.some(line => line?.productId === p.id)).map(p => ({ value: p.id, label: `${p.sku} · ${p.name}` }))} /></label>
-      {!fields.length && <p className="text-sm text-text-secondary">Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.</p>}
+      {!fields.length && <p className="rounded-lg border border-dashed border-border-divider p-6 text-center text-sm text-text-secondary">Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.</p>}
       {fields.map(({ key, name }) => {
       const product = options?.products?.find(p => p.id === lines?.[name]?.productId);
       const conversions = (options?.conversions || []).filter(c => c.productId === product?.id), conversion = conversions.find(c => c.id === lines?.[name]?.conversionId);
@@ -65,8 +60,19 @@ function ManualIssueForm({ kind, options, setLocked }: { kind: 'SALE' | 'OTHER';
         <div className="pb-4 lg:self-center"><p>Quy đổi: {preview ?? '—'} {product?.baseUnit || 'đơn vị gốc'}</p><p className="text-sm text-text-secondary">Được nhập thùng lẻ và mở thùng khi xuất.</p></div>
       </div><Form.Item name={[name, 'note']} label={`Ghi chú dòng ${name + 1}`} rules={[{ max: 2000 }]}><Input aria-label={`Ghi chú dòng ${name + 1}`} maxLength={2000} /></Form.Item></div>;
     })}<Form.ErrorList errors={errors} /></div>}</Form.List></SectionCard>
-    <SectionCard title="Ghi chú"><Form.Item name="note" rules={[{ max: 2000 }]}><Input.TextArea aria-label="Ghi chú" rows={3} maxLength={2000} /></Form.Item></SectionCard>
-    {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên dữ liệu và mã thao tác đã gửi." />}
-    <Button htmlType={retry.uncertain ? 'button' : 'submit'} disabled={state.isLoading} onClick={retry.uncertain ? () => void submit(form.getFieldsValue()) : undefined} loading={state.isLoading} className="w-full min-[769px]:w-auto">{retry.uncertain ? 'Kiểm tra / thử lại' : pendingApproval ? 'Gửi phiếu chờ duyệt' : 'Tạo phiếu xuất nháp'}</Button>
+      </section>
+      <aside aria-label="Thông tin phiếu xuất" className="min-w-0 xl:col-span-4 2xl:col-span-3">
+        <SectionCard title="Thông tin phiếu xuất" className="space-y-4">
+          {reasonSelector}
+          <Form.Item name="warehouseId" label="Kho xuất" rules={[{ required: true, message: 'Chọn kho xuất.' }]}><Select aria-label="Kho xuất" options={(options?.warehouses || []).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))} /></Form.Item>
+          <Form.Item name="referenceNo" label="Mã chứng từ tham chiếu" rules={[{ required: true, whitespace: true, message: 'Nhập mã tham chiếu.' }, { max: 160 }]}><Input aria-label="Mã tham chiếu" maxLength={160} /></Form.Item>
+          {kind === 'OTHER' && <Form.Item name="reasonText" label="Nội dung lý do xuất khác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do xuất.' }, { max: 500 }]}><Input.TextArea aria-label="Nội dung lý do xuất khác" maxLength={500} rows={2} /></Form.Item>}
+          <Form.Item name="note" label="Ghi chú" rules={[{ max: 2000 }]}><Input.TextArea aria-label="Ghi chú" rows={3} maxLength={2000} /></Form.Item>
+          {pendingApproval && <Alert type="info" title="Phiếu sẽ chờ Store Owner duyệt. Duyệt chỉ đổi trạng thái trên phiếu, chưa giữ hàng hoặc trừ tồn." />}
+          {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên dữ liệu và mã thao tác đã gửi." />}
+          <Button htmlType={retry.uncertain ? 'button' : 'submit'} disabled={state.isLoading} onClick={retry.uncertain ? () => void submit(form.getFieldsValue()) : undefined} loading={state.isLoading} className="w-full">{retry.uncertain ? 'Kiểm tra / thử lại' : pendingApproval ? 'Gửi phiếu chờ duyệt' : 'Tạo phiếu xuất nháp'}</Button>
+        </SectionCard>
+      </aside>
+    </div>
   </Form>;
 }
