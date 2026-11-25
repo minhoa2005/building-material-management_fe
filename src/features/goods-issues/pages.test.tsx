@@ -43,11 +43,24 @@ async function fillManualForm(quantity = '4') {
   fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);
   fireEvent.click(await screen.findByText('K1 · Kho 1'));
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sản phẩm 1' }).parentElement!);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
   fireEvent.click(await screen.findByText('SKU1 · Gạch'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Mã tham chiếu' }), { target: { value: 'MISA-001' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng 1' }), { target: { value: quantity } });
 }
+it('adds a searched product to an editable issue list and removes it', async () => {
+  renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lý do xuất' }).parentElement!);
+  fireEvent.click(await screen.findByText('Xuất khác'));
+  expect(screen.getByText('Chưa có sản phẩm. Tìm và chọn sản phẩm ở trên để bắt đầu.')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tìm sản phẩm để thêm' }).parentElement!);
+  fireEvent.click(await screen.findByText('SKU1 · Gạch'));
+  expect(screen.getByRole('textbox', { name: 'Số lượng 1' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Đơn vị 1' })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ghi chú dòng 1' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ sản phẩm 1' }));
+  expect(screen.queryByRole('textbox', { name: 'Số lượng 1' })).not.toBeInTheDocument();
+});
 it('creates from a manually entered order code without a local order and keeps the payload on uncertain retry', async () => {
   mocks.create.mockReturnValueOnce({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) });
   renderAt(<GoodsIssueCreatePage />, '/goods-issues/create');
