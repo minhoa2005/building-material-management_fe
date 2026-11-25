@@ -67,7 +67,6 @@ function ManualIssueForm({ kind, options, reasonSelector, setLocked }: { kind: '
           <Form.Item name="warehouseId" label="Kho xuất" rules={[{ required: true, message: 'Chọn kho xuất.' }]}><Select aria-label="Kho xuất" options={(options?.warehouses || []).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))} /></Form.Item>
           <Form.Item name="referenceNo" label="Mã chứng từ tham chiếu" rules={[{ required: true, whitespace: true, message: 'Nhập mã tham chiếu.' }, { max: 160 }]}><Input aria-label="Mã tham chiếu" maxLength={160} /></Form.Item>
           {kind === 'OTHER' && <Form.Item name="reasonText" label="Nội dung lý do xuất khác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do xuất.' }, { max: 500 }]}><Input.TextArea aria-label="Nội dung lý do xuất khác" maxLength={500} rows={2} /></Form.Item>}
-          {kind === 'SALE' && <p className="text-sm text-text-secondary">Không cần tạo đơn bán trên hệ thống này.</p>}
           <Form.Item name="note" label="Ghi chú" rules={[{ max: 2000 }]}><Input.TextArea aria-label="Ghi chú" rows={3} maxLength={2000} /></Form.Item>
           {pendingApproval && <Alert type="info" title="Phiếu sẽ chờ Store Owner duyệt. Duyệt chỉ đổi trạng thái trên phiếu, chưa giữ hàng hoặc trừ tồn." />}
           {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên dữ liệu và mã thao tác đã gửi." />}
