@@ -30,11 +30,25 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
           ? 'supplier_return:create'
           : 'customer_return:inspect';
   const create = optionQuery.data?.permissions.includes(createPermission);
+  const supplierPermissions = resource === 'supplier-returns' ? optionQuery.data?.permissions : undefined;
+  const queues = [
+    ...(supplierPermissions?.includes('supplier_return:record_agreement') ? [{ key: 'AGREEMENT_PENDING', label: 'Cần xác minh thỏa thuận' }, { key: 'DISPATCHED', label: 'Chờ biên nhận NCC' }] : []),
+    ...(supplierPermissions?.includes('supplier_return:dispatch') ? [{ key: 'READY', label: 'Sẵn sàng xuất trả' }] : []),
+    ...(supplierPermissions?.includes('supplier_return:close') ? [{ key: 'ACKNOWLEDGED', label: 'Đã có biên nhận' }] : []),
+  ];
+  const selectStatus = (value: string) => {
+    const next = { ...filters };
+    if (value === 'ALL') delete next.status; else next.status = value;
+    filterForm.setFieldValue('status', next.status);
+    setFilters(next);
+    setPage(1);
+  };
 
   return (
     <PageContainer className="grid grid-cols-1 content-start gap-6 space-y-0!">
       <PageHeader
         title={titles[resource]}
+        subtitle={resource === 'supplier-returns' ? 'Theo dõi đề nghị, từng đợt xuất trả và biên nhận của nhà cung cấp.' : undefined}
         breadcrumbItems={[{ title: 'Quản lý kho', path: '/warehouse' }, titles[resource]]}
         extra={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -122,14 +136,13 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
         </Form>
       </Card>
       <Card className="rounded-xl border-border-divider shadow-xs">
+        {queues.length > 0 && <div role="group" aria-label="Lọc nhanh theo công việc" className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-text-main">Việc cần xử lý</span>
+          {queues.map(queue => <Button key={queue.key} variant={filters.status === queue.key ? 'primary' : 'outline'} aria-pressed={filters.status === queue.key} onClick={() => selectStatus(queue.key)}>{queue.label}</Button>)}
+        </div>}
         <Tabs className="status-tabs-wrap"
           activeKey={filters.status || 'ALL'}
-          onChange={(value) => {
-            const next = { ...filters };
-            if (value === 'ALL') delete next.status; else next.status = value;
-            filterForm.setFieldValue('status', next.status);
-            setFilters(next); setPage(1);
-          }}
+          onChange={selectStatus}
           items={[{ key: 'ALL', label: 'Tất cả' }, ...workflowStatuses[resource].map((value) => ({ key: value, label: status(value) }))]}
         />
         {query.error && (

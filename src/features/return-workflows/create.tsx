@@ -6,7 +6,6 @@ import { ArrowLeftOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
-  Card,
   Form,
   Input,
   PageContainer,
@@ -41,14 +40,15 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
     </div>
   </section>;
 }
-function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onRemove, draftPending }: { draftPending: { current: boolean }; filters: LookupFilters; disabled: boolean; supplier: boolean; selectedLines: Record<number, LookupRow>; onSelect: (index: number, row: LookupRow) => void; onRemove: (index: number) => void }) {
+function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onRemove, setDraftPending }: { setDraftPending: (pending: boolean) => void; filters: LookupFilters; disabled: boolean; supplier: boolean; selectedLines: Record<number, LookupRow>; onSelect: (index: number, row: LookupRow) => void; onRemove: (index: number) => void }) {
   const [draft] = Form.useForm();
   const [selected, setSelected] = useState<LookupRow>();
   const [error, setError] = useState('');
-  useEffect(() => () => { draftPending.current = false; }, [draftPending]);
+  useEffect(() => () => setDraftPending(false), [setDraftPending]);
+  const clearDraft = () => { draft.resetFields(); setDraftPending(false); setSelected(undefined); setError(''); };
   return <Form.List name="lines" rules={[{ validator: async (_, lines) => { if (!lines?.length) throw new Error('Thêm ít nhất một dòng hàng vào danh sách.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">
     <Typography.Title level={4}>Thêm hàng vào đề nghị</Typography.Title>
-    <Form form={draft} component={false} layout="vertical" onValuesChange={(_, values) => { draftPending.current = Object.values(values[0] || {}).some(value => value !== undefined && value !== ''); }}>
+    <Form form={draft} component={false} layout="vertical" onValuesChange={(_, values) => setDraftPending(Object.values(values[0] || {}).some(value => value !== undefined && value !== ''))}>
       <SourceLine name={0} filters={filters} disabled={disabled} supplier={supplier} selected={selected} onSelect={row => { setSelected(row); draft.setFieldValue([0, 'qtyBase'], undefined); draft.setFieldValue([0, 'lotId'], row.sourceLots?.length === 1 ? row.sourceLots[0].lotId : undefined); setError(''); }} />
       <Button type="default" disabled={disabled} onClick={async () => {
         try {
@@ -58,16 +58,23 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
           if (selected.sourceLots && !chosenLot) { setError('Chọn lô hàng đã xuất trước khi thêm dòng.'); return; }
           const selectedRow = chosenLot ? { ...selected, lotId: chosenLot.lotId, lotCode: chosenLot.manufacturerLot, sourceAvailableQty: selected.sourceAvailableQty ?? selected.availableQty ?? undefined, availableQty: chosenLot.availableQty } : selected;
           if (Object.values(selectedLines).some(row => row._id === selectedRow._id && row.lotId === selectedRow.lotId)) { setError('Dòng nguồn và lô đã có trong danh sách. Xóa dòng cũ nếu cần thay đổi lượng.'); return; }
-          onSelect(fields.length, selectedRow); add(values[0]); draft.resetFields(); draftPending.current = false; setSelected(undefined); setError('');
+          onSelect(fields.length, selectedRow); add(values[0]); clearDraft();
         } catch { /* Field validation shows the input to correct. */ }
       }}>Thêm vào danh sách</Button>
+      {supplier && <Button className="ms-2" variant="ghost" disabled={disabled} onClick={clearDraft}>Bỏ dòng đang nhập</Button>}
     </Form>
     {error && <Alert type="error" message={error} />}
     <Typography.Title level={4}>Danh sách hàng đề nghị</Typography.Title>
     <Table rowKey="key" pagination={false} scroll={{ x: 'max-content' }} dataSource={fields} locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
       { title: 'Nguồn hàng', render: (_, field) => selectedLines[field.name] ? recordLabel(selectedLines[field.name]) : '—' },
       ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lô hàng', render: (_: unknown, field: { name: number }) => { const row = selectedLines[field.name]; return row?.sourceLots ? <Form.Item name={[field.name, 'lotId']} rules={required}><Select options={row.sourceLots.map(lot => ({ value: lot.lotId, label: `${lot.manufacturerLot} · còn ${lot.availableQty} ${row.unit || ''}` }))} onChange={lotId => { const lot = row.sourceLots?.find(option => option.lotId === lotId); if (lot) onSelect(field.name, { ...row, lotId: lot.lotId, lotCode: lot.manufacturerLot, sourceAvailableQty: row.sourceAvailableQty ?? row.availableQty ?? undefined, availableQty: lot.availableQty }); }} /></Form.Item> : '—'; } }] : []),
-      { title: 'Số lượng đề nghị', render: (_, field) => <Form.Item name={[field.name, 'qtyBase']} rules={required}><WorkflowQuantityInput label={`Số lượng phần ${field.name + 1}`} line={{ ...selectedLines[field.name], baseUnitSnapshot: selectedLines[field.name]?.unit }} /></Form.Item> },
+      { title: 'Số lượng đề nghị', render: (_, field) => {
+        const row = selectedLines[field.name];
+        return <Form.Item name={[field.name, 'qtyBase']} extra={row?.availableQty == null ? undefined : `Còn đề nghị ${row.availableQty} ${row.unit || ''}`} rules={[...required, { validator: async (_, value: string) => {
+          const error = quantityError(value, row?.availableQty ?? undefined, false, row?.wholeBaseUnits);
+          if (error) throw new Error(error);
+        } }]}><WorkflowQuantityInput label={`Số lượng phần ${field.name + 1}`} line={{ ...row, baseUnitSnapshot: row?.unit }} /></Form.Item>;
+      } },
       ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lý do trả', render: (_: unknown, field: { name: number }) => <Form.Item name={[field.name, 'reason']}><Input aria-label={`Lý do phần ${field.name + 1}`} /></Form.Item> }] : []),
       { title: 'Thao tác', render: (_, field) => <div className="flex gap-2">{filters.purpose === 'customer-returns' && <Button onClick={() => { const row = selectedLines[field.name]; onSelect(fields.length, row); add({ salesIssueLineId: row._id, qtyBase: '', lotId: row.lotId }); }}>Chia thêm phần</Button>}<Button danger onClick={() => { remove(field.name); onRemove(field.name); }}>Xóa dòng</Button></div> },
     ]} />
@@ -79,7 +86,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const navigate = useNavigate(); const [form] = Form.useForm<Values>(); const [file, setFile] = useState<File>();
   const query = useWorkflowOptionsQuery(); const [mutate, state] = useWorkflowCommandMutation();
   const [balance, setBalance] = useState<LookupRow>(); const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>({});
-  const [submitError, setSubmitError] = useState(''); const pending = useRef({ fingerprint: '', key: '' }); const draftPending = useRef(false);
+  const [submitError, setSubmitError] = useState(''); const pending = useRef({ fingerprint: '', key: '' }); const [draftPending, setDraftPending] = useState(false);
   const warehouseId = Form.useWatch('warehouseId', form) as string | undefined;
   const supplierId = Form.useWatch('supplierId', form) as string | undefined;
   const balanceId = Form.useWatch('balanceId', form) as string | undefined;
@@ -91,12 +98,15 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   if (!query.data) return <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />;
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
   const sourceDocumentId = Object.values(selectedLines)[0]?.documentId;
+  const supplierReturn = resource === 'supplier-returns';
+  const sourceLocked = supplierReturn && (draftPending || Object.keys(selectedLines).length > 0);
+  const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : !balanceId ? 'Chọn lô và vị trí tồn để mở danh sách dòng nguồn.' : undefined;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId, ...(resource === 'customer-returns' && sourceDocumentId && { documentId: sourceDocumentId }), ...(resource === 'supplier-returns' && { lotId: balance?.lotId, balanceId }) };
   const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined, customerName: undefined }); setSelectedLines({}); };
   const submit = async (values: Values) => {
     setSubmitError('');
     try {
-      if (draftPending.current) throw new Error('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');
+      if (draftPending) throw new Error('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');
       const fingerprint = JSON.stringify(values) + (file ? await fileFingerprint(file) : '');
       if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
       let body: unknown;
@@ -112,7 +122,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           const key = `${selected._id}:${selected.lotId || ''}`;
           if (checkedSources.has(key)) continue;
           checkedSources.add(key);
-          const total = (values.lines || []).filter((line, lineIndex) => (line.originLineId || line.salesIssueLineId) === selected._id && (line.lotId || '') === (selected.lotId || '') && selectedLines[lineIndex]?.lotId === selected.lotId).reduce((sum, line) => sum + (quantityUnits(line.qtyBase) ?? 0n), 0n);
+          const total = (values.lines || []).filter((line, lineIndex) => (line.originLineId || line.salesIssueLineId) === selected._id && (supplierReturn || (line.lotId || '') === (selected.lotId || '')) && selectedLines[lineIndex]?.lotId === selected.lotId).reduce((sum, line) => sum + (quantityUnits(line.qtyBase) ?? 0n), 0n);
           if (total > (quantityUnits(selected.availableQty || '') ?? 0n)) throw new Error(selected.sourceLots ? 'Tổng các phần vượt lượng nguồn hoặc lô còn được đề nghị.' : 'Tổng các phần vượt lượng nguồn còn được đề nghị.');
         }
         const checkedSourceTotals = new Set<string>();
@@ -148,11 +158,11 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           </Link>
         }
       />
-      <Card className="rounded-md shadow-sm">
         <Form
           form={form}
           layout="vertical"
-          className="flex min-w-0 flex-col gap-6"
+          className={supplierReturn ? 'grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-12' : 'flex min-w-0 flex-col gap-6 rounded-xl border border-border-divider bg-bg-card p-6'}
+          disabled={state.isLoading}
           onFinish={submit}
           initialValues={{ sourceKind: 'MANUAL', includeProposal: 'no', lines: [] }}
           scrollToFirstError
@@ -171,13 +181,15 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             if ('sourceKind' in changed) form.setFieldsValue({ sourceLineId: undefined, stocktakeId: undefined });
           }}
         >
+          <section className={supplierReturn ? 'min-w-0 rounded-xl border border-border-divider bg-bg-card p-4 sm:p-6 xl:col-span-4 xl:col-start-9 xl:row-start-1' : 'contents'}>
           <Typography.Title level={4} className="mb-4">
             Nguồn hàng
           </Typography.Title>
-          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className={supplierReturn ? 'grid min-w-0 grid-cols-1' : 'grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2'}>
             <Form.Item name="warehouseId" label="Kho xử lý" rules={required}>
               <Select
                 allowClear
+                disabled={sourceLocked || state.isLoading}
                 options={query.data.warehouses.map((w) => ({ value: w._id, label: `${w.code}, ${w.name}` }))}
               />
             </Form.Item>
@@ -189,7 +201,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             </>}
             {resource === 'supplier-returns' && (
               <Form.Item name="supplierId" label="Nhà cung cấp" rules={required}>
-                <RecordPicker kind="suppliers" title="Nhà cung cấp" />
+                <RecordPicker kind="suppliers" title="Nhà cung cấp" disabled={sourceLocked || state.isLoading} />
               </Form.Item>
             )}
             {['defects', 'supplier-returns'].includes(resource) && (
@@ -199,7 +211,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                   kind="balances"
                   title="Hàng tồn"
                   filters={{ purpose: resource, warehouseId, supplierId }}
-                  disabled={!warehouseId || (resource === 'supplier-returns' && !supplierId)}
+                  disabled={sourceLocked || state.isLoading || !warehouseId || (supplierReturn && !supplierId)}
                   onSelect={(row) => {
                     setBalance(row);
                     resetLines();
@@ -209,6 +221,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               </Form.Item>
             )}
           </div>
+          {sourceLocked && <p className="text-sm text-text-secondary">Để đổi nguồn hàng, hãy bỏ dòng đang nhập hoặc xóa các dòng đã thêm.</p>}
+          </section>
           {resource === 'defects' ? (
             <>
               <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
@@ -308,14 +322,16 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               )}
             </>
           ) : (
+            <section className={supplierReturn ? 'min-w-0 space-y-4 rounded-xl border border-border-divider bg-bg-card p-4 sm:p-6 xl:col-span-8 xl:col-start-1 xl:row-span-2 xl:row-start-1' : 'contents'}>
+            {supplierReturn && sourceStep && <Alert type="info" showIcon message={sourceStep} />}
             <SourceItems
-              draftPending={draftPending}
+              setDraftPending={setDraftPending}
               key={`${warehouseId}-${supplierId}-${balanceId}`}
               filters={filters}
               supplier={resource === 'supplier-returns'}
               selectedLines={selectedLines}
               disabled={
-                !warehouseId ||
+                state.isLoading || !warehouseId ||
                 (resource === 'supplier-returns' && !balanceId)
               }
               onSelect={(index, row) => {
@@ -332,7 +348,10 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 if (resource === 'customer-returns' && !Object.keys(next).length) form.setFieldValue('customerName', undefined);
               }}
             />
+            </section>
           )}
+          <section className={supplierReturn ? 'min-w-0 rounded-xl border border-border-divider bg-bg-card p-4 sm:p-6 xl:col-span-4 xl:col-start-9 xl:row-start-2' : 'contents'}>
+          {supplierReturn && <Typography.Title level={4}>Gửi đề nghị</Typography.Title>}
           <Form.Item name="note" label="Lý do / ghi chú chung" rules={required}>
             <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} />
           </Form.Item>
@@ -368,8 +387,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               </Button>
             </Link>
           </div>
+          </section>
         </Form>
-      </Card>
     </PageContainer>
   );
 }
