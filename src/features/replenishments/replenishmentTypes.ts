@@ -61,6 +61,7 @@ export interface ReplenishmentApprovalDTO {
     lineId: string;
     approvedQtyBase: string | null;
     outcome: string;
+    reason?: string | null;
   }>;
 }
 
@@ -199,6 +200,9 @@ export interface ReplenishmentDetail {
   submittedAt: string | null;
   triggerReason: string | null;
   note: string | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: UserReference | null;
   lines: ReplenishmentLineDetail[];
   latestDecision: ReplenishmentApprovalDTO | null;
   approvalHistory: ReplenishmentApprovalDTO[];

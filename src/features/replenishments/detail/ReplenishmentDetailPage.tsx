@@ -686,6 +686,27 @@ const ReplenishmentDetailContent: React.FC<{
         />
       )}
 
+      {normalizedStatus === 'CANCELLED' && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Đề nghị đã bị hủy"
+          description={
+            <div className="space-y-1 text-sm text-text-main">
+              <div>{detailData?.cancelReason || 'Không ghi nhận lý do hủy.'}</div>
+              {(detailData?.cancelledBy?.fullName || detailData?.cancelledAt) && (
+                <div className="text-xs text-text-secondary tabular-nums">
+                  {detailData?.cancelledBy?.fullName
+                    ? `Người hủy: ${detailData.cancelledBy.fullName}`
+                    : 'Người hủy: Chưa rõ'}
+                  {detailData?.cancelledAt ? `, ${formatDateTime(detailData.cancelledAt)}` : ''}
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
+
       {normalizedStatus === 'REJECTED' &&
         decisionAlertReason && (
           <Alert

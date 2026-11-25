@@ -1,4 +1,7 @@
+import { quantityError } from '@features/return-workflows/quantity';
 import type { InspectionContextResponse, InspectionLineItem } from '../api/inspectionsApi';
+
+export type InspectionDraftLine = InspectionLineItem & { quantityTouched?: boolean };
 
 type Ctx = InspectionContextResponse | undefined;
 type LineRef = Pick<InspectionLineItem, 'poLineId' | 'lotId' | 'enteredQty' | 'enteredUnit'>;
@@ -48,6 +51,37 @@ export function lineQuantities(context: Ctx, line: LineRef) {
     base, baseUnit, sqm: base !== undefined && pieceArea > 0 ? base * pieceArea : undefined,
     cartons: split?.cartons ?? 0, loose, cartonUnit: split?.cartonUnit,
   };
+}
+
+export function inspectionQuantityErrors(
+  context: InspectionContextResponse,
+  lines: InspectionDraftLine[],
+  includeUntouched = true,
+) {
+  const quantities = lines.map(row => lineQuantities(context, row));
+  const accepted = new Map<string, number>();
+  lines.forEach((row, index) => {
+    if (row.ownershipDecision !== 'ACCEPT') return;
+    accepted.set(row.poLineId, (accepted.get(row.poLineId) ?? 0) + (quantities[index].base ?? 0));
+  });
+
+  const errors: Record<number, string> = {};
+  lines.forEach((row, index) => {
+    if (!includeUntouched && !row.enteredQty && !row.quantityTouched) return;
+    const { cartonUnit, loose } = quantities[index];
+    const headroom = Number(context.quantities?.find(
+      quantity => quantity?.lineId === row.poLineId,
+    )?.acceptanceHeadroomQtyBase ?? 0);
+    const error = quantityError(row.enteredQty)
+      ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
+        ? 'Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng' : undefined)
+      ?? (row.packagingCondition === 'SEALED' && loose > 0
+        ? 'Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ' : undefined)
+      ?? (row.ownershipDecision === 'ACCEPT' && (accepted.get(row.poLineId) ?? 0) > headroom + 1e-9
+        ? 'Tổng nhận vượt số lượng đơn mua còn lại' : undefined);
+    if (error) errors[index] = error;
+  });
+  return errors;
 }
 
 export const formatQty =(value: number | undefined, digits = 2) =>

@@ -30,8 +30,7 @@ import {
   type CommandReceipt,
 } from "@shared/lib/commandReceipt";
 import { ExcelDocumentExportButton } from "@shared/components/ExcelExportButton";
-import { useHasPermission, useNavigateBack } from "@shared/hooks";
-import { quantityError } from "@features/return-workflows/quantity";
+import { useDebounce, useHasPermission, useNavigateBack } from "@shared/hooks";
 import { CancelDraftModal } from "../components/CancelDraftModal";
 import {
   CorrectionBlockersModal,
@@ -62,20 +61,26 @@ import {
 } from "../components/InspectionLinesGrid";
 import {
   describeQuantities,
-  lineQuantities,
+  inspectionQuantityErrors,
   sumQuantities,
+  type InspectionDraftLine,
 } from "../components/inspectionQuantities";
 
 type RowErrors = Record<
   number,
-  { enteredQty?: string; lotId?: string; destinationLocationId?: string }
+  { lotId?: string; destinationLocationId?: string }
 >;
+type FormErrors = {
+  formKey: string | undefined;
+  quantities: Record<number, string>;
+  rows?: RowErrors;
+};
 type Draft = {
   deliveryReference: string;
   deliveredBy: string;
   delivererContact: string;
   arrivedAt: string;
-  lines: InspectionLineItem[];
+  lines: InspectionDraftLine[];
 };
 
 export function toLocalInputValue(date: Date) {
@@ -212,7 +217,7 @@ export const InspectionFormPage: React.FC = () => {
     useLazyGetCorrectionPreflightQuery();
   const [initialDate] = useState(() => toLocalInputValue(new Date()));
   const [override, setOverride] = useState<{ key: string; form: Draft }>();
-  const [formErrors, setFormErrors] = useState<RowErrors>({});
+  const [formErrors, setFormErrors] = useState<FormErrors>();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<
     "draft" | "confirm" | null
@@ -275,13 +280,27 @@ export const InspectionFormPage: React.FC = () => {
               : undefined),
         })),
   };
-  const form =
-    override?.key === formKey ? (override?.form ?? initial) : initial;
+  const editedForm = override?.key === formKey ? override?.form : undefined;
+  const form = editedForm ?? initial;
   const { lines, deliveryReference, deliveredBy, delivererContact, arrivedAt } =
     form;
+  const currentErrors = formErrors?.formKey === formKey ? formErrors : undefined;
+  const checkEditedQuantities = useDebounce((next?: InspectionDraftLine[]) => {
+    if (!context || !next || next !== editedForm?.lines) return;
+    const rows = currentErrors?.rows;
+    const quantities = inspectionQuantityErrors(context, next, Boolean(rows));
+    setFormErrors({ formKey, quantities, rows });
+  });
   const change = (patch: Partial<Draft>) => {
     if (!formKey || working || retry) return;
     setOverride({ key: formKey, form: { ...form, ...patch } });
+  };
+  const changeLines = (next: InspectionDraftLine[]) => {
+    if (next.length !== lines.length && currentErrors) {
+      setFormErrors({ ...currentErrors, quantities: {} });
+    }
+    change({ lines: next });
+    checkEditedQuantities(next);
   };
   const isConfirmed = inspectionDoc?.workflowStatus === "CONFIRMED";
   const isCancelled = inspectionDoc?.workflowStatus === "CANCELLED";
@@ -318,39 +337,9 @@ export const InspectionFormPage: React.FC = () => {
       message.error(headerError);
       return null;
     }
-    // Split rows share one PO line: compare their accepted total with what the PO still allows.
-    const accepted = new Map<string, number>();
-    lines.forEach((row) => {
-      if (row.ownershipDecision !== "ACCEPT") return;
-      accepted.set(
-        row.poLineId,
-        (accepted.get(row.poLineId) ?? 0) +
-          (lineQuantities(activeContext, row).base ?? 0),
-      );
-    });
-    const overHeadroom = (poLineId: string) => {
-      const headroom = Number(
-        activeContext.quantities?.find((row) => row?.lineId === poLineId)
-          ?.acceptanceHeadroomQtyBase ?? 0,
-      );
-      return (accepted.get(poLineId) ?? 0) > headroom + 1e-9;
-    };
-    const errors: RowErrors = {};
+    const quantities = inspectionQuantityErrors(activeContext, lines);
+    const rows: RowErrors = {};
     lines.forEach((row, i) => {
-      const { cartonUnit, loose } = lineQuantities(activeContext, row);
-      const enteredQty =
-        quantityError(row.enteredQty) ??
-        (cartonUnit &&
-        row.enteredUnit === cartonUnit &&
-        !Number.isInteger(Number(row.enteredQty))
-          ? "Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng"
-          : undefined) ??
-        (row.packagingCondition === "SEALED" && loose > 0
-          ? "Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
-          : undefined) ??
-        (row.ownershipDecision === "ACCEPT" && overHeadroom(row.poLineId)
-          ? "Tổng nhận vượt số lượng đơn mua còn lại"
-          : undefined);
       const lotId = !row.lotId ? "Chưa chọn lô" : undefined;
       const destinationLocationId =
         row.ownershipDecision === "ACCEPT" &&
@@ -361,11 +350,11 @@ export const InspectionFormPage: React.FC = () => {
         )
           ? "Chưa chọn bãi nhận hàng"
           : undefined;
-      if (enteredQty || lotId || destinationLocationId)
-        errors[i] = { enteredQty, lotId, destinationLocationId };
+      if (lotId || destinationLocationId)
+        rows[i] = { lotId, destinationLocationId };
     });
-    setFormErrors(errors);
-    if (Object.keys(errors).length) return null;
+    setFormErrors({ formKey, quantities, rows });
+    if (Object.keys(quantities).length || Object.keys(rows).length) return null;
     return {
       expectedPoVersion,
       arrivedAt: new Date(arrivedAt).toISOString(),
@@ -536,7 +525,7 @@ export const InspectionFormPage: React.FC = () => {
       const preflight = res.data;
       if (preflight.eligible && preflight.blockers.length === 0) {
         setBlockerModal(null);
-        setFormErrors({});
+        setFormErrors(undefined);
         setOverride(undefined);
         setCorrectionVersion(
           Math.max(inspectionDoc.version, preflight.inspectionVersion),
@@ -564,7 +553,7 @@ export const InspectionFormPage: React.FC = () => {
   const exitCorrection = () => {
     setCorrectionTargetId(null);
     setCorrectionSnapshot(null);
-    setFormErrors({});
+    setFormErrors(undefined);
     setOverride(undefined);
   };
 
@@ -777,7 +766,7 @@ export const InspectionFormPage: React.FC = () => {
                   options={poOptions}
                   onChange={(poId: string) => {
                     setOverride(undefined);
-                    setFormErrors({});
+                    setFormErrors(undefined);
                     setSearchParams({ poId });
                   }}
                 />
@@ -986,9 +975,10 @@ export const InspectionFormPage: React.FC = () => {
               context={context}
               readOnly={locked}
               compareWithPo={compareWithPo}
-              onChange={(next) => change({ lines: next })}
+              onChange={changeLines}
               refreshContext={() => contextQuery.refetch()}
-              errors={formErrors}
+              errors={currentErrors?.rows}
+              quantityErrors={currentErrors?.quantities}
             />
           )}
         </div>
@@ -1038,7 +1028,7 @@ export const InspectionFormPage: React.FC = () => {
             setCorrectionSnapshot(null);
             setCorrectionTargetId(null);
             setOverride(undefined);
-            setFormErrors({});
+            setFormErrors(undefined);
             navigate(`/inspections/${encodeURIComponent(newId)}`);
           }}
         />

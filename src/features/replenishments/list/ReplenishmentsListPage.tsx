@@ -25,7 +25,6 @@ import { useCurrentRole } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
-  decisionMeta,
   formatDate,
   formatDecimalNumber,
 } from "../components/replenishmentUtils";
@@ -33,7 +32,6 @@ import { useGetReplenishmentsQuery } from "@features/replenishments/api/replenis
 import type {
   ReplenishmentListItem,
   ReplenishmentWorkflowStatus,
-  ReplenishmentApprovalDecision,
 } from "@features/replenishments/replenishmentTypes";
 
 export const ReplenishmentsListPage: React.FC = () => {
@@ -54,9 +52,6 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const debouncedSearch = useDebounce(searchTerm.trim(), 300);
   const effectiveSearch = searchTerm.trim() ? debouncedSearch : "";
-  const [decisionFilter, setDecisionFilter] = useState<
-    ReplenishmentApprovalDecision | "ALL"
-  >("ALL");
   const [createdFrom, setCreatedFrom] = useState<string>("");
   const [createdTo, setCreatedTo] = useState<string>("");
 
@@ -70,6 +65,8 @@ export const ReplenishmentsListPage: React.FC = () => {
         return "APPROVED";
       case "rejected":
         return "REJECTED";
+      case "cancelled":
+        return "CANCELLED";
       case "draft":
         return "DRAFT";
       case "all":
@@ -85,7 +82,6 @@ export const ReplenishmentsListPage: React.FC = () => {
       limit: number;
       search?: string;
       status?: ReplenishmentWorkflowStatus;
-      approvalDecision?: ReplenishmentApprovalDecision;
       createdFrom?: string;
       createdTo?: string;
     } = {
@@ -98,9 +94,6 @@ export const ReplenishmentsListPage: React.FC = () => {
     }
     if (statusParam) {
       params.status = statusParam;
-    }
-    if (decisionFilter !== "ALL") {
-      params.approvalDecision = decisionFilter;
     }
     if (createdFrom) {
       params.createdFrom = createdFrom;
@@ -115,7 +108,6 @@ export const ReplenishmentsListPage: React.FC = () => {
     limit,
     effectiveSearch,
     statusParam,
-    decisionFilter,
     createdFrom,
     createdTo,
   ]);
@@ -129,7 +121,6 @@ export const ReplenishmentsListPage: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchTerm("");
-    setDecisionFilter("ALL");
     setCreatedFrom("");
     setCreatedTo("");
     setPage(1);
@@ -260,37 +251,6 @@ export const ReplenishmentsListPage: React.FC = () => {
       ),
     },
     {
-      title: "Quyết định mới nhất",
-      dataIndex: "latestDecision",
-      key: "latestDecision",
-      width: 150,
-      render: (_, record) => {
-        if (!record.latestDecision) {
-          return (
-            <span className="text-(length:--font-size-sm) text-text-secondary">
-              Chưa xét duyệt
-            </span>
-          );
-        }
-        const dec = decisionMeta[record.latestDecision.decision] || {
-          label: record.latestDecision.decision,
-          color: "default",
-        };
-        return (
-          <div className="text-(length:--font-size-sm) space-y-0.5">
-            <Tag color={dec.color} className="text-(length:--font-size-sm) m-0 text-text-main!">
-              {dec.label}
-            </Tag>
-            {record.latestDecision.decidedBy?.fullName && (
-              <div className="text-text-secondary break-words mt-0.5">
-                Bởi: {record.latestDecision.decidedBy.fullName}
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
       title: "Thao tác",
       key: "actions",
       width: 100,
@@ -353,7 +313,6 @@ export const ReplenishmentsListPage: React.FC = () => {
 
           {(searchTerm ||
             effectiveSearch ||
-            decisionFilter !== "ALL" ||
             createdFrom ||
             createdTo) && (
             <Button
@@ -402,6 +361,7 @@ export const ReplenishmentsListPage: React.FC = () => {
             { key: "submitted", label: "Chờ duyệt" },
             { key: "approved", label: "Đã duyệt" },
             { key: "rejected", label: "Từ chối" },
+            { key: "cancelled", label: "Đã hủy" },
             { key: "draft", label: "Bản nháp" },
           ]}
         />
@@ -431,7 +391,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           dataSource={items}
           rowKey="id"
           loading={isFetching && items.length > 0}
-          scroll={{ x: 1300 }}
+          scroll={{ x: "max-content" }}
           className="visible-table-scroll"
           pagination={{
             current: page,
@@ -459,7 +419,6 @@ export const ReplenishmentsListPage: React.FC = () => {
                   description={
                     effectiveSearch ||
                     statusParam ||
-                    decisionFilter !== "ALL" ||
                     createdFrom ||
                     createdTo
                       ? "Không tìm thấy kết quả phù hợp với điều kiện lọc hiện tại."
