@@ -337,7 +337,7 @@ export function useLotForm({ initialValues, onSuccess, onCancel }: UseLotFormPro
             timestamp: currentTimestamp,
             type: 'import',
             docCode: resolvedDocCode,
-            description: `Khai báo tạo lô hàng mới: ${trimmedLot} (${trimmedTone} • ${trimmedCalibre})`,
+            description: `Khai báo tạo lô hàng mới: ${trimmedLot} (${trimmedTone}, ${trimmedCalibre})`,
             boxChange: initialBoxes || 0,
             actor: currentUser?.name || 'Thủ kho phụ trách',
           },

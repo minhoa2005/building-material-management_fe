@@ -179,7 +179,7 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
           </div>
           <p className="text-xs text-text-secondary">
             {defaults
-              ? `Đã điền sẵn theo lô ${defaults.fromLot} — sửa nếu bao bì thực nhận khác. `
+              ? `Đã điền sẵn theo lô ${defaults.fromLot}, sửa nếu bao bì thực nhận khác. `
               : ''}
             Lô được đăng ký ở trạng thái đã xác minh theo bao bì thực nhận.
           </p>

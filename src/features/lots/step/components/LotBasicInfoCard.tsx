@@ -53,7 +53,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
     <Card className='border-[#e6e8f0] bg-white p-5 rounded-xl shadow-2xs space-y-4'>
       <div className='flex items-center gap-2 border-b border-[#e6e8f0] pb-3'>
         <AppstoreOutlined className='text-base text-[#11025e]' />
-        <h2 className='m-0 text-base font-bold text-gray-900'>
+        <h2 className='m-0 text-base font-bold text-text-main'>
           Thông Tin Nhận Diện & Định Danh Lô
         </h2>
       </div>
@@ -63,7 +63,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
         <div>
           <Form.Item
             label={
-              <span className='text-xs font-semibold text-gray-800'>
+              <span className='text-xs font-semibold text-text-main'>
                 Sản phẩm gạch *
               </span>
             }
@@ -81,13 +81,13 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
               }
               options={allProducts.map((p) => ({
                 value: p.id,
-                label: `${p.sku} - ${p.name} (${p.brand} • ${p.category})`,
+                label: `${p.sku} - ${p.name} (${p.brand}, ${p.category})`,
               }))}
               className='w-full'
             />
           </Form.Item>
           {selectedProduct && (
-            <div className='flex flex-wrap items-center gap-2 pt-1 text-xs text-gray-600'>
+            <div className='flex flex-wrap items-center gap-2 pt-1 text-xs text-text-secondary'>
               <Tag color='geekblue' className='font-medium'>
                 SKU: {selectedProduct.sku}
               </Tag>
@@ -107,7 +107,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
         <div>
           <Form.Item
             label={
-              <span className='text-xs font-semibold text-gray-800'>
+              <span className='text-xs font-semibold text-text-main'>
                 Mã lô hàng * (In trên bao bì vỏ hộp)
               </span>
             }
@@ -131,7 +131,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
             </div>
           </Form.Item>
           {isDuplicateLotNumber ? (
-            <div className='flex items-center gap-1 pt-1 text-xs font-medium text-red-600'>
+            <div className='flex items-center gap-1 pt-1 text-xs font-medium text-status-danger'>
               <ExclamationCircleOutlined />
               <span>
                 Mã lô "{lotNumber}" đã tồn tại cho sản phẩm này. Vui lòng nhập
@@ -139,7 +139,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
               </span>
             </div>
           ) : (
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Định dạng tự sinh chuẩn: <code>SP-YYMMDD-xx</code>. Mã lô phải
               duy nhất trong phạm vi sản phẩm.
             </span>
@@ -152,7 +152,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Tone màu * (1–20 ký tự)
                 </span>
               }
@@ -166,7 +166,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <div className='flex items-center justify-between text-[11px] text-gray-500'>
+            <div className='flex items-center justify-between text-(length:--font-size-sm) text-text-secondary'>
               <span>Mã tone in trên vỏ hộp</span>
               <span>{tone.length}/20</span>
             </div>
@@ -176,7 +176,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Cỡ kích thước (Calibre) * (1–20 ký tự)
                 </span>
               }
@@ -190,7 +190,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <div className='flex items-center justify-between text-[11px] text-gray-500'>
+            <div className='flex items-center justify-between text-(length:--font-size-sm) text-text-secondary'>
               <span>Mã cỡ chuẩn KCS nhà máy</span>
               <span>{calibre.length}/20</span>
             </div>
@@ -207,22 +207,22 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
             description={
               <div>
                 Sản phẩm này đã có lô{' '}
-                <strong className='text-amber-900'>
+                <strong className='text-text-main'>
                   "{sameToneCalibreLot.lotNumber}"
                 </strong>{' '}
                 có cùng Tone{' '}
-                <strong className='text-amber-900'>
+                <strong className='text-text-main'>
                   "{sameToneCalibreLot.colorTone}"
                 </strong>{' '}
                 và Cỡ{' '}
-                <strong className='text-amber-900'>
+                <strong className='text-text-main'>
                   "{sameToneCalibreLot.calibre}"
                 </strong>
                 . Hai lô này có thể lát liền kề được nhưng cần kiểm tra mẫu
                 thực tế (vẫn cho phép tạo riêng).
               </div>
             }
-            className='border-amber-200 bg-amber-50/70 text-xs'
+            className='border-status-warning-border bg-status-warning-light/70 text-xs'
           />
         )}
       </div>

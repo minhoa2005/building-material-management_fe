@@ -14,7 +14,7 @@ export function buildRequestColumns({ user, canOpenStocktake }: Names): ColumnsT
   return [
     { title: 'Mã phương án', dataIndex: 'documentNo', width: 250, className: compact, render: (v: string, r) => <div className="space-y-1">
       <div><Link to={`/adjustments/${r.id}`}>{v}</Link></div>
-      <div className="text-sm tabular-nums text-text-secondary">v{r.planVersion} · {r.lineCount} dòng</div>
+      <div className="text-sm tabular-nums text-text-secondary">v{r.planVersion}, {r.lineCount} dòng</div>
     </div> },
     { title: 'Phiếu kiểm kê', key: 'stocktake', width: 220, className: compact, render: (_: unknown, r) => canOpenStocktake ? <Link to={`/stocktakes/${r.stocktakeId}`}>{r.stocktakeNo}</Link> : r.stocktakeNo },
     { title: 'Trạng thái phương án', dataIndex: 'workflowStatus', width: 150, className: compact, render: (s: string) => <Tag>{planStatusLabels[s] ?? s}</Tag> },

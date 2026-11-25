@@ -2,7 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { baseApi } from '@shared/lib';
-import { formatQuantity } from '@shared/lib/format';
+import { formatQuantity, formatDateTimeVi } from '@shared/lib/format';
 import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, SectionCard, Select, Table } from '@shared/ui';
 import { errorText } from '@features/sales-execution';
 type Row = {
@@ -47,7 +47,15 @@ export const reportApi = baseApi.injectEndpoints({ endpoints: b => ({
     }) });
 const groups: [string, string][] = [['inventory', 'Tồn kho, giữ hàng và đang chuyển'], ['purchases', 'Đơn mua và lượng đã nhận'], ['receipts', 'Phiếu nhập'], ['issues', 'Lệnh giao'], ['sales', 'Đơn bán và khách thực nhận'], ['transfers', 'Điều chuyển liên kho'], ['defects', 'Hàng lỗi'], ['returns', 'Khách trả'], ['supplierReturns', 'Trả nhà cung cấp'], ['stocktakes', 'Đợt kiểm kê'], ['adjustments', 'Điều chỉnh kiểm kê']];
 const labels: Record<string, string> = { warehouse: 'Kho', location: 'Vị trí', product: 'Sản phẩm', sku: 'SKU', batch: 'Lô', unit: 'Đơn vị', quality: 'Chất lượng', owner: 'Chủ hàng', physicalQtyBase: 'Tồn vật lý', transitQtyBase: 'Đang chuyển', ownedQtyBase: 'Thuộc cửa hàng', custodyQtyBase: 'Giữ hộ', reservedQtyBase: 'Đã giữ', heldQtyBase: 'Bị chặn', availableQtyBase: 'Khả dụng', frozen: 'Đang kiểm kê', documentNo: 'Mã chứng từ', kind: 'Loại', status: 'Trạng thái', createdAt: 'Ngày lập', customerReceivedQtyBase: 'Khách thực nhận', deliveredPendingPayment: 'Chờ xác nhận đủ tiền' };
-const shown = (row: Row, key: string) => row[key];
+// Report cells are read by people: ISO timestamps become Vietnamese date/time and workflow codes become labels (25/11/2026).
+const ISO_TIME = /^d{4}-d{2}-d{2}Td{2}:d{2}/;
+const STATUS_LABELS: Record<string, string> = { DRAFT: 'Nháp', OPEN: 'Đang mở', SUBMITTED: 'Đã gửi', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', RETURNED: 'Trả lại', CONFIRMED: 'Đã xác nhận', PARTIAL: 'Nhận một phần', PARTIALLY_RECEIVED: 'Nhận một phần', RECEIVED: 'Đã nhận đủ', IN_PROGRESS: 'Đang thực hiện', POSTED: 'Đã ghi sổ', REVERSED: 'Đã bỏ ghi', COMPLETED: 'Hoàn tất', CLOSED: 'Đã đóng', CANCELLED: 'Đã huỷ', DISPATCHED: 'Đã xuất', IN_TRANSIT: 'Đang chuyển', DELIVERED: 'Đã giao', AVAILABLE: 'Đạt', PENDING_INSPECTION: 'Chờ kiểm', DAMAGED: 'Hư hỏng', BLOCKED: 'Phong toả', STORE: 'Cửa hàng', SUPPLIER: 'Nhà cung cấp' };
+export const shown = (row: Row, key: string) => {
+    const value = row[key];
+    if (typeof value !== 'string') return value;
+    if (ISO_TIME.test(value)) return new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    return STATUS_LABELS[value] ?? value;
+};
 type ReportItem = NonNullable<Row['items']>[number];
 const itemQty = () => (v: string | undefined, item: ReportItem) => (v == null ? '—' : formatQuantity(v, item.unit));
 // Every quantity of an item row carries the unit of that same row.
@@ -61,6 +69,8 @@ export function reportCsv(rows: Row[]) {
 }
 const groupLabels = new Map(groups);
 const routeGroup = (path: string) => path.includes('purchase') ? 'purchases' : path.includes('stocktake') ? 'adjustments' : path.includes('transfer') ? 'transfers' : 'inventory';
+// Each report route has its own title, the same as its menu label (25/11/2026; all of them used to say "Báo cáo vận hành").
+const REPORT_TITLES: Record<string, string> = { '/reports/stock-balance': 'Báo cáo nhập xuất tồn', '/reports/transfer': 'Báo cáo chuyển kho', '/reports/inventory-by-lot-location': 'Báo cáo tồn theo lô & vị trí', '/reports/stocktake-adjustment': 'Báo cáo kiểm kê & điều chỉnh', '/reports/purchase-receipt': 'Báo cáo mua hàng & nhập hàng' };
 const isoOf = (value: string) => value ? new Date(value).toISOString() : undefined;
 export function OperationalReportsPage() {
     const path = useLocation().pathname, [choice, setChoice] = useState<string>(), [warehouseId, setWarehouse] = useState<string>(), [from, setFrom] = useState(''), [to, setTo] = useState('');
@@ -78,7 +88,7 @@ export function OperationalReportsPage() {
     const exportCsv = () => { const content = reportCsv(rows); const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = `Tân Thương-${group}.csv`; a.click(); URL.revokeObjectURL(url); };
     const noGroups = options.isSuccess && !permitted.length;
     return <PageContainer>
-        <PageHeader title="Báo cáo vận hành" subtitle="Tra cứu số liệu vận hành theo nhóm báo cáo và phạm vi kho được cấp." />
+        <PageHeader title={REPORT_TITLES[path] ?? 'Báo cáo vận hành'} breadcrumbItems={['Báo cáo & tra cứu', REPORT_TITLES[path] ?? 'Báo cáo vận hành']} subtitle="Tra cứu số liệu vận hành theo nhóm báo cáo và phạm vi kho được cấp." />
         <SectionCard title="Bộ lọc báo cáo">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <div className="flex min-w-0 flex-col gap-2">
@@ -102,7 +112,7 @@ export function OperationalReportsPage() {
         </SectionCard>
         {reversed && <Alert type="warning" showIcon message="Khoảng ngày không hợp lệ" description="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Các giá trị đã nhập được giữ nguyên, hãy chỉnh lại khoảng ngày." />}
         <SectionCard title="Kết quả báo cáo">
-            {report && !reversed && <p className="mb-4 text-sm text-text-secondary">Dữ liệu lúc {new Date(report.capturedAt).toLocaleString('vi-VN')}. {group === 'inventory' ? 'Tồn hiện tại, số lượng theo đơn vị gốc từng sản phẩm.' : 'Bộ lọc ngày áp dụng ngày lập chứng từ.'}</p>}
+            {report && !reversed && <p className="mb-4 text-sm text-text-secondary">Dữ liệu lúc {formatDateTimeVi(report.capturedAt)}. {group === 'inventory' ? 'Tồn hiện tại, số lượng theo đơn vị gốc từng sản phẩm.' : 'Bộ lọc ngày áp dụng ngày lập chứng từ.'}</p>}
             {(query.error || options.error) ? <Alert type="error" message={errorText(query.error || options.error)} /> : noGroups ? <EmptyState description="Vai trò của bạn chưa được cấp nhóm báo cáo nào." /> : <Table rowKey="id" loading={query.isFetching || options.isLoading} dataSource={rows} locale={{ emptyText: <EmptyState description={reversed ? 'Chỉnh khoảng ngày để xem báo cáo.' : 'Không có dữ liệu cho lựa chọn này.'} /> }} scroll={{ x: 'max-content' }} columns={keys.map(k => ({ title: labels[k], dataIndex: k, key: k, render: (v: unknown, r: Row) => typeof v === 'boolean' ? (v ? 'Có' : 'Không') : k.endsWith('QtyBase') && v != null ? formatQuantity(String(v), typeof r.unit === 'string' ? r.unit : undefined) : String(shown(r, k) ?? '—') }))} expandable={{ rowExpandable: r => !!r.items?.length, expandedRowRender: r => <Table rowKey={(_, i) => String(i)} dataSource={r.items || []} pagination={false} scroll={{ x: 'max-content' }} columns={itemColumns} /> }} />}
         </SectionCard>
     </PageContainer>;

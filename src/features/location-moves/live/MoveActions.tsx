@@ -7,7 +7,7 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useConfirmLiveLocationMoveMutation, useCancelLiveLocationMoveMutation, type LocationMoveDetail } from './api';
 
 const lineLabel = (line: LocationMoveDetail['lines'][number]) =>
-  `${line.productName}${line.packagingState==='SEALED'?' · Thùng nguyên':line.packagingState==='LOOSE'?' · Hàng rời':''} · Lô ${line.lot?.manufacturerLot || '—'} · ${line.fromLocationLabel} → ${line.toLocationLabel}`;
+  `${line.productName}${line.packagingState==='SEALED'?', Thùng nguyên':line.packagingState==='LOOSE'?', Hàng rời':''}, Lô ${line.lot?.manufacturerLot || '—'}, ${line.fromLocationLabel} → ${line.toLocationLabel}`;
 
 export function MoveActions({
   doc,
@@ -109,7 +109,7 @@ export function MoveActions({
         <fieldset
           key={line.id}
           id={`move-line-${line.id}`}
-          className="m-0 min-w-0 space-y-3 rounded-lg border border-border-divider bg-bg-surface/50 p-4"
+          className="m-0 min-w-0 space-y-3 rounded-md border border-border-divider bg-bg-surface/50 p-4"
           aria-describedby={errors[line.id] ? `move-error-${line.id}` : undefined}
         >
           <legend className="sr-only">{lineLabel(line)}</legend>
@@ -119,7 +119,7 @@ export function MoveActions({
               <Tag className="m-0">Lô {line.lot?.manufacturerLot || '—'}</Tag>
               {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
             </div>
-            <div className="inline-flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex flex-wrap items-center gap-2">
               <Tag className="m-0 font-semibold">{line.fromLocationLabel}</Tag>
               <ArrowRightOutlined className="text-xs text-text-secondary" aria-hidden="true" />
               <Tag color="blue" className="m-0 font-semibold">
@@ -133,7 +133,7 @@ export function MoveActions({
               <span className="text-text-secondary tabular-nums">
                 Đã chuyển: <strong className="text-text-main">{formatQuantity(line.actualQtyBase, line.baseUnit)}</strong>
               </span>
-              <span className="rounded-md bg-status-warning-light px-2 py-0.5 font-semibold text-amber-900 tabular-nums">
+              <span className="rounded-md bg-status-warning-light px-2 py-0.5 font-semibold text-text-main tabular-nums">
                 Còn cần chuyển: {line.remainingQtyBase} {line.baseUnit}
               </span>
             </div>
@@ -182,7 +182,7 @@ export function MoveActions({
       <p className="m-0 font-semibold break-words text-text-main">{doc.documentNo}</p>
       {review === 'confirm' ? (
         <>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {lines.map((row) => {
               const line = doc.lines.find((l) => l.id === row.lineId)!;
               return (
@@ -208,7 +208,7 @@ export function MoveActions({
               </p>
             ))}
           </div>
-          <label className="block space-y-1.5">
+          <label className="block space-y-2">
             <span className="text-xs font-semibold text-text-main">
               Lý do hủy <span className="text-text-danger">*</span>
             </span>
@@ -243,10 +243,10 @@ export function MoveActions({
         icon={<CheckCircleOutlined aria-hidden="true" />}
         title={
           review === 'confirm'
-            ? `Xác nhận chuyển vị trí lần này · ${doc.documentNo}`
+            ? `Xác nhận chuyển vị trí lần này, ${doc.documentNo}`
             : review === 'cancel'
-              ? `Hủy phần chưa chuyển · ${doc.documentNo}`
-              : `Xác nhận lượng chuyển · ${doc.documentNo}`
+              ? `Hủy phần chưa chuyển, ${doc.documentNo}`
+              : `Xác nhận lượng chuyển, ${doc.documentNo}`
         }
         footer={
           review ? (

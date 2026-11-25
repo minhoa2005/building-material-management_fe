@@ -89,7 +89,7 @@ export const ProductListPage: React.FC = () => {
         <div className="flex flex-col">
           <button
             onClick={() => navigate(`/products/${product.id}`)}
-            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
+            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-2"
           >
             <span>{product.sku}</span>
           </button>
@@ -97,7 +97,7 @@ export const ProductListPage: React.FC = () => {
             {product.name || product.sku}
           </span>
           {(product.brand || product.manufacturerCode) && (
-            <span className="text-[11px] text-text-muted">
+            <span className="text-(length:--font-size-sm) text-text-muted">
               Hiệu: {product.brand || product.manufacturerCode}
             </span>
           )}
@@ -144,7 +144,7 @@ export const ProductListPage: React.FC = () => {
       render: (_, p) => (
         <div className="text-xs">
           <div className="font-semibold text-text-main">{p.baseUom?.name || p.baseUnit || '—'}</div>
-          <div className="text-[10px] text-text-muted">
+          <div className="text-(length:--font-size-sm) text-text-muted">
             {p.wholeBaseUnits ? 'Tính nguyên viên' : 'Cho phép lẻ'}
           </div>
         </div>

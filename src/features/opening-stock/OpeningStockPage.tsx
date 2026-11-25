@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { UploadOutlined, DownloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Input, Modal, PageContainer, PageHeader, Select, Spin, Table, Tag, Upload } from '@shared/ui';
+import { Alert, Button, Checkbox, Input, Modal, PageContainer, PageHeader, Select, Table, Tag, Upload, DetailPageSkeleton } from '@shared/ui';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { errorText } from '@features/sales-execution';
 import { openingApi, type ImportBody, type Preview } from './api';
 import { openingTemplate, parseOpeningFile, type OpeningRow } from './file';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const statuses: Record<string, string> = { DRAFT: 'Nháp', POSTED: 'Đã ghi tồn', CANCELLED: 'Đã hủy' };
 function useOpeningCommand() {
@@ -57,7 +58,7 @@ function OpeningImport() {
     <Modal open={open && canImport} title="Nhập tồn đầu từ Excel" width="var(--size-modal-lg)" footer={null} maskClosable={!busy} onCancel={() => { if (!busy && !command.uncertain) setOpen(false); }}>
       <div className="space-y-4">
         <p>Kho cần khai báo đủ dài, rộng, chiều cao trong <Link to="/warehouses">Kho &amp; vị trí</Link>. Toàn bộ hàng vào khu tiếp nhận TONDAU-NHAN do hệ thống tự tạo; mốc tồn đầu là thời điểm lưu.</p>
-        <label className="block space-y-2"><span className="block">Kho *</span><Select aria-label="Kho tồn đầu" className="w-full" showSearch optionFilterProp="label" value={warehouseId || undefined} disabled={busy || command.uncertain} loading={options.isLoading} placeholder="Tìm và chọn kho chưa khởi tạo" options={options.data?.warehouses.map(w => ({ value: w.id, label: `${w.code} — ${w.name}${w.initialized ? ' (đã khởi tạo)' : ''}`, disabled: w.initialized }))} onChange={v => { setWarehouse(v); invalidate(); }} /></label>
+        <label className="block space-y-2"><span className="block">Kho *</span><Select aria-label="Kho tồn đầu" className="w-full" showSearch optionFilterProp="label" value={warehouseId || undefined} disabled={busy || command.uncertain} loading={options.isLoading} placeholder="Tìm và chọn kho chưa khởi tạo" options={options.data?.warehouses.map(w => ({ value: w.id, label: `${w.code}, ${w.name}${w.initialized ? ' (đã khởi tạo)' : ''}`, disabled: w.initialized }))} onChange={v => { setWarehouse(v); invalidate(); }} /></label>
         <div className="space-y-2"><span className="block">File Excel *</span>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Upload accept=".xlsx" showUploadList={false} disabled={busy || command.uncertain || confirmEmpty} beforeUpload={file => {
@@ -67,7 +68,7 @@ function OpeningImport() {
             }}><Button variant="outline" className="w-full sm:w-auto" leftIcon={<UploadOutlined aria-hidden="true" />} loading={fileBusy} disabled={busy || command.uncertain || confirmEmpty}>Chọn file Excel</Button></Upload>
             <Button variant="ghost" className="w-full sm:w-auto" leftIcon={<DownloadOutlined aria-hidden="true" />} disabled={!options.data || busy} onClick={() => void openingTemplate(options.data!.categories, options.data!.units).catch(e => setError(errorText(e)))}>Tải file mẫu</Button>
           </div>
-          {filename && <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><p>{filename} · {rows.length} dòng</p><Button variant="ghost" disabled={busy || command.uncertain} onClick={() => { setRows([]); setFilename(''); invalidate(); }}>Bỏ file đã chọn</Button></div>}
+          {filename && <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><p>{filename}, {rows.length} dòng</p><Button variant="ghost" disabled={busy || command.uncertain} onClick={() => { setRows([]); setFilename(''); invalidate(); }}>Bỏ file đã chọn</Button></div>}
         </div>
         <Checkbox checked={confirmEmpty} disabled={busy || command.uncertain || rows.length > 0} onChange={e => { setConfirmEmpty(e.target.checked); invalidate(); }}>Xác nhận toàn bộ kho trống</Checkbox>
         {error && <Alert type="error" message={error} />}
@@ -90,7 +91,7 @@ function OpeningImport() {
       <Table rowKey="id" loading={list.isLoading} dataSource={list.data?.items ?? []} locale={{ emptyText: 'Chưa có phiếu tồn đầu kỳ.' }} columns={[
         { title: 'Mã phiếu', render: (_, r) => <Link to={'/settings/opening-stocks/' + encodeURIComponent(r.id)}>{r.documentNo}</Link> },
         { title: 'Kho', render: (_, r) => options.data?.warehouses.find(w => w.id === r.header.warehouseId)?.name || '—' },
-        { title: 'Mốc tồn đầu', render: (_, r) => new Date(r.header.openingAt).toLocaleString('vi-VN') }, { title: 'Trạng thái', render: (_, r) => statuses[r.workflowStatus] || r.workflowStatus },
+        { title: 'Mốc tồn đầu', render: (_, r) => formatDateTimeVi(r.header.openingAt) }, { title: 'Trạng thái', render: (_, r) => statuses[r.workflowStatus] || r.workflowStatus },
       ]} /></section>
   </PageContainer>;
 }
@@ -105,9 +106,9 @@ function OpeningDetail({ id }: { id: string }) {
     catch (error) { setError(errorText(error)); }
   };
   return <PageContainer><div className="flex flex-wrap items-center justify-between gap-3"><Button to="/settings/opening-stocks">Tồn đầu kỳ</Button>{document && <ExcelDocumentExportButton document={document} title={document.documentNo} />}</div><PageHeader title={document?.documentNo || 'Phiếu tồn đầu kỳ'} />
-    {query.isLoading && <Spin />}
+    {query.isLoading && <DetailPageSkeleton compact ariaLabel="Đang tải phiếu tồn đầu kỳ…" />}
     {query.error && <Alert type="error" message={errorText(query.error)} />}
-    {document && <><p>{statuses[document.workflowStatus]} · Kho {document.header.warehouseName} · Mốc {new Date(document.header.openingAt).toLocaleString('vi-VN')}</p><p>Nguồn: {document.header.sourceDescription}</p>
+    {document && <><p>{statuses[document.workflowStatus]}, Kho {document.header.warehouseName}, Mốc {formatDateTimeVi(document.header.openingAt)}</p><p>Nguồn: {document.header.sourceDescription}</p>
       {document.workflowStatus === 'POSTED' && document.items.length > 0 && <Alert type="info" showIcon message="Hàng đang ở khu tiếp nhận TONDAU-NHAN. Dùng Điều chuyển vị trí để cất vào khu lưu trữ trước khi bán." action={<Link to="/location-moves">Điều chuyển vị trí</Link>} />}
       {document.workflowStatus === 'DRAFT' && <div className="flex flex-wrap gap-2">
         {canPost && <Button type="primary" onClick={() => { setError(''); setAction('post'); }}>Xác nhận và ghi tồn</Button>}

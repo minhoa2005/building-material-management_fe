@@ -16,14 +16,14 @@ export function StockKindTags({ qualityStatus, ownerType, ownerName }: StockKind
   const owner = ownerLabels[ownerType] ?? ownerType;
   return <>
     {qualityStatus !== 'GOOD' && <Tag>{qualityLabels[qualityStatus] ?? qualityStatus}</Tag>}
-    {ownerType !== 'STORE' && <Tag>{ownerName ? `${owner} · ${ownerName}` : owner}</Tag>}
+    {ownerType !== 'STORE' && <Tag>{ownerName ? `${owner}, ${ownerName}` : owner}</Tag>}
   </>;
 }
 
 /** SKU and name of a line; quality/owner are only spelled out when they are not the ordinary good store stock. */
 export function ProductCell({ line }: { line: StocktakeLine }) {
   return <div className="min-w-0 max-w-56 space-y-1">
-    <div className="break-words"><strong>{line.sku ?? 'Chưa có mã'}</strong> · {line.productName ?? 'Chưa có tên'}</div>
+    <div className="break-words"><strong>{line.sku ?? 'Chưa có mã'}</strong>, {line.productName ?? 'Chưa có tên'}</div>
     <div className="flex flex-wrap gap-1">
       {line.origin === 'DISCOVERED' && <Tag color="warning">Phát hiện ngoài sổ</Tag>}
       <StockKindTags qualityStatus={line.qualityStatus} ownerType={line.ownerType}/>
@@ -44,7 +44,7 @@ const statusColor: Record<StocktakeLine['status'], string | undefined> = {
 
 export function LineStatusTag({ line }: { line: StocktakeLine }) {
   const settled = line.settlement;
-  const text = settled ? `${lineStatusLabels.SETTLED} · ${settled.outcome === 'POSTED' ? 'đã ghi tồn' : 'khớp sổ'}` : lineStatusLabels[line.status];
+  const text = settled ? `${lineStatusLabels.SETTLED}, ${settled.outcome === 'POSTED' ? 'đã ghi tồn' : 'khớp sổ'}` : lineStatusLabels[line.status];
   return <Tag color={statusColor[line.status]}>{text}</Tag>;
 }
 

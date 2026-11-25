@@ -386,7 +386,7 @@ function Editor({
       {!!warnings.length && (
         <Alert
           type="warning"
-          message="Cảnh báo chiều cao — vẫn có thể lưu và áp dụng"
+          message="Cảnh báo chiều cao, vẫn có thể lưu và áp dụng"
           description={
             <ul>
               {warnings.map((warning) => (
@@ -469,7 +469,7 @@ function Editor({
                     const len = edgeLength(layout.points, i, closed) ?? 0;
                     return (
                       <option key={i} value={i}>
-                        Cạnh {i + 1} (T{i + 1}) · {len.toFixed(2)} m
+                        Cạnh {i + 1} (T{i + 1}), {len.toFixed(2)} m
                       </option>
                     );
                   })}
@@ -578,7 +578,7 @@ function Editor({
                     const next = layout.points[(i + 1) % layout.points.length];
                     return (
                       <option key={i} value={i}>
-                        Tường {i + 1} · {Math.hypot(p.x - next.x, p.y - next.y).toFixed(2)} m
+                        Tường {i + 1}, {Math.hypot(p.x - next.x, p.y - next.y).toFixed(2)} m
                       </option>
                     );
                   })}
@@ -636,7 +636,7 @@ function Editor({
               {layout.doors.map((door, i) => (
                 <div className="warehouse3d-door" key={i}>
                   <span>
-                    Cửa {i + 1} · Tường {door.edge + 1} · {door.width} × {door.height} m
+                    Cửa {i + 1}, Tường {door.edge + 1}, {door.width} × {door.height} m
                   </span>
                   <Button
                     size="sm"
@@ -714,7 +714,7 @@ function Editor({
               </Button>
             )}
             <span>
-              {closed ? `${area(layout.points).toFixed(2)} m²` : `${layout.points.length} đỉnh · Chưa khép kín`} ·{' '}
+              {closed ? `${area(layout.points).toFixed(2)} m²` : `${layout.points.length} đỉnh, Chưa khép kín`},{' '}
               {dirty ? 'Chưa lưu' : warehouse.layout3d || message ? 'Đã lưu' : 'Chưa có thiết kế'}
             </span>
           </div>
@@ -794,7 +794,7 @@ function Editor({
                 onMove={movePallet}
               />
               <p className="warehouse3d-hint">
-                Kéo pallet để bố trí · Kéo nền để xoay góc nhìn · Cuộn để zoom · Chuột phải hoặc Ctrl + kéo để di chuyển góc nhìn.
+                Kéo pallet để bố trí, Kéo nền để xoay góc nhìn, Cuộn để zoom, Chuột phải hoặc Ctrl + kéo để di chuyển góc nhìn.
               </p>
             </>
           ) : mode === 'split' ? (
@@ -811,7 +811,7 @@ function Editor({
                   onMove={movePallet}
                 />
                 <p className="warehouse3d-hint">
-                  Mô hình 3D cập nhật trực tiếp theo bản vẽ 2D · Kéo nền để xoay · Cuộn để zoom.
+                  Mô hình 3D cập nhật trực tiếp theo bản vẽ 2D, Kéo nền để xoay, Cuộn để zoom.
                 </p>
               </div>
             </div>

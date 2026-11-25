@@ -21,13 +21,13 @@ export const ProductBatchTable: React.FC<ProductBatchTableProps> = ({
       align: 'left',
       fixed: 'left',
       render: (_, prod) => (<div className=""><div className="font-bold text-text-main">{prod.name}</div>
-                  <div className="font-mono text-[11px] text-text-muted">{prod.sku}</div></div>),
+                  <div className="font-mono text-(length:--font-size-sm) text-text-muted">{prod.sku}</div></div>),
     },
     {
       key: 'column-1',
       title: <>Nhãn Hàng</>,
       align: 'left',
-      render: (_, prod) => (<div className=""><span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold bg-bg-app text-brand-dark border border-border-divider">
+      render: (_, prod) => (<div className=""><span className="inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-semibold bg-bg-app text-brand-dark border border-border-divider">
                     {prod.brand}
                   </span></div>),
     },
@@ -36,14 +36,14 @@ export const ProductBatchTable: React.FC<ProductBatchTableProps> = ({
       title: <>Quy Cách &amp; Kích Thước</>,
       align: 'left',
       render: (_, prod) => (<div className=""><div className="font-medium text-text-main">{prod.dimensions}</div>
-                  <div className="text-[11px] text-text-muted">{prod.packaging}</div></div>),
+                  <div className="text-(length:--font-size-sm) text-text-muted">{prod.packaging}</div></div>),
     },
     {
       key: 'column-3',
       title: <>Số Lô &amp; Mã Màu (Tone)</>,
       align: 'left',
       render: (_, prod) => (<div className=""><div className="font-semibold text-brand-dark">{prod.batchNumber}</div>
-                  <div className="text-[11px] text-text-secondary">{prod.colorTone}</div></div>),
+                  <div className="text-(length:--font-size-sm) text-text-secondary">{prod.colorTone}</div></div>),
     },
     {
       key: 'column-4',
@@ -68,7 +68,7 @@ export const ProductBatchTable: React.FC<ProductBatchTableProps> = ({
       title: <>Khả Dụng</>,
       align: 'center',
       render: (_, prod) => (<div className="text-center"><span
-                    className={`rounded-full px-2.5 py-0.5 font-bold ${
+                    className={`rounded-full px-3 py-0.5 font-bold ${
                       prod.availableQty > 0
                         ? 'bg-brand-light text-brand-dark'
                         : 'bg-bg-app text-text-muted font-normal'
@@ -81,7 +81,7 @@ export const ProductBatchTable: React.FC<ProductBatchTableProps> = ({
       key: 'column-8',
       title: <>Vị Trí Kho</>,
       align: 'left',
-      render: (_, prod) => (<div className=""><span className="text-[11px] font-medium text-text-secondary">
+      render: (_, prod) => (<div className=""><span className="text-(length:--font-size-sm) font-medium text-text-secondary">
                     {prod.warehouseLocation}
                   </span></div>),
     },

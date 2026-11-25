@@ -112,7 +112,7 @@ export function LiveStocktakePage() {
       </div>}
     </div>
     {status === 'CANCELLED' && <Alert type="warning" showIcon message="Phiếu kiểm kho đã hủy. Các vị trí đã được mở khóa, tồn kho không thay đổi."
-      description={doc.cancelReason ? `Lý do: ${doc.cancelReason}${doc.cancelledAt ? ` · ${stocktakeTime(doc.cancelledAt)}` : ''}` : undefined}/>}
+      description={doc.cancelReason ? `Lý do: ${doc.cancelReason}${doc.cancelledAt ? `, ${stocktakeTime(doc.cancelledAt)}` : ''}` : undefined}/>}
     {legacy && <Alert type="info" showIcon message="Phiếu này được lập theo quy trình cũ (phương án xử lý chênh lệch đã bỏ)."
       description="Lịch sử phương án chỉ để xem. Chủ cửa hàng yêu cầu đếm lại để đưa phiếu về bước đếm, sau đó duyệt chênh lệch theo quy trình hiện tại."/>}
     <StocktakeOverview doc={doc} labels={labels}/>

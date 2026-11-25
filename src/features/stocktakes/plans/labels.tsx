@@ -30,13 +30,13 @@ export function periodLabel(iso?: string | null): string {
 
 export const planStatusColor: Record<PlanStatus, string | undefined> = { ACTIVE: 'success', PAUSED: 'warning', ENDED: undefined };
 
-/** Due notice of the next period: "Quá hạn n ngày", "Đến hạn" or "Sắp đến hạn · còn n ngày". Only an active plan is ever due. */
+/** Due notice of the next period: "Quá hạn n ngày", "Đến hạn" or "Sắp đến hạn, còn n ngày". Only an active plan is ever due. */
 export function DueTag({ plan }: { plan: Pick<StocktakePlan, 'workflowStatus' | 'dueState' | 'daysUntilDue'> }) {
   if (plan.workflowStatus !== 'ACTIVE') return null;
   const days = plan.daysUntilDue ?? undefined;
   if (plan.dueState === 'OVERDUE') {
     return days !== undefined && days < 0 ? <Tag color="error">Quá hạn {Math.abs(days)} ngày</Tag> : <Tag color="warning">Đến hạn</Tag>;
   }
-  if (plan.dueState === 'DUE_SOON') return <Tag color="processing">Sắp đến hạn{days !== undefined ? ` · còn ${days} ngày` : ''}</Tag>;
+  if (plan.dueState === 'DUE_SOON') return <Tag color="processing">Sắp đến hạn{days !== undefined ? `, còn ${days} ngày` : ''}</Tag>;
   return <Tag>Chưa đến hạn</Tag>;
 }

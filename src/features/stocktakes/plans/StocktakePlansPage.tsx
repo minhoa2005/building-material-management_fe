@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CloseOutlined } from '@ant-design/icons';
-import { Alert, AdvancedSearchDrawer, Button, Empty, Form, Input, Select, SearchFilterInput, Table, Tag, type ColumnsType } from '@shared/ui';
+import { Alert, AdvancedSearchDrawer, Breadcrumb, Button, Empty, Form, Input, Select, SearchFilterInput, Table, Tag, type ColumnsType } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { errorText } from '@features/sales-execution';
@@ -31,8 +31,8 @@ export function StocktakePlansPage() {
   const byMonth = !!applied.month;
   const q = useStocktakePlanListQuery({ page: byMonth ? 1 : page, ...(byMonth && { limit: MONTH_FETCH_LIMIT }), ...(search && { q: search }), ...(applied.warehouseId && { warehouseId: applied.warehouseId }), ...(applied.status && { status: applied.status }), ...(applied.dueState && { dueState: applied.dueState }) });
   const warehouses = q.data?.lookups.warehouses ?? [];
-  const warehouseName = (id: string) => { const w = warehouses.find(row => row.id === id); return w ? `${w.code} · ${w.name}` : id; };
-  const warehouseOptions = warehouses.map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }));
+  const warehouseName = (id: string) => { const w = warehouses.find(row => row.id === id); return w ? `${w.code}, ${w.name}` : id; };
+  const warehouseOptions = warehouses.map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }));
   const monthItems = byMonth ? (q.data?.items ?? []).filter(plan => periodMonthKey(plan.header.nextDueAt) === applied.month) : undefined;
   const total = monthItems ? monthItems.length : q.data?.total ?? 0;
   // A refetch can shrink the filtered set below the current page; clamp so the table never shows an empty page.
@@ -55,7 +55,7 @@ export function StocktakePlansPage() {
     { title: 'Kho', render: (_, plan) => warehouseName(plan.header.warehouseId) },
     { title: 'Tần suất', render: (_, plan) => frequencyText[plan.header.frequency] },
     { title: 'Kỳ tiếp theo', render: (_, plan) => <span className="flex flex-wrap items-center gap-2">
-      {plan.header.nextDueAt ? <>{stocktakeTime(plan.header.nextDueAt)} · {periodLabel(plan.header.nextDueAt)}</> : '—'}<DueTag plan={plan}/>
+      {plan.header.nextDueAt ? <>{stocktakeTime(plan.header.nextDueAt)}, {periodLabel(plan.header.nextDueAt)}</> : '—'}<DueTag plan={plan}/>
     </span> },
     { title: 'Trạng thái', render: (_, plan) => <Tag color={planStatusColor[plan.workflowStatus]}>{planStatusText[plan.workflowStatus] ?? plan.workflowStatus}</Tag> },
     { title: 'Phiếu đã tạo', align: 'right', render: (_, plan) => <span className="tabular-nums">{plan.header.generatedCount} phiếu</span> },
@@ -63,6 +63,7 @@ export function StocktakePlansPage() {
 
   return <main className={pageClass}>
     <section className="space-y-2">
+      <Breadcrumb items={[{ title: <Link to="/stocktakes">Kiểm kê</Link> }, { title: 'Kế hoạch kiểm kê' }]}/>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Kế hoạch kiểm kê</h1>
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">

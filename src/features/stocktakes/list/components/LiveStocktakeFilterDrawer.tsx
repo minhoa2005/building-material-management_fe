@@ -14,7 +14,7 @@ type Props = {
   onClose: () => void;
 };
 
-const toOption = (o: Option) => ({ value: o.id, label: `${o.code} · ${o.name}` });
+const toOption = (o: Option) => ({ value: o.id, label: `${o.code}, ${o.name}` });
 
 export function LiveStocktakeFilterDrawer({ open, draft, warehouses, locations, onChange, onApply, onReset, onClose }: Props) {
   const rangeError = cutoffRangeError(draft);

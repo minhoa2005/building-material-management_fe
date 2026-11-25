@@ -136,13 +136,13 @@ describe('UC-95 create stocktake plan', () => {
     setUser(['stocktake:create'], 'owner-1');
     renderCreate();
     await screen.findByRole('heading', { level: 1, name: 'Tạo phiếu kiểm kho' });
-    await pickOption('Kho', 'WH-HN · Kho Hà Nội');
+    await pickOption('Kho', 'WH-HN, Kho Hà Nội');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Vị trí kiểm kho' })).toBeEnabled());
     type('Thời điểm kiểm kho dự kiến', '2026-11-20T08:30');
     type('Lý do kiểm kho', 'Kiểm kê cuối quý');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí kiểm kho' }));
-    fireEvent.click(await screen.findByText('A-01 · Kệ A', { selector: '.ant-select-item-option-content' }));
-    fireEvent.click(await screen.findByText('A-02 · Kệ B', { selector: '.ant-select-item-option-content' }));
+    fireEvent.click(await screen.findByText('A-01, Kệ A', { selector: '.ant-select-item-option-content' }));
+    fireEvent.click(await screen.findByText('A-02, Kệ B', { selector: '.ant-select-item-option-content' }));
     await pickOption('Nhân viên đếm', 'Nhân viên kho');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu kiểm kho' }));
 
@@ -287,7 +287,7 @@ describe('UC-97 inline count, recount and discovered item', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: /Hàng phát hiện ngoài sổ/ }))[1]);
     const form = within(await screen.findByRole('region', { name: 'Hàng phát hiện ngoài sổ' }));
     expect(form.queryByRole('combobox', { name: /Vị trí/ })).not.toBeInTheDocument();
-    await pickOption('Lô hàng', 'SKU-9 · Gạch lạ · Lô LOT-9');
+    await pickOption('Lô hàng', 'SKU-9, Gạch lạ, Lô LOT-9');
     fireEvent.change(form.getByLabelText('Số lượng tìm thấy'), { target: { value: '0' } });
     fireEvent.click(form.getByRole('button', { name: 'Ghi nhận hàng phát hiện' }));
     expect(await form.findByText('Số lượng phải lớn hơn 0')).toBeInTheDocument();

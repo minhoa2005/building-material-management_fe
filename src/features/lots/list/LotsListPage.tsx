@@ -27,6 +27,7 @@ import {
   type LotListItem,
 } from '@features/lots/api/lotsApi';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
+import { formatDayVi } from '@shared/lib/format';
 
 export const LotsListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -83,12 +84,12 @@ export const LotsListPage: React.FC = () => {
         <div className="flex flex-col">
           <button
             onClick={() => navigate(`/lots/${lot.id}`)}
-            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-1.5"
+            className="text-left font-mono font-bold text-brand hover:underline cursor-pointer flex items-center gap-2"
           >
             <span>{mfg}</span>
           </button>
-          <span className="text-[11px] text-text-muted mt-0.5">
-            Tạo: {lot.createdAt ? new Date(lot.createdAt).toLocaleDateString('vi-VN') : '—'}
+          <span className="text-(length:--font-size-sm) text-text-muted mt-0.5">
+            Tạo: {lot.createdAt ? formatDayVi(lot.createdAt) : '—'}
           </span>
         </div>
       ),
@@ -99,7 +100,7 @@ export const LotsListPage: React.FC = () => {
       render: (_, lot) => (
         <div>
           <div className="font-semibold text-text-main text-xs">{lot.product?.name || '—'}</div>
-          <div className="text-[11px] text-text-muted font-mono">{lot.product?.sku || '—'}</div>
+          <div className="text-(length:--font-size-sm) text-text-muted font-mono">{lot.product?.sku || '—'}</div>
         </div>
       ),
     },

@@ -28,7 +28,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
       className={`flex flex-col gap-3 w-full max-w-[380px] mx-auto lg:max-w-none ${className}`}
     >
       {/* Khung ảnh chính 1:1 */}
-      <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-border-divider bg-neutral-50 flex items-center justify-center group shadow-xs">
+      <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-border-divider bg-neutral-50 flex items-center justify-center group">
         {hasImages && currentImage ? (
           <>
             <img
@@ -44,14 +44,14 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
               title="Nhấn để phóng to ảnh"
             >
-              <div className="px-3.5 py-2 rounded-full bg-white/95 text-text-main text-sm font-medium flex items-center gap-2 shadow-sm backdrop-blur-xs">
+              <div className="px-4 py-2 rounded-full bg-white/95 text-text-main text-sm font-medium flex items-center gap-2">
                 <ZoomInOutlined className="text-base" />
                 <span>Xem chi tiết</span>
               </div>
             </div>
 
             {/* Badges */}
-            <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/60 text-white text-xs font-mono font-medium tracking-tight pointer-events-none">
+            <div className="absolute top-2.5 right-2.5 px-3 py-0.5 rounded-full bg-black/60 text-white text-xs font-mono font-medium pointer-events-none">
               {selectedIndex + 1} / {validImages.length}
             </div>
 
@@ -105,9 +105,9 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 key={index}
                 type="button"
                 onClick={() => setSelectedIndex(index)}
-                className={`relative shrink-0 w-16 h-16 rounded-lg overflow-hidden border transition-all cursor-pointer focus:outline-hidden ${
+                className={`relative shrink-0 w-16 h-16 rounded-md overflow-hidden border transition-colors cursor-pointer focus:outline-hidden ${
                   isSelected
-                    ? "border-brand ring-2 ring-brand/30 shadow-xs"
+                    ? "border-brand"
                     : "border-border-divider opacity-70 hover:opacity-100 hover:border-text-secondary"
                 }`}
                 title={`Xem ảnh ${index + 1}`}

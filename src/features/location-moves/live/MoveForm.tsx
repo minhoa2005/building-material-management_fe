@@ -29,7 +29,7 @@ import {
 const MIXED_UNIT = '__cartons_loose__';
 type LocationChoice = { id: string; code: string; name?: string; lockedByStocktake?: boolean };
 /** A location frozen by a stocktake is listed but not selectable. */
-const locationOption = (l: LocationChoice) => ({ value: l.id, label: `${l.name?.trim() || l.code}${l.lockedByStocktake ? ' · Đang khóa kiểm kê' : ''}`, disabled: !!l.lockedByStocktake });
+const locationOption = (l: LocationChoice) => ({ value: l.id, label: `${l.name?.trim() || l.code}${l.lockedByStocktake ? ', Đang khóa kiểm kê' : ''}`, disabled: !!l.lockedByStocktake });
 
 type Selection = { unit: string; quantity: string; cartons?: string; loose?: string };
 
@@ -264,7 +264,7 @@ export function MoveForm({
       render: (_value, row) => (
         <div className="min-w-44 space-y-1">
           <div className="font-semibold text-text-main">{row.productName || '—'}</div>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
             <Tag className="m-0">Lô {row.manufacturerLot || '—'}</Tag>
             {row.ownerType !== 'STORE' && <Tag color="purple" className="m-0">Giữ hộ</Tag>}
           </div>
@@ -377,7 +377,7 @@ export function MoveForm({
         title={
           <div>
             <h2 className="m-0 text-base font-semibold text-text-main">
-              {initial ? 'Thông tin cập nhật' : 'Bước 1 · Chọn kho và vị trí chuyển'}
+              {initial ? 'Thông tin cập nhật' : 'Bước 1, Chọn kho và vị trí chuyển'}
             </h2>
             <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
               Chọn kho, ô/kệ đang chứa gạch và ô/kệ muốn chuyển tới.
@@ -388,7 +388,7 @@ export function MoveForm({
         <fieldset disabled={formDisabled} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="min-w-0">
-              <label htmlFor="move-warehouse-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+              <label htmlFor="move-warehouse-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Kho <span className="text-text-danger">*</span>
               </label>
               <Select
@@ -415,7 +415,7 @@ export function MoveForm({
             </div>
 
             <div className="min-w-0">
-              <label htmlFor="move-source-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+              <label htmlFor="move-source-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Vị trí nguồn <span className="text-text-danger">*</span>
               </label>
               <Select
@@ -440,7 +440,7 @@ export function MoveForm({
             </div>
 
             <div className="min-w-0">
-              <label htmlFor="move-destination-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+              <label htmlFor="move-destination-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Vị trí đích <span className="text-text-danger">*</span>
               </label>
               <Select
@@ -459,7 +459,7 @@ export function MoveForm({
           </div>
 
           {!source && (
-            <div className="rounded-lg border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
+            <div className="rounded-md border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
               Chọn <strong className="text-text-main">Kho</strong> và <strong className="text-text-main">Vị trí nguồn</strong> ở trên để hiển thị danh sách gạch đang có tại kệ/ô đó.
             </div>
           )}
@@ -467,7 +467,7 @@ export function MoveForm({
           {source && (
             <div className="space-y-3 border-t border-border-divider pt-4">
               <div>
-                <h3 className="m-0 text-sm font-semibold text-text-main">Bước 2 · Chọn gạch & số lượng cần chuyển</h3>
+                <h3 className="m-0 text-sm font-semibold text-text-main">Bước 2, Chọn gạch & số lượng cần chuyển</h3>
                 <p className="m-0 mt-0.5 text-xs text-text-secondary">
                   Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên thùng).
                 </p>
@@ -547,9 +547,9 @@ export function MoveForm({
 
           <div className="min-w-0 space-y-2 border-t border-border-divider pt-4">
             <label htmlFor="move-reason-input" className="block text-xs font-semibold text-text-main">
-              Bước 3 · Lý do chuyển <span className="text-text-danger">*</span>
+              Bước 3, Lý do chuyển <span className="text-text-danger">*</span>
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {QUICK_MOVE_REASONS.map((sample) => (
                 <Button
                   key={sample}

@@ -12,11 +12,13 @@ import {
 import type { ColumnsType } from '@shared/ui/Table';
 import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
+import { formatAreaMm2 } from '@shared/lib/format';
 import { PlusOutlined, ReloadOutlined, EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { useGetUomsQuery } from '../api/uomsApi';
 import { UomFormModal } from '../components/UomFormModal';
 import { UomStatusToggleModal } from '../components/UomStatusToggleModal';
 import type { Uom } from '../types';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export const UomsListPage: React.FC = () => {
   const canRead = useHasPermission('uom:read');
@@ -60,7 +62,7 @@ export const UomsListPage: React.FC = () => {
       key: 'code',
       width: 140,
       render: (code: string) => (
-        <span className="font-mono font-bold text-slate-900 tracking-wider">
+        <span className="font-mono font-bold text-text-main">
           {code}
         </span>
       ),
@@ -70,7 +72,7 @@ export const UomsListPage: React.FC = () => {
       dataIndex: 'name',
       key: 'name',
       render: (name: string) => (
-        <span className="font-medium text-slate-800">{name}</span>
+        <span className="font-medium text-text-main">{name}</span>
       ),
     },
     {
@@ -80,7 +82,7 @@ export const UomsListPage: React.FC = () => {
       width: 160,
       render: (areaMm2?: string | null) =>
         areaMm2 ? (
-          <span className="text-xs text-slate-700 tabular-nums">{Number(areaMm2).toLocaleString('vi-VN')} mm²</span>
+          <span className="text-xs text-text-secondary tabular-nums" title={`${Number(areaMm2).toLocaleString('vi-VN')} mm²`}>{formatAreaMm2(areaMm2)}</span>
         ) : (
           '—'
         ),
@@ -102,8 +104,8 @@ export const UomsListPage: React.FC = () => {
       key: 'updatedAt',
       width: 180,
       render: (dateStr: string) => (
-        <span className="text-xs text-slate-500 tabular-nums">
-          {dateStr ? new Date(dateStr).toLocaleString('vi-VN') : '—'}
+        <span className="text-xs text-text-secondary tabular-nums">
+          {dateStr ? formatDateTimeVi(dateStr) : '—'}
         </span>
       ),
     },
@@ -115,7 +117,7 @@ export const UomsListPage: React.FC = () => {
             width: 160,
             align: 'right' as const,
             render: (_: unknown, record: Uom) => (
-              <div className="flex items-center justify-end gap-1.5">
+              <div className="flex items-center justify-end gap-2">
                 {canUpdate && <Button
                   size="small"
                   icon={<EditOutlined />}
@@ -151,9 +153,9 @@ export const UomsListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Đơn vị tính</h1>
-      <ExcelExportButton url="/uoms" title="Don vi tinh" params={{ limit, isActive: statusFilter === "all" ? undefined : statusFilter }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.code, r.name].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isFetching || !!error} />
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-bold text-text-main">Đơn vị tính</h1>
+      <ExcelExportButton url="/uoms" title="Đơn vị tính" params={{ limit, isActive: statusFilter === "all" ? undefined : statusFilter }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.code, r.name].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isFetching || !!error} />
+          <p className="text-sm text-text-secondary">
             Quản lý các đơn vị dùng khi nhập, xuất và kiểm hàng (Viên, Thùng, m²...).
           </p>
         </div>
@@ -190,7 +192,7 @@ export const UomsListPage: React.FC = () => {
       )}
 
       {/* Filter bar */}
-      <Card className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
+      <Card className="rounded-md border border-border-divider bg-white p-4 shadow-2xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-72">
             <Input
@@ -218,7 +220,7 @@ export const UomsListPage: React.FC = () => {
       </Card>
 
       {/* Data Table */}
-      <Card className="rounded-lg border border-slate-200 bg-white p-0 shadow-2xs overflow-hidden">
+      <Card className="rounded-md border border-border-divider bg-white p-0 shadow-2xs overflow-hidden">
         <Table
           columns={columns}
           dataSource={filteredUoms}

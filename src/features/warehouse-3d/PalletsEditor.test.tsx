@@ -9,11 +9,11 @@ it('creates mixed layers, saves and edits the same pallet without resetting to t
   function Harness(){const [slot,setSlot]=useState(initial);return <PalletsEditor slot={slot} limit={0.5} editable onSave={next=>{saved(next);setSlot(next);return true;}}/>;}
   render(<Harness/>);
   fireEvent.click(screen.getByRole('button',{name:'Thêm lớp hàng'}));
-  fireEvent.change(screen.getByLabelText('Mã sản phẩm · lớp 1, dòng 1'),{target:{value:'GACH-A'}});
-  fireEvent.change(screen.getByLabelText('Mã lô · lớp 1, dòng 1'),{target:{value:'LOT-A'}});
+  fireEvent.change(screen.getByLabelText('Mã sản phẩm, lớp 1, dòng 1'),{target:{value:'GACH-A'}});
+  fireEvent.change(screen.getByLabelText('Mã lô, lớp 1, dòng 1'),{target:{value:'LOT-A'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm mã hàng vào lớp 1'}));
-  fireEvent.change(screen.getByLabelText('Mã sản phẩm · lớp 1, dòng 2'),{target:{value:'GACH-B'}});
-  fireEvent.change(screen.getByLabelText('Mã lô · lớp 1, dòng 2'),{target:{value:'LOT-B'}});
+  fireEvent.change(screen.getByLabelText('Mã sản phẩm, lớp 1, dòng 2'),{target:{value:'GACH-B'}});
+  fireEvent.change(screen.getByLabelText('Mã lô, lớp 1, dòng 2'),{target:{value:'LOT-B'}});
   fireEvent.change(screen.getByLabelText('Chiều cao phần hàng đo thực tế (m, không gồm đế)'),{target:{value:'0.8'}});
   fireEvent.click(screen.getByRole('button',{name:'Lưu pallet'}));
   expect(saved.mock.lastCall?.[0].pallets[0]).toMatchObject({measuredCargoHeight:0.8,layers:[{items:[{productCode:'GACH-A',lotCode:'LOT-A'},{productCode:'GACH-B',lotCode:'LOT-B'}]}]});

@@ -21,48 +21,48 @@ import type { TileProduct } from '@features/products/types';
 export const DIMENSION_PRESETS = [
   {
     dimensions: '800x800 mm',
-    label: '800x800 mm • Gạch lát nền lớn (3 viên/thùng • 1.92 m²)',
-    packaging: '3 viên/thùng • 1.92 m²',
+    label: '800x800 mm, Gạch lát nền lớn (3 viên/thùng, 1.92 m²)',
+    packaging: '3 viên/thùng, 1.92 m²',
     m2PerBox: 1.92,
     pcsPerBox: 3,
     approxWeightKg: 48,
   },
   {
     dimensions: '600x600 mm',
-    label: '600x600 mm • Gạch lát tiêu chuẩn (4 viên/thùng • 1.44 m²)',
-    packaging: '4 viên/thùng • 1.44 m²',
+    label: '600x600 mm, Gạch lát tiêu chuẩn (4 viên/thùng, 1.44 m²)',
+    packaging: '4 viên/thùng, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 4,
     approxWeightKg: 32,
   },
   {
     dimensions: '300x600 mm',
-    label: '300x600 mm • Gạch ốp tường vệ sinh/bếp (8 viên/thùng • 1.44 m²)',
-    packaging: '8 viên/thùng • 1.44 m²',
+    label: '300x600 mm, Gạch ốp tường vệ sinh/bếp (8 viên/thùng, 1.44 m²)',
+    packaging: '8 viên/thùng, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 8,
     approxWeightKg: 29,
   },
   {
     dimensions: '300x300 mm',
-    label: '300x300 mm • Gạch chống trơn ban công (11 viên/thùng • 0.99 m²)',
-    packaging: '11 viên/thùng • 0.99 m²',
+    label: '300x300 mm, Gạch chống trơn ban công (11 viên/thùng, 0.99 m²)',
+    packaging: '11 viên/thùng, 0.99 m²',
     m2PerBox: 0.99,
     pcsPerBox: 11,
     approxWeightKg: 18,
   },
   {
     dimensions: '600x1200 mm',
-    label: '600x1200 mm • Gạch Porcelain Slab đại bản (2 viên/thùng • 1.44 m²)',
-    packaging: '2 viên/thùng • 1.44 m²',
+    label: '600x1200 mm, Gạch Porcelain Slab đại bản (2 viên/thùng, 1.44 m²)',
+    packaging: '2 viên/thùng, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 2,
     approxWeightKg: 38,
   },
   {
     dimensions: '150x800 mm',
-    label: '150x800 mm • Gạch thanh vân gỗ xương cá (8 viên/thùng • 0.96 m²)',
-    packaging: '8 viên/thùng • 0.96 m²',
+    label: '150x800 mm, Gạch thanh vân gỗ xương cá (8 viên/thùng, 0.96 m²)',
+    packaging: '8 viên/thùng, 0.96 m²',
     m2PerBox: 0.96,
     pcsPerBox: 8,
     approxWeightKg: 21,
@@ -292,17 +292,17 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
       <div className="space-y-4 py-2 text-xs">
         {/* Info Notification */}
         <div className="rounded-xl border border-border-divider bg-bg-app p-3 space-y-1 text-xs">
-          <div className="font-bold text-text-main flex items-center gap-1.5">
+          <div className="font-bold text-text-main flex items-center gap-2">
             <AuditOutlined className="text-brand" />
             Kiểm soát Số Lô &amp; Mã Màu (Tone Shade)
           </div>
-          <p className="text-text-secondary leading-relaxed text-[11px]">
+          <p className="text-text-secondary leading-relaxed text-(length:--font-size-sm)">
             Quản lý chặt chẽ mã màu và kích thước vi sai (Calibre) theo từng lô nhập, ngăn chặn rủi ro lệch màu khi xuất bán.
           </p>
         </div>
 
         {/* Mode Selector */}
-        <div className="rounded-lg border border-border-divider bg-bg-app p-3">
+        <div className="rounded-md border border-border-divider bg-bg-app p-3">
           <label className="block font-bold text-text-main mb-2">
             Phương Thức Khai Báo Lô Hàng:
           </label>
@@ -310,7 +310,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             <Button
               variant="ghost"
               onClick={() => setMode('existing_product')}
-              className={`h-auto! flex! items-center! justify-start! gap-2.5! rounded-lg! border p-2.5! text-left transition-all ${
+              className={`h-auto! flex! items-center! justify-start! gap-3! rounded-md! border p-3! text-left transition-colors ${
                 mode === 'existing_product'
                   ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
                   : 'border-border-divider! bg-bg-card! hover:bg-bg-app! text-text-secondary'
@@ -331,7 +331,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 setBatchNumber('Lô M01');
                 setColorTone('Tone Sáng (T1)');
               }}
-              className={`h-auto! flex! items-center! justify-start! gap-2.5! rounded-lg! border p-2.5! text-left transition-all ${
+              className={`h-auto! flex! items-center! justify-start! gap-3! rounded-md! border p-3! text-left transition-colors ${
                 mode === 'new_product'
                   ? '!border-brand !bg-bg-card shadow-xs ring-1 ring-brand font-semibold text-brand-dark'
                   : 'border-border-divider! bg-bg-card! hover:bg-bg-app! text-text-secondary'
@@ -346,15 +346,15 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Section 1: Product Specifications */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
-            <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
+            <span className="font-bold text-text-main flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bg-surface text-text-main text-(length:--font-size-sm) font-bold">
                 1
               </span>
               Thông Tin Mẫu Gạch &amp; Quy Cách Đóng Gói
             </span>
-            <Tag className="bg-slate-100 text-slate-700 border-border-divider font-medium">{brand}</Tag>
+            <Tag className="bg-bg-surface text-text-secondary border-border-divider font-medium">{brand}</Tag>
           </div>
 
           {mode === 'existing_product' ? (
@@ -376,7 +376,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-text-main mb-1">
-                  Tên Mặt Hàng Gạch <span className="text-red-500">*</span>
+                  Tên Mặt Hàng Gạch <span className="text-status-danger">*</span>
                 </label>
                 <Input
                   value={productName}
@@ -388,7 +388,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                   placeholder="VD: Gạch Lát Nền Prime Khắc Kim Bóng Kiếng 80x80"
                 />
                 {errors.productName && (
-                  <span className="text-red-500 text-xs mt-1 block">{errors.productName}</span>
+                  <span className="text-status-danger text-xs mt-1 block">{errors.productName}</span>
                 )}
               </div>
 
@@ -448,28 +448,28 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Section 2: Batch and Tone Shade (Core Tile Domain) */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
-            <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-[10px] font-bold">
+            <span className="font-bold text-text-main flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-(length:--font-size-sm) font-bold">
                 2
               </span>
               Thông Số Kỹ Thuật Lô Hàng &amp; Tone Sắc Độ (Trọng Tâm Nghiệp Vụ)
             </span>
-            <span className="text-[11px] text-text-muted">Quản lý lô &amp; sắc độ</span>
+            <span className="text-(length:--font-size-sm) text-text-muted">Quản lý lô &amp; sắc độ</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-text-main">
-                  Số Lô Hàng (Lot/Batch) <span className="text-red-500">*</span>
+                  Số Lô Hàng (Lot/Batch) <span className="text-status-danger">*</span>
                 </label>
                 <Button
                   variant="link"
                   size="sm"
                   onClick={handleGenerateBatchCode}
-                  className="h-auto! min-h-0! p-0! text-[10px] text-brand hover:underline font-medium"
+                  className="h-auto! min-h-0! p-0! text-(length:--font-size-sm) text-brand hover:underline font-medium"
                 >
                   Sinh mã
                 </Button>
@@ -485,13 +485,13 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 prefix={<NumberOutlined className="text-text-muted" />}
               />
               {errors.batchNumber && (
-                <span className="text-red-500 text-xs mt-1 block">{errors.batchNumber}</span>
+                <span className="text-status-danger text-xs mt-1 block">{errors.batchNumber}</span>
               )}
             </div>
 
             <div>
               <label className="block font-semibold text-text-main mb-1">
-                Mã Màu &amp; Tone Sắc Độ <span className="text-red-500">*</span>
+                Mã Màu &amp; Tone Sắc Độ <span className="text-status-danger">*</span>
               </label>
               <Input
                 value={colorTone}
@@ -503,7 +503,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 placeholder="VD: Tone Vàng Kem (A2)"
               />
               {errors.colorTone && (
-                <span className="text-red-500 text-xs mt-1 block">{errors.colorTone}</span>
+                <span className="text-status-danger text-xs mt-1 block">{errors.colorTone}</span>
               )}
             </div>
 
@@ -571,26 +571,26 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Section 3: Quantity & Smart Area Conversion */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
-            <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-[10px] font-bold">
+            <span className="font-bold text-text-main flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-brand text-(length:--font-size-sm) font-bold">
                 3
               </span>
               Khối Lượng Nhập Kho &amp; Quy Đổi Hộp ⟷ m² Tự Động
             </span>
-            <span className="text-[11px] text-brand font-semibold">
+            <span className="text-(length:--font-size-sm) text-brand font-semibold">
               Hệ số: 1 thùng = {currentPreset.m2PerBox} m²
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-lg bg-bg-app p-2.5 border border-border-divider">
+            <div className="rounded-md bg-bg-app p-3 border border-border-divider">
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-text-main">
                   Nhập Theo Số Thùng (Hộp)
                 </label>
-                <Tag className="bg-brand-light text-brand border-border-brand/30 font-mono text-[11px]">{currentPreset.pcsPerBox} viên/thùng</Tag>
+                <Tag className="bg-brand-light text-brand border-border-brand/30 font-mono text-(length:--font-size-sm)">{currentPreset.pcsPerBox} viên/thùng</Tag>
               </div>
               <Input
                 type="number"
@@ -599,17 +599,17 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 suffix="Thùng"
                 className="text-base font-bold"
               />
-              <span className="mt-1 block text-[11px] text-text-muted">
+              <span className="mt-1 block text-(length:--font-size-sm) text-text-muted">
                 Ước tính tải trọng: {((boxesQty * currentPreset.approxWeightKg) / 1000).toFixed(1)} tấn
               </span>
             </div>
 
-            <div className="rounded-lg bg-bg-app p-2.5 border border-border-divider">
+            <div className="rounded-md bg-bg-app p-3 border border-border-divider">
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-text-main">
                   Hoặc Nhập Theo Diện Tích (m²)
                 </label>
-                <Tag className="bg-brand-light text-brand border-border-brand/30 font-medium text-[11px]">Đơn vị quản lý bán</Tag>
+                <Tag className="bg-brand-light text-brand border-border-brand/30 font-medium text-(length:--font-size-sm)">Đơn vị quản lý bán</Tag>
               </div>
               <Input
                 type="number"
@@ -623,9 +623,9 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 className="text-base font-bold text-brand-dark"
               />
               {errors.areaM2 && (
-                <span className="text-red-500 text-xs mt-1 block">{errors.areaM2}</span>
+                <span className="text-status-danger text-xs mt-1 block">{errors.areaM2}</span>
               )}
-              <span className="mt-1 block text-[11px] text-text-muted">
+              <span className="mt-1 block text-(length:--font-size-sm) text-text-muted">
                 Tồn thực tế &amp; tồn khả dụng khởi tạo sẽ là {areaM2.toLocaleString('vi-VN')} m²
               </span>
             </div>
@@ -633,10 +633,10 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Section 4: Location, Pricing & Supplier */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-border-divider pb-2">
-            <span className="font-bold text-text-main flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
+            <span className="font-bold text-text-main flex items-center gap-2">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bg-surface text-text-main text-(length:--font-size-sm) font-bold">
                 4
               </span>
               Vị Trí Kệ Kho, Giá Vốn Bình Quân &amp; Chứng Từ Nhập
@@ -725,24 +725,24 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
         </div>
 
         {/* Summary Metric Ribbon */}
-        <div className="rounded-lg bg-bg-app border border-border-divider p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-md bg-bg-app border border-border-divider p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
             <span className="text-text-muted">Tổng diện tích lô nhập:</span>
-            <div className="font-extrabold text-text-main text-sm">
+            <div className="font-bold text-text-main text-sm">
               {areaM2.toLocaleString('vi-VN')} m² ({boxesQty.toLocaleString('vi-VN')} thùng)
             </div>
           </div>
 
           <div>
             <span className="text-text-muted">Tổng giá trị mẻ hàng nhập:</span>
-            <div className="font-extrabold text-text-main text-sm">
+            <div className="font-bold text-text-main text-sm">
               {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalLotValue)}
             </div>
           </div>
 
           <div>
             <span className="text-text-muted">Biên lợi nhuận dự kiến:</span>
-            <div className="font-extrabold text-brand font-mono text-sm">
+            <div className="font-bold text-brand font-mono text-sm">
               +{estimatedGrossProfitMargin}%
             </div>
           </div>

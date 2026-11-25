@@ -27,7 +27,7 @@ function productOptions(options: PlanningOptions | undefined, locations: Locatio
   const allowed = new Set(scope.flatMap(id => stocked?.[id] ?? []));
   return (options?.products ?? [])
     .filter(p => !stocked || allowed.has(p.id) || selectedProducts.includes(p.id))
-    .map(p => ({ value: p.id, label: `${p.sku} · ${p.name}` }));
+    .map(p => ({ value: p.id, label: `${p.sku}, ${p.name}` }));
 }
 
 const areaOf = (location: Location) => location.areaCode || location.locationType || 'Khác';
@@ -80,7 +80,7 @@ export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = fal
 
   return <>
     {warehouseId && areas.length > 0 && <div className="mb-4 space-y-2">
-      <p className="text-sm leading-normal text-text-secondary">Chọn nhanh theo khu (chỉ vị trí đang có hàng{plan ? '' : ', bỏ qua vị trí đang khóa'}) · đã chọn {selected.length} vị trí</p>
+      <p className="text-sm leading-normal text-text-secondary">Chọn nhanh theo khu (chỉ vị trí đang có hàng{plan ? '' : ', bỏ qua vị trí đang khóa'}), đã chọn {selected.length} vị trí</p>
       <div className="flex flex-wrap gap-2">
         {areas.map(([area, rows]) => <Button key={area} size="small" type="default" onClick={() => addArea(rows)}
           disabled={rows.every(l => !quickPickable(l) || selected.includes(l.id))}>+ {area} ({rows.filter(quickPickable).length})</Button>)}
@@ -94,7 +94,7 @@ export function ScopeFields({ options, warehouseId: fixedWarehouseId, plan = fal
         options={areas.map(([area, rows]) => ({
           label: area,
           title: area,
-          options: rows.map(l => ({ value: l.id, disabled: locked.has(l.id), label: `${l.code} · ${l.name}${locked.has(l.id) ? ' — đang khóa bởi phiếu khác' : ''}` })),
+          options: rows.map(l => ({ value: l.id, disabled: locked.has(l.id), label: `${l.code}, ${l.name}${locked.has(l.id) ? ', đang khóa bởi phiếu khác' : ''}` })),
         }))}/>
     </Form.Item>
     {plan && showAreaCodes && <Form.Item name="scopeAreaCodes" label="Khu vực kiểm (tùy chọn)" extra="Mỗi lần tạo phiếu, hệ thống lấy các vị trí của khu đang có tồn của hàng cần kiểm. Bỏ khu để chỉ kiểm các vị trí đã chọn ở trên."

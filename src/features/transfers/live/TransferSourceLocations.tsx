@@ -82,8 +82,8 @@ export function TransferSourceLocations({ stock, rows, baseUnit, wholeBaseUnits,
       {(rows.length > 0 || requestedBase !== null) && (
         <p aria-live="polite" className={`m-0 text-sm tabular-nums ${comparison > 0 ? 'text-text-danger' : 'text-text-main'}`}>
           Tổng phân bổ {total}{requestedBase !== null && ` / ${requestedBase}`} {baseUnit}
-          {requestedBase !== null && comparison < 0 && ` · Còn ${subDecimal(requestedBase, total)} ${baseUnit} chưa phân bổ.`}
-          {comparison > 0 && ' · Vượt số lượng yêu cầu.'}
+          {requestedBase !== null && comparison < 0 && `, Còn ${subDecimal(requestedBase, total)} ${baseUnit} chưa phân bổ.`}
+          {comparison > 0 && ', Vượt số lượng yêu cầu.'}
         </p>
       )}
     </section>

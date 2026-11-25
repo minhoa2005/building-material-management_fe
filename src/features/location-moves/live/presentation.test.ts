@@ -59,9 +59,9 @@ it('uses active server UOM codes and matching lot carton conversion',()=>{const 
 
 it('shows warehouse and location names while preserving command IDs',()=>{
  const value=document();value.warehouse={id:'wh',code:'K-GACH-01',name:'Kho gạch trung tâm'};
- value.items[0].fromLocation={id:'a',code:'G-01-2',name:'Ô AP6601 · A02'};value.items[0].toLocation={id:'b',code:'G-04-1',name:'Ô AP6603 · A01'};value.items[0].lot={id:'lot',manufacturerLot:'LOT-01'};
+ value.items[0].fromLocation={id:'a',code:'G-01-2',name:'Ô AP6601, A02'};value.items[0].toLocation={id:'b',code:'G-04-1',name:'Ô AP6603, A01'};value.items[0].lot={id:'lot',manufacturerLot:'LOT-01'};
  const result=presentMove(value);expect(result.warehouseName).toBe('Kho gạch trung tâm');
- expect(result.lines[0]).toMatchObject({fromLocationId:'a',toLocationId:'b',fromLocationCode:'G-01-2',toLocationCode:'G-04-1',fromLocationLabel:'Ô AP6601 · A02',toLocationLabel:'Ô AP6603 · A01',lot:{manufacturerLot:'LOT-01'}});
+ expect(result.lines[0]).toMatchObject({fromLocationId:'a',toLocationId:'b',fromLocationCode:'G-01-2',toLocationCode:'G-04-1',fromLocationLabel:'Ô AP6601, A02',toLocationLabel:'Ô AP6603, A01',lot:{manufacturerLot:'LOT-01'}});
 });
 it('uses descriptive missing-reference labels instead of leaking IDs',()=>{
  const result=presentMove(document());expect(result.warehouseName).toBe('Kho không còn trong danh mục');expect(result.lines[0].fromLocationLabel).toBe('Vị trí nguồn không còn trong danh mục');expect(result.lines[0].toLocationLabel).toBe('Vị trí đích không còn trong danh mục');expect(result.lines[0].lot?.manufacturerLot).toBe('Chưa xác định lô');

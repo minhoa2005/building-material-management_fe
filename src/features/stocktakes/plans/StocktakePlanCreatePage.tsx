@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { ActionForm, errorText } from '@features/sales-execution';
-import { Alert, Button } from '@shared/ui';
+import { Alert, Breadcrumb, Button } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useStocktakePlanningOptionsQuery } from '../api';
 import { PlanFormFields, planCreateBody } from './components/PlanFormFields';
@@ -16,6 +16,7 @@ export function StocktakePlanCreatePage() {
   if (!allowed) return <main className={pageClass}><Alert type="warning" showIcon message="Chỉ Chủ cửa hàng được lập kế hoạch kiểm kê."/></main>;
   return <main className={pageClass}>
     <Button type="link" to="/stocktake-plans" icon={<ArrowLeftOutlined/>} className="!px-0">Danh sách kế hoạch kiểm kê</Button>
+    <Breadcrumb items={[{ title: <Link to="/stocktakes">Kiểm kê</Link> }, { title: <Link to="/stocktake-plans">Kế hoạch kiểm kê</Link> }, { title: 'Lập kế hoạch' }]}/>
     <h1 className="text-2xl font-semibold">Lập kế hoạch kiểm kê</h1>
     <Alert type="info" showIcon message="Kế hoạch chỉ ghi nhớ kiểm cái gì, bao lâu một lần và ai đếm. Kế hoạch không khóa vị trí và không đổi tồn kho; phiếu kiểm kho được tạo từ kế hoạch khi đến hạn."/>
     {options.error && <Alert type="error" showIcon message={errorText(options.error)}/>}

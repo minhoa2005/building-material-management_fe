@@ -24,7 +24,7 @@ export function PalletsEditor({ slot, limit, editable, onSave }: Props) {
         if (window.confirm(`Xóa pallet ${current.code} và các lớp hàng khỏi bản thiết kế?`) && onSave({ ...slot, pallets: slot.pallets?.filter(item => item.id !== current.id) })) setSelected('new');
       } : undefined} />
     {!!slot.pallets?.length && <ul>{slot.pallets.map(item => <li key={item.id}>
-      {item.code} · {palletHeight(item).toFixed(3)} m / giới hạn {limit.toFixed(3)} m{palletHeight(item)>limit+1e-7?' · Vượt giới hạn':''}
+      {item.code}, {palletHeight(item).toFixed(3)} m / giới hạn {limit.toFixed(3)} m{palletHeight(item)>limit+1e-7?', Vượt giới hạn':''}
     </li>)}</ul>}
   </section>;
 }
@@ -58,11 +58,11 @@ function PalletForm({ initial, limit, editable, onSave, onDelete }: {
         <label className="grid gap-2">Chiều cao lớp {index+1} (m)<Input type="number" required min={0.01} max={100} step="any" value={layer.height}
           onChange={event => updateLayer(index, { ...layer, height: Number(event.target.value) })} /></label>
         {layer.items.map((item,itemIndex) => <div key={item.id} className="grid gap-4">
-          <label className="grid gap-2">Mã sản phẩm · lớp {index+1}, dòng {itemIndex+1}<Input required maxLength={120} value={item.productCode}
+          <label className="grid gap-2">Mã sản phẩm, lớp {index+1}, dòng {itemIndex+1}<Input required maxLength={120} value={item.productCode}
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, productCode: event.target.value } : row) })} /></label>
-          <label className="grid gap-2">Mã lô · lớp {index+1}, dòng {itemIndex+1}<Input required maxLength={120} value={item.lotCode}
+          <label className="grid gap-2">Mã lô, lớp {index+1}, dòng {itemIndex+1}<Input required maxLength={120} value={item.lotCode}
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, lotCode: event.target.value } : row) })} /></label>
-          <label className="grid gap-2">Số thùng · lớp {index+1}, dòng {itemIndex+1}<Input type="number" required min={1} step={1} value={item.cartons}
+          <label className="grid gap-2">Số thùng, lớp {index+1}, dòng {itemIndex+1}<Input type="number" required min={1} step={1} value={item.cartons}
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, cartons: Number(event.target.value) } : row) })} /></label>
           {editable && <Button variant="outline" leftIcon={<DeleteOutlined aria-hidden />} disabled={layer.items.length===1}
             onClick={() => updateLayer(index, { ...layer, items: layer.items.filter(row => row.id!==item.id) })}>Xóa dòng {itemIndex+1}</Button>}
@@ -79,7 +79,7 @@ function PalletForm({ initial, limit, editable, onSave, onDelete }: {
       {value.actualHeight!==undefined && <p>Số đo cũ gồm đế: {value.actualHeight} m. Nhập số đo phần hàng phía trên để thay thế.</p>}
       {resetMeasurement && <p role="status">Lớp hàng đã đổi; số đo cũ được bỏ để tính lại. Có thể nhập số đo mới.</p>}
     </fieldset>
-    <p role="status">Tổng chiều cao gồm đế: <strong>{height.toFixed(3)} m</strong> · Giới hạn: {limit.toFixed(3)} m</p>
+    <p role="status">Tổng chiều cao gồm đế: <strong>{height.toFixed(3)} m</strong>, Giới hạn: {limit.toFixed(3)} m</p>
     {height>limit+1e-7 && <Alert type="warning" message={`Vượt ${(height-limit).toFixed(3)} m; vẫn có thể lưu thiết kế.`} />}
     {editable && <div className="flex flex-wrap gap-2"><Button htmlType="submit" className="w-full sm:w-auto" leftIcon={<SaveOutlined aria-hidden />}>Lưu pallet</Button>
       {onDelete && <Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden />} onClick={onDelete}>Xóa pallet</Button>}</div>}

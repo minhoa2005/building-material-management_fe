@@ -45,7 +45,7 @@ it('warns for excess pallet height but permits saving and applying',()=>{
     }],
   }]};
   open();fireEvent.change(screen.getByLabelText('Chiều cao tường (m)'),{target:{value:'4.1'}});
-  expect(screen.getByText('Cảnh báo chiều cao — vẫn có thể lưu và áp dụng')).toBeInTheDocument();
+  expect(screen.getByText('Cảnh báo chiều cao, vẫn có thể lưu và áp dụng')).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Lưu bản nháp'})).toBeEnabled();
   expect(screen.getByRole('button',{name:'Áp dụng thiết kế'})).toBeEnabled();
 });
@@ -111,9 +111,9 @@ it('links a drawn slot to an existing active warehouse location before saving th
   fireEvent.change(screen.getByRole('combobox',{name:'Chọn ô'}),{target:{value:'s'}});
   fireEvent.mouseDown(screen.getByRole('combobox',{name:'Vị trí trong kho'}));
   expect(screen.queryByText(/Kệ đã ngừng/)).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByText('A-01 · Kệ gạch'));
+  fireEvent.click(await screen.findByText('A-01, Kệ gạch'));
   fireEvent.click(screen.getByRole('button',{name:'Cập nhật ô'}));
-  expect(screen.getByText('A-01 · Kệ gạch')).toBeInTheDocument();
+  expect(screen.getByText('A-01, Kệ gạch')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));
   await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({layout:expect.objectContaining({
     zones:[expect.objectContaining({slots:[expect.objectContaining({id:'s',locationId:'1'.repeat(24)})]})],
@@ -170,11 +170,11 @@ it('selects an edge on canvas, increases its length while keeping rectangle orth
   expect(screen.getByLabelText('Độ dài cạnh đang chọn (m)')).toHaveValue(10);
   fireEvent.click(screen.getByRole('button',{name:'+1 m'}));
   expect(screen.getByLabelText('Độ dài cạnh đang chọn (m)')).toHaveValue(11);
-  expect(screen.getByText('T1 · 11.00 m')).toBeInTheDocument();
+  expect(screen.getByText('T1, 11.00 m')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Chiều dài cạnh (m)'),{target:{value:'14'}});
   fireEvent.click(screen.getByRole('button',{name:'Cập nhật độ dài cạnh'}));
-  expect(screen.getByText('T1 · 14.00 m')).toBeInTheDocument();
-  expect(screen.getByText('T3 · 14.00 m')).toBeInTheDocument();
+  expect(screen.getByText('T1, 14.00 m')).toBeInTheDocument();
+  expect(screen.getByText('T3, 14.00 m')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Song song 2D & 3D'}));
   expect(screen.getByText('Mô hình thử')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Lưu bản nháp'}));
@@ -186,7 +186,7 @@ it('appends a downward segment using negative angle without failing coordinate b
   fireEvent.change(screen.getByLabelText('Góc cạnh (độ)'),{target:{value:'-90'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm cạnh theo kích thước'}));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(screen.getByText('T1 · 5.00 m')).toBeInTheDocument();
+  expect(screen.getByText('T1, 5.00 m')).toBeInTheDocument();
 });
 it('opens the draft slot linked from its storage location',()=>{
   mocks.stored=structuredClone(positionedLayout);
