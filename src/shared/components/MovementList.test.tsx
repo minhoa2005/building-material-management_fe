@@ -39,7 +39,9 @@ function Fixture() {
 
 it('shows a full overview independently from filtered totals, date-only createdAt, and numbers across pages', () => {
   render(<Fixture />);
-  expect(screen.getByText('24')).toBeInTheDocument();
+  // Counts sit in the quick-filter row instead of separate summary cards (25/11/2026).
+  expect(screen.getByRole('button', { name: 'Tất cả (80)' })).toBeInTheDocument();
+  expect(screen.getByText('24 đơn chưa hoàn thành, 50 đã hoàn thành, 6 đã hủy')).toBeInTheDocument();
   expect(screen.getByText('45 đơn phù hợp')).toBeInTheDocument();
   expect(screen.getByText('12/11/2026')).toBeInTheDocument();
   expect(screen.queryByText(/00:00/)).not.toBeInTheDocument();

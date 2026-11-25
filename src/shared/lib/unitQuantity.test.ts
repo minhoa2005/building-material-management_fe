@@ -60,11 +60,11 @@ describe('unitQuantity', () => {
   });
 
   it('builds consistent breakdown with whole cartons + loose pieces', () => {
-    expect(quantityBreakdown('56', [piece, carton, sqm600])).toBe('14 Thùng · 56 Viên · 20,16 m²');
+    expect(quantityBreakdown('56', [piece, carton, sqm600])).toBe('14 Thùng, 56 Viên, 20,16 m²');
     expect(quantityBreakdown('58', [piece, carton, sqm600])).toBe(
-      '14 Thùng + 2 Viên · 58 Viên · 20,88 m²',
+      '14 Thùng + 2 Viên, 58 Viên, 20,88 m²',
     );
-    expect(quantityBreakdown('2', [piece, carton, sqm600])).toBe('2 Viên · 0,72 m²');
-    expect(quantityBreakdown('56', [piece, carton, sqm600], null)).toBe('56 Viên · 20,16 m²');
+    expect(quantityBreakdown('2', [piece, carton, sqm600])).toBe('2 Viên, 0,72 m²');
+    expect(quantityBreakdown('56', [piece, carton, sqm600], null)).toBe('56 Viên, 20,16 m²');
   });
 });

@@ -191,7 +191,7 @@ export function baseToUnitQty(
 
 /**
  * Formats a breakdown line from a base quantity, e.g.
- * "14 Thùng + 2 Viên · 58 Viên · 20,88 m²".
+ * "14 Thùng + 2 Viên, 58 Viên, 20,88 m²".
  */
 export function quantityBreakdown(
   qtyBase: string | number | null | undefined,
@@ -248,5 +248,5 @@ export function quantityBreakdown(
     }
   }
 
-  return segments.length > 0 ? segments.join(' · ') : null;
+  return segments.length > 0 ? segments.join(', ') : null;
 }

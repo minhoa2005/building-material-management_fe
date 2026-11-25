@@ -41,7 +41,7 @@ function scalarFields(row: ExportRow): ExportRow {
     const value = row[key];
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       const ref = value as ExportRow;
-      result[key === 'lot' ? 'batch' : key] = [ref.code, ref.name || ref.manufacturerLot].filter(Boolean).join(' — ');
+      result[key === 'lot' ? 'batch' : key] = [ref.code, ref.name || ref.manufacturerLot].filter(Boolean).join(', ');
     }
   }
   for (const side of ['from', 'to']) {

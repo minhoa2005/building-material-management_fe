@@ -25,7 +25,7 @@ export interface CheckboxProps extends Pick<
 export type CheckboxGroupProps = GetProps<typeof AntCheckbox.Group>;
 
 const CheckboxComponent: FC<CheckboxProps> = ({ children, className, ...rest }) => (
-  <AntCheckbox className={clsx('text-[13px] text-text-secondary', className)} {...rest}>
+  <AntCheckbox className={clsx('text-(length:--font-size-md) text-text-secondary', className)} {...rest}>
     {children}
   </AntCheckbox>
 );

@@ -152,7 +152,7 @@ export function ProductSpecificationCell({
 
       {specParts.length > 0 && (
         <div className="text-(length:--font-size-sm) text-text-secondary break-words">
-          {specParts.join(' · ')}
+          {specParts.join(', ')}
         </div>
       )}
 

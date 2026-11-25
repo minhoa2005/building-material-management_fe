@@ -24,7 +24,7 @@ export interface SearchFilterInputProps {
   width?: number | string;
 }
 
-const SEARCH_PREFIX_ICON = <SearchOutlined className="mr-1 text-[13.5px] text-text-muted" />;
+const SEARCH_PREFIX_ICON = <SearchOutlined className="mr-1 text-(length:--font-size-md) text-text-muted" />;
 
 /**
  * Ô tìm kiếm kết hợp nút mở bộ lọc nâng cao (SearchFilterInput):
@@ -79,7 +79,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
                   aria-label="Tìm kiếm nâng cao"
                   className="relative h-7! w-7! min-w-0! p-0! flex items-center justify-center border-0 text-brand shadow-none hover:bg-bg-brand-soft! hover:text-brand-dark! cursor-pointer"
                 >
-                  <SlidersOutlined className="text-[14px] text-brand" />
+                  <SlidersOutlined className="text-(length:--font-size-md) text-brand" />
                   {hasActiveFilter ? (
                     <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-bg-card" />
                   ) : null}
@@ -88,7 +88,7 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
             </div>
           ) : null
         }
-        className="h-10! rounded-lg border-input-border text-xs shadow-none transition-all hover:border-input-border-hover! focus:border-input-border-focus!"
+        className="h-10! rounded-md border-input-border text-xs shadow-none transition-colors hover:border-input-border-hover! focus:border-input-border-focus!"
       />
     </div>
   );

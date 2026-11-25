@@ -45,7 +45,7 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
 
   return (
     <Drawer
-      title={<span className="text-[15px] font-bold text-text-main">{title}</span>}
+      title={<span className="text-(length:--font-size-lg) font-bold text-text-main">{title}</span>}
       placement="right"
       width={width}
       onClose={onClose}
@@ -56,7 +56,7 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
       footer={
         <div className="flex items-center justify-between gap-3">
           <div>{extraFooter}</div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {onReset ? (
               <Button
                 variant="outline"
@@ -74,7 +74,7 @@ export const AdvancedSearchDrawer: FC<AdvancedSearchDrawerProps> = ({
               loading={loading}
               onClick={handleApply}
               aria-label={applyText}
-              className="bg-brand! hover:bg-brand-hover! border-brand! flex items-center gap-1.5 rounded-md px-5 font-medium shadow-sm text-white"
+              className="bg-brand! hover:bg-brand-hover! border-brand! flex items-center gap-2 rounded-md px-5 font-medium shadow-sm text-white"
             >
               {applyText}
             </Button>

@@ -47,8 +47,10 @@ export { EmailChangeDialog, type EmailChangeDialogProps, type EmailOtpChallenge 
 export { PasswordChecklist, type PasswordChecklistProps } from '../components/PasswordChecklist';
 export { FullContentModal, type FullContentModalProps } from '../components/FullContentModal';
 export { Loader, type LoaderProps } from '../components/Loader';
+export { CollapsibleFilters, type CollapsibleFiltersProps } from '../components/CollapsibleFilters';
 export {
   DetailPageSkeleton,
+  PageSkeleton,
   InlineValueSkeleton,
   TableSkeleton,
   type DetailPageSkeletonProps,

@@ -341,12 +341,12 @@
   --size-drawer-width: 460px;         /* Chiều rộng ngăn kéo bộ lọc nâng cao */
 
   /* Kích thước bo góc chuẩn (Border Radius) */
-  --radius-xs: 2px;
+  --radius-xs: 4px;                   /* Tag, keycap, checkbox */
   --radius-sm: 4px;
-  --radius-md: 6px;                   /* Chuẩn bo góc cho Button và Card */
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
+  --radius-md: 8px;                   /* Button, Input, Select (controls up to 40px high) */
+  --radius-lg: 12px;                  /* 48px controls, items nested inside a card */
+  --radius-xl: 16px;                  /* Card, panel, table container */
+  --radius-2xl: 20px;                 /* Modal, drawer */
 
   /* Kích thước phông chữ hệ thống (Font Sizes) */
   --font-size-2xs: 10px;              /* Badge nhỏ, chỉ số phụ */
@@ -496,7 +496,7 @@ body,
   height: 0 !important;
   min-height: 0 !important;
   overflow-y: auto !important;
-  padding: 14px 20px !important;
+  padding: 16px 20px !important;
   background: #ffffff !important;
 }
 
@@ -609,7 +609,7 @@ body,
 .visible-table-scroll .ant-table-content::-webkit-scrollbar-track,
 .visible-table-scroll .ant-table-body::-webkit-scrollbar-track {
   background: #f1f5f9;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 
 .eclaim-data-table::-webkit-scrollbar-thumb,
@@ -618,7 +618,7 @@ body,
 .visible-table-scroll .ant-table-content::-webkit-scrollbar-thumb,
 .visible-table-scroll .ant-table-body::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 
 .eclaim-data-table:hover::-webkit-scrollbar-thumb,
@@ -667,23 +667,23 @@ body,
   gap: 4px !important;
   background: #f1f5f9 !important;
   padding: 4px !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-md) !important;
   border: 1px solid #e2e8f0 !important;
 }
 
 .portal-ribbon-tabs .ant-tabs-tab,
 .portal-segmented-tabs .ant-tabs-tab {
   position: relative !important;
-  padding: 6px 14px !important;
-  font-size: 13px !important;
+  padding: 8px 16px !important;
+  font-size: var(--font-size-base) !important;
   font-weight: 500 !important;
   background: transparent !important;
   color: #64748b !important;
   border: none !important;
-  border-radius: 6px !important;
+  border-radius: var(--radius-md) !important;
   margin: 0 !important;
   clip-path: none !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition: background-color 0.2s ease, color 0.2s ease !important;
 }
 
 .portal-ribbon-tabs .ant-tabs-tab:hover,
@@ -780,7 +780,7 @@ body,
 
 .branch-tree-popover .ant-popover-container {
   border: 1px solid rgba(0, 0, 0, 0.06) !important;
-  border-radius: 12px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 6px 16px 0 rgba(0, 0, 0, 0.08),
     0 3px 6px -4px rgba(0, 0, 0, 0.12),
@@ -808,3 +808,57 @@ body,
 }
 
 /* END PORTED COMPONENT STYLES */
+
+/* Status tabs wrap onto a second line instead of hiding states behind "···" (UX review 25/11/2026). */
+.status-tabs-wrap .ant-tabs-nav-list { flex-wrap: wrap; }
+.status-tabs-wrap .ant-tabs-nav-wrap { overflow: visible; }
+.status-tabs-wrap .ant-tabs-nav-operations { display: none !important; }
+.status-tabs-wrap .ant-tabs-ink-bar { display: none; }
+.status-tabs-wrap .ant-tabs-tab { border-bottom: 2px solid transparent; }
+.status-tabs-wrap .ant-tabs-tab.ant-tabs-tab-active { border-bottom-color: var(--color-brand); }
+
+/* Continuous (Apple-style) corners where the browser supports them; circles and pills keep plain radii. */
+@supports (corner-shape: squircle) {
+  .ant-btn:not(.ant-btn-circle),
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-select-selector,
+  .ant-picker,
+  .ant-card,
+  .ant-modal-content,
+  .ant-drawer-content,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl {
+    corner-shape: squircle;
+  }
+}
+
+/* Touch targets: breadcrumb links reach 32px on narrow screens. */
+@media (max-width: 767px) {
+  .ant-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}
+
+/* Table row links are 32px tall for touch input. */
+@media (pointer: coarse), (max-width: 767px) {
+  .ant-table td a,
+  .ant-table td button:not(.ant-table-row-expand-icon) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding-inline: 8px;
+  }
+
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next {
+    min-width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+}
