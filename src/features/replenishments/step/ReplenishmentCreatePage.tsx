@@ -124,7 +124,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
       <PageHeader
         title={
           isEdit && detailData
-            ? `Cập nhật đề nghị nhập hàng · ${detailData.documentNo}`
+            ? `Cập nhật đề nghị nhập hàng, ${detailData.documentNo}`
             : 'Tạo đề nghị nhập hàng'
         }
         icon={<CheckSquareOutlined />}

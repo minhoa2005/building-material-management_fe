@@ -59,11 +59,11 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         ].filter(Boolean);
         return (
           <div className="space-y-1">
-            <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded border border-border-divider">
+            <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
               {row.lotLabelSnapshot ?? row.lotId ?? '—'}
             </span>
             {lotDetails.length > 0 && (
-              <div className="text-(length:--font-size-sm) text-text-secondary">{lotDetails.join(' · ')}</div>
+              <div className="text-(length:--font-size-sm) text-text-secondary">{lotDetails.join(', ')}</div>
             )}
           </div>
         );
@@ -175,7 +175,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={5} align="right">
                     <span className="tabular-nums text-text-main text-(length:--font-size-md)">
-                      {quantityTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(' · ') || '—'}
+                      {quantityTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
                     </span>
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={6} />

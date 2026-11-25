@@ -61,8 +61,8 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
     >
       <div className="space-y-4 py-4">
         <p>
-          Nhà cung cấp: <strong>{order.supplier?.name ?? '—'}</strong> · Kho nhận:{' '}
-          <strong>{order.warehouse?.name ?? '—'}</strong> · {order.lines.length} mặt hàng.
+          Nhà cung cấp: <strong>{order.supplier?.name ?? '—'}</strong>, Kho nhận:{' '}
+          <strong>{order.warehouse?.name ?? '—'}</strong>, {order.lines.length} mặt hàng.
         </p>
         <p>
           Đơn mua sẽ chuyển sang Đã hủy và không thể khôi phục. Đề nghị nhập hàng gốc được mở lại để lập đơn mới.

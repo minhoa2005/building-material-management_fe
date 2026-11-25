@@ -98,7 +98,7 @@ describe('SupplierDetailPage', () => {
 
     expect(await screen.findByRole('heading', { name: /NCC Tạm Dừng/i })).toBeInTheDocument();
     expect(
-      screen.getByText(/Nhà cung cấp đang tạm dừng hợp tác — Không thể chọn khi lập đơn mua hàng mới/i),
+      screen.getByText(/Nhà cung cấp đang tạm dừng hợp tác, Không thể chọn khi lập đơn mua hàng mới/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Lý do: Đang đối soát chất lượng gạch mẻ cạnh/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Mở khóa \/ Trạng thái/i })).toBeInTheDocument();

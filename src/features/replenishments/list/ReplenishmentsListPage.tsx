@@ -212,7 +212,7 @@ export const ReplenishmentsListPage: React.FC = () => {
                 className="break-words"
                 title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
               >
-                •{" "}
+                ,{" "}
                 {line.product.sku && line.product.name ? (
                   <>
                     <span>{line.product.sku}</span>

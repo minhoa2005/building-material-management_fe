@@ -29,14 +29,14 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
       <div className="grid gap-6 lg:grid-cols-12">
         <Card title="Thông tin chung" className="lg:col-span-8">
           <dl className="grid gap-4 sm:grid-cols-3">
-            <div><dt className="text-slate-500">Loại phiếu</dt><dd>{kind}</dd></div>
-            <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
-            <div><dt className="text-slate-500">Ngày nhập</dt><dd>{formatDate(header.receivedAt ?? receipt.occurredAt ?? receipt.createdAt, 'Asia/Ho_Chi_Minh') || '—'}</dd></div>
+            <div><dt className="text-text-secondary">Loại phiếu</dt><dd>{kind}</dd></div>
+            <div><dt className="text-text-secondary">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
+            <div><dt className="text-text-secondary">Ngày nhập</dt><dd>{formatDate(header.receivedAt ?? receipt.occurredAt ?? receipt.createdAt, 'Asia/Ho_Chi_Minh') || '—'}</dd></div>
           </dl>
         </Card>
         <Card title="Theo dõi tình trạng" className="lg:col-span-4">
           <Tag color={status.color}>{status.label}</Tag>
-          <div className="mt-2"><span className="block text-slate-500">Tham chiếu</span>
+          <div className="mt-2"><span className="block text-text-secondary">Tham chiếu</span>
             {reference.id ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? '—'}</div>
         </Card>
       </div>

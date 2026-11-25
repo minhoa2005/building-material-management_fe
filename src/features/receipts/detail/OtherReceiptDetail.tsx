@@ -52,23 +52,23 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-2">
-          <div><dt className="text-slate-500">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
-          <div><dt className="text-slate-500">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
-          {receipt.note && <div><dt className="text-slate-500">Ghi chú</dt><dd>{receipt.note}</dd></div>}
+          <div><dt className="text-text-secondary">Kho nhập</dt><dd>{header.warehouseName ?? header.warehouseId ?? '—'}</dd></div>
+          <div><dt className="text-text-secondary">Lý do nhập</dt><dd>{header.reason ?? '—'}</dd></div>
+          {receipt.note && <div><dt className="text-text-secondary">Ghi chú</dt><dd>{receipt.note}</dd></div>}
         </dl>
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color={status.color}>{status.label}</Tag>
         {capabilities?.submit && <div className="mt-3 space-y-2">
           <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} onBusy={setEvidenceBusy} />
-          <p className="text-slate-500">{evidenceIds?.length ?? 0} tệp đính kèm · bắt buộc khi gửi duyệt</p>
+          <p className="text-text-secondary">{evidenceIds?.length ?? 0} tệp đính kèm, bắt buộc khi gửi duyệt</p>
         </div>}
       </Card>
     </div>
     <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
     {command.retry && <Alert type="warning" message="Chưa xác định kết quả. Hãy thử lại thao tác."
       action={<Button icon={<ReloadOutlined />} disabled={busy} onClick={() => retryAction && void run(retryAction)}>Thử lại</Button>} />}
-    {!command.retry && <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white p-3">
+    {!command.retry && <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border-divider bg-white p-3">
       {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
       {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
         to={`/receipts/create?kind=OTHER&editId=${encodeURIComponent(receipt._id)}`}>Sửa nháp</Button>}

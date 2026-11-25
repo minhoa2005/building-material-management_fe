@@ -128,14 +128,14 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
   const total = tripsQuery.data?.data?.total ?? 0;
 
   return (
-    <Card className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+    <Card className="rounded-md border border-border-divider bg-white shadow-2xs">
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider pb-3">
           <div>
-            <h2 className="text-base font-bold text-slate-800">
+            <h2 className="text-base font-bold text-text-main">
               Lịch sử các lần nhận & kiểm hàng ({total})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-text-secondary mt-0.5">
               Các đợt giao hàng thực tế của nhà cung cấp kèm phiếu kiểm tra chất lượng.
             </p>
           </div>
@@ -154,7 +154,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
           }}
           locale={{
             emptyText: (
-              <div className="py-8 text-center text-sm text-slate-500">
+              <div className="py-8 text-center text-sm text-text-secondary">
                 Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
               </div>
             ),

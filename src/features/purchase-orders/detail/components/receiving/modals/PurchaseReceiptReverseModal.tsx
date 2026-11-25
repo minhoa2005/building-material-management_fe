@@ -120,8 +120,8 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
         </p>
 
         <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1 text-text-main">
-          <div>• Số phiếu nhập: <span className="font-mono font-semibold">{receipt.documentNo}</span></div>
-          <div>• Số mặt hàng ảnh hưởng: <span className="font-semibold tabular-nums">{receipt.lines?.length ?? 0} dòng</span></div>
+          <div>Số phiếu nhập: <span className="font-mono font-semibold">{receipt.documentNo}</span></div>
+          <div>Số mặt hàng ảnh hưởng: <span className="font-semibold tabular-nums">{receipt.lines?.length ?? 0} dòng</span></div>
         </div>
 
         <div>

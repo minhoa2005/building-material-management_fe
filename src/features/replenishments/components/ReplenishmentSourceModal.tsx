@@ -51,7 +51,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
         <div className="flex items-center gap-2">
           <ApartmentOutlined className="text-brand text-lg" />
           <span className="text-base sm:text-lg font-bold text-text-main">
-            Chi tiết Nguồn nhu cầu & Đánh giá hệ thống · Dòng #{line.lineNo}
+            Chi tiết Nguồn nhu cầu & Đánh giá hệ thống, Dòng #{line.lineNo}
           </span>
         </div>
       }
@@ -59,7 +59,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
       <div className="space-y-6 pt-3">
         {/* Product summary banner */}
         <div className="p-4 bg-bg-app rounded-md border border-border-divider flex flex-wrap justify-between items-center gap-4">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-4">
             {product.imageUrl ? (
               <img
                 src={product.imageUrl}
@@ -111,7 +111,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
             <div className="flex items-center gap-3">
               <span className="text-xs font-medium text-text-secondary">Loại căn cứ:</span>
               {trigger ? (
-                <Tag color={trigger.tagColor} className="text-xs font-semibold px-2.5 py-0.5">
+                <Tag color={trigger.tagColor} className="text-xs font-semibold px-3 py-0.5">
                   {trigger.label}
                 </Tag>
               ) : (
@@ -120,7 +120,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
             </div>
 
             {line.reasonNote && (
-              <div className="text-sm border-t border-border-divider pt-2.5">
+              <div className="text-sm border-t border-border-divider pt-3">
                 <span className="font-medium text-text-secondary">Ghi chú nhu cầu: </span>
                 <span className="text-text-main font-medium">{line.reasonNote}</span>
               </div>
@@ -135,7 +135,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
             {(line.independentNeedConfirmed || line.independentNeedReason) && (
               <div className="text-sm p-3 bg-status-info-light border border-status-info-border rounded-md text-text-main space-y-1">
-                <div className="font-semibold flex items-center gap-1.5 text-status-info">
+                <div className="font-semibold flex items-center gap-2 text-status-info">
                   <InfoCircleOutlined />
                   <span>
                     Xác nhận nhu cầu độc lập:{' '}
@@ -159,7 +159,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                       key={idx}
                       className="flex items-center justify-between p-3 rounded-md border border-border-divider bg-bg-app"
                     >
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-3">
                         <span className="font-mono font-semibold text-brand text-xs px-2 py-0.5 bg-bg-brand-soft rounded-sm /* taste-skill-ignore */">
                           {ref.documentKind || 'PHIẾU'}
                         </span>
@@ -177,7 +177,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-text-secondary border-t border-border-divider pt-2.5">
+              <div className="text-xs text-text-secondary border-t border-border-divider pt-3">
                 Không có chứng từ tham chiếu hệ thống (Nhu cầu phát sinh thủ công).
               </div>
             )}
@@ -202,7 +202,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
           {hasEvaluation ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {evaluationSnapshot.suggestedQtyBase != null && (
-                <div className="p-3.5 bg-bg-brand-soft border border-border-brand-soft rounded-md">
+                <div className="p-4 bg-bg-brand-soft border border-border-brand-soft rounded-md">
                   <div className="text-xs font-medium text-text-secondary">
                     Lượng hệ thống gợi ý:
                   </div>
@@ -215,7 +215,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               )}
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+              <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                 <div className="text-xs font-medium text-text-secondary">
                   Tồn khả dụng lúc đánh giá:
                 </div>
@@ -234,7 +234,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               </div>
 
               {evaluationSnapshot.otherWarehouseCoverageQtyBase != null && (
-                <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                   <div className="text-xs font-medium text-text-secondary">
                     Kho khác có thể chi viện:
                   </div>
@@ -248,7 +248,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               )}
 
               {evaluationSnapshot.remainingDemandQtyBase != null && (
-                <div className="p-3.5 bg-status-warning-light border border-status-warning-border rounded-md">
+                <div className="p-4 bg-status-warning-light border border-status-warning-border rounded-md">
                   <div className="text-xs font-medium text-text-main">
                     Nhu cầu còn thiếu:
                   </div>
@@ -262,7 +262,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               )}
 
               {evaluationSnapshot.reservedForDemandQtyBase != null && (
-                <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+                <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                   <div className="text-xs font-medium text-text-secondary">
                     Lượng đã giữ chỗ:
                   </div>
@@ -275,7 +275,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               )}
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+              <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                 <div className="text-xs font-medium text-text-secondary">
                   Hàng đang đặt về kho:
                 </div>
@@ -293,7 +293,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+              <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                 <div className="text-xs font-medium text-text-secondary">
                   Yêu cầu khác chờ duyệt:
                 </div>
@@ -311,7 +311,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+              <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                 <div className="text-xs font-medium text-text-secondary">
                   Định mức tồn tối thiểu:
                 </div>
@@ -329,7 +329,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 </div>
               </div>
 
-              <div className="p-3.5 bg-bg-app border border-border-divider rounded-md">
+              <div className="p-4 bg-bg-app border border-border-divider rounded-md">
                 <div className="text-xs font-medium text-text-secondary">
                   Định mức tồn mục tiêu:
                 </div>

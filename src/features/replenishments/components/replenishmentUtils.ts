@@ -95,7 +95,7 @@ export function eligiblePurchaseLines(order: ReplenishmentOrder): ReplenishmentI
 }
 
 export function formatQuantity(item: ReplenishmentItem, quantity: number): string {
-  return `${quantity.toLocaleString('vi-VN')} ${item.unit} · ${(quantity * (item.sqmPerBox || 1)).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} m²`;
+  return `${quantity.toLocaleString('vi-VN')} ${item.unit}, ${(quantity * (item.sqmPerBox || 1)).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} m²`;
 }
 
 export function formatDateTime(dateStr?: string | null): string {

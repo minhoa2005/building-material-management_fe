@@ -160,7 +160,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         ]}
         title={
           receipt && statusTag ? (
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-3">
               <span>{receipt.documentNo}</span>
               <Tag color={statusTag.color}>{statusTag.label}</Tag>
             </span>

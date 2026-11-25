@@ -90,8 +90,8 @@ export function describeVariance(v: ReturnType<typeof quantityVariance>, withBas
   return `${amount > 0 ? 'Dư' : 'Thiếu'} ${withSqm ? `${base} ≈ ${sqm}` : base}`;
 }
 
-/** "10 Thùng + 35 Viên = 435 Viên · 156,6 m²" */
+/** "10 Thùng + 35 Viên = 435 Viên, 156,6 m²" */
 export function describeQuantities(q: ReturnType<typeof sumQuantities>) {
   const packs = q.cartonUnit ? `${formatQty(q.cartons, 0)} ${q.cartonUnit}${q.loose ? ` + ${formatQty(q.loose)} ${q.baseUnit}` : ''} = ` : '';
-  return `${packs}${formatQty(q.base, 0)} ${q.baseUnit} · ${formatQty(q.sqm)} m²`;
+  return `${packs}${formatQty(q.base, 0)} ${q.baseUnit}, ${formatQty(q.sqm)} m²`;
 }

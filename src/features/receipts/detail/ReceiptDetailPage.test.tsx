@@ -68,7 +68,6 @@ function renderWithStore(element: React.ReactNode, initialEntry = '/receipts/rec
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/receipts/:id" element={element} />
-          <Route path="/receipt/:id" element={element} />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -101,7 +100,7 @@ it('links to a relocation prefilled with balances from the first receiving locat
       { ...line, _id: 'line3', receivingBalanceId: 'balance3', details: { ...line.details, receivingLocationId: 'receiving2' } },
     ],
   } })));
-  renderWithStore(<ReceiptDetailPage />, '/receipt/receipt1');
+  renderWithStore(<ReceiptDetailPage />, '/receipts/receipt1');
   const link = await screen.findByRole('link', { name: /Chuyển vị trí/ });
   const target = new URL(link.getAttribute('href')!, 'http://localhost');
   expect(target.pathname).toBe('/location-moves/create');
@@ -506,7 +505,7 @@ it('displays full SKU, product specifications, receiving location, summary total
   expect(screen.queryByText(/Mô tả:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Chất liệu:/)).not.toBeInTheDocument();
   expect(screen.getByText('REC-01')).toBeInTheDocument();
-  expect(screen.getByText('Tone: T1 · Cỡ: C1')).toBeInTheDocument();
+  expect(screen.getByText('Tone: T1, Cỡ: C1')).toBeInTheDocument();
   expect(screen.getAllByText('108 Viên').length).toBeGreaterThanOrEqual(2);
   expect(screen.getAllByText('27 Thùng').length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText('4.509.000 VNĐ').length).toBeGreaterThanOrEqual(1);

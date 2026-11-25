@@ -324,7 +324,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
   ];
 
   return (
-    <Card className="rounded-lg border border-border-divider bg-bg-card shadow-2xs">
+    <Card className="rounded-md border border-border-divider bg-bg-card shadow-2xs">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>

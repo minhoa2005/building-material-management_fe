@@ -246,7 +246,7 @@ describe("ReplenishmentProductTable", () => {
     const onInvalidate = vi.fn();
     render(<AreaWrapper initialEnteredQty="20" onInvalidate={onInvalidate} />);
     const input = screen.getByLabelText("Số lượng yêu cầu");
-    expect(screen.getByText("14 Thùng · 56 Viên · 20,16 m²")).toBeInTheDocument();
+    expect(screen.getByText("14 Thùng, 56 Viên, 20,16 m²")).toBeInTheDocument();
     expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
 
     fireEvent.blur(input);

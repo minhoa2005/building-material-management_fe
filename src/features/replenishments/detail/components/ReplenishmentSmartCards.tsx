@@ -53,7 +53,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
     <div className="grid grid-cols-2 gap-px bg-border-divider h-full">
       <div className="bg-bg-card p-4 sm:p-5 flex flex-col justify-between gap-2">
         <span className="text-xs font-medium text-text-secondary">Số mặt hàng</span>
-        <div className="flex items-baseline gap-1.5">
+        <div className="flex items-baseline gap-2">
           <span className="text-xl font-bold text-brand tabular-nums">{totalLines}</span>
           <span className="text-xs text-text-secondary">mã sản phẩm</span>
         </div>
@@ -61,7 +61,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
 
       <div className="bg-bg-card p-4 sm:p-5 flex flex-col justify-between gap-2">
         <span className="text-xs font-medium text-text-secondary">Tổng lượng yêu cầu</span>
-        <div className="flex items-baseline gap-1.5 flex-wrap">
+        <div className="flex items-baseline gap-2 flex-wrap">
           <span className="text-xl font-bold text-text-main tabular-nums">
             {formatDecimalNumber(totalRequestedQtyBase)}
           </span>
@@ -83,7 +83,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
           </span>
         </div>
         <div>
-          <div className="flex items-baseline gap-1.5 flex-wrap">
+          <div className="flex items-baseline gap-2 flex-wrap">
             <span
               className={`text-xl font-bold tabular-nums ${
                 totalApprovedQtyBase > 0 ? 'text-status-success' : 'text-text-main'
@@ -116,7 +116,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
           )}
         </div>
         <div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-2">
             <span className="text-xl font-bold text-brand tabular-nums">
               {purchaseOrdersCount}
             </span>
@@ -136,7 +136,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border-divider">
           <div className="lg:col-span-7 p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="space-y-1 min-w-0">
-              <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+              <div className="text-xs font-medium text-text-secondary flex items-center gap-2">
                 <HomeOutlined />
                 <span>Kho tiếp nhận</span>
               </div>
@@ -146,7 +146,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
             </div>
 
             <div className="space-y-1 min-w-0">
-              <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+              <div className="text-xs font-medium text-text-secondary flex items-center gap-2">
                 <CalendarOutlined />
                 <span>Thời hạn cần hàng</span>
               </div>
@@ -161,7 +161,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
             </div>
 
             <div className="space-y-1 min-w-0">
-              <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+              <div className="text-xs font-medium text-text-secondary flex items-center gap-2">
                 <UserOutlined />
                 <span>Người lập phiếu</span>
               </div>
@@ -176,7 +176,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
             </div>
 
             <div className="space-y-1 min-w-0">
-              <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+              <div className="text-xs font-medium text-text-secondary flex items-center gap-2">
                 <FileTextOutlined />
                 <span>Căn cứ & ghi chú</span>
               </div>

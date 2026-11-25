@@ -38,8 +38,8 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
     <Modal title="Trả hàng tạm giữ cho nhà cung cấp" open={open} onCancel={() => { if (!isLoading) setOpen(false); }}
       onOk={() => form.submit()} confirmLoading={isLoading} okText="Gửi trả" cancelText="Đóng">
       <Form form={form} layout="vertical" className="flex flex-col gap-4" onFinish={submit}>
-        <div>{document.documentNo} · {line.productNameSnapshot} · {line.lotLabelSnapshot}</div>
-        <div>{document.header.supplierName} · {line.holdingLocationCode}</div>
+        <div>{document.documentNo}, {line.productNameSnapshot}, {line.lotLabelSnapshot}</div>
+        <div>{document.header.supplierName}, {line.holdingLocationCode}</div>
         <Form.Item name="quantity" label={`Số lượng trả (${line.baseUnitSnapshot || 'đơn vị cơ bản'})`} rules={[
           { required: true, message: 'Nhập số lượng trả' },
           { validator: async (_, value: string) => { const message = quantityError(value, available); if (message) throw new Error(message); } },

@@ -124,7 +124,7 @@ export const ReplenishmentProductSearch = ({
 
       {isOpen && hasSearchTerm && (
         <div
-          className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-80 overflow-y-auto rounded-lg border border-border-divider bg-white shadow-lg divide-y divide-border-divider"
+          className="absolute left-0 right-0 top-full mt-2 z-30 max-h-80 overflow-y-auto rounded-md border border-border-divider bg-white shadow-lg divide-y divide-border-divider"
           role="listbox"
           aria-label="Danh sách kết quả tìm kiếm sản phẩm"
         >
@@ -162,7 +162,7 @@ export const ReplenishmentProductSearch = ({
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     {/* Thumbnail ảnh */}
-                    <div className="w-11 h-11 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-[#f8f9fc] flex items-center justify-center group-hover:border-brand-primary/40 transition-colors">
+                    <div className="w-11 h-11 flex-shrink-0 rounded-sm border border-border-divider overflow-hidden bg-[#f8f9fc] flex items-center justify-center group-hover:border-brand-primary/40 transition-colors">
                       {imageUrl ? (
                         <img
                           src={imageUrl}

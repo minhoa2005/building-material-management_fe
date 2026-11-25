@@ -23,6 +23,7 @@ import {
   SUPPLIER_FIELD_LIMITS,
   SUPPLIER_STATUS_META,
 } from '@features/suppliers/constants';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export interface SupplierEditModalProps {
   supplier: SupplierDetailItem;
@@ -200,7 +201,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
           Cập nhật:{' '}
           <span className="text-text-main">
             {currentSupplier.updatedAt
-              ? new Date(currentSupplier.updatedAt).toLocaleString('vi-VN')
+              ? formatDateTimeVi(currentSupplier.updatedAt)
               : '—'}
           </span>
         </span>

@@ -24,6 +24,7 @@ import { PurchaseOrderDocumentsTable } from './components/PurchaseOrderDocuments
 import { PurchaseOrderReceivingHistoryTab } from './components/PurchaseOrderReceivingHistoryTab';
 import { RescheduleExpectedOnModal } from './components/RescheduleExpectedOnModal';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
+import { formatDayVi } from '@shared/lib/format';
 
 const orderLabels: Record<string, string> = {
   DRAFT: 'Bản nháp', OPEN: 'Chờ nhận hàng', PARTIAL: 'Đã nhận một phần', COMPLETED: 'Đã nhận đủ',
@@ -87,7 +88,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
 
   const order = data.data;
   const date = (value: string | null) =>
-    value ? new Date(value).toLocaleDateString('vi-VN') : '—';
+    value ? formatDayVi(value) : '—';
   const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const canReceive = canCreateInspection && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const summary = summaryQuery.data?.data;

@@ -276,8 +276,8 @@ it('displays PO line notes for split lines and does not constrain actual lotId s
 
   expect(await screen.findByText('Ghi chú đơn: Lô TA2311')).toBeInTheDocument();
   expect(screen.getByText('Ghi chú đơn: Lô TB2311')).toBeInTheDocument();
-  expect(screen.getAllByText(/Gạch A · Lô TA2311/).length).toBeGreaterThanOrEqual(1);
-  expect(screen.getAllByText(/Gạch A · Lô TB2311/).length).toBeGreaterThanOrEqual(1);
+  expect(screen.getAllByText(/Gạch A, Lô TA2311/).length).toBeGreaterThanOrEqual(1);
+  expect(screen.getAllByText(/Gạch A, Lô TB2311/).length).toBeGreaterThanOrEqual(1);
   // Several lots exist, so none is preselected: staff pick the lot printed on the cartons.
   expect(screen.queryAllByText(/Lô Khác Thực Tế/)).toHaveLength(0);
   expect(screen.queryAllByText(/^Lô TA2311$/)).toHaveLength(0);

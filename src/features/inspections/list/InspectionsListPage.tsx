@@ -61,11 +61,11 @@ export const InspectionsListPage: React.FC = () => {
       title: 'Số phiếu',
       dataIndex: 'documentNo',
       key: 'documentNo',
-      width: 170,
+      width: 200,
       render: (docNo: string, record) => (
         <Link
           to={`/inspections/${record._id}`}
-          className="text-(length:--font-size-md) font-semibold text-brand hover:underline text-left"
+          className="whitespace-nowrap font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline text-left"
         >
           {docNo || record?.documentNo || '—'}
         </Link>
@@ -180,11 +180,11 @@ export const InspectionsListPage: React.FC = () => {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             allowClear
-            prefix={<SearchOutlined className="text-slate-400" />}
+            prefix={<SearchOutlined className="text-text-muted" />}
             className="w-72"
           />
-          <span className="text-xs text-slate-500">
-            Tổng số: <strong className="text-slate-800 font-semibold">{total}</strong> phiếu
+          <span className="text-xs text-text-secondary">
+            Tổng số: <strong className="text-text-main font-semibold">{total}</strong> phiếu
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -208,7 +208,7 @@ export const InspectionsListPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
         {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
         <Tabs
           activeKey={status ?? 'ALL'}
@@ -246,7 +246,7 @@ export const InspectionsListPage: React.FC = () => {
                 ariaLabel="Đang tải danh sách phiếu kiểm hàng"
               />
             ) : (
-              <div className="py-8 text-center text-sm text-slate-500">
+              <div className="py-8 text-center text-sm text-text-secondary">
                 Chưa có phiếu kiểm hàng nào.
               </div>
             ),

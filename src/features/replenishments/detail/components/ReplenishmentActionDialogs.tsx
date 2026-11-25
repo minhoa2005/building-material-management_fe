@@ -169,7 +169,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             . Sau khi duyệt, kế toán có thể tạo đơn mua hàng.
           </p>
           <div>
-            <label className="block text-xs font-semibold text-text-main mb-1.5">
+            <label className="block text-xs font-semibold text-text-main mb-2">
               Ghi chú / Lý do duyệt:
             </label>
             <Input.TextArea
@@ -218,7 +218,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             Nhập lý do từ chối để người tạo nắm rõ và sửa lại nếu cần.
           </p>
           <div>
-            <label className="block text-xs font-semibold text-text-main mb-1.5">
+            <label className="block text-xs font-semibold text-text-main mb-2">
               Lý do từ chối <span className="text-status-danger">*</span>:
             </label>
             <Input.TextArea
@@ -308,7 +308,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             <span className="font-semibold">Hành động này không thể hoàn tác.</span>
           </div>
 
-          <div className="text-xs text-text-secondary bg-bg-app border border-border-divider rounded-md p-2.5 flex items-center justify-between tabular-nums">
+          <div className="text-xs text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex items-center justify-between tabular-nums">
             <span>
               Kho tiếp nhận: <strong className="text-text-main">{warehouseName}</strong>
             </span>
@@ -317,7 +317,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             </span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label
               htmlFor="replenishment-cancel-reason"
               className="block text-xs font-semibold text-text-main"

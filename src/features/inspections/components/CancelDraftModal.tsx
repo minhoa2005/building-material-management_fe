@@ -35,7 +35,7 @@ export function CancelDraftModal({ title, onClose, submit }: {
     {error && <Alert type="error" message={error} />}
     <label className="block space-y-1">
       <span>Lý do *</span>
-      <textarea className="w-full rounded border border-slate-300 p-2" rows={3} value={reason}
+      <textarea className="w-full rounded-sm border border-border-standard p-2" rows={3} value={reason}
         disabled={busy || retry} maxLength={2000} onChange={e => setReason(e.target.value)} />
     </label>
   </Modal>;

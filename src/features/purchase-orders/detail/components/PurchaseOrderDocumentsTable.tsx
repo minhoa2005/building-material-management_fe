@@ -123,7 +123,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   ];
 
   return (
-    <Card className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+    <Card className="rounded-md border border-border-divider bg-white shadow-2xs">
       <div className="space-y-4">
         <Table<ReceivingSummaryDocument>
           columns={columns}
@@ -133,7 +133,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
           loading={isLoading}
           locale={{
             emptyText: (
-              <div className="py-6 text-center text-sm text-slate-500">
+              <div className="py-6 text-center text-sm text-text-secondary">
                 Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
               </div>
             ),
@@ -190,7 +190,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
               ];
 
               return (
-                <div className="bg-bg-app p-3 rounded border border-border-divider">
+                <div className="bg-bg-app p-3 rounded-sm border border-border-divider">
                   <div className="text-(length:--font-size-sm) font-semibold text-text-main mb-2">
                     Chi tiết các dòng trong phiếu:
                   </div>
