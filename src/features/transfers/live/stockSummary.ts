@@ -55,3 +55,15 @@ export function transferStockSummary(options: TransferOptions, productId: string
     return { unit: ['Viên', 'Thùng', 'Pallet'][index], onHand: configured ? display(onHand) : null, available: configured ? display(available) : null };
   });
 }
+
+/** Products with free stock in a storage location of the source warehouse (stocktake-locked stock excluded). */
+export function productsWithSourceStock(options: TransferOptions | undefined) {
+  const ids = new Set<string>();
+  for (const product of options?.products ?? []) {
+    if (sourceBalances(options, product.id).some(row => {
+      const free = row.availableQtyBase ?? row.quantityBase;
+      return !row.lockedByStocktake && !row.location.lockedByStocktake && /^\d+(?:\.\d+)?$/.test(free) && /[1-9]/.test(free);
+    })) ids.add(product.id);
+  }
+  return ids;
+}

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferFlowPage } from './TransferFlowPage';
 vi.mock('@shared/components/ExcelExportButton', async () => {
@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   warehouses:['src','dst'] as string[],
 }));
 
+vi.mock('@features/receipts/create/SourceReceiptForm', () => ({ SourceReceiptForm: ({ id, onCancel }: { id: string; onCancel?: () => void }) => <div><p>Form nhận hàng inline {id}</p><button type="button" onClick={onCancel}>Hủy nhận</button></div> }));
+vi.mock('@features/goods-issues/NativeIssueForm', () => ({ TransferIssueForm: ({ id }: { id: string }) => <p>Form tạo phiếu xuất inline {id}</p> }));
 vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'viewer',warehouseIds:mocks.warehouses }), useHasPermission: (permission:string) => permission==='stock_transfer:approve_variance'?false:permission==='stock_transfer:update' ? mocks.canUpdate : true }));
 vi.mock('./api', () => ({
   useLiveTransferQuery: () => ({ data: mocks.transfer, refetch: vi.fn() }),
@@ -71,6 +73,14 @@ it('opens linked receipts from the documents dialog', () => {
   fireEvent.click(screen.getByRole('button',{name:'Xem'}));
   expect(screen.getByText('Chi tiết phiếu nhận')).toBeInTheDocument();
 });
+it('creates the transfer receipt inside the detail page without navigating', () => {
+  mocks.transfer = { ...defaultTransfer, status: 'APPROVED',
+    progress: [{ dispatchId: 'dispatch', lines: [{ lineId: 'l1', dispatchedQtyBase: '8', receivedQtyBase: '0', remainingQtyBase: '8' }] }] };
+  render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /><Route path="/receipts/create" element={<p>Trang tạo phiếu nhập</p>} /></Routes></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: /Nhận hàng/ }));
+  expect(screen.getByText('Form nhận hàng inline dispatch')).toBeInTheDocument();
+  expect(screen.queryByText('Trang tạo phiếu nhập')).not.toBeInTheDocument();
+});
 it('labels request and operational quantities with their own units and places date below destination', () => {
   mocks.transfer={...defaultTransfer,status:'PENDING_APPROVAL',createdAt:'2026-11-17T03:00:00Z',reason:'Bổ sung hàng',lines:[{id:'line',lineNo:1,productId:'p',productName:'Gạch',enteredUnit:'Thùng',enteredQty:'2',baseUnit:'Viên',qtyBase:'8',approvedQtyBase:'8',sourceLocations:[{sourceBalanceId:'a',locationCode:'A-01',qtyBase:'3'},{sourceBalanceId:'b',locationCode:'B-02',qtyBase:'5'}]}],
     lineProgress:[{lineId:'line',dispatchedQtyBase:'4',receivedGoodQtyBase:'4',receivedDamagedQtyBase:'0',transitQtyBase:'0'}]};
@@ -87,17 +97,16 @@ it('does not offer request editing without update permission', () => {
   render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /></Routes></MemoryRouter>);
   expect(screen.queryByRole('link',{name:/Cập nhật yêu cầu/})).not.toBeInTheDocument();
 });
-it('keeps child dispatches but opens the separate create page without inline stock loading', () => {
+it('keeps child dispatches and opens the dispatch form inline without leaving the detail page', () => {
   mocks.transfer={...defaultTransfer,status:'APPROVED',lines:[{id:'line',productName:'Gạch',qtyBase:'8',approvedQtyBase:'8',enteredQty:'2',enteredUnit:'Thùng',baseUnit:'Viên'}]};
-  function CreatePage() { const location=useLocation();return <p>Trang tạo phiếu xuất{location.search}</p>; }
-  render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /><Route path="/goods-issues/create" element={<CreatePage />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /></Routes></MemoryRouter>);
   fireEvent.click(screen.getByRole('button',{name:/Đơn phiếu/}));
   expect(screen.getByText('PX-1')).toBeInTheDocument();
-  expect(screen.queryByRole('heading',{name:'Tạo phiếu xuất'})).not.toBeInTheDocument();
-  expect(screen.queryByPlaceholderText('Số lượng xuất đợt này')).not.toBeInTheDocument();
-  expect(mocks.options.mock.calls.some(args=>args[0]==='src')).toBe(false);
-  fireEvent.click(screen.getByRole('button',{name:'Mở tạo phiếu xuất kho'}));
-  expect(screen.getByText('Trang tạo phiếu xuất?reason=TRANSFER&transferId=one')).toBeInTheDocument();
+  expect(screen.queryByText('Form tạo phiếu xuất inline one')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Tạo phiếu xuất kho'}));
+  expect(screen.getByText('Form tạo phiếu xuất inline one')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Đóng form tạo phiếu'}));
+  expect(screen.queryByText('Form tạo phiếu xuất inline one')).not.toBeInTheDocument();
 });
 it('allows reporting only from the assigned destination warehouse',()=>{
   mocks.warehouses=['src'];mocks.transfer={...defaultTransfer,status:'APPROVED'};

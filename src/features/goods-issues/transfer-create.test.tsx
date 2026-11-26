@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GoodsIssueCreatePage } from './GoodsIssueCreatePage';
 
-const mocks=vi.hoisted(()=>({permissions:['goods_issue:create','stock_transfer:dispatch'],status:'APPROVED',planned:'none',dispatch:vi.fn(),options:vi.fn(),catalogue:vi.fn()}));
+const mocks=vi.hoisted(()=>({permissions:['goods_issue:create','stock_transfer:dispatch'],status:'APPROVED',planned:'none',dispatch:vi.fn(),requirement:vi.fn(),options:vi.fn(),catalogue:vi.fn()}));
 vi.mock('@shared/hooks',()=>({useHasPermission:(permission:string)=>mocks.permissions.includes(permission),useDebounce:(value:string)=>value}));
 vi.mock('./api',()=>({useGoodsIssueOptionsQuery:(...args:unknown[])=>{mocks.catalogue(...args);return {currentData:{salesOnly:false}};},useCreateGoodsIssueMutation:()=>[vi.fn(),{}]}));
 vi.mock('@features/return-workflows/api',()=>({useWorkflowListQuery:()=>({}),useWorkflowDetailQuery:()=>({}),useWorkflowOptionsQuery:()=>({})}));
@@ -23,8 +23,7 @@ vi.mock('@features/transfers/live/api',()=>({
       {id:'balance3',batchId:'batch',holdingPointId:'point3',qualityStatus:'GOOD',ownerType:'STORE',quantityBase:'8',availableQtyBase:'8'}],
   }};},
   useCreateDispatchMutation:()=>[mocks.dispatch,{isLoading:false}],
-  useCreateRequirementMutation:()=>[vi.fn().mockReturnValue({unwrap:()=>Promise.resolve()}),{isLoading:false}],
-  usePickAssigneesQuery:()=>({currentData:[],data:[]}),
+  useCreateRequirementMutation:()=>[mocks.requirement.mockReturnValue({unwrap:()=>Promise.resolve()}),{isLoading:false}],
 }));
 beforeEach(()=>{mocks.permissions=['goods_issue:create','stock_transfer:dispatch'];mocks.status='APPROVED';mocks.planned='none';mocks.options.mockClear();mocks.catalogue.mockClear();mocks.dispatch.mockReset().mockReturnValue({unwrap:()=>Promise.resolve({id:'dispatch'})});});
 afterEach(cleanup);
@@ -92,4 +91,16 @@ it('denies the create page when neither creation permission is present',()=>{
   mocks.permissions=[];setup();
   expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
   expect(mocks.dispatch).not.toHaveBeenCalled();
+});
+
+it('sends the typed picker name with the pick task', async () => {
+  mocks.requirement.mockClear();
+  mocks.dispatch.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'draft', version: 1 }) });
+  setup();
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Người lấy hàng và bàn giao'), { target: { value: '  Nguyễn Văn An ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất điều chuyển' }));
+  await screen.findByText('Đơn chuyển chứa phiếu xuất');
+  expect(mocks.requirement.mock.calls[0][0]).toMatchObject({ id: 'draft', body: { expectedVersion: 1, pickerName: 'Nguyễn Văn An' } });
+  expect(mocks.requirement.mock.calls[0][0].body).not.toHaveProperty('assigneeId');
 });
