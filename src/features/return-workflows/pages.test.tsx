@@ -25,7 +25,7 @@ describe('API return workflow screens', () => {
   it('uses a goods issue directly and allows a customer name when the source has none', () => {
     state.role = 'sales';
     render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
-    expect(screen.getAllByText(/không cần đơn bán/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/không cần yêu cầu mua hàng của khách/).length).toBeGreaterThan(0);
     expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
     expect(screen.getByText('Kho xử lý')).toBeInTheDocument();

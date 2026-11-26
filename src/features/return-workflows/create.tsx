@@ -26,7 +26,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
   const availableQty = sourceLot?.availableQty ?? selected?.availableQty;
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần đơn bán.' : undefined} rules={required}>
+      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần yêu cầu mua hàng của khách.' : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${availableQty} ${selected.unit || ''}` : undefined}
@@ -202,7 +202,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
                 <Input maxLength={30} disabled={Boolean(Object.values(selectedLines)[0]?.customerPhone)} />
               </Form.Item>
-              <Form.Item name="salesOrderReference" label="Mã đơn bán (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn đơn bán trong hệ thống.">
+              <Form.Item name="salesOrderReference" label="Mã yêu cầu mua hàng của khách (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn yêu cầu mua hàng của khách trong hệ thống.">
                 <Input maxLength={100} />
               </Form.Item>
               <p className="text-sm text-text-muted lg:col-span-2">Chọn dòng từ phiếu xuất bán đã ghi sổ. Nếu phiếu xuất chưa có tên khách, nhập tên tại đây.</p>

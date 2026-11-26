@@ -133,10 +133,10 @@ The following are domain responsibilities and UX priorities, not an exhaustive p
 
 ### Sales Staff (`sales`)
 
-- Prioritize scheduled Sales Orders and standalone SALE requests that carry an external order reference. Keep the source and delivery progress visible.
+- Prioritize scheduled Customer Purchase Requests (formerly Sales Orders) and standalone SALE requests that carry an external order reference. Keep the source and delivery progress visible.
 - Support Customer Returns from posted Goods Issues with the actual source lot and remaining allowance. Keep return requests separate from Warehouse inspection and Sales acceptance decisions.
 - Do not offer Warehouse picking/posting or quality-classification actions to Sales Staff. Allow customer-receipt confirmation and return decisions only when the current server capability permits them.
-- WMSD remains non-POS: Sales Orders support fulfillment scheduling. Do not add cashier, discount, invoice, or payment-processing flows.
+- WMSD remains non-POS: Customer Purchase Requests support fulfillment scheduling. Do not add cashier, discount, invoice, or payment-processing flows.
 
 ### Accountant (`accountant`)
 

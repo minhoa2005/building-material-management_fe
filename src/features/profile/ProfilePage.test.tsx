@@ -82,7 +82,7 @@ describe('Thông tin tài khoản', () => {
     serve(baseAccount());
     renderPage('/profile?tab=access');
     expect(await screen.findByText('Kho Hà Nội')).toBeInTheDocument();
-    expect(screen.getByText('Đơn bán hàng')).toBeInTheDocument();
+    expect(screen.getByText('Yêu cầu mua hàng của khách')).toBeInTheDocument();
     expect(screen.getByText('Tồn kho')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Lưu/ })).not.toBeInTheDocument();
   });

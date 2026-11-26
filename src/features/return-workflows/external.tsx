@@ -176,7 +176,7 @@ export function ExternalReferencesPage() {
           loading={query.isFetching}
           dataSource={(query.data?.items ?? []).filter(row => !('referenceKind' in row) || isDocumentKindVisible(row.referenceKind))}
           scroll={{ x: 'max-content' }}
-          locale={{ emptyText: effectiveSearch ? 'Không có tham chiếu khớp từ khóa đã tìm.' : 'Chưa có tham chiếu chứng từ ngoài. Tham chiếu được ghi khi lập đơn bán, hoàn tiền hoặc đối chiếu chứng từ từ MISA/giấy.' }}
+          locale={{ emptyText: effectiveSearch ? 'Không có tham chiếu khớp từ khóa đã tìm.' : 'Chưa có tham chiếu chứng từ ngoài. Tham chiếu được ghi khi lập yêu cầu mua hàng của khách, hoàn tiền hoặc đối chiếu chứng từ từ MISA/giấy.' }}
           pagination={{
             current: page,
             pageSize: 25,

@@ -19,7 +19,7 @@ export function GoodsIssueDetailPage() {
   if (!allowed) return <PageContainer><Alert type="error" title="Bạn không có quyền xem phiếu xuất." /></PageContainer>;
   if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu xuất…" />;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;
-  if (!isGoodsIssueKindVisible(query.currentData.header.issueKind, query.currentData.header.fulfillmentMode)) return <PageContainer><Alert type="warning" title="Phiếu xuất bán theo đơn bán nội bộ không nằm trong màn hình này." /><Button to="/goods-issues">Danh sách phiếu xuất</Button></PageContainer>;
+  if (!isGoodsIssueKindVisible(query.currentData.header.issueKind, query.currentData.header.fulfillmentMode)) return <PageContainer><Alert type="warning" title="Phiếu xuất bán theo yêu cầu mua hàng nội bộ không nằm trong màn hình này." /><Button to="/goods-issues">Danh sách phiếu xuất</Button></PageContainer>;
   return <IssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
 }
 

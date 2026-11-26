@@ -97,7 +97,7 @@ it.each(['', '  EXT-SO-019  '])('stages a posted issue before creating a return 
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 1' })).toHaveValue('4');
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
-  fireEvent.change(screen.getByRole('textbox', { name: /Mã đơn bán/ }), { target: { value: reference } });
+  fireEvent.change(screen.getByRole('textbox', { name: /Mã yêu cầu mua hàng của khách/ }), { target: { value: reference } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: 'Dòng chưa thêm' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   await screen.findByText('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');

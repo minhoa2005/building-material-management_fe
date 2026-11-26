@@ -32,17 +32,17 @@ export function DirectIssueForm({ setLocked }: { setLocked: (value: boolean) => 
       setLocked(false); navigate(issuePath(result.data.id));
     } catch (cause) { setError(errorText(cause)); const status = (cause as {status?: number}).status; setLocked(!(typeof status === 'number' && status < 500)); }
   };
-  if (query.error && !retry.uncertain) return <Alert type="error" title="Chưa tải được đơn bán và tồn kho." action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />;
+  if (query.error && !retry.uncertain) return <Alert type="error" title="Chưa tải được yêu cầu mua hàng của khách và tồn kho." action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} />;
   return <Form className="space-y-6" form={form} layout="vertical" disabled={locked} onFinish={submit} initialValues={{ salesOrderId: params.get('salesOrderId') || undefined, lines: [{}] }}>
-    {query.currentData?.orders.length === 0 && <Alert type="info" title="Chưa có đơn bán còn số lượng được xuất. Sales cần lập đơn bán trước." />}<Button variant="outline" disabled={locked} onClick={() => void query.refetch()}>Làm mới nguồn</Button>
-    <SectionCard title="Đơn bán và kho xuất"><div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name="salesOrderId" label="Đơn bán" rules={required}><Select aria-label="Đơn bán" loading={query.isFetching} showSearch optionFilterProp="label" options={query.currentData?.orders.map(o => ({ value: o.id, label: o.documentNo }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
+    {query.currentData?.orders.length === 0 && <Alert type="info" title="Chưa có yêu cầu mua hàng của khách còn số lượng được xuất. Sales cần lập yêu cầu mua hàng của khách trước." />}<Button variant="outline" disabled={locked} onClick={() => void query.refetch()}>Làm mới nguồn</Button>
+    <SectionCard title="Yêu cầu mua hàng của khách và kho xuất"><div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <Form.Item name="salesOrderId" label="Yêu cầu khách" rules={required}><Select aria-label="Yêu cầu khách" loading={query.isFetching} showSearch optionFilterProp="label" options={query.currentData?.orders.map(o => ({ value: o.id, label: o.documentNo }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
       <Form.Item name="warehouseId" label="Kho xuất" rules={required}><Select aria-label="Kho xuất" options={query.currentData?.warehouses.map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }))} onChange={() => form.setFieldValue('lines', [{}])} /></Form.Item>
     </div><p>Kho chọn lô và vị trí thực xuất. Tạo nháp chưa trừ tồn; ghi xuất sẽ trừ tồn trực tiếp.</p></SectionCard>
     <SectionCard title="Hàng thực xuất"><Form.List name="lines">{(fields, { add, remove }) => <div className="space-y-6">{fields.map(({ key, name }) => {
       const line = order?.lines.find(l => l.id === lines?.[name]?.salesOrderLineId);
       return <div key={key} className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
-        <Form.Item name={[name, 'salesOrderLineId']} label={`Dòng đơn bán ${name + 1}`} rules={required}><Select aria-label={`Dòng đơn bán ${name + 1}`} options={order?.lines.map(l => ({ value: l.id, label: `${l.name}, còn ${l.remainingQtyBase} ${l.unit}` }))} onChange={() => form.setFieldValue(['lines', name, 'sourceBalanceId'], undefined)} /></Form.Item>
+        <Form.Item name={[name, 'salesOrderLineId']} label={`Dòng yêu cầu mua hàng của khách ${name + 1}`} rules={required}><Select aria-label={`Dòng yêu cầu mua hàng của khách ${name + 1}`} options={order?.lines.map(l => ({ value: l.id, label: `${l.name}, còn ${l.remainingQtyBase} ${l.unit}` }))} onChange={() => form.setFieldValue(['lines', name, 'sourceBalanceId'], undefined)} /></Form.Item>
         <Form.Item name={[name, 'sourceBalanceId']} label={`Lô và vị trí ${name + 1}`} rules={required}><Select aria-label={`Lô và vị trí ${name + 1}`} options={query.currentData?.stockSources.filter(b => b.warehouseId === warehouseId && b.productId === line?.productId && (!line.lotId || b.lotId === line.lotId)).map(b => ({ value: b.id, label: b.label }))} /></Form.Item>
         <Form.Item name={[name, 'qtyBase']} label={`Số lượng ${name + 1} (${line?.unit || 'đơn vị gốc'})`} rules={qtyRules}><Input aria-label={`Số lượng ${name + 1}`} inputMode="decimal" /></Form.Item>
         {fields.length > 1 && <div><Button variant="outline" onClick={() => remove(name)}>Bỏ dòng {name + 1}</Button></div>}
@@ -77,7 +77,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
     } catch (cause) { setError(errorText(cause)); }
   };
   return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name}, ${doc.workflowStatus === 'POSTED' ? 'Đã ghi xuất' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
-    {doc.salesOrder && <Button variant="outline" to={`/orders/${encodeURIComponent(doc.salesOrder.id)}`}>Đơn bán: {doc.salesOrder.documentNo}</Button>}
+    {doc.salesOrder && <Button variant="outline" to={`/orders/${encodeURIComponent(doc.salesOrder.id)}`}>Yêu cầu mua hàng của khách: {doc.salesOrder.documentNo}</Button>}
     {doc.header.issuedToName && <p>Người nhận hàng rời kho: {doc.header.issuedToName}, {dateLabel(doc.postedAt)}</p>}
     <Alert type="info" title="Ghi xuất kho xác nhận hàng rời kho. Sales ghi nhận khách đã nhận sau khi kiểm tra bằng chứng từ bên ngoài hệ thống." />
     {readError && <Alert type="warning" title="Chưa tải được bản mới nhất. Hãy làm mới trước thao tác tiếp theo." />}{success && <Alert type="success" title={success} />}
@@ -103,7 +103,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
       {error && <Alert type="error" title={error} />}<Button htmlType="submit">Xem lại và xác nhận</Button>
     </Form></SectionCard>}
     <Modal open={!!review} title={action && title[action]} cancelText="Quay lại" confirmLoading={state.isLoading} closable={!state.isLoading && !retry.uncertain} maskClosable={false} onCancel={() => { if (!retry.uncertain) setReview(undefined); }} onOk={() => review && void submit(review)} okText={retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận'} cancelButtonProps={{ disabled: state.isLoading || retry.uncertain }}>
-      <p>{stockAction ? action === 'post' ? 'Trừ hàng thực xuất khỏi tồn kho.' : 'Nhập lại hàng chưa giao vào tồn cửa hàng. Lượng này được xuất lại theo đơn bán.' : action === 'customer-receipt' ? 'Sales xác nhận khách đã nhận số lượng này theo chứng cứ. Thao tác không thay đổi tồn kho.' : 'Hủy phiếu nháp.'}</p>
+      <p>{stockAction ? action === 'post' ? 'Trừ hàng thực xuất khỏi tồn kho.' : 'Nhập lại hàng chưa giao vào tồn cửa hàng. Lượng này được xuất lại theo yêu cầu mua hàng của khách.' : action === 'customer-receipt' ? 'Sales xác nhận khách đã nhận số lượng này theo chứng cứ. Thao tác không thay đổi tồn kho.' : 'Hủy phiếu nháp.'}</p>
       {review && <p>{review.recipientName || review.reason} {review.qtyBase && `, ${review.qtyBase} ${selected?.baseUnitSnapshot}`}</p>}{error && <Alert type="error" title={error} />}
     </Modal>
     {!!doc.customerReceipts?.length && <SectionCard title="Lịch sử khách nhận">{doc.customerReceipts.map(r => <p key={r._id}>{r.recipientName}, {doc.items.find(i => i._id === r.issueLineId)?.productNameSnapshot}, {r.quantityBase} {doc.items.find(i => i._id === r.issueLineId)?.baseUnitSnapshot}, {dateLabel(r.receivedAt)}</p>)}</SectionCard>}
