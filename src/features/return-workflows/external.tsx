@@ -319,7 +319,7 @@ export function ExternalReferencesPage() {
               <Form.Item name="sourceSystem" label="Hệ thống ngoài" rules={required}>
                 <Input placeholder="MISA / chứng từ giấy" />
               </Form.Item>
-              <Form.Item name="referenceNo" label="Số chứng từ ngoài" rules={required}>
+              <Form.Item name="referenceNo" label="Số chứng từ ngoài" rules={required} extra={historical ? 'Đối chiếu số trên bản gốc và tra cứu chứng từ đã ghi trước khi xác minh.' : undefined}>
                 <Input />
               </Form.Item>
               <Form.Item name="referenceDate" label="Ngày chứng từ" rules={required}>

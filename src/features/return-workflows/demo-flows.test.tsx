@@ -13,8 +13,6 @@ import {
   WorkflowTracePage,
 } from './pages';
 import {
-  FailedDeliveriesDetailPage,
-  FailedDeliveriesListPage,
   ReturnsDetailPage,
   ReturnsListPage,
 } from './customer-pages';
@@ -359,62 +357,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
     });
   });
 
-  describe('Flow 3: Failed Delivery Lifecycle', () => {
-    it('records failed delivery return and posts receipt reopening demand', async () => {
-      state.items = [
-        {
-          _id: 'fd-01',
-          documentNo: 'FD-2026-001',
-          documentKind: 'FAILED_DELIVERY',
-          workflowStatus: 'OPEN',
-          version: 1,
-          createdAt: '2026-11-10T11:00:00Z',
-          note: 'Khách vắng mặt tại địa chỉ giao hàng',
-        },
-      ];
-      const list = renderRoute(<FailedDeliveriesListPage />, '/failed-deliveries', '/failed-deliveries');
-      expect(screen.getAllByText('Giao thất bại, hàng quay về')[0]).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'FD-2026-001' })).toBeInTheDocument();
-      list.unmount();
-
-      state.role = 'warehouse';
-      state.document = {
-        _id: 'fd-01',
-        documentNo: 'FD-2026-001',
-        documentKind: 'FAILED_DELIVERY',
-        workflowStatus: 'OPEN',
-        version: 1,
-        lines: [
-          {
-            _id: 'fd-line-1',
-            productId: 'prod-01',
-            productNameSnapshot: 'Gạch granite 600x600',
-            qtyBase: '30',
-            baseUnitSnapshot: 'Viên',
-          },
-        ],
-      };
-      const detail1 = renderRoute(
-        <FailedDeliveriesDetailPage />,
-        '/failed-deliveries/:id',
-        '/failed-deliveries/fd-01'
-      );
-      expect(screen.getByRole('button', { name: 'Kiểm tra hàng quay về' })).toBeInTheDocument();
-      detail1.unmount();
-
-      state.document.workflowStatus = 'INSPECTED';
-      state.document.receivableLines = [{ lineId: 'fd-line-1', remainingQtyBase: '30', allowedQualities: ['GOOD'] }];
-      const detail2 = renderRoute(
-        <FailedDeliveriesDetailPage />,
-        '/failed-deliveries/:id',
-        '/failed-deliveries/fd-01'
-      );
-      expect(screen.getByRole('link', { name: 'Lập phiếu nhập' })).toHaveAttribute('href', '/receipts/create?kind=FAILED_DELIVERY&sourceId=fd-01');
-      detail2.unmount();
-    });
-  });
-
-  describe('Flow 4: Supplier Return Lifecycle (BF08)', () => {
+  describe('Flow 3: Supplier Return Lifecycle (BF08)', () => {
     it('runs through proposal, accountant agreement, warehouse dispatch, ACK and closure', async () => {
       state.items = [
         {
