@@ -47,6 +47,28 @@ Validation performed / not performed:
 - **Files affected:** `context.md`, `DESIGN.md`, `docs/rtm.md`, `docs/ai-log.md`.
 - **Validation performed / not performed:** Reviewed current source test names and merged backend contracts; `git diff --check` passed for the documentation changes. No FE tests or browser visual checks were run for this docs-only update. The 25 November focused FE result remains 27/32, with five jsdom/Ant Design event-handling failures and no browser visual run.
 
+### 2026-11-25 — Plan and review: move receiving code out of `features/purchase-orders` (UC-15, UC-37)
+
+- **Work item:** Pure refactor, done together with the BE split of `po-receiving`. AI wrote the plan and reviewed the implementation; the user implemented it.
+  - **Plan:**
+    - Move `receivingApi.ts`, `receivingMappers.ts` (with its test) and `PurchaseEvidenceField.tsx` from `features/purchase-orders` to `features/receiving`; other features already used them.
+    - Move `PurchaseReceiptReverseModal.tsx` to `features/receipts/detail`.
+    - Move `ApiResponse` to `shared/api/apiResponse.ts`. `purchaseOrdersApi.ts` keeps re-exporting it.
+    - No UI, route or API change.
+  - **Review findings:**
+    - The move is correct.
+    - An unrelated change sits in the same working tree: in `ReplenishmentDetailPage.tsx` the owner cancel button now checks `hasActivePurchaseOrder`, with two new tests. It should go in a separate commit.
+- **Tool and model:** Claude Code (Claude Opus 5.5).
+- **Prompt summary:** Plan the split of the receiving module, including FE files used by other features, and review the implementation.
+- **Result used:** Plan file `PLAN_tach_module_po_receiving.md` in the workspace root, outside the `be/` and `fe/` repositories, and the review findings.
+- **Intervention:** Edited.
+- **Human changes:** The user revised the plan after another agent's review and implemented the code.
+- **Files affected:** `docs/ai-log.md`, `docs/rtm.md` (UC-37 note). Implementation by the user: `src/features/receiving/**`, `src/features/receipts/detail/PurchaseReceiptReverseModal.tsx`, `src/shared/api/apiResponse.ts`, `src/features/purchase-orders/api/purchaseOrdersApi.ts` and import updates in the features that use them.
+- **Validation:**
+  - `tsc --noEmit`, lint and build passed.
+  - Vitest: 203 tests, 199 passed. The 4 failures were judged to be existing or timeout failures unrelated to the move.
+  - Not checked in a browser.
+
 ### 2026-11-20 — Mark a replaced inspection and link to its replacement (UC-37)
 
 - Date: 2026-11-20

@@ -369,16 +369,37 @@
   --color-input-label-text: var(--color-text-secondary, #5a6472);
 }
 
-/* Hide scrollbar visually while maintaining scroll functionality */
+/* Unified thin minimal scrollbar across scrollable regions */
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-standard) transparent;
 }
 
 *::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: var(--radius-xs);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-standard);
+  border-radius: var(--radius-xs);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-muted);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-text-secondary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 html,
@@ -578,29 +599,13 @@ body,
   border-left: 3px solid var(--color-brand) !important;
 }
 
-/* --- Thanh cuộn: bật lại riêng cho bảng ---
-   App ẩn scrollbar toàn cục (khối `*` ở đầu file), nên bảng tràn ngang không
-   có gì báo cho người dùng biết là còn cột phía sau. Ba phần tử dưới đây là
-   nơi AntD thực sự cuộn: khung ngoài của DataTable, `.ant-table-content`
-   (bảng không đặt `scroll`) và `.ant-table-body` (bảng có `scroll`). */
+/* --- Thanh cuộn bảng: giữ nền track nhẹ để nhận biết bảng còn cột tràn ngang --- */
 .eclaim-data-table,
 .eclaim-data-table .ant-table-content,
 .eclaim-data-table .ant-table-body,
 .visible-table-scroll .ant-table-content,
 .visible-table-scroll .ant-table-body {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--color-text-muted) transparent;
-  -ms-overflow-style: auto !important;
-}
-
-.eclaim-data-table::-webkit-scrollbar,
-.eclaim-data-table .ant-table-content::-webkit-scrollbar,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar,
-.visible-table-scroll .ant-table-content::-webkit-scrollbar,
-.visible-table-scroll .ant-table-body::-webkit-scrollbar {
-  display: block !important;
-  width: 10px !important;
-  height: 10px !important;
+  scrollbar-color: var(--color-border-standard) var(--color-bg-surface);
 }
 
 .eclaim-data-table::-webkit-scrollbar-track,
@@ -608,25 +613,7 @@ body,
 .eclaim-data-table .ant-table-body::-webkit-scrollbar-track,
 .visible-table-scroll .ant-table-content::-webkit-scrollbar-track,
 .visible-table-scroll .ant-table-body::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: var(--radius-xs);
-}
-
-.eclaim-data-table::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-content::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-content::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-body::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: var(--radius-xs);
-}
-
-.eclaim-data-table:hover::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-content:hover::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body:hover::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-content:hover::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-body:hover::-webkit-scrollbar-thumb {
-  background-color: #94a3b8;
+  background: var(--color-bg-surface);
 }
 
 .po-lines-table .ant-table-tbody > tr > td,
