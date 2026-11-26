@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Form, Input } from '@shared/ui';
-import { ActionForm, SalesOrdersPage, SalesOrderPage } from './pages';
+import { ActionForm, CreateSalesOrderPage, SalesOrdersPage, SalesOrderPage } from './pages';
 import { DeliveryPlanFields } from './DeliveryPlanFields';
-const mocks = vi.hoisted(() => ({ send: vi.fn(), list: vi.fn(), document: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), list: vi.fn(), document: vi.fn(), options: vi.fn() }));
 vi.mock('@shared/api/documentCommandApi', () => ({ useDocumentCommandMutation: () => [mocks.send, { isLoading: false }] }));
-vi.mock('./api', () => ({ useExecutionListQuery: mocks.list, useExecutionDocumentQuery: mocks.document, useSalesExecutionOptionsQuery: () => ({}), useLazySalesEvidenceQuery: () => [vi.fn(), {}], useSalesSourceUploadMutation: vi.fn() }));
+vi.mock('./api', () => ({ useExecutionListQuery: mocks.list, useExecutionDocumentQuery: mocks.document, useSalesExecutionOptionsQuery: mocks.options, useLazySalesEvidenceQuery: () => [vi.fn(), {}], useSalesSourceUploadMutation: vi.fn() }));
 vi.mock('@shared/hooks/useCurrentRole', () => ({ useHasPermission: () => true }));
-beforeEach(() => { vi.clearAllMocks(); mocks.list.mockReturnValue({ data: { items: [], total: 0 }, isLoading: false, refetch: vi.fn() }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.options.mockReturnValue({}); mocks.list.mockReturnValue({ data: { items: [], total: 0 }, isLoading: false, refetch: vi.fn() }); });
 afterEach(cleanup);
 
 describe('connected sales workspace', () => {
@@ -82,5 +82,30 @@ describe('connected sales workspace', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
         await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
         expect(mocks.send.mock.calls[1][0].body.idempotencyKey).not.toBe(mocks.send.mock.calls[0][0].body.idempotencyKey);
+    });
+    it('creates a request from slip-style input: customer, lines with lot and price, and a delivery date', async () => {
+        mocks.options.mockReturnValue({ data: { products: [{ id: 'p1', sku: 'G1', name: 'Gạch lát Granite', baseUnit: 'Viên' }], batches: [{ id: 'b1', productId: 'p1', manufacturerLot: 'LOT-A', piecesPerCarton: 6 }], warehouses: [{ id: 'w1', code: 'K1', name: 'Kho 1' }] } });
+        mocks.send.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'so1' }) });
+        render(<MemoryRouter><CreateSalesOrderPage /></MemoryRouter>);
+        expect(screen.queryByText(/Chứng từ gốc|Ngày cần hàng/)).not.toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Tên khách hàng'), { target: { value: 'Khách lẻ' } });
+        fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0912384299' } });
+        fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: 'Hà Nội' } });
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Hàng hóa 1' }).parentElement!);
+        fireEvent.click(await screen.findByText('G1 - Gạch lát Granite'));
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Lô 1' })).toBeEnabled());
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lô 1' }).parentElement!);
+        fireEvent.click(await screen.findByText('LOT-A'));
+        fireEvent.change(screen.getByLabelText('Số lượng 1'), { target: { value: '80' } });
+        fireEvent.change(screen.getByLabelText('Đơn giá 1'), { target: { value: '155000' } });
+        fireEvent.change(screen.getByLabelText('Ngày giao dự kiến'), { target: { value: '2026-12-01' } });
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho giao' }).parentElement!);
+        fireEvent.click(await screen.findByText('K1, Kho 1'));
+        expect(await screen.findAllByText(/12\.400\.000/)).not.toHaveLength(0);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Tạo yêu cầu mua hàng của khách' }).pop()!);
+        await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+        expect(mocks.send.mock.calls[0][0].body).toMatchObject({ customerName: 'Khách lẻ', customerPhone: '0912384299', deliveryAddress: 'Hà Nội', currencyCode: 'VND', lines: [{ sourceLineKey: '1', productId: 'p1', lotId: 'b1', quantity: '80', unitSellingPrice: '155000' }],
+            deliveries: [{ warehouseId: 'w1', lines: [{ lineKey: '1', quantity: '80' }] }] });
+        expect(mocks.send.mock.calls[0][0].body).not.toHaveProperty('evidenceReceipt');
     });
 });
