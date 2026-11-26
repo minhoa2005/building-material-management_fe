@@ -127,7 +127,7 @@ export function offsetWall(points,edgeIndex,delta) {
   if(len<EPS)return null;
   const nx=-dy/len,ny=dx/len;
   const proj=delta.x*nx+delta.y*ny;
-  const snapped=Math.round(proj*10)/10;
+  const snapped=Math.round(proj*100)/100;
   const next=points.map(p=>({x:p.x,y:p.y}));
   next[edgeIndex]={x:a.x+nx*snapped,y:a.y+ny*snapped};
   next[bIdx]={x:b.x+nx*snapped,y:b.y+ny*snapped};
