@@ -64,6 +64,12 @@ describe('API return workflow screens', () => {
     expect(screen.queryByRole('button', { name: 'Xác minh thỏa thuận NCC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Duyệt / từ chối xử lý' })).not.toBeInTheDocument();
   });
+  it('can finish dispatch on an older acknowledged request with an agreed remainder', () => {
+    state.document.workflowStatus = 'ACKNOWLEDGED';
+    state.document.lines = [{ _id: 'line', qtyBase: '10', progress: { requested: '10', agreed: '10', dispatched: '6', acknowledged: '6', remaining: '4' } }];
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Ghi nhận thực xuất trả NCC' })).toBeInTheDocument();
+  });
   it('only offers supplier return closure after all agreed quantities are dispatched and accepted', () => {
     state.role = 'accountant'; state.document.workflowStatus = 'AGREEMENT_PENDING';
     state.document.lines = [{ _id: 'line-1', productId: 'product-1', qtyBase: '5', progress: { requested: '5', remaining: '5', agreed: '5', dispatched: '0', acknowledged: '0' } }];

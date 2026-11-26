@@ -73,7 +73,8 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   } else {
     if (can('supplier_return:record_agreement') && ['AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s))
       actions.push(['agreement', 'Xác minh thỏa thuận NCC']);
-    if (can('supplier_return:dispatch') && ['READY', 'PARTIAL'].includes(s))
+    const hasRemainingDispatch = doc.lines?.some(line => compareDecimal(line.progress?.remaining ?? '0', '0') > 0);
+    if (can('supplier_return:dispatch') && (['READY', 'PARTIAL'].includes(s) || (s === 'ACKNOWLEDGED' && hasRemainingDispatch)))
       actions.push(['dispatch', 'Ghi nhận thực xuất trả NCC']);
     if (can('supplier_return:record_agreement') && ['PARTIAL', 'DISPATCHED', 'ACKNOWLEDGED'].includes(s))
       actions.push(['acknowledgement', 'Ghi biên nhận NCC']);
