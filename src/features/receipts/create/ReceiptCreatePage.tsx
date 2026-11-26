@@ -1,4 +1,4 @@
-import { isDocumentKindVisible } from '@config/salesVisibility';
+import { isDocumentKindVisible, isReceiptCreateKindVisible } from '@config/salesVisibility';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, DetailPageSkeleton, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
@@ -27,7 +27,7 @@ export function ReceiptCreatePage() {
   const allowed: Record<GoodsReceiptKind, boolean> = {
     PURCHASE: canPurchase,
     CUSTOMER_RETURN: canReturn && isDocumentKindVisible('CUSTOMER_RETURN'),
-    FAILED_DELIVERY: canFailed && isDocumentKindVisible('FAILED_DELIVERY'),
+    FAILED_DELIVERY: canFailed && isReceiptCreateKindVisible('FAILED_DELIVERY'),
     TRANSFER: canTransfer,
     OTHER: canOther,
   };

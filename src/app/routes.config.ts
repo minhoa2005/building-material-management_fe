@@ -1,4 +1,4 @@
-import { isDocumentKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
+import { isReceiptCreateKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
@@ -540,7 +540,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: Object.entries(receiptCreatePermission).filter(([kind]) => isDocumentKindVisible(kind)).map(([, permission]) => permission),
+      anyPermissions: Object.entries(receiptCreatePermission).filter(([kind]) => isReceiptCreateKindVisible(kind)).map(([, permission]) => permission),
     },
   },
   {

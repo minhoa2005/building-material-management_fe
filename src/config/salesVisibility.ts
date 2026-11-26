@@ -12,10 +12,14 @@ export function isSalesRouteVisible(href: string) {
   return !salesPaths.some(root => matchesPath(href, root));
 }
 
+// 26/11/2026: sales goods issues and the receipts tied to sales (goods brought back as undelivered) are shown again.
 const salesDocumentKinds = new Set<unknown>([
-  'SALES_ORDER', 'ISSUE_REQUEST', 'OUTBOUND_DELIVERY', 'GI_SALE',
-  'FAILED_DELIVERY', 'HISTORICAL_DELIVERY',
+  'SALES_ORDER', 'ISSUE_REQUEST', 'OUTBOUND_DELIVERY',
 ]);
+/** Receipt kinds whose old create flow (from a failed-delivery record) stays retired; their receipts are still readable. */
+export function isReceiptCreateKindVisible(kind: unknown) {
+  return isDocumentKindVisible(kind) && kind !== 'FAILED_DELIVERY';
+}
 
 export function isDocumentKindVisible(kind: unknown) {
   return !salesDocumentKinds.has(kind);
@@ -30,7 +34,7 @@ export function isGoodsIssueKindVisible(kind: unknown, _fulfillmentMode?: unknow
 export function isOperationalShortcutVisible(href: string) {
   if (!isSalesRouteVisible(href)) return false;
   const documentId = href.split(/[/?#]/)[2] ?? '';
-  if (matchesPath(href, '/goods-issues')) return /^PXK-/i.test(documentId);
-  if (matchesPath(href, '/receipts')) return /^(PNM|PNK|PNKT|PN%C4%90C|PNĐC)-/i.test(documentId);
+  if (matchesPath(href, '/goods-issues')) return /^(PXK|PXB)-/i.test(documentId);
+  if (matchesPath(href, '/receipts')) return /^(PNM|PNK|PNKT|PNGHTB|PN%C4%90C|PNĐC)-/i.test(documentId);
   return true;
 }

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 it('removes Sales routes and shortcuts while preserving warehouse routes after Sales is detached', async () => {
   const { routesConfig, canAccessAppRoute, getFirstSidebarRouteForRole } = await import('./routes.config');
-  const { isGoodsIssueKindVisible, isOperationalShortcutVisible, isDocumentKindVisible } = await import('@config/salesVisibility');
+  const { isGoodsIssueKindVisible, isOperationalShortcutVisible, isDocumentKindVisible, isReceiptCreateKindVisible } = await import('@config/salesVisibility');
   const routePaths = routesConfig.map(route => route.path);
   for (const path of ['/sales', '/outbound-deliveries', '/picking-tasks', '/issue-requests', '/failed-deliveries', '/warehouse/sales-orders/:id', '/warehouse/outbound-deliveries/:id']) {
     expect(routePaths).not.toContain(path);
@@ -25,15 +25,17 @@ it('removes Sales routes and shortcuts while preserving warehouse routes after S
   expect(isGoodsIssueKindVisible('SALE')).toBe(true);
   expect(isGoodsIssueKindVisible('SALE', 'DIRECT')).toBe(true);
   expect(isGoodsIssueKindVisible('OTHER')).toBe(true);
-  expect(isDocumentKindVisible('FAILED_DELIVERY')).toBe(false);
+  expect(isDocumentKindVisible('FAILED_DELIVERY')).toBe(true);
+  expect(isReceiptCreateKindVisible('FAILED_DELIVERY')).toBe(false);
+  expect(isReceiptCreateKindVisible('CUSTOMER_RETURN')).toBe(true);
   expect(isDocumentKindVisible('PURCHASE')).toBe(true);
   expect(isDocumentKindVisible('CUSTOMER_RETURN')).toBe(true);
-  expect(isDocumentKindVisible('HISTORICAL_DELIVERY')).toBe(false);
+  expect(isDocumentKindVisible('HISTORICAL_DELIVERY')).toBe(true);
   expect(isDocumentKindVisible('SALES_ORDER')).toBe(false);
   expect(isOperationalShortcutVisible('/orders/123?tab=items')).toBe(true);
-  expect(isOperationalShortcutVisible('/goods-issues/PXB-K1-261125-000001')).toBe(false);
+  expect(isOperationalShortcutVisible('/goods-issues/PXB-K1-261125-000001')).toBe(true);
   expect(isOperationalShortcutVisible('/goods-issues/PXK-K1-261125-000001')).toBe(true);
-  expect(isOperationalShortcutVisible('/receipts/PNGHTB-K1-261125-000001')).toBe(false);
+  expect(isOperationalShortcutVisible('/receipts/PNGHTB-K1-261125-000001')).toBe(true);
   expect(isOperationalShortcutVisible('/receipts/PNM-K1-261125-000001')).toBe(true);
   expect(isOperationalShortcutVisible('/receipts/PNKT-K1-261125-000001')).toBe(true);
   expect(isOperationalShortcutVisible('/returns/return-1')).toBe(true);
