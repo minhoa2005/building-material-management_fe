@@ -8,7 +8,7 @@ import { useWorkflowListQuery, useWorkflowDetailQuery, useWorkflowOptionsQuery }
 import { CommandForm } from '@features/return-workflows/command';
 import { WorkflowQuantityInput } from '@features/return-workflows/WorkflowQuantity';
 import { useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateDispatchMutation, useCreateRequirementMutation } from '@features/transfers/live/api';
-import { PickAssigneeSelect } from '@features/transfers/live/PickAssigneeSelect';
+import { PickerNameInput } from '@features/transfers/live/PickerNameInput';
 import { allocateSourceLines, sourceBalances, stagingLocations, type LineInputs } from '@features/transfers/live/dispatchAllocation';
 import { errorText } from './presentation';
 
@@ -38,9 +38,9 @@ export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocke
   </>;
 }
 
-function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: boolean) => void }) {
+export function TransferIssueForm({ id, setLocked, onDone }: { id: string; setLocked: (value: boolean) => void; onDone?: () => void }) {
   const query = useLiveTransferQuery(id), doc = query.currentData, options = useTransferOptionsQuery(doc?.sourceWarehouseId, { skip: !doc || doc.status !== 'APPROVED' });
-  const [inputs, setInputs] = useState<LineInputs>({}), [stagingId, setStagingId] = useState<string>(), [acceptMixed, setAcceptMixed] = useState(false), [assigneeId, setAssigneeId] = useState<string>(), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), [createPickTask] = useCreateRequirementMutation(), retry = useRetryableCommand(), navigate = useNavigate();
+  const [inputs, setInputs] = useState<LineInputs>({}), [stagingId, setStagingId] = useState<string>(), [acceptMixed, setAcceptMixed] = useState(false), [pickerName, setPickerName] = useState<string>(), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), [createPickTask] = useCreateRequirementMutation(), retry = useRetryableCommand(), navigate = useNavigate();
   const locked = state.isLoading || retry.uncertain;
   if (query.error || options.error) return <Alert type="error" title="Không tải được yêu cầu hoặc tồn nguồn." />;
   if (!doc) return <Loader label="Đang tải yêu cầu điều chuyển…" />;
@@ -56,8 +56,8 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
     try { const created = await retry.run('dispatch', { id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: doc.version, ...(allocation.mixedLines.length && { acceptMixedLots: true }), lines: allocation.lines } }, payload => dispatch(payload).unwrap());
       // One step for the user: open the pick task right after the draft dispatch. If it fails, the transfer page still offers the button.
       const draft = created as { id?: string; version?: number } | undefined;
-      if (draft?.id && draft.version) await createPickTask({ id: draft.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: draft.version, ...(assigneeId && { assigneeId }) } }).unwrap().catch(() => undefined);
-      navigate('/transfers/' + encodeURIComponent(id)); }
+      if (draft?.id && draft.version) await createPickTask({ id: draft.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: draft.version, ...(pickerName?.trim() && { pickerName: pickerName.trim() }) } }).unwrap().catch(() => undefined);
+      if (onDone) onDone(); else navigate('/transfers/' + encodeURIComponent(id)); }
     catch (cause) { setError(errorText(cause)); const status = (cause as { status?: number })?.status; setLocked(!(typeof status === 'number' && status < 500)); }
   };
   return <SectionCard title={`Xuất theo ${doc.documentNo}`}><p className="mb-4">{doc.sourceWarehouseName} → {doc.destinationWarehouseName}. Phiếu xuất thuộc đơn chuyển kho này; lấy hàng và bàn giao được xác nhận sau.</p>
@@ -82,7 +82,7 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
       } },
     ]} />
     {stagings.length > 1 && <label className="mt-4 block space-y-2"><span>Ô tập kết</span><Select aria-label="Ô tập kết" className="w-full" disabled={locked} value={stagingId ?? stagings[0]?.id} options={stagings.map(s => ({ value: s.id, label: s.code }))} onChange={setStagingId} /></label>}
-    <div className="mt-4"><PickAssigneeSelect warehouseId={doc.sourceWarehouseId} value={assigneeId} onChange={setAssigneeId} disabled={locked} /></div>
+    <div className="mt-4"><PickerNameInput value={pickerName} onChange={setPickerName} disabled={locked} /></div>
     {allocation.preview.length > 0 && <div className="mt-4"><p className="mb-2 font-medium">Dự kiến lấy hàng</p><Table size="small" rowKey={(r) => `${r.requestLineId}:${r.lotId}:${r.locationCode}`} dataSource={allocation.preview} pagination={false} columns={[{ title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Lô', dataIndex: 'lotLabel' }, { title: 'Vị trí', dataIndex: 'locationCode' }, { title: 'Số lượng', align: 'right', render: (_, r) => `${r.qtyBase} ${r.baseUnit ?? ''}` }]} /></div>}
     {allocation.mixedLines.length > 0 && <Alert className="mt-4" type="warning" title={`${allocation.mixedLines.join(', ')} sẽ xuất từ nhiều lô, có thể lệch tông màu hoặc kích thước.`} description={<label className="flex items-center gap-2"><input type="checkbox" checked={acceptMixed} disabled={locked} onChange={e => setAcceptMixed(e.target.checked)} />Tôi chấp nhận trộn lô cho phiếu xuất này</label>} />}
     {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại đúng lệnh đã gửi." />}

@@ -17,6 +17,8 @@ This matrix records FE implementation and test evidence. Blank or `TBD` fields i
 
 ## Matrix
 
+**Current sales/returns evidence (25 November 2026):** the focused FE run passed 27/32 tests. Five failures were jsdom/Ant Design event handling in warehouse-change and staged-return interactions; no browser visual run was completed. Rows with `Partial` verification below reflect that limit.
+
 | UC | Requirement | Feature | Requirement state | Implementation | Verification | FE test evidence | Gap / decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | UC-01 | View replenishment request list | FE-01 | ACTIVE | Implemented | Passed | `ReplenishmentsListPage.test.tsx` | ReplenishmentsListPage renders transparent filter toolbar on left (search by documentNo, date filters) and action buttons (`Làm mới`, `Tạo yêu cầu`) on right below `PageHeader` with standardized `space-y-6` spacing, status tabs, and data table displaying populated warehouse name/code, requester, creation date, and requested product lines. Review drawer displays replenishment summary and lines. |
@@ -89,28 +91,28 @@ This matrix records FE implementation and test evidence. Blank or `TBD` fields i
 | UC-68 | Confirm Picking Task | FE-06 | ACTIVE | Implemented | Partial | [sales UI](../src/features/sales-execution/pages.test.tsx); [route grants](../src/app/routeAccess.test.ts); build | HieuDT plan UC-55; current native contract. Local verification; browser E2E/live evidence not certified. |
 | UC-69 | View goods issue list | FE-06 | ACTIVE | Implemented | Passed | `goods-issues/pages.test.tsx` | `/goods-issues` (`GoodsIssueListPage`) renders scoped list, filters, and permission-aware create action. |
 | UC-70 | View goods issue details | FE-06 | ACTIVE | Implemented | Passed | `goods-issues/pages.test.tsx` | `/goods-issues/:id` (`GoodsIssueDetailPage`) displays line lots/bins, planned/prepared/issued quantities, picking tasks, and handovers. |
-| UC-71 | Create goods issue | FE-06 | ACTIVE | Implemented | Passed | `goods-issues/pages.test.tsx` | `/goods-issues/create` (`GoodsIssueCreatePage`, `NativeIssueForm`) supports delivery-order-backed and manual (`SALE`/`OTHER`) issues with retry protection. |
-| UC-72 | Update goods issue | FE-06 | ACTIVE | Implemented | Passed | `goods-issues/pages.test.tsx` | `GoodsIssueDetailPage` supports inline draft updates (`PUT /goods-issues/:id`), owner approval, picking task creation/confirmation, cancellation, and posting. |
+| UC-71 | Create goods issue | FE-06 | ACTIVE | Implemented | Partial | `goods-issues/pages.test.tsx` | `/goods-issues/create` supports standalone `SALE`/`OTHER` and native issue reasons; the Sales Order detail also opens its linked issue flow. Standalone SALE records an external reference and optional customer snapshot, then waits for Owner approval without creating a Sales Order. The form previews unit conversion and rejects a fractional whole-piece result. |
+| UC-72 | Update goods issue | FE-06 | ACTIVE | Implemented | Partial | `goods-issues/pages.test.tsx` | `GoodsIssueDetailPage` supports draft updates/cancellation, approval of the same standalone issue by a Store Owner other than its creator, Warehouse picking by source lot/bin, and posting. Approval does not move stock; posting applies the outbound movement. |
 | UC-73 | View defective goods list | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-74 | View defective goods details | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-75 | Record Defect Inspection and Immediate Hold | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-76 | Submit Defective Goods Disposition Proposal | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-77 | Approve or reject defective goods disposition | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-78 | Record approved defective goods disposition | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-79 | View customer return list | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-80 | View customer return details | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-81 | Create Customer Return Request | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-82 | Decide Ordinary Customer Return Acceptance | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-83 | Review Eligible Customer Return Exception | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-84 | Inspect Customer Return | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-79 | View customer return list | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | `/customer-returns` uses server filters, status tabs and scoped result rows for customer returns and failed deliveries. |
+| UC-80 | View customer return details | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | Detail presents source issue, actual lot, quantity progress, inspection/decision/receipt history and role-permitted actions. |
+| UC-81 | Create Customer Return Request | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/usability.test.tsx`, `return-workflows/pages.test.tsx` | Sales searches by external order reference or PXB, selects a posted issue line and its actual source lot, and creates within the remaining per-lot cap. Customer details come from the selected source when available; a request can preserve mixed lots as separate parts. |
+| UC-82 | Decide Ordinary Customer Return Acceptance | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | Sales accepts or rejects after Warehouse inspection. The decision records progress and does not post stock. |
+| UC-83 | Review Eligible Customer Return Exception | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx` | Owner exception actions remain capability-gated and cannot override excluded inspection outcomes; ordinary acceptance remains a Sales action. |
+| UC-84 | Inspect Customer Return | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | Warehouse records actual quantity, condition and evidence. New direct returns are inspected without customer custody or balance changes; legacy custody-backed records retain their existing path. |
 | UC-85 | Inspect Failed-Delivery Intake | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Accepted source, evidence and receiving location. The source action opens the central receipt form. |
+| UC-86 | Post Customer Return Receipt | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/demo-flows.test.tsx` | Warehouse posts only the accepted quantity as a Customer Return receipt. Direct inspection and Sales decision do not move stock; posting records the receipt once. |
 | UC-87 | Post Failed-Delivery Receipt | FE-07 | ACTIVE | Implemented | Passed | Local browser and local MongoDB ledger | Inspected source, opened-carton volume and evidence. The source action opens the central receipt form. |
-| UC-88 | View supplier return request list | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-89 | View supplier return request details | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-90 | Create Supplier Return Request | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-91 | Confirm Supplier Return Dispatch | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
-| UC-92 | Review Supplier Return Closure | FE-07 | ACTIVE | TBD | TBD | TBD | TBD |
+| UC-88 | View supplier return request list | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | Supplier Return list uses server search, status tabs and role-scoped actions. |
+| UC-89 | View supplier return request details | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx` | Detail separates the agreement, actual dispatch, supplier ACK and reconciliation/closure history. |
+| UC-90 | Create Supplier Return Request | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/demo-flows.test.tsx` | Warehouse proposes from the purchase/source record; Accountant records the agreement. The proposal does not reduce stock, and no Owner approval action is shown. |
+| UC-91 | Confirm Supplier Return Dispatch | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/demo-flows.test.tsx`, `return-workflows/usability.test.tsx` | Warehouse dispatches only the agreed quantity. The stock movement occurs at dispatch; Accountant ACK does not post it again. |
+| UC-92 | Review Supplier Return Closure | FE-07 | ACTIVE | Implemented | Partial | `return-workflows/pages.test.tsx`, `return-workflows/demo-flows.test.tsx`, `return-workflows/usability.test.tsx` | Accountant records `ACK_SR`, reconciles the dispatched quantities and closes only when the required quantities are accounted for. ACK and closure do not change stock. |
 | UC-93 | View stocktake list | FE-08 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-94 | View stocktake details | FE-08 | ACTIVE | TBD | TBD | TBD | TBD |
 | UC-95 | Create Stocktake Session | FE-08 | ACTIVE | TBD | TBD | TBD | TBD |

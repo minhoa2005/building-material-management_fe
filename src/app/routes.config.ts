@@ -1,4 +1,4 @@
-import { isDocumentKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
+import { isReceiptCreateKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
@@ -56,7 +56,7 @@ export const roleLandingFirstOrder: Record<string, string> = {
   admin: '/accounts',
   owner: '/owner',
   warehouse: '/warehouse',
-  sales: '/inventory',
+  sales: '/orders',
   accountant: '/accountant',
 };
 
@@ -80,7 +80,6 @@ export function getFirstSidebarRouteForRole(
   const allowedSidebarRoutes = routesConfig.filter((route) => route.meta?.sidebar && canAccess(route));
 
   if (allowedSidebarRoutes.length === 0) {
-    if (primaryRole === 'sales') return '/profile';
     const anyAllowedRoute = routesConfig.find((route) => {
       if (
         route.redirect ||
@@ -541,7 +540,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: Object.entries(receiptCreatePermission).filter(([kind]) => isDocumentKindVisible(kind)).map(([, permission]) => permission),
+      anyPermissions: Object.entries(receiptCreatePermission).filter(([kind]) => isReceiptCreateKindVisible(kind)).map(([, permission]) => permission),
     },
   },
   {
@@ -1091,6 +1090,26 @@ export const routesConfig: AppRouteItem[] = [
         order: 32,
       },
     },
+  },
+  {
+    path: '/orders',
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrdersPage }))),
+    meta: {
+      title: 'Yêu cầu mua hàng của khách',
+      requiresAuth: true,
+      allowedRoles: ['owner', 'sales'],
+      sidebar: { label: 'Yêu cầu khách', sectionTitle: 'GIÁM SÁT NGHIỆP VỤ', key: '/orders', order: 30 },
+    },
+  },
+  {
+    path: '/orders/create',
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.CreateSalesOrderPage }))),
+    meta: { title: 'Tạo yêu cầu mua hàng của khách', requiresAuth: true, requiredPermission: 'sales_order:create' },
+  },
+  {
+    path: '/orders/:id',
+    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrderPage }))),
+    meta: { title: 'Chi tiết yêu cầu mua hàng của khách', requiresAuth: true, requiredPermission: 'sales_order:read' },
   },
   {
     path: '/goods-issues/create',

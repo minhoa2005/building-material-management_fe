@@ -25,7 +25,7 @@ import {
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { compareDecimal } from '@shared/lib/decimal';
-import { transferStockSummary } from './stockSummary';
+import { productsWithSourceStock, transferStockSummary } from './stockSummary';
 import { transferUnitChoices } from './unitChoices';
 import { lotSources, requestQuantityBase, sourceQuantityError, sourceQuantityTotal, validQuantity } from './sourceLocations';
 import { TransferSourceLocations } from './TransferSourceLocations';
@@ -117,6 +117,12 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
   const products = optionsData?.products ?? [];
   const product = products.find((item) => item.id === form.productId);
+  // Only products the source warehouse can actually supply are offered; already chosen ones stay visible.
+  const productChoices = useMemo(() => {
+    const stocked = productsWithSourceStock(optionsData);
+    const kept = new Set([form.productId, ...lines.map(line => line.productId)]);
+    return (optionsData?.products ?? []).filter(item => item.isActive !== false && (stocked.has(item.id) || kept.has(item.id)));
+  }, [optionsData, form.productId, lines]);
   const batches = useMemo(
     () => (optionsData?.batches ?? []).filter((batch) => batch.productId === form.productId),
     [optionsData, form.productId],
@@ -297,14 +303,13 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       dataIndex: 'enteredQty',
       key: 'enteredQty',
       align: 'right',
-      render: (qty: string, line, index) => line.sourceLocations?.length ? <span className="tabular-nums">{qty}</span> : <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
+      render: (qty: string, line, index) => <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
         disabled={disabled} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
     },
     {
       title: 'Đơn vị',
       key: 'unit',
       render: (_val, line, index) => {
-        if (line.sourceLocations?.length) return line.enteredUnitLabel || line.enteredUnit;
         const choices = transferUnitChoices(optionsData, line.productId, line.lotId);
         const available = choices.some(unit => unit.code === line.enteredUnit);
         return <Select aria-label={`Đơn vị ${line.name}`} className="w-full min-w-40" value={line.enteredUnit}
@@ -317,11 +322,23 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     {
       title: 'Vị trí lấy hàng',
       key: 'sourceLocations',
-      render: (_val, line) => line.sourceLocations?.length ? (
-        <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
-          {line.sourceLocations.map(row => <li key={row.sourceBalanceId}>{row.locationCode}, {row.qtyBase} {line.baseUnit}</li>)}
-        </ul>
-      ) : '—',
+      render: (_val, line, index) => {
+        if (!line.lotId) return '—';
+        const rowProduct = products.find(item => item.id === line.productId);
+        const unit = transferUnitChoices(optionsData, line.productId, line.lotId).find(choice => choice.code === line.enteredUnit);
+        const rowWhole = rowProduct?.wholeBaseUnits !== false;
+        const rowRequested = rowProduct && unit
+          ? requestQuantityBase(line.enteredQty, unit.factor, rowProduct.baseUnit, unit.code, null, rowWhole) : null;
+        if (options.isFetching && !optionsData) return <Loader text="Đang tải tồn kho nguồn…" />;
+        return (
+          <div className="min-w-72">
+            <TransferSourceLocations stock={lotSources(optionsData, line.productId, line.lotId)} rows={line.sourceLocations ?? []}
+              baseUnit={line.baseUnit ?? rowProduct?.baseUnit ?? ''} baseUnitCode={rowProduct?.baseUnit} unit={unit}
+              wholeBaseUnits={rowWhole} requestedBase={rowRequested} disabled={disabled}
+              onChange={sourceLocations => setLines(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, sourceLocations } : row))} />
+          </div>
+        );
+      },
     },
     {
       title: 'Thao tác',
@@ -493,12 +510,11 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                         className="w-full"
                         showSearch
                         optionFilterProp="label"
-                        placeholder="Chọn sản phẩm"
-                        disabled={disabled || !form.sourceWarehouseId || !products.length}
+                        placeholder={form.sourceWarehouseId && optionsData && !productChoices.length ? 'Kho nguồn chưa có hàng khả dụng' : 'Chọn sản phẩm'}
+                        disabled={disabled || !form.sourceWarehouseId || !productChoices.length}
                         value={form.productId || undefined}
                         onChange={(value) => setProduct((value as string) ?? '')}
-                        options={products
-                          .filter((item) => item.isActive !== false)
+                        options={productChoices
                           .map((item) => ({
                             value: item.id,
                             label: `${item.sku}, ${item.name}`,
@@ -576,7 +592,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
                   {form.sourceWarehouseId && options.isFetching && <Loader text="Đang tải tồn kho nguồn…" />}
                   {product && selectedBatch && !options.isFetching && !options.error && (
-                    <TransferSourceLocations stock={sourceStock} rows={form.sourceLocations} baseUnit={baseUnitLabel ?? product.baseUnit}
+                    <TransferSourceLocations stock={sourceStock} rows={form.sourceLocations} baseUnit={baseUnitLabel ?? product.baseUnit} baseUnitCode={product.baseUnit} unit={selectedUnit}
                       wholeBaseUnits={wholeBaseUnits} requestedBase={requestedBase} disabled={disabled}
                       onChange={sourceLocations => setForm(current => ({ ...current, sourceLocations }))} />
                   )}

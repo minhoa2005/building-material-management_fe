@@ -104,7 +104,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const details = [
     { label: 'Kho', value: warehouseName },
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
-    ...(resource === 'customer-returns' ? [{ label: 'Mã đơn bán tham chiếu', value: doc.header?.salesOrderReference || '—' }] : []),
+    ...(resource === 'customer-returns' ? [{ label: 'Mã yêu cầu mua hàng của khách tham chiếu', value: doc.header?.salesOrderReference || '—' }] : []),
     { label: 'Phiên bản', value: String(doc.version) },
     { label: 'Ngày tạo', value: doc.createdAt ? formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh') : '—' },
     { label: 'Ghi chú', value: doc.note || doc.header?.reason || '—' },

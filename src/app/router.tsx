@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import {
   createBrowserRouter,
   Navigate,
@@ -9,20 +9,15 @@ import {
   useRouteError,
   type RouteObject,
 } from 'react-router-dom';
-import { Button, Loader, PageSkeleton } from '@shared/ui';
+import { Button, PageSkeleton } from '@shared/ui';
+import { ForgotPasswordPage, LoginPage } from '@features/auth';
 import { getAccessToken } from '@shared/lib/authToken';
 import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
+import { claimRouteChunkReload } from './route-chunk-recovery';
 import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
-
-const ForgotPasswordPage = lazy(() =>
-  import('@features/auth').then((m) => ({ default: m.ForgotPasswordPage })),
-);
-const LoginPage = lazy(() =>
-  import('@features/auth').then((m) => ({ default: m.LoginPage })),
-);
 
 type NavigationOrigin = 'initial' | 'history' | 'application';
 const NavigationOriginContext = React.createContext<NavigationOrigin>('initial');
@@ -113,13 +108,17 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
 }
 
 const RouteErrorFallback: React.FC = () => {
-  const error = useRouteError() as Error | undefined;
+  const error = useRouteError();
+  React.useEffect(() => {
+    if (claimRouteChunkReload(error)) window.location.reload();
+  }, [error]);
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-app p-6">
       <div className="max-w-md w-full bg-white rounded-md border border-border-divider p-8 text-center">
         <h2 className="text-xl font-bold text-text-main mb-2">Đã có lỗi xảy ra</h2>
         <p className="text-sm text-text-muted mb-6">
-          {error?.message || 'Có sự cố khi tải trang, vui lòng thử lại hoặc tải lại trình duyệt.'}
+          {(error instanceof Error && error.message) || 'Có sự cố khi tải trang, vui lòng thử lại hoặc tải lại trình duyệt.'}
         </p>
         <div className="flex justify-center gap-3">
           <Button variant="primary" onClick={() => window.location.reload()}>
@@ -143,19 +142,11 @@ export const appRoutes: RouteObject[] = [{
     children: [
       {
         path: '/login',
-        element: (
-          <Suspense fallback={<Loader />}>
-            <LoginPage />
-          </Suspense>
-        ),
+        element: <LoginPage />,
       },
       {
         path: '/forgot',
-        element: (
-          <Suspense fallback={<Loader />}>
-            <ForgotPasswordPage />
-          </Suspense>
-        ),
+        element: <ForgotPasswordPage />,
       },
     ],
   },

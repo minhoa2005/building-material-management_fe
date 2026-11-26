@@ -35,6 +35,18 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-26 — Reconcile sales, return and form-spacing documentation
+
+- **Date:** 2026-11-26
+- **Work item / change:** Align current FE guidance with the merged BE and FE main branches. Record scheduled Sales Orders and standalone external-reference SALE as separate paths; update Customer Return and Supplier Return behavior; capture the form-spacing fixes already merged on FE main.
+- **Tool and model:** Codex, GPT-6.
+- **Prompt summary (sanitized):** Read the latest BE and FE documentation, find sections related to the current sales/return work, correct obsolete statements, and update missing guidance one file at a time.
+- **Result used:** `context.md` now documents the current sale paths, source-lot return caps, inspection without stock movement, and supplier ACK/closure without a second stock movement. `DESIGN.md` clarifies Sales responsibilities and a 16px gap between the last note/field block and form actions. `rtm.md` records current FE coverage for UC-71/72 and UC-79–92, with partial verification where applicable. The FE spacing changes are in main commits `ab51ae4`, `0024839`, and `1626c10`.
+- **Intervention:** Edited.
+- **Human changes / reason for rejection:** No runtime code changed; this entry records the requested documentation reconciliation.
+- **Files affected:** `context.md`, `DESIGN.md`, `docs/rtm.md`, `docs/ai-log.md`.
+- **Validation performed / not performed:** Reviewed current source test names and merged backend contracts; `git diff --check` passed for the documentation changes. No FE tests or browser visual checks were run for this docs-only update. The 25 November focused FE result remains 27/32, with five jsdom/Ant Design event-handling failures and no browser visual run.
+
 ### 2026-11-20 — Mark a replaced inspection and link to its replacement (UC-37)
 
 - Date: 2026-11-20

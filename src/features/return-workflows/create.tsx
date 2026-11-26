@@ -26,7 +26,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
   const availableQty = sourceLot?.availableQty ?? selected?.availableQty;
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần đơn bán.' : undefined} rules={required}>
+      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần yêu cầu mua hàng của khách.' : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${availableQty} ${selected.unit || ''}` : undefined}
@@ -48,8 +48,8 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
   const clearDraft = () => { draft.resetFields(); setDraftPending(false); setSelected(undefined); setError(''); };
   return <Form.List name="lines" rules={[{ validator: async (_, lines) => { if (!lines?.length) throw new Error('Thêm ít nhất một dòng hàng vào danh sách.'); } }]}>{(fields, { add, remove }, { errors }) => <div className="space-y-4">
     <Typography.Title level={4}>Thêm hàng vào đề nghị</Typography.Title>
-    <Form form={draft} component={false} layout="vertical" onValuesChange={(_, values) => setDraftPending(Object.values(values[0] || {}).some(value => value !== undefined && value !== ''))}>
-      <SourceLine name={0} filters={filters} disabled={disabled} supplier={supplier} selected={selected} onSelect={row => { setSelected(row); draft.setFieldValue([0, 'qtyBase'], undefined); draft.setFieldValue([0, 'lotId'], row.sourceLots?.length === 1 ? row.sourceLots[0].lotId : undefined); setError(''); }} />
+    <Form form={draft} component={false} layout="vertical" onValuesChange={changed => setDraftPending(Object.keys(changed).length > 0)}>
+      <SourceLine name={0} filters={filters} disabled={disabled} supplier={supplier} selected={selected} onSelect={row => { setSelected(row); draft.setFieldValue([0, supplier ? 'originLineId' : 'salesIssueLineId'], row._id); draft.setFieldValue([0, 'qtyBase'], undefined); draft.setFieldValue([0, 'lotId'], row.sourceLots?.length === 1 ? row.sourceLots[0].lotId : undefined); setError(''); }} />
       <Button type="default" disabled={disabled} onClick={async () => {
         try {
           const values = await draft.validateFields();
@@ -58,7 +58,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
           if (selected.sourceLots && !chosenLot) { setError('Chọn lô hàng đã xuất trước khi thêm dòng.'); return; }
           const selectedRow = chosenLot ? { ...selected, lotId: chosenLot.lotId, lotCode: chosenLot.manufacturerLot, sourceAvailableQty: selected.sourceAvailableQty ?? selected.availableQty ?? undefined, availableQty: chosenLot.availableQty } : selected;
           if (Object.values(selectedLines).some(row => row._id === selectedRow._id && row.lotId === selectedRow.lotId)) { setError('Dòng nguồn và lô đã có trong danh sách. Xóa dòng cũ nếu cần thay đổi lượng.'); return; }
-          onSelect(fields.length, selectedRow); add(values[0]); clearDraft();
+          onSelect(fields.length, selectedRow); add({ ...values[0], [supplier ? 'originLineId' : 'salesIssueLineId']: selectedRow._id }); clearDraft();
         } catch { /* Field validation shows the input to correct. */ }
       }}>Thêm vào danh sách</Button>
       {supplier && <Button className="ms-2" variant="ghost" disabled={disabled} onClick={clearDraft}>Bỏ dòng đang nhập</Button>}
@@ -102,7 +102,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const sourceLocked = supplierReturn && (draftPending || Object.keys(selectedLines).length > 0);
   const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : !balanceId ? 'Chọn lô và vị trí tồn để mở danh sách dòng nguồn.' : undefined;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId, ...(resource === 'customer-returns' && sourceDocumentId && { documentId: sourceDocumentId }), ...(resource === 'supplier-returns' && { lotId: balance?.lotId, balanceId }) };
-  const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined, customerName: undefined }); setSelectedLines({}); };
+  const resetLines = () => { form.setFieldsValue({ lines: [], sourceLineId: undefined, customerName: undefined, customerPhone: undefined }); setSelectedLines({}); };
   const submit = async (values: Values) => {
     setSubmitError('');
     try {
@@ -140,7 +140,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), ...(resource === 'customer-returns' && selected.sourceLots && { lotId: line.lotId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
         const salesOrderReference = typeof values.salesOrderReference === 'string' ? values.salesOrderReference.trim() : '';
-        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderReference && { salesOrderReference }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
+        const customerPhone = typeof values.customerPhone === 'string' ? values.customerPhone.trim() : '';
+        const payload = { warehouseId, idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { customerName: values.customerName, ...(customerPhone && { customerPhone }), ...(salesOrderReference && { salesOrderReference }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -198,7 +199,10 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               <Form.Item name="customerName" label="Tên khách hàng" rules={required}>
                 <Input disabled={Boolean(Object.values(selectedLines)[0]?.customerName)} />
               </Form.Item>
-              <Form.Item name="salesOrderReference" label="Mã đơn bán (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn đơn bán trong hệ thống.">
+              <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
+                <Input maxLength={30} disabled={Boolean(Object.values(selectedLines)[0]?.customerPhone)} />
+              </Form.Item>
+              <Form.Item name="salesOrderReference" label="Mã yêu cầu mua hàng của khách (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn yêu cầu mua hàng của khách trong hệ thống.">
                 <Input maxLength={100} />
               </Form.Item>
               <p className="text-sm text-text-muted lg:col-span-2">Chọn dòng từ phiếu xuất bán đã ghi sổ. Nếu phiếu xuất chưa có tên khách, nhập tên tại đây.</p>
@@ -340,7 +344,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               }
               onSelect={(index, row) => {
                 setSelectedLines((old) => ({ ...old, [index]: row }));
-                if (resource === 'customer-returns' && index === 0 && row.customerName) form.setFieldValue('customerName', row.customerName);
+                if (resource === 'customer-returns' && index === 0) form.setFieldsValue({ customerName: row.customerName, customerPhone: row.customerPhone });
               }}
               onRemove={(index) => {
                 const next = Object.fromEntries(
@@ -349,7 +353,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     .map(([i, row]) => [Number(i) > index ? Number(i) - 1 : Number(i), row])
                 );
                 setSelectedLines(next);
-                if (resource === 'customer-returns' && !Object.keys(next).length) form.setFieldValue('customerName', undefined);
+                if (resource === 'customer-returns') form.setFieldsValue({ customerName: next[0]?.customerName, customerPhone: next[0]?.customerPhone });
               }}
             />
             </section>

@@ -382,7 +382,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             expectedOn: initialDate,
           }}
         >
-          <div className="grid gap-x-4 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <Form.Item
               name="supplierId"
               label="Nhà cung cấp"

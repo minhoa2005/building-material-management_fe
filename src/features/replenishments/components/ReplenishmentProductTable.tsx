@@ -363,7 +363,7 @@ export const ReplenishmentProductTable = ({
                       }
                       className="m-0 text-(length:--font-size-sm) px-1 py-0 font-normal flex-shrink-0 text-text-main!"
                     >
-                      {docType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
+                      {docType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
                     </Tag>
                   </Button>
                   {!isSavedDocumentLine && (

@@ -4,7 +4,7 @@ export const PERMISSION_GROUP_NAMES: Record<string, string> = {
   product_lot: 'Lô hàng', warehouse_location: 'Kho và vị trí', inventory: 'Tồn kho',
   stock_movement: 'Lịch sử tồn kho', stock_transfer: 'Chuyển kho', stock_relocation: 'Chuyển vị trí',
   supplier: 'Nhà cung cấp', customer: 'Khách hàng', purchase_order: 'Đơn mua hàng',
-  replenishment_request: 'Đề nghị bổ sung hàng', sales_order: 'Đơn bán hàng',
+  replenishment_request: 'Đề nghị bổ sung hàng', sales_order: 'Yêu cầu mua hàng của khách',
   goods_receipt_inspection: 'Kiểm nhận và nhập hàng',
   issue_request: 'Đề nghị xuất kho', outbound_delivery: 'Lệnh giao hàng', picking_task: 'Soạn hàng',
   goods_issue: 'Xuất hàng', customer_return: 'Khách trả hàng', supplier_return: 'Trả nhà cung cấp',

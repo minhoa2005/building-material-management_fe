@@ -4,7 +4,7 @@ import { Alert, Button, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { type LookupFilters, type LookupKind, type LookupRow, useWorkflowLookupQuery } from './api';
 
-export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.sourceKind === 'HISTORICAL' && 'Nguồn lịch sử (luồng cũ)', row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(', ');
+export const recordLabel = (row: LookupRow) => [row.documentNo || row.code, row.referenceNo && `Mã ngoài ${row.referenceNo}`, row.sourceKind === 'HISTORICAL' && 'Nguồn lịch sử (luồng cũ)', row.name || row.productNameSnapshot, row.manufacturerLot !== row.code && row.manufacturerLot, row.locationCode].filter(Boolean).join(', ');
 /**
  * Stock frozen by a stocktake cannot be moved, so it is not selectable. The exception is a defect report: it may still
  * reference the counted balance (the "Kiểm kê đang khóa" source), so that row stays selectable and only carries the tag.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { TransferOptions } from './api';
-import { transferStockSummary } from './stockSummary';
+import { productsWithSourceStock, transferStockSummary } from './stockSummary';
 
 function fixture(): TransferOptions {
   return {
@@ -48,4 +48,13 @@ it('distinguishes zero stock from an unconfigured conversion', () => {
     {unit:'Viên',onHand:'0',available:'0'}, {unit:'Thùng',onHand:'0',available:'0'}, {unit:'Pallet',onHand:'0',available:'0'},
   ]);
   expect(transferStockSummary(data,'missing')).toEqual([]);
+});
+it('offers only products with free storage stock at the source warehouse', () => {
+  const data=fixture();
+  data.products.push({id:'empty',sku:'E1',name:'Empty',baseUnit:'PIECE',isActive:true},{id:'held',sku:'H1',name:'Held',baseUnit:'PIECE',isActive:true});
+  data.batches.push({id:'h',productId:'held',manufacturerLot:'H',piecesPerCarton:4,identificationStatus:'VERIFIED'});
+  data.balances.push({id:'h1',version:1,holdingPointId:'point',batchId:'h',quantityBase:'10',availableQtyBase:'0',qualityStatus:'GOOD',ownerType:'STORE'});
+  expect([...productsWithSourceStock(data)]).toEqual(['tile']);
+  data.balances.forEach(row=>{row.lockedByStocktake=true;});
+  expect(productsWithSourceStock(data).size).toBe(0);
 });

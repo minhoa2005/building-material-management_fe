@@ -18,7 +18,7 @@ vi.mock('./api', () => ({
   useWorkflowTraceRecordsQuery: (query: Record<string, unknown>) => { state.calls.push(query); return { data: { lot: { manufacturerLot: 'LOT-01' } }, currentData: { items: [{ _id: 'record', documentNo: 'DOC-01', quantityBase: '4' }], total: 21 }, refetch: vi.fn() }; },
   useWorkflowLookupQuery: (query: Record<string, unknown>, options: { skip: boolean }) => {
     if (!options.skip) state.calls.push(query);
-    const all = query.kind === 'sources' ? state.sourceRows : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
+    const all = query.kind === 'sources' ? state.sourceRows.filter(row => !query.search || [row.documentNo, row.referenceNo, row.name, row.manufacturerLot].some(value => value?.toLocaleLowerCase().includes(String(query.search).toLocaleLowerCase()))) : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
     const offset = (Number(query.page) - 1) * 10;
     return { currentData: options.skip ? undefined : { items: all.slice(offset, offset + 10), total: all.length }, isFetching: false, refetch: vi.fn() };
   },
@@ -34,7 +34,7 @@ const user = () => ({ click: async (element: HTMLElement) => { fireEvent.click(e
 async function chooseFirst(title: string) {
   await waitFor(() => expect(screen.getByRole('combobox', { name: new RegExp(title, 'i') })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
-  fireEvent.click(await screen.findByText(/^PX-01, Gạch mẫu, 10 Viên, Còn 6 Viên$/));
+  fireEvent.click(await screen.findByText(/^PX-01, (?:Mã ngoài [^,]+, )?Gạch mẫu, 10 Viên, Còn 6 Viên$/));
 }
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
@@ -62,7 +62,7 @@ it('clears a selected source and entered quantity when the warehouse changes', a
   expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeInTheDocument();
 });
 it('fills and locks the customer name from a Goods Issue snapshot', async () => {
-  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', customerName: 'Khách phiếu PX-01' }];
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', customerName: 'Khách phiếu PX-01', customerPhone: '0900000000' }];
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01, Kho 1'));
@@ -71,6 +71,17 @@ it('fills and locks the customer name from a Goods Issue snapshot', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách phiếu PX-01'));
   expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toHaveValue('0900000000');
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toBeDisabled();
+});
+it('searches a customer-return source by external order reference and labels the selected PXB', async () => {
+  state.sourceRows = [{ _id: 'source', documentNo: 'PXB-K01-000001', referenceNo: 'DEMO-XUAT-TRUNG-01', name: 'Gạch mẫu', manufacturerLot: 'LOT-01', qtyBase: '8', availableQty: '8', unit: 'Viên' }];
+  render(<RecordPicker kind="sources" title="Dòng nguồn" filters={{ purpose: 'customer-returns', warehouseId: 'w1' }} />);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
+  const picker = screen.getByRole('combobox', { name: 'Dòng nguồn' });
+  fireEvent.change(picker, { target: { value: 'DEMO-XUAT-TRUNG-01' } });
+  await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ search: 'DEMO-XUAT-TRUNG-01', purpose: 'customer-returns' }));
+  expect(await screen.findByText('PXB-K01-000001, Mã ngoài DEMO-XUAT-TRUNG-01, Gạch mẫu, LOT-01, 8 Viên, Còn 8 Viên')).toBeInTheDocument();
 });
 it.each(['', '  EXT-SO-019  '])('stages a posted issue before creating a return with optional reference %j', async reference => {
   state.sourceRows[0].documentKind = 'GI_SALE';
@@ -86,7 +97,7 @@ it.each(['', '  EXT-SO-019  '])('stages a posted issue before creating a return 
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 1' })).toHaveValue('4');
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Khách trả hàng' } });
-  fireEvent.change(screen.getByRole('textbox', { name: /Mã đơn bán/ }), { target: { value: reference } });
+  fireEvent.change(screen.getByRole('textbox', { name: /Mã yêu cầu mua hàng của khách/ }), { target: { value: reference } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do trả của dòng hàng' }), { target: { value: 'Dòng chưa thêm' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   await screen.findByText('Nhấn Thêm vào danh sách để lưu dòng hàng đang nhập trước khi tạo đề nghị.');

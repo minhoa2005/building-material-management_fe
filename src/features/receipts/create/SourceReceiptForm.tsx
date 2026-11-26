@@ -50,7 +50,10 @@ export function SourceReceiptPicker({ kind, id, locked, className = 'min-w-64', 
     </div></>} />;
 }
 
-export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }) {
+/** `onDone`/`onCancel` let a host screen (e.g. transfer detail) keep the user in place instead of navigating. */
+export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
+  kind: SourceKind; id: string; onDone?: (receiptId?: string) => void; onCancel?: () => void;
+}) {
   const navigate = useNavigate();
   const goBack = useNavigateBack('/receipts');
   const source = sources[kind];
@@ -152,6 +155,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
       }, request => (request.kind === 'TRANSFER' ? receiveTransfer(request.input) : receive(request.input)).unwrap());
       const receiptId = isTransfer ? response.data.id : refOf(response.data, 'goods_receipts');
       message.success('Đã nhập kho');
+      if (onDone) { setConfirmed(false); onDone(receiptId); return; }
       navigate(receiptId ? `/receipts/${encodeURIComponent(receiptId)}?kind=${kind}` : `/receipts?kind=${kind}`, { replace: true });
     } catch (failure) {
       setError(commandError(failure, 'Chưa xác định kết quả nhập kho. Hãy thử lại.'));
@@ -208,7 +212,7 @@ export function SourceReceiptForm({ kind, id }: { kind: SourceKind; id: string }
     </Card>}
     {error && !confirmed && <Alert type="error" message={error} />}
     <div className="flex flex-wrap items-center justify-end gap-2 py-3">
-      <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={busy || command.retry}>Hủy</Button>
+      <Button leftIcon={<CloseOutlined />} onClick={onCancel ?? goBack} disabled={busy || command.retry}>Hủy</Button>
       <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
         disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
         onClick={() => {

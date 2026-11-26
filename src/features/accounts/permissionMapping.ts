@@ -21,7 +21,7 @@ export const DEFAULT_ROLE_MATRICES: Record<StaffRole, RolePermissionMatrix> = {
     role: 'sales',
     roleName: 'Bán hàng',
     roleTitle: 'Kinh doanh & Đơn hàng',
-    description: 'Tạo đơn bán, đề nghị xuất kho, theo dõi tồn sản phẩm.',
+    description: 'Tạo yêu cầu mua hàng của khách, đề nghị xuất kho, theo dõi tồn sản phẩm.',
     isSystem: true,
     actions: {},
   },

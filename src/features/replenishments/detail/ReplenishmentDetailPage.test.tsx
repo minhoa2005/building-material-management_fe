@@ -185,7 +185,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(
       await screen.findByText(/Chi tiết Nguồn nhu cầu & Đánh giá hệ thống, Dòng #1/),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Thiếu hàng đơn bán').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Thiếu hàng theo yêu cầu của khách').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cung cấp cho công trình Gamuda').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Đánh giá khi lập yêu cầu')).toBeInTheDocument();
     expect(screen.getByText('Lượng hệ thống gợi ý:')).toBeInTheDocument();

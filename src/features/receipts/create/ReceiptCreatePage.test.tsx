@@ -33,8 +33,8 @@ async function choose(label: string, option: string) {
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('receives a locked customer return with evidence and opens the generated receipt', async () => {
-  let body: unknown;
+it('retries a partial customer return receipt with the original payload and opens the generated receipt', async () => {
+  const attempts: unknown[] = [];
   server.use(
     http.get('*/customer-returns/cr1', () => wrap({
       _id: 'cr1', documentNo: 'CR-1', version: 5, workflowStatus: 'ACCEPTED', counterpartyName: 'Khách A',
@@ -47,7 +47,8 @@ it('receives a locked customer return with evidence and opens the generated rece
     })),
     http.get('*/warehouse-locations', locations),
     http.post('*/customer-returns/cr1/receipt', async ({ request }) => {
-      body = await request.json();
+      attempts.push(await request.json());
+      if (attempts.length === 1) return HttpResponse.error();
       return wrap({ id: 'cr1', version: 6, workflowStatus: 'PARTIAL', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-9' }] });
     }),
   );
@@ -74,11 +75,15 @@ it('receives a locked customer return with evidence and opens the generated rece
   expect(within(dialog).getByText('Thao tác sẽ cộng hàng vào tồn kho ngay.')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Nhập kho' }));
 
-  await waitFor(() => expect(body).toMatchObject({
-    expectedVersion: 5, evidenceIds: ['ev1'],
+  const retry = await within(dialog).findByRole('button', { name: /Thử lại/ });
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0]).toMatchObject({
+    expectedVersion: 5, idempotencyKey: expect.any(String), evidenceIds: ['ev1'],
     lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
-  }));
+  });
+  fireEvent.click(retry);
   expect(await screen.findByText('at /receipts/gr-9?kind=CUSTOMER_RETURN')).toBeInTheDocument();
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
 });
 
 it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volume', async () => {
