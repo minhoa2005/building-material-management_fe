@@ -110,6 +110,32 @@ it.each(['', '  EXT-SO-019  '])('stages a posted issue before creating a return 
   expect(body.salesOrderReference).toBe(reference.trim() || undefined);
   expect(body).not.toHaveProperty('salesOrderId');
 });
+it('submits two goods issues under the selected purchase request', async () => {
+  state.rows = [{ _id: 'order', documentNo: 'ĐBH-01' }];
+  state.sourceRows = ['PX-01','PX-02'].map(documentNo => ({
+    _id: documentNo + '-line', documentId: documentNo, documentNo, salesOrderId: 'order', name: 'Gạch mẫu',
+    qtyBase: '10', availableQty: '6', unit: 'Viên', customerName: 'Khách A',
+  }));
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01, Kho 1'));
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Yêu cầu mua hàng' })).toBeEnabled());
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Yêu cầu mua hàng' }));
+  fireEvent.click(await screen.findByText('ĐBH-01'));
+  for (const row of state.sourceRows) {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
+    await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ salesOrderId: 'order', warehouseId: 'w1' }));
+    expect(state.calls.at(-1)).not.toHaveProperty('documentId');
+    fireEvent.click(await screen.findByText(row.documentNo + ', Gạch mẫu, 10 Viên, Còn 6 Viên'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng đề nghị (Viên)' }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào danh sách' }));
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent(row.documentNo!));
+  }
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Trả hàng' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  expect(state.mutate.mock.calls[0][0].body).toMatchObject({ salesOrderId: 'order', lines: [{salesIssueLineId:'PX-01-line'}, {salesIssueLineId:'PX-02-line'}] });
+});
 it('does not silently propose scrapping or prefill an observed defect quantity', () => {
   render(<MemoryRouter><WorkflowCreatePage resource="defects" /></MemoryRouter>);
   expect(screen.queryByRole('combobox', { name: 'Hướng xử lý đề xuất' })).not.toBeInTheDocument();
