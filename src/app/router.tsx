@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import {
   createBrowserRouter,
   Navigate,
@@ -9,20 +9,14 @@ import {
   useRouteError,
   type RouteObject,
 } from 'react-router-dom';
-import { Button, Loader, PageSkeleton } from '@shared/ui';
+import { Button, PageSkeleton } from '@shared/ui';
+import { ForgotPasswordPage, LoginPage } from '@features/auth';
 import { getAccessToken } from '@shared/lib/authToken';
 import { getSessionRole } from '@shared/lib/authSession';
 import { useSessionPermissions } from '@shared/hooks';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
-
-const ForgotPasswordPage = lazy(() =>
-  import('@features/auth').then((m) => ({ default: m.ForgotPasswordPage })),
-);
-const LoginPage = lazy(() =>
-  import('@features/auth').then((m) => ({ default: m.LoginPage })),
-);
 
 type NavigationOrigin = 'initial' | 'history' | 'application';
 const NavigationOriginContext = React.createContext<NavigationOrigin>('initial');
@@ -143,19 +137,11 @@ export const appRoutes: RouteObject[] = [{
     children: [
       {
         path: '/login',
-        element: (
-          <Suspense fallback={<Loader />}>
-            <LoginPage />
-          </Suspense>
-        ),
+        element: <LoginPage />,
       },
       {
         path: '/forgot',
-        element: (
-          <Suspense fallback={<Loader />}>
-            <ForgotPasswordPage />
-          </Suspense>
-        ),
+        element: <ForgotPasswordPage />,
       },
     ],
   },
