@@ -22,6 +22,7 @@ export function DeliveryPlanFields({ warehouses, describeLine }: { warehouses: W
     <Form.List name="deliveries">{(deliveries, { add, remove }) => <>
       {deliveries.map(({ key, name }, index) => <fieldset key={key} className="space-y-3 rounded-md border border-border-divider p-3">
         <legend>Lần giao {index + 1}</legend>
+        <Form.Item name={[name, 'id']} hidden><Input /></Form.Item>
         <div className="grid gap-3 md:grid-cols-2">
           <Form.Item name={[name, 'plannedOn']} label="Ngày giao dự kiến" rules={required}><Input type="date" /></Form.Item>
           <Form.Item name={[name, 'warehouseId']} label="Kho giao" rules={required}><Select options={warehouseOptions} showSearch optionFilterProp="label" /></Form.Item>

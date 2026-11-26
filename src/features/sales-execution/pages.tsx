@@ -5,7 +5,7 @@ import { Alert, Button, Checkbox, Form, Input, PageContainer, PageHeader, Select
 import { currencyLabel, formatCurrency, formatQuantity, formatDateTimeVi } from '@shared/lib/format';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useDebounce } from '@shared/hooks/useDebounce';
-import { useExecutionListQuery, useExecutionDocumentQuery, useSalesExecutionOptionsQuery, useLazySalesEvidenceQuery, type Document, type Item } from './api';
+import { useExecutionListQuery, useExecutionDocumentQuery, useSalesExecutionOptionsQuery, useLazySalesEvidenceQuery, type Document, type Item, type LineProgress, type Options } from './api';
 import { DeliveryPlanFields } from './DeliveryPlanFields';
 import { errorText } from '@shared/lib/documentError';
 import { ActionForm } from '@shared/components/DocumentActionForm';
@@ -109,38 +109,26 @@ function SlipLot({ batches, name }: { batches: { id: string; productId: string; 
     const productId = Form.useWatch(['lines', name, 'productId'], form) as string | undefined;
     return <Form.Item name={[name, 'lotId']} className="mb-0" rules={[{ required: true, message: 'Chọn lô' }]}><Select aria-label={`Lô ${name + 1}`} showSearch optionFilterProp="label" disabled={!productId} placeholder="Chọn lô" options={batches.filter(b => b.productId === productId).map(b => ({ value: b.id, label: b.manufacturerLot }))}/></Form.Item>;
 }
-function SlipUnit({ products, name }: { products: { id: string; baseUnit: string }[]; name: number }) {
-    const form = Form.useFormInstance();
-    const productId = Form.useWatch(['lines', name, 'productId'], form) as string | undefined;
-    return <span className="text-text-secondary">{products.find(p => p.id === productId)?.baseUnit ?? ''}</span>;
+type SlipOptions = { data?: Options; isFetching: boolean };
+type SlipDelivery = { id?: string; plannedOn: string; warehouseId: string; lines: { lineKey: string; quantity: string }[] };
+/** The delivery plan typed on the form: one delivery for every line, or the split plan; dates are Vietnam calendar days. */
+function slipDeliveries(v: Record<string, unknown>, lines: { lineKey: string; quantity?: string }[]) {
+    const deliveries: SlipDelivery[] = v.singleDelivery !== false
+        ? [{ ...(v.singleDeliveryId ? { id: String(v.singleDeliveryId) } : {}), plannedOn: String(v.singlePlannedOn), warehouseId: String(v.singleWarehouseId), lines: lines.map(l => ({ lineKey: l.lineKey, quantity: String(l.quantity) })) }]
+        : v.deliveries as SlipDelivery[];
+    return deliveries.map(({ id, ...d }) => ({ ...(id ? { id } : {}), ...d, plannedOn: new Date(d.plannedOn + 'T00:00:00+07:00').toISOString() }));
 }
-/** The request is a copy of the customer's slip (26/11/2026): name, phone, address and priced lines only. */
-export function CreateSalesOrderPage() {
-    const navigate = useNavigate(), allowed = useHasPermission('sales_order:create'), options = useSalesExecutionOptionsQuery(undefined, { skip: !allowed });
+/** Customer, priced lines by lot (in cartons) and delivery plan; shared by the create and edit forms. */
+function SlipFields({ options }: { options: SlipOptions }) {
     const products = options.data?.products ?? [], batches = options.data?.batches ?? [];
-    const header = <PageHeader title="Tạo yêu cầu mua hàng của khách" breadcrumbItems={['Bán hàng', { title: 'Yêu cầu mua hàng của khách', path: '/orders' }, 'Tạo yêu cầu mua hàng của khách']} subtitle="Nhập lại thông tin trên phiếu của khách: tên, số điện thoại, địa chỉ, hàng hóa theo lô, số lượng, đơn giá và lịch giao." extra={<Button variant="outline" to="/orders">Về danh sách</Button>}/>;
-    if (!allowed)
-        return <PageContainer>{header}<Alert type="error" message="Bạn chưa có quyền tạo yêu cầu mua hàng của khách"/></PageContainer>;
-    return <PageContainer>{header}{options.error && <Alert type="error" message={errorText(options.error)}/>}<ActionForm title="Tạo yêu cầu mua hàng của khách" url="/sales-orders" initial={{ singleDelivery: true, lines: [{ sourceLineKey: '1' }], deliveries: [{ lines: [{}] }] }} onDone={id => navigate('/orders/' + id)} prepare={v => {
-            const lines = (v.lines as SlipLine[]).map(l => ({ sourceLineKey: l.sourceLineKey, productId: l.productId, lotId: l.lotId, quantity: l.quantity, unitSellingPrice: l.unitSellingPrice }));
-            const deliveries = v.singleDelivery !== false
-                ? [{ plannedOn: String(v.singlePlannedOn), warehouseId: String(v.singleWarehouseId), lines: lines.map(l => ({ lineKey: String(l.sourceLineKey), quantity: String(l.quantity) })) }]
-                : v.deliveries as { plannedOn: string; warehouseId: string; lines: { lineKey: string; quantity: string }[] }[];
-            return {
-                customerName: String(v.customerName ?? '').trim(),
-                customerPhone: String(v.customerPhone ?? '').trim() || undefined,
-                deliveryAddress: String(v.deliveryAddress ?? '').trim(),
-                currencyCode: 'VND',
-                lines,
-                deliveries: deliveries.map(d => ({ ...d, plannedOn: new Date(d.plannedOn + 'T00:00:00+07:00').toISOString() })),
-            };
-        }}>
+    const cartonUnit = options.data?.units?.find(u => u.isCarton);
+    return <>
  <section className="mb-4 space-y-3 rounded-md border border-border-divider p-4">
   <h2 className="m-0 text-(length:--font-size-lg) font-semibold">Khách hàng</h2>
   <div className="grid gap-3 md:grid-cols-2">
     <Form.Item name="customerName" label="Tên khách hàng" rules={[{ required: true, whitespace: true, message: 'Nhập tên khách hàng' }]}><Input maxLength={160}/></Form.Item>
     <Form.Item name="customerPhone" label="Số điện thoại" rules={[{ max: 30 }]}><Input maxLength={30} inputMode="tel"/></Form.Item>
-    <Form.Item name="deliveryAddress" label="Địa chỉ" className="md:col-span-2" rules={[{ required: true, whitespace: true, message: 'Nhập địa chỉ' }, { max: 500 }]}><Input maxLength={500}/></Form.Item>
+    <Form.Item name="deliveryAddress" label="Địa chỉ (không bắt buộc)" className="md:col-span-2" rules={[{ max: 500 }]}><Input maxLength={500}/></Form.Item>
   </div>
  </section>
  <section aria-label="Danh sách hàng hóa" className="mb-4 space-y-3 rounded-md border border-border-divider p-4">
@@ -154,8 +142,8 @@ export function CreateSalesOrderPage() {
       { title: 'STT', key: 'no', width: 64, render: (_: unknown, __: unknown, index: number) => index + 1 },
       { title: 'Hàng hóa', key: 'product', width: 360, render: (_: unknown, field) => <SlipProduct products={products} loading={options.isFetching} name={field.name}/> },
       { title: 'Lô', key: 'lot', width: 200, render: (_: unknown, field) => <SlipLot batches={batches} name={field.name}/> },
-      { title: 'Số lượng', key: 'quantity', width: 160, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'quantity']} className="mb-0" rules={[{ required: true, message: 'Nhập số lượng' }, { pattern: decimalPattern, message: 'Số lượng không hợp lệ' }, { validator: async (_r, value: string) => { if (value && decimalPattern.test(value) && Number(value) <= 0) throw new Error('Số lượng phải lớn hơn 0'); } }]}><Input aria-label={`Số lượng ${field.name + 1}`} inputMode="decimal" className="text-right" suffix={<SlipUnit products={products} name={field.name}/>}/></Form.Item> },
-      { title: 'Đơn giá (VNĐ)', key: 'price', width: 180, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'unitSellingPrice']} className="mb-0" rules={[{ required: true, message: 'Nhập đơn giá' }, { pattern: decimalPattern, message: 'Đơn giá không hợp lệ' }]}><Input aria-label={`Đơn giá ${field.name + 1}`} inputMode="decimal" className="text-right"/></Form.Item> },
+      { title: 'Số lượng', key: 'quantity', width: 160, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'quantity']} className="mb-0" rules={[{ required: true, message: 'Nhập số lượng' }, { pattern: decimalPattern, message: 'Số lượng không hợp lệ' }, { validator: async (_r, value: string) => { if (value && decimalPattern.test(value) && Number(value) <= 0) throw new Error('Số lượng phải lớn hơn 0'); } }]}><Input aria-label={`Số lượng ${field.name + 1}`} inputMode="decimal" className="text-right" suffix={<span className="text-text-secondary">{cartonUnit?.name ?? 'Thùng'}</span>}/></Form.Item> },
+      { title: 'Đơn giá (VNĐ/thùng)', key: 'price', width: 180, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'unitSellingPrice']} className="mb-0" rules={[{ required: true, message: 'Nhập đơn giá' }, { pattern: decimalPattern, message: 'Đơn giá không hợp lệ' }]}><Input aria-label={`Đơn giá ${field.name + 1}`} inputMode="decimal" className="text-right"/></Form.Item> },
       { title: 'Thành tiền (VNĐ)', key: 'amount', width: 180, align: 'right' as const, render: (_: unknown, field) => <SlipLineAmount name={field.name}/> },
       { title: '', key: 'remove', width: 72, render: (_: unknown, field) => <Button variant="ghost" size="sm" aria-label={`Bỏ dòng ${field.name + 1}`} disabled={fields.length === 1} onClick={() => remove(field.name)}>Bỏ</Button> },
     ]}/>
@@ -163,8 +151,107 @@ export function CreateSalesOrderPage() {
     <Form.ErrorList errors={errors}/>
   </div>}</Form.List>
  </section>
- <DeliverySection warehouses={options.data?.warehouses ?? []} describeLine={line => { const product = products.find(p => p.id === line?.productId); return [line?.sourceLineKey, product?.sku].filter(Boolean).join('. '); }}/>
+ <DeliverySection warehouses={options.data?.warehouses ?? []} describeLine={line => { const product = products.find(p => p.id === line?.productId); const lot = batches.find(b => b.id === line?.lotId); return [product?.sku, lot?.manufacturerLot].filter(Boolean).join(', ') || 'Dòng chưa chọn hàng'; }}/>
+    </>;
+}
+/** The request is a copy of the customer's slip (26/11/2026): name, phone, optional address, lines by lot in cartons and the delivery plan. */
+export function CreateSalesOrderPage() {
+    const navigate = useNavigate(), allowed = useHasPermission('sales_order:create'), options = useSalesExecutionOptionsQuery(undefined, { skip: !allowed });
+    // Quantities on the slip are in cartons (thùng); the lot's carton conversion gives the base units.
+    const cartonUnit = options.data?.units?.find(u => u.isCarton);
+    const header = <PageHeader title="Tạo yêu cầu mua hàng của khách" breadcrumbItems={['Bán hàng', { title: 'Yêu cầu mua hàng của khách', path: '/orders' }, 'Tạo yêu cầu mua hàng của khách']} subtitle="Nhập lại thông tin trên phiếu của khách: tên, số điện thoại, địa chỉ, hàng hóa theo lô, số lượng, đơn giá và lịch giao." extra={<Button variant="outline" to="/orders">Về danh sách</Button>}/>;
+    if (!allowed)
+        return <PageContainer>{header}<Alert type="error" message="Bạn chưa có quyền tạo yêu cầu mua hàng của khách"/></PageContainer>;
+    return <PageContainer>{header}{options.error && <Alert type="error" message={errorText(options.error)}/>}<ActionForm title="Tạo yêu cầu mua hàng của khách" url="/sales-orders" initial={{ singleDelivery: true, lines: [{ sourceLineKey: '1' }], deliveries: [{ lines: [{}] }] }} onDone={id => navigate('/orders/' + id)} prepare={v => {
+            if (!cartonUnit) throw Error('Chưa tải được đơn vị thùng. Tải lại trang rồi thử lại.');
+            const lines = (v.lines as SlipLine[]).map(l => ({ enteredUnit: cartonUnit.code, sourceLineKey: l.sourceLineKey, productId: l.productId, lotId: l.lotId, quantity: l.quantity, unitSellingPrice: l.unitSellingPrice }));
+            return {
+                customerName: String(v.customerName ?? '').trim(),
+                customerPhone: String(v.customerPhone ?? '').trim() || undefined,
+                deliveryAddress: String(v.deliveryAddress ?? '').trim() || undefined,
+                currencyCode: 'VND',
+                lines,
+                deliveries: slipDeliveries(v, lines.map(l => ({ lineKey: String(l.sourceLineKey), quantity: l.quantity }))),
+            };
+        }}>
+ <SlipFields options={options}/>
  </ActionForm></PageContainer>;
+}
+const vnDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+/** Base quantity shown in the line's own unit (cartons for new requests). */
+const inUnit = (qtyBase: string, perUnit: string) => {
+    const value = Number(qtyBase) / Number(perUnit);
+    return Number.isFinite(value) ? String(Number(value.toFixed(6))) : qtyBase;
+};
+/**
+ * Edit while nothing references the request (26/11/2026). Existing lines keep their id; a line whose product or lot
+ * changed is sent as remove + new line; the whole delivery plan is resent and the server re-reserves stock.
+ */
+function EditSalesOrderForm({ doc, onDone }: { doc: Document; onDone: () => void }) {
+    const options = useSalesExecutionOptionsQuery();
+    const cartonUnit = options.data?.units?.find(u => u.isCarton);
+    const deliveries = (doc.deliverySchedule?.deliveries ?? []).filter(d => d.status !== 'CANCELLED');
+    const perUnit = new Map(doc.items.map(i => [i._id, i.baseUnitsPerUnit]));
+    const planned = deliveries.map(d => ({ id: d.id, plannedOn: vnDay(d.plannedOn), warehouseId: d.warehouseId, lines: (d.lines ?? []).map(l => ({ lineKey: l.soLineId, quantity: inUnit(l.qtyBase, perUnit.get(l.soLineId) ?? '1') })) }));
+    const initial = {
+        customerName: doc.header.customerName, customerPhone: doc.header.customerPhone, deliveryAddress: doc.header.deliveryAddressSnapshot,
+        lines: doc.items.map(i => ({ sourceLineKey: i._id, productId: i.productId, lotId: i.lotId, quantity: i.enteredQty, unitSellingPrice: i.unitSellingPrice })),
+        singleDelivery: planned.length <= 1,
+        ...(planned.length === 1 ? { singleDeliveryId: planned[0].id, singlePlannedOn: planned[0].plannedOn, singleWarehouseId: planned[0].warehouseId } : {}),
+        deliveries: planned.length ? planned : [{ lines: [{}] }],
+    };
+    return <ActionForm key={'edit' + doc.version} title="Sửa yêu cầu mua hàng của khách" url={`/sales-orders/${doc.id}/update`} version={doc.version} initial={initial} onDone={onDone} prepare={v => {
+        if (!cartonUnit) throw Error('Chưa tải được đơn vị thùng. Tải lại trang rồi thử lại.');
+        const original = new Map(doc.items.map(i => [i._id, i]));
+        const kept = new Set<string>();
+        const serverKey = new Map<string, string>();
+        const lines: Record<string, unknown>[] = [];
+        for (const l of v.lines as SlipLine[]) {
+            const key = String(l.sourceLineKey);
+            const old = original.get(key);
+            if (old && old.productId === l.productId && (old.lotId ?? undefined) === l.lotId) {
+                kept.add(old._id);
+                serverKey.set(key, old._id);
+                lines.push({ lineId: old._id, quantity: l.quantity, unitSellingPrice: l.unitSellingPrice });
+                continue;
+            }
+            const clientLineKey = 'new-' + key;
+            serverKey.set(key, clientLineKey);
+            lines.push({ clientLineKey, productId: l.productId, lotId: l.lotId, enteredUnit: cartonUnit.code, quantity: l.quantity, unitSellingPrice: l.unitSellingPrice });
+        }
+        for (const item of doc.items) if (!kept.has(item._id)) lines.push({ lineId: item._id, remove: true });
+        const plan = slipDeliveries(v, (v.lines as SlipLine[]).map(l => ({ lineKey: String(l.sourceLineKey), quantity: l.quantity })))
+            .map(d => ({ ...d, lines: d.lines.map(l => ({ ...l, lineKey: serverKey.get(l.lineKey) ?? l.lineKey })) }));
+        return {
+            reason: String(v.reason ?? '').trim(),
+            header: { customerName: String(v.customerName ?? '').trim(), customerPhone: String(v.customerPhone ?? '').trim(), ...(String(v.deliveryAddress ?? '').trim() ? { deliveryAddress: String(v.deliveryAddress).trim() } : {}) },
+            lines,
+            deliveries: plan,
+        };
+    }}>
+ {options.error && <Alert type="error" message={errorText(options.error)}/>}
+ <Form.Item name="singleDeliveryId" hidden><Input/></Form.Item>
+ <SlipFields options={options}/>
+ <Form.Item name="reason" label="Lý do sửa" rules={[{ required: true, whitespace: true, message: 'Nhập lý do sửa' }]}><Input maxLength={2000}/></Form.Item>
+ </ActionForm>;
+}
+const qty = (qtyBase: string, row: LineProgress) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(inUnit(qtyBase, row.baseUnitsPerUnit), row.enteredUnit)}<span className="block text-text-secondary">{formatQuantity(qtyBase, row.baseUnit)}</span></span>;
+/** Ordered, delivered through goods issues, still to deliver, stock of the lot and the shortage for each line. */
+function LineProgressTable({ rows }: { rows: LineProgress[] }) {
+    return <section className="space-y-2" aria-label="Tiến độ giao và tồn kho">
+      <h2 className="m-0 text-(length:--font-size-lg) font-semibold">Tiến độ giao và tồn kho</h2>
+      <Table rowKey="lineId" size="small" pagination={false} dataSource={rows} scroll={{ x: 'max-content' }} columns={[
+        { title: 'STT', dataIndex: 'lineNo', width: 64 },
+        { title: 'Hàng hóa', key: 'product', render: (_: unknown, row: LineProgress) => <span>{row.productName}{row.lotCode && <span className="block text-text-secondary">Lô {row.lotCode}</span>}</span> },
+        { title: 'Muốn mua', key: 'ordered', align: 'right' as const, render: (_: unknown, row: LineProgress) => qty(row.orderedQtyBase, row) },
+        { title: 'Đã giao thực tế', key: 'delivered', align: 'right' as const, render: (_: unknown, row: LineProgress) => qty(row.deliveredQtyBase, row) },
+        { title: 'Còn phải giao', key: 'remaining', align: 'right' as const, render: (_: unknown, row: LineProgress) => qty(row.remainingQtyBase, row) },
+        { title: 'Đang giữ cho yêu cầu', key: 'reserved', align: 'right' as const, render: (_: unknown, row: LineProgress) => qty(row.reservedQtyBase, row) },
+        { title: 'Còn trong kho (lô)', key: 'available', align: 'right' as const, render: (_: unknown, row: LineProgress) => qty(row.availableQtyBase, row) },
+        { title: 'Thiếu', key: 'shortage', align: 'right' as const, render: (_: unknown, row: LineProgress) => Number(row.shortageQtyBase) > 0 ? <Tag color="error">{formatQuantity(inUnit(row.shortageQtyBase, row.baseUnitsPerUnit), row.enteredUnit)}</Tag> : <Tag color="success">Đủ hàng</Tag> },
+        { title: 'Phiếu xuất', key: 'issues', render: (_: unknown, row: LineProgress) => row.issues.length ? <ul className="m-0 list-none p-0">{row.issues.map(i => <li key={i.id + row.lineId}><Link className="font-mono" to={'/goods-issues/' + encodeURIComponent(i.id)}>{i.documentNo}</Link>{', '}{formatQuantity(i.qtyBase, row.baseUnit)}</li>)}</ul> : <span className="text-text-secondary">Chưa có</span> },
+      ]}/>
+    </section>;
 }
 function SourceEvidence({ doc }: {
     doc: Document;
@@ -175,7 +262,7 @@ function SourceEvidence({ doc }: {
         url: string;
         expiresAt: string;
     }>();
-    return <section className="space-y-2">{doc.source && <p>Nguồn: {doc.source.sourceSystem}, {doc.source.referenceNo}, {doc.source.status}</p>}{doc.evidence?.map(e => <Button key={e.id} loading={isFetching} onClick={async () => { setError(''); setDownload(undefined); try {
+    return <section className="space-y-2">{doc.source?.referenceNo && <p>Mã đơn yêu cầu của khách: <span className="font-mono">{doc.source.referenceNo}</span></p>}{doc.evidence?.map(e => <Button key={e.id} loading={isFetching} onClick={async () => { setError(''); setDownload(undefined); try {
         setDownload(await load({ id: doc.id, evidenceId: e.id }, false).unwrap());
     }
     catch (err) {
@@ -195,7 +282,16 @@ export function SalesOrderPage() {
         return <p>Đang tải đơn…</p>;
     const schedule = doc.deliverySchedule;
     const opts = doc.items.map(i => ({ value: i._id, label: i.productNameSnapshot + ', ' + i.qtyBase }));
-    return <main className="operations-page p-6 space-y-4"><Button to="/orders">Yêu cầu mua hàng của khách</Button><h1 className="text-2xl font-semibold">{doc.documentNo} <Tag>{labels[doc.workflowStatus] || doc.workflowStatus}</Tag></h1><ExcelDocumentExportButton document={doc} title={doc.documentNo}/><p>{doc.header.customerName || doc.header.recipientName}, {doc.header.customerPhone || doc.header.recipientPhone}</p><p>{doc.header.deliveryAddressSnapshot}</p><Alert type="info" message={schedule ? "Xuất kho theo lệnh giao của từng lần giao dự kiến." : "Yêu cầu mua hàng của khách → Phiếu xuất kho. Sales xác nhận khách đã nhận trên phiếu xuất theo chứng cứ bên ngoài hệ thống."}/><SourceEvidence doc={doc}/><Lines items={doc.items} currencyCode={doc.currencyCode}/><div className="flex gap-3">{schedule && cancelScheduled && doc.workflowStatus === "OPEN" && <Button onClick={() => setMode("cancel-schedule")}>Hủy đơn và lịch giao</Button>}{!schedule && edit && <><Button onClick={() => setMode('edit')}>Sửa phần còn lại</Button><Button onClick={() => setMode('cancel')}>Hủy phần còn lại</Button></>}{!schedule && issue && <Button to={'/goods-issues/create?salesOrderId=' + encodeURIComponent(id)}>Lập phiếu xuất kho</Button>}</div>
+    const progress = doc.lineProgress ?? [], references = doc.references ?? [];
+    const shortages = progress.filter(row => Number(row.shortageQtyBase) > 0);
+    // The stored shortage note is replaced by the live shortage computed from current stock.
+    const showNote = doc.note && !(doc.lineProgress && /^Chưa đủ hàng khả dụng/.test(doc.note));
+    return <main className="operations-page p-6 space-y-4"><Button to="/orders">Yêu cầu mua hàng của khách</Button><h1 className="text-2xl font-semibold">{doc.documentNo} <Tag>{labels[doc.workflowStatus] || doc.workflowStatus}</Tag></h1><ExcelDocumentExportButton document={doc} title={doc.documentNo}/><p>{doc.header.customerName || doc.header.recipientName}, {doc.header.customerPhone || doc.header.recipientPhone}</p><p>{doc.header.deliveryAddressSnapshot}</p><Alert type="info" message={schedule ? "Xuất kho theo lệnh giao của từng lần giao dự kiến." : "Yêu cầu mua hàng của khách → Phiếu xuất kho. Sales xác nhận khách đã nhận trên phiếu xuất theo chứng cứ bên ngoài hệ thống."}/><SourceEvidence doc={doc}/><Lines items={doc.items} currencyCode={doc.currencyCode}/><div className="flex gap-3">{schedule && edit && doc.canEdit && mode !== 'edit-request' && <Button onClick={() => setMode('edit-request')}>Sửa yêu cầu</Button>}{schedule && cancelScheduled && doc.workflowStatus === "OPEN" && <Button onClick={() => setMode("cancel-schedule")}>Hủy đơn và lịch giao</Button>}{!schedule && edit && <><Button onClick={() => setMode('edit')}>Sửa phần còn lại</Button><Button onClick={() => setMode('cancel')}>Hủy phần còn lại</Button></>}{issue && doc.workflowStatus !== 'CANCELLED' && progress.some(row => Number(row.remainingQtyBase) > 0) || !schedule && issue ? <Button to={'/goods-issues/create?salesOrderId=' + encodeURIComponent(id)}>Lập phiếu xuất kho</Button> : null}</div>
+ {showNote && <Alert type="warning" message={doc.note}/>}
+ {!!shortages.length && <Alert type="warning" message="Kho chưa đủ hàng cho yêu cầu này. Chủ cửa hàng và Kế toán đã được báo để nhập bổ sung." description={<ul className="m-0 pl-5">{shortages.map(row => <li key={row.lineId}>{row.productName}{row.lotCode ? `, lô ${row.lotCode}` : ''}: thiếu {formatQuantity(inUnit(row.shortageQtyBase, row.baseUnitsPerUnit), row.enteredUnit)} ({formatQuantity(row.shortageQtyBase, row.baseUnit)})</li>)}</ul>}/>}
+ {schedule && doc.workflowStatus === 'OPEN' && !!references.length && <Alert type="info" message="Đã có chứng từ tham chiếu nên yêu cầu bị khóa sửa." description={<ul className="m-0 pl-5">{references.map(r => <li key={r.type + r.id}>{r.label} <Link className="font-mono" to={r.path}>{r.documentNo}</Link>, {labels[r.workflowStatus] || r.workflowStatus}</li>)}</ul>}/>}
+ {!!progress.length && <LineProgressTable rows={progress}/>}
+ {schedule && mode === 'edit-request' && doc.canEdit && <><EditSalesOrderForm doc={doc} onDone={() => setMode('')}/><Button variant="ghost" onClick={() => setMode('')}>Đóng form sửa</Button></>}
  {schedule && <section className="space-y-2"><h2>Lịch giao dự kiến, {schedule.documentNo}</h2>
  <ul>{schedule.deliveries.map(delivery => <li key={delivery.id}>Lần {delivery.seq}, {new Date(delivery.plannedOn).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}, {delivery.warehouseName || 'Kho chưa xác định'}, {({ PLANNED: 'Dự kiến', DO_CREATED: 'Đã lập lệnh giao', ON_HOLD: 'Tạm dừng', ISSUED: 'Đã xuất kho', HANDED_OVER: 'Đã bàn giao', CANCELLED: 'Đã hủy' } as Record<string, string>)[delivery.status] || delivery.status}</li>)}</ul></section>}
  {schedule && mode === 'cancel-schedule' && <ActionForm title="Xác nhận hủy đơn và lịch giao" url={`/sales-orders/${id}/cancel`} version={doc.version} onDone={() => setMode('')}><Field name="reason" label="Lý do hủy"/></ActionForm>}

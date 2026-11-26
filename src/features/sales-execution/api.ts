@@ -22,6 +22,8 @@ export type Document = {
     documentNo: string;
     workflowStatus: string;
     version: number;
+    /** Server note, e.g. the shortage recorded when the request was created without enough free stock. */
+    note?: string;
     createdAt: string;
     items: Item[];
     header: Record<string, string>;
@@ -39,8 +41,14 @@ export type Document = {
     salesOrder?: { id: string; documentNo: string };
     deliverySchedule?: {
         documentNo: string;
-        deliveries: { id: string; seq: number; plannedOn: string; warehouseName?: string; status: string }[];
+        deliveries: { id: string; seq: number; plannedOn: string; warehouseId?: string; warehouseName?: string; status: string; lines?: { soLineId: string; qtyBase: string }[] }[];
     } | null;
+    /** Per request line: ordered, delivered through goods issues, still to deliver, free stock of the lot and the shortage (base units). */
+    lineProgress?: LineProgress[];
+    /** Goods issues, delivery orders and issue requests that reference the request; any of them locks editing. */
+    references?: { type: string; label: string; id: string; documentNo: string; workflowStatus: string; path: string }[];
+    /** True while the request is open, has a delivery plan, no document references it and the viewer created it. */
+    canEdit?: boolean;
     issueRequest?: { id: string; documentNo: string };
     failedDeliveryReceipts?: Document[];
     deliveryConfirmations?: Document[];
@@ -65,6 +73,27 @@ export type Document = {
         cancelledQtyBase: string;
         reason: string;
     }[];
+};
+export type LineProgress = {
+    lineId: string;
+    lineNo: number;
+    productId: string;
+    lotId: string | null;
+    lotCode?: string | null;
+    productName: string;
+    baseUnit?: string;
+    enteredUnit: string;
+    baseUnitsPerUnit: string;
+    orderedQtyBase: string;
+    issuedQtyBase: string;
+    returnedUndeliveredQtyBase: string;
+    deliveredQtyBase: string;
+    cancelledQtyBase: string;
+    remainingQtyBase: string;
+    reservedQtyBase: string;
+    availableQtyBase: string;
+    shortageQtyBase: string;
+    issues: { id: string; documentNo: string; workflowStatus: string; postedAt?: string | null; qtyBase: string }[];
 };
 export type Reservation = {
     firstReceivedAt?: string | null;
