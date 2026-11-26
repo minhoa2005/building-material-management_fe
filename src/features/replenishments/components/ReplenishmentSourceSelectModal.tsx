@@ -219,7 +219,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                     label: (
                       <span className="flex items-center gap-2 px-1 py-0.5 font-medium">
                         <ShoppingOutlined />
-                        Đơn hàng bán
+                        Yêu cầu mua hàng của khách
                       </span>
                     ),
                   },
@@ -244,7 +244,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
             prefix={<SearchOutlined className="text-text-tertiary" />}
             placeholder={
               isSales
-                ? "Tìm theo mã đơn bán hàng, tên sản phẩm..."
+                ? "Tìm theo mã yêu cầu mua hàng của khách, tên sản phẩm..."
                 : "Tìm theo mã phiếu kiểm kê, tên sản phẩm..."
             }
             allowClear
@@ -272,7 +272,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                   searchText
                     ? "Không tìm thấy chứng từ khớp với từ khóa tìm kiếm"
                     : isSales
-                      ? "Không có đơn bán hàng đang mở cho sản phẩm này"
+                      ? "Không có yêu cầu mua hàng của khách đang mở cho sản phẩm này"
                       : "Không có phiếu kiểm kê hợp lệ cho sản phẩm này"
                 }
               />
@@ -315,7 +315,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                             }
                             className="text-(length:--font-size-sm) font-medium m-0 px-2 py-0 text-text-main!"
                           >
-                            {doc.documentType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
+                            {doc.documentType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
                           </Tag>
                         </div>
                       </div>

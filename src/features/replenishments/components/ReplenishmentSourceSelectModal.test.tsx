@@ -85,7 +85,7 @@ describe('ReplenishmentSourceSelectModal', () => {
     expect(screen.getByText('Mã hàng: GAC-001')).toBeInTheDocument();
     // Only 1 tab for stocktakes
     expect(screen.getByRole('tab', { name: /Phiếu kiểm kê kho/i })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Đơn hàng bán/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Yêu cầu mua hàng của khách/i })).not.toBeInTheDocument();
     expect(screen.getByText(/KK-202611-001/)).toBeInTheDocument();
     expect(screen.getByText(/KK-202610-002/)).toBeInTheDocument();
   });
@@ -144,7 +144,7 @@ describe('ReplenishmentSourceSelectModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('renders only 1 tab (Đơn hàng bán) for sales role, selects a line and confirms immediately', async () => {
+  it('renders only 1 tab (Yêu cầu mua hàng của khách) for sales role, selects a line and confirms immediately', async () => {
     const user = userEvent.setup();
     render(
       <ReplenishmentSourceSelectModal
@@ -160,7 +160,7 @@ describe('ReplenishmentSourceSelectModal', () => {
     );
 
     // Only 1 tab for sales orders
-    expect(screen.getByRole('tab', { name: /Đơn hàng bán/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Yêu cầu mua hàng của khách/i })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Phiếu kiểm kê kho/i })).not.toBeInTheDocument();
 
     expect(await screen.findByText(/SO-202611-005/)).toBeInTheDocument();

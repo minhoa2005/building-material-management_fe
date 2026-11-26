@@ -83,7 +83,7 @@ export const triggerTypeMeta: Record<
   ReplenishmentTriggerType,
   { label: string; tagColor: string }
 > = {
-  SALES_SHORTAGE: { label: 'Thiếu hàng đơn bán', tagColor: 'cyan' },
+  SALES_SHORTAGE: { label: 'Thiếu hàng theo yêu cầu của khách', tagColor: 'cyan' },
   STOCK_THRESHOLD: { label: 'Bổ sung theo ngưỡng tồn', tagColor: 'default' },
   STOCKTAKE_LOW_STOCK: { label: 'Dưới định mức kiểm kê', tagColor: 'purple' },
   MANUAL_OTHER: { label: 'Nhu cầu phát sinh khác', tagColor: 'geekblue' },
