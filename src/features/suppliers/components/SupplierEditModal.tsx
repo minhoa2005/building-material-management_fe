@@ -326,7 +326,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
                 Định danh &amp; Pháp lý
               </h3>
 
-              <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
                 <Form.Item
                   label="Mã nhà cung cấp"
                   extra="Mã cố định, không thể chỉnh sửa sau khi tạo."
@@ -382,7 +382,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
                 Liên hệ &amp; Địa chỉ
               </h3>
 
-              <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
                 <Form.Item
                   name="contactName"
                   label="Người đại diện / Liên hệ"

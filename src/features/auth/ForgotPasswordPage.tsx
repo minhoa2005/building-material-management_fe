@@ -111,7 +111,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <Button variant="primary" size="large" to="/login" className={BUTTON_CLASS}>Về trang đăng nhập</Button>
         </div>
       ) : challenge ? (
-        <Form form={resetForm} layout="vertical" requiredMark onFinish={(values) => void submitReset(values)} disabled={resetting} aria-label="Đặt mật khẩu mới">
+        <Form form={resetForm} layout="vertical" className="space-y-4" requiredMark onFinish={(values) => void submitReset(values)} disabled={resetting} aria-label="Đặt mật khẩu mới">
           <Form.Item
             name="otp"
             label="Mã xác thực"
@@ -153,7 +153,7 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
         </Form>
       ) : (
-        <Form form={emailForm} layout="vertical" requiredMark onFinish={(values) => void submitEmail(values)} disabled={sending} initialValues={{ email }} aria-label="Quên mật khẩu">
+        <Form form={emailForm} layout="vertical" className="space-y-4" requiredMark onFinish={(values) => void submitEmail(values)} disabled={sending} initialValues={{ email }} aria-label="Quên mật khẩu">
           <fieldset className="m-0 mb-6 border-0 p-0">
             <legend className="mb-2! border-0! p-0 text-(length:--font-size-sm)! font-semibold text-text-main!">Cách lấy lại mật khẩu</legend>
             <Radio.Group value={method} onChange={(event) => { setMethod(event.target.value as Method); setError(null); }} className="flex! w-full flex-col gap-2">

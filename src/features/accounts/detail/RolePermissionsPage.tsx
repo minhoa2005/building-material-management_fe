@@ -70,7 +70,7 @@ export function RolePermissionsPage() {
     {created && <Alert type="success" message={created} />}
     {showCreate && canCreate && <section className="admin-panel"><h2>Tạo vai trò mới</h2>
       {failure && <Alert type="error" message={failure} />}
-      <Form form={form} layout="vertical" initialValues={{ permissionCodes: [] }} disabled={isLoading || unavailable}
+      <Form form={form} layout="vertical" className="space-y-4" initialValues={{ permissionCodes: [] }} disabled={isLoading || unavailable}
         onFinish={async (values: { code: string; name: string; description?: string; permissionCodes: string[] }) => {
           try {
             const result = await create({ ...values, code: values.code.trim(), name: values.name.trim(), description: values.description?.trim() }).unwrap();
