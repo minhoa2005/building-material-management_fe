@@ -213,6 +213,20 @@ it('distinguishes same-product picking lines by lot and bins in entry and confir
   expect(mocks.confirm.mock.calls[0][0]).toMatchObject({ id: 'task', body: { expectedVersion: 2, lines: [{ lineId: 'pick-a', qtyBase: '2' }, { lineId: 'pick-b', qtyBase: '3' }] } });
 });
 
+it('hands a direct sales issue over to the driver with just the driver name', async () => {
+  mocks.permissions = ['goods_issue:read', 'goods_issue:post'];
+  mocks.detail = { ...mocks.detail, workflowStatus: 'DRAFT', header: { issueKind: 'SALE', fulfillmentMode: 'DIRECT' }, warehouse: { id: 'w1', code: 'K1', name: 'Kho 1' },
+    items: [{ _id: 'line', productNameSnapshot: 'Gạch', lotLabel: 'B1', qtyBase: '8', baseUnitSnapshot: 'viên', issuedQtyBase: '0', sourceLocations: ['A1'], stagingLocations: [], preparedQtyBase: '0' }],
+    capabilities: { canEdit: false, canCancel: false, canCreatePicking: false, canPost: true } };
+  mocks.command.mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'issue' } }) });
+  renderAt(<GoodsIssueDetailPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Bàn giao cho tài xế' }));
+  fireEvent.change(screen.getByLabelText('Tên tài xế'), { target: { value: 'Anh Nam' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Bàn giao' }));
+  await waitFor(() => expect(mocks.command).toHaveBeenCalledOnce());
+  expect(mocks.command.mock.calls[0][0]).toMatchObject({ path: 'goods-issues/issue/post', body: { expectedVersion: 3, recipientName: 'Anh Nam' } });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
 it('edits the delivered quantity after the driver handover and completes the issue', async () => {
   mocks.permissions = ['goods_issue:read', 'goods_issue:update', 'goods_issue:post'];
   mocks.detail = { ...mocks.detail, workflowStatus: 'POSTED', header: { issueKind: 'SALE', fulfillmentMode: 'DIRECT', issuedToName: 'Tài xế Nam' }, salesOrder: { id: 'so', documentNo: 'ĐBH-1' }, warehouse: { id: 'w1', code: 'K1', name: 'Kho 1' },
