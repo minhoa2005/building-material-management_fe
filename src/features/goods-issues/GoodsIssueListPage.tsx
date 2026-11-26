@@ -5,12 +5,13 @@ import { Link } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Select, Table, Tag, SearchFilterInput } from '@shared/ui';
 import { PageContainer, PageHeader, AdvancedSearchDrawer, SectionCard } from '@shared/components';
-import { useHasPermission, useDebounce } from '@shared/hooks';
+import { useCurrentRole, useHasPermission, useDebounce } from '@shared/hooks';
 import { useGoodsIssuesQuery, type GoodsIssue } from './api';
 import { issueStatuses, issuePath, errorText, dateLabel, issueDateFilters } from './presentation';
 
 export function GoodsIssueListPage() {
-  const allowed = useHasPermission('goods_issue:read'), canCreate = useHasPermission('goods_issue:create');
+  const role = useCurrentRole(), allowed = useHasPermission('goods_issue:read'), createPermission = useHasPermission('goods_issue:create');
+  const canCreate = createPermission && role !== 'sales';
   const [q, setSearch] = useState(''), search = useDebounce(q.trim(), 300);
   const [page, setPage] = useState(1), [drawer, setDrawer] = useState(false);
   const [filters, setFilters] = useState({ sourceRequest: '', status: '', from: '', to: '' }), [draft, setDraft] = useState(filters);

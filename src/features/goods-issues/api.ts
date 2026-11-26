@@ -1,16 +1,18 @@
 import { baseApi } from '@shared/lib';
 
 export type IssueItem = { _id: string; productId: string; productNameSnapshot: string; baseUnitSnapshot: string; qtyBase: string; note?: string;
-  enteredQty: string; enteredUnit: string; enteredUnitName?: string; baseUnitsPerUnit: string; baseUnitName?: string; lotLabel: string; sourceLocations: string[]; stagingLocations: string[]; preparedQtyBase: string | null; issuedQtyBase: string };
+  enteredQty: string; enteredUnit: string; enteredUnitName?: string; baseUnitsPerUnit: string; baseUnitName?: string; lotLabel: string; sourceLocations: string[]; stagingLocations: string[]; preparedQtyBase: string | null; issuedQtyBase: string;
+  /** Direct sales issue: quantity the customer takes, editable after handover until completion. */
+  deliveredQtyBase?: string | null };
 type DocumentRef = { id: string; documentNo: string };
 export type IssueTask = DocumentRef & { workflowStatus: string; version: number; canConfirm: boolean;
   items: { _id: string; productNameSnapshot: string; lotLabel: string; sourceLocation: string; stagingLocation: string; qtyBase: string; actualQtyBase: string; baseUnitSnapshot: string }[] };
 export type GoodsIssue = DocumentRef & { workflowStatus: string; version: number; createdAt: string; occurredAt?: string; postedAt?: string; note?: string; cancelReason?: string;
-  header: { issueKind: 'SALE' | 'OTHER'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string }; manualReference?: boolean;
+  header: { issueKind: 'SALE' | 'OTHER'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string; completedAt?: string }; manualReference?: boolean;
   warehouse: { id: string; code: string; name: string }; deliveryOrder: DocumentRef | null; issueRequest: DocumentRef | null; salesOrder: DocumentRef | null;
   stockSources?: { id: string; productId: string; lotLabel: string; location: string; availableQtyBase: string }[];
   items: IssueItem[]; tasks: IssueTask[]; stagingLocations: { id: string; code: string }[];
-  capabilities: { canEdit: boolean; canCancel: boolean; canApprove?: boolean; canCreatePicking: boolean; canPost: boolean; canConfirmCustomer?: boolean; canReceiveUndelivered?: boolean };
+  capabilities: { canEdit: boolean; canCancel: boolean; canApprove?: boolean; canCreatePicking: boolean; canPost: boolean; canConfirmCustomer?: boolean; canReceiveUndelivered?: boolean; canSetDelivered?: boolean; canComplete?: boolean };
   customerReceipts?: { _id: string; issueLineId: string; quantityBase: string; recipientName: string; receivedAt: string }[];
   undeliveredReceipts?: DocumentRef[];
   handovers?: { documentNo: string; header: { recipientName: string; vehiclePlate?: string; handedOverAt: string } }[] };
@@ -33,4 +35,4 @@ const api = baseApi.injectEndpoints({ endpoints: b => ({
 }) });
 export const { useGoodsIssuesQuery, useGoodsIssueQuery, useGoodsIssueOptionsQuery, useCreateGoodsIssueMutation, useUpdateGoodsIssueMutation, useGoodsIssueCommandMutation, useConfirmIssuePickingMutation } = api;
 export const { useDirectIssueOptionsQuery } = api;
-export type DirectOptions = { warehouses: { id: string; code: string; name: string }[]; orders: { id: string; documentNo: string; version: number; lines: { id: string; productId: string; lotId?: string; name: string; unit: string; remainingQtyBase: string }[] }[]; stockSources: { id: string; productId: string; lotId: string; warehouseId: string; label: string; availableQtyBase: string }[] };
+export type DirectOptions = { warehouses: { id: string; code: string; name: string }[]; orders: { id: string; documentNo: string; version: number; customerName?: string | null; lines: { id: string; productId: string; lotId?: string; lotCode?: string | null; name: string; unit: string; enteredUnit?: string; baseUnitsPerUnit?: string; orderedQtyBase?: string; remainingQtyBase: string; heldByBalance?: Record<string, string> }[] }[]; stockSources: { id: string; productId: string; lotId: string; warehouseId: string; label: string; availableQtyBase: string }[] };

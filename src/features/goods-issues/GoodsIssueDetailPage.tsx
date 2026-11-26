@@ -10,6 +10,7 @@ import { useGoodsIssueQuery, useUpdateGoodsIssueMutation, useGoodsIssueCommandMu
 import { dateLabel, errorText, issueStatuses } from './presentation';
 import { QuantityField, quantityError, focusInvalid } from './QuantityField';
 import { ManualPickingForm } from './ManualPickingForm';
+import { DirectIssueWorkspace } from './DirectSales';
 
 const taskLabel = (item: IssueTask['items'][number]) => `${item.productNameSnapshot}, Lô ${item.lotLabel}, ${item.sourceLocation} → ${item.stagingLocation}`;
 
@@ -20,6 +21,7 @@ export function GoodsIssueDetailPage() {
   if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu xuất…" />;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;
   if (!isGoodsIssueKindVisible(query.currentData.header.issueKind, query.currentData.header.fulfillmentMode)) return <PageContainer><Alert type="warning" title="Phiếu xuất bán theo yêu cầu mua hàng nội bộ không nằm trong màn hình này." /><Button to="/goods-issues">Danh sách phiếu xuất</Button></PageContainer>;
+  if (query.currentData.header.fulfillmentMode === 'DIRECT') return <DirectIssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
   return <IssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
 }
 

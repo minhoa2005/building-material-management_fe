@@ -21,8 +21,9 @@ export function isDocumentKindVisible(kind: unknown) {
   return !salesDocumentKinds.has(kind);
 }
 
-export function isGoodsIssueKindVisible(kind: unknown, fulfillmentMode?: unknown) {
-  return kind === 'OTHER' || kind === 'SALE' && fulfillmentMode !== 'DIRECT';
+// 26/11/2026: sales goods issues raised from a customer purchase request (DIRECT) are shown again.
+export function isGoodsIssueKindVisible(kind: unknown, _fulfillmentMode?: unknown) {
+  return kind === 'OTHER' || kind === 'SALE';
 }
 
 // Shortcut responses omit the document kind for mixed receipt and issue routes.

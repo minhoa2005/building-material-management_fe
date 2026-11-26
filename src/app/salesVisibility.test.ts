@@ -22,7 +22,8 @@ it('removes Sales routes and shortcuts while preserving warehouse routes after S
   const receipts = routesConfig.find(route => route.path === '/receipts/create');
   expect(canAccessAppRoute('/receipts/create', receipts?.meta, 'warehouse', ['customer_return:post'])).toBe(true);
   expect(canAccessAppRoute('/receipts/create', receipts?.meta, 'warehouse', ['stock_transfer:receive'])).toBe(true);
-  expect(isGoodsIssueKindVisible('SALE')).toBe(false);
+  expect(isGoodsIssueKindVisible('SALE')).toBe(true);
+  expect(isGoodsIssueKindVisible('SALE', 'DIRECT')).toBe(true);
   expect(isGoodsIssueKindVisible('OTHER')).toBe(true);
   expect(isDocumentKindVisible('FAILED_DELIVERY')).toBe(false);
   expect(isDocumentKindVisible('PURCHASE')).toBe(true);
