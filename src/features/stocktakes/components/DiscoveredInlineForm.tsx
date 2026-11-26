@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { errorText } from '@features/sales-execution';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
-import { useStocktakeLotsQuery, type Stocktake } from '../api';
+import { useStocktakeScopeLotsQuery, type Stocktake } from '../api';
 import { useStocktakeCommand } from '../commands';
 import type { Labels } from '../labels';
 import { unitOf } from '../model';
 import { EvidenceUploadField, evidenceRules } from './EvidenceUploadField';
 import { quantityRules, requiredRule } from './formRules';
 
-function LotSelect({ value, onChange, onUnit }: { value?: string; onChange?: (value: string) => void; onUnit: (unit?: string) => void }) {
+// Lists only verified lots inside the session's product/lot filter, so a lot the count command would reject is never offered.
+function LotSelect({ stocktakeId, value, onChange, onUnit }: { stocktakeId: string; value?: string; onChange?: (value: string) => void; onUnit: (unit?: string) => void }) {
   const [search, setSearch] = useState('');
-  const query = useStocktakeLotsQuery(useDebounce(search.trim()));
+  const query = useStocktakeScopeLotsQuery({ stocktakeId, search: useDebounce(search.trim()) });
   return <Select aria-label="Lô hàng" showSearch filterOption={false} value={value} onChange={(id: string) => { onChange?.(id); onUnit(unitOf((query.data ?? []).find(lot => lot.id === id) ?? {})); }} onSearch={setSearch}
     loading={query.isFetching} placeholder="Tìm theo mã lô của nhà sản xuất"
-    notFoundContent={query.isError ? 'Không tải được danh sách lô' : 'Không có lô đã xác minh phù hợp'}
+    notFoundContent={query.isError ? 'Không tải được danh sách lô' : 'Không có lô đã xác minh thuộc phạm vi đợt'}
     options={(query.data ?? []).map(l => ({ value: l.id, label: `${l.product ? `${l.product.sku} · ${l.product.name} · ` : ''}Lô ${l.manufacturerLot}` }))}/>;
 }
 
@@ -59,7 +60,7 @@ export function DiscoveredInlineForm({ doc, locationId, labels, correction, onDo
         } catch (cause) { setError(errorText(cause)); }
       }}>
       <div className="grid gap-x-6 lg:grid-cols-2">
-        <Form.Item name="batchId" label="Lô hàng" rules={requiredRule}><LotSelect onUnit={setUnit}/></Form.Item>
+        <Form.Item name="batchId" label="Lô hàng" extra={doc.header.scope?.productIds?.length || doc.header.scope?.batchIds?.length ? 'Chỉ hiện lô thuộc bộ lọc hàng của đợt.' : undefined} rules={requiredRule}><LotSelect stocktakeId={doc.id} onUnit={setUnit}/></Form.Item>
         <Form.Item name="countedQtyBase" label={unit ? `Số lượng tìm thấy (${unit})` : 'Số lượng tìm thấy (theo đơn vị gốc của mặt hàng)'} rules={[...quantityRules, { pattern: /[1-9]/, message: 'Số lượng phải lớn hơn 0' }]}>
           <Input inputMode="decimal" aria-label="Số lượng tìm thấy" suffix={unit}/>
         </Form.Item>

@@ -279,7 +279,7 @@ describe('UC-97 inline count, recount and discovered item', () => {
 
   it('records a discovered item inline, without asking for the location again, only with a valid lot, quantity and evidence', async () => {
     serve(fixture());
-    server.use(http.get('*/lots', () => HttpResponse.json({ data: { items: [{ id: 'lot-9', manufacturerLot: 'LOT-9', product: { id: 'p9', sku: 'SKU-9', name: 'Gạch lạ' } }] } })));
+    server.use(http.get('*/stocktakes/st-1/lots', () => HttpResponse.json({ data: { items: [{ id: 'lot-9', manufacturerLot: 'LOT-9', product: { id: 'p9', sku: 'SKU-9', name: 'Gạch lạ' } }] } })));
     const bodies = post('/stocktakes/st-1/counts');
     countingUser();
     renderDetail();
