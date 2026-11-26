@@ -141,6 +141,12 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
 
       {query.error && <Alert type="error" showIcon message={errorText(query.error)} className="rounded-xl border-border-divider shadow-xs" />}
 
+      {!!(doc.sourceOrders?.length || doc.sourceIssues?.length) && <Card title="Chứng từ bán hàng">
+        {doc.sourceOrders?.map(order => <p key={order.id}>Yêu cầu mua hàng: <Link to={`/orders/${encodeURIComponent(order.id)}`}>{order.documentNo}</Link>
+          {can('goods_issue:read') && <> · <Link to={`/goods-issues?salesOrderId=${encodeURIComponent(order.id)}&warehouseId=${encodeURIComponent(doc.header?.warehouseId || '')}`}>Xem các phiếu xuất của yêu cầu</Link></>}</p>)}
+        {doc.sourceIssues?.map(issue => <p key={issue.id}>Phiếu xuất dùng để trả: <Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link></p>)}
+      </Card>}
+
       {supplierReturn && <Card title="Tiến độ trả nhà cung cấp" className="min-w-0 rounded-xl border-border-divider">
         <div className="space-y-4">
           <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[769px]:grid-cols-4">
@@ -195,6 +201,10 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
                 <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
               ),
             },
+            ...(doc.sourceIssues?.length ? [{ title: 'Phiếu xuất nguồn', render: (_: unknown, line: Line) => {
+              const issue = doc.sourceIssues?.find(ref => line.sources?.some(src => src.subjectCollection === 'sales_goods_issues' && src.documentId === ref.id));
+              return issue ? <Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link> : '—';
+            } }] : []),
             ...(resource === 'customer-returns'
               ? [{ title: 'Lý do trả', render: (_: unknown, line: Line) => line.details?.reason || '—' }]
               : []),
