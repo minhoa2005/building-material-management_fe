@@ -1,5 +1,5 @@
 const salesPaths = [
-  '/sales', '/orders', '/sales-orders', '/outbound-deliveries', '/picking-tasks', '/issue-requests',
+  '/sales', '/sales-orders', '/outbound-deliveries', '/picking-tasks', '/issue-requests',
   '/warehouse/sales-orders', '/warehouse/outbound-deliveries', '/failed-deliveries',
 ];
 

@@ -23,7 +23,7 @@ for (const role of ['owner', 'warehouse', 'sales', 'accountant', 'admin', 'custo
 it('prioritizes daily workflows per role without duplicating units or account subroutes', () => {
   const entries: MenuGroup[] = ['/goods-issues', '/purchase-orders', '/accounts', '/accounts/roles', '/settings/uoms'].map(path => ({ key: path, path, label: path }));
   expect(groupRoleNavigation(entries, 'admin')[0].label).toBe('Tài khoản & phân quyền');
-  expect(groupRoleNavigation(entries, 'sales')[0].label).toBe('Xuất kho');
+  expect(groupRoleNavigation(entries, 'sales')[0].label).toBe('Bán hàng');
   expect(groupRoleNavigation(entries, 'accountant')[0].label).toBe('Mua hàng & nhập kho');
   expect(navigationCaption('custom_auditor')).toBe('KHÔNG GIAN LÀM VIỆC');
 });
@@ -60,7 +60,7 @@ it('ensures all sidebar routes are classified into proper categories with nothin
 });
 
 
-it('filters detached Sales entries and preserves warehouse issues', () => {
+it('keeps customer purchase requests with warehouse issues and filters other detached Sales entries', () => {
  const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries', '/warehouse/outbound-deliveries', '/returns'];
- expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/goods-issues', '/returns']);
+ expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/orders', '/goods-issues', '/returns']);
 });
