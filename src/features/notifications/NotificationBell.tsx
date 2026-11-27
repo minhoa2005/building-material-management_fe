@@ -24,6 +24,10 @@ const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectE
       query: id => ({ url: '/notifications/' + encodeURIComponent(id) + '/read', method: 'POST' }),
       invalidatesTags: ['Notifications'],
     }),
+    markAllNotificationsRead: builder.mutation<{ data: { markedCount: number } }, void>({
+      query: () => ({ url: '/notifications/read-all', method: 'POST' }),
+      invalidatesTags: (_result, error) => error ? [] : ['Notifications'],
+    }),
   }),
 });
 
@@ -37,6 +41,7 @@ export function NotificationBell() {
   const count = api.useInboxCountQuery(undefined, { skip: !allowed, pollingInterval: active ? 30_000 : 0 });
   const list = api.useInboxQuery({ page, unread }, { skip: !allowed || !open, refetchOnMountOrArgChange: true });
   const [markRead, markState] = api.useMarkNotificationReadMutation();
+  const [markAllRead, markAllState] = api.useMarkAllNotificationsReadMutation();
   useEffect(() => {
     const update = () => setActive(!document.hidden);
     document.addEventListener('visibilitychange', update);
@@ -45,6 +50,7 @@ export function NotificationBell() {
   if (!allowed) return null;
 
   function read(id: string) {
+    if (markAllState.isLoading) return;
     void markRead(id).unwrap().then(() => {
       if (unread && page > 1 && list.currentData?.items.length === 1) setPage(page - 1);
     }, () => undefined);
@@ -62,12 +68,20 @@ export function NotificationBell() {
         document.getElementById('notification-bell')?.focus();
       }
     }} className="max-h-[65vh] w-[min(22rem,calc(100vw-3rem))] overflow-y-auto">
-      <Button size="small" aria-pressed={unread} onClick={() => { setUnread(!unread); setPage(1); }}>
-        Chỉ chưa đọc
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="small" aria-pressed={unread} onClick={() => { setUnread(!unread); setPage(1); }}>
+          Chỉ chưa đọc
+        </Button>
+        {canMark && <Button variant="ghost" size="small" loading={markAllState.isLoading}
+          disabled={!totalUnread || count.isFetching || markState.isLoading} onClick={() => {
+            void markAllRead().unwrap().then(() => {
+              if (unread) setPage(1);
+            }, () => undefined);
+          }}>Đánh dấu tất cả đã đọc</Button>}
+      </div>
       {list.isFetching && <p role="status">Đang tải thông báo…</p>}
       {list.isError && <p role="alert">Không tải được thông báo. <Button size="small" onClick={() => void list.refetch()}>Thử lại</Button></p>}
-      {markState.isError && <p role="alert">Không cập nhật được trạng thái đã đọc.</p>}
+      {(markState.isError || markAllState.isError) && <p role="alert">Không cập nhật được trạng thái đã đọc.</p>}
       {!list.isFetching && list.currentData && visibleItems.length === 0 && <p>Không có thông báo.</p>}
       <ul className="divide-y divide-border-divider">
         {visibleItems.map(item => <li key={item.id} className="py-2">
@@ -77,7 +91,8 @@ export function NotificationBell() {
           }}>{item.title}</Link>
           <p>{item.message}</p>
           <time dateTime={item.occurredAt}>{formatDateTimeVi(item.occurredAt)}</time>
-          {canMark && !item.readAt && <Button type="link" size="small" onClick={() => read(item.id)}>Đánh dấu đã đọc</Button>}
+          {canMark && !item.readAt && <Button type="link" size="small" disabled={markAllState.isLoading}
+            onClick={() => read(item.id)}>Đánh dấu đã đọc</Button>}
         </li>)}
       </ul>
       {list.currentData && (page > 1 || list.currentData.total > list.currentData.limit) &&
