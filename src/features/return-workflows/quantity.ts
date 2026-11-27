@@ -21,6 +21,7 @@ export type ReceiptPackaging = typeof receiptPackagingOptions[number]['value'];
 
 export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeMm3?: string):
   { packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }[] | undefined {
+  if ((quantityUnits(quantityBase) ?? 0n) <= 0n) return undefined;
   return packagingState === 'OPEN' || packagingState === 'LOOSE'
     ? [{ packagingState, quantityBase, ...(measuredVolumeMm3 ? { measuredVolumeMm3 } : {}) }]
     : undefined;
