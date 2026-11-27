@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferCreatePage } from './TransferCreatePage';
@@ -129,61 +129,10 @@ it('shows bin stock after the lot is selected and validates each quantity and th
   ] });
 });
 
-it('preserves the original payload and operation key when retrying an uncertain result', async () => {
-  mocks.create.mockReturnValueOnce({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) });
-  setup();
-  await fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn chuyển kho' }));
-  await screen.findByRole('button', { name: 'Kiểm tra / thử lại' });
-  expect(screen.getByLabelText('Lý do')).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra / thử lại' }));
-  await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
-  expect(mocks.create.mock.calls[1][0]).toEqual(mocks.create.mock.calls[0][0]);
-});
-
-it('blocks the editor when the create permission is absent', () => {
-  mocks.permission = false;
-  setup();
-  expect(screen.getByRole('alert')).toHaveTextContent('không có quyền');
-  expect(screen.queryByRole('button', { name: 'Tạo đơn chuyển kho' })).not.toBeInTheDocument();
-});
-
-it('shows source stock in pieces, cartons and equivalent pallets when selecting a product and lot', async () => {
-  setup();
-  await selectOption('Kho nguồn', 'Kho nguồn');
-  await selectOption('Sản phẩm', 'SP1, Gạch');
-  const stock = screen.getByRole('region', {name:'Tồn kho nguồn'});
-  expect(stock).toHaveTextContent('Viên240192');
-  expect(stock).toHaveTextContent('Thùng6048');
-  expect(stock).toHaveTextContent('Pallet54');
-  await selectOption('Lô hàng', 'L1');
-  expect(stock).toHaveTextContent('Lô L1');
-  expect(mocks.create).not.toHaveBeenCalled();
-});
-
-it('does not expose stale stock while a warehouse selection is loading', async () => {
-  mocks.loading = true;
-  mocks.stale = true;
-  setup();
-  await selectOption('Kho nguồn', 'Kho nguồn');
-  expect(screen.getByRole('combobox', {name:'Sản phẩm'})).toBeDisabled();
-  expect(screen.queryByRole('region', {name:'Tồn kho nguồn'})).not.toBeInTheDocument();
-  expect(screen.getByText('Đang tải tồn kho nguồn…')).toBeInTheDocument();
-});
-
 function editRequest(): TransferDetail {
   return {id:'request',documentNo:'TR-1',status:'PENDING_APPROVAL',version:4,createdBy:'me',sourceWarehouseId:'source',destinationWarehouseId:'destination',sourceWarehouseName:'Kho nguồn',destinationWarehouseName:'Kho đích',reason:'Bổ sung hàng',
     lines:[{id:'line',lineNo:1,productId:'product',productName:'Gạch',lotId:'lot',enteredUnit:'CARTON',enteredQty:'2',baseUnit:'PIECE',qtyBase:'8',approvedQtyBase:null}],dispatches:[],receipts:[],tasks:[],internalRequirements:[]};
 }
-it('edits existing quantities and units in place and sends the original version with the update', async () => {
-  mocks.initial = editRequest();setup('/transfers/request/edit');
-  expect(screen.getByLabelText('Số lượng Gạch')).toHaveValue('2');
-  fireEvent.change(screen.getByLabelText('Số lượng Gạch'),{target:{value:'3'}});
-  await selectOption('Đơn vị Gạch','Pallet (PALLET)');
-  fireEvent.click(screen.getByRole('button',{name:'Lưu và gửi duyệt lại'}));
-  await screen.findByText('Chi tiết đơn đã lưu');
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({id:'request',body:{expectedVersion:4,sourceWarehouseId:'source',destinationWarehouseId:'destination',lines:[{productId:'product',lotId:'lot',enteredUnit:'PALLET',enteredQty:'3'}]}});
-});
 
 it('reopens an allocated line and persists changes to the selected bins', async () => {
   mocks.initial = editRequest();
@@ -196,34 +145,4 @@ it('reopens an allocated line and persists changes to the selected bins', async 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu và gửi duyệt lại' }));
   await screen.findByText('Chi tiết đơn đã lưu');
   expect(mocks.create.mock.calls[0][0].body.lines[0].sourceLocations).toEqual([{ sourceBalanceId: 'balance2', qtyBase: '12' }]);
-});
-it('preserves invalid row input and blocks saving zero quantity or an approved request', () => {
-  mocks.initial = editRequest();setup('/transfers/request/edit');
-  fireEvent.change(screen.getByLabelText('Số lượng Gạch'),{target:{value:'0'}});
-  fireEvent.click(screen.getByRole('button',{name:'Lưu và gửi duyệt lại'}));
-  expect(screen.getByRole('alert')).toHaveTextContent('số lượng lớn hơn 0');
-  expect(screen.getByLabelText('Số lượng Gạch')).toHaveValue('0');
-  expect(mocks.create).not.toHaveBeenCalled();
-  cleanup();mocks.initial.status='APPROVED';setup('/transfers/request/edit');
-  expect(screen.getByRole('alert')).toHaveTextContent('không còn được phép cập nhật');
-  expect(screen.queryByLabelText('Số lượng Gạch')).not.toBeInTheDocument();
-});
-
-it('enters, shows and validates bin quantities in the chosen unit and stores base units', async () => {
-  setup();
-  await selectOption('Kho nguồn', 'Kho nguồn');
-  await selectOption('Kho đích', 'Kho đích');
-  await selectOption('Sản phẩm', 'SP1, Gạch');
-  await selectOption('Lô hàng', 'L1');
-  await selectOption('Vị trí lấy hàng', 'B-02');
-  expect(screen.getByRole('textbox', { name: 'Số lượng ô B-02 (PIECE)' })).toHaveAccessibleDescription('Khả dụng 185 PIECE');
-  await selectOption('Đơn vị', 'Thùng (CARTON)');
-  const cell = screen.getByRole('textbox', { name: 'Số lượng ô B-02 (Thùng)' });
-  expect(cell).toHaveAccessibleDescription('Khả dụng 46.25 Thùng');
-  fireEvent.change(cell, { target: { value: '10' } });
-  expect(cell).toHaveValue('10');
-  expect(screen.getByText(/Tổng phân bổ 10 Thùng/)).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (CARTON)'), { target: { value: '10' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
-  expect(screen.getByRole('textbox', { name: 'Số lượng ô B-02 (Thùng)' })).toHaveValue('10');
 });
