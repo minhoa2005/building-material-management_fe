@@ -1137,6 +1137,36 @@ export const routesConfig: AppRouteItem[] = [
     meta: { title: 'Tham chiếu chứng từ ngoài', requiresAuth: true, requiredPermission: 'external_reference:read', sidebar: { label: 'Tham chiếu chứng từ ngoài', key: '/external-references', order: 24 } },
   },
   {
+    path: '/sales-delivery/create',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.SalesDeliveryCreatePage }))),
+    meta: { title: 'Tạo đơn bán kèm lịch giao', requiresAuth: true, requiredPermission: 'sales_order:create' },
+  },
+  {
+    path: '/sales-delivery/:id',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.SalesDeliveryDetailPage }))),
+    meta: { title: 'Chi tiết đơn bán', requiresAuth: true, requiredPermission: 'sales_order:read' },
+  },
+  {
+    path: '/sales-delivery',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.SalesDeliveryListPage }))),
+    meta: { title: 'Đơn bán và lịch giao', requiresAuth: true, requiredPermission: 'sales_order:read', sidebar: { label: 'Đơn bán và lịch giao', key: '/sales-delivery', order: 30 } },
+  },
+  {
+    path: '/delivery-schedules',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.DeliverySchedulesPage }))),
+    meta: { title: 'Lịch giao hàng', requiresAuth: true, requiredPermission: 'delivery_schedule:read', sidebar: { label: 'Lịch giao hàng', key: '/delivery-schedules', order: 31 } },
+  },
+  {
+    path: '/delivery-orders/:id',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.DeliveryOrderDetailPage }))),
+    meta: { title: 'Chi tiết lệnh giao hàng', requiresAuth: true, requiredPermission: 'delivery_order:read' },
+  },
+  {
+    path: '/delivery-orders',
+    lazyComponent: lazy(() => import('@features/sales-delivery').then(m => ({ default: m.DeliveryOrdersPage }))),
+    meta: { title: 'Lệnh giao hàng (DO)', requiresAuth: true, requiredPermission: 'delivery_order:read', sidebar: { label: 'Lệnh giao hàng (DO)', key: '/delivery-orders', order: 32 } },
+  },
+  {
     path: '/forbidden',
     lazyComponent: lazy(() => import('./pages/ForbiddenPage')),
     meta: {
