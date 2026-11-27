@@ -59,12 +59,14 @@ export function SalesDeliveryCreatePage() {
         const total = deliveries.reduce((n, d) => n + num(d.qty?.[`l${i}`]), 0);
         if (Math.abs(total - num(lines[i].quantity)) > 1e-9) { setError(`Dòng hàng ${i + 1}: tổng số lượng các lần giao (${trimNum(total)}) phải bằng số lượng đặt (${lines[i].quantity}).`); return; }
       }
+      // The API needs one "needed on" date; with several deliveries it is the first delivery day.
+      const firstDay = deliveries.map(d => String(d.plannedOn)).sort()[0];
       setBusy(true);
       const fd = new FormData();
       fd.append('file', file);
       const { receipt } = await upload(fd).unwrap();
       const body = {
-        idempotencyKey: newKey(), customerName: v.customerName, customerPhone: v.customerPhone || undefined, neededOn: toIsoVn(v.neededOn), deliveryAddress: v.deliveryAddress,
+        idempotencyKey: newKey(), customerName: v.customerName, customerPhone: v.customerPhone || undefined, neededOn: toIsoVn(firstDay), deliveryAddress: v.deliveryAddress,
         evidenceReceipt: receipt, currencyCode: 'VND', source: { sourceSystem: v.sourceSystem, referenceNo: v.referenceNo },
         lines: lines.map((l, i) => ({ sourceLineKey: `L${i + 1}`, productId: l.productId, enteredUnit: l.enteredUnit, lotId: l.lotId, unitSellingPrice: String(l.unitSellingPrice), quantity: String(l.quantity) })),
         deliveries: deliveries.map(d => ({
@@ -91,7 +93,6 @@ export function SalesDeliveryCreatePage() {
           <Space wrap align="start">
             <Form.Item name="customerName" label="Tên khách hàng" rules={[{ required: true, message: 'Nhập tên khách' }]}><Input style={{ width: 260 }} /></Form.Item>
             <Form.Item name="customerPhone" label="Điện thoại"><Input style={{ width: 180 }} /></Form.Item>
-            <Form.Item name="neededOn" label="Khách cần hàng ngày" rules={[{ required: true, message: 'Chọn ngày' }]}><Input type="date" style={{ width: 170 }} /></Form.Item>
           </Space>
           <Form.Item name="deliveryAddress" label="Địa chỉ giao hàng" rules={[{ required: true, message: 'Nhập địa chỉ giao' }]}><Input /></Form.Item>
           <Space wrap align="start">
@@ -143,7 +144,7 @@ export function SalesDeliveryCreatePage() {
         </Form.List>
 
         <Typography.Title level={5}>Lịch giao hàng</Typography.Title>
-        <Typography.Paragraph type="secondary">Mỗi lần giao lấy từ một kho. Tổng số lượng các lần giao của mỗi dòng phải bằng số lượng đặt. Hàng được giữ ngay khi tạo đơn.</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">Mỗi lần giao lấy từ một kho. Tổng số lượng các lần giao của mỗi dòng phải bằng số lượng đặt. Hàng được giữ ngay khi tạo đơn. Ngày "khách cần hàng" của đơn được lấy theo ngày của lần giao đầu tiên.</Typography.Paragraph>
         <Form.List name="deliveries">
           {(fields, { add, remove }) => (
             <>
