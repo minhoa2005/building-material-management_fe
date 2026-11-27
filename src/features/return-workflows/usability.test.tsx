@@ -7,7 +7,7 @@ import { RecordPicker } from './RecordPicker';
 import { WorkflowCreatePage } from './create';
 import { CommandForm } from './command';
 import { WorkflowTracePage } from './trace';
-import { quantityError } from './quantity';
+import { quantityError, receiptPortions } from './quantity';
 import type { LookupRow, WorkflowDocument, WorkflowOptions } from './api';
 
 const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], mutate: vi.fn(), rows: [] as LookupRow[], sourceRows: [] as LookupRow[] }));
@@ -18,7 +18,7 @@ vi.mock('./api', () => ({
   useWorkflowTraceRecordsQuery: (query: Record<string, unknown>) => { state.calls.push(query); return { data: { lot: { manufacturerLot: 'LOT-01' } }, currentData: { items: [{ _id: 'record', documentNo: 'DOC-01', quantityBase: '4' }], total: 21 }, refetch: vi.fn() }; },
   useWorkflowLookupQuery: (query: Record<string, unknown>, options: { skip: boolean }) => {
     if (!options.skip) state.calls.push(query);
-    const all = query.kind === 'sources' ? state.sourceRows.filter(row => !query.search || [row.documentNo, row.referenceNo, row.name, row.manufacturerLot].some(value => value?.toLocaleLowerCase().includes(String(query.search).toLocaleLowerCase()))) : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
+    const all = query.kind === 'sources' ? state.sourceRows.filter(row => (!query.withoutSalesOrder || !row.salesOrderId) && (!query.salesOrderId || row.salesOrderId === query.salesOrderId) && (!query.search || [row.documentNo, row.referenceNo, row.name, row.manufacturerLot].some(value => value?.toLocaleLowerCase().includes(String(query.search).toLocaleLowerCase())))) : state.rows.filter(row => !query.search || row.code?.includes(String(query.search)));
     const offset = (Number(query.page) - 1) * 10;
     return { currentData: options.skip ? undefined : { items: all.slice(offset, offset + 10), total: all.length }, isFetching: false, refetch: vi.fn() };
   },
@@ -36,6 +36,10 @@ async function chooseFirst(title: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(title, 'i') }));
   fireEvent.click(await screen.findByText(/^PX-01, (?:Mã ngoài [^,]+, )?Gạch mẫu, 10 Viên, Còn 6 Viên$/));
 }
+it('omits packaging portions when customer inspection records that no goods arrived', () => {
+  expect(receiptPortions('OPEN', '0.0', '500')).toBeUndefined();
+  expect(receiptPortions('LOOSE', '1', '500')).toEqual([{ packagingState: 'LOOSE', quantityBase: '1', measuredVolumeMm3: '500' }]);
+});
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
   expect(state.calls).toHaveLength(0);
@@ -119,6 +123,11 @@ it('submits two goods issues under the selected purchase request', async () => {
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
   fireEvent.click(await screen.findByText('K01, Kho 1'));
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeEnabled());
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
+  await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ withoutSalesOrder: 'true' }));
+  expect(await screen.findByText('Không có kết quả phù hợp')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Yêu cầu mua hàng' })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Yêu cầu mua hàng' }));
   fireEvent.click(await screen.findByText('ĐBH-01'));

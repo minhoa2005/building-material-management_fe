@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowDetailPage, WorkflowListPage } from './pages';
 import { WorkflowCreatePage } from './create';
+import { commandLimit } from './commandQuantities';
 import type { WorkflowDocument } from './api';
 const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[] }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
@@ -25,7 +26,7 @@ describe('API return workflow screens', () => {
   it('uses a goods issue directly and allows a customer name when the source has none', () => {
     state.role = 'sales';
     render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
-    expect(screen.getAllByText(/không cần yêu cầu mua hàng của khách/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/chỉ hiện phiếu xuất bán độc lập/i)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
     expect(screen.getByText('Kho xử lý')).toBeInTheDocument();
@@ -57,6 +58,21 @@ describe('API return workflow screens', () => {
     state.role = 'owner'; state.document.assessments = [{ returnLineId: 'line', damageCause: 'CUSTOMER', eligibilityStatus: 'INELIGIBLE', assessmentReason: 'Customer damage' }]; detail('customer-returns');
     expect(screen.queryByRole('button', { name: 'Phê duyệt ngoại lệ' })).not.toBeInTheDocument();
   });
+  it('offers an Owner decision for an eligible line alongside a refused line', () => {
+    state.role = 'owner';
+    state.document.workflowStatus = 'INSPECTED';
+    state.document.assessments = [
+      { returnLineId: 'eligible', damageCause: 'SUPPLIER', eligibilityStatus: 'CASE_REVIEW', assessmentReason: 'In scope' },
+      { returnLineId: 'refused', damageCause: 'CUSTOMER', eligibilityStatus: 'INELIGIBLE', assessmentReason: 'Excluded' },
+    ];
+    detail('customer-returns');
+    expect(screen.getByRole('button', { name: 'Phê duyệt ngoại lệ' })).toBeInTheDocument();
+    const eligible = { _id: 'eligible', productId: 'product-1', qtyBase: '4' };
+    const refused = { ...eligible, _id: 'refused' };
+    expect(commandLimit('exception-decision', 'customer-returns', eligible, state.document)).toBe('4');
+    expect(commandLimit('exception-decision', 'customer-returns', refused, state.document)).toBe('0');
+    expect(commandLimit('decision', 'customer-returns', eligible, state.document)).toBe('0');
+  });
   it('supplier agreement belongs to Accountant and has no Owner approval action', () => {
     state.document.workflowStatus = 'AGREEMENT_PENDING'; state.role = 'accountant'; detail('supplier-returns');
     expect(screen.getByRole('button', { name: 'Xác minh thỏa thuận NCC' })).toBeInTheDocument(); cleanup();
@@ -66,7 +82,7 @@ describe('API return workflow screens', () => {
   });
   it('can finish dispatch on an older acknowledged request with an agreed remainder', () => {
     state.document.workflowStatus = 'ACKNOWLEDGED';
-    state.document.lines = [{ _id: 'line', qtyBase: '10', progress: { requested: '10', agreed: '10', dispatched: '6', acknowledged: '6', remaining: '4' } }];
+    state.document.lines = [{ _id: 'line', productId: 'product-1', qtyBase: '10', progress: { requested: '10', agreed: '10', dispatched: '6', acknowledged: '6', remaining: '4' } }];
     detail('supplier-returns');
     expect(screen.getByRole('button', { name: 'Ghi nhận thực xuất trả NCC' })).toBeInTheDocument();
   });
@@ -84,6 +100,17 @@ describe('API return workflow screens', () => {
     state.document.lines[0].progress = { requested: '5', remaining: '0', agreed: '5.0', dispatched: '5', acknowledged: '5.00' };
     detail('supplier-returns');
     expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
+    cleanup();
+
+    state.document.workflowStatus = 'DISPATCHED';
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
+    cleanup();
+
+    state.document.lines[0].progress = { requested: '5', remaining: '0', dispatched: '0', acknowledged: '0' };
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Xác minh thỏa thuận NCC' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument();
   });
 
   it('combines status tabs with server search and resets pagination when changing status', async () => {

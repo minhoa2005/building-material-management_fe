@@ -26,7 +26,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
   const availableQty = sourceLot?.availableQty ?? selected?.availableQty;
   return <section className="space-y-4 border-b border-card-border pb-4">
     <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? 'Chọn phiếu xuất bán đã ghi sổ; không cần yêu cầu mua hàng của khách.' : undefined} rules={required}>
+      <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? (filters.salesOrderId ? 'Chọn dòng phiếu xuất thuộc yêu cầu đã chọn.' : 'Chỉ hiện phiếu xuất bán độc lập và chứng từ giao ngoài đã xác minh.') : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
       <Form.Item name={[name, 'qtyBase']} label={`Số lượng đề nghị${selected?.unit ? ` (${selected.unit})` : ''}`} help={selected ? `Nguồn ${selected.qtyBase} ${selected.unit || ''} · còn đề nghị ${availableQty} ${selected.unit || ''}` : undefined}
@@ -101,13 +101,14 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   if (!query.data) return <Alert type="error" message={errorText(query.error)} action={<Button type="default" onClick={() => query.refetch()}>Thử lại</Button>} />;
   if (!query.data.permissions.includes(permission)) return <Alert type="warning" message="Tài khoản này không có quyền tạo chứng từ này." />;
   const firstSource = Object.values(selectedLines).at(0);
-  const salesOrderId = selectedOrder || firstSource?.salesOrderId;
+  const salesOrderId = selectedOrder;
   const supplierReturn = resource === 'supplier-returns';
   const sourceLocked = supplierReturn && (draftPending || Object.keys(selectedLines).length > 0);
   const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : !balanceId ? 'Chọn lô và vị trí tồn để mở danh sách dòng nguồn.' : undefined;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId };
   if (resource === 'customer-returns') {
     if (salesOrderId) filters.salesOrderId = salesOrderId;
+    else filters.withoutSalesOrder = 'true';
     if (!firstSource && initialIssue) filters.documentId = initialIssue;
     else if (!salesOrderId && firstSource?.documentId) filters.documentId = firstSource.documentId;
   }
@@ -146,6 +147,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
         const lines = (values.lines || []).map((line, index) => {
           const selected = selectedLines[index];
           if (!selected || selected._id !== (line.originLineId || line.salesIssueLineId) || (selected.sourceLots && selected.lotId !== line.lotId)) throw new Error('Chọn lại dòng nguồn hoặc lô sau khi đổi kho hoặc đối tác.');
+          if (resource === 'customer-returns' && (selected.salesOrderId || undefined) !== salesOrderId) throw new Error('Chọn yêu cầu mua hàng tương ứng trước khi chọn phiếu xuất bán.');
           return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), ...(resource === 'customer-returns' && selected.sourceLots && { lotId: line.lotId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
@@ -218,10 +220,10 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
                 <Input maxLength={30} disabled={Boolean(Object.values(selectedLines)[0]?.customerPhone)} />
               </Form.Item>
-              <Form.Item name="salesOrderReference" label="Mã yêu cầu mua hàng của khách (không bắt buộc)" extra="Chỉ để đối chiếu; không cần tạo hoặc chọn yêu cầu mua hàng của khách trong hệ thống.">
+              <Form.Item name="salesOrderReference" label="Mã yêu cầu mua hàng của khách (không bắt buộc)" extra="Mã tham chiếu nhập tay để đối chiếu.">
                 <Input maxLength={100} />
               </Form.Item>
-              <p className="text-sm text-text-muted lg:col-span-2">Chọn dòng từ phiếu xuất bán đã ghi sổ. Nếu phiếu xuất chưa có tên khách, nhập tên tại đây.</p>
+              <p className="text-sm text-text-muted lg:col-span-2">Với phiếu xuất liên kết, chọn yêu cầu mua hàng trước. Nếu chứng từ nguồn chưa có tên khách, nhập tên tại đây.</p>
             </>}
             {resource === 'supplier-returns' && (
               <Form.Item name="supplierId" label="Nhà cung cấp" rules={required}>

@@ -39,6 +39,10 @@ const documentPaths: Record<string, string> = {
   SUPPLIER_RETURN: '/supplier-returns',
 };
 
+const documentPath = (row: TraceRecord) => row.recordType === 'CUSTOMER_RETURN_RECEIPT'
+  ? `/receipts/${encodeURIComponent(row._id)}?kind=CUSTOMER_RETURN`
+  : documentPaths[String(row.documentKind)] && `${documentPaths[String(row.documentKind)]}/${encodeURIComponent(row._id)}`;
+
 const date = (value: unknown) => (value ? formatDateTimeVi(String(value)) : '—');
 
 export function WorkflowTracePage() {
@@ -53,17 +57,19 @@ export function WorkflowTracePage() {
       {
         title: 'Chứng từ',
         dataIndex: 'documentNo',
-        render: (value: string, row) =>
-          documentPaths[String(row.documentKind)] && isSalesRouteVisible(documentPaths[String(row.documentKind)]) ? (
+        render: (value: string, row) => {
+          const path = documentPath(row);
+          return path && isSalesRouteVisible(path) ? (
             <Link
-              to={`${documentPaths[String(row.documentKind)]}/${row._id}`}
+              to={path}
               className="font-medium text-status-info hover:text-text-main"
             >
               {value}
             </Link>
           ) : (
             value
-          ),
+          );
+        },
       },
       { title: 'Loại', dataIndex: 'documentKind' },
       {

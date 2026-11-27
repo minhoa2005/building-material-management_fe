@@ -128,6 +128,7 @@ vi.mock('./api', () => ({
             _id: 'rec-1',
             documentNo: 'CR-2026-001',
             documentKind: 'CUSTOMER_RETURN',
+            recordType: 'CUSTOMER_RETURN_REQUEST',
             workflowStatus: 'RECEIVED',
             occurredAt: '2026-11-10T10:00:00Z',
             quantityBase: '10',
@@ -143,8 +144,16 @@ vi.mock('./api', () => ({
             action: 'Ghi nhận nhập hàng',
             reason: 'Khách trả hàng đúng quy định',
           },
+          {
+            _id: 'receipt-01',
+            documentNo: 'PNKT-K-GACH-01-261127-000001',
+            documentKind: 'CUSTOMER_RETURN',
+            recordType: 'CUSTOMER_RETURN_RECEIPT',
+            workflowStatus: 'POSTED',
+            occurredAt: '2026-11-10T11:00:00Z',
+          },
         ],
-        total: 1,
+        total: 2,
       },
       isFetching: false,
       refetch: vi.fn(),
@@ -471,7 +480,11 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('tab', { name: 'Giữ chỗ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Chứng cứ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Lịch sử thao tác' })).toBeInTheDocument();
-      expect(screen.getByText('CR-2026-001')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'CR-2026-001' })).toHaveAttribute('href', '/returns/rec-1');
+      expect(screen.getByRole('link', { name: 'PNKT-K-GACH-01-261127-000001' })).toHaveAttribute(
+        'href',
+        '/receipts/receipt-01?kind=CUSTOMER_RETURN',
+      );
       trace.unmount();
     });
   });
