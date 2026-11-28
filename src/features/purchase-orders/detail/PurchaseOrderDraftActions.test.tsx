@@ -303,6 +303,17 @@ describe('API-backed PO draft actions', () => {
     expect(payloads[0]).not.toHaveProperty('evidenceIds');
   });
 
+  it('refuses to close the remainder while a draft inspection is open', async () => {
+    order = { ...order, workflowStatus: 'PARTIAL', draftEdit: null, cancellable: false, hasDraftInspection: true,
+      lines: [{ ...order.lines[0], receivedQtyBase: '200', outstandingQtyBase: '80', openDraftCommitmentQtyBase: '0' }] };
+    server.use(http.get('*/purchase-documents/:id/evidence', () => HttpResponse.json({ success: true, data: { items: [] } })));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /Chốt thiếu/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/còn phiếu kiểm nhận nháp/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Chốt thiếu/ })).toBeDisabled();
+  });
+
   it('shows reopen button only to accountant with update permission when reopenable is true', async () => {
     order = { ...order, workflowStatus: 'CLOSED', draftEdit: null, cancellable: false, reopenable: true };
     mount();
