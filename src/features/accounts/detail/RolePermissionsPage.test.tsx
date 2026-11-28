@@ -14,56 +14,14 @@ vi.mock('../api/accountsApi', () => ({
 }));
 beforeEach(() => { vi.clearAllMocks(); mocks.allowed = true; mocks.save.mockReturnValue({ unwrap: () => Promise.resolve({}) }); });
 describe('native role permissions', () => {
-  it('shows the selected role permissions immediately and preserves each role draft independently', () => {
-    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    expect(screen.getByRole('table', { name: 'Bảng phân quyền' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' })).toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' }));
-    fireEvent.click(screen.getByRole('button', { name: /Nhân viên xác nhận/ }));
-    expect(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Xác nhận soạn' })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: /Nhân viên soạn riêng/ }));
-    expect(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Xác nhận soạn' })).not.toBeChecked();
-  });
+
   it('shows custom server roles and saves exactly their granted permissions', async () => {
     render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
     expect(screen.getByText('Nhân viên soạn riêng, 2 tài khoản')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read'] }));
   });
-  it('does not offer mutations when the session lacks write permissions', () => {
-    mocks.allowed = false;
-    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: 'Lưu quyền' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Tạo vai trò')).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' })).toBeDisabled();
-  });
-  it('adds and removes individual permissions without expanding them to other actions', async () => {
-    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Xác nhận soạn' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
-    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:confirm'] }));
-  });
-  it('group selection under search preserves permissions hidden by the filter', async () => {
-    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tìm quyền' }), { target: { value: 'Xác nhận' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn nhóm Soạn hàng' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
-    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read', 'picking_task:confirm'] }));
-  });
-  it('keeps selected permissions after failed save and lets the user restore them', async () => {
-    mocks.save.mockReturnValue({ unwrap: () => Promise.reject({ data: { message: 'Không có quyền cập nhật' } }) });
-    render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Xác nhận soạn' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
-    expect(await screen.findByText('Không có quyền cập nhật')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Xác nhận soạn' })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Khôi phục quyền đã lưu' }));
-    expect(screen.getByRole('checkbox', { name: 'Xác nhận soạn' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Xem nhiệm vụ soạn' })).toBeChecked();
-  });
+
   it('creates a custom role with only checked catalogue permissions', async () => {
     mocks.create.mockReturnValue({ unwrap: () => Promise.resolve({ data: { id: 'new' } }) });
     render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);

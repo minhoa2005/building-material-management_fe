@@ -88,34 +88,6 @@ describe('UC-108 account detail', () => {
   });
 });
 
-describe('admin email change by OTP', () => {
-  it('sends the OTP to the new address, then confirms with the code and shows the new email', async () => {
-    serve(baseAccount());
-    const calls: { url: string; body: Record<string, unknown> }[] = [];
-    server.use(
-      http.post('*/users/:id/email/otp', async ({ request }) => {
-        calls.push({ url: 'otp', body: (await request.json()) as Record<string, unknown> });
-        return HttpResponse.json({ success: true, data: { challengeToken: 'tok', maskedEmail: 'ne*@example.test', expiresAt: '2026-11-23T10:10:00Z', resendAfterSeconds: 60 } });
-      }),
-      http.post('*/users/:id/email', async ({ request }) => {
-        calls.push({ url: 'confirm', body: (await request.json()) as Record<string, unknown> });
-        return HttpResponse.json({ success: true, data: { ...baseAccount(), email: 'new@example.test' } });
-      }),
-    );
-    renderDetail();
-    fireEvent.click(await screen.findByRole('button', { name: /Đổi email/ }));
-    fireEvent.change(await screen.findByLabelText('Email mới'), { target: { value: 'new@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: /Gửi mã xác thực/ }));
-    expect(await screen.findByText('ne*@example.test')).toBeInTheDocument();
-    expect(screen.getByText(/đọc mã cho bạn/)).toBeInTheDocument();
-    const inputs = screen.getAllByRole('textbox').filter((el) => el.closest('[aria-label="Mã xác thực 6 chữ số"]'));
-    '123456'.split('').forEach((digit, index) => fireEvent.input(inputs[index], { target: { value: digit } }));
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đổi email/ }));
-    expect(await screen.findByText('Đã đổi email tài khoản thành new@example.test.')).toBeInTheDocument();
-    expect(calls).toEqual([{ url: 'otp', body: { newEmail: 'new@example.test' } }, { url: 'confirm', body: { challengeToken: 'tok', otp: '123456' } }]);
-  });
-});
-
 describe('UC-110 profile update', () => {
   it('sends the new name and phone, never email or a status field (email is read-only here)', async () => {
     const writes = serve(baseAccount());

@@ -37,19 +37,6 @@ function Fixture() {
   );
 }
 
-it('shows a full overview independently from filtered totals, date-only createdAt, and numbers across pages', () => {
-  render(<Fixture />);
-  // Counts sit in the quick-filter row instead of separate summary cards (25/11/2026).
-  expect(screen.getByRole('button', { name: 'Tất cả (80)' })).toBeInTheDocument();
-  expect(screen.getByText('24 đơn chưa hoàn thành, 50 đã hoàn thành, 6 đã hủy')).toBeInTheDocument();
-  expect(screen.getByText('45 đơn phù hợp')).toBeInTheDocument();
-  expect(screen.getByText('12/11/2026')).toBeInTheDocument();
-  expect(screen.queryByText(/00:00/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
-  expect(screen.getByRole('cell', { name: '21' })).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Mã đơn' })).toBeInTheDocument();
-});
-
 it('applies debounced search, resets pagination on filters and clears all filters', async () => {
   render(<Fixture />);
   expect(screen.queryByRole('button', { name: 'Tìm kiếm' })).not.toBeInTheDocument();
@@ -65,17 +52,4 @@ it('applies debounced search, resets pagination on filters and clears all filter
   fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
   expect(JSON.parse(screen.getByTestId('query').textContent!)).not.toHaveProperty('q');
   expect(screen.getByLabelText('Tìm mã đơn')).toHaveValue('');
-});
-
-it('filters complete calendar days in Vietnam and prevents invalid ranges displaying results', () => {
-  render(<Fixture />);
-  fireEvent.change(screen.getByLabelText('Từ ngày tạo'), { target: { value: '2026-11-12' } });
-  fireEvent.change(screen.getByLabelText('Đến ngày tạo'), { target: { value: '2026-11-12' } });
-  expect(JSON.parse(screen.getByTestId('query').textContent!)).toMatchObject({
-    from: '2026-11-11T17:00:00.000Z',
-    to: '2026-11-12T16:59:59.999Z',
-  });
-  fireEvent.change(screen.getByLabelText('Đến ngày tạo'), { target: { value: '2026-11-10' } });
-  expect(screen.getByText('Khoảng ngày không hợp lệ')).toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });

@@ -11,7 +11,7 @@ import { type Line, useWorkflowDetailQuery, useWorkflowOptionsQuery } from '../a
 import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { CommandForm, type Action } from '../command';
-import { commandLimit } from '../commandQuantities';
+import { canAcceptCustomerLine, commandLimit } from '../commandQuantities';
 import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
 
 export function WorkflowDetailPage({ resource }: { resource: Resource }) {
@@ -63,15 +63,15 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     if (
       can('customer_return:approve_exception') &&
       s === 'INSPECTED' &&
-      doc.assessments?.every((x) => x.eligibilityStatus === 'CASE_REVIEW') &&
-      doc.assessments?.some((x) => x.damageCause !== 'NONE')
+      doc.assessments?.some(row => row.damageCause !== 'NONE' && canAcceptCustomerLine(doc, row.returnLineId, true))
     )
       actions.push(['exception-decision', 'Phê duyệt ngoại lệ']);
   } else if (resource === 'failed-deliveries') {
     if (can('failed_delivery:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
       actions.push(['inspect', 'Kiểm tra hàng quay về']);
   } else {
-    if (can('supplier_return:record_agreement') && ['AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s))
+    const hasUnverifiedAgreement = doc.lines?.some(line => line.progress && line.progress.agreed === undefined);
+    if (can('supplier_return:record_agreement') && (['AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s) || (hasUnverifiedAgreement && ['DISPATCHED', 'ACKNOWLEDGED'].includes(s))))
       actions.push(['agreement', 'Xác minh thỏa thuận NCC']);
     const hasRemainingDispatch = doc.lines?.some(line => compareDecimal(line.progress?.remaining ?? '0', '0') > 0);
     if (can('supplier_return:dispatch') && (['READY', 'PARTIAL'].includes(s) || (s === 'ACKNOWLEDGED' && hasRemainingDispatch)))
@@ -81,7 +81,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     if (
       can('supplier_return:close') &&
       canCloseSupplierReturn &&
-      ['ACKNOWLEDGED', 'AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s)
+      ['ACKNOWLEDGED', 'DISPATCHED', 'AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s)
     )
       actions.push(['close', 'Đối chiếu và đóng phiếu']);
   }
