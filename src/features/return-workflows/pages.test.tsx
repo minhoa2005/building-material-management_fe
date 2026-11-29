@@ -14,7 +14,7 @@ vi.mock('./api', () => ({
   useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, currentData: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
   useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
   useWorkflowCommandMutation: () => [state.command, { isLoading: false }],
-  useLazyWorkflowEvidenceQuery: () => [vi.fn()],
+  useLazyWorkflowEvidenceQuery: () => [vi.fn(), { isFetching: false }],
   useWorkflowTraceQuery: () => ({}),
   useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
@@ -70,6 +70,23 @@ describe('API return workflow screens', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Về đề nghị trả hàng' }));
     expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+  });
+  it('links a saved customer inspection only to its own receipt in the action toolbar', () => {
+    state.document = {
+      ...state.document,
+      inspections: [
+        { _id: 'first-check', returnVersion: 2, returnLineId: 'line', portions: [] },
+        { _id: 'second-check', returnVersion: 5, returnLineId: 'line', portions: [] },
+      ],
+      linkedDocuments: ['first', 'second'].map(batch => ({
+        relationCode: 'CUSTOMER_RETURN',
+        document: { _id: batch + '-receipt', documentNo: 'PNKT-' + batch, documentKind: 'CUSTOMER_RETURN', workflowStatus: 'POSTED', version: 1 },
+        lines: [{ _id: batch + '-line', productId: 'p', qtyBase: '1', inspectionId: batch + '-check' }],
+      })),
+    };
+    detail('customer-returns', '?inspectionRecord=second-check');
+    expect(screen.getByRole('link', { name: 'Phiếu nhập' })).toHaveAttribute('href', '/receipts/second-receipt?kind=CUSTOMER_RETURN');
+    expect(screen.queryByRole('link', { name: 'PNKT-first' })).not.toBeInTheDocument();
   });
   it('preserves inspection entries when an evidence upload refreshes the document version', () => {
     state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
@@ -225,7 +242,7 @@ describe('API return workflow screens', () => {
     const table = screen.getByRole('columnheader', { name: 'Vị trí xuất' }).closest('table')!;
     expect(within(table).getByText(bin)).toBeInTheDocument();
     expect(within(table).getByText('LOT-01')).toBeInTheDocument();
-    expect(table.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(table.compareDocumentPosition(screen.getByRole('textbox', { name: 'Người thực nhận bàn giao' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Xuất kho' }));

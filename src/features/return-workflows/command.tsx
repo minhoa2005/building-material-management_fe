@@ -47,7 +47,8 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   };
   const effect = supplierReturn ? supplierEffects[action] : action === 'short-close'
     ? 'Giải phóng hạn mức phần khách chưa mang đến và lưu lý do chốt thiếu.' : effects[action];
-  const dispatchLinks = action === 'acknowledgement' ? (doc.linkedDocuments || []).filter(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH') : [];
+  const dispatchLinks = action === 'acknowledgement' ? (doc.linkedDocuments || []).filter(link =>
+    link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
   const priorAcknowledgements = dispatchLinks.flatMap(link => link.document?.acknowledgements || []).filter(entry => entry.workflowStatus !== 'SUPERSEDED');
   const eligibleIds = customerInspection ? doc.arrivalLineIds
     : isDecisionAction ? doc.currentArrivalLineIds : undefined;
@@ -175,6 +176,9 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       <Form.ErrorList errors={errors} />
     </> : <div className="space-y-4">{fields.map(({ key, name }) => { const original = lines.find(line => line._id === form.getFieldValue(['lines', name, 'lineId'])) || lines[name]; return <Card key={key} size="small" styles={{ body: { display: 'grid', gap: 16, padding: 16 } }} title={original?.productNameSnapshot || `Dòng ${name + 1}`}>
       <Form.Item name={[name, 'lineId']} hidden><Input /></Form.Item>
+      {action === 'acknowledgement' && <div className="text-sm text-text-secondary">
+        Phiếu xuất {dispatchLinks.find(link => link.lines?.some(line => line._id === original?._id))?.document?.documentNo || '—'}
+      </div>}
       <Typography.Paragraph>{original?.lotCode && <>Lô {original.lotCode} · </>}{action === 'agreement' ? 'Tối đa theo đề nghị' : 'Còn cho lần xử lý này'}: {original ? quantityLabel(limit(original), original) : '—'}</Typography.Paragraph>
       {isDecisionAction && isRejectDecision ? <>
         <Form.Item name={[name, 'qtyBase']} hidden><Input /></Form.Item>
@@ -193,6 +197,14 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       {action === 'acknowledgement' && <Form.Item name={[name, 'outcome']} label="Kết quả NCC thực nhận" rules={required}><Select options={['ACCEPTED', 'REJECTED', 'DAMAGED'].map((x, i) => ({ value: x, label: ['Chấp nhận', 'Từ chối / tranh chấp', 'Hỏng'][i] }))} /></Form.Item>}
       {!checked && !correction && !['inspect', 'reassess', 'agreement', 'decision'].includes(action) && <Button type="default" onClick={() => remove(name)}>Bỏ dòng khỏi lần xử lý này</Button>}
     </Card>; })}<Form.ErrorList errors={errors} /></div>}</Form.List> : null;
+  const dispatchActions = dispatch && <div role="group" aria-label="Thao tác xuất kho" className="flex flex-wrap items-center justify-between gap-2">
+      {onPostingBack && <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={locked}
+        onClick={onPostingBack}>Về đề nghị trả hàng</Button>}
+      <div className="flex flex-wrap items-center gap-2">
+        {saveDispatch}
+        {submitButton}
+      </div>
+    </div>;
   return <><Form form={form} layout="vertical" disabled={locked} className="flex min-w-0 flex-col gap-6" onFinish={values => effect ? setReview(values) : submit(values)} onFinishFailed={revealInspectionErrors} scrollToFirstError initialValues={{ note: draft?.note ?? dispatchDraft?.note, evidenceIds: draft?.evidenceIds ?? dispatchDraft?.evidenceIds, recipientName: dispatchDraft?.header?.receivedByName ?? dispatchDraft?.header?.recipientName, custodyLocationId: draft?.custodyLocationId, planId: activePlan?.document._id, decision: 'APPROVE', lines: lineAction ? doc.arrivalLineIds && draft ? draft.lines.map(fromInspectionDraft) : lines.map((x) => ({ lineId: x._id, ...(isDecisionAction ? { qtyBase: limit(x) } : checked ? { qtyBase: checkedQuantity(x._id) } : savedDispatchLines ? { qtyBase: savedDispatchLines.find(saved => saved.sources?.some(link => link.itemId === x._id))?.qtyBase } : {}), ...(['inspect', 'reassess'].includes(action) && resource === 'customer-returns' ? { packagingCondition: 'UNKNOWN', installationStatus: 'UNKNOWN', damageCause: 'UNKNOWN', deadlineStatus: 'UNKNOWN' } : action === 'inspect' ? { packagingCondition: 'UNKNOWN' } : {}), ...(customerInspection && doc.arrivalLineIds && { qtyBase: '0' }), ...(customerInspection && draftLine(x._id)) })) : undefined }}
     onValuesChange={changed => {
       setSubmitError('');
@@ -231,6 +243,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
           <RecordPicker kind="locations" title="Vị trí giữ hộ" filters={{ warehouseId: doc.header?.warehouseId, locationKinds: 'CUSTODY' }} />
         </Form.Item>}
     </ReturnInspectionOverview>}
+    {onPostingBack && dispatchActions}
     {onPostingBack ? <Card title="Danh sách sản phẩm">{lineFields}</Card> : lineFields}
     {dispatch && (onPostingBack ? <Card title="Thông tin giao hàng và chứng cứ">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-6">
@@ -239,14 +252,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       </div>
       {noteField}
     </Card> : <>{recipientFields}{evidenceFields}{noteField}</>)}
-    {dispatch && <div role="group" aria-label="Thao tác xuất kho" className="flex flex-wrap items-center justify-between gap-2">
-      {onPostingBack && <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={locked}
-        onClick={onPostingBack}>Về đề nghị trả hàng</Button>}
-      <div className="flex flex-wrap items-center gap-2">
-        {saveDispatch}
-        {submitButton}
-      </div>
-    </div>}
+    {!onPostingBack && dispatchActions}
     {!dispatch && !customerInspection && noteField}
     {customerInspection && <Card title="Chứng cứ và ghi chú" className="min-w-0">
       <div className="grid gap-4 md:grid-cols-2"><div className="min-w-0">{evidenceFields}</div>{noteField}</div>

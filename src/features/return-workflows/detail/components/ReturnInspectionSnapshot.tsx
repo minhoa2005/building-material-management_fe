@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ArrowLeftOutlined, FileAddOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Table, message } from '@shared/ui';
 import { formatDateTimeVi } from '@shared/lib/format';
 import { useLazyWorkflowEvidenceQuery, type WorkflowDocument } from '../../api';
@@ -7,6 +8,7 @@ import { ReturnProductCell } from '../../ReturnProductCell';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { errorText, status } from '../../workflow-ui';
 import { issuePath } from '@features/goods-issues/presentation';
+import { customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
 
 type CheckedLine = { key: string; lineId: string; quantity: string; result: string; note?: string };
@@ -34,40 +36,42 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
   const state = supplierRecord?.status ?? (correction ? 'CANCELLED' : 'CONFIRMED');
   const recordedAt = customerRecord?.inspectedAt ?? supplierRecord?.inspectedAt;
   const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(line => [line._id, line]));
-  const issues = supplierRecord ? (doc.linkedDocuments ?? []).flatMap(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' &&
-    link.document && (supplierRecord.dispatchIds?.includes(link.document._id) ||
-      (supplierRecord.status === 'CONFIRMED' && link.document.workflowStatus === 'DRAFT')) ? [link.document] : []) : [];
+  const issues = supplierRecord ? supplierInspectionIssues(doc, supplierRecord) : [];
+  const receipts = customerInspectionReceipts(doc, batch);
 
   return <PageContainer>
     <PageHeader title={customer ? 'Phiếu kiểm hàng khách trả' : 'Phiếu kiểm trước khi trả NCC'} subtitle={doc.documentNo}
-      breadcrumbItems={[{ title: 'Phiếu kiểm hàng trả', path: inspectionPath }, { title: doc.documentNo, path: parentPath }, 'Chi tiết phiếu kiểm']}
-      extra={<div className="flex flex-wrap gap-2">
+      breadcrumbItems={[{ title: 'Phiếu kiểm hàng trả', path: inspectionPath }, { title: doc.documentNo, path: parentPath }, 'Chi tiết phiếu kiểm']} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} to={parentPath}>Mở đề nghị trả hàng</Button>
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" to={inspectionPath}>Về danh sách phiếu kiểm</Button>
-        <Button variant="outline" to={parentPath}>Mở đề nghị trả hàng</Button>
         {correctionAction}
-        {supplierRecord && canOpenSupplierEditor && <Button type="primary" to={`${parentPath}?inspection=supplier&from=return-inspections`}>Mở thao tác kiểm</Button>}
-      </div>} />
+        {supplierRecord && canOpenSupplierEditor && <Button variant="outline" to={`${parentPath}?inspection=supplier&from=return-inspections`}>Mở thao tác kiểm</Button>}
+        {receipts.map(receipt => <Button key={receipt._id} type="primary" leftIcon={<FileAddOutlined aria-hidden />}
+          to={`/receipts/${encodeURIComponent(receipt._id)}?kind=CUSTOMER_RETURN`}>{receipts.length === 1 ? 'Phiếu nhập' : receipt.documentNo}</Button>)}
+        {issues.map(issue => <Button key={issue._id} type={issues.length === 1 ? 'primary' : 'default'} leftIcon={<FileAddOutlined aria-hidden />}
+          to={issuePath(issue._id)}>{issues.length === 1 ? 'Phiếu xuất' : issue.documentNo}</Button>)}
+        {issues.length > 1 && supplierRecord?.status === 'CONFIRMED' && canOpenSupplierEditor &&
+          <Button type="primary" to={`${parentPath}?posting=dispatch`}>Mở các phiếu để xuất cùng nhau</Button>}
+      </div>
+    </div>
     {!customerRecord && !supplierRecord ? <Alert type="warning" showIcon message="Phiếu kiểm này không còn khả dụng." />
       : <>
         <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier={!customer}
           quantities={lines.map(line => line.quantity)} lineCount={lines.length} status={state}>
           <p className="m-0 text-sm text-text-secondary">Thời điểm ghi nhận · {formatDateTimeVi(recordedAt)}</p>
         </ReturnInspectionOverview>
-        <Card title="Chi tiết kiểm hàng">
+        <Card title="Chi tiết kiểm hàng" className="rounded-md border-border-divider">
           <div className="space-y-4">
             {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
             {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
-            {issues.length > 0 && <div className="flex flex-wrap gap-2">
-              {issues.map(issue => <Button key={issue._id} to={issuePath(issue._id)}>Mở {issue.documentNo}</Button>)}
-              {issues.length > 1 && supplierRecord?.status === 'CONFIRMED' && canOpenSupplierEditor &&
-                <Button type="primary" to={`${parentPath}?posting=dispatch`}>Mở các phiếu để xuất cùng nhau</Button>}
-            </div>}
             <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 'max-content' }} columns={[
-              { title: 'Hàng hóa', render: (_, row) => {
+              { title: 'Mặt hàng', render: (_, row) => {
                 const item = items.get(row.lineId);
                 return item ? <ReturnProductCell line={item} /> : '—';
               } },
-              { title: 'Lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
+              { title: 'Số lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
               ...(!customer ? [
                 { title: 'NCC đồng ý hiện tại', render: (_: unknown, row: CheckedLine) => {
                   const item = items.get(row.lineId);

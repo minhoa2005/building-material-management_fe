@@ -6,7 +6,7 @@ import { quantityUnits, returnRequestUnits } from '../../quantity';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { formatQuantity } from '@shared/lib/format';
 
-export function InspectionQuantityInput({ line, label, index, limit, value = '', onChange, id, disabled,
+export function InspectionQuantityInput({ line, label, index, limit, value = '', onChange, id, disabled, stacked,
   'aria-invalid': invalid, 'aria-describedby': description }: {
   line?: Line;
   label: string;
@@ -16,6 +16,7 @@ export function InspectionQuantityInput({ line, label, index, limit, value = '',
   onChange?: (value: string) => void;
   id?: string;
   disabled?: boolean;
+  stacked?: boolean;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }) {
@@ -30,7 +31,7 @@ export function InspectionQuantityInput({ line, label, index, limit, value = '',
     ? quantityLabel(quantity, { ...line, enteredUnit: undefined })
     : formatQuantity(quantity, selected?.name || line?.baseUnitSnapshot);
   return <div className="min-w-0 space-y-1">
-    <div className="grid grid-cols-[minmax(64px,1fr)_minmax(92px,auto)] gap-2">
+    <div className={stacked ? "grid min-w-0 gap-2" : "grid grid-cols-[minmax(64px,1fr)_minmax(92px,auto)] gap-2"}>
       <Input id={id} size="small" inputMode="decimal" aria-label={label} aria-invalid={invalid} aria-describedby={description}
         disabled={disabled} placeholder="0" value={inputValue}
         onChange={event => {

@@ -42,7 +42,7 @@ describe('PurchaseOrdersListPage', () => {
     expect(screen.getByRole('columnheader', { name: /Dòng hàng & Tiến độ nhận/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Trạng thái/i })).toBeInTheDocument();
 
-    expect(await screen.findByRole('button', { name: 'PO-202610-001' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'PO-202610-001' })).toBeInTheDocument();
     expect(screen.getByText('Công ty Cổ phần Prime Group')).toBeInTheDocument();
   });
 
@@ -55,11 +55,11 @@ describe('PurchaseOrdersListPage', () => {
     expect(screen.getByRole('button', { name: /Xóa lọc/i })).toBeInTheDocument();
   });
 
-  it('navigates to detail page when clicking PO code button', async () => {
+  it('navigates to detail page when following the PO code link', async () => {
     renderPage();
 
-    const poBtn = await screen.findByRole('button', { name: 'PO-202610-001' });
-    await userEvent.click(poBtn);
+    const poLink = await screen.findByRole('link', { name: 'PO-202610-001' });
+    await userEvent.click(poLink);
 
     expect(screen.getByTestId('po-detail')).toBeInTheDocument();
   });
@@ -91,7 +91,7 @@ describe('PurchaseOrdersListPage', () => {
     await vi.waitFor(() => expect(supplierOptions).toHaveBeenCalled());
     expect(catalogue).not.toHaveBeenCalled();
 
-    await screen.findByRole('button', { name: 'PO-202610-001' });
+    await screen.findByRole('link', { name: 'PO-202610-001' });
     expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/i })).not.toBeInTheDocument();
   });
 });
