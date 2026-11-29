@@ -86,6 +86,8 @@
 .design-location-group { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-border-divider); }
 .design-location-group:first-of-type { border-top: 0; }
 .design-location-open { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--font-size-sm); }
+.design-multi { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-lg); background: var(--color-bg-brand-soft); }
+.design-multi p { margin: 0; }
 .design-location { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--color-border-divider); }
 .design-location:first-child { border-top: 0; }
 .design-link { color: var(--color-text-brand); text-decoration: underline; overflow-wrap: anywhere; }
@@ -101,8 +103,9 @@
 .warehouse3d-plan:focus { outline: none; }
 .warehouse3d-plan:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 .warehouse3d-plan polygon:focus:not(:focus-visible), .warehouse3d-plan g:focus:not(:focus-visible) { outline: none; }
-/* Cursor = what a press does here. Chọn: hand on empty space (drag moves the view), pointer on things that open details. */
-.warehouse3d-plan.mode-select, .warehouse3d-plan.mode-edit, .warehouse3d-plan.mode-pan, .warehouse3d-plan.mode-pan * { cursor: grab; }
+/* Cursor = what a press does here. Chọn and Chỉnh sửa keep the normal arrow on empty space: the white grab hand all but vanished on the light plan. Only the Kéo khung nhìn tool shows the hand. */
+.warehouse3d-plan.mode-select, .warehouse3d-plan.mode-edit { cursor: default; }
+.warehouse3d-plan.mode-pan, .warehouse3d-plan.mode-pan * { cursor: grab; }
 .mode-select [data-zone], .mode-select [data-slot], .mode-select [data-pallet], .mode-select [data-wall] { cursor: pointer; }
 /* Chỉnh sửa: things that can be dragged show move; slot handles keep their resize arrows. */
 .mode-edit [data-zone], .mode-edit [data-slot], .mode-edit [data-pallet], .mode-edit [data-vertex] { cursor: move; }

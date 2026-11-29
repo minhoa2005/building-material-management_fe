@@ -4,7 +4,7 @@ import { SLOT_COLORS } from './plan-colors';
 import { corners, offsetWall, palletCorners, palletHeight, slotCorners } from './layout-geometry';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@shared/ui';
-import { handlePoint, resizeSlot, resizeZone, SLOT_HANDLES, type SlotHandle, type SlotRect } from './slot-resize';
+import { handlePoint, moveSlotGroup, resizeSlot, resizeZone, SLOT_HANDLES, type SlotHandle, type SlotRect } from './slot-resize';
 import type { Layout, Point, Slot, Zone } from './types';
 
 type View = { x: number; y: number; width: number; height: number };
@@ -78,6 +78,9 @@ export function PlanCanvas({
   onSlotMove,
   selectedZone = '',
   selectedSlot = '',
+  selectedSlots = [],
+  onSlotsSelect,
+  onSlotsMove,
   drawingSlot = '',
   onSlotRectangle,
   pendingZone,
@@ -116,6 +119,11 @@ export function PlanCanvas({
   onRectangle?: (rect: Rect) => void;
   onZoneSelect?: (id: string, slotId?: string) => void;
   selectedSlot?: string;
+  /** Every selected slot when several are picked (Shift/Ctrl + click, Shift + drag a box). */
+  selectedSlots?: string[];
+  onSlotsSelect?: (ids: string[]) => void;
+  /** New local positions of a group of slots dragged together. */
+  onSlotsMove?: (positions: Map<string, Point>) => void;
   onZoneMove?: (id: string, x: number, y: number) => void;
   selectedZone?: string;
   drawingSlot?: string;
@@ -156,6 +164,18 @@ export function PlanCanvas({
   const [slotResize, setSlotResize] = useState<{ id: string; rect: SlotRect } | null>(null);
   const [slotMove, setSlotMove] = useState<{ id: string; x: number; y: number } | null>(null);
   const [zoneResize, setZoneResize] = useState<Zone | null>(null);
+  const [groupMove, setGroupMove] = useState<Map<string, Point> | null>(null);
+  const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
+  const multi = selectedSlots.length > 1;
+  const toggleSlot = (id: string) => {
+    const base = selectedSlots.length ? selectedSlots : selectedSlot && selectedSlot !== 'new' ? [selectedSlot] : [];
+    onSlotsSelect?.(base.includes(id) ? base.filter(item => item !== id) : [...base, id]);
+  };
+  /** Slots lying wholly inside a box drawn in SVG coordinates. */
+  const slotsInBox = (a: Point, b: Point) => {
+    const [x0, x1, y0, y1] = [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    return (layout.zones ?? []).flatMap(zone => zone.slots.filter(slot => slotCorners(zone, slot).every(p => p.x >= x0 && p.x <= x1 && extentY - p.y >= y0 && extentY - p.y <= y1)).map(slot => slot.id));
+  };
   const [rectangle, setRectangle] = useState<Rect | null>(null);
   const [preview, setPreview] = useState<{ index: number; point: Point } | null>(null);
   const [wallPreview, setWallPreview] = useState<Point[] | null>(null);
@@ -182,6 +202,9 @@ export function PlanCanvas({
     moved: boolean;
     canSelect: boolean;
     pan: boolean;
+    box: boolean;
+    toggle: boolean;
+    group: boolean;
   } | null>(null);
 
   const bounds = [...layout.points, ...(layout.zones ?? []).flatMap(corners)];
@@ -384,6 +407,8 @@ export function PlanCanvas({
             setSlotResize(null);
             setSlotMove(null);
             setZoneResize(null);
+            setGroupMove(null);
+            setMarquee(null);
             setRectangle(null);
             setPreview(null);
             setWallPreview(null);
@@ -420,13 +445,15 @@ export function PlanCanvas({
           const zoneHandleAttr = targetEl.closest('[data-zone-handle]')?.getAttribute('data-zone-handle');
           const zoneHandle = zoneHandleAttr ? (SLOT_HANDLES.find((h) => `${h.sx},${h.sy}` === zoneHandleAttr) ?? null) : null;
           const floor = !!targetEl.closest('[data-floor]');
-          const pan =
+          // Shift + press starts a selection box (a click without moving toggles the slot under the pointer).
+          const box = event.button === 0 && event.shiftKey && closed && tool !== 'pan' && !drawingZone && !drawingSlot && !placingDoor && !handle && !zoneHandle;
+          const pan = !box && (
             (tool === 'pan' && !placingDoor && !drawingZone && !drawingSlot) ||
             (closed && index < 0 && wall < 0 && !zone && !slot && !pallet && !drawingZone && !drawingSlot && !placingDoor) ||
             event.button === 1 ||
             event.button === 2 ||
             event.ctrlKey ||
-            !editable;
+            !editable);
           drag.current = {
             id: event.pointerId,
             start,
@@ -445,6 +472,9 @@ export function PlanCanvas({
             moved: false,
             canSelect: event.button === 0 && !event.ctrlKey && tool !== 'pan',
             pan,
+            box,
+            toggle: event.button === 0 && (event.ctrlKey || event.metaKey) && tool !== 'pan',
+            group: !box && !pan && !!slot && !handle && multi && selectedSlots.includes(slot),
           };
           if (!pan && drawOutline && layout.points.length === 0) {
             setDragDrawStart({ x: roundCoord(start.x), y: roundCoord(extentY - start.y) });
@@ -481,10 +511,12 @@ export function PlanCanvas({
             setHoverDraw(snapDrawPoint(raw, layout.points));
           }
           if (!d.moved) return;
-          const kind = d.pan ? 'pan' : drawingZone || drawingSlot ? '' : d.handle ? handleCursor(d.handle) : d.zoneHandle ? handleCursor(d.zoneHandle) : 'move';
+          const kind = d.pan ? 'pan' : d.box || drawingZone || drawingSlot ? '' : d.handle ? handleCursor(d.handle) : d.zoneHandle ? handleCursor(d.zoneHandle) : 'move';
           if (dragging !== kind) setDragging(kind);
 
-          if (d.pan) {
+          if (d.box) {
+            setMarquee({ a: { x: d.start.x, y: d.start.y }, b: { x: p.x, y: p.y } });
+          } else if (d.pan) {
             setView({ ...d.view, x: d.view.x - (p.x - d.start.x), y: d.view.y - (p.y - d.start.y) });
           } else if (drawingZone || drawingSlot) {
             setRectangle(makeRectangle(d.start, p, drawingSlot));
@@ -503,6 +535,8 @@ export function PlanCanvas({
                 ...palletDragPosition(item.pallet, item.zone.rotation, { x: p.x - d.start.x, y: d.start.y - p.y }),
               });
             }
+          } else if (d.group && !placingDoor) {
+            setGroupMove(moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), { x: p.x - d.start.x, y: d.start.y - p.y }));
           } else if (d.slot && d.zone && !placingDoor) {
             // Slot follows the pointer every move; the layout only changes once on release.
             const zone = layout.zones?.find((z) => z.id === d.zone);
@@ -527,7 +561,29 @@ export function PlanCanvas({
           setDragging('');
           event.currentTarget.releasePointerCapture(event.pointerId);
 
+          if (d.box) {
+            setMarquee(null);
+            if (!d.moved) {
+              if (d.slot) toggleSlot(d.slot);
+              return;
+            }
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            const found = slotsInBox(d.start, end);
+            const base = selectedSlots.length ? selectedSlots : selectedSlot && selectedSlot !== 'new' ? [selectedSlot] : [];
+            if (found.length) onSlotsSelect?.([...base, ...found.filter(id => !base.includes(id))]);
+            return;
+          }
+          if (d.group) {
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            setGroupMove(null);
+            if (!d.moved) { onZoneSelect?.(d.zone, d.slot); return; }
+            const positions = moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), { x: end.x - d.start.x, y: d.start.y - end.y });
+            const changed = (layout.zones ?? []).some(zone => zone.slots.some(slot => { const next = positions.get(slot.id); return next && (next.x !== slot.x || next.y !== slot.y); }));
+            if (changed) onSlotsMove?.(positions);
+            return;
+          }
           if (d.pan) {
+            if (!d.moved && d.toggle && d.slot) { toggleSlot(d.slot); return; }
             if (!d.moved && d.pallet && d.canSelect) onPalletSelect?.({ zoneId: d.zone, slotId: d.slot, palletId: d.pallet });
             else if (!d.moved && d.zone && d.canSelect && !placingDoor) onZoneSelect?.(d.zone, d.slot || undefined);
             else if (!d.moved && d.wall >= 0 && d.canSelect && !placingDoor) onEdgeSelect?.(d.wall);
@@ -671,6 +727,8 @@ export function PlanCanvas({
           setZonePreview(null);
           setSlotResize(null);
           setWallPreview(null);
+          setGroupMove(null);
+          setMarquee(null);
         }}
       >
         <defs>
@@ -776,8 +834,9 @@ export function PlanCanvas({
                 })()}
                 {zone.slots.map((original) => {
                   const slot = slotResize?.id === original.id ? { ...original, ...slotResize.rect }
-                    : slotMove?.id === original.id ? { ...original, x: slotMove.x, y: slotMove.y } : original;
-                  const active = selectedZone === zone.id && selectedSlot === slot.id;
+                    : slotMove?.id === original.id ? { ...original, x: slotMove.x, y: slotMove.y }
+                    : groupMove?.has(original.id) ? { ...original, ...groupMove.get(original.id) } : original;
+                  const active = (selectedZone === zone.id && selectedSlot === slot.id) || selectedSlots.includes(slot.id);
                   const center = slotCorners(zone, { ...slot, x: slot.x + slot.width / 2, y: slot.y + slot.length / 2, width: 0.01, length: 0.01 })[0];
                   const handleSize = Math.max(0.12, current.width * 0.007);
                   return (
@@ -791,7 +850,7 @@ export function PlanCanvas({
                       strokeDasharray={active ? undefined : '4 3'}
                       vectorEffect="non-scaling-stroke"
                     />
-                    {(active || slotResize?.id === slot.id || slotMove?.id === slot.id) && (
+                    {(active || slotResize?.id === slot.id || slotMove?.id === slot.id || !!groupMove?.has(slot.id)) && (
                       <text
                         x={center.x}
                         y={extentY - center.y}
@@ -804,7 +863,7 @@ export function PlanCanvas({
                         paintOrder="stroke"
                         pointerEvents="none"
                       >
-                        {slotMove?.id === slot.id ? `X ${slot.x.toFixed(2)} · Y ${slot.y.toFixed(2)} m` : `${slot.width.toFixed(2)} × ${slot.length.toFixed(2)} m`}
+                        {slotMove?.id === slot.id || groupMove?.has(slot.id) ? `X ${slot.x.toFixed(2)} · Y ${slot.y.toFixed(2)} m` : `${slot.width.toFixed(2)} × ${slot.length.toFixed(2)} m`}
                       </text>
                     )}
                     <text
@@ -847,7 +906,7 @@ export function PlanCanvas({
                         </polygon>
                       );
                     })}
-                    {active && editable && !drawingZone && !drawingSlot && !placingDoor && SLOT_HANDLES.map((handle) => {
+                    {active && !multi && editable && !drawingZone && !drawingSlot && !placingDoor && SLOT_HANDLES.map((handle) => {
                       const local = handlePoint(slot, handle);
                       const world = slotCorners(zone, { ...slot, x: local.x, y: local.y, width: 0.01, length: 0.01 })[0];
                       const corner = handle.sx !== 0 && handle.sy !== 0;
@@ -896,6 +955,11 @@ export function PlanCanvas({
             );
           })}
 
+        {marquee && (
+          <rect data-marquee x={Math.min(marquee.a.x, marquee.b.x)} y={Math.min(marquee.a.y, marquee.b.y)}
+            width={Math.abs(marquee.a.x - marquee.b.x)} height={Math.abs(marquee.a.y - marquee.b.y)}
+            fill={COLORS.brand.primary} fillOpacity={0.08} stroke={COLORS.brand.primary} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        )}
         {rectangleView && !drawingSlot && (
           <rect
             x={rectangleView.x}

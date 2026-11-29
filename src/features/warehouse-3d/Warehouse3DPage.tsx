@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
 import { Alert, Button, message as toast } from '@shared/ui';
+import { moveSlotGroup } from './slot-resize';
 import { useHasPermission } from '@shared/hooks';
 import { useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
 import { useSaveWarehouseLayoutMutation } from './api';
@@ -13,7 +14,7 @@ import { layoutProblem } from './validation';
 import { NewZoneForm, ZoneDetails, type DrawnRect, type DrawnSlot } from './ZonesPanel';
 import { applicationIssues, containmentIssues, heightWarnings, offsetWall, resizeEdge } from './layout-geometry';
 import { area, type Layout, type Point, type Slot } from './types';
-import { drawingSlots, nextSlotName, nextZoneName, takenSlotNames } from './drawing-slots';
+import { drawingSlots, nextSlotName, nextZoneName, takenSlotNames, duplicateSlots } from './drawing-slots';
 import { DesignTools, PlanLegend, type ActiveTool, type DesignMode } from './DesignTools';
 import { DoorForm, EdgeDetails, OutlineDraft, WarehouseOverview } from './FloorInspector';
 import { LocationLinks } from './LocationLinks';
@@ -66,6 +67,8 @@ function Editor({
   const [mode, setMode] = useState<DesignMode>(requestedView === '3d' || requestedView === 'split' ? requestedView : '2d');
   const [showWalls, setShowWalls] = useState(true);
   const [canvasTool, setCanvasTool] = useState<'select' | 'edit' | 'pan'>('select');
+  /** Every selected slot; one entry for a normal selection, several after Shift/Ctrl + click or a selection box. */
+  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [length, setLength] = useState(5);
   const [angle, setAngle] = useState(0);
   const [edge, setEdge] = useState(-1);
@@ -128,6 +131,7 @@ function Editor({
     setFloorSelected(false);
     setSelectedZone('');
     setSelectedSlot('new');
+    setSelectedSlots([]);
     setSelectedPallet(undefined);
   };
   const selectEdge = (nextEdge: number) => {
@@ -188,9 +192,37 @@ function Editor({
     setFloorSelected(false);
     setSelectedZone(zoneId);
     setSelectedSlot(slotId);
+    setSelectedSlots(slotId && slotId !== 'new' ? [slotId] : []);
     setSelectedPallet(undefined);
     setEdge(-1);
     stopDrawing();
+  };
+  /** Several slots at once; the last one is the slot shown in the details. */
+  const selectSlots = (ids: string[], from: Layout = layout) => {
+    const last = ids.at(-1);
+    const zone = last ? from.zones?.find(item => item.slots.some(slot => slot.id === last)) : undefined;
+    if (!last || !zone) { clearSelection(); return; }
+    selectSlot(zone.id, last);
+    setSelectedSlots(ids);
+  };
+  const moveSlots = (positions: Map<string, Point>) => editZones({
+    ...layout,
+    zones: layout.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot => (positions.has(slot.id) ? { ...slot, ...positions.get(slot.id) } : slot)) })),
+  });
+  // Ctrl+Shift+D: copy the selected slots (one or many) beside themselves and select the copies.
+  const duplicateSelected = () => {
+    if (!editable || isLoading || !closed) return false;
+    const ids = selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : [];
+    if (!ids.length) return false;
+    const result = duplicateSlots(layout, new Set(ids), warehouse.locations.map(location => location.code));
+    if (!result.created.length) {
+      toast.error('Không còn chỗ trống trong khu vực để nhân bản ô đã chọn.');
+      return true;
+    }
+    if (!editZones(result.layout)) return true;
+    selectSlots(result.created, result.layout);
+    toast.success(`Đã nhân bản ${result.created.length} ô${result.skipped.length ? `; không đủ chỗ cho ${result.skipped.join(', ')}` : ''}.`);
+    return true;
   };
   const selectPallet = (selection: PalletSelection) => {
     selectSlot(selection.zoneId, selection.slotId);
@@ -215,6 +247,11 @@ function Editor({
       return true;
     }
     const fix = (value: number) => Math.round(value * 1000) / 1000;
+    if (selectedSlots.length > 1 && !selectedPallet) {
+      const positions = moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), { x: dx, y: dy }, true);
+      const changed = (layout.zones ?? []).some(item => item.slots.some(slot => { const next = positions.get(slot.id); return next && (next.x !== slot.x || next.y !== slot.y); }));
+      return changed && moveSlots(positions);
+    }
     if (selectedPallet) {
       const item = findPallet(layout, selectedPallet);
       if (!item) return false;
@@ -232,11 +269,18 @@ function Editor({
     return editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zone.id ? { ...item, x: fix(item.x + dx), y: fix(item.y + dy) } : item)) });
   };
   const nudgeRef = useRef(nudge);
-  useEffect(() => { nudgeRef.current = nudge; });
+  const duplicateRef = useRef(duplicateSelected);
+  useEffect(() => { nudgeRef.current = nudge; duplicateRef.current = duplicateSelected; });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
       const target = event.target as HTMLElement | null;
+      const typing = !!target?.closest('input, select, textarea, [contenteditable="true"], [role="combobox"], [role="listbox"]');
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD' && !typing) {
+        event.preventDefault();
+        duplicateRef.current();
+        return;
+      }
       if (!direction || event.ctrlKey || event.metaKey || target?.closest('input, select, textarea, [contenteditable="true"], [role="combobox"], [role="listbox"]')) return;
       const step = event.shiftKey ? 1 : event.altKey ? 0.01 : 0.1;
       if (nudgeRef.current(direction[0] * step, direction[1] * step)) event.preventDefault();
@@ -481,6 +525,9 @@ function Editor({
       selectedZone={selectedZone}
       onRectangle={addDrawnZone}
       selectedSlot={selectedSlot}
+      selectedSlots={selectedSlots}
+      onSlotsSelect={ids => selectSlots(ids)}
+      onSlotsMove={moveSlots}
       onZoneSelect={selectSlot}
       onZoneMove={(id, x, y) => editZones({ ...layout, zones: layout.zones?.map((zone) => (zone.id === id ? { ...zone, x, y } : zone)) })}
       layout={layout}
@@ -590,13 +637,23 @@ function Editor({
           </dl>
 
           <div className="design-inspector-body">
+            {selectedSlots.length > 1 && (
+              <section className="design-multi" aria-label="Các ô đang chọn">
+                <p><strong>Đã chọn {selectedSlots.length} ô:</strong> {slots.filter(slot => selectedSlots.includes(slot.id)).map(slot => slot.name).join(', ')}</p>
+                <div className="warehouse3d-actions">
+                  {editable && <Button size="sm" onClick={duplicateSelected} disabled={isLoading}>Nhân bản {selectedSlots.length} ô</Button>}
+                  <Button size="sm" variant="outline" onClick={() => selectSlot(selectedZone, selectedSlot)}>Chỉ giữ {currentSlot?.name ?? 'ô cuối'}</Button>
+                </div>
+                <p className="design-note">Ở công cụ Chỉnh sửa, kéo một ô trong nhóm hoặc dùng phím mũi tên để dịch cả nhóm. Ctrl+Shift+D nhân bản các ô đang chọn.</p>
+              </section>
+            )}
             {!closed ? (
               <>
                 <OutlineDraft layout={layout} length={length} angle={angle} onLength={setLength} onAngle={setAngle} onAppend={append} onClose={() => finishOutline(layout)} editable={editable && !isLoading} />
                 <WarehouseHeight layout={layout} editable={editable && !isLoading} onHeight={height => commit({ ...layout, height })} />
               </>
             ) : drawn || creatingZone ? (
-              <NewZoneForm layout={layout} drawn={drawn} onCancel={stopDrawing}
+              <NewZoneForm layout={layout} drawn={drawn} onCancel={stopDrawing} onChange={editZones}
                 onSave={value => { if (editZones({ ...layout, zones: [...(layout.zones ?? []), value] })) { stopDrawing(); selectSlot(value.id); } }} />
             ) : palletInFocus && selectedPallet ? (
               <>

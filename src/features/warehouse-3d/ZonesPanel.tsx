@@ -29,8 +29,9 @@ export function FunctionsEditor({layout,editable,onChange}:{layout:Layout;editab
 }
 
 /** New-zone form, shown while a drawn rectangle or a typed zone is waiting for confirmation. */
-export function NewZoneForm({layout,drawn,onSave,onCancel}:{layout:Layout;drawn:DrawnRect|null;onSave:(zone:Zone)=>void;onCancel:()=>void}){
-  return <ZoneForm key={JSON.stringify(drawn)} layout={layout} initial={undefined} drawn={drawn} onSave={onSave} onCancel={onCancel}/>;
+export function NewZoneForm({layout,drawn,onSave,onCancel,onChange}:{layout:Layout;drawn:DrawnRect|null;onSave:(zone:Zone)=>void;onCancel:()=>void;onChange:(layout:Layout)=>boolean}){
+  return <ZoneForm key={JSON.stringify(drawn)} layout={layout} initial={undefined} drawn={drawn} onSave={onSave} onCancel={onCancel}
+    onAddFunction={fn=>onChange({...layout,functions:[...(layout.functions??[]),fn]})}/>;
 }
 
 type ZoneDetailsProps={layout:Layout;zone:Zone;locations:LocationChoice[];editable:boolean;selectedSlot:string;onSelectSlot:(id:string)=>void;onChange:(layout:Layout)=>boolean;onClose:()=>void;onDeleted:()=>void;onCreateLocation?:(layout:Layout,slotId:string)=>void;drawnSlot:DrawnSlot|null;onConsumeSlot:()=>void;presetLocationId?:string};
@@ -41,7 +42,9 @@ export function ZoneDetails({layout,zone,locations,editable,selectedSlot,onSelec
   return <>
     <details className="design-disclosure" open={!slotView||undefined}>
       <summary>Thuộc tính khu vực · {zone.width} × {zone.length} m</summary>
-      <ZoneForm key={JSON.stringify(zone)} layout={layout} initial={zone} drawn={null} readOnly={!editable} onSave={value=>onChange(withZone(value))} onCancel={onClose}/>
+      <ZoneForm key={JSON.stringify(zone)} layout={layout} initial={zone} drawn={null} readOnly={!editable} onSave={value=>onChange(withZone(value))} onCancel={onClose}
+        onFunction={functionId=>onChange(withZone({...zone,functionId}))}
+        onAddFunction={fn=>onChange({...withZone({...zone,functionId:fn.id}),functions:[...(layout.functions??[]),fn]})}/>
       <p className="design-note">Giới hạn chiều cao hiệu lực: <strong>{zone.maxHeight??layout.maxStackHeight??layout.height} m</strong></p>
       {editable&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(window.confirm(`Xóa khu vực ${zone.name} và ${zone.slots.length} ô trong bản thiết kế?`)){if(onChange({...layout,zones:layout.zones?.filter(z=>z.id!==zone.id)}))onDeleted();}}}>Xóa khu vực</Button>}
     </details>
@@ -50,14 +53,31 @@ export function ZoneDetails({layout,zone,locations,editable,selectedSlot,onSelec
   </>;
 }
 const ZONE_FIELDS={x:'X (m)',y:'Y (m)',width:'Rộng khu (m)',length:'Dài khu (m)',rotation:'Góc xoay (độ)'} as const;
-function ZoneForm({layout,initial,drawn,onSave,onCancel,readOnly=false}:{layout:Layout;initial?:Zone;drawn:DrawnRect|null;onSave:(zone:Zone)=>void;onCancel:()=>void;readOnly?:boolean}){
+type ZoneFunction=NonNullable<Layout['functions']>[number];
+function ZoneForm({layout,initial,drawn,onSave,onCancel,onFunction,onAddFunction,readOnly=false}:{layout:Layout;initial?:Zone;drawn:DrawnRect|null;onSave:(zone:Zone)=>void;onCancel:()=>void;onFunction?:(functionId:string)=>boolean;onAddFunction:(fn:ZoneFunction)=>boolean;readOnly?:boolean}){
+  const role=useCurrentRole();
+  const canManage=useHasPermission('warehouse_layout_function:update')||role==='owner';
+  const [newFunction,setNewFunction]=useState<string|null>(null),[functionError,setFunctionError]=useState('');
   const [zone,setZone]=useState<Zone>(initial??{id:crypto.randomUUID(),name:`Khu ${1+(layout.zones?.length??0)}`,x:drawn?.x??1,y:drawn?.y??1,width:drawn?.width??4,length:drawn?.length??3,rotation:0,color:'#60a5fa',functionId:layout.functions?.[0]?.id??'',slots:[]});
   return <form id={initial?undefined:'new-zone-form'} className="design-form" onSubmit={e=>{e.preventDefault();onSave({...zone,name:zone.name.trim()});}}>
     {!initial&&<h3>Khu vực mới</h3>}
     <fieldset disabled={readOnly}>
       <label>Tên khu vực<input required maxLength={120} value={zone.name} onChange={e=>setZone({...zone,name:e.target.value})}/></label>
-      <label>Chức năng<select value={zone.functionId} onChange={e=>setZone({...zone,functionId:e.target.value})}><option value="">Chưa gán (bản nháp)</option>{layout.functions?.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
-        <span className="design-note">Chọn Khu tập kết nếu khu vực nằm ngoài tường kho.</span></label>
+      <label>Chức năng<select value={zone.functionId} onChange={e=>{const functionId=e.target.value;
+          // An existing zone takes the new function at once; a new zone keeps it until "Thêm khu vực".
+          if(!onFunction||onFunction(functionId))setZone({...zone,functionId});}}>
+          <option value="">Chưa gán (bản nháp)</option>{layout.functions?.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
+        <span className="design-note">{layout.functions?.length?'Chọn Khu tập kết nếu khu vực nằm ngoài tường kho.':canManage?'Kho này chưa có chức năng nào, thêm chức năng ngay bên dưới.':'Kho này chưa có chức năng nào. Owner hoặc người có quyền quản lý chức năng khu vực cần tạo trước.'}</span></label>
+      {canManage&&!readOnly&&(newFunction===null
+        ?<Button size="sm" variant="link" className="design-inline-link" onClick={()=>{setNewFunction('');setFunctionError('');}}>+ Thêm chức năng mới</Button>
+        :<div className="design-field-row"><label>Tên chức năng mới<input autoFocus value={newFunction} maxLength={120} placeholder="Ví dụ: lưu trữ, tập kết" onChange={e=>setNewFunction(e.target.value)}
+            onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.closest('.design-field-row')?.querySelector<HTMLButtonElement>('button')?.click();}}}/></label>
+          <Button variant="outline" disabled={!newFunction.trim()} onClick={()=>{const name=newFunction.trim();
+            if(layout.functions?.some(f=>f.name.toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi'))){setFunctionError('Tên chức năng đã tồn tại.');return;}
+            const fn={id:crypto.randomUUID(),name};
+            if(onAddFunction(fn)){setZone({...zone,functionId:fn.id});setNewFunction(null);setFunctionError('');}}}>Thêm và chọn</Button>
+          <Button variant="ghost" onClick={()=>{setNewFunction(null);setFunctionError('');}}>Hủy</Button></div>)}
+      {functionError&&<Alert type="error" message={functionError}/>}
       <div className="design-grid-2">{(['width','length','x','y','rotation'] as const).map(key=><label key={key}>{ZONE_FIELDS[key]}<input type="number" required min={key==='rotation'?-360:key==='width'||key==='length'?0.01:-1000} max={key==='rotation'?360:1000} step="any" value={zone[key]} onChange={e=>setZone({...zone,[key]:Number(e.target.value)})}/></label>)}
         <label>Màu<input type="color" value={zone.color} onChange={e=>setZone({...zone,color:e.target.value})}/></label></div>
       <label>Giới hạn chiều cao riêng (m)<input type="number" min="0.01" max={layout.maxStackHeight??layout.height} step="any" placeholder="Trống: theo giới hạn kho" value={zone.maxHeight??''} onChange={e=>setZone({...zone,maxHeight:e.target.value?Number(e.target.value):undefined})}/></label>

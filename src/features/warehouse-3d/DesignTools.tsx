@@ -128,7 +128,7 @@ export function DesignTools(p: Props) {
         {p.editable && p.closed && <p className="design-note">{p.hasZone ? 'Ô vẽ ra thuộc lớp khu vực đã chọn. Khi lưu, ô mới thành vị trí trong danh sách vị trí.' : 'Chọn lớp khu vực (hoặc bấm vào khu vực trên sơ đồ) rồi vẽ ô bên trong.'}</p>}
       </section>
 
-      <p className="design-shortcuts">Cuộn chuột: thu phóng · Chuột phải hoặc Ctrl + kéo: di chuyển · Bấm chỗ trống hoặc Esc: bỏ chọn, hủy thao tác · Mũi tên: dịch mục hoặc tường đang chọn 10 cm (Shift 1 m, Alt 1 cm)</p>
+      <p className="design-shortcuts">Cuộn chuột: thu phóng · Chuột phải hoặc Ctrl + kéo: di chuyển · Bấm chỗ trống hoặc Esc: bỏ chọn, hủy thao tác · Mũi tên: dịch mục hoặc tường đang chọn 10 cm (Shift 1 m, Alt 1 cm) · Shift + kéo khung hoặc Shift/Ctrl + bấm ô: chọn nhiều ô · Ctrl+Shift+D: nhân bản ô đang chọn</p>
     </aside>
   );
 }
