@@ -70,6 +70,10 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   cancellable?: boolean;
   /** CLOSED with outstanding unreceived quantity after a receipt reversal (server-computed). */
   reopenable?: boolean;
+  /** A draft inspection or draft receipt is still open on this PO (server-computed). */
+  hasOpenReceivingWork?: boolean;
+  /** A draft inspection is open; the server refuses to close the remainder until it is confirmed or cancelled. */
+  hasDraftInspection?: boolean;
 }
 
 export interface PurchaseOrderDraftLine {

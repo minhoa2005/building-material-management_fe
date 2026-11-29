@@ -87,6 +87,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
   };
 
   const locked = isLoading || uncertain || evidenceBusy;
+  const blocked = order.hasDraftInspection === true;
   return (
     <Dialog
       open
@@ -95,7 +96,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="outline" leftIcon={<ArrowLeftOutlined />} disabled={locked} onClick={onClose}>Quay lại</Button>
-          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <StopOutlined />} loading={isLoading} disabled={!lines.length || evidenceBusy} onClick={() => void submit()}>
+          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <StopOutlined />} loading={isLoading} disabled={!lines.length || evidenceBusy || blocked} onClick={() => void submit()}>
             {uncertain ? 'Thử lại' : 'Chốt thiếu'}
           </Button>
         </div>
@@ -107,6 +108,9 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
           showIcon
           message="Phần chốt thiếu bị hủy vĩnh viễn và không đặt lại được từ đề nghị nhập hàng này. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng."
         />
+        {blocked && (
+          <Alert type="error" showIcon message="Đơn mua còn phiếu kiểm nhận nháp. Xác nhận hoặc hủy phiếu kiểm trước khi chốt thiếu." />
+        )}
         {!lines.length && <Alert type="info" showIcon message="Không còn lượng chưa nhận nào có thể chốt thiếu." />}
         <div className="space-y-3">
           {lines.map(({ line, closable }) => {

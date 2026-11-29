@@ -75,8 +75,10 @@ pnpm build      # Typecheck & build production
 pnpm typecheck  # Kiểm tra kiểu TypeScript (tsc --noEmit)
 pnpm lint       # Kiểm tra chuẩn code (eslint .)
 pnpm test       # Chạy unit & integration test (vitest run)
+pnpm test:jest  # Chạy các test Jest trong test/jest/
 ```
 
+Đặt test Jest trong `test/jest/` với đuôi `.jest.ts` hoặc `.jest.tsx`. `jest.config.mjs` nạp alias từ `tsconfig.json` và dùng jsdom cho test React.
 
 ## Contract bổ sung hàng và thông báo — 3.3.0
 
