@@ -3,7 +3,7 @@ import { Alert, Button, Card, Form, Input, Select, Table } from '@shared/ui';
 import { useWorkflowCommandMutation, type Line, type SupplierInspection, type WorkflowDocument } from '../../api';
 import { quantityError } from '../../quantity';
 import { quantityLabel, WorkflowQuantityInput } from '../../WorkflowQuantity';
-import { errorText, required } from '../../workflow-ui';
+import { EvidenceUpload, errorText, required } from '../../workflow-ui';
 import { ReturnProductCell } from '../../ReturnProductCell';
 
 type Values = { note: string; evidenceIds: string[]; quantities: string[]; conditions: string[] };
@@ -66,6 +66,9 @@ export function SupplierInspectionEditor({ doc, inspection, onSaved }: {
       <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng" rules={required}>
         <Select mode="multiple" disabled={confirmed} options={doc.evidence?.map(file => ({ value: file._id, label: file.originalName }))} />
       </Form.Item>
+      {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={id => {
+        if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') ?? []), id]);
+      }} />}
       <Form.Item name="note" label={confirmed ? 'Lý do hoàn tác kiểm' : 'Ghi chú phiếu kiểm'} rules={required}><Input.TextArea /></Form.Item>
       {error && <Alert type="error" message={error} showIcon />}
       <div className="flex flex-wrap gap-2">

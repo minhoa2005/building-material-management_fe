@@ -158,6 +158,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <HistoryOutlined />;
         case '/purchase-orders':
           return <ShoppingOutlined />;
+        case '/return-inspections':
         case '/inspections':
           return <AuditOutlined />;
         case '/receipts':
