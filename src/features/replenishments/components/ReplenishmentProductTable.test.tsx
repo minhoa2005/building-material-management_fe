@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { Form } from "@shared/ui";
@@ -263,6 +263,54 @@ describe("ReplenishmentProductTable", () => {
     expect(
       await screen.findByText("Số lượng theo đơn vị gốc phải là số nguyên"),
     ).toBeInTheDocument();
+  });
+
+  it("accepts a carton line without a lot and converts with the default carton factor", async () => {
+    const cartonProduct = {
+      id: "p-box",
+      sku: "GAC-BOX",
+      name: "Gạch thùng 60x60",
+      baseUnit: "PIECE",
+      wholeBaseUnits: true,
+      units: [
+        { id: "u1", code: "PIECE", name: "Viên", basePerUnit: "1" },
+        { id: "u2", code: "BOX", name: "Thùng", basePerUnit: "4", isCarton: true },
+      ],
+    };
+    const lines = [{ productId: "p-box", enteredUnit: "BOX", sourceChoice: "MANUAL_OTHER", enteredQty: "3" }];
+    const onForm = vi.fn();
+
+    function CartonWrapper() {
+      const [form] = Form.useForm();
+      useEffect(() => onForm(form), [form]);
+      return (
+        <Provider store={store}>
+          <Form form={form} initialValues={{ lines }}>
+            <Form.List name="lines">
+              {(fields, { remove }) => (
+                <ReplenishmentProductTable
+                  fields={fields}
+                  remove={remove}
+                  form={form}
+                  lines={lines}
+                  products={[cartonProduct]}
+                  sources={[]}
+                  warehouseId="w"
+                  authorized={true}
+                  onInvalidate={vi.fn()}
+                />
+              )}
+            </Form.List>
+          </Form>
+        </Provider>
+      );
+    }
+
+    render(<CartonWrapper />);
+    expect(screen.getByText(/12 Viên/)).toBeInTheDocument();
+    const form = onForm.mock.calls[0][0];
+    await expect(form.validateFields([["lines", 0, "lotId"]])).resolves.toBeDefined();
+    expect(screen.queryByText("Chọn lô để xác định số viên mỗi thùng.")).not.toBeInTheDocument();
   });
 
   it("renders suggestion states under quantity and applies suggested quantity in base unit", async () => {

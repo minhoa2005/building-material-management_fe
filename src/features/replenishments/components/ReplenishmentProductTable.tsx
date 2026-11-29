@@ -695,42 +695,10 @@ export const ReplenishmentProductTable = ({
       width: 180,
       render: (_, field, index) => {
         const line = lines[index];
-        const product = products.find((p) => p.id === line?.productId);
-        const availableUnits: ReplenishmentOptionUnit[] = (() => {
-          if (product?.units && product.units.length > 0) {
-            return product.units;
-          }
-          if (product?.baseUnit) {
-            return [
-              {
-                id: product.baseUnit,
-                code: product.baseUnit,
-                name: product.baseUnit,
-                basePerUnit: "1",
-              },
-            ];
-          }
-          return [];
-        })();
-
-        const currentUnit = availableUnits.find(
-          (u) => u.code === line?.enteredUnit,
-        );
-        const isCarton = currentUnit?.isCarton;
-
+        // Optional even for cartons: without a lot the BE uses the product-level, else newest lot, conversion.
         return (
           <Form.Item
             name={[field.name, "lotId"]}
-            rules={
-              isCarton
-                ? [
-                    {
-                      required: true,
-                      message: "Chọn lô để xác định số viên mỗi thùng.",
-                    },
-                  ]
-                : []
-            }
             className="mb-0"
           >
             <ReplenishmentLotSelect

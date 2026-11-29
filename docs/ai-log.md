@@ -35,6 +35,16 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-29 - Make lot selection optional on carton replenishment lines (UC-03, UC-04)
+
+- **Tool and model:** Claude Code (implementation) and Antigravity, Gemini 4 (review and documentation sync).
+- **Prompt summary:** Remove the mandatory lot requirement on carton lines in the Replenishment Request form so users can submit carton quantities using the server's two-way conversion fallback, and review/sync the change.
+- **Result used:** Removed the `required` validation rule on `lotId` for `isCarton` units in `ReplenishmentProductTable.tsx` so carton lines without a lot preview using `basePerUnit` from `GET /api/replenishments/options` and submit with `lotId` omitted. Added a component test covering carton conversion (`3 BOX → 12 Viên`) and `lotId` validation without selecting a lot.
+- **Intervention:** Adopted.
+- **Human changes:** User requested removing the mandatory lot rule on carton RR lines and asked to review and sync documentation.
+- **Files affected:** [ReplenishmentProductTable.tsx](../src/features/replenishments/components/ReplenishmentProductTable.tsx), [ReplenishmentProductTable.test.tsx](../src/features/replenishments/components/ReplenishmentProductTable.test.tsx), and [FE RTM](rtm.md).
+- **Validation:** `pnpm typecheck` passed, ESLint on both changed files passed with 0 errors/warnings, and `pnpm vitest run src/features/replenishments/components/ReplenishmentProductTable.test.tsx` passed 7/7 tests. Full FE test suite and live browser check were not run.
+
 ### 2026-11-29 - Move loose-goods unit validation inline to the Unit column (UC-37)
 
 - **Tool and model:** Antigravity, Gemini 4.
