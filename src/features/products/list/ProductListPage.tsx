@@ -31,6 +31,7 @@ import {
   type ProductListItem,
 } from '@features/products/api/productsApi';
 import { ProductToggleStatusModal } from './components/ProductToggleStatusModal';
+import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
 
 export const ProductListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -128,13 +129,12 @@ export const ProductListPage: React.FC = () => {
         if (p.lengthMm && p.widthMm) {
           return (
             <span className="font-mono text-xs">
-              {p.lengthMm} × {p.widthMm} {p.thicknessMm ? `× ${p.thicknessMm}` : ''} mm
+              {formatMetreDimensions(p.lengthMm, p.widthMm, p.thicknessMm)}
             </span>
           );
         }
         if (p.nominalSize) {
-          const formatted = p.nominalSize.replace(/x/i, ' × ');
-          return <span className="font-mono text-xs">{formatted} mm</span>;
+          return <span className="font-mono text-xs">{formatNominalSize(p.nominalSize)}</span>;
         }
         return <span className="text-text-muted text-xs">—</span>;
       },
@@ -267,10 +267,10 @@ export const ProductListPage: React.FC = () => {
             }}
             options={[
               { value: 'all', label: 'Tất cả kích thước' },
-              { value: '600x600', label: 'Kích thước 600×600' },
-              { value: '800x800', label: 'Kích thước 800×800' },
-              { value: '300x600', label: 'Kích thước 300×600' },
-              { value: '300x300', label: 'Kích thước 300×300' },
+              { value: '600x600', label: 'Kích thước 0,6 × 0,6 m' },
+              { value: '800x800', label: 'Kích thước 0,8 × 0,8 m' },
+              { value: '300x600', label: 'Kích thước 0,3 × 0,6 m' },
+              { value: '300x300', label: 'Kích thước 0,3 × 0,3 m' },
             ]}
           />
 

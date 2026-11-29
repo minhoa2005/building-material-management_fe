@@ -3,9 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Modal, Select, Table } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
-import { useHasPermission } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
-import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation } from '@features/return-workflows';
+import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation, volumeError } from '@features/return-workflows';
 import { useDirectIssueOptionsQuery, useUpdateGoodsIssueMutation, type DirectOptions, type GoodsIssue, type IssueItem } from './api';
 import { addDecimal, compareDecimal } from '@shared/lib/decimal';
 import { errorText, issuePath, dateLabel } from './presentation';
@@ -142,7 +141,6 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
   const [action, setAction] = useState<Action>(), [form] = Form.useForm<Values>(), [review, setReview] = useState<Values>();
   const [mutate, state] = useWorkflowCommandMutation(), retry = useRetryableCommand(), [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const canReturn = useHasPermission('customer_return:create');
   const title: Record<Action, string> = { post: 'Bàn giao cho tài xế', cancel: 'Hủy phiếu nháp', 'customer-receipt': 'Xác nhận khách đã nhận', 'receive-undelivered': 'Nhận lại hàng chưa giao', complete: 'Hoàn tất' };
   const packaging = Form.useWatch('packagingState', form), quality = Form.useWatch('qualityCode', form), lineId = Form.useWatch('lineId', form);
   const selected = doc.items.find(i => i._id === lineId);
@@ -161,7 +159,6 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
   };
   return <PageContainer><PageHeader title={doc.documentNo} subtitle={`${doc.warehouse.name}, ${doc.header.completedAt ? 'Hoàn tất' : doc.workflowStatus === 'POSTED' ? 'Đang giao cho khách' : doc.workflowStatus === 'CANCELLED' ? 'Đã hủy' : 'Nháp'}`} extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} /></>} />
     {doc.salesOrder && <Button variant="outline" to={`/orders/${encodeURIComponent(doc.salesOrder.id)}`}>Yêu cầu mua hàng của khách: {doc.salesOrder.documentNo}</Button>}
-    {canReturn && doc.salesOrder && doc.workflowStatus === 'POSTED' && doc.customerReceipts?.length ? <Button to={`/returns/create?${new URLSearchParams({ salesOrderId: doc.salesOrder.id, issueId: doc.id, warehouseId: doc.warehouse.id })}`}>Tạo đề nghị khách trả hàng</Button> : null}
     {doc.header.issuedToName && <p>Tài xế nhận hàng: {doc.header.issuedToName}, {dateLabel(doc.postedAt)}</p>}{doc.header.completedAt && <Alert type="success" title={`Phiếu đã hoàn tất lúc ${dateLabel(doc.header.completedAt)}, không sửa được nữa.`} />}
     <Alert type="info" title="Bàn giao cho tài xế thì hàng rời kho và đang tới tay khách. Trước khi Hoàn tất vẫn sửa được số lượng khách thực nhận; Hoàn tất thì khóa phiếu." />
     {readError && <Alert type="warning" title="Chưa tải được bản mới nhất. Hãy làm mới trước thao tác tiếp theo." />}{success && <Alert type="success" title={success} />}
@@ -180,7 +177,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
         <Form.Item name="qtyBase" label={`Số lượng (${selected?.baseUnitSnapshot || 'đơn vị gốc'})`} rules={qtyRules}><Input inputMode="decimal" /></Form.Item>
         {action === 'receive-undelivered' && <><Form.Item name="qualityCode" label="Phẩm cấp thực nhận" rules={required}><Select aria-label="Phẩm cấp thực nhận" onChange={() => form.setFieldValue('locationId', undefined)} options={[{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hỏng' }, { value: 'BLOCKED', label: 'Bị chặn' }]} /></Form.Item>
           <Form.Item name="packagingState" label="Bao bì thực nhận" rules={required}><Select aria-label="Bao bì thực nhận" options={[...receiptPackagingOptions]} /></Form.Item>
-          {packaging && packaging !== 'SEALED' && <Form.Item name="measuredVolumeMm3" label="Thể tích đo thực tế (mm³, nếu có)" rules={[{ validator: async (_, value: string) => { if (value && quantityError(value)) throw new Error(quantityError(value)); } }]}><Input inputMode="decimal" /></Form.Item>}
+          {packaging && packaging !== 'SEALED' && <Form.Item name="measuredVolumeMm3" label="Thể tích đo thực tế (m³, nếu có)" rules={[{ validator: async (_, value: string) => { if (value && volumeError(value)) throw new Error(volumeError(value)); } }]}><Input inputMode="decimal" /></Form.Item>}
           <Form.Item name="locationId" label="Vị trí nhập" rules={required}><RecordPicker kind="locations" title="Vị trí nhập" filters={{ warehouseId: doc.warehouse.id, locationKinds: quality === 'GOOD' ? 'STORAGE,RECEIVING' : 'QUARANTINE' }} /></Form.Item></>}
         <EvidenceUpload documentId={doc.id} onUploaded={id => form.setFieldValue('evidenceId', id)} />
         <Form.Item name="evidenceId" label="Chứng cứ" rules={required}><RecordPicker kind="evidence" title="Chứng cứ" filters={{ documentId: doc.id }} /></Form.Item>

@@ -82,7 +82,7 @@ export const UomsListPage: React.FC = () => {
       width: 160,
       render: (areaMm2?: string | null) =>
         areaMm2 ? (
-          <span className="text-xs text-text-secondary tabular-nums" title={`${Number(areaMm2).toLocaleString('vi-VN')} mm²`}>{formatAreaMm2(areaMm2)}</span>
+          <span className="text-xs text-text-secondary tabular-nums">{formatAreaMm2(areaMm2)}</span>
         ) : (
           '—'
         ),

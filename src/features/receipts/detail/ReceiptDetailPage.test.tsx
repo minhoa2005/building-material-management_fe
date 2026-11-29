@@ -457,7 +457,7 @@ it('displays full SKU, product specifications, receiving location, summary total
   expect(
     screen.getByText((_, el) => el?.tagName === 'DIV' && el.textContent === 'FP96.604A1 - Gạch lát PORCELAIN KT600x600 FP96.604 A1'),
   ).toBeInTheDocument();
-  expect(screen.getByText('KT: 600×600 mm')).toBeInTheDocument();
+  expect(screen.getByText('KT: 0,6 × 0,6 m')).toBeInTheDocument();
   expect(screen.queryByText(/Mô tả:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Chất liệu:/)).not.toBeInTheDocument();
   expect(screen.getByText('REC-01')).toBeInTheDocument();

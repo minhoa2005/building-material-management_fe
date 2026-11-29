@@ -3,6 +3,7 @@ import { InfoCircleOutlined, TagsOutlined } from '@ant-design/icons';
 import { Card, Tag, Typography } from '@shared/ui';
 import type { TileLot } from '@features/lots/types';
 import type { TileProductDetail } from '@features/products/types';
+import { formatMetreDimensions, formatMetres } from '@shared/lib/units';
 
 const { Text } = Typography;
 
@@ -60,14 +61,14 @@ export const LotProductSummaryCard: React.FC<LotProductSummaryCardProps> = ({
             <span className='text-text-secondary'>Kích thước danh định:</span>
             <div className='font-semibold text-text-main'>
               {product.dimensions
-                ? `${product.dimensions.length} × ${product.dimensions.width} mm`
-                : '800 × 800 mm'}
+                ? formatMetreDimensions(product.dimensions.length, product.dimensions.width)
+                : '0,8 × 0,8 m'}
             </div>
           </div>
           <div>
             <span className='text-text-secondary'>Độ dày men / xương:</span>
             <div className='font-semibold text-text-main'>
-              {product.dimensions?.thickness || 9.5} mm
+              {formatMetres(product.dimensions?.thickness || 9.5)}
             </div>
           </div>
           <div>

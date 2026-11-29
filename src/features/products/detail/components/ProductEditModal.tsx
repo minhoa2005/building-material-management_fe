@@ -8,6 +8,7 @@ import {
   type ProductOptionsResponse,
   type UpdateProductInput,
 } from '@features/products/api/productsApi';
+import { mmToM, mToMm } from '@shared/lib/units';
 
 interface ProductEditModalProps {
   product: ProductDetailItem;
@@ -21,9 +22,9 @@ type EditFields = Pick<UpdateProductInput,
 >;
 
 const dimensions = [
-  { field: 'lengthMm', label: 'Chiều dài (mm)' },
-  { field: 'widthMm', label: 'Chiều rộng (mm)' },
-  { field: 'heightMm', label: 'Chiều cao / độ dày (mm)' },
+  { field: 'lengthMm', label: 'Chiều dài (m)' },
+  { field: 'widthMm', label: 'Chiều rộng (m)' },
+  { field: 'heightMm', label: 'Chiều cao / độ dày (m)' },
 ] as const;
 
 const optionalFields = [
@@ -43,9 +44,9 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
   const initialValues: Partial<EditFields> = {
     name: product.name,
     categoryId: product.categoryId,
-    lengthMm: String(product.lengthMm ?? ''),
-    widthMm: String(product.widthMm ?? ''),
-    heightMm: String(product.heightMm ?? ''),
+    lengthMm: mmToM(product.lengthMm) ?? '',
+    widthMm: mmToM(product.widthMm) ?? '',
+    heightMm: mmToM(product.heightMm) ?? '',
     material: product.material,
     surface: product.surface,
     origin: product.origin,
@@ -58,6 +59,9 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
     try {
       await update({
         ...values,
+        lengthMm: mToMm(values.lengthMm) ?? values.lengthMm,
+        widthMm: mToMm(values.widthMm) ?? values.widthMm,
+        heightMm: mToMm(values.heightMm) ?? values.heightMm,
         id: product.id,
         expectedUpdatedAt: updatedAt,
         manufacturerCode,
@@ -152,7 +156,7 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
             {dimensions.map(({ field, label }) => (
               <Form.Item key={field} name={field} label={label} rules={[
                 { required: true, message: 'Nhập kích thước.' },
-                { pattern: /^(?=.*[1-9])\d+(\.\d{1,3}0*)?$/, message: 'Nhập số dương, tối đa 3 chữ số thập phân.' },
+                { pattern: /^(?=.*[1-9])\d+([.,]\d{1,6}0*)?$/, message: 'Nhập số mét dương, tối đa 6 chữ số thập phân.' },
               ]}>
                 <Input inputMode="decimal" />
               </Form.Item>

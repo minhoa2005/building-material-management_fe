@@ -62,7 +62,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
       <Select aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
         options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />
       {entry(row).packaging !== 'SEALED' && <label className="grid gap-1">
-        <span className="text-(length:--font-size-md)">Thể tích thực đo (mm³, tùy chọn)</span>
+        <span className="text-(length:--font-size-md)">Thể tích thực đo (m³, tùy chọn)</span>
         <Input placeholder="Để trống = tự ước tính theo lô" inputMode="decimal"
           className="min-w-56 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
           onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />

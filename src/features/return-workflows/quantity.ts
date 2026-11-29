@@ -1,3 +1,7 @@
+import { m3ToMm3 } from '@shared/lib/units';
+import { normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
+import type { LookupRow } from './api';
+
 // Match the API's six-decimal quantity contract without floating-point rounding.
 export function quantityUnits(value: string): bigint | undefined {
   if (!/^(0|[1-9]\d*)(\.\d{1,6})?$/.test(value)) return undefined;
@@ -19,10 +23,42 @@ export const receiptPackagingOptions = [
 ] as const;
 export type ReceiptPackaging = typeof receiptPackagingOptions[number]['value'];
 
-export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeMm3?: string):
+/** Measured volume is entered in m³ (29/11/2026); the API keeps mm³ with six decimals. */
+export function volumeError(valueM3: string | undefined): string | undefined {
+  const mm3 = m3ToMm3(valueM3);
+  return mm3 == null || quantityError(mm3) ? 'Nhập thể tích (m³) lớn hơn 0, tối đa 15 chữ số thập phân.' : undefined;
+}
+
+export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeM3?: string):
   { packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }[] | undefined {
   if ((quantityUnits(quantityBase) ?? 0n) <= 0n) return undefined;
+  const measuredVolumeMm3 = measuredVolumeM3?.trim() ? m3ToMm3(measuredVolumeM3) ?? undefined : undefined;
   return packagingState === 'OPEN' || packagingState === 'LOOSE'
     ? [{ packagingState, quantityBase, ...(measuredVolumeMm3 ? { measuredVolumeMm3 } : {}) }]
     : undefined;
+}
+
+export type ReturnQuantitySource = Pick<LookupRow, '_id' | 'unit' | 'baseUnitSnapshot' | 'baseUnitsPerPackage' | 'packagingSnapshot' | 'enteredUnit' | 'baseUnitsPerUnit' | 'wholeBaseUnits' | 'availableQty'>;
+
+export function returnRequestUnits(source?: ReturnQuantitySource): (UnitDescriptor & { code: string; name: string })[] {
+  if (!source) return [];
+  const units: (UnitDescriptor & { code: string; name: string })[] = [
+    { code: 'BASE', name: source.unit || source.baseUnitSnapshot || 'Đơn vị gốc', isBase: true },
+  ];
+  const perCarton = source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage;
+  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: 'Thùng', isCarton: true, basePerUnit: perCarton });
+  if (['m2', 'm²', 'mét vuông'].includes(source.enteredUnit?.toLowerCase() || '') && Number(source.baseUnitsPerUnit) > 0) {
+    units.push({ code: 'AREA', name: 'm²', areaMm2: '1000000', basePerUnit: source.baseUnitsPerUnit });
+  }
+  return units;
+}
+
+export function normalizeReturnRequestQuantity(value: string | undefined, unitCode: string | undefined, source?: ReturnQuantitySource) {
+  const unit = returnRequestUnits(source).find(entry => entry.code === (unitCode ?? 'BASE'));
+  if (!unit) return { qtyBase: '', error: 'Chọn đơn vị của dòng chứng từ nguồn.' };
+  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false);
+  return {
+    qtyBase: normalized.qtyBase,
+    error: normalized.error || quantityError(normalized.qtyBase, source?.availableQty ?? undefined, false, source?.wholeBaseUnits),
+  };
 }

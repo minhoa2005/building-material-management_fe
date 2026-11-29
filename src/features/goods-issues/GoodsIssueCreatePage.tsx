@@ -29,7 +29,12 @@ export function GoodsIssueCreatePage() {
   const manualReasonSelector = <Form.Item label="Lý do xuất" required>{reasonControl}</Form.Item>;
   return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Chọn lý do xuất kho để lập phiếu." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
     {options?.salesOnly ? <Alert type="error" title="Sales không lập phiếu xuất. Kho lập phiếu xuất từ yêu cầu mua hàng của khách." /> : !allowed && !transfer ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
-      {!options && catalogue.isFetching && selected !== 'TRANSFER' ? <p role="status">Đang tải danh mục tạo phiếu…</p> : !options && catalogue.error && selected !== 'TRANSFER' ? <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /></> : selected === 'SALE' ? <DirectIssueForm setLocked={setLocked} reasonSelector={manualReasonSelector} /> : selected === 'OTHER' ? <ManualIssueForm options={options} reason={selected} reasonSelector={manualReasonSelector} setLocked={setLocked} /> : <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected} initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked} /></>}
+      {!options && catalogue.isFetching && selected !== 'TRANSFER' ? <p role="status">Đang tải danh mục tạo phiếu…</p> : !options && catalogue.error && selected !== 'TRANSFER' ? <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /></> : selected === 'SALE' ? <DirectIssueForm setLocked={setLocked} reasonSelector={manualReasonSelector} /> : selected === 'OTHER' ? <ManualIssueForm options={options} reason={selected} reasonSelector={manualReasonSelector} setLocked={setLocked} /> : <>
+        {selected !== 'SUPPLIER_RETURN' && <SectionCard title="Lý do xuất">{reasonSelector}</SectionCard>}
+        <NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected}
+          initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked}
+          reasonSelector={selected === 'SUPPLIER_RETURN' ? manualReasonSelector : undefined} />
+      </>}
     </>}
   </PageContainer>;
 }

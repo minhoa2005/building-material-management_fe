@@ -18,6 +18,7 @@ import {
   type CreateLotInput,
 } from '@features/lots/api/lotsApi';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
+import { metreInputPattern, mToMm } from '@shared/lib/units';
 
 export const LotCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -69,9 +70,9 @@ export const LotCreatePage: React.FC = () => {
         notes: values.notes?.trim() || undefined,
         manufacturedOn: values.manufacturedOn || undefined,
         piecesPerCarton: Number(values.piecesPerCarton),
-        cartonLengthMm: String(values.cartonLengthMm).trim(),
-        cartonWidthMm: String(values.cartonWidthMm).trim(),
-        cartonHeightMm: String(values.cartonHeightMm).trim(),
+        cartonLengthMm: mToMm(values.cartonLengthMm) ?? '',
+        cartonWidthMm: mToMm(values.cartonWidthMm) ?? '',
+        cartonHeightMm: mToMm(values.cartonHeightMm) ?? '',
       };
 
       const res = await createLot(payload).unwrap();
@@ -274,9 +275,9 @@ export const LotCreatePage: React.FC = () => {
 
             {(
               [
-                ['cartonLengthMm', 'Dài thùng (mm)'],
-                ['cartonWidthMm', 'Rộng thùng (mm)'],
-                ['cartonHeightMm', 'Cao thùng (mm)'],
+                ['cartonLengthMm', 'Dài thùng (m)'],
+                ['cartonWidthMm', 'Rộng thùng (m)'],
+                ['cartonHeightMm', 'Cao thùng (m)'],
               ] as const
             ).map(([name, label]) => (
               <Form.Item
@@ -285,14 +286,14 @@ export const LotCreatePage: React.FC = () => {
                 label={`${label} (*)`}
                 rules={[
                   { required: true, message: 'Bắt buộc nhập.' },
-                  { pattern: /^\d+(\.\d{1,3})?$/, message: 'Số dương, tối đa 3 chữ số thập phân.' },
+                  { pattern: metreInputPattern(6), message: 'Số mét dương, tối đa 6 chữ số thập phân.' },
                   {
                     validator: (_, v) =>
-                      v && Number(v) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
+                      v && Number(String(v).replace(',', '.')) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
                   },
                 ]}
               >
-                <Input inputMode="decimal" placeholder="Ví dụ: 620" />
+                <Input inputMode="decimal" placeholder="Ví dụ: 0,62" />
               </Form.Item>
             ))}
           </div>

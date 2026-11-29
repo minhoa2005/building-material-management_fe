@@ -90,3 +90,23 @@ export function resizeZone(zone: Zone, handle: SlotHandle, delta: Point): Zone {
     slots: x.start || y.start ? slots.map(slot => ({ ...slot, x: fix(slot.x - x.start), y: fix(slot.y - y.start) })) : slots,
   };
 }
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+/**
+ * Moves several slots by one shift. `delta` is a world-space drag unless `local` is set (arrow keys use the zone's
+ * own axes). Each zone's shift is clamped so every selected slot in it stays inside, so the group keeps its shape.
+ */
+export function moveSlotGroup(zones: Zone[], ids: ReadonlySet<string>, delta: Point, local = false) {
+  const positions = new Map<string, Point>();
+  for (const zone of zones) {
+    const members = zone.slots.filter(slot => ids.has(slot.id));
+    if (!members.length) continue;
+    const r = (zone.rotation * Math.PI) / 180;
+    let dx = local ? delta.x : delta.x * Math.cos(r) + delta.y * Math.sin(r);
+    let dy = local ? delta.y : -delta.x * Math.sin(r) + delta.y * Math.cos(r);
+    dx = Math.min(Math.max(dx, ...members.map(s => -s.x)), ...members.map(s => zone.width - s.width - s.x));
+    dy = Math.min(Math.max(dy, ...members.map(s => -s.y)), ...members.map(s => zone.length - s.length - s.y));
+    for (const slot of members) positions.set(slot.id, { x: round2(slot.x + dx), y: round2(slot.y + dy) });
+  }
+  return positions;
+}

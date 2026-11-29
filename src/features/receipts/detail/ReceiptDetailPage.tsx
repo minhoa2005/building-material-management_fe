@@ -48,7 +48,7 @@ export function ReceiptDetailPage() {
   if (doc.documentKind === 'PURCHASE' && doc.purchase) {
     return <PurchaseReceiptDetail key={doc._id} receipt={doc.purchase} reload={() => void query.refetch()} />;
   }
-  return <SourceReceiptDetail receipt={doc} />;
+  return <SourceReceiptDetail receipt={doc} refresh={() => void query.refetch()} />;
 }
 
 function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument; reload: () => void }) {

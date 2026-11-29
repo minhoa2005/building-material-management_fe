@@ -10,6 +10,7 @@ vi.mock('./api',()=>({
  useWarehouseOptionsQuery:()=>({data:{warehouses:[{id:'wh',code:'K1',name:'Kho thật',clearHeightMm:'3250.00'}],products:[{id:'product',sku:'SKU',name:'Gạch thật'}],batches:[{id:'lot',productId:'product',manufacturerLot:'LOT-01'}],locations:[{id:'loc',warehouseId:'wh',code:'A1',name:'Ô A1'}],operations:['TRANSFER_RECEIPT']}}),
  useWarehouseCatalogueQuery:()=>({error:mocks.error,data:{items:[{id:'wh',code:'K1',name:'Kho thật',address:'',description:'',lengthMm:'10000',widthMm:'8000',clearHeightMm:'3000',isActive:true,updatedAt:'2026-11-12T00:00:00.000Z',locationCount:1,activeLocationCount:1}],total:1}}),
  useWarehouseDetailQuery:()=>({currentData:{id:'wh',name:'Kho thật',updatedAt:'2026-11-18T00:00:00.000Z',layout3d:{zones:[{name:'Khu A',slots:[{id:'slot1',name:'Ô 1',length:2,width:1.25}]}]}},data:{id:'wh',code:'K1',name:'Kho thật',locations:[]},refetch:vi.fn()}),useSaveWarehouseMutation:()=>[mocks.save,{isLoading:false}],
+ useWarehouseProductsQuery:(query:{limit:number})=>({currentData:{items:query.limit===1?[]:[{productId:'p',sku:'SKU-1',product:'Gạch thật',unit:'VIEN',packageUnit:'THUNG',cartons:12,looseQtyBase:'3',quantityBase:'123',custodyQtyBase:'0',locationCount:1,lots:[{batchId:'b',batch:'LOT-01',cartons:12,looseQtyBase:'3',quantityBase:'123',locations:['A1']}]}],total:1,page:1,limit:query.limit,productCount:1,totalCartons:12}}),
  useNativeLocationsQuery:(query:unknown)=>{mocks.locations(query);return {error:mocks.error,currentData:{items:mocks.locationItems,total:mocks.locationItems.length},refetch:vi.fn()};},
  useNativeLocationQuery:()=>({data:mocks.locationDetail,refetch:vi.fn()}),
  useSaveNativeLocationMutation:()=>[mocks.save,{isLoading:false}],
@@ -28,8 +29,11 @@ it('opens one warehouse without loading all locations on the catalogue',async()=
  expect(mocks.locations).not.toHaveBeenCalled();
  expect(screen.queryByRole('table')).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Xem chi tiết Kho thật'}));
+ expect(screen.getByText('Thùng nguyên trong kho').nextElementSibling).toHaveTextContent('12thùng');
+ expect(screen.getByRole('cell',{name:/12 ?thung ?\+ 3 vien lẻ/})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('tab',{name:/Vị trí lưu trữ/}));
  expect(screen.getByRole('heading',{name:'Vị trí lưu trữ trong Kho thật'})).toBeInTheDocument();
- expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',page:1});
+ expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',page:1,limit:10});
  fireEvent.change(screen.getByLabelText('Tìm vị trí trong kho'),{target:{value:'A1'}});
  await waitFor(()=>expect(mocks.locations.mock.lastCall?.[0]).toMatchObject({warehouseId:'wh',q:'A1',page:1}));
 });

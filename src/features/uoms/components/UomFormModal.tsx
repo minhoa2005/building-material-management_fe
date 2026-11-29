@@ -3,6 +3,7 @@ import { CloseOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Modal, Input, Alert, Button } from '@shared/ui';
 import { useCreateUomMutation, useUpdateUomMutation } from '../api/uomsApi';
 import type { Uom } from '../types';
+import { m2ToMm2, mm2ToM2 } from '@shared/lib/units';
 
 interface UomFormModalProps {
   open: boolean;
@@ -20,7 +21,7 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
 }) => {
   const [code, setCode] = useState(editingUom?.code ?? '');
   const [name, setName] = useState(editingUom?.name ?? '');
-  const [areaMm2, setAreaMm2] = useState(editingUom?.areaMm2 ?? '');
+  const [areaMm2, setAreaMm2] = useState(mm2ToM2(editingUom?.areaMm2) ?? '');
   const [formError, setFormError] = useState('');
 
   const [createUom, { isLoading: isCreating }] = useCreateUomMutation();
@@ -50,9 +51,10 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
       setFormError('Vui lòng nhập tên đơn vị tính.');
       return;
     }
-    const trimmedArea = areaMm2.trim();
+    // Entered in m²; the API keeps mm² (29/11/2026).
+    const trimmedArea = areaMm2.trim() ? m2ToMm2(areaMm2) ?? '-' : '';
     if (!isEdit && trimmedArea && !(/^\d{1,14}(\.\d{1,6})?$/.test(trimmedArea) && Number(trimmedArea) > 0)) {
-      setFormError('Diện tích (mm²) phải là số dương, tối đa 6 chữ số thập phân.');
+      setFormError('Diện tích (m²) phải là số dương, tối đa 12 chữ số thập phân.');
       return;
     }
 
@@ -130,19 +132,19 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">
-            Diện tích (mm²) {isEdit && <span className="text-text-muted font-normal">(Không thể đổi)</span>}
+            Diện tích (m²) {isEdit && <span className="text-text-muted font-normal">(Không thể đổi)</span>}
           </label>
           <Input
             value={areaMm2}
             onChange={(e) => setAreaMm2(e.target.value)}
             disabled={isEdit || isLoading}
-            placeholder="VD: 1000000 cho M2"
+            placeholder="VD: 1 cho M2"
             inputMode="decimal"
             maxLength={21}
           />
           {!isEdit && (
             <p className="mt-1 text-xs text-text-secondary">
-              Chỉ nhập cho đơn vị đo diện tích (m² = 1.000.000). Tự quy đổi theo kích thước gạch; không đổi được sau khi tạo.
+              Chỉ nhập cho đơn vị đo diện tích, tính bằng m² cho một đơn vị (M2 = 1). Tự quy đổi theo kích thước gạch; không đổi được sau khi tạo.
             </p>
           )}
         </div>

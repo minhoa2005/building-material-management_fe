@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Alert, Button, Card, PageContainer, PageHeader, Table, Tag, message } from '@shared/ui';
 import { formatDateTimeVi } from '@shared/lib/format';
 import { useLazyWorkflowEvidenceQuery, type WorkflowDocument } from '../../api';
@@ -5,20 +6,21 @@ import { inspectionPath, inspectionStatuses } from '../../inspectionLabels';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { errorText, status } from '../../workflow-ui';
+import { issuePath } from '@features/goods-issues/presentation';
 
 type CheckedLine = { key: string; lineId: string; quantity: string; result: string; note?: string };
 
-export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, customer, canOpenSupplierEditor }: {
-  doc: WorkflowDocument; inspectionId: string; parentPath: string; customer: boolean; canOpenSupplierEditor: boolean;
+export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, customer, canOpenSupplierEditor, correctionAction }: {
+  doc: WorkflowDocument; inspectionId: string; parentPath: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
 }) {
   const [getEvidence, { isFetching }] = useLazyWorkflowEvidenceQuery();
   const customerRecord = customer ? doc.inspections?.find(record => record._id === inspectionId) : undefined;
   const supplierRecord = customer ? undefined : doc.preDispatchInspections?.find(record => record._id === inspectionId);
   const batch = customerRecord ? (doc.inspections ?? []).filter(record => customerRecord.returnVersion == null
     ? record._id === customerRecord._id : record.returnVersion === customerRecord.returnVersion) : [];
-  const lines: CheckedLine[] = supplierRecord?.lines.map(line => ({
-    key: line.itemId, lineId: line.itemId, quantity: line.qtyBase, result: line.condition,
-  })) ?? batch.flatMap(record => record.portions.length
+  const lines: CheckedLine[] = supplierRecord?.lines.flatMap(line => (line.parts?.length ? line.parts : [line]).map((part, index) => ({
+    key: `${line.itemId}:${index}`, lineId: line.itemId, quantity: part.qtyBase, result: part.condition,
+  }))) ?? batch.flatMap(record => record.portions.length
     ? record.portions.map((portion, i) => ({
         key: `${record._id}:${i}`, lineId: record.returnLineId, quantity: portion.quantityBase ?? '0',
         result: status(portion.eligibilityStatus), note: portion.reason,
@@ -26,9 +28,14 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, custom
     : [{ key: record._id, lineId: record.returnLineId, quantity: '0', result: 'Không nhận hàng' }]);
   const evidenceIds = new Set(supplierRecord?.evidenceIds ?? batch.flatMap(record => record.portions.flatMap(portion => portion.evidenceIds ?? [])));
   const evidence = doc.evidence?.filter(file => evidenceIds.has(file._id ?? file.id ?? '')) ?? [];
-  const state = supplierRecord ? inspectionStatuses[supplierRecord.status] : inspectionStatuses.CONFIRMED;
+  const correction = doc.inspectionCorrections?.find(row => row.returnVersion === customerRecord?.returnVersion);
+  const replaced = customerRecord?.replacesReturnVersion && doc.inspections?.find(row => row.returnVersion === customerRecord.replacesReturnVersion);
+  const state = supplierRecord ? inspectionStatuses[supplierRecord.status] : correction ? inspectionStatuses.CANCELLED : inspectionStatuses.CONFIRMED;
   const recordedAt = customerRecord?.inspectedAt ?? supplierRecord?.inspectedAt;
-  const items = new Map((doc.lines ?? []).map(line => [line._id, line]));
+  const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(line => [line._id, line]));
+  const issues = supplierRecord ? (doc.linkedDocuments ?? []).flatMap(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' &&
+    link.document && (supplierRecord.dispatchIds?.includes(link.document._id) ||
+      (supplierRecord.status === 'CONFIRMED' && link.document.workflowStatus === 'DRAFT')) ? [link.document] : []) : [];
 
   return <PageContainer>
     <PageHeader title={customer ? 'Phiếu kiểm hàng khách trả' : 'Phiếu kiểm trước khi trả NCC'} subtitle={doc.documentNo}
@@ -36,12 +43,20 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, custom
       extra={<div className="flex flex-wrap gap-2">
         <Button variant="outline" to={inspectionPath}>Về danh sách phiếu kiểm</Button>
         <Button variant="outline" to={parentPath}>Mở đề nghị trả hàng</Button>
+        {correctionAction}
         {supplierRecord && canOpenSupplierEditor && <Button type="primary" to={`${parentPath}?inspection=supplier&from=return-inspections`}>Mở thao tác kiểm</Button>}
       </div>} />
     {!customerRecord && !supplierRecord ? <Alert type="warning" showIcon message="Phiếu kiểm này không còn khả dụng." />
       : <Card title="Kết quả kiểm hàng" extra={<Tag color={state.color}>{state.label}</Tag>}>
         <div className="space-y-4">
           <p className="text-text-secondary">Thời điểm ghi nhận: {formatDateTimeVi(recordedAt)}</p>
+          {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
+          {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
+          {issues.length > 0 && <div className="flex flex-wrap gap-2">
+            {issues.map(issue => <Button key={issue._id} to={issuePath(issue._id)}>Mở {issue.documentNo}</Button>)}
+            {issues.length > 1 && supplierRecord?.status === 'CONFIRMED' && canOpenSupplierEditor &&
+              <Button type="primary" to={`${parentPath}?posting=dispatch`}>Mở các phiếu để xuất cùng nhau</Button>}
+          </div>}
           <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} columns={[
             { title: 'Hàng hóa', render: (_, row) => {
               const item = items.get(row.lineId);

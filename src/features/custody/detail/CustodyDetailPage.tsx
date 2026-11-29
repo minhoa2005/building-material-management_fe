@@ -7,18 +7,20 @@ import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { formatQuantity } from '@shared/lib/format';
-import { quantityError } from '@features/return-workflows/quantity';
+import { volumeError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import type { ReceivingDocumentLine } from '@features/receiving/api/receivingApi';
 import { useCancelCustodyReceiptMutation, useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
 import { CustodyReverseModal } from './CustodyReverseModal';
 import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';
+import { CustodyStockSummary } from './CustodyStockSummary';
 import {
   ProductSpecificationCell,
   formatCartons,
   useProductSpecLookup,
 } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
+import { m3ToMm3 } from '@shared/lib/units';
 
 const qualities: Record<string, string> = { GOOD: 'Đạt', DAMAGED: 'Hư hỏng', PENDING: 'Chờ kiểm', BLOCKED: 'Cách ly' };
 const statusLabels: Record<string, string> = {
@@ -85,7 +87,7 @@ export function CustodyDetailPage() {
   const target = (line: ReceivingDocumentLine) => destinations[line._id] ?? locations[0]?._id;
   const measured = (line: ReceivingDocumentLine) => line.details.packagingCondition !== 'SEALED';
   const valid = lines.length > 0
-    && lines.every(row => target(row) && (!measured(row) || !volumes[row._id] || !quantityError(volumes[row._id])));
+    && lines.every(row => target(row) && (!measured(row) || !volumes[row._id] || !volumeError(volumes[row._id])));
 
   const handlePost = async () => {
     if (!editable || (!command.retry && !valid)) return;
@@ -99,7 +101,7 @@ export function CustodyDetailPage() {
             lineId: line._id, portions: [{
               packagingState: line.details.packagingCondition === 'LOOSE' ? 'LOOSE' : 'OPEN',
               quantityBase: line.qtyBase,
-              ...(volumes[line._id] ? { measuredVolumeMm3: volumes[line._id] } : {}),
+              ...(volumes[line._id] ? { measuredVolumeMm3: m3ToMm3(volumes[line._id])! } : {}),
             }],
           })),
         },
@@ -208,6 +210,7 @@ export function CustodyDetailPage() {
           render: (_, row) => {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
             const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+            if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
             const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
             return (
@@ -233,7 +236,7 @@ export function CustodyDetailPage() {
             onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
           row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
         ...(editable && lines.some(measured) ? [{
-          title: 'Thể tích thực đo (mm³, tùy chọn)',
+          title: 'Thể tích thực đo (m³, tùy chọn)',
           render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ? (
             <Input
               aria-label="Thể tích thực đo"
