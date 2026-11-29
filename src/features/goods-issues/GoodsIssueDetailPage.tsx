@@ -7,7 +7,8 @@ import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton'
 import { useHasPermission } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useGoodsIssueQuery, useUpdateGoodsIssueMutation, useGoodsIssueCommandMutation, useConfirmIssuePickingMutation, type GoodsIssue, type IssueTask } from './api';
-import { dateLabel, errorText, issueStatuses } from './presentation';
+import { dateLabel, errorText, isSupplierIssue, issueStatuses } from './presentation';
+import { SupplierIssueWorkspace } from './SupplierIssueWorkspace';
 import { QuantityField, quantityError, focusInvalid } from './QuantityField';
 import { ManualPickingForm } from './ManualPickingForm';
 import { DirectIssueWorkspace } from './DirectSales';
@@ -20,6 +21,8 @@ export function GoodsIssueDetailPage() {
   if (!allowed) return <PageContainer><Alert type="error" title="Bạn không có quyền xem phiếu xuất." /></PageContainer>;
   if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu xuất…" />;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;
+  if (isSupplierIssue(query.currentData.header.issueKind)) return <SupplierIssueWorkspace key={id} doc={query.currentData}
+    readError={!!query.error} refresh={() => void query.refetch()} />;
   if (!isGoodsIssueKindVisible(query.currentData.header.issueKind, query.currentData.header.fulfillmentMode)) return <PageContainer><Alert type="warning" title="Phiếu xuất bán theo yêu cầu mua hàng nội bộ không nằm trong màn hình này." /><Button to="/goods-issues">Danh sách phiếu xuất</Button></PageContainer>;
   if (query.currentData.header.fulfillmentMode === 'DIRECT') return <DirectIssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;
   return <IssueWorkspace key={id} doc={query.currentData} readError={!!query.error} refresh={() => void query.refetch()} />;

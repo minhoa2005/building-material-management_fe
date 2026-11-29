@@ -13,6 +13,7 @@ import type { ReceivingDocumentLine } from '@features/receiving/api/receivingApi
 import { useCancelCustodyReceiptMutation, useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
 import { CustodyReverseModal } from './CustodyReverseModal';
 import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';
+import { CustodyStockSummary } from './CustodyStockSummary';
 import {
   ProductSpecificationCell,
   formatCartons,
@@ -209,6 +210,7 @@ export function CustodyDetailPage() {
           render: (_, row) => {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
             const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+            if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
             const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
             return (

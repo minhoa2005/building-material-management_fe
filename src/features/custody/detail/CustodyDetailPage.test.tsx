@@ -87,21 +87,33 @@ it('blocks posting when the warehouse has no custody or quarantine location', as
 it('shows a posted receipt read-only without resolution actions', async () => {
   server.use(http.get('*/custody-receipts/hold', () => wrap({
     ...draft, workflowStatus: 'POSTED', capabilities: { post: false },
-    items: [{ ...draft.items[0], holdingLocationCode: 'QA-1' }],
+    items: [{ ...draft.items[0], holdingLocationCode: 'QA-1', qtyBase: '6', baseUnitSnapshot: 'Viên',
+      custodyBalanceQty: '3', custodyStocktakeDeltaQty: '-3', returnAvailableQty: '3' }],
   })));
   renderPage();
   expect(await screen.findByText('Đang tạm giữ')).toBeInTheDocument();
   expect(screen.getByText('QA-1')).toBeInTheDocument();
+  const quantities = screen.getByLabelText('Số lượng tạm giữ');
+  expect(quantities).toHaveTextContent(/Đã nhận\s*6 Viên/);
+  expect(quantities).toHaveTextContent(/Điều chỉnh kiểm kê\s*-3 Viên/);
+  expect(quantities).toHaveTextContent(/Tồn tại vị trí\s*3 Viên/);
+  expect(quantities).toHaveTextContent(/Còn được trả\s*3 Viên/);
   expect(screen.queryByRole('button', { name: /Cất giữ|Quyết định|Kiểm định lại|Trả NCC/ })).not.toBeInTheDocument();
 });
 
-it('starts a supplier return from the posted custody source without a defect report', async () => {
+it.each([
+  { action: 'Gửi trả', unit: 'Thùng', quantity: '1', expected: '4', draftOnly: false },
+  { action: 'Lưu nháp', unit: 'Viên', quantity: '3', expected: '3', draftOnly: true },
+])('uses the posted custody source with $action', async ({ action, unit, quantity, expected, draftOnly }) => {
   let body: unknown;
   server.use(
     http.get('*/custody-receipts/hold', () => wrap({
       ...draft, workflowStatus: 'POSTED', header: { ...draft.header, supplierId: 'supplier' },
       capabilities: { post: false, createSupplierReturn: true },
-      items: [{ ...draft.items[0], custodyBalanceId: 'balance', returnAvailableQty: '5', baseUnitSnapshot: 'Viên' }],
+      items: [{ ...draft.items[0], productSkuSnapshot: 'AP6601', lotLabelSnapshot: 'AP6601-260915-A', holdingLocationCode: 'CUSTODY-05',
+        custodyBalanceId: 'balance', qtyBase: '6', custodyBalanceQty: draftOnly ? '3' : '5',
+        custodyStocktakeDeltaQty: draftOnly ? '-3' : '-1', returnAvailableQty: draftOnly ? '3' : '5',
+        baseUnitSnapshot: 'Viên', packagingSnapshot: { baseUnitsPerPackage: '4' } }],
     })),
     http.post('*/supplier-returns', async ({ request }) => { body = await request.json(); return wrap({ id: 'SR-1' }); }),
   );
@@ -111,16 +123,30 @@ it('starts a supplier return from the posted custody source without a defect rep
     <Route path="/supplier-returns/:id" element={<div>Supplier agreement stage</div>} />
   </Routes></MemoryRouter></Provider>);
   fireEvent.click(await screen.findByRole('button', { name: /Trả NCC/ }));
-  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '6' } });
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('heading', { name: 'Danh sách sản phẩm' })).toBeInTheDocument();
+  expect(dialog.getByRole('cell', { name: /AP6601 - Gạch men/ })).toBeInTheDocument();
+  expect(dialog.getByRole('cell', { name: 'CRCV-1' })).toBeInTheDocument();
+  expect(dialog.getByRole('cell', { name: /AP6601-260915-A/ })).toBeInTheDocument();
+  expect(dialog.getByLabelText('Số lượng tạm giữ')).toHaveTextContent(draftOnly ? /Còn được trả\s*3 Viên/ : /Còn được trả\s*5 Viên/);
+  expect(dialog.getByText('CUSTODY-05')).toBeInTheDocument();
+  const quantityInput = dialog.getByRole('textbox', { name: 'Số lượng trả' });
+  fireEvent.change(quantityInput, { target: { value: '6' } });
   fireEvent.change(screen.getByLabelText('Lý do trả'), { target: { value: 'Gạch nứt khi kiểm nhận' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
-  expect(await screen.findByText('Số lượng vượt mức 5 được hiển thị.')).toBeInTheDocument();
+  fireEvent.click(dialog.getByRole('button', { name: action }));
+  expect(await screen.findByText(`Số lượng vượt mức ${draftOnly ? '3' : '5'} được hiển thị.`)).toBeInTheDocument();
   expect(body).toBeUndefined();
-  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '4' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
+  if (unit === 'Thùng') {
+    fireEvent.mouseDown(dialog.getByRole('combobox', { name: 'Đơn vị nhập' }));
+    fireEvent.click(await screen.findByText('Thùng', { exact: true }));
+  }
+  fireEvent.change(quantityInput, { target: { value: quantity } });
+  fireEvent.click(dialog.getByRole('button', { name: action }));
+  if (!draftOnly) fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
   expect(await screen.findByText('Supplier agreement stage')).toBeInTheDocument();
   expect(body).toMatchObject({ warehouseId: 'wh', supplierId: 'supplier', note: 'Gạch nứt khi kiểm nhận',
-    lines: [{ originLineId: 'sealed', balanceId: 'balance', qtyBase: '4' }], idempotencyKey: expect.any(String) });
+    lines: [{ originLineId: 'sealed', balanceId: 'balance', qtyBase: expected }], idempotencyKey: expect.any(String) });
+  expect((body as { saveDraft?: boolean }).saveDraft).toBe(draftOnly || undefined);
   expect(body).not.toHaveProperty('defectHoldId');
 });
 

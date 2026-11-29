@@ -27,14 +27,14 @@ export function isDocumentKindVisible(kind: unknown) {
 
 // 26/11/2026: sales goods issues raised from a customer purchase request (DIRECT) are shown again.
 export function isGoodsIssueKindVisible(kind: unknown, _fulfillmentMode?: unknown) {
-  return kind === 'OTHER' || kind === 'SALE';
+  return kind === 'OTHER' || kind === 'SALE' || kind === 'SUPPLIER_RETURN' || kind === 'SUPPLIER_CUSTODY_RELEASE';
 }
 
 // Shortcut responses omit the document kind for mixed receipt and issue routes.
 export function isOperationalShortcutVisible(href: string) {
   if (!isSalesRouteVisible(href)) return false;
   const documentId = href.split(/[/?#]/)[2] ?? '';
-  if (matchesPath(href, '/goods-issues')) return /^(PXK|PXB)-/i.test(documentId);
+  if (matchesPath(href, '/goods-issues')) return /^(PXK|PXB|PXNCC|PXGH)-/i.test(documentId);
   if (matchesPath(href, '/receipts')) return /^(PNM|PNK|PNKT|PNGHTB|PN%C4%90C|PNĐC)-/i.test(documentId);
   return true;
 }

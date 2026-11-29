@@ -4,8 +4,8 @@ import type { Resource } from './workflow-ui';
 import { quantityLabel } from './WorkflowQuantity';
 
 const stages: Partial<Record<Resource, [keyof QuantityProgress, string][]>> = {
-  'customer-returns': [['requested', 'Đề nghị'], ['inspected', 'Thực đến'], ['accepted', 'Chấp nhận'], ['received', 'Đã nhập'], ['remaining', 'Còn được nhập'], ['custodyRemaining', 'Còn giữ hộ']],
-  'supplier-returns': [['requested', 'Đề nghị'], ['agreed', 'Thỏa thuận'], ['dispatched', 'Đã bàn giao'], ['acknowledged', 'NCC nhận hợp lệ'], ['remaining', 'Còn bàn giao']],
+  'customer-returns': [['requested', 'Đề nghị'], ['inspected', 'Thực đến'], ['accepted', 'Chấp nhận'], ['received', 'Đã nhập'], ['remaining', 'Còn được nhập'], ['awaitingArrival', 'Chưa mang đến'], ['shortClosed', 'Đã chốt thiếu'], ['custodyRemaining', 'Còn giữ hộ']],
+  'supplier-returns': [['requested', 'Đề nghị'], ['agreed', 'Thỏa thuận'], ['dispatched', 'Đã bàn giao'], ['acknowledged', 'NCC nhận hợp lệ'], ['remaining', 'Còn bàn giao'], ['shortClosed', 'Đã chốt thiếu']],
   defects: [['requested', 'Báo nghi lỗi'], ['processed', 'Đã xử lý'], ['remaining', 'Còn bị chặn']],
 };
 

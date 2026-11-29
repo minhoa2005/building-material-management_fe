@@ -1,4 +1,7 @@
 import { m3ToMm3 } from '@shared/lib/units';
+import { normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
+import type { LookupRow } from './api';
+
 // Match the API's six-decimal quantity contract without floating-point rounding.
 export function quantityUnits(value: string): bigint | undefined {
   if (!/^(0|[1-9]\d*)(\.\d{1,6})?$/.test(value)) return undefined;
@@ -33,4 +36,29 @@ export function receiptPortions(packagingState: string | undefined, quantityBase
   return packagingState === 'OPEN' || packagingState === 'LOOSE'
     ? [{ packagingState, quantityBase, ...(measuredVolumeMm3 ? { measuredVolumeMm3 } : {}) }]
     : undefined;
+}
+
+export type ReturnQuantitySource = Pick<LookupRow, '_id' | 'unit' | 'baseUnitSnapshot' | 'baseUnitsPerPackage' | 'packagingSnapshot' | 'enteredUnit' | 'baseUnitsPerUnit' | 'wholeBaseUnits' | 'availableQty'>;
+
+export function returnRequestUnits(source?: ReturnQuantitySource): (UnitDescriptor & { code: string; name: string })[] {
+  if (!source) return [];
+  const units: (UnitDescriptor & { code: string; name: string })[] = [
+    { code: 'BASE', name: source.unit || source.baseUnitSnapshot || 'Đơn vị gốc', isBase: true },
+  ];
+  const perCarton = source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage;
+  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: 'Thùng', isCarton: true, basePerUnit: perCarton });
+  if (['m2', 'm²', 'mét vuông'].includes(source.enteredUnit?.toLowerCase() || '') && Number(source.baseUnitsPerUnit) > 0) {
+    units.push({ code: 'AREA', name: 'm²', areaMm2: '1000000', basePerUnit: source.baseUnitsPerUnit });
+  }
+  return units;
+}
+
+export function normalizeReturnRequestQuantity(value: string | undefined, unitCode: string | undefined, source?: ReturnQuantitySource) {
+  const unit = returnRequestUnits(source).find(entry => entry.code === (unitCode ?? 'BASE'));
+  if (!unit) return { qtyBase: '', error: 'Chọn đơn vị của dòng chứng từ nguồn.' };
+  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false);
+  return {
+    qtyBase: normalized.qtyBase,
+    error: normalized.error || quantityError(normalized.qtyBase, source?.availableQty ?? undefined, false, source?.wholeBaseUnits),
+  };
 }
