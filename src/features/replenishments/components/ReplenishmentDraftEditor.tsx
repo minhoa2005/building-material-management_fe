@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Card, Checkbox, Dialog, Form, Input, TableSkeleton, message, Tag } from '@shared/ui';
@@ -7,12 +7,15 @@ import {
   useEvaluateReplenishmentMutation,
   useGetReplenishmentLotOptionsInfiniteQuery,
   useGetReplenishmentOptionsQuery,
+  useSuggestReplenishmentMutation,
   useUpdateReplenishmentMutation,
 } from '../api/replenishmentsApi';
 import type {
   CreateReplenishmentInput,
   CreateReplenishmentLineInput,
+  LineSuggestionState,
   ReplenishmentEvaluation,
+  ReplenishmentLineSuggestion,
   ReplenishmentOptionProduct,
   ReplenishmentSourceInput,
   UpdateReplenishmentInput,
@@ -29,7 +32,21 @@ import { ReplenishmentSidebarInfo } from './ReplenishmentSidebarInfo';
 
 interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
+  _rowKey?: string;
   sourceChoice?: string;
+}
+
+interface StoredSuggestionEntry {
+  signature: string;
+  suggestion?: ReplenishmentLineSuggestion;
+  error?: boolean;
+}
+
+interface SuggestionTarget {
+  rowKey: string;
+  productId: string;
+  source: ReplenishmentSourceInput;
+  signature: string;
 }
 
 interface DraftValues {
@@ -164,7 +181,6 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
   const [form] = Form.useForm<DraftValues>();
   const [error, setError] = useState('');
-  const [evaluationResult, setEvaluationResult] = useState<{ input: string; data: ReplenishmentEvaluation[] }>({ input: '', data: [] });
   const [uncertain, setUncertain] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [submitWarnings, setSubmitWarnings] = useState<EvaluationWarningItem[]>([]);
@@ -177,7 +193,6 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   const [invalidLineNos, setInvalidLineNos] = useState<number[]>([]);
   const pending = useRef<PendingSave | null>(null);
   const busy = useRef(false);
-  const evaluationSeq = useRef(0);
 
   // Pre-query for lot options to ensure hook subscription and skip initial state
   useGetReplenishmentLotOptionsInfiniteQuery(
@@ -193,10 +208,17 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   const [create, { isLoading: creating }] = useCreateReplenishmentMutation();
   const [update, { isLoading: updating }] = useUpdateReplenishmentMutation();
   const [evaluate, { isLoading: evaluating }] = useEvaluateReplenishmentMutation();
+  const [suggestReplenishment] = useSuggestReplenishmentMutation();
   const saving = creating || updating;
 
+  const [suggestionEntries, setSuggestionEntries] = useState<Record<string, StoredSuggestionEntry>>({});
+  const rowKeySeq = useRef(0);
+  const suggestionSeqRef = useRef(0);
+  const requestedSignaturesRef = useRef<Map<string, string>>(new Map());
+  const latestTargetsRef = useRef<SuggestionTarget[]>([]);
+
   const products = options?.data?.products || [];
-  const sources = options?.data?.sources || [];
+  const sources = useMemo(() => options?.data?.sources || [], [options?.data?.sources]);
   const warehouses = options?.data?.warehouses || [];
 
   const defaultWarehouseId = warehouses[0]?.id;
@@ -207,12 +229,19 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     }
   }, [defaultWarehouseId, form, initialData]);
 
-  const lines: DraftLine[] = Form.useWatch('lines', form) || [];
+  const watchedLines: DraftLine[] | undefined = Form.useWatch('lines', form);
+  const lines: DraftLine[] = useMemo(() => {
+    const storeLines: DraftLine[] = form.getFieldValue('lines') || [];
+    if (!watchedLines) return storeLines;
+    return watchedLines.map((line, index) => ({
+      ...(storeLines[index] || {}),
+      ...(line || {}),
+    }));
+  }, [form, watchedLines]);
   const warehouseId = Form.useWatch('warehouseId', form);
-  const neededOn = Form.useWatch('neededOn', form);
   const effectiveWarehouseId = warehouseId || form.getFieldValue('warehouseId');
 
-  const sourceFor = (line: DraftLine): ReplenishmentSourceInput => {
+  const sourceFor = useCallback((line: DraftLine): ReplenishmentSourceInput => {
     if (
       line.source &&
       line.source.triggerType &&
@@ -252,32 +281,133 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
       ...(doc.documentType !== 'stocktakes' && { itemId: item.id }),
       version: doc.version,
     };
-  };
+  }, [sources]);
 
-  // Bind results to the full request, including source versions and evaluation-relevant notes.
-  const evaluationInput = JSON.stringify({
-    warehouseId: effectiveWarehouseId,
-    neededOn: neededOn || form.getFieldValue('neededOn'),
-    ...(initialData && { requestId: initialData.id }),
-    lines: lines.map((line) => ({
-      productId: line.productId,
-      source: sourceFor(line),
-      ...(line.id && { id: line.id }),
-      ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
-      ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
-      ...(line.lotId?.trim() ? { lotId: line.lotId.trim() } : {}),
-      ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
-    })),
-  });
-  const evaluations = evaluationResult.input === evaluationInput ? evaluationResult.data : [];
-  const setEvaluations = useCallback((data: ReplenishmentEvaluation[]) => {
-    setEvaluationResult({ input: evaluationInput, data });
-  }, [evaluationInput]);
+  const validSuggestionTargets = useMemo<SuggestionTarget[]>(() => {
+    if (!effectiveWarehouseId) return [];
+    const targets: SuggestionTarget[] = [];
+    lines.forEach((line, index) => {
+      if (!line?.productId) return;
+      const rowKey = line._rowKey || line.id || `line-${index}`;
+      const source = sourceFor(line);
+      const sourceKey = `${source.triggerType}|${source.documentType ?? ''}|${source.documentId ?? ''}|${source.itemId ?? ''}|${source.version ?? ''}`;
+      const signature = `${effectiveWarehouseId}|${line.productId}|${sourceKey}`;
+      targets.push({ rowKey, productId: line.productId, source, signature });
+    });
+    return targets;
+  }, [effectiveWarehouseId, lines, sourceFor]);
 
-  const invalidateEvaluation = () => {
-    setEvaluations([]);
-    setInvalidLineNos([]);
-  };
+  const suggestionScanKey = useMemo(
+    () => validSuggestionTargets.map((item) => `${item.rowKey}=${item.signature}`).join(';'),
+    [validSuggestionTargets],
+  );
+
+  const initialRequestId = initialData?.id;
+
+  useEffect(() => {
+    latestTargetsRef.current = validSuggestionTargets;
+  }, [validSuggestionTargets]);
+
+  useEffect(() => {
+    const currentTargets = latestTargetsRef.current;
+
+    if (!canEvaluate || !effectiveWarehouseId || currentTargets.length === 0) {
+      suggestionSeqRef.current += 1;
+      requestedSignaturesRef.current.clear();
+      return;
+    }
+
+    const activeKeys = new Set(currentTargets.map((item) => item.rowKey));
+    for (const key of requestedSignaturesRef.current.keys()) {
+      if (!activeKeys.has(key)) {
+        requestedSignaturesRef.current.delete(key);
+      }
+    }
+
+    const needsFetch = currentTargets.some(
+      (item) => requestedSignaturesRef.current.get(item.rowKey) !== item.signature,
+    );
+    if (!needsFetch) return;
+
+    const requestSeq = ++suggestionSeqRef.current;
+    const snapshot = currentTargets;
+
+    const timer = window.setTimeout(() => {
+      const nextRequested = new Map<string, string>();
+      snapshot.forEach((item) => nextRequested.set(item.rowKey, item.signature));
+      requestedSignaturesRef.current = nextRequested;
+
+      void suggestReplenishment({
+        warehouseId: effectiveWarehouseId,
+        ...(initialRequestId ? { requestId: initialRequestId } : {}),
+        lines: snapshot.map((item) => ({
+          productId: item.productId,
+          source: item.source,
+        })),
+      })
+        .unwrap()
+        .then((response) => {
+          if (requestSeq !== suggestionSeqRef.current) return;
+          const activeByKey = new Map(
+            latestTargetsRef.current.map((item) => [item.rowKey, item.signature]),
+          );
+          const items = response?.data || [];
+          setSuggestionEntries((prev) => {
+            const next: Record<string, StoredSuggestionEntry> = {};
+            for (const [k, v] of Object.entries(prev)) {
+              if (activeByKey.get(k) === v.signature) next[k] = v;
+            }
+            snapshot.forEach((target, idx) => {
+              if (activeByKey.get(target.rowKey) !== target.signature) return;
+              const matched = items[idx];
+              next[target.rowKey] = matched
+                ? { signature: target.signature, suggestion: matched }
+                : { signature: target.signature, error: true };
+            });
+            return next;
+          });
+        })
+        .catch(() => {
+          if (requestSeq !== suggestionSeqRef.current) return;
+          const activeByKey = new Map(
+            latestTargetsRef.current.map((item) => [item.rowKey, item.signature]),
+          );
+          setSuggestionEntries((prev) => {
+            const next: Record<string, StoredSuggestionEntry> = {};
+            for (const [k, v] of Object.entries(prev)) {
+              if (activeByKey.get(k) === v.signature) next[k] = v;
+            }
+            snapshot.forEach((target) => {
+              if (activeByKey.get(target.rowKey) !== target.signature) return;
+              next[target.rowKey] = { signature: target.signature, error: true };
+            });
+            return next;
+          });
+        });
+    }, 200);
+
+    return () => window.clearTimeout(timer);
+  }, [canEvaluate, effectiveWarehouseId, initialRequestId, suggestReplenishment, suggestionScanKey]);
+
+  const suggestionsByKey = useMemo<Record<string, LineSuggestionState>>(() => {
+    const map: Record<string, LineSuggestionState> = {};
+    if (!canEvaluate || !effectiveWarehouseId) return map;
+    for (const target of validSuggestionTargets) {
+      const entry = suggestionEntries[target.rowKey];
+      if (!entry || entry.signature !== target.signature) {
+        map[target.rowKey] = { loading: true };
+      } else {
+        map[target.rowKey] = {
+          loading: false,
+          suggestion: entry.suggestion,
+          error: entry.error,
+        };
+      }
+    }
+    return map;
+  }, [canEvaluate, effectiveWarehouseId, suggestionEntries, validSuggestionTargets]);
+
+  const invalidateEvaluation = () => setInvalidLineNos([]);
 
   const captureError = useCallback((cause: unknown) => {
     if (!cause || typeof cause !== 'object' || 'errorFields' in cause) {
@@ -286,10 +416,6 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     const failure = cause as RequestError;
     if ('status' in failure || 'data' in failure) {
       setError(failure.data?.message || 'Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.');
-      const latest = failure.data?.details?.latestEvaluations;
-      if (failure.data?.code === 'ERR-RR-409-004' && latest?.length) {
-        setEvaluations(latest);
-      }
       const invalid = failure.data?.details?.invalidLines;
       if (invalid?.length) {
         setInvalidLineNos(invalid.map((item) => item.lineNo));
@@ -297,31 +423,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
       return failure;
     }
     return failure;
-  }, [setEvaluations]);
-
-  useEffect(() => {
-    if (!canEvaluate || uncertain) return;
-    const request = JSON.parse(evaluationInput) as Parameters<typeof evaluate>[0];
-    const evalId = ++evaluationSeq.current;
-    if (!request.warehouseId || !request.neededOn || !request.lines.length || request.lines.some((line) => !line.productId)) return;
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const response = await evaluate(request).unwrap();
-        if (!cancelled && evalId === evaluationSeq.current) {
-          setEvaluations(response.data);
-          setError('');
-        }
-      } catch (cause) {
-        if (!cancelled && evalId === evaluationSeq.current) {
-          captureError(cause);
-        }
-      }
-    }, 350);
-
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [evaluationInput, evaluate, canEvaluate, uncertain, setEvaluations, captureError]);
+  }, []);
 
   const executeSave = async (
     values: DraftValues,
@@ -405,26 +507,21 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
           return;
         }
 
-        // Tự động đảm bảo kết quả đánh giá mới nhất trước khi lưu/gửi duyệt
-        let activeEvaluations = evaluations;
-        if (activeEvaluations.length !== values.lines.length) {
-          const response = await evaluate({
-            warehouseId: values.warehouseId,
-            neededOn: values.neededOn,
-            ...(initialData && { requestId: initialData.id }),
-            lines: values.lines.map((line) => ({
-              productId: line.productId,
-              source: sourceFor(line),
-              ...(line.id && { id: line.id }),
-              ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
-              ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
-              ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
-              ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
-            })),
-          }).unwrap();
-          activeEvaluations = response.data;
-          setEvaluations(activeEvaluations);
-        }
+        // Evaluate once per save: the form is complete here, so no half-filled line can fail the batch.
+        const { data: activeEvaluations } = await evaluate({
+          warehouseId: values.warehouseId,
+          neededOn: values.neededOn,
+          ...(initialData && { requestId: initialData.id }),
+          lines: values.lines.map((line) => ({
+            productId: line.productId,
+            source: sourceFor(line),
+            ...(line.id && { id: line.id }),
+            ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
+            ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
+            ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
+            ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : {}),
+          })),
+        }).unwrap();
 
         // Khi người dùng gửi hoặc lưu, nếu có yêu cầu mở trước đó hay nguồn vẫn còn theo logic API
         // thì hiển thị Dialog thông báo, yêu cầu xác nhận mới gửi hoặc lưu đi được.
@@ -577,6 +674,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     const defaultUnit = product.units?.[0]?.code || product.baseUnit || 'Viên';
 
     const newLine: DraftLine = {
+      _rowKey: `row-${++rowKeySeq.current}`,
       productId: product.id,
       enteredUnit: defaultUnit,
       sourceChoice: 'MANUAL_OTHER',
@@ -615,7 +713,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
             ? {
                 ...initialData,
                 neededOn: replenishmentDateInput(initialData.neededOn),
-                lines: initialData.lines.map((line) => {
+                lines: initialData.lines.map((line, index) => {
                   const srcRecord = line.source as Record<string, unknown> | undefined;
                   const docNo =
                     ((srcRecord?.references as Array<{ document?: { documentNo?: string } }>)?.[0]?.document?.documentNo) ||
@@ -626,6 +724,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                     (line.source?.triggerType === 'SALES_SHORTAGE' ? 'sales_orders' : 'stocktakes');
                   return {
                     ...line,
+                    _rowKey: line.id || `init-${index}`,
                     sourceChoice: sourceChoice(line.source),
                     sourceDocInfo: docNo
                       ? {
@@ -688,11 +787,11 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                         lines={lines}
                         products={products}
                         sources={sources}
-                        evaluations={evaluations}
                         warehouseId={effectiveWarehouseId}
                         requestId={initialData?.id}
                         authorized={authorized}
                         invalidLineNos={invalidLineNos}
+                        suggestionsByKey={suggestionsByKey}
                         onInvalidate={invalidateEvaluation}
                       />
                     )}

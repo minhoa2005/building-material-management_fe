@@ -14,4 +14,5 @@ export * from './MovementDocumentHeader';
 export * from './MovementList';
 export * from './CartonQtyInput';
 export * from './ProductSpecificationCell';
+export * from './ImportPreviewTable';
 

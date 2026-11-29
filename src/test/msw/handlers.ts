@@ -294,6 +294,22 @@ export const handlers: HttpHandler[] = [
       })),
     });
   }),
+  http.post('*/replenishments/suggestions', async ({ request }) => {
+    const body = (await request.json()) as { lines?: Array<{ productId?: string; source?: { triggerType?: string } }> };
+    const lines = body?.lines || [];
+    return HttpResponse.json({
+      success: true,
+      data: lines.map((line, index: number) => ({
+        lineNo: index + 1,
+        productId: line.productId || '',
+        basis: line.source?.triggerType === 'SALES_SHORTAGE' ? 'SALES_SHORTAGE' : 'MIN_STOCK',
+        suggestedQtyBase: '20',
+        availableQtyBase: '10',
+        minimumQtyBase: line.source?.triggerType === 'SALES_SHORTAGE' ? null : '30',
+        status: 'OK',
+      })),
+    });
+  }),
   http.get('*/replenishments/options', () => {
     return HttpResponse.json({
       success: true,
