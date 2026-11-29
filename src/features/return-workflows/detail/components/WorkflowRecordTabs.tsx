@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { issuePath } from '@features/goods-issues/presentation';
 import { Alert, Button, Card, Input, Modal, Empty, Space, Tabs, Tag, message } from '@shared/ui';
 import { type WorkflowDocument, useLazyWorkflowEvidenceQuery, useWorkflowCommandMutation } from '../../api';
 import { EvidenceUpload, errorText, historyNote, status, statusColor } from '../../workflow-ui';
@@ -20,6 +22,9 @@ const historyLabels: Record<string, string> = {
   INSPECT_FD: 'Kiểm tra hàng giao thất bại',
   RECEIVE_FD: 'Nhận hàng giao thất bại',
   CREATE_SR: 'Tạo đề nghị trả nhà cung cấp',
+  WITHDRAW_CR: 'Thu hồi đề nghị khách trả',
+  SHORT_CLOSE_CR: 'Chốt thiếu lượng khách chưa mang đến',
+  WITHDRAW_SR: 'Thu hồi đề nghị trả nhà cung cấp',
   AGREEMENT_SR: 'Xác minh thỏa thuận nhà cung cấp',
   DISPATCH_SR: 'Xuất trả nhà cung cấp',
   ACK_SR: 'Ghi nhận phản hồi nhà cung cấp',
@@ -43,12 +48,12 @@ const historyLabels: Record<string, string> = {
   EXECUTE_DEFECT: 'Ghi nhận xử lý hàng lỗi',
 };
 
-export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResource, onOpenPostingDraft, canUploadEvidence, onUploaded }: {
+export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResource, customerInspectionPath, canUploadEvidence, onUploaded }: {
   doc: WorkflowDocument;
   progress?: ReactNode;
+  customerInspectionPath?: string;
   reversal?: 'supplier' | 'customer';
   postingDraftResource?: 'supplier-returns' | 'customer-returns';
-  onOpenPostingDraft?: () => void;
   canUploadEvidence: boolean;
   onUploaded: () => void;
 }) {
@@ -74,6 +79,8 @@ export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResour
     } catch (error) { setCancelError(errorText(error)); }
   }
   const [getEvidence] = useLazyWorkflowEvidenceQuery();
+  const customerBatches = [...new Map((doc.inspections ?? []).map(row => [row.returnVersion ?? row._id, row])).values()];
+  const replacedChecks = new Set(doc.inspectionCorrections?.map(row => row.returnVersion));
   return <Card className="rounded-xl border-border-divider shadow-xs">
     <Tabs defaultActiveKey={progress ? 'progress' : 'evidence'} items={[
       ...(progress ? [{ key: 'progress', label: 'Tiến độ mặt hàng', children: progress }] : []),
@@ -102,6 +109,19 @@ export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResour
         </div>
 
       </div> },
+      ...(customerInspectionPath && customerBatches.length ? [{
+        key: 'customer-inspections', label: 'Phiếu kiểm (' + customerBatches.length + ')',
+        children: <ul className="m-0 list-none divide-y divide-border-divider p-0">
+          {customerBatches.map(row => <li key={row._id} className="flex flex-wrap items-center gap-2 py-2">
+            <Link to={customerInspectionPath + '?inspectionRecord=' + encodeURIComponent(row._id)}>
+              {row.inspectedAt ? formatDate(row.inspectedAt, 'Asia/Ho_Chi_Minh') : 'Xem phiếu kiểm'}
+            </Link>
+            <Tag color={replacedChecks.has(row.returnVersion ?? 0) ? 'default' : 'success'}>
+              {replacedChecks.has(row.returnVersion ?? 0) ? 'Đã thay kết quả' : 'Đã chốt kiểm'}
+            </Tag>
+          </li>)}
+        </ul>,
+      }] : []),
       ...(doc.preDispatchInspections?.length ? [{
         key: 'inspections', label: `Phiếu kiểm (${doc.preDispatchInspections.length})`, children: <div className="space-y-4">
           {doc.preDispatchInspections.map((record, index) => <section key={record._id} className="border-b border-border-divider pb-4">
@@ -119,15 +139,16 @@ export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResour
         {!doc.linkedDocuments?.length && <Empty description="Chưa có chứng từ liên quan" />}
 
         {drafts.length > 0 && <Space wrap>
-          {postingDraftResource === 'customer-returns'
-            ? <Button to={`/receipts/${encodeURIComponent(drafts[0].document!._id)}?kind=CUSTOMER_RETURN`}>Mở phiếu nhập nháp</Button>
-            : <Button onClick={onOpenPostingDraft}>Mở phiếu xuất nháp</Button>}
+          {postingDraftResource === 'customer-returns' &&
+            <Button to={`/receipts/${encodeURIComponent(drafts[0].document!._id)}?kind=CUSTOMER_RETURN`}>Mở phiếu nhập nháp</Button>}
           <Button variant="outline" onClick={() => { setCancelError(''); setCancelOpen(true); }}>Hủy chứng từ kho nháp</Button>
         </Space>}
 
         {doc.linkedDocuments?.map((x, i) => (
           <div key={i} className="py-2 border-b border-border-divider last:border-b-0">
-            <span className="font-medium">{x.document?.documentNo}</span>, {x.relationCode},{' '}
+            {doc.documentKind === 'SUPPLIER_RETURN' && x.relationCode === 'SUPPLIER_RETURN_DISPATCH' && x.document
+              ? <Link to={issuePath(x.document._id)}>{x.document.documentNo}</Link>
+              : <span className="font-medium">{x.document?.documentNo}</span>}, {x.relationCode},{' '}
             <Tag color={statusColor(x.document?.workflowStatus || '')}>{status(x.document?.workflowStatus || '')}</Tag>
             {reversal && x.document?.workflowStatus === 'POSTED' && (reversal === 'supplier' ? x.relationCode === 'SUPPLIER_RETURN_DISPATCH' : x.document.documentKind === 'CUSTOMER_RETURN') &&
               <Button variant="outline" onClick={() => setPosting(x.document)}>Hoàn tác</Button>}

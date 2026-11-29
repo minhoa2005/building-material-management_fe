@@ -1,24 +1,34 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Modal, Table } from '@shared/ui';
-import { useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
-import { WorkflowQuantityInput } from '../../WorkflowQuantity';
+import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@shared/ui';
+import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
+import { quantityLabel } from '../../WorkflowQuantity';
+import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { errorText, required, type Resource } from '../../workflow-ui';
 import { quantityError } from '../../quantity';
+import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
 
-type DraftForm = { note: string; quantities: string[]; reasons: string[] };
+type DraftForm = { note: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
-export function ReturnDraftEditor({ doc, resource, onSaved }: {
-  doc: WorkflowDocument; resource: Resource; onSaved: () => void;
+export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: {
+  doc: WorkflowDocument; resource: Resource; canLinkStocktake?: boolean; onSaved: () => void;
 }) {
   const [form] = Form.useForm<DraftForm>();
   const [command, { isLoading }] = useWorkflowCommandMutation();
   const [confirm, setConfirm] = useState<'submit' | 'cancel'>();
+  const [readReview, review] = useLazyReturnDraftReviewQuery();
+  const [reviewed, setReviewed] = useState(false);
   const [failure, setFailure] = useState('');
   const pending = useRef({ fingerprint: '', key: '' });
   const supplier = resource === 'supplier-returns';
   const lines = doc.lines ?? [];
+  const quantities = Form.useWatch('quantities', form) ?? [];
+  const hasOverlap = review.currentData?.some(line => Number(line.claimed ?? line.reserved) > 0);
+  const hasOverage = review.currentData?.some(row => {
+    const index = lines.findIndex(line => line._id === row.lineId);
+    return row.available !== undefined && row.available !== null && Boolean(quantityError(quantities[index], row.available));
+  });
 
   async function save(action: DraftAction) {
     const values = action === 'cancel' ? await form.validateFields(['note']).catch(() => undefined)
@@ -28,7 +38,7 @@ export function ReturnDraftEditor({ doc, resource, onSaved }: {
       expectedVersion: doc.version, ...((supplier || action === 'cancel') && { note: values.note }),
       ...(action !== 'cancel' && {
         warehouseId: doc.header?.warehouseId,
-        ...(supplier ? { supplierId: doc.header?.supplierId } : {
+        ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? values.relatedStocktakeId : doc.header?.relatedStocktakeId } : {
           customerName: doc.header?.customerName, customerPhone: doc.header?.customerPhone,
           salesOrderReference: doc.header?.salesOrderReference,
         }),
@@ -58,29 +68,58 @@ export function ReturnDraftEditor({ doc, resource, onSaved }: {
 
   return <Card title="Sửa bản nháp">
     <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
-      note: doc.note || '', quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
+      note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
       <Table<Line> rowKey="_id" dataSource={lines} pagination={false} columns={[
         { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Lô', dataIndex: 'lotCode' },
         { title: 'Số lượng đề nghị', render: (_, line, index) => <Form.Item name={['quantities', index]} rules={[...required, {
           validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
-        }]}><WorkflowQuantityInput line={line} label="Số lượng đề nghị" /></Form.Item> },
+        }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} /></Form.Item> },
         ...(!supplier ? [{ title: 'Lý do trả', render: (_: unknown, _line: Line, index: number) =>
           <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
       ]} />
+      {supplier && canLinkStocktake && lines.some(line => line.details?.ownerType === 'STORE') && (
+        <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
+          <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
+            filters={{ warehouseId: doc.header?.warehouseId, purpose: 'supplier-returns' }}
+            selectedRow={doc.relatedStocktake && { _id: doc.relatedStocktake.id, documentNo: doc.relatedStocktake.documentNo }} />
+        </Form.Item>
+      )}
       <Form.Item name="note" label="Ghi chú / lý do hủy" rules={confirm === 'cancel' || supplier ? required : undefined}>
         <Input.TextArea />
       </Form.Item>
       {failure && <Alert type="error" showIcon message={failure} />}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
-        <Button type="primary" onClick={() => setConfirm('submit')}>Gửi đề nghị</Button>
+        <Button type="primary" onClick={() => void form.validateFields().then(() => {
+          setReviewed(false);
+          setConfirm('submit');
+          void readReview({ resource, id: doc._id });
+        }, () => undefined)}>Gửi đề nghị</Button>
         <Button variant="outline" onClick={() => setConfirm('cancel')}>Hủy bản nháp</Button>
       </div>
-      <Modal title={confirm === 'cancel' ? 'Hủy bản nháp' : 'Gửi đề nghị'} open={Boolean(confirm)} confirmLoading={isLoading}
+      <Modal title={confirm === 'cancel' ? 'Hủy bản nháp' : 'Kiểm tra trước khi gửi'} open={Boolean(confirm)} confirmLoading={isLoading}
+        okText={confirm === 'cancel' ? 'Xác nhận hủy' : 'Xác nhận gửi'}
+        okButtonProps={{ disabled: confirm === 'submit' && (review.isFetching || !review.currentData || !!review.error || hasOverage || (hasOverlap && !reviewed)) }}
         onCancel={() => { if (!isLoading) setConfirm(undefined); }} onOk={() => confirm && void save(confirm)}>
-        {confirm === 'cancel' ? 'Nhập lý do trong ô ghi chú trước khi xác nhận hủy.' : 'Kiểm tra số lượng và giữ phần hàng có thể trả theo chứng từ nguồn.'}
+        {confirm === 'cancel' ? 'Nhập lý do trong ô ghi chú trước khi xác nhận hủy.' : <>
+          {review.isFetching && <p>Đang kiểm tra số lượng mới nhất…</p>}
+          {review.error && <Alert type="error" showIcon message={errorText(review.error)}
+            action={<Button onClick={() => void readReview({ resource, id: doc._id })}>Kiểm tra lại</Button>} />}
+          {review.currentData?.map(row => {
+            const index = lines.findIndex(line => line._id === row.lineId), line = lines[index];
+            if (!line) return null;
+            return <div key={row.lineId} className="border-b border-border-divider py-2">
+              <strong>{line.productNameSnapshot} {line.lotCode}</strong>
+              <div>{supplier ? `Tồn vật lý ${quantityLabel(row.physical, line)} · Đang giữ ${quantityLabel(row.reserved, line)}`
+                : `Theo nguồn ${quantityLabel(row.received, line)} · Đã dùng hạn mức ${quantityLabel(row.claimed, line)}`}</div>
+              <div>{`Lần này ${quantityLabel(quantities[index], line)}`}{row.available != null && ` · Còn ${quantityLabel(row.available, line)}`}</div>
+            </div>;
+          })}
+          {hasOverage && <Alert type="warning" showIcon message="Lượng nhập vượt mức hiện tại. Quay lại và sửa dòng tương ứng." />}
+          {hasOverlap && <Checkbox checked={reviewed} onChange={event => setReviewed(event.target.checked)}>Đã kiểm tra phần hàng đang được giữ hoặc đã dùng hạn mức</Checkbox>}
+        </>}
       </Modal>
     </Form>
   </Card>;

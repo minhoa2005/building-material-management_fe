@@ -57,6 +57,7 @@ describe('unitQuantity', () => {
     expect(baseToUnitQty('12', sqm600)).toBe('4.32');
     expect(baseToUnitQty('278', sqm600)).toBe('100.08');
     expect(baseToUnitQty('56', carton)).toBe('14');
+    expect(baseToUnitQty('2', { ...sqm600, basePerUnit: '3' }, true, 'down')).toBe('0.666666');
   });
 
   it('builds consistent breakdown with whole cartons + loose pieces', () => {

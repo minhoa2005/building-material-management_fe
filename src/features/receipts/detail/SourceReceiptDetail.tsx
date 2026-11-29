@@ -8,8 +8,9 @@ import { GOODS_RECEIPT_KINDS, type GenericReceiptDocument } from '../api/receipt
 import { SourceReceiptForm } from '../create/SourceReceiptForm';
 import { ReceiptLinesTable } from './ReceiptLinesTable';
 import { getReceiptStatusTag } from './utils';
+import { ReturnStockActions } from '@features/return-workflows/detail/components/ReturnStockActions';
 
-export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
+export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericReceiptDocument; refresh: () => void }) {
   const goBack = useNavigateBack('/receipts');
   const canPostReturn = useHasPermission('customer_return:post');
   const canReceiveTransfer = useHasPermission('stock_transfer:receive');
@@ -21,14 +22,19 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     : { id: header.transferRequestId, route: '/transfers' };
   const inspectTransferDraft = documentKind === 'TRANSFER' && receipt.workflowStatus === 'DRAFT' && Boolean(header.dispatchId) && canReceiveTransfer;
   const editCustomerDraft = documentKind === 'CUSTOMER_RETURN' && receipt.workflowStatus === 'DRAFT' && Boolean(header.returnId) && canPostReturn;
+  const returnActions = documentKind === 'CUSTOMER_RETURN' && header.returnId && canPostReturn &&
+    ['DRAFT', 'POSTED'].includes(receipt.workflowStatus)
+    ? <ReturnStockActions sourceId={header.returnId} documentId={receipt._id} supplier={false}
+        draft={receipt.workflowStatus === 'DRAFT'} refresh={refresh} /> : null;
   return <PageContainer>
     <PageHeader title={receipt.documentNo} />
     {!editCustomerDraft && <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
       <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
+      {returnActions}
     </div>}
     {editCustomerDraft ? <SourceReceiptForm key={receipt._id} kind="CUSTOMER_RETURN" id={header.returnId!} onCancel={goBack}
-      headerActions={<ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />} /> : inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
+      headerActions={<><ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />{returnActions}</>} /> : inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
       <div className="grid gap-6 lg:grid-cols-12">
         <Card title="Thông tin chung" className="lg:col-span-8">
           <dl className="grid gap-4 sm:grid-cols-3">

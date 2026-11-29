@@ -348,7 +348,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       state.role = 'sales';
       state.document.workflowStatus = 'INSPECTED';
       const detail2 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
-      expect(screen.getByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeInTheDocument();
       detail2.unmount();
 
       // 4. Warehouse posts store receipt

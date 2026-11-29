@@ -1,7 +1,7 @@
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SalesOrderPage } from './pages';
 const mocks = vi.hoisted(() => ({ send: vi.fn(), list: vi.fn(), document: vi.fn(), options: vi.fn() }));
 vi.mock('@shared/api/documentCommandApi', () => ({ useDocumentCommandMutation: () => [mocks.send, { isLoading: false }] }));
@@ -12,6 +12,14 @@ afterEach(cleanup);
 
 describe('connected sales workspace', () => {
 
+    it('offers one return entry for a purchase request with multiple posted shipments', () => {
+        mocks.document.mockReturnValue({ data: { id: 'order', documentNo: 'SO-1', version: 1, workflowStatus: 'OPEN', header: {}, items: [],
+            lineProgress: [{ lineId: 'line', lineNo: 1, productName: 'Gạch', orderedQtyBase: '12', deliveredQtyBase: '8', remainingQtyBase: '4',
+                reservedQtyBase: '0', availableQtyBase: '4', shortageQtyBase: '0', baseUnit: 'Viên', enteredUnit: 'Viên', baseUnitsPerUnit: '1',
+                issues: ['PX-1', 'PX-2'].map(id => ({ id, documentNo: id, workflowStatus: 'POSTED', qtyBase: '4' })) }] } });
+        render(<MemoryRouter initialEntries={['/orders/order']}><Routes><Route path="/orders/:id" element={<SalesOrderPage />} /></Routes></MemoryRouter>);
+        expect(screen.getByRole('link', { name: 'Tạo đề nghị khách trả hàng' })).toHaveAttribute('href', '/returns/create?salesOrderId=order');
+    });
 
     it('shows real downstream document history on the sales order', () => {
         mocks.document.mockReturnValue({data:{id:'so',documentNo:'SO-SERVER',version:1,workflowStatus:'OPEN',header:{},items:[],goodsIssues:[{id:'gi',documentNo:'GI-FROM-API',workflowStatus:'PICKED',items:[]}],failedDeliveryReceipts:[{id:'return',documentNo:'FD-FROM-API',workflowStatus:'POSTED',items:[]}],deliveryConfirmations:[]}});

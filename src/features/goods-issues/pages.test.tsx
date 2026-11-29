@@ -34,6 +34,30 @@ function routerFor(page: React.ReactNode, route: string) {
   return <MemoryRouter initialEntries={[route]}><Routes><Route path="/goods-issues/create" element={page} /><Route path="/goods-issues/:id" element={page} /><Route path="/goods-issues" element={page} /><Route path="/goods-issues/saved" element={<p>Đã mở phiếu mới</p>} /></Routes></MemoryRouter>;
 }
 
+it.each([
+  ['SUPPLIER_RETURN', 'PXNCC', 'Trả hàng NCC'],
+  ['SUPPLIER_CUSTODY_RELEASE', 'PXGH', 'Trả hàng giữ hộ NCC'],
+])('lists %s with its own document link and source', (issueKind, prefix, label) => {
+  const number = `${prefix}-K1-261129-000001`;
+  mocks.detail = { ...mocks.detail, id: number, documentNo: number, header: { issueKind, referenceNo: 'ĐTNCC-K1-261129-000001' } };
+  renderAt(<GoodsIssueListPage />, '/goods-issues');
+  expect(screen.getByRole('link', { name: number })).toHaveAttribute('href', `/goods-issues/${number}`);
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByText('ĐTNCC-K1-261129-000001')).toBeInTheDocument();
+});
+
+it('links to the purchase request without offering a second entry to customer returns', () => {
+  mocks.role = 'sales';
+  mocks.permissions.push('customer_return:create');
+  Object.assign(mocks.detail, {
+    header: { issueKind: 'SALE', fulfillmentMode: 'DIRECT' }, workflowStatus: 'POSTED',
+    salesOrder: { id: 'order', documentNo: 'SO-1' }, customerReceipts: [{ issueLineId: 'line', quantityBase: '4' }],
+  });
+  renderAt(<GoodsIssueDetailPage />);
+  expect(screen.getByRole('link', { name: 'Yêu cầu mua hàng của khách: SO-1' })).toHaveAttribute('href', '/orders/order');
+  expect(screen.queryByRole('link', { name: 'Tạo đề nghị khách trả hàng' })).not.toBeInTheDocument();
+});
+
 async function fillManualForm(quantity = '4', issueKind: 'SALE' | 'OTHER' = 'OTHER') {
   if (issueKind === 'OTHER') fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung lý do xuất khác' }), { target: { value: 'Other issue reason' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xuất' }).parentElement!);

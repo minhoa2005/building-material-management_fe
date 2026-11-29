@@ -3,7 +3,10 @@ type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; reso
 export function mapDocument(value: NativeDocument): WorkflowDocument {
   const related = value.relatedDocuments || [];
   const latest = new Map<string, CustomerInspection>();
-  value.inspections?.forEach((inspection) => { if (inspection.returnLineId && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection); });
+  const replaced = new Set(value.inspectionCorrections?.map(row => row.returnVersion));
+  value.inspections?.forEach((inspection) => {
+    if (inspection.returnLineId && !replaced.has(inspection.returnVersion ?? -1) && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection);
+  });
   return { ...value, acknowledgements: value.acknowledgements?.map(mapDocument), lines: value.items || [],
     dispositions: value.resolutionPlans?.slice().reverse().map((plan) => ({ document: mapDocument(plan), lines: (plan.items || []).map(item => ({ ...value.items?.find(source => source._id === item.details?.defectLineId), ...item })), approval: plan.reviewDecisions?.at(-1) })),
     assessments: [...latest.values()].flatMap((inspection) => inspection.portions.map((portion) => ({ returnLineId: inspection.returnLineId, eligibilityStatus: portion.eligibilityStatus, damageCause: portion.damageCause, assessmentReason: portion.reason }))),
