@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, DetailPageSkeleton, Input, Modal, Select, TableSkeleton, Tag, message } from '@shared/ui';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError, refOf } from '@shared/lib/commandReceipt';
-import { useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
+import { useWorkflowCommandMutation, useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
 import { quantityError, quantityUnits, receiptPortions } from '@features/return-workflows/quantity';
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
@@ -51,8 +51,8 @@ export function SourceReceiptPicker({ kind, id, locked, className = 'min-w-64', 
 }
 
 /** `onDone`/`onCancel` let a host screen (e.g. transfer detail) keep the user in place instead of navigating. */
-export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
-  kind: SourceKind; id: string; onDone?: (receiptId?: string) => void; onCancel?: () => void;
+export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }: {
+  kind: SourceKind; id: string; onDone?: (receiptId?: string) => void; onCancel?: () => void; headerActions?: ReactNode;
 }) {
   const navigate = useNavigate();
   const goBack = useNavigateBack('/receipts');
@@ -70,14 +70,16 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
   const command = useCommandAttempt<
     { kind: 'TRANSFER'; input: Parameters<typeof receiveTransfer>[0] } | { kind: 'RETURN'; input: SourceReceiptInput }
   >();
+  const [saveDraft, draftCommand] = useWorkflowCommandMutation();
+  const saveAttempt = useCommandAttempt<{ path: string; body: unknown }>();
   const [entries, setEntries] = useState<Record<string, Entry>>({});
-  const [note, setNote] = useState('');
-  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
+  const [noteOverride, setNote] = useState<string>();
+  const [evidenceOverride, setEvidenceIds] = useState<string[]>();
   const [uploadedIds, setUploadedIds] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [arrival] = useState(() => new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
   const [error, setError] = useState('');
-  const busy = returnCommand.isLoading || transferCommand.isLoading;
+  const busy = returnCommand.isLoading || transferCommand.isLoading || draftCommand.isLoading;
   const query = isTransfer ? dispatch : detail;
   const sourceDoc = isTransfer ? transfer : doc;
   const availableEvidence = new Map((doc?.evidence ?? []).flatMap(item => {
@@ -105,8 +107,21 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
     return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
       unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, variants }];
   });
+  const receiptDraft = kind === 'CUSTOMER_RETURN'
+    ? doc?.linkedDocuments?.find(link => link.document?.documentKind === 'CUSTOMER_RETURN' && link.document.workflowStatus === 'DRAFT')
+    : undefined;
+  const note = noteOverride ?? receiptDraft?.document?.note ?? '';
+  const evidenceIds = evidenceOverride ?? receiptDraft?.document?.evidenceIds ?? [];
+  const restoredEntries = Object.fromEntries(lines.flatMap(row => {
+    const saved = receiptDraft?.lines?.find(line => line.sources?.some(link => link.itemId === row.id));
+    if (!saved) return [];
+    const initial = initialEntry(row, true);
+    const quality = row.variants.find(variant => variant.quality === saved.qualityCode)?.quality || initial.quality;
+    return [[row.id, { ...initial, quality, quantity: saved.qtyBase, locationId: saved.destinationLocationId }]];
+  }));
+  const visibleEntries = { ...restoredEntries, ...entries };
   const filled = ({ entry }: { entry: Entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n;
-  const goodRows = lines.map(row => ({ row, entry: entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') })).filter(filled);
+  const goodRows = lines.map(row => ({ row, entry: visibleEntries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') })).filter(filled);
   // Transfer receipts may split one dispatch line into good and damaged quantities.
   const damagedRows = isTransfer ? lines.flatMap(row => entries[damagedKey(row.id)] ? [{ row, entry: { ...entries[damagedKey(row.id)], quality: 'DAMAGED' as const } }] : []).filter(filled) : [];
   const rows = [...goodRows, ...damagedRows];
@@ -163,15 +178,54 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
     }
   };
 
+  const persistDraft = async () => {
+    if (!doc) return;
+    setError('');
+    if (!saveAttempt.retry && !rows.length) { setError('Nhập số lượng nhận cho ít nhất một dòng.'); return; }
+    try {
+      await saveAttempt.run(() => ({
+        path: `customer-returns/${encodeURIComponent(id)}/posting-draft`,
+        body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), note: note.trim() || undefined, evidenceIds,
+          lines: rows.map(({ row, entry }) => ({ lineId: row.id, qtyBase: entry.quantity,
+            qualityCode: entry.quality, locationId: entry.locationId })) },
+      }), request => saveDraft(request).unwrap());
+      void detail.refetch();
+      message.success('Đã lưu nháp phiếu nhập');
+    } catch (failure) {
+      setError(commandError(failure, 'Chưa lưu được phiếu nhập nháp.'));
+      if (!query.isFetching) void query.refetch();
+    }
+  };
+
   const party = isTransfer ? transfer?.sourceWarehouse?.name
     : kind === 'CUSTOMER_RETURN' ? doc?.counterpartyName ?? doc?.header?.customerId
     : [...new Set(doc?.lines?.map(row => row.holderName).filter(Boolean))].join(', ');
   const warehouseName = isTransfer ? transfer?.destinationWarehouse?.name : doc?.warehouseName;
-  const locked = busy || command.retry || confirmed;
+  const locked = busy || command.retry || saveAttempt.retry || confirmed;
   if (id && query.isFetching && !sourceDoc) {
     return <DetailPageSkeleton compact ariaLabel="Đang tải thông tin chứng từ nguồn" tableRows={4} tableColumns={5} />;
   }
+  const customerReturn = kind === 'CUSTOMER_RETURN';
+  const postingActions = <div role="group" aria-label="Thao tác nhập kho"
+    className={customerReturn ? 'flex flex-wrap items-center justify-between gap-3' : 'flex flex-wrap items-center justify-end gap-2 py-3'}>
+    <Button variant="outline" leftIcon={customerReturn ? <ArrowLeftOutlined aria-hidden /> : <CloseOutlined />}
+      onClick={onCancel ?? goBack} disabled={busy || command.retry || saveAttempt.retry}>Quay lại</Button>
+    <div className="flex flex-wrap items-center gap-2">
+      {customerReturn && doc && <Button variant="outline" disabled={busy || command.retry || confirmed || query.isFetching}
+        onClick={() => void persistDraft()}>{saveAttempt.retry ? 'Thử lưu nháp lại' : 'Lưu nháp phiếu nhập'}</Button>}
+      <Button type="primary" leftIcon={<CheckOutlined aria-hidden />} loading={busy}
+        disabled={saveAttempt.retry || !command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
+        onClick={() => {
+          const failure = command.retry ? undefined : validate();
+          setError(failure ?? '');
+          if (!failure) setConfirmed(true);
+        }}>{command.retry ? 'Thử lại' : 'Nhập kho'}</Button>
+      {headerActions}
+    </div>
+  </div>;
   return <>
+    {customerReturn && postingActions}
+    {customerReturn && error && !confirmed && <Alert type="error" message={error} />}
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
@@ -183,7 +237,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
           value={note} disabled={locked} onChange={e => setNote(e.target.value)} /></label>}
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
-        <Tag color="warning">Chờ nhập kho</Tag>
+        <Tag color="warning">{receiptDraft ? `Bản nháp · ${receiptDraft.document?.documentNo}` : 'Chờ nhập kho'}</Tag>
         {sourceDoc && <p className="mt-2"><span className="text-text-secondary">Tham chiếu </span>{sourceDoc.documentNo}</p>}
       </Card>
     </div>
@@ -194,7 +248,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
       {locationQuery.isFetching && !locations.length ? (
         <TableSkeleton rows={3} columns={5} ariaLabel="Đang tải vị trí nhận" />
       ) : (
-        <SourceReceiptLinesGrid kind={kind} rows={lines} entries={entries} locations={locations} disabled={locked}
+        <SourceReceiptLinesGrid kind={kind} rows={lines} entries={visibleEntries} locations={locations} disabled={locked}
           onChange={(lineId, entry) => setEntries(previous => ({ ...previous, [lineId]: entry }))} />
       )}
     </Card>
@@ -202,7 +256,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
       <div className="flex flex-wrap gap-2">
         <ReceiptEvidence id={id} disabled={locked} onUploaded={attachmentId => {
           setUploadedIds(ids => [...ids, attachmentId]);
-          setEvidenceIds(ids => [...new Set([...ids, attachmentId])]);
+          setEvidenceIds(ids => [...new Set([...(ids ?? evidenceIds), attachmentId])]);
           void detail.refetch();
         }} />
         <Select aria-label="Tệp đính kèm" mode="multiple" value={evidenceIds} onChange={setEvidenceIds} disabled={locked}
@@ -210,17 +264,8 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
           options={[...availableEvidence].map(([value, label]) => ({ value, label }))} />
       </div>
     </Card>}
-    {error && !confirmed && <Alert type="error" message={error} />}
-    <div className="flex flex-wrap items-center justify-end gap-2 py-3">
-      <Button leftIcon={<CloseOutlined />} onClick={onCancel ?? goBack} disabled={busy || command.retry}>Hủy</Button>
-      <Button type="primary" leftIcon={<CheckOutlined />} loading={busy}
-        disabled={!command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
-        onClick={() => {
-          const failure = command.retry ? undefined : validate();
-          setError(failure ?? '');
-          if (!failure) setConfirmed(true);
-        }}>{command.retry ? 'Thử lại' : 'Nhập kho'}</Button>
-    </div>
+    {!customerReturn && error && !confirmed && <Alert type="error" message={error} />}
+    {kind !== 'CUSTOMER_RETURN' && postingActions}
     <Modal open={confirmed} title="Xác nhận nhập kho" okText={command.retry ? 'Thử lại' : 'Nhập kho'} cancelText="Quay lại"
       confirmLoading={busy} closable={!busy && !command.retry} keyboard={!busy && !command.retry} maskClosable={false}
       cancelButtonProps={{ disabled: busy || command.retry }} onCancel={() => setConfirmed(false)} onOk={() => void post()}>

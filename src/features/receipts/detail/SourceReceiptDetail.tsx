@@ -11,6 +11,7 @@ import { getReceiptStatusTag } from './utils';
 
 export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocument }) {
   const goBack = useNavigateBack('/receipts');
+  const canPostReturn = useHasPermission('customer_return:post');
   const canReceiveTransfer = useHasPermission('stock_transfer:receive');
   const { header, documentKind } = receipt;
   const kind = GOODS_RECEIPT_KINDS.find(kind => kind.value === documentKind)?.label;
@@ -19,13 +20,15 @@ export function SourceReceiptDetail({ receipt }: { receipt: GenericReceiptDocume
     : documentKind === 'FAILED_DELIVERY' ? header.goodsIssueId ? { id: header.goodsIssueId, route: '/goods-issues' } : { id: header.failedDeliveryId, route: '/failed-deliveries' }
     : { id: header.transferRequestId, route: '/transfers' };
   const inspectTransferDraft = documentKind === 'TRANSFER' && receipt.workflowStatus === 'DRAFT' && Boolean(header.dispatchId) && canReceiveTransfer;
+  const editCustomerDraft = documentKind === 'CUSTOMER_RETURN' && receipt.workflowStatus === 'DRAFT' && Boolean(header.returnId) && canPostReturn;
   return <PageContainer>
     <PageHeader title={receipt.documentNo} />
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    {!editCustomerDraft && <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
       <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
-    </div>
-    {inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
+    </div>}
+    {editCustomerDraft ? <SourceReceiptForm key={receipt._id} kind="CUSTOMER_RETURN" id={header.returnId!} onCancel={goBack}
+      headerActions={<ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />} /> : inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>
       <div className="grid gap-6 lg:grid-cols-12">
         <Card title="Thông tin chung" className="lg:col-span-8">
           <dl className="grid gap-4 sm:grid-cols-3">
