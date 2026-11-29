@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag, Modal } from '@shared/ui';
 import { useNavigate } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
@@ -19,16 +19,27 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
   const [success, setSuccess] = useState(false);
   const permissions = draft ?? role.permissions;
   const dirty = [...permissions].sort().join('|') !== [...role.permissions].sort().join('|');
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const submit = async () => {
     if (!allowed || unavailable) return;
     try {
       await save({ roleCode: role.code, permissionCodes: permissions }).unwrap();
       setError(''); setSuccess(true);
     } catch (e) { setError(errorMessage(e)); setSuccess(false); }
+    setConfirming(false);
   };
+  const added = permissions.filter(code => !role.permissions.includes(code));
+  const removed = role.permissions.filter(code => !permissions.includes(code));
+  const permissionName = (code: string) => catalogue.find(item => item.code === code)?.name || code;
   return <section className="admin-panel">
     <div className="admin-heading"><h2>{role.name || role.code}, {role.userCount} tài khoản</h2>
-      <Tag>{role.isSystemRole ? 'Vai trò hệ thống' : 'Vai trò tùy chỉnh'}</Tag></div>
+      <span><Tag>{role.code}</Tag><Tag>{role.isSystemRole ? 'Vai trò hệ thống' : 'Vai trò tùy chỉnh'}</Tag><Tag color={role.isActive ? 'success' : 'default'}>{role.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Tag></span></div>
     <p className="admin-muted">{role.description || 'Chọn các quyền cho tài khoản được gán vai trò này.'}</p>
     {error && <Alert type="error" message={error} />}
     {success && <Alert type="success" message="Đã lưu quyền truy cập của vai trò." />}
@@ -36,10 +47,18 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
     <PermissionChecklist catalogue={catalogue} value={permissions} disabled={!allowed || isLoading || unavailable}
       onChange={value => { setDraft(value); setSuccess(false); }} />
     {allowed && <div className="admin-save-bar">
-      <Button loading={isLoading} disabled={unavailable} onClick={() => void submit()}>Lưu quyền</Button>
+      <Button loading={isLoading} disabled={unavailable || !dirty} onClick={() => setConfirming(true)}>Lưu quyền</Button>
       <Button variant="outline" disabled={!dirty || isLoading} onClick={() => { setDraft(null); setError(''); setSuccess(false); }}>Khôi phục quyền đã lưu</Button>
       {dirty && !success && <span className="admin-muted">Có thay đổi chưa lưu</span>}
     </div>}
+    <Modal open={confirming} title="Xác nhận thay đổi phân quyền" okText="Xác nhận lưu" cancelText="Quay lại" confirmLoading={isLoading}
+      onOk={() => void submit()} onCancel={() => setConfirming(false)}>
+      <p>Vai trò <strong>{role.name || role.code}</strong> sẽ thêm {added.length} quyền và gỡ {removed.length} quyền. Thay đổi áp dụng cho {role.userCount} tài khoản đang giữ vai trò này.</p>
+      <div className="max-h-80 overflow-y-auto break-words" role="region" aria-label="Chi tiết thay đổi quyền" tabIndex={0}>
+        {added.length > 0 && <section className="mt-4"><h3>Quyền sẽ thêm</h3><ul className="list-disc pl-6">{added.map(code => <li key={code}>{permissionName(code)} (<code>{code}</code>)</li>)}</ul></section>}
+        {removed.length > 0 && <section className="mt-4"><h3>Quyền sẽ gỡ</h3><ul className="list-disc pl-6">{removed.map(code => <li key={code}>{permissionName(code)} (<code>{code}</code>)</li>)}</ul></section>}
+      </div>
+    </Modal>
   </section>;
 }
 

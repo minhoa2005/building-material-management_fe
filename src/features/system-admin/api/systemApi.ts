@@ -12,6 +12,7 @@ export interface AuditLogRow {
   result: 'SUCCESS' | 'REJECTED' | 'FAILED';
   actorType: 'USER' | 'SYSTEM';
   actor: { id: string; username: string; fullName: string } | null;
+  actorSnapshot?: { username: string; roleCode: string } | null;
   subjectType: string;
   subjectLabel: string;
   subjectId: string;
