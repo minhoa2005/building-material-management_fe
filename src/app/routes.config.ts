@@ -21,12 +21,14 @@ export interface RouteMeta {
   allowedRoles?: string[];
   requiredPermission?: string;
   anyPermissions?: readonly string[];
+  anyPermissionGroups?: readonly (readonly string[])[];
   sidebar?: RouteSidebarMeta;
 }
 
 export function hasRoutePermissions(meta: RouteMeta | undefined, permissions: readonly string[]) {
   return (!meta?.requiredPermission || permissions.includes(meta.requiredPermission))
-    && (!meta?.anyPermissions || meta.anyPermissions.some(permission => permissions.includes(permission)));
+    && (!meta?.anyPermissions || meta.anyPermissions.some(permission => permissions.includes(permission)))
+    && (!meta?.anyPermissionGroups || meta.anyPermissionGroups.some(group => group.every(permission => permissions.includes(permission))));
 }
 
 export interface AppRouteItem {
@@ -44,7 +46,7 @@ export function canAccessAppRoute(
   permissions: readonly string[],
 ) {
   if (!isSalesRouteVisible(path)) return false;
-  if (meta?.requiredPermission || meta?.anyPermissions) {
+  if (meta?.requiredPermission || meta?.anyPermissions || meta?.anyPermissionGroups) {
     return hasRoutePermissions(meta, permissions)
       && (!meta.allowedRoles?.length || Boolean(role && meta.allowedRoles.includes(role)));
   }
@@ -908,6 +910,16 @@ export const routesConfig: AppRouteItem[] = [
       requiresAuth: true,
       requiredPermission: 'customer_return:read',
       sidebar: { label: 'Hàng khách trả', key: '/returns', order: 22 },
+    },
+  },
+  {
+    path: '/return-inspections',
+    lazyComponent: lazy(() => import('@features/return-workflows/list/ReturnInspectionsPage').then(m => ({ default: m.ReturnInspectionsPage }))),
+    meta: {
+      title: 'Phiếu kiểm hàng trả',
+      requiresAuth: true,
+      anyPermissionGroups: [['customer_return:read', 'customer_return:inspect'], ['supplier_return:read', 'supplier_return:dispatch']],
+      sidebar: { label: 'Phiếu kiểm hàng trả', key: '/return-inspections', order: 23 },
     },
   },
   {

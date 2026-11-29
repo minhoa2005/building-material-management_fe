@@ -86,6 +86,47 @@ it('retries a partial customer return receipt with the original payload and open
   expect(attempts).toEqual([attempts[0], attempts[0]]);
 });
 
+it('restores the numbered customer receipt draft and saves edits without posting', async () => {
+  const saved: unknown[] = [];
+  server.use(
+    http.get('*/customer-returns/cr1', () => wrap({
+      _id: 'cr1', documentNo: 'CR-1', version: 5, workflowStatus: 'ACCEPTED',
+      header: { warehouseId: 'wh' },
+      items: [{ _id: 'line', productNameSnapshot: 'Gạch men', lotCode: 'L-01', baseUnitSnapshot: 'PIECE' }],
+      receivableLines: [{ lineId: 'line', remainingQtyBase: '6', allowedQualities: ['GOOD'] }],
+      relatedDocuments: [{
+        _id: 'PNKT-01', documentNo: 'PNKT-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'DRAFT',
+        note: 'Saved receiving note', items: [{ _id: 'draft-line', qtyBase: '4', qualityCode: 'GOOD',
+          destinationLocationId: 'yard', sources: [{ itemId: 'line' }] }],
+      }],
+    })),
+    http.get('*/warehouse-locations', locations),
+    http.post('*/customer-returns/cr1/posting-draft', async ({ request }) => {
+      saved.push(await request.json());
+      return wrap({ id: 'cr1' });
+    }),
+  );
+  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read'],
+    <SourceReceiptForm kind="CUSTOMER_RETURN" id="cr1" />);
+  const quantity = await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/);
+  expect(quantity).toHaveValue('4');
+  expect(screen.getByDisplayValue('Saved receiving note')).toBeInTheDocument();
+  expect(screen.getByText('Bản nháp · PNKT-01')).toBeInTheDocument();
+  const toolbar = screen.getByRole('group', { name: 'Thao tác nhập kho' });
+  expect(within(toolbar).getByRole('button', { name: 'Nhập kho' })).toBeEnabled();
+  expect(within(toolbar).getByRole('button', { name: 'Lưu nháp phiếu nhập' })).toBeEnabled();
+  const table = screen.getByRole('table');
+  expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Tệp đính kèm' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.change(quantity, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp phiếu nhập' }));
+  await waitFor(() => expect(saved).toMatchObject([{
+    expectedVersion: 5, note: 'Saved receiving note', evidenceIds: [],
+    lines: [{ lineId: 'line', qtyBase: '3', locationId: 'yard', qualityCode: 'GOOD' }],
+  }]));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volume', async () => {
   let body: { lines?: unknown[] } | undefined;
   server.use(

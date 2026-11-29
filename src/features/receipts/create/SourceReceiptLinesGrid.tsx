@@ -36,8 +36,13 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
-      <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
-        value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} /> },
+      <div className="space-y-1">
+        <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+          value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} />
+        {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
+          1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
+        </div>}
+      </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
       <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}

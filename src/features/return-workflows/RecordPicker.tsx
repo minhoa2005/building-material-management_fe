@@ -1,5 +1,6 @@
 import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useState } from 'react';
+import { formatCartons } from '@shared/components';
 import { Alert, Button, Select } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { type LookupFilters, type LookupKind, type LookupRow, useWorkflowLookupQuery } from './api';
@@ -13,8 +14,8 @@ const lockedStock = (kind: LookupKind, row: LookupRow, filters: LookupFilters) =
 /** Shown on locked stock in the defect picker so users understand why a frozen balance can still be chosen. */
 const STOCKTAKE_LOCK_DEFECT_TAG = 'Đang khóa kiểm kê, vẫn chọn được để báo hàng lỗi';
 const quality: Record<string, string> = { GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn' };
-export function RecordPicker({ kind, title, value, onChange, onSelect, filters = {}, disabled, id, allowClear = true }: {
-  kind: LookupKind; title: string; value?: string; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;
+export function RecordPicker({ kind, title, value, selectedRow, onChange, onSelect, filters = {}, disabled, id, allowClear = true }: {
+  kind: LookupKind; title: string; value?: string; selectedRow?: LookupRow; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;
   filters?: LookupFilters; disabled?: boolean; id?: string; allowClear?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -27,8 +28,10 @@ export function RecordPicker({ kind, title, value, onChange, onSelect, filters =
   const rows = (query.currentData?.items ?? []).filter(row =>
     (kind !== 'documents' && kind !== 'sources') || isDocumentKindVisible(row.documentKind) ||
     (kind === 'sources' && filters.purpose === 'customer-returns' && ['GI_SALE', 'HISTORICAL_DELIVERY'].includes(row.documentKind ?? '')));
-  const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase != null ? `${row.qtyBase} ${row.unit || ''}` : '', row.availableQty != null ? `Còn ${row.availableQty} ${row.unit || ''}` : '', row.lockedByStocktake ? (filters.purpose === 'defects' ? STOCKTAKE_LOCK_DEFECT_TAG : 'Đang khóa kiểm kê') : ''].filter(Boolean).join(', '), disabled: (kind === 'sources' && row.availableQty === '0') || lockedStock(kind, row, filters) }));
-  if (value && selected?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(selected), disabled: false });
+  const cartons = filters.purpose === 'customer-returns' || filters.purpose === 'supplier-returns';
+  const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase != null ? `${formatCartons(row.qtyBase, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '').trim()}` : '', row.availableQty != null ? `Còn ${formatCartons(row.availableQty, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '').trim()}` : '', row.lockedByStocktake ? (filters.purpose === 'defects' ? STOCKTAKE_LOCK_DEFECT_TAG : 'Đang khóa kiểm kê') : ''].filter(Boolean).join(', '), disabled: (kind === 'sources' && row.availableQty === '0') || lockedStock(kind, row, filters) }));
+  const current = selectedRow ?? selected;
+  if (value && current?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(current), disabled: false });
   return <div className="w-full min-w-0 space-y-2">
     <Select id={id} className="w-full" aria-label={title} value={value} allowClear={allowClear} disabled={disabled} loading={query.isFetching} showSearch={{ filterOption: false, onSearch: text => { setSearch(text); setPage(1); } }}
       placeholder={`Nhập mã hoặc tên ${title.toLocaleLowerCase('vi-VN')}`} options={options}

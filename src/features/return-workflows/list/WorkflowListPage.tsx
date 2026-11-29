@@ -57,21 +57,15 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               Tải lại
             </Button>
             {create && (
-              <Link className="w-full sm:w-auto" to={`${paths[resource]}/create`}>
-                <Button className="w-full sm:w-auto" type="primary" icon={<PlusOutlined />}>
-                  {createLabels[resource]}
-                </Button>
-              </Link>
+              <Button className="w-full sm:w-auto" to={`${paths[resource]}/create`} icon={<PlusOutlined aria-hidden />}>
+                {createLabels[resource]}
+              </Button>
             )}
             {resource === 'customer-returns' && isSalesRouteVisible('/failed-deliveries') && optionQuery.data?.permissions.includes('failed_delivery:read') && (
-              <Link className="w-full sm:w-auto" to="/failed-deliveries">
-                <Button className="w-full sm:w-auto" type="default">Giao thất bại</Button>
-              </Link>
+              <Button className="w-full sm:w-auto" to="/failed-deliveries" variant="outline">Giao thất bại</Button>
             )}
             {optionQuery.data?.permissions.includes('external_reference:read') && (
-              <Link className="w-full sm:w-auto" to="/external-references">
-                <Button className="w-full sm:w-auto" type="default">Tham chiếu chứng từ ngoài</Button>
-              </Link>
+              <Button className="w-full sm:w-auto" to="/external-references" variant="outline">Tham chiếu chứng từ ngoài</Button>
             )}
           </div>
         }
@@ -213,11 +207,9 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               title: 'Thao tác',
               key: 'action',
               render: (_, row: WorkflowDocument) => (
-                <Link to={`${paths[resource]}/${row._id}`}>
-                  <Button type="link" icon={<EyeOutlined />} size="small">
-                    Chi tiết
-                  </Button>
-                </Link>
+                <Button to={`${paths[resource]}/${row._id}`} variant="link" icon={<EyeOutlined aria-hidden />} size="small">
+                  Chi tiết
+                </Button>
               ),
             },
           ]}

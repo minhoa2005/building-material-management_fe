@@ -101,7 +101,7 @@ it('starts a supplier return from the posted custody source without a defect rep
     http.get('*/custody-receipts/hold', () => wrap({
       ...draft, workflowStatus: 'POSTED', header: { ...draft.header, supplierId: 'supplier' },
       capabilities: { post: false, createSupplierReturn: true },
-      items: [{ ...draft.items[0], custodyBalanceId: 'balance', returnAvailableQty: '5', baseUnitSnapshot: 'Viên' }],
+      items: [{ ...draft.items[0], custodyBalanceId: 'balance', returnAvailableQty: '5', baseUnitSnapshot: 'Viên', packagingSnapshot: { baseUnitsPerPackage: '4' } }],
     })),
     http.post('*/supplier-returns', async ({ request }) => { body = await request.json(); return wrap({ id: 'SR-1' }); }),
   );
@@ -111,12 +111,14 @@ it('starts a supplier return from the posted custody source without a defect rep
     <Route path="/supplier-returns/:id" element={<div>Supplier agreement stage</div>} />
   </Routes></MemoryRouter></Provider>);
   fireEvent.click(await screen.findByRole('button', { name: /Trả NCC/ }));
-  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '6' } });
+  expect(screen.getByRole('columnheader', { name: 'Dòng chứng từ nguồn' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên) - số Viên lẻ'), { target: { value: '6' } });
   fireEvent.change(screen.getByLabelText('Lý do trả'), { target: { value: 'Gạch nứt khi kiểm nhận' } });
   fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
   expect(await screen.findByText('Số lượng vượt mức 5 được hiển thị.')).toBeInTheDocument();
   expect(body).toBeUndefined();
-  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên)'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên) - số Viên lẻ'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText('Số lượng trả (Viên) - số Thùng'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: /^Gửi trả$/ }));
   expect(await screen.findByText('Supplier agreement stage')).toBeInTheDocument();
   expect(body).toMatchObject({ warehouseId: 'wh', supplierId: 'supplier', note: 'Gạch nứt khi kiểm nhận',

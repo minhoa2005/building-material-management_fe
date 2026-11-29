@@ -1,9 +1,8 @@
-import type { Entity, Line, WorkflowDocument, WorkflowOptions } from './api';
-type Inspection = { returnLineId: string; inspectionNo?: number; inspectedAt?: string; inspectedBy?: string; portions: { quantityBase?: string; eligibilityStatus: string; damageCause: string; reason: string }[] };
-type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; inspections?: Inspection[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: { action: string; occurredAt?: string; createdAt?: string; reason?: string; eventAt: string; details: string }[] };
+import type { CustomerInspection, Entity, Line, WorkflowDocument, WorkflowOptions } from './api';
+type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: { action: string; occurredAt?: string; createdAt?: string; reason?: string; eventAt: string; details: string }[] };
 export function mapDocument(value: NativeDocument): WorkflowDocument {
   const related = value.relatedDocuments || [];
-  const latest = new Map<string, Inspection>();
+  const latest = new Map<string, CustomerInspection>();
   value.inspections?.forEach((inspection) => { if (inspection.returnLineId && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection); });
   return { ...value, acknowledgements: value.acknowledgements?.map(mapDocument), lines: value.items || [],
     dispositions: value.resolutionPlans?.slice().reverse().map((plan) => ({ document: mapDocument(plan), lines: (plan.items || []).map(item => ({ ...value.items?.find(source => source._id === item.details?.defectLineId), ...item })), approval: plan.reviewDecisions?.at(-1) })),
