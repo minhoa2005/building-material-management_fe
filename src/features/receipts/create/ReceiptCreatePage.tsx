@@ -1,3 +1,4 @@
+import { isDocumentKindVisible, isReceiptCreateKindVisible } from '@config/salesVisibility';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, DetailPageSkeleton, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
@@ -25,8 +26,8 @@ export function ReceiptCreatePage() {
   const canOther = useHasPermission(receiptCreatePermission.OTHER);
   const allowed: Record<GoodsReceiptKind, boolean> = {
     PURCHASE: canPurchase,
-    CUSTOMER_RETURN: canReturn,
-    FAILED_DELIVERY: canFailed,
+    CUSTOMER_RETURN: canReturn && isDocumentKindVisible('CUSTOMER_RETURN'),
+    FAILED_DELIVERY: canFailed && isReceiptCreateKindVisible('FAILED_DELIVERY'),
     TRANSFER: canTransfer,
     OTHER: canOther,
   };
@@ -86,7 +87,7 @@ export function ReceiptCreatePage() {
       </div>
       <SectionCard title="Loại phiếu nhập" className="!mb-0">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <label className="block space-y-1.5">
+          <label className="block space-y-2">
             <span className="block text-xs font-medium text-text-secondary">
               Loại phiếu nhập <span className="text-status-danger">*</span>
             </span>
@@ -100,7 +101,7 @@ export function ReceiptCreatePage() {
             />
           </label>
           {kind !== 'OTHER' && (
-            <label className="block space-y-1.5">
+            <label className="block space-y-2">
               <span className="block text-xs font-medium text-text-secondary">
                 Chứng từ nguồn <span className="text-status-danger">*</span>
               </span>
@@ -116,7 +117,7 @@ export function ReceiptCreatePage() {
           )}
         </div>
         {!editId && !locked && canPurchase && (
-          <p className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border-divider pt-3 text-xs leading-relaxed text-text-secondary">
+          <p className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-divider pt-3 text-xs leading-relaxed text-text-secondary">
             <InfoCircleOutlined className="shrink-0 text-brand" aria-hidden />
             <span>Muốn nhập hàng từ đơn mua?</span>
             <Link className="font-medium text-brand hover:underline" to="/inspections/create">

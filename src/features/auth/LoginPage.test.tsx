@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage, getTargetRouteByRole } from './LoginPage';
 import { getFirstSidebarRouteForRole } from '@app/routes.config';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import { store } from '@app/store';
 
 const mockNavigate = vi.fn();
@@ -50,17 +51,17 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
       // Warehouse: mục đầu tiên trong sidebar là Kho Vận & Lô Gạch
       expect(getFirstSidebarRouteForRole('warehouse')).toBe('/warehouse');
 
-      // Sales: mục đầu tiên trong sidebar là Đơn bán
-      expect(getFirstSidebarRouteForRole('sales')).toBe('/orders');
+      // Sales lands on inventory when it has access.
+      expect(getFirstSidebarRouteForRole('sales', ['sales'], ['inventory:read'])).toBe('/inventory');
 
       // Accountant: mục đầu tiên trong sidebar là Đơn Mua Hàng
-      expect(getFirstSidebarRouteForRole('accountant')).toBe('/purchase-orders');
+      expect(getFirstSidebarRouteForRole('accountant')).toBe('/accountant');
     });
 
     it('getTargetRouteByRole alias behaves identically', () => {
       localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'admin', permissions: ['user:read', 'sales_order:read'] }));
       expect(getTargetRouteByRole('warehouse')).toBe('/warehouse');
-      expect(getTargetRouteByRole('sales')).toBe('/orders');
+      expect(getTargetRouteByRole('sales', ['sales'], ['sales_order:read'])).toBe('/profile');
       expect(getTargetRouteByRole('admin')).toBe('/accounts');
     });
   });
@@ -83,7 +84,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
           }),
       });
 
-      render(<Provider store={store}><LoginPage /></Provider>);
+      render(<Provider store={store}><MemoryRouter><LoginPage /></MemoryRouter></Provider>);
 
       await waitFor(() => {
         expect(mockTriggerGetMe).toHaveBeenCalled();
@@ -102,7 +103,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
         unwrap: () => Promise.reject({ status: 401 }),
       });
 
-      render(<Provider store={store}><LoginPage /></Provider>);
+      render(<Provider store={store}><MemoryRouter><LoginPage /></MemoryRouter></Provider>);
 
       await waitFor(() => {
         expect(mockTriggerGetMe).toHaveBeenCalled();
@@ -133,7 +134,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
           }),
       });
 
-      render(<Provider store={store}><LoginPage /></Provider>);
+      render(<Provider store={store}><MemoryRouter><LoginPage /></MemoryRouter></Provider>);
 
       // The login form is no longer prefilled with demo credentials (23/11/2026).
       fireEvent.change(document.getElementById('username') as HTMLElement, { target: { value: 'user@example.test' } });
@@ -143,7 +144,7 @@ describe('LoginPage and Role Redirection (First sidebar route by role)', () => {
 
       await waitFor(() => {
         expect(mockLogin).toHaveBeenCalled();
-        expect(mockNavigate).toHaveBeenCalledWith('/orders', { replace: true });
+        expect(mockNavigate).toHaveBeenCalledWith('/profile', { replace: true });
       });
 
       expect(localStorage.getItem('claim_access_token')).toBe('new-token-123');

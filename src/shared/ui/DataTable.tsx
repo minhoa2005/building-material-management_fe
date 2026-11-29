@@ -210,8 +210,8 @@ export function DataTable<T extends object>({
 
   const paginationNode =
     pagination !== false ? (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-divider bg-white px-4 py-2.5">
-        <span className="text-[12.5px] text-text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-divider bg-white px-4 py-3">
+        <span className="text-(length:--font-size-sm) text-text-secondary">
           {totalCount > 0
             ? `Hiển thị ${Math.min((currentPage - 1) * currentPageSize + 1, totalCount)}-${Math.min(currentPage * currentPageSize, totalCount)} trên ${totalCount} bản ghi`
             : '0 bản ghi'}
@@ -243,16 +243,16 @@ export function DataTable<T extends object>({
     <Card
       variant="borderless"
       className={clsx(
-        'flex w-full flex-col overflow-hidden rounded-lg border-none bg-card-bg shadow-xs',
+        'flex w-full flex-col overflow-hidden rounded-md border-none bg-card-bg shadow-xs',
         className,
       )}
       styles={CARD_BODY_STYLES}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-card-border bg-card-bg px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-card-border bg-card-bg px-4 py-3">
         <div className="flex items-center gap-2">
-          {title ? <span className="text-[13.5px] font-bold text-text-main">{title}</span> : null}
+          {title ? <span className="text-(length:--font-size-md) font-bold text-text-main">{title}</span> : null}
           {displayTotalText ? (
-            <span className="rounded-full bg-neutral-bg px-2 py-0.5 text-[12px] font-medium text-text-muted">
+            <span className="rounded-full bg-neutral-bg px-2 py-0.5 text-(length:--font-size-sm) font-medium text-text-muted">
               {displayTotalText}
             </span>
           ) : null}
@@ -264,7 +264,7 @@ export function DataTable<T extends object>({
               size="small"
               icon={<DownloadOutlined />}
               onClick={onExport}
-              className="flex items-center gap-1 rounded border-border-divider px-2.5 text-xs text-text-secondary hover:border-brand! hover:text-brand!"
+              className="flex items-center gap-1 rounded-sm border-border-divider px-3 text-xs text-text-secondary hover:border-brand! hover:text-brand!"
             >
               {exportText}
             </Button>

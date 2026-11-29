@@ -1,8 +1,9 @@
+import { isDocumentKindVisible } from '@config/salesVisibility';
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
+import { Alert, Button, CollapsibleFilters, Input, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
 import { useSessionPermissions } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -10,7 +11,17 @@ import { formatDate } from '@shared/lib';
 import { getReceiptStatusTag } from '../detail/utils';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery, type GenericReceiptDocument } from '../api/receiptsApi';
 
+const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => isDocumentKindVisible(item.value));
 const statuses = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED', 'REVERSED', 'CANCELLED'];
+
+/** Last 24 months as "MM/YYYY" options; replaces the native month input that rendered "---------- ----" (25/11/2026). */
+const MONTH_OPTIONS = Array.from({ length: 24 }, (_, i) => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - i);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return { value: `${d.getFullYear()}-${mm}`, label: `${mm}/${d.getFullYear()}` };
+});
 
 function monthRange(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return {};
@@ -26,7 +37,7 @@ export function ReceiptsListPage() {
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>();
-  const [kind, setKind] = useState(() => GOODS_RECEIPT_KINDS.find(kind => kind.value === params.get('kind'))?.value);
+  const [kind, setKind] = useState(() => visibleKinds.find(kind => kind.value === params.get('kind'))?.value);
   const [search, setSearch] = useState('');
   const [month, setMonth] = useState('');
   const [warehouseId, setWarehouseId] = useState<string>();
@@ -34,36 +45,36 @@ export function ReceiptsListPage() {
   const canListWarehouses = permissions.includes('warehouse_location:read');
   const warehouses = useGetWarehouseOptionsQuery(undefined, { skip: !canListWarehouses });
   const query = useGetReceiptsListQuery({ page, limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) });
-  const canCreateDirect = GOODS_RECEIPT_KINDS.some(
+  const canCreateDirect = visibleKinds.some(
     item => item.value !== 'PURCHASE' && permissions.includes(receiptCreatePermission[item.value]),
   );
   const canCreatePurchase = permissions.includes(receiptCreatePermission.PURCHASE);
 
   return <PageContainer>
     <PageHeader title="Phiếu nhập kho" />
-      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} disabled={query.isFetching || query.isError} />
+      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.documentKind))} disabled={query.isFetching || query.isError} />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="space-y-1"><span className="block text-xs text-slate-600">Loại phiếu</span>
-          <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={GOODS_RECEIPT_KINDS}
+      <CollapsibleFilters activeCount={[kind, status, warehouseId, month, search].filter(Boolean).length} className="flex flex-wrap items-end gap-4">
+        <label className="space-y-1"><span className="block text-xs text-text-secondary">Loại phiếu</span>
+          <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={visibleKinds}
             value={kind} onChange={value => { setKind(value); setPage(1); }} /></label>
-        <label className="space-y-1"><span className="block text-xs text-slate-600">Trạng thái</span>
+        <label className="space-y-1"><span className="block text-xs text-text-secondary">Trạng thái</span>
           <Select aria-label="Trạng thái" allowClear className="w-40" placeholder="Tất cả trạng thái" value={status}
             options={statuses.map(value => ({ value, label: getReceiptStatusTag(value).label }))}
             onChange={value => { setStatus(value); setPage(1); }} /></label>
-        {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-slate-600">Kho nhập</span>
+        {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-text-secondary">Kho nhập</span>
           <Select aria-label="Kho nhập" allowClear className="w-44" placeholder="Tất cả kho" value={warehouseId}
             loading={warehouses.isFetching}
             options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
             onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
-        <label className="space-y-1"><span className="block text-xs text-slate-600">Tháng lập phiếu</span>
-          <Input type="month" aria-label="Tháng lập phiếu" value={month} onChange={e => { setMonth(e.target.value); setPage(1); }} /></label>
+        <label className="space-y-1"><span className="block text-xs text-text-secondary">Tháng lập phiếu</span>
+          <Select<string> aria-label="Tháng lập phiếu" allowClear showSearch optionFilterProp="label" placeholder="Tất cả các tháng" className="w-full" value={month || undefined} options={MONTH_OPTIONS} onChange={v => { setMonth(v ?? ''); setPage(1); }} /></label>
         <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-52" value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />
         {(kind || status || warehouseId || month || search) && <Button icon={<ClearOutlined />} onClick={() => {
           setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
         }}>Xóa lọc</Button>}
-      </div>
+      </CollapsibleFilters>
       <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full max-[768px]:[&>a]:w-full">
         <Button variant="outline" leftIcon={<ReloadOutlined />} loading={query.isFetching} onClick={() => void query.refetch()}>Làm mới</Button>
         {canCreateDirect ? (
@@ -78,8 +89,8 @@ export function ReceiptsListPage() {
       </div>
     </div>
     {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
-    <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
-      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={query.currentData?.data.items ?? []}
+    <div className="rounded-md border border-border-divider bg-white p-6 space-y-4">
+      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind))}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : 'Chưa có phiếu nhập kho phù hợp.' }}
         columns={[

@@ -29,6 +29,7 @@ import {
   ReplenishmentSourceSelectModal,
   type SourceSelectionResult,
 } from "./ReplenishmentSourceSelectModal";
+import { formatMetreDimensions } from '@shared/lib/units';
 
 interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
@@ -103,7 +104,7 @@ function QuantityConversionHint({
   if (!breakdown) return null;
 
   return (
-    <div className="mt-1.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
+    <div className="mt-2 text-(length:--font-size-sm) text-text-secondary tabular-nums">
       {breakdown}
     </div>
   );
@@ -180,7 +181,7 @@ export const ReplenishmentProductTable = ({
 
   if (fields.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border-divider p-8 text-center bg-white">
+      <div className="rounded-md border border-dashed border-border-divider p-8 text-center bg-white">
         <div className="mx-auto w-10 h-10 rounded-full bg-[#f8f9fc] flex items-center justify-center text-text-tertiary mb-2">
           <AppstoreOutlined className="text-xl" />
         </div>
@@ -206,7 +207,7 @@ export const ReplenishmentProductTable = ({
         const imageUrl = product?.imageUrls?.[0];
         const dimensions =
           product?.lengthMm && product?.widthMm
-            ? `${product.lengthMm} × ${product.widthMm} mm`
+            ? formatMetreDimensions(product.lengthMm, product.widthMm)
             : null;
 
         return (
@@ -219,7 +220,7 @@ export const ReplenishmentProductTable = ({
               <Input />
             </Form.Item>
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 flex-shrink-0 rounded border border-border-divider overflow-hidden bg-bg-app flex items-center justify-center">
+              <div className="w-10 h-10 flex-shrink-0 rounded-sm border border-border-divider overflow-hidden bg-bg-app flex items-center justify-center">
                 {imageUrl ? (
                   <img
                     src={imageUrl}
@@ -342,13 +343,13 @@ export const ReplenishmentProductTable = ({
 
             {hasLinkedDoc && docNo ? (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <Button
                     type="default"
                     size="middle"
                     disabled={isSavedDocumentLine}
                     onClick={() => setSelectedLineForModal(index)}
-                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-1.5 px-2.5 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
+                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
                     title={
                       isSavedDocumentLine
                         ? "Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới"
@@ -363,7 +364,7 @@ export const ReplenishmentProductTable = ({
                       }
                       className="m-0 text-(length:--font-size-sm) px-1 py-0 font-normal flex-shrink-0 text-text-main!"
                     >
-                      {docType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
+                      {docType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
                     </Tag>
                   </Button>
                   {!isSavedDocumentLine && (
@@ -400,7 +401,7 @@ export const ReplenishmentProductTable = ({
                 size="middle"
                 disabled={!line?.productId}
                 onClick={() => setSelectedLineForModal(index)}
-                className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-1.5"
+                className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
                 aria-label="Nguồn nhu cầu"
               >
                 Chọn chứng từ
@@ -679,7 +680,7 @@ export const ReplenishmentProductTable = ({
             remove(field.name);
             onInvalidate();
           }}
-          className="hover:bg-error-bg text-text-error p-1.5"
+          className="hover:bg-error-bg text-text-error p-2"
         >
           <span className="sr-only">Xóa dòng</span>
         </Button>
@@ -689,7 +690,7 @@ export const ReplenishmentProductTable = ({
 
   return (
     <div className="space-y-1">
-      <div className="border border-border-divider bg-white rounded-lg overflow-hidden shadow-2xs">
+      <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
         <Table<FormListFieldData>
           dataSource={fields}
           columns={columns}
@@ -699,7 +700,7 @@ export const ReplenishmentProductTable = ({
           className="[&_tbody>tr>td.ant-table-cell]:align-top!"
           rowClassName={(_, index) =>
             invalidLineNos?.includes(index + 1)
-              ? "bg-red-50/70 border-l-4 border-l-red-500"
+              ? "bg-status-danger-light/70 border-l-4 border-l-red-500"
               : ""
           }
         />

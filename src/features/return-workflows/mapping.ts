@@ -1,10 +1,12 @@
-import type { Entity, Line, WorkflowDocument, WorkflowOptions } from './api';
-type Inspection = { returnLineId: string; inspectionNo?: number; inspectedAt?: string; inspectedBy?: string; portions: { quantityBase?: string; eligibilityStatus: string; damageCause: string; reason: string }[] };
-type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; inspections?: Inspection[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: { action: string; occurredAt?: string; createdAt?: string; reason?: string; eventAt: string; details: string }[] };
+import type { CustomerInspection, Entity, Line, WorkflowDocument, WorkflowOptions } from './api';
+type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: { action: string; occurredAt?: string; createdAt?: string; reason?: string; eventAt: string; details: string }[] };
 export function mapDocument(value: NativeDocument): WorkflowDocument {
   const related = value.relatedDocuments || [];
-  const latest = new Map<string, Inspection>();
-  value.inspections?.forEach((inspection) => { if (inspection.returnLineId && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection); });
+  const latest = new Map<string, CustomerInspection>();
+  const replaced = new Set(value.inspectionCorrections?.map(row => row.returnVersion));
+  value.inspections?.forEach((inspection) => {
+    if (inspection.returnLineId && !replaced.has(inspection.returnVersion ?? -1) && Array.isArray(inspection.portions)) latest.set(inspection.returnLineId, inspection);
+  });
   return { ...value, acknowledgements: value.acknowledgements?.map(mapDocument), lines: value.items || [],
     dispositions: value.resolutionPlans?.slice().reverse().map((plan) => ({ document: mapDocument(plan), lines: (plan.items || []).map(item => ({ ...value.items?.find(source => source._id === item.details?.defectLineId), ...item })), approval: plan.reviewDecisions?.at(-1) })),
     assessments: [...latest.values()].flatMap((inspection) => inspection.portions.map((portion) => ({ returnLineId: inspection.returnLineId, eligibilityStatus: portion.eligibilityStatus, damageCause: portion.damageCause, assessmentReason: portion.reason }))),
@@ -19,5 +21,5 @@ export function mapOptions(value: NativeOptions): WorkflowOptions {
 }
 type NativeTrace = { lot: Entity; documents: NativeDocument[]; items: Line[]; history: { action: string; occurredAt?: string; createdAt?: string }[]; movements: { _id: string; quantityBase: string; fromBefore?: string; fromAfter?: string; toBefore?: string; toAfter?: string }[]; reservations: { _id: string; reservedQty: string; consumedQty: string; releasedQty: string }[]; evidence: { _id: string; uploadedAt: string }[] };
 export function mapTrace(value: NativeTrace) {
-  return { ...value, documents: value.documents.map(mapDocument), lines: value.items, history: value.history.map((x) => ({ ...x, eventAt: x.occurredAt || x.createdAt || '' })), movements: value.movements.map((x) => ({ ...x, qtyBase: x.quantityBase })), reservations: value.reservations.map((x) => ({ ...x, qtyBase: x.reservedQty, status: `Đã dùng ${x.consumedQty} · giải phóng ${x.releasedQty}` })) };
+  return { ...value, documents: value.documents.map(mapDocument), lines: value.items, history: value.history.map((x) => ({ ...x, eventAt: x.occurredAt || x.createdAt || '' })), movements: value.movements.map((x) => ({ ...x, qtyBase: x.quantityBase })), reservations: value.reservations.map((x) => ({ ...x, qtyBase: x.reservedQty, status: `Đã dùng ${x.consumedQty}, giải phóng ${x.releasedQty}` })) };
 }

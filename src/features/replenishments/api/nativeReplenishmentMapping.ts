@@ -20,6 +20,10 @@ interface NativeRequest {
   warehouse?: { id?: string; code?: string; name?: string };
   header: { warehouseId: string; neededOn: string; triggerReason: string; submittedBy?: string | { id?: string; fullName?: string | null }; submittedAt?: string; latestDecisionId?: string };
   submittedByUser?: { id?: string; fullName?: string };
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string | { id?: string; fullName?: string | null };
+  cancelledByUser?: { id?: string; fullName?: string };
   items: NativeItem[]; approvals?: Array<{
     _id: string; subjectRevision: number; decision: 'APPROVE'|'REJECT'|'REVISE';
     requestedBy: string | { id?: string; fullName?: string | null };
@@ -28,7 +32,7 @@ interface NativeRequest {
     requestedByUser?: { id?: string; fullName?: string };
     decidedByUser?: { id?: string; fullName?: string };
     itemDecisions?: Array<{ itemId?: string; lineId?: string; approvedQtyBase?: string; approvedQty?: string; reason?: string; outcome: string }>;
-    lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string }>;
+    lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string; reason?: string | null }>;
   }>;
   purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string}>;
   submissions?: unknown[];
@@ -107,10 +111,11 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     const req = approval.requestedByUser || (typeof approval.requestedBy === 'object' && approval.requestedBy ? approval.requestedBy : null);
     const dec = approval.decidedByUser || (typeof approval.decidedBy === 'object' && approval.decidedBy ? approval.decidedBy : null);
     const rawLines = approval.lines || approval.itemDecisions || [];
-    const lines = rawLines.map((d: { lineId?: string; itemId?: string; approvedQtyBase?: string | null; approvedQty?: string; outcome: string }) => ({
+    const lines = rawLines.map((d: { lineId?: string; itemId?: string; approvedQtyBase?: string | null; approvedQty?: string; outcome: string; reason?: string | null }) => ({
       lineId: d.lineId || d.itemId || '',
       approvedQtyBase: d.approvedQtyBase ?? d.approvedQty ?? null,
       outcome: d.outcome,
+      ...(d.reason != null ? { reason: d.reason } : {}),
     }));
     return {
       id: approval._id,
@@ -147,10 +152,19 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     ? { id: String(value.header.submittedBy), fullName: null }
     : null;
 
+  const cancelledBy = value.cancelledByUser
+    ? { id: value.cancelledByUser.id || String(value.cancelledBy), fullName: value.cancelledByUser.fullName || null }
+    : typeof value.cancelledBy === 'object' && value.cancelledBy
+    ? { id: value.cancelledBy.id || '', fullName: value.cancelledBy.fullName || null }
+    : value.cancelledBy
+    ? { id: String(value.cancelledBy), fullName: null }
+    : null;
+
   return { id: value.id || value._id, documentNo: value.documentNo, workflowStatus: value.workflowStatus, version: value.version,
     warehouse, createdBy, createdAt: value.createdAt,
     neededOn: value.header.neededOn, updatedAt: value.updatedAt || null, submittedBy,
     submittedAt: value.header.submittedAt || null, triggerReason: value.header.triggerReason, note: value.note || null,
+    cancelReason: value.cancelReason || null, cancelledAt: value.cancelledAt || null, cancelledBy,
     lines: value.items.map(nativeLine), latestDecision: history[0] || null, approvalHistory: history, reservations: [], allocations: [],
     purchaseReferences: (value.purchaseOrders || []).map(po => ({ id: po._id, documentKind: 'PO', access: 'READABLE', documentNo: po.documentNo, workflowStatus: po.workflowStatus })),
     sourceLineLinks: [], purchaseLineLinks: [], sourceDocumentLinks: [], submissionHistoryAvailable: Boolean(value.submissions?.length), submissionCount: value.submissions?.length || 0 };

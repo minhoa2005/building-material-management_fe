@@ -1,4 +1,7 @@
+import { quantityError } from '@features/return-workflows/quantity';
 import type { InspectionContextResponse, InspectionLineItem } from '../api/inspectionsApi';
+
+export type InspectionDraftLine = InspectionLineItem & { quantityTouched?: boolean };
 
 type Ctx = InspectionContextResponse | undefined;
 type LineRef = Pick<InspectionLineItem, 'poLineId' | 'lotId' | 'enteredQty' | 'enteredUnit'>;
@@ -50,6 +53,37 @@ export function lineQuantities(context: Ctx, line: LineRef) {
   };
 }
 
+export function inspectionQuantityErrors(
+  context: InspectionContextResponse,
+  lines: InspectionDraftLine[],
+  includeUntouched = true,
+) {
+  const quantities = lines.map(row => lineQuantities(context, row));
+  const accepted = new Map<string, number>();
+  lines.forEach((row, index) => {
+    if (row.ownershipDecision !== 'ACCEPT') return;
+    accepted.set(row.poLineId, (accepted.get(row.poLineId) ?? 0) + (quantities[index].base ?? 0));
+  });
+
+  const errors: Record<number, string> = {};
+  lines.forEach((row, index) => {
+    if (!includeUntouched && !row.enteredQty && !row.quantityTouched) return;
+    const { cartonUnit, loose } = quantities[index];
+    const headroom = Number(context.quantities?.find(
+      quantity => quantity?.lineId === row.poLineId,
+    )?.acceptanceHeadroomQtyBase ?? 0);
+    const error = quantityError(row.enteredQty)
+      ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
+        ? 'Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng' : undefined)
+      ?? (row.packagingCondition === 'SEALED' && loose > 0
+        ? 'Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ' : undefined)
+      ?? (row.ownershipDecision === 'ACCEPT' && (accepted.get(row.poLineId) ?? 0) > headroom + 1e-9
+        ? 'Tổng nhận vượt số lượng đơn mua còn lại' : undefined);
+    if (error) errors[index] = error;
+  });
+  return errors;
+}
+
 export const formatQty =(value: number | undefined, digits = 2) =>
   value === undefined ? '—' : value.toLocaleString('vi-VN', { maximumFractionDigits: digits });
 
@@ -90,8 +124,8 @@ export function describeVariance(v: ReturnType<typeof quantityVariance>, withBas
   return `${amount > 0 ? 'Dư' : 'Thiếu'} ${withSqm ? `${base} ≈ ${sqm}` : base}`;
 }
 
-/** "10 Thùng + 35 Viên = 435 Viên · 156,6 m²" */
+/** "10 Thùng + 35 Viên = 435 Viên, 156,6 m²" */
 export function describeQuantities(q: ReturnType<typeof sumQuantities>) {
   const packs = q.cartonUnit ? `${formatQty(q.cartons, 0)} ${q.cartonUnit}${q.loose ? ` + ${formatQty(q.loose)} ${q.baseUnit}` : ''} = ` : '';
-  return `${packs}${formatQty(q.base, 0)} ${q.baseUnit} · ${formatQty(q.sqm)} m²`;
+  return `${packs}${formatQty(q.base, 0)} ${q.baseUnit}, ${formatQty(q.sqm)} m²`;
 }

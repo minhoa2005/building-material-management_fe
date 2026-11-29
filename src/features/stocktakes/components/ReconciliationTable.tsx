@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button, Checkbox, Empty, Input, Modal, Table, type ColumnsType } from '@shared/ui';
 import { formatQuantity } from '@shared/lib/format';
 import type { Stocktake, StocktakeLine } from '../api';

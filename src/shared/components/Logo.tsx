@@ -19,7 +19,7 @@ export const Logo: FC<LogoProps> = ({
   <span
     role="img"
     aria-label={branding.productName}
-    className={clsx('inline-flex items-center gap-2.5 select-none', className)}
+    className={clsx('inline-flex items-center gap-3 select-none', className)}
   >
     <svg
       width={width}
@@ -38,10 +38,10 @@ export const Logo: FC<LogoProps> = ({
     </svg>
     {showText && (
       <span className="flex flex-col leading-none">
-        <span className="flex items-center text-[16px] font-black tracking-tight text-text-main">
+        <span className="flex items-center text-(length:--font-size-lg) font-bold text-text-main">
           {branding.productName}
         </span>
-        <span className="mt-0.5 text-[10px] font-semibold tracking-wider uppercase text-text-muted">
+        <span className="mt-0.5 text-(length:--font-size-sm) font-semibold text-text-muted">
           Gạch &amp; VLXD
         </span>
       </span>

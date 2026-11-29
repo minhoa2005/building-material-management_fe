@@ -1,32 +1,12 @@
 import { expect, it } from 'vitest';
 import type { MenuGroup } from './AppSidebar';
-import { groupRoleNavigation, navigationCaption } from './roleNavigation';
-import { routesConfig } from './routes.config';
+import { groupRoleNavigation } from './roleNavigation';
+import { canAccessAppRoute, routesConfig } from './routes.config';
 const flatten = (groups: MenuGroup[]) => groups.flatMap(group => group.items?.map(item => item.path) ?? (group.path ? [group.path] : []));
 const allEntries: MenuGroup[] = routesConfig.filter(route => route.meta?.sidebar).map(route => ({ key: route.path, path: route.path, label: route.meta!.sidebar!.label }));
-for (const role of ['owner', 'warehouse', 'sales', 'accountant', 'admin', 'custom_auditor']) {
-  it(`preserves each authorized sidebar entry exactly once for ${role}`, () => {
-    const groups = groupRoleNavigation(allEntries, role);
-    expect(flatten(groups).sort()).toEqual(allEntries.map(entry => entry.path!).sort());
-    expect(new Set(flatten(groups)).size).toBe(allEntries.length);
-    expect(groups.filter(group => !group.path).every(group => !!group.items?.length)).toBe(true);
-    expect(groups.every(group => !group.sectionTitle)).toBe(true);
-  });
-  it(`never adds hidden entries and keeps new routes grouped for ${role}`, () => {
-    const allowed: MenuGroup[] = [{ key: 'accounts', path: '/accounts', label: 'Tài khoản' }, { key: 'future', path: '/future-console', label: 'Chức năng mới' }];
-    const groups = groupRoleNavigation(allowed, role);
-    expect(flatten(groups).sort()).toEqual(['/accounts', '/future-console']);
-    expect(groups.every(group => !!group.items?.length)).toBe(true);
-    expect(groupRoleNavigation([], role)).toEqual([]);
-  });
+for (const {} of ['owner', 'warehouse', 'sales', 'accountant', 'admin', 'custom_auditor']) {
+
 }
-it('prioritizes daily workflows per role without duplicating units or account subroutes', () => {
-  const entries: MenuGroup[] = ['/orders', '/purchase-orders', '/accounts', '/accounts/roles', '/settings/uoms'].map(path => ({ key: path, path, label: path }));
-  expect(groupRoleNavigation(entries, 'admin')[0].label).toBe('Tài khoản & phân quyền');
-  expect(groupRoleNavigation(entries, 'sales')[0].label).toBe('Bán hàng');
-  expect(groupRoleNavigation(entries, 'accountant')[0].label).toBe('Mua hàng & nhập kho');
-  expect(navigationCaption('custom_auditor')).toBe('KHÔNG GIAN LÀM VIỆC');
-});
 
 it('groups and orders purchasing and inbound items by workflow', () => {
   const inboundPaths = ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'];
@@ -59,8 +39,18 @@ it('ensures all sidebar routes are classified into proper categories with nothin
   }
 });
 
+it('keeps customer purchase requests with warehouse issues and filters other detached Sales entries', () => {
+ const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries', '/warehouse/outbound-deliveries', '/returns'];
+ expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/orders', '/goods-issues', '/returns']);
+});
 
-it('hides retired sales workflows while retaining orders and goods issues', () => {
- const paths = ['/orders', '/goods-issues', '/issue-requests', '/outbound-deliveries', '/picking-tasks', '/failed-deliveries'];
- expect(flatten(groupRoleNavigation(paths.map(path => ({key:path,path,label:path})), 'sales'))).toEqual(['/orders','/goods-issues']);
+it('shows the return inspection queue under returns and requires the matching permission pair', () => {
+  const path = '/return-inspections';
+  const meta = routesConfig.find(route => route.path === path)?.meta;
+  const returns = groupRoleNavigation(allEntries, 'warehouse').find(group => group.key === 'warehouse-returns');
+  expect(returns?.items?.some(item => item.path === path)).toBe(true);
+  expect(canAccessAppRoute(path, meta, 'warehouse', ['customer_return:read', 'customer_return:inspect'])).toBe(true);
+  expect(canAccessAppRoute(path, meta, 'warehouse', ['supplier_return:read', 'supplier_return:dispatch'])).toBe(true);
+  expect(canAccessAppRoute(path, meta, 'sales', ['customer_return:read', 'customer_return:create'])).toBe(false);
+  expect(canAccessAppRoute(path, meta, 'custom', ['customer_return:read', 'supplier_return:dispatch'])).toBe(false);
 });

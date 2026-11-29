@@ -27,6 +27,7 @@ import {
   useGetProductOptionsQuery,
   type CreateProductInput,
 } from "@features/products/api/productsApi";
+import { mToMm } from '@shared/lib/units';
 
 interface ConversionRow {
   key: string;
@@ -72,9 +73,9 @@ const validateDimension = (
         }
 
         const parts = normalizedVal.split(".");
-        if (parts[1] && parts[1].length > 6) {
+        if (parts[1] && parts[1].length > 9) {
           return Promise.reject(
-            new Error(`${label} chỉ được tối đa 6 chữ số phần thập phân.`),
+            new Error(`${label} chỉ được tối đa 9 chữ số phần thập phân.`),
           );
         }
       }
@@ -86,8 +87,8 @@ const validateDimension = (
 
 const formatDimensionString = (val: unknown): string | undefined => {
   if (val === undefined || val === null) return undefined;
-  const s = String(val).trim().replace(",", ".");
-  return s !== "" ? s : undefined;
+  // Entered in metres; the API keeps millimetres (29/11/2026).
+  return mToMm(String(val)) ?? undefined;
 };
 
 export const ProductCreatePage: React.FC = () => {
@@ -609,7 +610,7 @@ export const ProductCreatePage: React.FC = () => {
               <div className="w-full max-w-[260px] flex flex-col gap-3">
                 {/* Khung ảnh chính */}
                 <div
-                  className="w-full aspect-square rounded-lg border-2 border-dashed border-border-divider hover:border-brand-primary transition-colors flex flex-col items-center justify-center p-2 relative bg-surface-neutral overflow-hidden group cursor-pointer"
+                  className="w-full aspect-square rounded-md border-2 border-dashed border-border-divider hover:border-brand-primary transition-colors flex flex-col items-center justify-center p-2 relative bg-surface-neutral overflow-hidden group cursor-pointer"
                   onClick={() => fileInputRef.current?.click()}
                   title="Nhấn để chọn ảnh từ máy tính"
                 >
@@ -618,7 +619,7 @@ export const ProductCreatePage: React.FC = () => {
                       <img
                         src={previewUrls[0]}
                         alt="Ảnh chính sản phẩm"
-                        className="w-full h-full object-cover rounded"
+                        className="w-full h-full object-cover rounded-sm"
                       />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                         <Button
@@ -642,7 +643,7 @@ export const ProductCreatePage: React.FC = () => {
                           }}
                         />
                       </div>
-                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[11px] font-medium bg-black/60 text-white rounded">
+                      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 text-(length:--font-size-sm) font-medium bg-black/60 text-white rounded-sm">
                         Ảnh chính
                       </span>
                     </>
@@ -652,7 +653,7 @@ export const ProductCreatePage: React.FC = () => {
                       <span className="text-xs font-semibold text-text-main group-hover:text-brand-primary">
                         Thêm ảnh chính
                       </span>
-                      <span className="text-[11px] text-text-muted mt-1">
+                      <span className="text-(length:--font-size-sm) text-text-muted mt-1">
                         PNG, JPG, WebP tối đa 5MB
                       </span>
                     </div>
@@ -666,7 +667,7 @@ export const ProductCreatePage: React.FC = () => {
                     return (
                       <div
                         key={slotIndex}
-                        className="aspect-square rounded border-2 border-dashed border-border-divider hover:border-brand-primary transition-colors flex items-center justify-center relative bg-surface-neutral overflow-hidden group cursor-pointer"
+                        className="aspect-square rounded-sm border-2 border-dashed border-border-divider hover:border-brand-primary transition-colors flex items-center justify-center relative bg-surface-neutral overflow-hidden group cursor-pointer"
                         onClick={() => fileInputRef.current?.click()}
                         title={
                           hasImage
@@ -683,13 +684,13 @@ export const ProductCreatePage: React.FC = () => {
                             />
                             <button
                               type="button"
-                              className="absolute top-1 right-1 text-white bg-black/60 hover:bg-black rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer"
+                              className="absolute top-1 right-1 text-white bg-black/60 hover:bg-black rounded-full w-4 h-4 flex items-center justify-center text-(length:--font-size-sm) cursor-pointer"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleRemoveImage(slotIndex);
                               }}
                             >
-                              ✕
+                              <CloseOutlined />
                             </button>
                           </>
                         ) : (
@@ -719,38 +720,38 @@ export const ProductCreatePage: React.FC = () => {
               <div className="grid grid-cols-3 gap-3 mb-2">
                 <Form.Item
                   name="lengthMm"
-                  label="Dài (mm)"
+                  label="Dài (m)"
                   dependencies={["widthMm"]}
                   rules={[validateDimension("Dài", "widthMm", "Rộng")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="600"
+                    placeholder="0,6"
                     className="font-mono text-center"
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="widthMm"
-                  label="Rộng (mm)"
+                  label="Rộng (m)"
                   dependencies={["lengthMm"]}
                   rules={[validateDimension("Rộng", "lengthMm", "Dài")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="600"
+                    placeholder="0,6"
                     className="font-mono text-center"
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="thicknessMm"
-                  label="Cao / Dày (mm)"
+                  label="Cao / Dày (m)"
                   rules={[validateDimension("Cao / Dày")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="9.5"
+                    placeholder="0,0095"
                     className="font-mono text-center"
                   />
                 </Form.Item>
@@ -885,7 +886,7 @@ export const ProductCreatePage: React.FC = () => {
                 )}
 
                 {conversions.length === 0 ? (
-                  <div className="rounded border border-dashed border-border-divider p-3 text-center text-xs text-text-muted">
+                  <div className="rounded-sm border border-dashed border-border-divider p-3 text-center text-xs text-text-muted">
                     Chưa có quy đổi đơn vị nào.
                   </div>
                 ) : (
@@ -905,7 +906,7 @@ export const ProductCreatePage: React.FC = () => {
                       return (
                         <div
                           key={conv.key}
-                          className="flex items-center gap-2 p-2 rounded bg-surface-neutral border border-border-divider text-xs"
+                          className="flex items-center gap-2 p-2 rounded-sm bg-surface-neutral border border-border-divider text-xs"
                         >
                           <span className="text-text-muted font-medium w-4">
                             {idx + 1}.

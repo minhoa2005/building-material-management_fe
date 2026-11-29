@@ -1,6 +1,7 @@
 import { Alert, Input, Table, Tag } from '@shared/ui';
 import { compareDecimal, isNonNegativeDecimal } from '@shared/lib/decimal';
 import type { TransferDetail, TransferLine } from './api';
+import { formatDayVi } from '@shared/lib/format';
 
 export type ApprovedQuantities = Record<string, string>;
 
@@ -27,7 +28,7 @@ export function TransferReviewLines({ transfer, edits, onChange, disabled }: {
   const error = reviewLinesError(transfer, edits);
   return (
     <div className="space-y-3">
-      {transfer.neededOn && <p className="m-0 text-sm text-text-main">Cần hàng trước: <strong>{new Date(transfer.neededOn).toLocaleDateString('vi-VN')}</strong></p>}
+      {transfer.neededOn && <p className="m-0 text-sm text-text-main">Cần hàng trước: <strong>{formatDayVi(transfer.neededOn)}</strong></p>}
       <Table<TransferLine>
         size="small"
         rowKey="id"

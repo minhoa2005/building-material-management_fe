@@ -341,12 +341,12 @@
   --size-drawer-width: 460px;         /* Chiều rộng ngăn kéo bộ lọc nâng cao */
 
   /* Kích thước bo góc chuẩn (Border Radius) */
-  --radius-xs: 2px;
+  --radius-xs: 4px;                   /* Tag, keycap, checkbox */
   --radius-sm: 4px;
-  --radius-md: 6px;                   /* Chuẩn bo góc cho Button và Card */
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
+  --radius-md: 8px;                   /* Button, Input, Select (controls up to 40px high) */
+  --radius-lg: 12px;                  /* 48px controls, items nested inside a card */
+  --radius-xl: 16px;                  /* Card, panel, table container */
+  --radius-2xl: 20px;                 /* Modal, drawer */
 
   /* Kích thước phông chữ hệ thống (Font Sizes) */
   --font-size-2xs: 10px;              /* Badge nhỏ, chỉ số phụ */
@@ -369,16 +369,37 @@
   --color-input-label-text: var(--color-text-secondary, #5a6472);
 }
 
-/* Hide scrollbar visually while maintaining scroll functionality */
+/* Unified thin minimal scrollbar across scrollable regions */
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-standard) transparent;
 }
 
 *::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: var(--radius-xs);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-standard);
+  border-radius: var(--radius-xs);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-muted);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-text-secondary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 html,
@@ -496,7 +517,7 @@ body,
   height: 0 !important;
   min-height: 0 !important;
   overflow-y: auto !important;
-  padding: 14px 20px !important;
+  padding: 16px 20px !important;
   background: #ffffff !important;
 }
 
@@ -578,29 +599,13 @@ body,
   border-left: 3px solid var(--color-brand) !important;
 }
 
-/* --- Thanh cuộn: bật lại riêng cho bảng ---
-   App ẩn scrollbar toàn cục (khối `*` ở đầu file), nên bảng tràn ngang không
-   có gì báo cho người dùng biết là còn cột phía sau. Ba phần tử dưới đây là
-   nơi AntD thực sự cuộn: khung ngoài của DataTable, `.ant-table-content`
-   (bảng không đặt `scroll`) và `.ant-table-body` (bảng có `scroll`). */
+/* --- Thanh cuộn bảng: giữ nền track nhẹ để nhận biết bảng còn cột tràn ngang --- */
 .eclaim-data-table,
 .eclaim-data-table .ant-table-content,
 .eclaim-data-table .ant-table-body,
 .visible-table-scroll .ant-table-content,
 .visible-table-scroll .ant-table-body {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--color-text-muted) transparent;
-  -ms-overflow-style: auto !important;
-}
-
-.eclaim-data-table::-webkit-scrollbar,
-.eclaim-data-table .ant-table-content::-webkit-scrollbar,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar,
-.visible-table-scroll .ant-table-content::-webkit-scrollbar,
-.visible-table-scroll .ant-table-body::-webkit-scrollbar {
-  display: block !important;
-  width: 10px !important;
-  height: 10px !important;
+  scrollbar-color: var(--color-border-standard) var(--color-bg-surface);
 }
 
 .eclaim-data-table::-webkit-scrollbar-track,
@@ -608,25 +613,7 @@ body,
 .eclaim-data-table .ant-table-body::-webkit-scrollbar-track,
 .visible-table-scroll .ant-table-content::-webkit-scrollbar-track,
 .visible-table-scroll .ant-table-body::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 5px;
-}
-
-.eclaim-data-table::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-content::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-content::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-body::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 5px;
-}
-
-.eclaim-data-table:hover::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-content:hover::-webkit-scrollbar-thumb,
-.eclaim-data-table .ant-table-body:hover::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-content:hover::-webkit-scrollbar-thumb,
-.visible-table-scroll .ant-table-body:hover::-webkit-scrollbar-thumb {
-  background-color: #94a3b8;
+  background: var(--color-bg-surface);
 }
 
 .po-lines-table .ant-table-tbody > tr > td,
@@ -667,23 +654,23 @@ body,
   gap: 4px !important;
   background: #f1f5f9 !important;
   padding: 4px !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-md) !important;
   border: 1px solid #e2e8f0 !important;
 }
 
 .portal-ribbon-tabs .ant-tabs-tab,
 .portal-segmented-tabs .ant-tabs-tab {
   position: relative !important;
-  padding: 6px 14px !important;
-  font-size: 13px !important;
+  padding: 8px 16px !important;
+  font-size: var(--font-size-base) !important;
   font-weight: 500 !important;
   background: transparent !important;
   color: #64748b !important;
   border: none !important;
-  border-radius: 6px !important;
+  border-radius: var(--radius-md) !important;
   margin: 0 !important;
   clip-path: none !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition: background-color 0.2s ease, color 0.2s ease !important;
 }
 
 .portal-ribbon-tabs .ant-tabs-tab:hover,
@@ -780,7 +767,7 @@ body,
 
 .branch-tree-popover .ant-popover-container {
   border: 1px solid rgba(0, 0, 0, 0.06) !important;
-  border-radius: 12px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 6px 16px 0 rgba(0, 0, 0, 0.08),
     0 3px 6px -4px rgba(0, 0, 0, 0.12),
@@ -808,3 +795,57 @@ body,
 }
 
 /* END PORTED COMPONENT STYLES */
+
+/* Status tabs wrap onto a second line instead of hiding states behind "···" (UX review 25/11/2026). */
+.status-tabs-wrap .ant-tabs-nav-list { flex-wrap: wrap; }
+.status-tabs-wrap .ant-tabs-nav-wrap { overflow: visible; }
+.status-tabs-wrap .ant-tabs-nav-operations { display: none !important; }
+.status-tabs-wrap .ant-tabs-ink-bar { display: none; }
+.status-tabs-wrap .ant-tabs-tab { border-bottom: 2px solid transparent; }
+.status-tabs-wrap .ant-tabs-tab.ant-tabs-tab-active { border-bottom-color: var(--color-brand); }
+
+/* Continuous (Apple-style) corners where the browser supports them; circles and pills keep plain radii. */
+@supports (corner-shape: squircle) {
+  .ant-btn:not(.ant-btn-circle),
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-select-selector,
+  .ant-picker,
+  .ant-card,
+  .ant-modal-content,
+  .ant-drawer-content,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl {
+    corner-shape: squircle;
+  }
+}
+
+/* Touch targets: breadcrumb links reach 32px on narrow screens. */
+@media (max-width: 767px) {
+  .ant-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}
+
+/* Table row links are 32px tall for touch input. */
+@media (pointer: coarse), (max-width: 767px) {
+  .ant-table td a,
+  .ant-table td button:not(.ant-table-row-expand-icon) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding-inline: 8px;
+  }
+
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next {
+    min-width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+}

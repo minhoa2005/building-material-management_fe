@@ -1,36 +1,150 @@
-.warehouse3d-page { padding:24px; display:grid; gap:20px; min-width:0; color:var(--color-text-main); }
-.warehouse3d-header,.warehouse3d-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
-.warehouse3d-header h1 {font-size:26px;font-weight:700;}.warehouse3d-header span{font-size:11px;letter-spacing:.1em;color:var(--color-text-secondary);}.warehouse3d-header p,.warehouse3d-hint{font-size:13px;color:var(--color-text-secondary);margin-top:8px;}
-.warehouse3d-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:stretch;}.warehouse3d-tools,.warehouse3d-workspace{background:var(--color-bg-card);border:1px solid var(--color-border-divider);border-radius:12px;padding:18px;min-width:0;}.warehouse3d-workspace{display:flex;flex-direction:column;}.warehouse3d-tools h2{font-size:16px;font-weight:650;margin-bottom:10px;}.warehouse3d-tools p{font-size:13px;line-height:1.6;color:var(--color-text-secondary);margin-bottom:16px;}.warehouse3d-tools fieldset{display:grid;gap:14px;}.warehouse3d-tools label{display:grid;gap:6px;font-size:13px;}.warehouse3d-tools input:not([role=combobox]),.warehouse3d-tools select{width:100%;min-width:0;padding:8px;border:1px solid var(--color-border-divider);border-radius:7px;background:var(--color-bg-card);color:inherit;}.warehouse3d-input-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;}.warehouse3d-actions{display:flex;gap:8px;flex-wrap:wrap;}.warehouse3d-toolbar{margin-bottom:16px;font-size:13px;}.warehouse3d-plan,.warehouse-scene{width:100%;flex:1;min-height:680px;height:auto;background:#f7f9fc;border:1px solid #d8e1ec;border-radius:8px;display:block;}.warehouse3d-plan{cursor:crosshair;touch-action:manipulation;}.warehouse-scene{overflow:hidden;}.warehouse-scene canvas{display:block;}.warehouse3d-door{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;}
-@media(max-width:1000px){.warehouse3d-layout{grid-template-columns:minmax(0,1fr);}.warehouse3d-workspace{grid-row:1;}.warehouse3d-plan,.warehouse-scene{min-height:480px;height:auto;}}@media(max-width:600px){.warehouse3d-page{padding:12px;}.warehouse3d-plan,.warehouse-scene{min-height:360px;height:auto;}.warehouse3d-toolbar .ant-btn{flex:1;}.warehouse3d-toolbar>.warehouse3d-actions{width:100%;}}
-/* High contrast drafting workspace. */
-.warehouse3d-page { color:#172033; background:#f1f5f9; }
-.warehouse3d-tools,.warehouse3d-workspace { background:#fff; border-color:#cbd5e1; }
-.warehouse3d-header span,.warehouse3d-header p,.warehouse3d-tools p,.warehouse3d-hint { color:#475569; }
-.warehouse3d-tools label { color:#1e293b; font-weight:600; }
-.warehouse3d-tools input:not([role=combobox]),.warehouse3d-tools select { color:#0f172a; background:#fff; border-color:#94a3b8; color-scheme:light; min-height:40px; }
-.warehouse3d-tools input:not([role=combobox]):focus,.warehouse3d-tools select:focus { outline:3px solid #c7d2fe; border-color:#4338ca; }
-.warehouse3d-page .ant-btn:not(.ant-btn-primary):not(:disabled) { color:#312e81 !important; border-color:#8183a0 !important; background:#fff !important; }
-.warehouse3d-page .ant-btn-primary:not(:disabled) { color:#fff !important; background:#3730a3 !important; border-color:#3730a3 !important; }
-.warehouse3d-page .ant-btn:disabled,.warehouse3d-page .warehouse3d-save:disabled { color:#475569 !important; background:#e2e8f0 !important; border-color:#cbd5e1 !important; opacity:1 !important; cursor:not-allowed; }
-.warehouse3d-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:0; margin:0; list-style:none; }
-.warehouse3d-steps li { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:9px; padding:13px; font-size:13px; color:#334155; }
-.warehouse3d-steps strong { display:grid; place-items:center; width:28px; height:28px; flex-shrink:0; border-radius:50%; background:#e2e8f0; }
-.warehouse3d-steps [aria-current="step"] { border:2px solid #4338ca; padding:12px; color:#312e81; font-weight:650; }
-.warehouse3d-steps [aria-current="step"] strong { background:#4338ca; color:#fff; }
-.warehouse3d-steps .complete strong { background:#dcfce7; color:#166534; }
-.warehouse3d-guide { padding:14px 18px; border-left:4px solid #4338ca; background:#e0e7ff; color:#1e1b4b; border-radius:6px; line-height:1.6; }
-.warehouse3d-save-status { color:#334155; background:#f1f5f9; padding:12px; margin-top:12px; border-radius:7px; font-size:13px; }
-.plan-controls { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-bottom:12px; }
-.warehouse3d-plan { touch-action:none; user-select:none; }
-.warehouse3d-plan.tool-pan { cursor:grab; }
-.warehouse3d-plan.tool-pan:active { cursor:grabbing; }
-@media(max-width:767px) { .warehouse3d-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .plan-controls>.warehouse3d-actions { width:100%; } .plan-controls .ant-btn { flex:1; } }
-.zones-panel{display:grid;gap:14px;border-top:2px solid #cbd5e1;padding-top:18px;margin-top:10px;}.zones-panel details{border:1px solid #cbd5e1;border-radius:8px;padding:10px;}.zones-panel summary{cursor:pointer;font-weight:600;color:#1e293b;}.zones-panel li{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}.zone-property-form{padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;}.zone-property-form h3{font-size:14px;font-weight:650;margin-bottom:12px;}.zones-panel section{display:grid;gap:12px;}.zones-panel input[type=color]{width:100%;height:40px;}.zones-panel .warehouse3d-input-pair label{font-size:12px;}
-.zone-tools-grid{display:grid;gap:14px;}.warehouse3d-tools [hidden]{display:none!important;}
-.pallet-editor{display:grid;gap:10px;border-top:1px dashed #cbd5e1;padding-top:12px;margin-top:12px}.pallet-editor h4{font-weight:650}.pallet-warning{color:#b91c1c;background:#fee2e2;padding:6px;border-radius:5px}.warehouse3d-page .pallet-editor input{min-height:34px}
-.warehouse3d-edge-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;font-size:13px;color:#78350f;}
-.warehouse3d-edge-bar input{width:96px;padding:6px 8px;border:1px solid #d97706;border-radius:6px;background:#fff;color:#0f172a;min-height:34px;}
-.warehouse3d-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;}
-.warehouse3d-split-pane{min-width:0;}
-@media(max-width:1100px){.warehouse3d-split{grid-template-columns:minmax(0,1fr);}}
+/* Warehouse designer: one screen, three columns (tools · drawing · details), each column scrolls on its own. */
+.design-page { display: flex; flex: 1; flex-direction: column; gap: 12px; height: 100%; min-height: 0; padding: 12px 16px 16px; overflow: hidden; color: var(--color-text-main); }
+
+/* Top bar: identity, progress and the save actions on one row. */
+.design-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 8px 16px; background: var(--color-bg-card); border: 1px solid var(--color-border-divider); border-radius: var(--radius-xl); }
+.design-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.design-title h1 { font-size: var(--font-size-xl); font-weight: 600; line-height: 1.3; }
+.design-eyebrow { display: block; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.4; }
+.design-steps { display: flex; flex: 1; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.design-steps li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 12px 4px 4px; border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.4; }
+.design-steps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.design-steps strong { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--color-bg-surface); font-weight: 600; }
+.design-steps .complete strong { background: var(--color-status-success-light); color: var(--color-text-success); }
+.design-steps [aria-current="step"] { background: var(--color-bg-brand-soft); color: var(--color-text-brand); font-weight: 600; }
+.design-steps [aria-current="step"] strong { background: var(--color-brand); color: var(--color-text-inverse); }
+.design-topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.design-save-state { font-size: var(--font-size-sm); color: var(--color-text-secondary); white-space: nowrap; }
+
+/* Body: fixed side columns, the drawing takes the rest. */
+.design-body { display: grid; grid-template-columns: 224px minmax(0, 1fr) 360px; gap: 12px; flex: 1; min-height: 0; }
+.design-tools, .design-canvas, .design-inspector { min-height: 0; background: var(--color-bg-card); border: 1px solid var(--color-border-divider); border-radius: var(--radius-xl); }
+
+.design-tools { display: flex; flex-direction: column; gap: 16px; padding: 12px; overflow-y: auto; }
+.design-tools h2 { margin-bottom: 4px; padding: 0 8px; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text-secondary); line-height: 1.4; }
+.design-tool-list { display: grid; gap: 4px; }
+.design-page .design-tool { justify-content: flex-start; width: 100%; height: 36px; padding: 0 8px; text-align: left; }
+.design-page .design-tool > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.design-layer { display: grid; gap: 4px; margin: 8px 0; padding: 0 8px; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text-secondary); }
+.design-layer select { width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-main); font-size: var(--font-size-md); }
+.design-layer select:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.design-shortcuts { margin-top: auto; padding: 0 8px; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.5; }
+
+.design-canvas { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden; }
+.design-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 4px 12px; border-radius: var(--radius-md); background: var(--color-bg-brand-soft); color: var(--color-text-brand-dark); font-size: var(--font-size-md); line-height: 1.5; }
+.design-banner { flex-shrink: 0; }
+.design-stage { display: grid; flex: 1; min-height: 0; gap: 12px; }
+.design-stage-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.design-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.design-page .warehouse3d-plan, .design-page .warehouse-scene { flex: 1; width: 100%; height: 100%; min-height: 0; }
+.plan-zoom { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 4px; background: var(--color-bg-card); border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); }
+
+.design-inspector { display: flex; flex-direction: column; overflow: hidden; }
+.design-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 8px; }
+.design-inspector-head h2 { font-size: var(--font-size-lg); font-weight: 600; line-height: 1.3; }
+.design-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 16px 8px; padding: 8px 0; border-top: 1px solid var(--color-border-divider); border-bottom: 1px solid var(--color-border-divider); }
+.design-stats dt { font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.4; }
+.design-stats dd { margin: 0; font-size: var(--font-size-md); font-weight: 600; font-variant-numeric: tabular-nums; }
+.design-inspector-body { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 16px; overflow-y: auto; }
+
+/* Inspector content. */
+.design-section { display: grid; gap: 8px; }
+.design-section h3, .design-form h3, .design-subtitle { font-size: var(--font-size-md); font-weight: 600; line-height: 1.4; }
+.design-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: var(--font-size-md); }
+.design-facts dt { color: var(--color-text-secondary); }
+.design-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.design-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.design-note, .design-empty { font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.5; }
+.design-empty { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--color-border-standard); border-radius: var(--radius-lg); }
+.design-form, .design-form fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.design-form label, .design-field { display: grid; gap: 4px; min-width: 0; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text-secondary); }
+.design-form input:not([role=combobox]):not([type=color]), .design-form select, .design-field-row input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-main); font-size: var(--font-size-md); }
+.design-form input:focus-visible, .design-form select:focus-visible, .design-field-row input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.design-form input[type=color] { width: 100%; height: 36px; padding: 2px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-md); }
+.design-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.design-field-row { display: grid; gap: 8px; margin-top: 8px; }
+.design-field-row label { display: grid; gap: 4px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+
+.design-disclosure { display: grid; gap: 12px; padding: 8px 12px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); }
+.design-disclosure > summary { cursor: pointer; font-size: var(--font-size-md); font-weight: 600; line-height: 1.5; }
+.design-disclosure[open] > summary { margin-bottom: 4px; }
+
+.design-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.design-page .design-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main size" "meta meta"; align-items: center; gap: 0 8px; width: 100%; height: auto; padding: 6px 8px; text-align: left; white-space: normal; }
+.design-page .design-row[aria-pressed="true"] { background: var(--color-bg-row-active); box-shadow: inset 3px 0 0 var(--color-brand); }
+.design-row-static { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 8px; }
+.design-row-main { grid-area: main; display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.design-row .tabular-nums { grid-area: size; font-size: var(--font-size-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.design-row-muted, .design-row-tag, .design-row-warn { grid-area: meta; font-size: var(--font-size-sm); line-height: 1.4; }
+.design-row-muted { color: var(--color-text-secondary); }
+.design-row-tag { color: var(--color-text-brand); font-weight: 600; }
+.design-row-warn { color: var(--color-text-danger); }
+.design-swatch { flex-shrink: 0; width: 12px; height: 12px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-xs); }
+.design-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 4px; list-style: none; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.5; }
+.design-legend li { display: flex; align-items: center; gap: 4px; }
+.design-swatch-zone { background: linear-gradient(135deg, var(--color-bg-brand-soft), var(--color-bg-surface)); }
+.design-location-group { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-border-divider); }
+.design-location-group:first-of-type { border-top: 0; }
+.design-location-open { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--font-size-sm); }
+.design-multi { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-border-standard); border-radius: var(--radius-lg); background: var(--color-bg-brand-soft); }
+.design-multi p { margin: 0; }
+.design-location { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--color-border-divider); }
+.design-location:first-child { border-top: 0; }
+.design-link { color: var(--color-text-brand); text-decoration: underline; overflow-wrap: anywhere; }
+.design-page .design-inline-link { display: block; height: auto; padding: 0; text-align: left; white-space: normal; }
+
+/* Shared with PlanCanvas, Scene and the pallet editors. */
+.warehouse3d-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.warehouse3d-guide { padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-bg-brand-soft); color: var(--color-text-brand-dark); line-height: 1.5; }
+.warehouse3d-hint { margin-top: 8px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.warehouse3d-plan, .warehouse-scene { display: block; width: 100%; min-height: 480px; background: var(--color-bg-app); border: 1px solid var(--color-border-standard); border-radius: var(--radius-lg); }
+.warehouse3d-plan { touch-action: none; user-select: none; }
+/* Focus ring sits inside the drawing edge only for keyboard focus; a mouse click must not frame the whole plan. */
+.warehouse3d-plan:focus { outline: none; }
+.warehouse3d-plan:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.warehouse3d-plan polygon:focus:not(:focus-visible), .warehouse3d-plan g:focus:not(:focus-visible) { outline: none; }
+/* Cursor = what a press does here. Chọn and Chỉnh sửa keep the normal arrow on empty space: the white grab hand all but vanished on the light plan. Only the Kéo khung nhìn tool shows the hand. */
+.warehouse3d-plan.mode-select, .warehouse3d-plan.mode-edit { cursor: default; }
+.warehouse3d-plan.mode-pan, .warehouse3d-plan.mode-pan * { cursor: grab; }
+.mode-select [data-zone], .mode-select [data-slot], .mode-select [data-pallet], .mode-select [data-wall] { cursor: pointer; }
+/* Chỉnh sửa: things that can be dragged show move; slot handles keep their resize arrows. */
+.mode-edit [data-zone], .mode-edit [data-slot], .mode-edit [data-pallet], .mode-edit [data-vertex] { cursor: move; }
+.mode-edit [data-wall] { cursor: move; }
+/* Drawing an outline, a zone or a slot, or placing a door: precise crosshair; the outline's first vertex closes it. */
+.warehouse3d-plan.mode-outline, .mode-outline *, .warehouse3d-plan.mode-draw, .mode-draw * { cursor: crosshair; }
+.mode-outline [data-vertex="0"] { cursor: pointer; }
+.warehouse3d-plan.mode-door { cursor: default; }
+.mode-door [data-wall] { cursor: crosshair; }
+/* While dragging, keep one cursor even when the pointer leaves the dragged shape. */
+.warehouse3d-plan.dragging-pan, .dragging-pan * { cursor: grabbing !important; }
+.warehouse3d-plan.dragging-move, .dragging-move * { cursor: move !important; }
+.dragging-nwse-resize, .dragging-nwse-resize * { cursor: nwse-resize !important; }
+.dragging-nesw-resize, .dragging-nesw-resize * { cursor: nesw-resize !important; }
+.dragging-ew-resize, .dragging-ew-resize * { cursor: ew-resize !important; }
+.dragging-ns-resize, .dragging-ns-resize * { cursor: ns-resize !important; }
+.warehouse-scene { overflow: hidden; }
+.warehouse-scene canvas { display: block; }
+.plan-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pallet-editor { display: grid; gap: 12px; padding-top: 12px; margin-top: 12px; border-top: 1px dashed var(--color-border-standard); }
+.pallet-editor h4 { font-weight: 600; }
+.pallet-warning { padding: 8px; border-radius: var(--radius-xs); background: var(--color-status-danger-light); color: var(--color-text-danger); }
+
+/* Narrower desktops: slimmer side columns, then shorter step labels. */
+@media (max-width: 1440px) { .design-body { grid-template-columns: 200px minmax(0, 1fr) 320px; } .design-steps li span { display: none; } .design-steps [aria-current="step"] span { display: inline; } }
+/* Tablet and below: stack the columns and let the page scroll instead. */
+@media (max-width: 1024px) {
+  .design-page { height: auto; overflow: visible; }
+  .design-body { grid-template-columns: minmax(0, 1fr); }
+  .design-tools { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .design-tools section { flex: 1 1 200px; }
+  .design-shortcuts { display: none; }
+  .design-canvas { min-height: 560px; }
+  .design-stage-split { grid-template-columns: minmax(0, 1fr); }
+  .design-inspector, .design-inspector-body { overflow: visible; }
+}
+@media (max-width: 768px) {
+  .design-page { padding: 8px; }
+  .design-topbar-actions, .design-topbar-actions .ant-btn { width: 100%; }
+  .design-steps { display: none; }
+  .design-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

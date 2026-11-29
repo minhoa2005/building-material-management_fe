@@ -6,6 +6,46 @@ When changing APIs, permissions, data, or business rules that affect the backend
 
 Before creating, changing, or reviewing any frontend screen, component, style, or theme token, read [DESIGN.md](DESIGN.md) in full and follow it. Its rules on shared components, layout, spacing, typography, color, accessibility, and role-aware design are mandatory, not suggestions. Do not introduce arbitrary font sizes, hex/rgb/hsl literals, or arbitrary spacing values. If a task or existing code conflicts with DESIGN.md, report the conflict and ask the user before deviating; do not silently override it. Before finishing UI work, go through the acceptance checklist in DESIGN.md section 9 and report any item you could not verify.
 
+## Folder architecture
+
+Frontend: React + TypeScript on Vite, Ant Design, Redux Toolkit (RTK Query for API calls), React Router, Tailwind, three.js for the 3D warehouse. Tests use Vitest (jsdom) with MSW. The paired backend is a separate repository (`../be` in this workspace).
+
+```
+src/
+  main.tsx              Entry: mounts <App/>
+  index.css, workspace.css  Global styles and theme tokens (see DESIGN.md)
+  app/                  App shell: App.tsx, router.tsx, routes.config.ts, routeAccess.ts (route permissions),
+                        store.ts (Redux store), MainLayout/AuthLayout, AppHeader, AppSidebar, role and
+                        warehouse navigation, uiSlice, pages/ (Forbidden, NotFound)
+  config/               Branding, colors, theme, sales visibility switches
+  features/<domain>/    One folder per business area (purchase-orders, receipts, receiving, inspections,
+                        goods-issues, sales-execution, transfers, location-moves, stocktakes,
+                        replenishments, return-workflows, custody, opening-stock, warehouse-stock,
+                        warehouse-3d, accounts, roles, system-admin, ...). Common layout:
+                          api.ts or api/      RTK Query endpoints for the domain
+                          list/ detail/ step/ list page, detail page, create/edit wizard
+                          create/             create page where it is not a wizard
+                          components/         components used only by this feature
+                          live/               newer screens wired to the native backend API
+                          types.ts, index.ts  domain types and the public exports of the feature
+                          *Store.ts           local mock/demo stores (older features)
+                        Tests sit next to the code they cover (*.test.ts / *.test.tsx)
+  shared/
+    api/                Cross-feature API slices (document commands, warehouse locations, response envelope)
+    components/         Shared business components (PageContainer, PageHeader, SectionCard, MovementList, ...)
+    ui/                 Shared UI primitives
+    hooks/              Shared hooks (useCurrentRole, useRetryableCommand, useDebounce, ...)
+    lib/                apiClient, auth session/token, csrf, decimal and unit quantity, format, excel, download
+  test/msw/             MSW handlers and server for unit tests
+test/                   Vitest setup (setup.ts) and MSW server
+mocks/                  Order mock handlers reused by src/test/msw
+openspec/               Spec-driven change proposals (changes/, config.yaml)
+docs/                   SDLC/process documents (test plan, threat model, RTM, release checklist, AI log)
+public/, nginx/         Static assets and the nginx config used by the Docker image
+```
+
+Put a screen in the feature that owns its business area; move code to `shared/` only when a second feature needs it. Reuse `shared/components`, `shared/ui` and `shared/lib` before writing new helpers, and follow the layout already used inside the feature folder you change.
+
 Before starting code changes, pull the latest `main` into the current working branch. Check the repository status first and preserve existing changes; if pulling would risk overwriting work or cannot be completed safely, explain the blocker and ask the user how to proceed.
 
 When documentation changes, record the changes in the [documentation changelog](../building-material-management/git_doc/change_logs.md).

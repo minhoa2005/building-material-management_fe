@@ -91,12 +91,12 @@ export const ActionDropdown: FC<ActionDropdownProps> = ({
         aria-label={ariaLabel || (typeof label === 'string' ? label : 'Hành động')}
         icon={icon}
         className={clsx(
-          'h-10! rounded-md border border-dropdown-border bg-dropdown-bg px-4! text-[13.5px] font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
+          'h-10! rounded-md border border-dropdown-border bg-dropdown-bg px-4! text-(length:--font-size-md) font-medium text-dropdown-text hover:bg-dropdown-hover-bg',
           className,
         )}
         rightIcon={
           label === undefined && icon === undefined ? (
-            <DownOutlined className="text-[11px] text-text-muted" />
+            <DownOutlined className="text-(length:--font-size-sm) text-text-muted" />
           ) : undefined
         }
       >

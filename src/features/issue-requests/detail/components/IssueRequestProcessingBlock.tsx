@@ -31,7 +31,7 @@ export const IssueRequestProcessingBlock: React.FC<IssueRequestProcessingBlockPr
     return (
       <Card className="border-border-divider bg-bg-main shadow-2xs">
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-border-divider/50 pb-2.5">
+          <div className="flex items-center justify-between border-b border-border-divider/50 pb-3">
             <div className="flex items-center gap-2">
               <AuditOutlined className="text-brand" />
               <h2 className="text-sm font-bold text-text-main">
@@ -44,14 +44,14 @@ export const IssueRequestProcessingBlock: React.FC<IssueRequestProcessingBlockPr
                 className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1"
               >
                 {isWarehouse ? 'Vào màn hình soạn hàng kho' : 'Xem tiến trình soạn hàng (M-N34)'}{' '}
-                <RightOutlined className="text-[10px]" />
+                <RightOutlined className="text-(length:--font-size-sm)" />
               </Link>
             )}
           </div>
 
           {/* Returned to Sales alert banner */}
           {request.returnToSalesReason && (
-            <div className="rounded-lg border border-status-warning/40 bg-status-warning/10 p-3.5 text-xs text-status-warning">
+            <div className="rounded-md border border-status-warning/40 bg-status-warning/10 p-4 text-xs text-status-warning">
               <div className="flex items-start gap-2">
                 <WarningOutlined className="mt-0.5 shrink-0 text-base" />
                 <div className="space-y-1">
@@ -61,7 +61,7 @@ export const IssueRequestProcessingBlock: React.FC<IssueRequestProcessingBlockPr
                   <p className="font-medium text-text-main leading-relaxed">
                     "{request.returnToSalesReason}"
                   </p>
-                  <p className="text-[11px] text-text-muted mt-1">
+                  <p className="text-(length:--font-size-sm) text-text-muted mt-1">
                     * Vui lòng kiểm tra lại số lượng hoặc chọn kho xuất thay thế trước khi gửi lại yêu cầu.
                   </p>
                 </div>
@@ -71,7 +71,7 @@ export const IssueRequestProcessingBlock: React.FC<IssueRequestProcessingBlockPr
 
           {/* Cancelled reason banner */}
           {request.cancelReason && (
-            <div className="rounded-lg border border-status-error/40 bg-status-error/10 p-3.5 text-xs text-status-error">
+            <div className="rounded-md border border-status-error/40 bg-status-error/10 p-4 text-xs text-status-error">
               <div className="flex items-start gap-2">
                 <ExclamationCircleOutlined className="mt-0.5 shrink-0 text-base" />
                 <div className="space-y-1">

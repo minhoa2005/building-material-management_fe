@@ -32,7 +32,8 @@ it('uses the unified list, sends filters and links to the returned kind', async 
   expect(screen.getByText('20 Viên')).toBeInTheDocument();
   expect(screen.getByText('3 Bộ')).toBeInTheDocument();
   expect(screen.queryByText('OLD-DEMO-RECEIPT')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Tháng lập phiếu'), { target: { value: '2026-11' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tháng lập phiếu' }));
+  fireEvent.click(await screen.findByText('11/2026'));
   fireEvent.change(screen.getByLabelText('Tìm số phiếu'), { target: { value: 'GR-NEW' } });
   await waitFor(() => expect(requests.at(-1)?.searchParams.get('q')).toBe('GR-NEW'));
   expect(requests.at(-1)?.searchParams.get('kind')).toBe('CUSTOMER_RETURN');

@@ -65,7 +65,7 @@ it('opens the import modal with a searchable warehouse list and file picker', as
   const dialog = await screen.findByRole('dialog', { name: 'Nhập tồn đầu từ Excel' });
   const select = within(dialog).getByRole('combobox', { name: 'Kho tồn đầu' });
   fireEvent.change(select, { target: { value: 'Kho A' } });
-  expect(await screen.findByTitle('WH1 — Kho A')).toBeInTheDocument();
+  expect(await screen.findByTitle('WH1, Kho A')).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: /Chọn file Excel/ })).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Kiểm tra dữ liệu' })).toBeDisabled();
 });

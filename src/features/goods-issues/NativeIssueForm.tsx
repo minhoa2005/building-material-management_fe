@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Select, Table } from '@shared/ui';
+import { Alert, Button, Form, Select, Table } from '@shared/ui';
 import { SectionCard, Loader } from '@shared/components';
 import { useDebounce } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
@@ -8,38 +8,81 @@ import { useWorkflowListQuery, useWorkflowDetailQuery, useWorkflowOptionsQuery }
 import { CommandForm } from '@features/return-workflows/command';
 import { WorkflowQuantityInput } from '@features/return-workflows/WorkflowQuantity';
 import { useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateDispatchMutation, useCreateRequirementMutation } from '@features/transfers/live/api';
-import { PickAssigneeSelect } from '@features/transfers/live/PickAssigneeSelect';
+import { PickerNameInput } from '@features/transfers/live/PickerNameInput';
 import { allocateSourceLines, sourceBalances, stagingLocations, type LineInputs } from '@features/transfers/live/dispatchAllocation';
 import { errorText } from './presentation';
 
-export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocked }: { reason: 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP'; initialSourceId?: string; locked: boolean; setLocked: (value: boolean) => void }) {
+export function NativeIssueForm({ reason, initialSourceId = '', locked, setLocked, reasonSelector }: { reason: 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP'; initialSourceId?: string; locked: boolean; setLocked: (value: boolean) => void; reasonSelector?: ReactNode }) {
   const navigate = useNavigate(), [sourceId, setSource] = useState(initialSourceId), [search, setSearch] = useState(''), [page, setPage] = useState(1);
   const q = useDebounce(search.trim(), 300), resource = reason === 'SUPPLIER_RETURN' ? 'supplier-returns' : 'defects';
   const transfers = useLiveTransfersQuery({ page, limit: 25, ...(q && { q }), status: 'APPROVED' }, { skip: reason !== 'TRANSFER' });
-  const workflows = useWorkflowListQuery({ resource, page, ...(q && { search: q }), ...(reason === 'SCRAP' && { filters: { disposition: 'SCRAP' } }) }, { skip: reason === 'TRANSFER' });
+  const workflows = useWorkflowListQuery({ resource, page, ...(q && { search: q }), filters: reason === 'SUPPLIER_RETURN' ? { status: 'READY,PARTIAL' } : { disposition: 'SCRAP' } }, { skip: reason === 'TRANSFER' });
   const detail = useWorkflowDetailQuery({ resource, id: sourceId }, { skip: reason === 'TRANSFER' || !sourceId });
   const options = useWorkflowOptionsQuery(undefined, { skip: reason === 'TRANSFER' || !sourceId });
-  const records = reason === 'TRANSFER' ? (transfers.currentData?.items || []).map(d => ({ id: d.id, documentNo: d.documentNo })) : (workflows.currentData?.items || []).filter(d => reason === 'SUPPLIER_RETURN' ? ['READY', 'PARTIAL'].includes(d.workflowStatus) : !['CANCELLED', 'CLOSED', 'COMPLETED'].includes(d.workflowStatus)).map(d => ({ id: d._id, documentNo: d.documentNo }));
+  const records = reason === 'TRANSFER' ? (transfers.currentData?.items || []).map(d => ({ id: d.id, documentNo: d.documentNo })) : (workflows.currentData?.items || []).filter(d => reason === 'SUPPLIER_RETURN' || !['CANCELLED', 'CLOSED', 'COMPLETED'].includes(d.workflowStatus)).map(d => ({ id: d._id, documentNo: d.documentNo }));
   const total = reason === 'TRANSFER' ? transfers.currentData?.total || 0 : workflows.currentData?.total || 0;
   const source = detail.currentData;
+  const supplierReturn = reason === 'SUPPLIER_RETURN';
   const sourceRule = reason === 'TRANSFER' ? 'Chọn yêu cầu điều chuyển đã duyệt còn lượng chưa xuất.' : reason === 'SUPPLIER_RETURN' ? 'Chọn đề nghị có thỏa thuận trả NCC, ở trạng thái sẵn sàng hoặc đang trả dở.' : 'Chọn báo cáo có phương án hủy đã duyệt còn lượng chưa thực hiện.';
   const sourcePath = reason === 'TRANSFER' ? '/transfers' : reason === 'SUPPLIER_RETURN' ? '/supplier-returns' : '/defective-goods';
   const scrapSource = source && { ...source, dispositions: source.dispositions?.map(plan => ({ ...plan, lines: plan.lines.filter(line => line.details?.outcome === 'SCRAP') })).filter(plan => plan.document.workflowStatus === 'APPROVED' && plan.lines.some(line => (line.remainingQtyBase ?? line.qtyBase) !== '0')) };
+  const isFetching = reason === 'TRANSFER' ? transfers.isFetching : workflows.isFetching;
+  const pagination = <div className={`flex items-center gap-3 ${supplierReturn ? 'justify-between' : ''}`}>
+    <Button size={supplierReturn ? 'small' : undefined} variant="outline" disabled={locked || page <= 1} onClick={() => setPage(page - 1)}>Trước</Button>
+    <span>Trang {page}</span>
+    <Button size={supplierReturn ? 'small' : undefined} variant="outline" disabled={locked || page * 25 >= total} onClick={() => setPage(page + 1)}>Sau</Button>
+  </div>;
+  const sourceOptions = records.map(d => ({ value: d.id, label: d.documentNo }));
+  if (supplierReturn && source && !records.some(record => record.id === sourceId)) sourceOptions.unshift({ value: sourceId, label: source.documentNo });
+  const picker = <Select aria-label="Chứng từ nguồn" className="w-full" disabled={locked}
+    placeholder={supplierReturn ? 'Tìm theo mã đề nghị trả NCC' : undefined}
+    showSearch filterOption={false} searchValue={search} value={sourceId || undefined} loading={isFetching}
+    onSearch={value => { setSearch(value); setPage(1); }} options={sourceOptions}
+    onChange={value => { setSource(value); setSearch(''); if (supplierReturn) setPage(1); }}
+    popupRender={supplierReturn && (page > 1 || total > 25) ? menu => <>{menu}<div className="border-t border-border-divider p-2" onMouseDown={event => event.preventDefault()}>{pagination}</div></> : undefined}
+    notFoundContent={<div role="status" className="space-y-2 p-2 text-text-main"><p>Không có chứng từ phù hợp. {sourceRule}</p><div className="flex flex-wrap gap-2">{search && <Button variant="outline" onClick={() => { setSearch(''); setPage(1); }}>Xóa tìm kiếm</Button>}<Button variant="outline" to={sourcePath}>Mở danh sách nguồn</Button></div></div>} />;
+  const listError = (transfers.error || workflows.error) && <Alert type="error" title="Chưa tải được chứng từ nguồn." action={<Button onClick={() => void (reason === 'TRANSFER' ? transfers.refetch() : workflows.refetch())}>Thử lại</Button>} />;
+  const sourceLoading = sourceId && (detail.isFetching || options.isFetching) ? <Loader label="Đang tải chứng từ nguồn…" /> : (detail.error || options.error) ? <Alert type="error" title="Không tải được chứng từ nguồn." action={<Button onClick={() => { void detail.refetch(); void options.refetch(); }}>Thử lại</Button>} /> : null;
+  const sourceUrl = `${sourcePath}/${encodeURIComponent(sourceId)}`;
+  if (supplierReturn) {
+    const allowedStatus = source && ['READY', 'PARTIAL'].includes(source.workflowStatus);
+    const confirmed = source?.preDispatchInspections?.slice().reverse().find(record => record.status === 'CONFIRMED')?.lines.some(line => Number(line.qtyBase) > 0);
+    return <div className="space-y-6">
+      <SectionCard title="Nguồn xuất" className="mb-0">
+        <Form layout="vertical" component={false}>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-6">
+            {reasonSelector}
+            <Form.Item label="Đề nghị trả nhà cung cấp" required>{picker}</Form.Item>
+          </div>
+        </Form>
+        {source && <dl className="m-0 mt-4 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border-divider pt-4 sm:grid-cols-2">
+          <div><dt className="text-sm text-text-secondary">Kho xuất</dt><dd className="m-0 font-medium">{source.warehouseName || '—'}</dd></div>
+          <div><dt className="text-sm text-text-secondary">Nhà cung cấp</dt><dd className="m-0 font-medium">{source.counterpartyName || '—'}</dd></div>
+        </dl>}
+        {listError}
+      </SectionCard>
+      {source && options.data ? !locked && !allowedStatus
+        ? <Alert type="info" title="Đề nghị không còn ở trạng thái cho phép xuất trả." action={<Button to={sourceUrl}>Xem đề nghị</Button>} />
+        : !locked && source.header?.inspectionRequired && !confirmed
+          ? <Alert type="info" title="Chốt kiểm hàng trả trước khi lập phiếu xuất." action={<Button to={`${sourceUrl}?inspection=supplier`}>Mở phiếu kiểm</Button>} />
+          : <CommandForm key={sourceId} resource="supplier-returns" doc={source} action="dispatch" o={options.data}
+              onLockChange={setLocked} onPostingBack={() => navigate(sourceUrl)} onDone={() => navigate(sourceUrl)} />
+        : sourceLoading}
+    </div>;
+  }
   return <>
-    <SectionCard title="Chứng từ nguồn"><label className="block space-y-2"><span>{reason === 'TRANSFER' ? 'Yêu cầu điều chuyển đã duyệt' : reason === 'SUPPLIER_RETURN' ? 'Đề nghị trả nhà cung cấp' : 'Báo cáo có phương án hủy đã duyệt'} *</span>
-      <Select aria-label="Chứng từ nguồn" className="w-full" disabled={locked} showSearch filterOption={false} searchValue={search} value={sourceId || undefined} loading={reason === 'TRANSFER' ? transfers.isFetching : workflows.isFetching} onSearch={value => { setSearch(value); setPage(1); }} options={records.map(d => ({ value: d.id, label: d.documentNo }))} onChange={value => { setSource(value); setSearch(''); }} notFoundContent={<div role="status" className="space-y-2 p-2 text-text-main"><p>Không có chứng từ phù hợp. {sourceRule}</p><div className="flex flex-wrap gap-2">{search && <Button variant="outline" onClick={() => { setSearch(''); setPage(1); }}>Xóa tìm kiếm</Button>}<Button variant="outline" to={sourcePath}>Mở danh sách nguồn</Button></div></div>} />
-    </label><div className="mt-4 flex items-center gap-3"><Button variant="outline" disabled={locked || page <= 1} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page}</span><Button variant="outline" disabled={locked || page * 25 >= total} onClick={() => setPage(page + 1)}>Sau</Button></div>
-      {(transfers.error || workflows.error) && <Alert type="error" title="Chưa tải được chứng từ nguồn." action={<Button onClick={() => void (reason === 'TRANSFER' ? transfers.refetch() : workflows.refetch())}>Thử lại</Button>} />}
+    <SectionCard title="Chứng từ nguồn"><label className="block space-y-2"><span>{reason === 'TRANSFER' ? 'Yêu cầu điều chuyển đã duyệt' : 'Báo cáo có phương án hủy đã duyệt'} *</span>
+      {picker}</label><div className="mt-4">{pagination}</div>{listError}
     </SectionCard>
-    {reason === 'TRANSFER' ? sourceId && <TransferIssueForm key={sourceId} id={sourceId} setLocked={setLocked} /> : sourceId && (detail.isFetching || options.isFetching) ? <Loader label="Đang tải chứng từ nguồn…" /> : (detail.error || options.error) ? <Alert type="error" title="Không tải được chứng từ nguồn." /> : source && options.data ? reason === 'SCRAP' && !scrapSource?.dispositions?.length ? <Alert type="info" title="Chứng từ chưa có phần hủy được duyệt còn cần thực hiện." /> : <SectionCard title={reason === 'SUPPLIER_RETURN' ? 'Xuất trả theo thỏa thuận NCC' : 'Thực hiện hủy theo phương án'}>
-      <CommandForm key={sourceId + reason} resource={resource} doc={reason === 'SCRAP' ? scrapSource! : source} action={reason === 'SCRAP' ? 'execute' : 'dispatch'} o={options.data} onDone={() => navigate((reason === 'SCRAP' ? '/defective-goods/' : '/supplier-returns/') + encodeURIComponent(sourceId))} />
-    </SectionCard> : null}
+    {reason === 'TRANSFER' ? sourceId && <TransferIssueForm key={sourceId} id={sourceId} setLocked={setLocked} /> : source && options.data ? !scrapSource?.dispositions?.length ? <Alert type="info" title="Chứng từ chưa có phần hủy được duyệt còn cần thực hiện." /> : <SectionCard title="Thực hiện hủy theo phương án">
+      <CommandForm key={sourceId + reason} resource="defects" doc={scrapSource} action="execute" o={options.data} onDone={() => navigate(sourceUrl)} />
+    </SectionCard> : sourceLoading}
   </>;
 }
 
-function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: boolean) => void }) {
+export function TransferIssueForm({ id, setLocked, onDone }: { id: string; setLocked: (value: boolean) => void; onDone?: () => void }) {
   const query = useLiveTransferQuery(id), doc = query.currentData, options = useTransferOptionsQuery(doc?.sourceWarehouseId, { skip: !doc || doc.status !== 'APPROVED' });
-  const [inputs, setInputs] = useState<LineInputs>({}), [stagingId, setStagingId] = useState<string>(), [acceptMixed, setAcceptMixed] = useState(false), [assigneeId, setAssigneeId] = useState<string>(), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), [createPickTask] = useCreateRequirementMutation(), retry = useRetryableCommand(), navigate = useNavigate();
+  const [inputs, setInputs] = useState<LineInputs>({}), [stagingId, setStagingId] = useState<string>(), [acceptMixed, setAcceptMixed] = useState(false), [pickerName, setPickerName] = useState<string>(), [error, setError] = useState(''), [dispatch, state] = useCreateDispatchMutation(), [createPickTask] = useCreateRequirementMutation(), retry = useRetryableCommand(), navigate = useNavigate();
   const locked = state.isLoading || retry.uncertain;
   if (query.error || options.error) return <Alert type="error" title="Không tải được yêu cầu hoặc tồn nguồn." />;
   if (!doc) return <Loader label="Đang tải yêu cầu điều chuyển…" />;
@@ -55,8 +98,8 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
     try { const created = await retry.run('dispatch', { id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: doc.version, ...(allocation.mixedLines.length && { acceptMixedLots: true }), lines: allocation.lines } }, payload => dispatch(payload).unwrap());
       // One step for the user: open the pick task right after the draft dispatch. If it fails, the transfer page still offers the button.
       const draft = created as { id?: string; version?: number } | undefined;
-      if (draft?.id && draft.version) await createPickTask({ id: draft.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: draft.version, ...(assigneeId && { assigneeId }) } }).unwrap().catch(() => undefined);
-      navigate('/transfers/' + encodeURIComponent(id)); }
+      if (draft?.id && draft.version) await createPickTask({ id: draft.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: draft.version, ...(pickerName?.trim() && { pickerName: pickerName.trim() }) } }).unwrap().catch(() => undefined);
+      if (onDone) onDone(); else navigate('/transfers/' + encodeURIComponent(id)); }
     catch (cause) { setError(errorText(cause)); const status = (cause as { status?: number })?.status; setLocked(!(typeof status === 'number' && status < 500)); }
   };
   return <SectionCard title={`Xuất theo ${doc.documentNo}`}><p className="mb-4">{doc.sourceWarehouseName} → {doc.destinationWarehouseName}. Phiếu xuất thuộc đơn chuyển kho này; lấy hàng và bàn giao được xác nhận sau.</p>
@@ -64,7 +107,7 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
       { title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Được duyệt', align: 'right', render: (_, row) => `${row.approvedQtyBase ?? row.qtyBase} ${row.baseUnit || 'đơn vị gốc'}` },
       { title: 'Vị trí lấy hàng', render: (_, row) => row.sourceLocations?.length ? (
         <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
-          {row.sourceLocations.map(source => <li key={source.sourceBalanceId}>{source.locationCode} · {source.qtyBase} {row.baseUnit}</li>)}
+          {row.sourceLocations.map(source => <li key={source.sourceBalanceId}>{source.locationCode}, {source.qtyBase} {row.baseUnit}</li>)}
         </ul>
       ) : '—' },
       { title: 'Đã xuất', align: 'right', render: (_, row) => `${doc.lineProgress?.find(progress => progress.lineId === row.id)?.dispatchedQtyBase ?? '0'} ${row.baseUnit || 'đơn vị gốc'}` },
@@ -81,7 +124,7 @@ function TransferIssueForm({ id, setLocked }: { id: string; setLocked: (value: b
       } },
     ]} />
     {stagings.length > 1 && <label className="mt-4 block space-y-2"><span>Ô tập kết</span><Select aria-label="Ô tập kết" className="w-full" disabled={locked} value={stagingId ?? stagings[0]?.id} options={stagings.map(s => ({ value: s.id, label: s.code }))} onChange={setStagingId} /></label>}
-    <div className="mt-4"><PickAssigneeSelect warehouseId={doc.sourceWarehouseId} value={assigneeId} onChange={setAssigneeId} disabled={locked} /></div>
+    <div className="mt-4"><PickerNameInput value={pickerName} onChange={setPickerName} disabled={locked} /></div>
     {allocation.preview.length > 0 && <div className="mt-4"><p className="mb-2 font-medium">Dự kiến lấy hàng</p><Table size="small" rowKey={(r) => `${r.requestLineId}:${r.lotId}:${r.locationCode}`} dataSource={allocation.preview} pagination={false} columns={[{ title: 'Sản phẩm', dataIndex: 'productName' }, { title: 'Lô', dataIndex: 'lotLabel' }, { title: 'Vị trí', dataIndex: 'locationCode' }, { title: 'Số lượng', align: 'right', render: (_, r) => `${r.qtyBase} ${r.baseUnit ?? ''}` }]} /></div>}
     {allocation.mixedLines.length > 0 && <Alert className="mt-4" type="warning" title={`${allocation.mixedLines.join(', ')} sẽ xuất từ nhiều lô, có thể lệch tông màu hoặc kích thước.`} description={<label className="flex items-center gap-2"><input type="checkbox" checked={acceptMixed} disabled={locked} onChange={e => setAcceptMixed(e.target.checked)} />Tôi chấp nhận trộn lô cho phiếu xuất này</label>} />}
     {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại đúng lệnh đã gửi." />}

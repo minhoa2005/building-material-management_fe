@@ -11,6 +11,7 @@ import {
   SUPPLIER_HISTORY_ACTION_META,
   SUPPLIER_STATUS_META,
 } from '@features/suppliers/constants';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export interface SupplierHistoryTabProps {
   events: SupplierHistoryEvent[];
@@ -114,7 +115,7 @@ export const SupplierHistoryTab: React.FC<SupplierHistoryTabProps> = ({
       width: 170,
       render: (d: string) => (
         <span className="text-(length:--font-size-md) text-text-main tabular-nums">
-          {d ? new Date(d).toLocaleString('vi-VN') : '—'}
+          {d ? formatDateTimeVi(d) : '—'}
         </span>
       ),
     },

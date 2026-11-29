@@ -58,7 +58,7 @@ describe('stocktake list search (UC-93)', () => {
     expect(within(countRow).getByText('Đang đóng băng')).toBeInTheDocument();
     expect(within(countRow).queryByText('Chưa kích hoạt')).not.toBeInTheDocument();
     expect(within(countRow).getByText('2 vị trí')).toBeInTheDocument();
-    expect(screen.getAllByText('WH-HN · Kho Hà Nội').length).toBe(2);
+    expect(screen.getAllByText('WH-HN, Kho Hà Nội').length).toBe(2);
   });
 
   it('applies warehouse, scope, status and cutoff filters together, then removes one tag', async () => {
@@ -68,8 +68,8 @@ describe('stocktake list search (UC-93)', () => {
     await screen.findByRole('link', { name: planned.documentNo });
     expect(lastQuery().get('status')).toBeNull();
     openDrawer();
-    await pickOption('Kho', 'WH-HN · Kho Hà Nội');
-    await pickOption('Phạm vi', 'A-02 · Kệ B');
+    await pickOption('Kho', 'WH-HN, Kho Hà Nội');
+    await pickOption('Phạm vi', 'A-02, Kệ B');
     await pickOption('Trạng thái', 'Đang đếm (đóng băng)');
     fireEvent.change(screen.getByLabelText('Cutoff từ ngày'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Cutoff đến ngày'), { target: { value: '2026-11-05' } });

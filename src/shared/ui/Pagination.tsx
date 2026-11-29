@@ -34,7 +34,7 @@ export const Pagination: FC<PaginationProps> = ({
       showSizeChanger={showSizeChanger}
       pageSizeOptions={pageSizeOptions}
       showTotal={resolvedShowTotal}
-      className={clsx('flex items-center justify-end text-[13px]', className)}
+      className={clsx('flex items-center justify-end text-(length:--font-size-md)', className)}
       {...props}
     />
   );

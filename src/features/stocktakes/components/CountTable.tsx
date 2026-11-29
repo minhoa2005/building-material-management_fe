@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { Alert, Button, Table, Tag, type ColumnsType } from '@shared/ui';
 import type { Count, ReasonCode, Stocktake, StocktakeLine } from '../api';
 import { useStocktakeCommand } from '../commands';
@@ -156,7 +156,7 @@ export function CountTable({ doc, labels, canCount }: Props) {
           if (row.kind === 'group') return <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
             <Button variant="ghost" size="small" aria-expanded={!row.collapsed} icon={row.collapsed ? <RightOutlined/> : <DownOutlined/>} onClick={() => toggle(row.locationId)}>
               <span className="font-semibold">{labels.location(row.locationId)}</span>
-              <span className="font-normal text-text-secondary"> · đã đếm {row.counted}/{row.total}</span>
+              <span className="font-normal text-text-secondary">, đã đếm {row.counted}/{row.total}</span>
             </Button>
             {canCount && <Button size="small" variant="outline" leftIcon={<PlusOutlined/>} onClick={() => setDiscovery(row.locationId)}>Hàng phát hiện ngoài sổ</Button>}
           </div>;

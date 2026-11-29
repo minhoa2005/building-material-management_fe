@@ -4,7 +4,7 @@ import { receiptPortions } from './quantity';
 const item={_id:'item',productId:'product',qtyBase:'4',productNameSnapshot:'Tile'};
 describe('native return contracts',()=>{
  it('maps stable embedded IDs and the latest inspection while retaining the source record',()=>{
-  const doc={_id:'cr',documentNo:'CR-1',documentKind:'CUSTOMER_RETURN',workflowStatus:'INSPECTED',version:3,items:[item],inspections:[{returnLineId:'item',portions:[{eligibilityStatus:'PENDING',damageCause:'UNKNOWN',reason:'Unknown'}]},{returnLineId:'item',portions:[{eligibilityStatus:'CASE_REVIEW',damageCause:'NONE',reason:'Verified'}]}]};
+  const doc={_id:'cr',documentNo:'CR-1',documentKind:'CUSTOMER_RETURN',workflowStatus:'INSPECTED',version:3,items:[item],inspections:[{_id:'first',returnLineId:'item',portions:[{eligibilityStatus:'PENDING',damageCause:'UNKNOWN',reason:'Unknown'}]},{_id:'second',returnLineId:'item',portions:[{eligibilityStatus:'CASE_REVIEW',damageCause:'NONE',reason:'Verified'}]}]};
   const view=mapDocument(doc);expect(view.lines?.[0]._id).toBe('item');expect(view.assessments).toHaveLength(1);expect(view.assessments?.[0].assessmentReason).toBe('Verified');expect(doc.items[0]).toBe(item);
  });
  it('uses the newest embedded plan without treating defect execution records as return inspections',()=>{
@@ -23,7 +23,7 @@ describe('native return contracts',()=>{
 
 it('keeps return packaging and only includes a volume when entered', () => {
   expect(receiptPortions('OPEN', '3', '')).toStrictEqual([{ packagingState: 'OPEN', quantityBase: '3' }]);
-  expect(receiptPortions('LOOSE', '3', '1200')).toStrictEqual([
+  expect(receiptPortions('LOOSE', '3', '0.0000012')).toStrictEqual([
     { packagingState: 'LOOSE', quantityBase: '3', measuredVolumeMm3: '1200' },
   ]);
   expect(receiptPortions('SEALED', '4', '1200')).toBeUndefined();

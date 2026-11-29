@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import {
   AppstoreOutlined,
-  ArrowRightOutlined,
+
   LockOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -12,6 +12,7 @@ import { clearSession, saveSessionProfile } from "@shared/lib/authSession";
 import { getFirstSidebarRouteForRole, roleLandingFirstOrder } from "@app/routes.config";
 import { useAppDispatch } from "@app/store";
 import { baseApi } from "@shared/lib";
+import { getCurrentUser } from "@shared/hooks";
 import { useLazyGetMeQuery, useLoginMutation } from "./authApi";
 
 export const ROLE_ROUTE_MAP = roleLandingFirstOrder;
@@ -129,6 +130,14 @@ export const LoginPage: React.FC = () => {
       });
   };
 
+  // Opening "/" while signed in went through this page and flashed "Đang xác thực phiên đăng nhập…" (25/11/2026).
+  // With a token and a saved profile the user goes straight to their landing page; an expired token is still
+  // refused by the API and ends the session there.
+  const saved = getAccessToken() ? getCurrentUser() : null;
+  if (saved?.role && !authError) {
+    return <Navigate to={getFirstSidebarRouteForRole(saved.role, [saved.role], saved.permissions ?? [])} replace />;
+  }
+
   if (authError) {
     return <div role="alert"><p>Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.</p><Button onClick={() => { setAuthError(false); setIsCheckingAuth(true); setAuthRetry((value) => value + 1); }}>Thử lại</Button></div>;
   }
@@ -146,20 +155,17 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="w-full">
-      {/* Brand Header with Ceramic Tile Motif */}
+      {/* Brand header */}
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-tr from-brand-dark to-brand text-white shadow-lg shadow-brand/25 ring-4 ring-brand-light">
+        <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-md bg-brand text-white">
           <AppstoreOutlined className="text-2xl" />
-          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark ring-2 ring-white">
-            <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          </span>
         </div>
 
-        <h2 className="text-2xl font-bold tracking-tight text-text-main">
+        <h2 className="text-2xl font-bold text-text-main">
           Tân Thương
         </h2>
         <p className="mt-1 text-xs text-text-secondary">
-          Hệ thống Quản lý Kinh doanh &amp; Kho Gạch Ốp Lát
+          Hệ thống Quản lý Kho Gạch Ốp Lát
         </p>
       </div>
 
@@ -181,7 +187,7 @@ export const LoginPage: React.FC = () => {
         <div>
           <label
             htmlFor="username"
-            className="mb-1.5 block text-xs font-semibold text-text-main"
+            className="mb-2 block text-xs font-semibold text-text-main"
           >
             Tên đăng nhập hoặc Email
           </label>
@@ -190,16 +196,16 @@ export const LoginPage: React.FC = () => {
             size="large"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="ten.dang.nhap@congty.vn"
+            placeholder="Tên đăng nhập hoặc email"
             prefix={<UserOutlined className="text-text-muted" />}
             autoComplete="username"
             allowClear
-            className="rounded-lg h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+            className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <label
               htmlFor="password"
               className="text-xs font-semibold text-text-main"
@@ -223,7 +229,7 @@ export const LoginPage: React.FC = () => {
             placeholder="••••••••"
             prefix={<LockOutlined className="text-text-muted" />}
             autoComplete="current-password"
-            className="rounded-lg h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
+            className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
         </div>
 
@@ -243,20 +249,11 @@ export const LoginPage: React.FC = () => {
           variant="primary"
           size="large"
           loading={loading}
-          rightIcon={<ArrowRightOutlined />}
-          className="mt-3! h-11! w-full! rounded-lg text-sm font-semibold shadow-md shadow-brand/20 transition-all hover:shadow-lg hover:shadow-brand/25"
+          className="mt-3! h-11! w-full! rounded-md text-sm font-semibold"
         >
           {loading ? "Đang xác thực..." : "Đăng nhập hệ thống"}
         </Button>
       </form>
-
-      {/* Footer Security Note */}
-      <div className="mt-8 border-t border-border-divider pt-4 text-center">
-        <p className="text-[11px] text-text-muted">
-          Hệ thống bảo mật kết nối nội bộ &bull; Kiểm soát truy cập phân quyền
-          chặt chẽ
-        </p>
-      </div>
     </div>
   );
 };

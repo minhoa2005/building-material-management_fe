@@ -105,7 +105,7 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
       {createdOrders.length > 0 ? (
         <div className="space-y-6 py-4">
           <p>Đã tạo {createdOrders.length} đơn mua hàng ở trạng thái Nháp. Các mặt hàng đã chọn đã được liên kết với đơn mua hàng và không thể lập lại.</p>
-          <div className="flex flex-wrap gap-4">{createdOrders.map((purchaseOrder) => <Button key={purchaseOrder.id} variant="outline" onClick={() => navigate(`/purchase-orders/${purchaseOrder.id}`)}>{purchaseOrder.code} · Nháp</Button>)}</div>
+          <div className="flex flex-wrap gap-4">{createdOrders.map((purchaseOrder) => <Button key={purchaseOrder.id} variant="outline" onClick={() => navigate(`/purchase-orders/${purchaseOrder.id}`)}>{purchaseOrder.code}, Nháp</Button>)}</div>
         </div>
       ) : (
         <Form form={form} layout="vertical" initialValues={{ lines: initialLines }} className="space-y-6 py-4">
@@ -120,8 +120,8 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
               const supplier = suppliers.find((candidate) => candidate.id === supplierId);
               const total = lines.reduce((sum, line) => sum + (line.approvedQty || 0) * (line.sqmPerBox || 1) * (Number(lineValues[line.id]?.unitPrice) || 0), 0);
               return (
-                <div key={supplierId} className="rounded-lg bg-bg-neutral p-6">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-4"><strong>{supplier?.name}</strong><Tag>Nháp · {lines.length} dòng · {formatCurrency(total, undefined, VND_ONLY)}</Tag></div>
+                <div key={supplierId} className="rounded-md bg-bg-neutral p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-4"><strong>{supplier?.name}</strong><Tag>Nháp, {lines.length} dòng, {formatCurrency(total, undefined, VND_ONLY)}</Tag></div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Form.Item name={['groups', supplierId, 'expectedDeliveryDate']} label="Ngày giao dự kiến" rules={[{ required: true, message: 'Chọn ngày giao dự kiến.' }]}><Input type="date" aria-label={`Ngày giao dự kiến ${supplier?.name}`} min={new Date().toISOString().slice(0, 10)} /></Form.Item>
                     <Form.Item name={['groups', supplierId, 'paymentTerms']} label="Điều khoản thanh toán" initialValue={supplier?.paymentTerms || 'Thanh toán trong 30 ngày'} rules={[{ required: true, whitespace: true, message: 'Nhập điều khoản thanh toán.' }]}><Input maxLength={500} /></Form.Item>

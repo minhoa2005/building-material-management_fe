@@ -47,14 +47,14 @@ export function CountSheetDocument({ sheet }: { sheet: CountSheet }) {
       <h1 className="text-2xl font-semibold">Phiếu đếm kiểm kho</h1>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
         <div><dt className="font-semibold">Số phiếu</dt><dd>{stocktake.documentNo}</dd></div>
-        <div><dt className="font-semibold">Kho</dt><dd>{warehouse.code} · {warehouse.name}</dd></div>
+        <div><dt className="font-semibold">Kho</dt><dd>{warehouse.code}, {warehouse.name}</dd></div>
         <div><dt className="font-semibold">Mốc chốt số sổ (UTC+7)</dt><dd>{stocktakeTime(stocktake.cutoffAt)}</dd></div>
         <div><dt className="font-semibold">Người đếm</dt><dd>{counterNames || 'Chưa phân công'}</dd></div>
       </dl>
       <p>Ghi số lượng thực đếm vào ô trống và đối chiếu với số lượng tồn trên phiếu. Hàng tìm thấy nhưng không có trong danh sách ghi vào bảng hàng phát hiện của đúng vị trí.</p>
     </header>
 
-    {locations.map(location => { const label = [location.code, location.name].filter(Boolean).join(' · ') || 'Vị trí chưa có dữ liệu'; return <section key={location.locationId} className="space-y-2" aria-label={`Vị trí ${location.code ?? label}`}>
+    {locations.map(location => { const label = [location.code, location.name].filter(Boolean).join(', ') || 'Vị trí chưa có dữ liệu'; return <section key={location.locationId} className="space-y-2" aria-label={`Vị trí ${location.code ?? label}`}>
       <h2 className="count-sheet-location text-lg font-semibold">{label}</h2>
       {location.emptyConfirmation
         ? <p className="count-sheet-empty flex items-center gap-2 border border-text-main p-2">

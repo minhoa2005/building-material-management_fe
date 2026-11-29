@@ -7,6 +7,7 @@ import {
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
 import { commandErrorMessage } from './purchaseOrderCommandErrors';
+import { formatDayVi } from '@shared/lib/format';
 
 export interface RescheduleExpectedOnModalProps {
   order: PurchaseOrderDetail;
@@ -35,7 +36,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
   const [isConflict, setIsConflict] = useState<boolean>(false);
 
   const currentDateDisplay = order.expectedOn
-    ? new Date(order.expectedOn).toLocaleDateString('vi-VN')
+    ? formatDayVi(order.expectedOn)
     : 'Chưa có';
 
   const handleSubmit = async () => {
@@ -90,7 +91,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
       title={
         <div className="flex items-center gap-2">
           <CalendarOutlined className="text-brand" />
-          <span>Đổi ngày dự kiến giao — {order.documentNo}</span>
+          <span>Đổi ngày dự kiến giao, {order.documentNo}</span>
         </div>
       }
       onClose={() => {
@@ -114,10 +115,10 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
     >
       <div className="space-y-4 py-2">
         {/* PO context banner */}
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+        <div className="rounded-md border border-border-divider bg-bg-surface p-3 text-xs text-text-secondary">
           <div>
-            <span className="text-slate-500">Ngày dự kiến hiện tại:</span>{' '}
-            <strong className="text-slate-900">{currentDateDisplay}</strong>
+            <span className="text-text-secondary">Ngày dự kiến hiện tại:</span>{' '}
+            <strong className="text-text-main">{currentDateDisplay}</strong>
           </div>
         </div>
 
@@ -125,9 +126,9 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
         <div>
           <label
             htmlFor="expected-on-input"
-            className="block text-xs font-semibold text-slate-700 mb-1"
+            className="block text-xs font-semibold text-text-secondary mb-1"
           >
-            Ngày dự kiến giao mới <span className="text-red-500">*</span>
+            Ngày dự kiến giao mới <span className="text-status-danger">*</span>
           </label>
           <Input
             id="expected-on-input"
@@ -139,7 +140,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
               setError('');
             }}
           />
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-(length:--font-size-sm) text-text-secondary mt-1 block">
             Ngày nhà cung cấp hẹn lại thời điểm giao hàng (được gửi kèm múi giờ hệ thống).
           </span>
         </div>
@@ -148,9 +149,9 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
         <div>
           <label
             htmlFor="reschedule-reason-input"
-            className="block text-xs font-semibold text-slate-700 mb-1"
+            className="block text-xs font-semibold text-text-secondary mb-1"
           >
-            Lý do đổi ngày <span className="text-red-500">*</span>
+            Lý do đổi ngày <span className="text-status-danger">*</span>
           </label>
           <Input.TextArea
             id="reschedule-reason-input"
@@ -164,7 +165,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
               setError('');
             }}
           />
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-(length:--font-size-sm) text-text-secondary mt-1 block">
             Bắt buộc, tối đa 2.000 ký tự. Sẽ được lưu vào nhật ký sự kiện của đơn mua.
           </span>
         </div>

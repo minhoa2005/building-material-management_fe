@@ -134,7 +134,34 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(retry);
     await waitFor(() => expect(payloads).toHaveLength(2));
     expect(payloads[1]).toEqual(payloads[0]);
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? /Hủy/ : /Quay lại/ })).toBeDisabled();
+    if (action === 'save') {
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Hủy/ })).toBeDisabled();
+    }
+  });
+
+  it.each(['Quay lại', 'Close'])('dismisses confirm after a server error with %s and can safely retry', async closeLabel => {
+    const error = 'Field `trangThaiTiengViet` is not in schema and strict mode is set to throw.';
+    server.use(http.post('*/purchase-orders/:id/confirm', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      if (payloads.length === 1) return HttpResponse.json({ success: false, message: error }, { status: 500 });
+      order = { ...order, version: 5, workflowStatus: 'OPEN', draftEdit: null };
+      return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'OPEN' } });
+    }));
+    mount();
+    const trigger = await screen.findByRole('button', { name: 'Mở đơn' });
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mở đơn' }));
+    await screen.findByText(error);
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: closeLabel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(payloads).toHaveLength(1);
+
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Chờ nhận hàng')).toBeInTheDocument();
+    expect(payloads).toEqual([payloads[0], payloads[0]]);
   });
 
   it('switches a draft line to a supplier box, caps it at one whole box over approval and sends the unit', async () => {
@@ -274,6 +301,17 @@ describe('API-backed PO draft actions', () => {
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'NCC ngừng sản xuất', lines: [{ poLineId: lineId, qtyBase: '60' }] });
     expect(payloads[0]).not.toHaveProperty('evidenceIds');
+  });
+
+  it('refuses to close the remainder while a draft inspection is open', async () => {
+    order = { ...order, workflowStatus: 'PARTIAL', draftEdit: null, cancellable: false, hasDraftInspection: true,
+      lines: [{ ...order.lines[0], receivedQtyBase: '200', outstandingQtyBase: '80', openDraftCommitmentQtyBase: '0' }] };
+    server.use(http.get('*/purchase-documents/:id/evidence', () => HttpResponse.json({ success: true, data: { items: [] } })));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /Chốt thiếu/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/còn phiếu kiểm nhận nháp/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Chốt thiếu/ })).toBeDisabled();
   });
 
   it('shows reopen button only to accountant with update permission when reopenable is true', async () => {

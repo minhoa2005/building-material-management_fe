@@ -39,11 +39,11 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
         width: 250,
         render: (_, line) => (
           <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="font-mono font-bold text-xs text-brand">
                 {line.productSku}
               </span>
-              <span className="text-[11px] text-text-muted">• {line.brand}</span>
+              <span className="text-(length:--font-size-sm) text-text-muted">{line.brand}</span>
             </div>
             <strong className="block text-xs text-text-main line-clamp-1">
               {line.productName}
@@ -64,7 +64,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
               </span>
             </span>
             {line.unit === 'sqm' && (
-              <div className="text-[11px] text-text-muted">
+              <div className="text-(length:--font-size-sm) text-text-muted">
                 Hao hụt: <span className="font-medium">{line.lossRate}%</span>
               </div>
             )}
@@ -81,7 +81,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
               {line.issueQtyBoxes}{' '}
               <span className="font-normal text-text-muted">hộp</span>
             </div>
-            <div className="text-[11px] text-brand font-semibold">
+            <div className="text-(length:--font-size-sm) text-brand font-semibold">
               ≈ {line.actualSqm.toLocaleString()}{' '}
               <span className="font-normal text-text-muted">m² thực</span>
             </div>
@@ -103,7 +103,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
                       {stock.totalAvailSqm.toLocaleString()} m²
                     </span>
                     {stock.isShort && (
-                      <div className="flex items-center gap-1 text-[11px] text-status-warning font-semibold">
+                      <div className="flex items-center gap-1 text-(length:--font-size-sm) text-status-warning font-semibold">
                         <ExclamationCircleOutlined />
                         <span>Thiếu {stock.shortDiff} m²</span>
                       </div>
@@ -124,7 +124,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
           return (
             <div className="space-y-1 text-xs">
               {/* Lô chỉ định bởi Sales */}
-              <div className="text-[11px]">
+              <div className="text-(length:--font-size-sm)">
                 <span className="text-text-muted">Chỉ định: </span>
                 {line.assignedLotNumber ? (
                   <strong className="text-text-main font-mono">
@@ -140,24 +140,24 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
               {line.allocatedLots && line.allocatedLots.length > 0 ? (
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[11px] text-text-muted">Kho gán: </span>
+                    <span className="text-(length:--font-size-sm) text-text-muted">Kho gán: </span>
                     {line.allocatedLots.map((al) => (
                       <span
                         key={al.lotId}
-                        className="font-mono text-[11px] bg-bg-light px-1.5 py-0.5 rounded border border-border-divider/50"
+                        className="font-mono text-(length:--font-size-sm) bg-bg-light px-2 py-0.5 rounded-sm border border-border-divider/50"
                       >
                         {al.lotNumber} ({al.boxes} h)
                       </span>
                     ))}
                     {isMultipleLots && (
-                      <Tag color="warning" className="text-[10px] px-1 py-0">
+                      <Tag color="warning" className="text-(length:--font-size-sm) px-1 py-0">
                         Khác tone ({line.allocatedLots.length} lô)
                       </Tag>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="text-[11px] text-text-muted italic">
+                <div className="text-(length:--font-size-sm) text-text-muted italic">
                   Chưa gán lô soạn
                 </div>
               )}
@@ -189,15 +189,15 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
               </strong>
               {diff !== 0 ? (
                 <div
-                  className={`text-[11px] font-semibold ${
+                  className={`text-(length:--font-size-sm) font-semibold ${
                     diff > 0 ? 'text-brand' : 'text-status-warning'
                   }`}
                 >
                   {diff > 0 ? `+${diff}` : `${diff}`} hộp lệch
                 </div>
               ) : (
-                <div className="text-[11px] text-status-success flex items-center gap-0.5">
-                  <CheckCircleOutlined className="text-[10px]" /> Khớp lệnh
+                <div className="text-(length:--font-size-sm) text-status-success flex items-center gap-0.5">
+                  <CheckCircleOutlined className="text-(length:--font-size-sm)" /> Khớp lệnh
                 </div>
               )}
             </div>
@@ -227,28 +227,28 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
           size="middle"
           expandable={{
             expandedRowRender: (line) => (
-              <div className="rounded-lg bg-bg-light p-3.5 space-y-2.5 text-xs border border-border-divider/50">
+              <div className="rounded-md bg-bg-light p-4 space-y-3 text-xs border border-border-divider/50">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
-                    <span className="text-text-muted block text-[11px]">Đơn giá niêm yết:</span>
+                    <span className="text-text-muted block text-(length:--font-size-sm)">Đơn giá niêm yết:</span>
                     <strong className="text-text-main font-mono">
                       {formatVND(line.unitPrice)} / m²
                     </strong>
                   </div>
                   <div>
-                    <span className="text-text-muted block text-[11px]">Tổng thành tiền:</span>
+                    <span className="text-text-muted block text-(length:--font-size-sm)">Tổng thành tiền:</span>
                     <strong className="text-brand font-mono text-sm font-bold">
                       {formatVND(line.totalAmount)}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-text-muted block text-[11px]">Tổng tải trọng dòng:</span>
+                    <span className="text-text-muted block text-(length:--font-size-sm)">Tổng tải trọng dòng:</span>
                     <span className="text-text-main font-medium">
                       {line.weightKg.toLocaleString()} kg (≈ {(line.weightKg / 1000).toFixed(2)} tấn)
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-muted block text-[11px]">Chấp nhận ghép nhiều lô:</span>
+                    <span className="text-text-muted block text-(length:--font-size-sm)">Chấp nhận ghép nhiều lô:</span>
                     <span className="text-text-main font-medium">
                       {line.acceptMultiLot ? 'Khách đồng ý nhận khác lô' : 'Yêu cầu cùng lô/tone'}
                     </span>
@@ -257,17 +257,17 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
 
                 {line.allocatedLots && line.allocatedLots.length > 0 && (
                   <div className="pt-2 border-t border-border-divider/40">
-                    <span className="text-[11px] font-semibold text-text-muted uppercase block mb-1">
+                    <span className="text-(length:--font-size-sm) font-semibold text-text-muted block mb-1">
                       Chi tiết phân bổ mẻ lô kho:
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {line.allocatedLots.map((al, idx) => (
                         <div
                           key={idx}
-                          className="rounded border border-border-divider bg-bg-main px-2.5 py-1 text-xs"
+                          className="rounded-sm border border-border-divider bg-bg-main px-3 py-1 text-xs"
                         >
                           <span className="font-mono font-bold text-brand">{al.lotNumber}</span>
-                          <span className="text-text-muted"> • Tone: {al.tone} • </span>
+                          <span className="text-text-muted">, Tone: {al.tone}, </span>
                           <strong className="text-text-main">{al.boxes} hộp</strong>
                         </div>
                       ))}
@@ -276,7 +276,7 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
                 )}
 
                 {line.notes && (
-                  <div className="pt-1.5 border-t border-border-divider/40 text-[11px] text-text-muted flex items-start gap-1">
+                  <div className="pt-2 border-t border-border-divider/40 text-(length:--font-size-sm) text-text-muted flex items-start gap-1">
                     <InfoCircleOutlined className="mt-0.5" />
                     <span>Ghi chú dòng: {line.notes}</span>
                   </div>
@@ -287,28 +287,28 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
         />
 
         {/* Footer KPI Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-border-divider/60 text-xs bg-bg-light/60 p-3 rounded-lg">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-border-divider/60 text-xs bg-bg-light/60 p-3 rounded-md">
           <div className="flex flex-wrap items-center gap-6 divide-x divide-border-divider/60">
             <div>
-              <span className="text-text-muted block text-[11px]">Tổng số dòng</span>
+              <span className="text-text-muted block text-(length:--font-size-sm)">Tổng số dòng</span>
               <strong className="text-sm font-bold text-text-main">
                 {request.totalBoxes !== undefined ? request.items.length : 0} dòng
               </strong>
             </div>
             <div className="pl-6">
-              <span className="text-text-muted block text-[11px]">Tổng số hộp</span>
+              <span className="text-text-muted block text-(length:--font-size-sm)">Tổng số hộp</span>
               <strong className="text-sm font-bold text-text-main">
                 {request.totalBoxes.toLocaleString()} hộp
               </strong>
             </div>
             <div className="pl-6">
-              <span className="text-text-muted block text-[11px]">Tổng diện tích thực</span>
+              <span className="text-text-muted block text-(length:--font-size-sm)">Tổng diện tích thực</span>
               <strong className="text-sm font-bold text-brand">
                 {request.totalSqm.toLocaleString()} m²
               </strong>
             </div>
             <div className="pl-6">
-              <span className="text-text-muted block text-[11px]">Tổng tải trọng</span>
+              <span className="text-text-muted block text-(length:--font-size-sm)">Tổng tải trọng</span>
               <strong className="text-sm font-bold text-text-main">
                 {request.totalWeightKg.toLocaleString()} kg (≈ {(request.totalWeightKg / 1000).toFixed(2)} tấn)
               </strong>
@@ -316,8 +316,8 @@ export const IssueRequestLinesTable: React.FC<IssueRequestLinesTableProps> = Rea
           </div>
 
           <div className="text-right">
-            <span className="text-text-muted block text-[11px]">Tổng giá trị đơn hàng dự kiến</span>
-            <strong className="text-lg font-black text-brand font-mono">
+            <span className="text-text-muted block text-(length:--font-size-sm)">Tổng giá trị đơn hàng dự kiến</span>
+            <strong className="text-lg font-bold text-brand font-mono">
               {formatVND(request.totalAmount)}
             </strong>
           </div>

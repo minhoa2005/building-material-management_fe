@@ -51,7 +51,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
 
     const productOptions = availableProductsToAdd.map((p) => ({
       value: p.id,
-      label: `${p.sku} • ${p.name} (${p.brand} - Men ${p.surface})`,
+      label: `${p.sku}, ${p.name} (${p.brand} - Men ${p.surface})`,
     }));
 
     const formatVND = (num: number) => formatCurrency(num, ISSUE_REQUEST_CURRENCY);
@@ -73,13 +73,13 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
           const boxPkg = prod?.packaging.find((pkg) => pkg.name === 'Hộp');
           return (
             <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span className="font-mono font-bold text-xs text-brand">{line.productSku}</span>
-                <span className="text-[11px] text-text-muted">• {line.brand}</span>
+                <span className="text-(length:--font-size-sm) text-text-muted">{line.brand}</span>
               </div>
               <strong className="block text-xs text-text-main line-clamp-1">{line.productName}</strong>
-              <div className="text-[11px] text-text-muted">
-                Quy cách: {boxPkg ? `${boxPkg.factor} v/hộp (${boxPkg.sqm} m² · ${boxPkg.weightKg || 25} kg)` : '1.44 m²/hộp'}
+              <div className="text-(length:--font-size-sm) text-text-muted">
+                Quy cách: {boxPkg ? `${boxPkg.factor} v/hộp (${boxPkg.sqm} m², ${boxPkg.weightKg || 25} kg)` : '1.44 m²/hộp'}
               </div>
             </div>
           );
@@ -90,7 +90,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
         key: 'qtyInput',
         width: 170,
         render: (_, line) => (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center gap-1">
               <Select
                 size="small"
@@ -116,7 +116,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
               />
             </div>
             {line.unit === 'sqm' && (
-              <div className="flex items-center gap-1 text-[11px] text-text-muted">
+              <div className="flex items-center gap-1 text-(length:--font-size-sm) text-text-muted">
                 <span>Hao hụt:</span>
                 <Input
                   size="small"
@@ -148,7 +148,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
             <div className="text-xs text-brand font-semibold">
               ≈ {line.actualSqm.toLocaleString()} <span className="font-normal text-text-muted">m² thực</span>
             </div>
-            <div className="text-[11px] text-text-muted">
+            <div className="text-(length:--font-size-sm) text-text-muted">
               {line.weightKg.toLocaleString()} kg
             </div>
           </div>
@@ -184,7 +184,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
           ];
 
           return (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Select
                 size="small"
                 className="w-full text-xs"
@@ -201,7 +201,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
                 placeholder="Chọn lô nếu khách yêu cầu trùng tone"
               />
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 text-(length:--font-size-sm)">
                 <span className="text-text-muted">
                   Tồn {selectedWarehouseName}: <strong>{stock.totalAvailSqm} m²</strong>
                   {stock.largestLotSqm > 0 && (
@@ -212,7 +212,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
 
               {/* Over stock alert */}
               {stock.isOverStock && (
-                <div className="rounded bg-status-warning/10 border border-status-warning/30 p-1.5 text-[11px] text-status-warning flex items-start gap-1">
+                <div className="rounded-sm bg-status-warning/10 border border-status-warning/30 p-2 text-(length:--font-size-sm) text-status-warning flex items-start gap-1">
                   <ExclamationCircleOutlined className="mt-0.5 shrink-0" />
                   <span>
                     Vượt tồn kho khả dụng {stock.overStockDiff} m²! Cần kiểm tra tồn hoặc lưu nháp.
@@ -222,7 +222,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
 
               {/* Multi-lot split alert */}
               {stock.isMultiLotNeeded && (
-                <div className="rounded bg-status-warning/10 border border-status-warning/30 p-1.5 text-[11px] text-status-warning space-y-1">
+                <div className="rounded-sm bg-status-warning/10 border border-status-warning/30 p-2 text-(length:--font-size-sm) text-status-warning space-y-1">
                   <div className="flex items-start gap-1">
                     <WarningOutlined className="mt-0.5 shrink-0" />
                     <span>
@@ -299,7 +299,7 @@ export const IssueRequestLinesSection: React.FC<IssueRequestLinesSectionProps> =
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand">
               2
             </span>
-            <h2 className="text-sm font-bold text-text-main uppercase tracking-wider">
+            <h2 className="text-sm font-bold text-text-main">
               Danh Sách Gạch Ốp Lát Cần Xuất
             </h2>
             <Tag color="default" className="text-xs">

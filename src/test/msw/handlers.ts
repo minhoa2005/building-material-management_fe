@@ -101,7 +101,7 @@ export const mockApprovedReplenishmentDetail = {
     fullName: 'Nguyễn Văn Kinh Doanh',
   },
   submittedAt: '2026-10-27T10:05:00.000Z',
-  triggerReason: 'Thiếu hàng đơn bán',
+  triggerReason: 'Thiếu hàng theo yêu cầu của khách',
   note: 'Cần bổ sung',
   lines: [
     {

@@ -4,7 +4,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { Alert, Button, Card, DataTable, EmptyState, PageContainer, PageHeader, Radio, SearchFilterInput, Select, Tag, message } from '@shared/ui';
 import { useGetErrorLogsQuery, useGetMonitorQuery, useResolveErrorLogMutation, type ErrorLogQuery, type ErrorLogRow } from './api/systemApi';
 
-const TITLE = 'Giám sát server';
+const TITLE = 'Giám sát máy chủ';
 const SOURCE_LABEL: Record<ErrorLogRow['source'], string> = { HTTP: 'Yêu cầu API', WORKER: 'Tác vụ nền', PROCESS: 'Tiến trình' };
 
 const duration = (seconds: number) => {
@@ -16,7 +16,7 @@ function Metric({ icon, label, value, hint, tone }: { icon: ReactNode; label: st
   return (
     <Card className="h-full">
       <div className="flex items-start gap-4">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-bg-brand-soft text-(length:--font-size-lg) text-text-brand">{icon}</span>
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-bg-brand-soft text-(length:--font-size-lg) text-text-brand">{icon}</span>
         <div className="min-w-0">
           <p className="text-(length:--font-size-sm) text-text-secondary">{label}</p>
           <p className={`text-(length:--font-size-xl) font-bold tabular-nums ${tone === 'danger' ? 'text-text-danger' : tone === 'success' ? 'text-text-success' : 'text-text-main'}`}>{value}</p>
@@ -46,7 +46,9 @@ function ErrorLogs() {
             <SearchFilterInput value={searchText} onChange={setSearchText} onSearch={() => update({ search: searchText.trim() || undefined })} onPressEnter={() => update({ search: searchText.trim() || undefined })} placeholder="Tìm theo nội dung, đường dẫn" />
           </div>
         </div>
-        {error ? <Alert type="error" showIcon message="Không tải được nhật ký lỗi." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>} /> : (
+        {error ? <Alert type="error" showIcon message="Không tải được nhật ký lỗi." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>} /> : page && page.items.length === 0 && !isFetching ? (
+          <EmptyState variant="simple" description={query.status === 'open' ? 'Không có lỗi nào chưa xử lý.' : 'Không có lỗi khớp bộ lọc.'} />
+        ) : (
           <>
             <DataTable<ErrorLogRow>
               bare
@@ -85,7 +87,6 @@ function ErrorLogs() {
                 },
               ]}
             />
-            {!isFetching && page && page.items.length === 0 && <EmptyState variant="simple" description={query.status === 'open' ? 'Không có lỗi nào chưa xử lý.' : 'Không có lỗi khớp bộ lọc.'} />}
           </>
         )}
       </div>
@@ -102,24 +103,25 @@ export const SystemMonitorPage: FC = () => {
         title={TITLE}
         icon={<CloudServerOutlined />}
         breadcrumbItems={['Quản trị hệ thống', TITLE]}
-        subtitle={m ? `Tự làm mới mỗi 30 giây · kiểm tra lúc ${dayjs(m.checkedAt).format('HH:mm:ss')}` : 'Tình trạng máy chủ, cơ sở dữ liệu, tác vụ nền và lỗi.'}
+        subtitle={m ? `Tự làm mới mỗi 30 giây, kiểm tra lúc ${dayjs(m.checkedAt).format('HH:mm:ss')}` : 'Tình trạng máy chủ, cơ sở dữ liệu, tác vụ nền và lỗi.'}
         extra={<Button variant="outline" leftIcon={<ReloadOutlined aria-hidden="true" />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>}
       />
       {error && <Alert type="error" showIcon message="Không lấy được tình trạng server." description="Máy chủ có thể đang quá tải hoặc mất kết nối." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>} />}
       {m && (
         <>
           {m.server.status !== 'OK' && <Alert type="warning" showIcon message={`Cơ sở dữ liệu: ${m.database.stateLabel}`} description="API có thể trả lỗi cho tới khi kết nối được khôi phục." />}
+          {!m.background.emailEnabled && <Alert type="warning" showIcon message="Email thông báo chưa được cấu hình." description="Mật khẩu của tài khoản mới, đặt lại mật khẩu và thông báo sẽ không được gửi qua email cho tới khi cấu hình máy chủ gửi thư." />}
           <section aria-label="Chỉ số server" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric icon={<CloudServerOutlined />} label="Trạng thái" value={m.server.status === 'OK' ? 'Hoạt động bình thường' : 'Suy giảm'} tone={m.server.status === 'OK' ? 'success' : 'danger'} hint={`Chạy liên tục ${duration(m.server.uptimeSeconds)} · ${m.server.environment}`} />
-            <Metric icon={<DatabaseOutlined />} label="Cơ sở dữ liệu" value={m.database.pingMs != null ? `${m.database.pingMs} ms` : m.database.stateLabel} hint={m.database.name ? `${m.database.name} · ${m.database.collections ?? '?'} collection · ${m.database.dataSizeMb ?? '?'} MB` : m.database.stateLabel} />
-            <Metric icon={<ThunderboltOutlined />} label="Thời gian phản hồi (p95)" value={`${m.requests.p95Ms} ms`} hint={`Trung vị ${m.requests.p50Ms} ms · ${m.requests.last5Minutes} yêu cầu/5 phút`} />
+            <Metric icon={<CloudServerOutlined />} label="Trạng thái" value={m.server.status === 'OK' ? 'Hoạt động bình thường' : 'Suy giảm'} tone={m.server.status === 'OK' ? 'success' : 'danger'} hint={`Chạy liên tục ${duration(m.server.uptimeSeconds)}, ${m.server.environment}`} />
+            <Metric icon={<DatabaseOutlined />} label="Cơ sở dữ liệu" value={m.database.pingMs != null ? `${m.database.pingMs} ms` : m.database.stateLabel} hint={m.database.name ? `${m.database.name}, ${m.database.collections ?? '?'} collection, ${m.database.dataSizeMb ?? '?'} MB` : m.database.stateLabel} />
+            <Metric icon={<ThunderboltOutlined />} label="Thời gian phản hồi (p95)" value={`${m.requests.p95Ms} ms`} hint={`Trung vị ${m.requests.p50Ms} ms, ${m.requests.last5Minutes} yêu cầu/5 phút`} />
             <Metric icon={<BugOutlined />} label="Lỗi chưa xử lý" value={m.errors.open} tone={m.errors.open ? 'danger' : undefined} hint={`${m.errors.last24h} loại lỗi xuất hiện trong 24 giờ`} />
           </section>
           <div className="grid gap-6 lg:grid-cols-2">
             <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><DashboardOutlined aria-hidden="true" />Tiến trình máy chủ</span>}>
               <dl className="grid grid-cols-2 gap-4 text-(length:--font-size-md)">
-                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Bộ nhớ (RSS)</dt><dd className="tabular-nums">{m.server.memory.rssMb} MB</dd></div>
-                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Heap đang dùng</dt><dd className="tabular-nums">{m.server.memory.heapUsedMb} / {m.server.memory.heapTotalMb} MB</dd></div>
+                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Bộ nhớ (RSS)</dt><dd className="tabular-nums">{m.server.memory ? `${m.server.memory.rssMb} MB` : 'Không đo được trên nền tảng này'}</dd></div>
+                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Heap đang dùng</dt><dd className="tabular-nums">{m.server.memory ? `${m.server.memory.heapUsedMb} / ${m.server.memory.heapTotalMb} MB` : 'Không đo được trên nền tảng này'}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Node.js</dt><dd>{m.server.node}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Nền tảng</dt><dd>{m.server.platform}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Tổng yêu cầu từ khi khởi động</dt><dd className="tabular-nums">{m.requests.total.toLocaleString('vi-VN')}</dd></div>

@@ -44,7 +44,7 @@ export interface RadioGroupProps extends Pick<
 }
 
 const RadioComponent: FC<RadioProps> = ({ children, className, ...rest }) => (
-  <AntRadio className={clsx('text-[13px] text-text-secondary', className)} {...rest}>
+  <AntRadio className={clsx('text-(length:--font-size-md) text-text-secondary', className)} {...rest}>
     {children}
   </AntRadio>
 );

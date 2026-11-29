@@ -37,6 +37,7 @@ import {
 } from '@features/suppliers/api/suppliersApi';
 import { SupplierEditModal, SupplierStatusModal } from '@features/suppliers/components';
 import { SUPPLIER_STATUS_META } from '@features/suppliers/constants';
+import { formatDayVi } from '@shared/lib/format';
 
 const STATUS_ICONS: Record<SupplierCooperationStatus, React.ReactNode> = {
   ACTIVE: <CheckCircleOutlined aria-hidden="true" />,
@@ -155,7 +156,7 @@ export const SuppliersListPage: React.FC = () => {
       width: 115,
       render: (dt?: string) => (
         <span className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-          {dt ? new Date(dt).toLocaleDateString('vi-VN') : '—'}
+          {dt ? formatDayVi(dt) : '—'}
         </span>
       ),
     },

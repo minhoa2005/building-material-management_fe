@@ -3,8 +3,8 @@ import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/ico
 import { Alert, Button, Input, Modal } from '@shared/ui';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
-import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/purchase-orders/detail/components/receiving/modals/PurchaseEvidenceField';
+import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
+import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import {
   useGetCustodyReversalPreflightQuery,
   useReverseCustodyReceiptMutation,
@@ -138,10 +138,10 @@ export const CustodyReverseModal: React.FC<CustodyReverseModalProps> = ({
 
         <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1 text-text-main">
           <div>
-            • Số phiếu tạm giữ: <span className="font-mono font-semibold">{custody.documentNo}</span>
+            Số phiếu tạm giữ: <span className="font-mono font-semibold">{custody.documentNo}</span>
           </div>
           <div>
-            • Số dòng ảnh hưởng: <span className="font-semibold tabular-nums">{custody.lines?.length ?? 0} dòng</span>
+            Số dòng ảnh hưởng: <span className="font-semibold tabular-nums">{custody.lines?.length ?? 0} dòng</span>
           </div>
         </div>
 

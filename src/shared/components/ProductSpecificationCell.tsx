@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useHasPermission } from '@shared/hooks';
+import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
 
 export interface ProductSpecInfo {
   sku?: string | null;
@@ -105,9 +106,9 @@ export function formatProductSpecSummary(
   const length = formatDimensionValue(spec.lengthMm);
   const width = formatDimensionValue(spec.widthMm);
   if (length && width) {
-    parts.push(`KT: ${length}×${width} mm`);
+    parts.push(`KT: ${formatMetreDimensions(length, width)}`);
   } else if (spec.nominalSize?.trim()) {
-    parts.push(`KT: ${spec.nominalSize.trim()}`);
+    parts.push(`KT: ${formatNominalSize(spec.nominalSize)}`);
   }
 
   return parts;
@@ -152,7 +153,7 @@ export function ProductSpecificationCell({
 
       {specParts.length > 0 && (
         <div className="text-(length:--font-size-sm) text-text-secondary break-words">
-          {specParts.join(' · ')}
+          {specParts.join(', ')}
         </div>
       )}
 

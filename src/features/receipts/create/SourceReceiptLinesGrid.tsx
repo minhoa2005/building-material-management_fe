@@ -36,8 +36,13 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
-      <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
-        value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} /> },
+      <div className="space-y-1">
+        <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+          value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} />
+        {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
+          1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
+        </div>}
+      </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
       <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}
@@ -49,7 +54,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: kind === 'TRANSFER' ? 'Vị trí nhận hàng tốt' : 'Vị trí nhận', render: (_, row) =>
       <Select aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
         value={entry(row).locationId} options={locations.filter(loc => allowedLocation(kind, entry(row).quality, loc))
-          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
         onChange={locationId => onChange(row.id, { ...entry(row), locationId })} /> },
   ];
   if (kind === 'FAILED_DELIVERY') columns.push({
@@ -57,7 +62,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
       <Select aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
         options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />
       {entry(row).packaging !== 'SEALED' && <label className="grid gap-1">
-        <span className="text-(length:--font-size-md)">Thể tích thực đo (mm³, tùy chọn)</span>
+        <span className="text-(length:--font-size-md)">Thể tích thực đo (m³, tùy chọn)</span>
         <Input placeholder="Để trống = tự ước tính theo lô" inputMode="decimal"
           className="min-w-56 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
           onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />
@@ -71,7 +76,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Vị trí cách ly', render: (_, row) =>
       <Select aria-label="Vị trí cách ly" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled || !damaged(row).quantity}
         value={damaged(row).locationId} options={locations.filter(loc => allowedLocation(kind, 'DAMAGED', loc))
-          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code} · ${loc.name}` : loc.code }))}
+          .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
         onChange={locationId => onChange(damagedKey(row.id), { ...damaged(row), locationId })} /> },
     { title: 'Lý do hư hỏng', render: (_, row) => damaged(row).quantity
       ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={damaged(row).damageReason}

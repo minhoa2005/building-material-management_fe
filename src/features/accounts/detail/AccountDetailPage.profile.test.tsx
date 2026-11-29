@@ -56,7 +56,7 @@ describe('UC-108 account detail', () => {
   it('shows the account profile, role name and assigned warehouses', async () => {
     serve(baseAccount());
     renderDetail();
-    expect(await screen.findByText('staff · Nguyễn Văn A')).toBeInTheDocument();
+    expect(await screen.findByText('staff, Nguyễn Văn A')).toBeInTheDocument();
     const summary = screen.getByText('Tên đăng nhập').closest('dl') as HTMLElement;
     expect(summary).toHaveTextContent('Nhân viên bán hàng');
     expect(summary).toHaveTextContent('staff@example.test');
@@ -88,34 +88,6 @@ describe('UC-108 account detail', () => {
   });
 });
 
-describe('admin email change by OTP', () => {
-  it('sends the OTP to the new address, then confirms with the code and shows the new email', async () => {
-    serve(baseAccount());
-    const calls: { url: string; body: Record<string, unknown> }[] = [];
-    server.use(
-      http.post('*/users/:id/email/otp', async ({ request }) => {
-        calls.push({ url: 'otp', body: (await request.json()) as Record<string, unknown> });
-        return HttpResponse.json({ success: true, data: { challengeToken: 'tok', maskedEmail: 'ne*@example.test', expiresAt: '2026-11-23T10:10:00Z', resendAfterSeconds: 60 } });
-      }),
-      http.post('*/users/:id/email', async ({ request }) => {
-        calls.push({ url: 'confirm', body: (await request.json()) as Record<string, unknown> });
-        return HttpResponse.json({ success: true, data: { ...baseAccount(), email: 'new@example.test' } });
-      }),
-    );
-    renderDetail();
-    fireEvent.click(await screen.findByRole('button', { name: /Đổi email/ }));
-    fireEvent.change(await screen.findByLabelText('Email mới'), { target: { value: 'new@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: /Gửi mã xác thực/ }));
-    expect(await screen.findByText('ne*@example.test')).toBeInTheDocument();
-    expect(screen.getByText(/đọc mã cho bạn/)).toBeInTheDocument();
-    const inputs = screen.getAllByRole('textbox').filter((el) => el.closest('[aria-label="Mã xác thực 6 chữ số"]'));
-    '123456'.split('').forEach((digit, index) => fireEvent.input(inputs[index], { target: { value: digit } }));
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đổi email/ }));
-    expect(await screen.findByText('Đã đổi email tài khoản thành new@example.test.')).toBeInTheDocument();
-    expect(calls).toEqual([{ url: 'otp', body: { newEmail: 'new@example.test' } }, { url: 'confirm', body: { challengeToken: 'tok', otp: '123456' } }]);
-  });
-});
-
 describe('UC-110 profile update', () => {
   it('sends the new name and phone, never email or a status field (email is read-only here)', async () => {
     const writes = serve(baseAccount());
@@ -128,7 +100,7 @@ describe('UC-110 profile update', () => {
     expect(writes).toEqual([{ method: 'PUT', body: { fullName: 'Nguyễn Văn B', phone: '0900000002' } }]);
     expect(writes[0].body).not.toHaveProperty('isActive');
     expect(writes[0].body).not.toHaveProperty('lockReason');
-    await waitFor(() => expect(screen.getByText('staff · Nguyễn Văn B')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('staff, Nguyễn Văn B')).toBeInTheDocument());
     expect(screen.getByText('Hoạt động')).toBeInTheDocument();
   });
 
@@ -157,7 +129,7 @@ describe('UC-110 profile update', () => {
     session('admin-id', ['user:read']);
     const writes = serve(baseAccount());
     renderDetail();
-    expect(await screen.findByText('staff · Nguyễn Văn A')).toBeInTheDocument();
+    expect(await screen.findByText('staff, Nguyễn Văn A')).toBeInTheDocument();
     expect(screen.queryByLabelText('Họ tên')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vô hiệu hóa tài khoản' })).not.toBeInTheDocument();

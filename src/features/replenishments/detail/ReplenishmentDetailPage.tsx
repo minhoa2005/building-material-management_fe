@@ -200,13 +200,18 @@ const ReplenishmentDetailContent: React.FC<{
     isWarehouseOrSales &&
     (hasUpdate || isMockStoreId) &&
     (normalizedStatus === 'DRAFT' || storeOrder?.status === 'draft');
+  const hasActivePurchaseOrder = Boolean(
+    detailData?.purchaseReferences?.some(
+      (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
+    ),
+  );
   const canCancel = Boolean(
     detailData &&
       (canEdit ||
         (isOwner &&
           hasApproval &&
           detailData.workflowStatus === 'APPROVED' &&
-          !detailData.purchaseReferences.length) ||
+          !hasActivePurchaseOrder) ||
         (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')),
   );
 
@@ -368,7 +373,7 @@ const ReplenishmentDetailContent: React.FC<{
           ?.map((line) => `Dòng ${line.lineNo}: ${line.message}`)
           .join('; ');
         message.error(
-          [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(' — '),
+          [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', '),
         );
       }
       return;
@@ -576,7 +581,7 @@ const ReplenishmentDetailContent: React.FC<{
                   {documentNo}
                 </span>
               }
-              subtitle={`Yêu cầu bổ sung hàng tồn kho · ${warehouseName}`}
+              subtitle={`Yêu cầu bổ sung hàng tồn kho, ${warehouseName}`}
               breadcrumbItems={[
                 { title: 'Đề nghị nhập', path: '/replenishments' },
                 documentNo,
@@ -585,7 +590,7 @@ const ReplenishmentDetailContent: React.FC<{
             />
           </div>
 
-          <div className="lg:border-l lg:border-border-divider lg:pl-6 shrink-0 space-y-1.5">
+          <div className="lg:border-l lg:border-border-divider lg:pl-6 shrink-0 space-y-2">
             <div className="text-xs font-medium text-text-secondary">Tiến trình xử lý</div>
             <ReplenishmentStatusRibbon
               status={normalizedStatus}
@@ -681,6 +686,27 @@ const ReplenishmentDetailContent: React.FC<{
         />
       )}
 
+      {normalizedStatus === 'CANCELLED' && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Đề nghị đã bị hủy"
+          description={
+            <div className="space-y-1 text-sm text-text-main">
+              <div>{detailData?.cancelReason || 'Không ghi nhận lý do hủy.'}</div>
+              {(detailData?.cancelledBy?.fullName || detailData?.cancelledAt) && (
+                <div className="text-xs text-text-secondary tabular-nums">
+                  {detailData?.cancelledBy?.fullName
+                    ? `Người hủy: ${detailData.cancelledBy.fullName}`
+                    : 'Người hủy: Chưa rõ'}
+                  {detailData?.cancelledAt ? `, ${formatDateTime(detailData.cancelledAt)}` : ''}
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
+
       {normalizedStatus === 'REJECTED' &&
         decisionAlertReason && (
           <Alert
@@ -692,7 +718,7 @@ const ReplenishmentDetailContent: React.FC<{
                 <div>{decisionAlertReason}</div>
                 {rejectionDecision && (
                   <div className="text-xs text-text-secondary tabular-nums">
-                    Người quyết định: {rejectionDecision.decidedBy?.fullName || 'Chủ cửa hàng'} ·{' '}
+                    Người quyết định: {rejectionDecision.decidedBy?.fullName || 'Chủ cửa hàng'},{' '}
                     {formatDateTime(rejectionDecision.decidedAt)}
                   </div>
                 )}

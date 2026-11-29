@@ -98,15 +98,14 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
       {/* Trạng thái tự động đánh giá nguồn */}
       {evaluating && (
         <div className="pt-3 border-t border-border-divider">
-          <div className="flex items-center justify-center gap-2 py-1.5 px-3 rounded bg-[#f8f9fc] border border-border-divider text-xs text-text-secondary">
-            <span className="inline-block w-2 h-2 rounded-full bg-brand-primary animate-pulse" />
+          <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-sm bg-bg-app border border-border-divider text-xs text-text-secondary">
             <span>Đang tự động đánh giá nguồn...</span>
           </div>
         </div>
       )}
 
       {/* Hành động chính */}
-      <div className="pt-4 border-t border-border-divider space-y-2.5 mt-4">
+      <div className="pt-4 border-t border-border-divider space-y-3 mt-4">
         {!isInitialData && !uncertain && (
           <Button
             className="w-full justify-center bg-brand-primary text-white hover:bg-brand-primary/90"

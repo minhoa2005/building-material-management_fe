@@ -68,6 +68,35 @@ describe('native RR detail mapping', () => {
       lineId: 'item-101',
       approvedQtyBase: '14.4',
       outcome: 'APPROVE',
+      reason: 'Duyệt đủ',
+    });
+  });
+
+  it('maps cancellation metadata including cancelledByUser, cancelledAt, and cancelReason', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-cancelled',
+      documentNo: 'RR-20261125-0001',
+      workflowStatus: 'CANCELLED',
+      version: 3,
+      createdBy: 'worker-1',
+      createdAt: '2026-11-25T08:00:00.000Z',
+      cancelReason: 'Khách hủy đơn nên không cần nhập bổ sung',
+      cancelledAt: '2026-11-25T10:15:00.000Z',
+      cancelledBy: 'owner-1',
+      cancelledByUser: { id: 'owner-1', fullName: 'Nguyễn Văn Chủ' },
+      header: {
+        warehouseId: 'wh-1',
+        neededOn: '2026-11-30',
+        triggerReason: 'Bổ sung theo đơn',
+      },
+      items: [],
+    });
+
+    expect(detail.cancelReason).toBe('Khách hủy đơn nên không cần nhập bổ sung');
+    expect(detail.cancelledAt).toBe('2026-11-25T10:15:00.000Z');
+    expect(detail.cancelledBy).toEqual({
+      id: 'owner-1',
+      fullName: 'Nguyễn Văn Chủ',
     });
   });
 

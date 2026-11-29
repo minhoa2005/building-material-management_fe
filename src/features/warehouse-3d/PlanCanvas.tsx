@@ -1,15 +1,27 @@
 import { findPallet, palletDragPosition, type PalletSelection } from './pallet-placement';
 import { COLORS } from '../../config/colors';
+import { SLOT_COLORS } from './plan-colors';
 import { corners, offsetWall, palletCorners, palletHeight, slotCorners } from './layout-geometry';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@shared/ui';
-import type { Layout, Point } from './types';
+import { handlePoint, moveSlotGroup, resizeSlot, resizeZone, SLOT_HANDLES, type SlotHandle, type SlotRect } from './slot-resize';
+import type { Layout, Point, Slot, Zone } from './types';
 
 type View = { x: number; y: number; width: number; height: number };
 type Rect = { x: number; y: number; width: number; length: number };
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
-const roundCoord = (value: number) => Math.min(1000, Math.max(-1000, round1(value)));
+const round2 = (value: number) => Math.round(value * 100) / 100;
+/** Slot position after dragging by a world-space delta: rotated into the zone's axes, 1 cm grid, kept inside the zone. */
+function slotDragPosition(zone: Zone, slot: Slot, delta: Point) {
+  const r = (zone.rotation * Math.PI) / 180;
+  const x = slot.x + delta.x * Math.cos(r) + delta.y * Math.sin(r);
+  const y = slot.y - delta.x * Math.sin(r) + delta.y * Math.cos(r);
+  return {
+    x: round2(Math.min(Math.max(0, x), Math.max(0, zone.width - slot.width))),
+    y: round2(Math.min(Math.max(0, y), Math.max(0, zone.length - slot.length))),
+  };
+}
+const roundCoord = (value: number) => Math.min(1000, Math.max(-1000, round2(value)));
 
 function snapVertex(raw: Point, points: Point[], index: number, closed: boolean): Point {
   const n = points.length;
@@ -39,6 +51,11 @@ function snapDrawPoint(raw: Point, points: Point[]): { point: Point; snapClose: 
   return { point: raw, snapClose: false };
 }
 
+type ResizeCursor = 'nwse-resize' | 'nesw-resize' | 'ew-resize' | 'ns-resize';
+/** Arrow matching the handle on screen (y points up in the plan, so top-right and bottom-left share nesw). */
+const handleCursor = (handle: SlotHandle): ResizeCursor =>
+  handle.sx && handle.sy ? (handle.sx === handle.sy ? 'nesw-resize' : 'nwse-resize') : handle.sx ? 'ew-resize' : 'ns-resize';
+
 export function PlanCanvas({
   layout,
   closed,
@@ -61,6 +78,9 @@ export function PlanCanvas({
   onSlotMove,
   selectedZone = '',
   selectedSlot = '',
+  selectedSlots = [],
+  onSlotsSelect,
+  onSlotsMove,
   drawingSlot = '',
   onSlotRectangle,
   pendingZone,
@@ -71,6 +91,15 @@ export function PlanCanvas({
   selectedPallet,
   onPalletSelect,
   onPalletMove,
+  locationCodes,
+  onSlotResize,
+  onZoneResize,
+  floorSelected = false,
+  onFloorSelect,
+  controls = 'full',
+  tool: controlledTool,
+  onToolChange,
+  onDeselect,
 }: {
   layout: Layout;
   closed: boolean;
@@ -90,6 +119,11 @@ export function PlanCanvas({
   onRectangle?: (rect: Rect) => void;
   onZoneSelect?: (id: string, slotId?: string) => void;
   selectedSlot?: string;
+  /** Every selected slot when several are picked (Shift/Ctrl + click, Shift + drag a box). */
+  selectedSlots?: string[];
+  onSlotsSelect?: (ids: string[]) => void;
+  /** New local positions of a group of slots dragged together. */
+  onSlotsMove?: (positions: Map<string, Point>) => void;
   onZoneMove?: (id: string, x: number, y: number) => void;
   selectedZone?: string;
   drawingSlot?: string;
@@ -103,18 +137,53 @@ export function PlanCanvas({
   selectedPallet?: PalletSelection;
   onPalletSelect?: (selection: PalletSelection) => void;
   onPalletMove?: (selection: PalletSelection, position: Point) => boolean;
+  /** Storage location code by id, used to label slots linked to the location catalogue. */
+  locationCodes?: ReadonlyMap<string, string>;
+  onSlotResize?: (zoneId: string, slotId: string, rect: SlotRect) => void;
+  /** Zone dragged by one of its handles; slots are already shifted so they stay in place. */
+  onZoneResize?: (zone: Zone) => void;
+  floorSelected?: boolean;
+  /** Click on the floor area (inside the walls, not on a zone). */
+  onFloorSelect?: () => void;
+  /** 'zoom' leaves tool selection and guidance to the page and keeps only floating zoom buttons. */
+  controls?: 'full' | 'zoom';
+  tool?: 'draw' | 'pan';
+  onToolChange?: (tool: 'draw' | 'pan') => void;
+  /** Click on empty drawing area or Esc: drop the current selection. */
+  onDeselect?: () => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
-  const [tool, setTool] = useState<'draw' | 'pan'>('draw');
+  const [ownTool, setOwnTool] = useState<'draw' | 'pan'>('draw');
+  const tool = controlledTool ?? ownTool;
+  const setTool = onToolChange ?? setOwnTool;
+  // One cursor rule set per mode (warehouse3d.css): select = pointer on things, edit = move/resize, pan = hand, draw/outline/door = crosshair.
+  const cursorMode = placingDoor ? 'door' : drawingZone || drawingSlot ? 'draw' : tool === 'pan' ? 'pan' : !editable ? 'select' : closed ? 'edit' : 'outline';
   const [view, setView] = useState<View | null>(null);
   const [palletPreview, setPalletPreview] = useState<{ id: string; x: number; y: number } | null>(null);
   const [zonePreview, setZonePreview] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [slotResize, setSlotResize] = useState<{ id: string; rect: SlotRect } | null>(null);
+  const [slotMove, setSlotMove] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [zoneResize, setZoneResize] = useState<Zone | null>(null);
+  const [groupMove, setGroupMove] = useState<Map<string, Point> | null>(null);
+  const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
+  const multi = selectedSlots.length > 1;
+  const toggleSlot = (id: string) => {
+    const base = selectedSlots.length ? selectedSlots : selectedSlot && selectedSlot !== 'new' ? [selectedSlot] : [];
+    onSlotsSelect?.(base.includes(id) ? base.filter(item => item !== id) : [...base, id]);
+  };
+  /** Slots lying wholly inside a box drawn in SVG coordinates. */
+  const slotsInBox = (a: Point, b: Point) => {
+    const [x0, x1, y0, y1] = [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    return (layout.zones ?? []).flatMap(zone => zone.slots.filter(slot => slotCorners(zone, slot).every(p => p.x >= x0 && p.x <= x1 && extentY - p.y >= y0 && extentY - p.y <= y1)).map(slot => slot.id));
+  };
   const [rectangle, setRectangle] = useState<Rect | null>(null);
   const [preview, setPreview] = useState<{ index: number; point: Point } | null>(null);
   const [wallPreview, setWallPreview] = useState<Point[] | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState(-1);
   const [hoverDraw, setHoverDraw] = useState<{ point: Point; snapClose: boolean } | null>(null);
   const [dragDrawStart, setDragDrawStart] = useState<Point | null>(null);
+  /** What the pointer is dragging right now, so the cursor shows grabbing/moving for the whole drag. */
+  const [dragging, setDragging] = useState<'' | 'pan' | 'move' | ResizeCursor>('');
   const drag = useRef<{
     id: number;
     start: DOMPoint;
@@ -127,9 +196,15 @@ export function PlanCanvas({
     slot: string;
     pallet: string;
     wall: number;
+    handle: SlotHandle | null;
+    zoneHandle: SlotHandle | null;
+    floor: boolean;
     moved: boolean;
     canSelect: boolean;
     pan: boolean;
+    box: boolean;
+    toggle: boolean;
+    group: boolean;
   } | null>(null);
 
   const bounds = [...layout.points, ...(layout.zones ?? []).flatMap(corners)];
@@ -208,9 +283,25 @@ export function PlanCanvas({
       ? hoverDraw
       : null;
 
+  const zoomControls = (
+    <div className="warehouse3d-actions">
+      <Button variant="outline" aria-label="Phóng to" onClick={() => zoom(0.8)}>
+        ＋
+      </Button>
+      <Button variant="outline" aria-label="Thu nhỏ" onClick={() => zoom(1.25)}>
+        −
+      </Button>
+      <Button variant="outline" onClick={() => setView(null)}>
+        Vừa bản vẽ
+      </Button>
+    </div>
+  );
+  const full = controls === 'full';
+
   return (
     <>
-      {editable && pendingZone && !drawingZone && (
+      {!full && <div className="plan-zoom" aria-label="Thu phóng bản vẽ">{zoomControls}</div>}
+      {full && editable && pendingZone && !drawingZone && (
         <div className="warehouse3d-guide" role="status">
           <p>
             Đã vẽ khu vực {pendingZone.width.toFixed(2)} × {pendingZone.length.toFixed(2)} m. Có thể sửa thông tin bên
@@ -226,14 +317,14 @@ export function PlanCanvas({
           </div>
         </div>
       )}
-      {editable && pendingSlot && !drawingSlot && (
+      {full && editable && pendingSlot && !drawingSlot && (
         <div className="warehouse3d-guide" role="status">
           <p>
             Đã vẽ ô {pendingSlot.rect.width.toFixed(2)} × {pendingSlot.rect.length.toFixed(2)} m trong khu vực đã chọn.
           </p>
           <div className="warehouse3d-actions">
             <Button htmlType="submit" form="new-slot-form">
-              Xác nhận ô pallet
+              Xác nhận ô
             </Button>
             <Button variant="outline" onClick={onCancelRectangle}>
               Hủy khung mới
@@ -241,23 +332,23 @@ export function PlanCanvas({
           </div>
         </div>
       )}
-      {drawingSlot && (
+      {full && drawingSlot && (
         <p className="warehouse3d-guide">
           Kéo chuột trái để vẽ ô trong khu vực đã chọn. Thả chuột, kiểm tra thông tin bên trái rồi bấm Thêm ô.
         </p>
       )}
-      {drawingZone && (
+      {full && drawingZone && (
         <p className="warehouse3d-guide">
           Kéo chuột trái từ một góc tới góc đối diện để vẽ khu vực, sau đó nhập tên/chức năng bên trái. Chuột phải hoặc
           Ctrl để di chuyển khung nhìn.
         </p>
       )}
-      {placingDoor && (
+      {full && placingDoor && (
         <p className="warehouse3d-guide">
           Bấm vị trí trên tường muốn đặt cửa. Vị trí xem trước hiện nét đứt xanh; bấm Thêm cửa để xác nhận.
         </p>
       )}
-      <div className="plan-controls" aria-label="Công cụ mặt bằng">
+      {full && <div className="plan-controls" aria-label="Công cụ mặt bằng">
         <div className="warehouse3d-actions">
           {editable && closed && onStartZone && (
             <Button variant={drawingZone ? 'primary' : 'outline'} onClick={onStartZone}>
@@ -266,7 +357,7 @@ export function PlanCanvas({
           )}
           {editable && closed && onStartSlot && (
             <Button variant={drawingSlot ? 'primary' : 'outline'} disabled={!selectedZone} onClick={onStartSlot}>
-              Vẽ ô pallet
+              Vẽ ô
             </Button>
           )}
           <Button
@@ -287,25 +378,16 @@ export function PlanCanvas({
               setTool('pan');
             }}
           >
-            ✋ Kéo khung nhìn
+            Kéo khung nhìn
           </Button>
         </div>
-        <div className="warehouse3d-actions">
-          <Button variant="outline" aria-label="Phóng to" onClick={() => zoom(0.8)}>
-            ＋
-          </Button>
-          <Button variant="outline" aria-label="Thu nhỏ" onClick={() => zoom(1.25)}>
-            −
-          </Button>
-          <Button variant="outline" onClick={() => setView(null)}>
-            Vừa bản vẽ
-          </Button>
-        </div>
-      </div>
+        {zoomControls}
+      </div>}
 
       <svg
         ref={svg}
-        className={`warehouse3d-plan tool-${drawingZone || drawingSlot || placingDoor ? 'draw' : tool}`}
+        className={`warehouse3d-plan mode-${cursorMode}${dragging ? ` dragging-${dragging}` : ''}`}
+        data-mode={cursorMode}
         viewBox={`${current.x} ${current.y} ${current.width} ${current.height}`}
         role="img"
         aria-label="Bản vẽ mặt bằng kho"
@@ -322,9 +404,15 @@ export function PlanCanvas({
             setHoverDraw(null);
             setPalletPreview(null);
             setZonePreview(null);
+            setSlotResize(null);
+            setSlotMove(null);
+            setZoneResize(null);
+            setGroupMove(null);
+            setMarquee(null);
             setRectangle(null);
             setPreview(null);
             setWallPreview(null);
+            onDeselect?.();
           }
           if (event.key === '+' || event.key === '=') {
             event.preventDefault();
@@ -352,13 +440,20 @@ export function PlanCanvas({
           const zone = targetEl.closest('[data-zone]')?.getAttribute('data-zone') ?? '';
           const slot = targetEl.closest('[data-slot]')?.getAttribute('data-slot') ?? '';
           const pallet = targetEl.closest('[data-pallet]')?.getAttribute('data-pallet') ?? '';
-          const pan =
+          const handleAttr = targetEl.closest('[data-slot-handle]')?.getAttribute('data-slot-handle');
+          const handle = handleAttr ? (SLOT_HANDLES.find((h) => `${h.sx},${h.sy}` === handleAttr) ?? null) : null;
+          const zoneHandleAttr = targetEl.closest('[data-zone-handle]')?.getAttribute('data-zone-handle');
+          const zoneHandle = zoneHandleAttr ? (SLOT_HANDLES.find((h) => `${h.sx},${h.sy}` === zoneHandleAttr) ?? null) : null;
+          const floor = !!targetEl.closest('[data-floor]');
+          // Shift + press starts a selection box (a click without moving toggles the slot under the pointer).
+          const box = event.button === 0 && event.shiftKey && closed && tool !== 'pan' && !drawingZone && !drawingSlot && !placingDoor && !handle && !zoneHandle;
+          const pan = !box && (
             (tool === 'pan' && !placingDoor && !drawingZone && !drawingSlot) ||
             (closed && index < 0 && wall < 0 && !zone && !slot && !pallet && !drawingZone && !drawingSlot && !placingDoor) ||
             event.button === 1 ||
             event.button === 2 ||
             event.ctrlKey ||
-            !editable;
+            !editable);
           drag.current = {
             id: event.pointerId,
             start,
@@ -371,9 +466,15 @@ export function PlanCanvas({
             slot,
             pallet,
             wall,
+            handle,
+            zoneHandle,
+            floor,
             moved: false,
             canSelect: event.button === 0 && !event.ctrlKey && tool !== 'pan',
             pan,
+            box,
+            toggle: event.button === 0 && (event.ctrlKey || event.metaKey) && tool !== 'pan',
+            group: !box && !pan && !!slot && !handle && multi && selectedSlots.includes(slot),
           };
           if (!pan && drawOutline && layout.points.length === 0) {
             setDragDrawStart({ x: roundCoord(start.x), y: roundCoord(extentY - start.y) });
@@ -410,11 +511,22 @@ export function PlanCanvas({
             setHoverDraw(snapDrawPoint(raw, layout.points));
           }
           if (!d.moved) return;
+          const kind = d.pan ? 'pan' : d.box || drawingZone || drawingSlot ? '' : d.handle ? handleCursor(d.handle) : d.zoneHandle ? handleCursor(d.zoneHandle) : 'move';
+          if (dragging !== kind) setDragging(kind);
 
-          if (d.pan) {
+          if (d.box) {
+            setMarquee({ a: { x: d.start.x, y: d.start.y }, b: { x: p.x, y: p.y } });
+          } else if (d.pan) {
             setView({ ...d.view, x: d.view.x - (p.x - d.start.x), y: d.view.y - (p.y - d.start.y) });
           } else if (drawingZone || drawingSlot) {
             setRectangle(makeRectangle(d.start, p, drawingSlot));
+          } else if (d.zoneHandle && d.zone && !placingDoor) {
+            const zone = layout.zones?.find((z) => z.id === d.zone);
+            if (zone) setZoneResize(resizeZone(zone, d.zoneHandle, { x: p.x - d.start.x, y: d.start.y - p.y }));
+          } else if (d.handle && d.slot && !placingDoor) {
+            const zone = layout.zones?.find((z) => z.id === d.zone);
+            const slot = zone?.slots.find((s) => s.id === d.slot);
+            if (zone && slot) setSlotResize({ id: slot.id, rect: resizeSlot(zone, slot, d.handle, { x: p.x - d.start.x, y: d.start.y - p.y }) });
           } else if (d.pallet && !placingDoor) {
             const item = findPallet(layout, { zoneId: d.zone, slotId: d.slot, palletId: d.pallet });
             if (item) {
@@ -423,9 +535,16 @@ export function PlanCanvas({
                 ...palletDragPosition(item.pallet, item.zone.rotation, { x: p.x - d.start.x, y: d.start.y - p.y }),
               });
             }
+          } else if (d.group && !placingDoor) {
+            setGroupMove(moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), { x: p.x - d.start.x, y: d.start.y - p.y }));
+          } else if (d.slot && d.zone && !placingDoor) {
+            // Slot follows the pointer every move; the layout only changes once on release.
+            const zone = layout.zones?.find((z) => z.id === d.zone);
+            const slot = zone?.slots.find((s) => s.id === d.slot);
+            if (zone && slot) setSlotMove({ id: slot.id, ...slotDragPosition(zone, slot, { x: p.x - d.start.x, y: d.start.y - p.y }) });
           } else if (d.zone && !placingDoor && !d.slot) {
             const z = layout.zones?.find((zone) => zone.id === d.zone);
-            if (z) setZonePreview({ id: z.id, x: z.x + p.x - d.start.x, y: z.y - (p.y - d.start.y) });
+            if (z) setZonePreview({ id: z.id, x: round2(z.x + p.x - d.start.x), y: round2(z.y - (p.y - d.start.y)) });
           } else if (d.index >= 0 && !placingDoor) {
             const raw = { x: roundCoord(p.x), y: roundCoord(extentY - p.y) };
             setPreview({ index: d.index, point: snapVertex(raw, layout.points, d.index, closed) });
@@ -439,12 +558,37 @@ export function PlanCanvas({
           if (!d || d.id !== event.pointerId) return;
           drag.current = null;
           setDragDrawStart(null);
+          setDragging('');
           event.currentTarget.releasePointerCapture(event.pointerId);
 
+          if (d.box) {
+            setMarquee(null);
+            if (!d.moved) {
+              if (d.slot) toggleSlot(d.slot);
+              return;
+            }
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            const found = slotsInBox(d.start, end);
+            const base = selectedSlots.length ? selectedSlots : selectedSlot && selectedSlot !== 'new' ? [selectedSlot] : [];
+            if (found.length) onSlotsSelect?.([...base, ...found.filter(id => !base.includes(id))]);
+            return;
+          }
+          if (d.group) {
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            setGroupMove(null);
+            if (!d.moved) { onZoneSelect?.(d.zone, d.slot); return; }
+            const positions = moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), { x: end.x - d.start.x, y: d.start.y - end.y });
+            const changed = (layout.zones ?? []).some(zone => zone.slots.some(slot => { const next = positions.get(slot.id); return next && (next.x !== slot.x || next.y !== slot.y); }));
+            if (changed) onSlotsMove?.(positions);
+            return;
+          }
           if (d.pan) {
+            if (!d.moved && d.toggle && d.slot) { toggleSlot(d.slot); return; }
             if (!d.moved && d.pallet && d.canSelect) onPalletSelect?.({ zoneId: d.zone, slotId: d.slot, palletId: d.pallet });
             else if (!d.moved && d.zone && d.canSelect && !placingDoor) onZoneSelect?.(d.zone, d.slot || undefined);
             else if (!d.moved && d.wall >= 0 && d.canSelect && !placingDoor) onEdgeSelect?.(d.wall);
+            else if (!d.moved && d.canSelect && closed && d.floor && !d.zone && !d.pallet && d.index < 0) onFloorSelect?.();
+            else if (!d.moved && d.canSelect && closed && d.index < 0 && d.wall < 0 && !d.zone && !d.pallet) onDeselect?.();
             return;
           }
           if (drawingZone || drawingSlot) {
@@ -455,6 +599,27 @@ export function PlanCanvas({
               else onRectangle?.(rect);
             }
             setRectangle(null);
+            return;
+          }
+          if (d.zoneHandle && d.zone && !placingDoor) {
+            const zone = layout.zones?.find((z) => z.id === d.zone);
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            if (d.moved && zone) {
+              const next = resizeZone(zone, d.zoneHandle, { x: end.x - d.start.x, y: d.start.y - end.y });
+              if (next.x !== zone.x || next.y !== zone.y || next.width !== zone.width || next.length !== zone.length) onZoneResize?.(next);
+            }
+            setZoneResize(null);
+            return;
+          }
+          if (d.handle && d.slot && !placingDoor) {
+            const zone = layout.zones?.find((z) => z.id === d.zone);
+            const slot = zone?.slots.find((s) => s.id === d.slot);
+            const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+            if (d.moved && zone && slot) {
+              const rect = resizeSlot(zone, slot, d.handle, { x: end.x - d.start.x, y: d.start.y - end.y });
+              if (rect.x !== slot.x || rect.y !== slot.y || rect.width !== slot.width || rect.length !== slot.length) onSlotResize?.(zone.id, slot.id, rect);
+            }
+            setSlotResize(null);
             return;
           }
           if (d.pallet && !placingDoor) {
@@ -476,20 +641,14 @@ export function PlanCanvas({
               const slot = zone?.slots.find((s) => s.id === d.slot);
               const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
               if (zone && slot) {
-                const dx = p.x - d.start.x;
-                const dy = -(p.y - d.start.y);
-                const r = (zone.rotation * Math.PI) / 180;
-                onSlotMove?.(
-                  zone.id,
-                  slot.id,
-                  Math.round((slot.x + dx * Math.cos(r) + dy * Math.sin(r)) * 20) / 20,
-                  Math.round((slot.y - dx * Math.sin(r) + dy * Math.cos(r)) * 20) / 20,
-                );
+                const next = slotDragPosition(zone, slot, { x: p.x - d.start.x, y: d.start.y - p.y });
+                if (next.x !== slot.x || next.y !== slot.y) onSlotMove?.(zone.id, slot.id, next.x, next.y);
               }
             } else if (d.moved && zonePreview) {
-              onZoneMove?.(d.zone, round1(zonePreview.x), round1(zonePreview.y));
+              onZoneMove?.(d.zone, round2(zonePreview.x), round2(zonePreview.y));
             }
             setZonePreview(null);
+            setSlotMove(null);
             return;
           }
           if (placingDoor) {
@@ -566,7 +725,10 @@ export function PlanCanvas({
           setPreview(null);
           setRectangle(null);
           setZonePreview(null);
+          setSlotResize(null);
           setWallPreview(null);
+          setGroupMove(null);
+          setMarquee(null);
         }}
       >
         <defs>
@@ -578,17 +740,22 @@ export function PlanCanvas({
 
         {closed ? (
           <polygon
+            data-floor
             points={points.map((p) => `${p.x},${extentY - p.y}`).join(' ')}
-            fill="#dce7ff"
-            stroke="#3730a3"
-            strokeWidth="0.07"
+            fill={COLORS.brand.primaryLight}
+            fillOpacity={floorSelected ? 1 : 0.7}
+            stroke={COLORS.brand.primary}
+            strokeWidth={floorSelected ? 3 : 2}
+            strokeDasharray={floorSelected ? '8 4' : undefined}
+            vectorEffect="non-scaling-stroke"
           />
         ) : (
           <polyline
             points={points.map((p) => `${p.x},${extentY - p.y}`).join(' ')}
             fill="none"
-            stroke="#3730a3"
-            strokeWidth="0.07"
+            stroke={COLORS.brand.primary}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
           />
         )}
 
@@ -607,8 +774,9 @@ export function PlanCanvas({
                 x2={target.x}
                 y2={extentY - target.y}
                 stroke={color}
-                strokeWidth="0.06"
-                strokeDasharray="0.16 0.1"
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
               />
               <circle
                 cx={target.x}
@@ -630,7 +798,7 @@ export function PlanCanvas({
                   strokeWidth="0.06"
                   paintOrder="stroke"
                 >
-                  {len.toFixed(2)} m · {deg}°
+                  {len.toFixed(2)} m, {deg}°
                 </text>
               )}
             </g>
@@ -639,7 +807,7 @@ export function PlanCanvas({
 
         {closed &&
           (layout.zones ?? []).map((original) => {
-            const zone = zonePreview?.id === original.id ? { ...original, ...zonePreview } : original;
+            const zone = zoneResize?.id === original.id ? zoneResize : zonePreview?.id === original.id ? { ...original, ...zonePreview } : original;
             const polygon = corners(zone);
             const origin = polygon[0];
             return (
@@ -648,23 +816,56 @@ export function PlanCanvas({
                   points={polygon.map((p) => `${p.x},${extentY - p.y}`).join(' ')}
                   fill={zone.color}
                   fillOpacity={0.3}
-                  stroke={selectedZone === zone.id ? '#111827' : zone.color}
-                  strokeWidth={selectedZone === zone.id ? 0.12 : 0.06}
-                  style={{ cursor: editable ? 'move' : 'pointer' }}
+                  stroke={selectedZone === zone.id ? COLORS.text.main : zone.color}
+                  strokeWidth={selectedZone === zone.id ? 2 : 1}
+                  vectorEffect="non-scaling-stroke"
                 />
                 <text x={origin.x + 0.15} y={extentY - origin.y - 0.25} fontSize={Math.max(0.25, current.width * 0.012)} fill="#111827" pointerEvents="none">
-                  {zone.name} · {layout.functions?.find((f) => f.id === zone.functionId)?.name ?? ''}
+                  {zone.name}, {layout.functions?.find((f) => f.id === zone.functionId)?.name ?? ''}
                 </text>
-                {zone.slots.map((slot) => (
+                {zonePreview?.id === zone.id && (() => {
+                  const middle = polygon.reduce((sum, p) => ({ x: sum.x + p.x / polygon.length, y: sum.y + p.y / polygon.length }), { x: 0, y: 0 });
+                  return (
+                    <text x={middle.x} y={extentY - middle.y} textAnchor="middle" dominantBaseline="middle" fontSize={Math.max(0.24, current.width * 0.011)}
+                      fill={COLORS.text.main} stroke={COLORS.bg.card} strokeWidth="0.06" paintOrder="stroke" pointerEvents="none">
+                      X {zone.x.toFixed(2)} · Y {zone.y.toFixed(2)} m
+                    </text>
+                  );
+                })()}
+                {zone.slots.map((original) => {
+                  const slot = slotResize?.id === original.id ? { ...original, ...slotResize.rect }
+                    : slotMove?.id === original.id ? { ...original, x: slotMove.x, y: slotMove.y }
+                    : groupMove?.has(original.id) ? { ...original, ...groupMove.get(original.id) } : original;
+                  const active = (selectedZone === zone.id && selectedSlot === slot.id) || selectedSlots.includes(slot.id);
+                  const center = slotCorners(zone, { ...slot, x: slot.x + slot.width / 2, y: slot.y + slot.length / 2, width: 0.01, length: 0.01 })[0];
+                  const handleSize = Math.max(0.12, current.width * 0.007);
+                  return (
                   <g key={slot.id} data-slot={slot.id}>
                     <polygon
                       points={slotCorners(zone, slot).map((p) => `${p.x},${extentY - p.y}`).join(' ')}
-                      fill="#fff"
-                      fillOpacity={0.45}
-                      stroke="#334155"
-                      strokeWidth={selectedZone === zone.id && selectedSlot === slot.id ? 0.12 : 0.04}
-                      strokeDasharray="0.12 0.08"
+                      fill={slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked}
+                      fillOpacity={0.75}
+                      stroke={active ? COLORS.brand.primary : COLORS.text.secondary}
+                      strokeWidth={active ? 2 : 1}
+                      strokeDasharray={active ? undefined : '4 3'}
+                      vectorEffect="non-scaling-stroke"
                     />
+                    {(active || slotResize?.id === slot.id || slotMove?.id === slot.id || !!groupMove?.has(slot.id)) && (
+                      <text
+                        x={center.x}
+                        y={extentY - center.y}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fontSize={Math.max(0.24, current.width * 0.011)}
+                        fill={COLORS.text.main}
+                        stroke={COLORS.bg.card}
+                        strokeWidth="0.06"
+                        paintOrder="stroke"
+                        pointerEvents="none"
+                      >
+                        {slotMove?.id === slot.id || groupMove?.has(slot.id) ? `X ${slot.x.toFixed(2)} · Y ${slot.y.toFixed(2)} m` : `${slot.width.toFixed(2)} × ${slot.length.toFixed(2)} m`}
+                      </text>
+                    )}
                     <text
                       x={slotCorners(zone, slot)[0].x + 0.05}
                       y={extentY - slotCorners(zone, slot)[0].y - 0.1}
@@ -672,7 +873,7 @@ export function PlanCanvas({
                       fontSize={Math.max(0.2, current.width * 0.009)}
                       pointerEvents="none"
                     >
-                      {slot.name}
+                      {slot.name} · {slot.locationId ? locationCodes?.get(slot.locationId) ?? 'Vị trí không còn' : 'Chưa gán vị trí'}
                     </text>
                     {(slot.pallets ?? []).map((pallet) => {
                       const displayed = palletPreview?.id === pallet.id ? { ...pallet, ...palletPreview } : pallet;
@@ -696,21 +897,69 @@ export function PlanCanvas({
                           fill={over ? COLORS.status.danger.text : COLORS.brand.primary}
                           fillOpacity={0.8}
                           stroke={selectedPallet?.palletId === pallet.id ? COLORS.text.main : COLORS.bg.card}
-                          strokeWidth={selectedPallet?.palletId === pallet.id ? 0.12 : 0.04}
-                          style={{ cursor: editable ? 'grab' : 'pointer' }}
+                          strokeWidth={selectedPallet?.palletId === pallet.id ? 2 : 1}
+                          vectorEffect="non-scaling-stroke"
                         >
                           <title>
-                            {pallet.code} · {palletHeight(pallet).toFixed(3)} m{over ? ' · Vượt giới hạn' : ''}
+                            {pallet.code}, {palletHeight(pallet).toFixed(3)} m{over ? ', Vượt giới hạn' : ''}
                           </title>
                         </polygon>
                       );
                     })}
+                    {active && !multi && editable && !drawingZone && !drawingSlot && !placingDoor && SLOT_HANDLES.map((handle) => {
+                      const local = handlePoint(slot, handle);
+                      const world = slotCorners(zone, { ...slot, x: local.x, y: local.y, width: 0.01, length: 0.01 })[0];
+                      const corner = handle.sx !== 0 && handle.sy !== 0;
+                      return (
+                        <rect
+                          key={`${handle.sx},${handle.sy}`}
+                          data-slot-handle={`${handle.sx},${handle.sy}`}
+                          aria-label={'Kéo để đổi kích thước ô ' + slot.name}
+                          x={world.x - handleSize / 2}
+                          y={extentY - world.y - handleSize / 2}
+                          width={handleSize}
+                          height={handleSize}
+                          fill={corner ? COLORS.brand.primary : COLORS.bg.card}
+                          stroke={COLORS.brand.primary}
+                          strokeWidth={handleSize * 0.25}
+                          style={{ cursor: handleCursor(handle) }}
+                        />
+                      );
+                    })}
                   </g>
-                ))}
+                  );
+                })}
+                {selectedZone === zone.id && editable && !zone.slots.some((slot) => slot.id === selectedSlot) && !drawingZone && !drawingSlot && !placingDoor &&
+                  SLOT_HANDLES.map((handle) => {
+                    const r = (zone.rotation * Math.PI) / 180;
+                    const local = handlePoint({ x: 0, y: 0, width: zone.width, length: zone.length }, handle);
+                    const world = { x: zone.x + local.x * Math.cos(r) - local.y * Math.sin(r), y: zone.y + local.x * Math.sin(r) + local.y * Math.cos(r) };
+                    const size = Math.max(0.14, current.width * 0.008);
+                    return (
+                      <rect key={`${handle.sx},${handle.sy}`} data-zone-handle={`${handle.sx},${handle.sy}`} aria-label={'Kéo để đổi kích thước khu vực ' + zone.name}
+                        x={world.x - size / 2} y={extentY - world.y - size / 2} width={size} height={size}
+                        fill={handle.sx && handle.sy ? COLORS.text.main : COLORS.bg.card} stroke={COLORS.text.main} strokeWidth={1.5} vectorEffect="non-scaling-stroke"
+                        style={{ cursor: handleCursor(handle) }} />
+                    );
+                  })}
+                {(zoneResize?.id === zone.id) && (() => {
+                  const middle = polygon.reduce((sum, p) => ({ x: sum.x + p.x / polygon.length, y: sum.y + p.y / polygon.length }), { x: 0, y: 0 });
+                  return (
+                    <text x={middle.x} y={extentY - middle.y} textAnchor="middle" dominantBaseline="middle" fontSize={Math.max(0.24, current.width * 0.011)}
+                      fill={COLORS.text.main} stroke={COLORS.bg.card} strokeWidth="0.06" paintOrder="stroke" pointerEvents="none">
+                      {zone.width.toFixed(2)} × {zone.length.toFixed(2)} m
+                    </text>
+                  );
+                })()}
               </g>
             );
           })}
 
+        {marquee && (
+          <rect data-marquee x={Math.min(marquee.a.x, marquee.b.x)} y={Math.min(marquee.a.y, marquee.b.y)}
+            width={Math.abs(marquee.a.x - marquee.b.x)} height={Math.abs(marquee.a.y - marquee.b.y)}
+            fill={COLORS.brand.primary} fillOpacity={0.08} stroke={COLORS.brand.primary} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        )}
         {rectangleView && !drawingSlot && (
           <rect
             x={rectangleView.x}
@@ -719,9 +968,10 @@ export function PlanCanvas({
             height={rectangleView.length}
             fill="#60a5fa"
             fillOpacity={0.3}
-            stroke="#1d4ed8"
-            strokeWidth="0.08"
-            strokeDasharray="0.15 0.1"
+            stroke={COLORS.brand.primary}
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+            vectorEffect="non-scaling-stroke"
             pointerEvents="none"
           />
         )}
@@ -736,9 +986,10 @@ export function PlanCanvas({
                   .join(' ')}
                 fill="#fef08a"
                 fillOpacity={0.65}
-                stroke="#92400e"
-                strokeWidth="0.08"
-                strokeDasharray="0.15 0.1"
+                stroke={COLORS.status.warning.text}
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
                 pointerEvents="none"
               />
             );
@@ -750,26 +1001,22 @@ export function PlanCanvas({
           const isSelected = selectedEdge === i;
           const isHovered = hoveredEdge === i && !placingDoor && !drawingZone && !drawingSlot;
           return (
+            <g key={'wall' + i}>
+            {(isSelected || isHovered) && (
+              <line x1={a.x} y1={extentY - a.y} x2={b.x} y2={extentY - b.y} pointerEvents="none" strokeLinecap="round"
+                stroke={isSelected ? COLORS.status.warning.text : COLORS.status.warning.border} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+            )}
             <line
-              key={'wall' + i}
               data-wall={i}
               x1={a.x}
               y1={extentY - a.y}
               x2={b.x}
               y2={extentY - b.y}
-              stroke={isSelected ? '#d97706' : isHovered ? '#f59e0b' : 'transparent'}
-              strokeWidth={isSelected ? Math.max(0.2, current.width * 0.013) : Math.max(0.22, current.width * 0.015)}
+              stroke="transparent"
+              strokeWidth={12}
+              vectorEffect="non-scaling-stroke"
               strokeLinecap="round"
               pointerEvents={!closed || drawingZone || drawingSlot ? 'none' : 'stroke'}
-              style={{
-                cursor: placingDoor
-                  ? 'crosshair'
-                  : editable && closed && tool === 'draw' && !drawingZone && !drawingSlot
-                    ? 'grab'
-                    : !drawingZone && !drawingSlot
-                      ? 'pointer'
-                      : 'inherit',
-              }}
               role={placingDoor ? 'button' : undefined}
               tabIndex={placingDoor ? 0 : undefined}
               aria-label={placingDoor ? 'Đặt cửa trên tường ' + (i + 1) : undefined}
@@ -783,10 +1030,12 @@ export function PlanCanvas({
                 }
               }}
             />
+            </g>
           );
         })}
 
         {closed &&
+          placingDoor &&
           selectedEdge >= 0 &&
           points[selectedEdge] &&
           (() => {
@@ -800,9 +1049,11 @@ export function PlanCanvas({
                 y1={extentY - a.y - ((b.y - a.y) * doorOffset) / len}
                 x2={a.x + ((b.x - a.x) * (doorOffset + doorWidth)) / len}
                 y2={extentY - a.y - ((b.y - a.y) * (doorOffset + doorWidth)) / len}
-                stroke="#059669"
-                strokeWidth="0.25"
-                strokeDasharray="0.15 0.1"
+                data-door-preview
+                stroke={COLORS.status.success.text}
+                strokeWidth={4}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
                 pointerEvents="none"
               />
             );
@@ -828,7 +1079,6 @@ export function PlanCanvas({
                 stroke="white"
                 strokeWidth="0.04"
                 pointerEvents={drawingZone || drawingSlot ? 'none' : 'auto'}
-                style={{ cursor: editable && tool === 'draw' && !drawingZone && !drawingSlot ? 'move' : 'inherit' }}
               />
               <text x={p.x + 0.2} y={extentY - p.y - 0.25} fontSize={Math.max(0.25, current.width * 0.013)} fill="#172554" pointerEvents="none">
                 {i + 1}
@@ -839,7 +1089,6 @@ export function PlanCanvas({
                   role={placingDoor ? undefined : 'button'}
                   tabIndex={placingDoor || drawingZone || drawingSlot ? undefined : 0}
                   aria-label={placingDoor ? undefined : `Chọn cạnh ${i + 1}`}
-                  style={{ cursor: placingDoor || drawingZone || drawingSlot ? 'inherit' : 'pointer' }}
                   pointerEvents={placingDoor || drawingZone || drawingSlot ? 'none' : 'auto'}
                   onPointerEnter={() => setHoveredEdge(i)}
                   onPointerLeave={() => setHoveredEdge((cur) => (cur === i ? -1 : cur))}
@@ -870,7 +1119,7 @@ export function PlanCanvas({
                     fontWeight={isSelected ? 700 : 600}
                     fill={isSelected ? '#92400e' : '#1e293b'}
                   >
-                    T{i + 1} · {len.toFixed(2)} m
+                    T{i + 1}, {len.toFixed(2)} m
                   </text>
                 </g>
               )}
@@ -884,22 +1133,23 @@ export function PlanCanvas({
           if (!a || !b) return null;
           const len = Math.hypot(b.x - a.x, b.y - a.y);
           if (!len) return null;
+          const ends = {
+            x1: a.x + ((b.x - a.x) * door.offset) / len,
+            y1: extentY - a.y - ((b.y - a.y) * door.offset) / len,
+            x2: a.x + ((b.x - a.x) * (door.offset + door.width)) / len,
+            y2: extentY - a.y - ((b.y - a.y) * (door.offset + door.width)) / len,
+          };
           return (
-            <line
-              key={i}
-              x1={a.x + ((b.x - a.x) * door.offset) / len}
-              y1={extentY - a.y - ((b.y - a.y) * door.offset) / len}
-              x2={a.x + ((b.x - a.x) * (door.offset + door.width)) / len}
-              y2={extentY - a.y - ((b.y - a.y) * (door.offset + door.width)) / len}
-              stroke="#047857"
-              strokeWidth="0.2"
-              pointerEvents="none"
-            />
+            <g key={i} data-door={i} pointerEvents="none">
+              <line {...ends} stroke={COLORS.bg.card} strokeWidth={5} vectorEffect="non-scaling-stroke" />
+              <line {...ends} stroke={COLORS.status.success.text} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+              <title>Cửa {i + 1}, rộng {door.width} m</title>
+            </g>
           );
         })}
       </svg>
       <p className="warehouse3d-hint">
-        Bấm cạnh hoặc nhãn kích thước (T1, T2…) để chọn và tăng/giảm độ dài · Kéo thẳng cạnh tường để đẩy/kéo như SketchUp · Kéo đỉnh để chỉnh góc · Cuộn chuột để zoom · Chuột phải hoặc Ctrl + kéo để di chuyển · Nhấn 0 để vừa bản vẽ.
+        Bấm cạnh hoặc nhãn kích thước (T1, T2…) để chọn và tăng/giảm độ dài, Kéo thẳng cạnh tường để đẩy/kéo như SketchUp, Kéo đỉnh để chỉnh góc, Cuộn chuột để zoom, Chuột phải hoặc Ctrl + kéo để di chuyển, Nhấn 0 để vừa bản vẽ.
       </p>
     </>
   );

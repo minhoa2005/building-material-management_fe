@@ -1,3 +1,4 @@
+import { isOperationalShortcutVisible } from '@config/salesVisibility';
 import { SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState, type FC, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -35,7 +36,9 @@ export const GlobalSearch: FC = () => {
   const [active, setActive] = useState(0);
   const q = useDebounced(text.trim());
   const { data, isFetching, error } = searchApi.useQuickSearchQuery(q, { skip: !open || q.length < 2 });
-  const groups = useMemo(() => (q.length >= 2 ? data?.data.groups ?? [] : []), [data, q]);
+  const groups = useMemo(() => (q.length >= 2 ? data?.data.groups ?? [] : [])
+    .map(group => ({ ...group, items: group.items.filter(item => isOperationalShortcutVisible(item.href)) }))
+    .filter(group => group.items.length > 0), [data, q]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   // Position of each result in keyboard order, computed once instead of mutating a counter during render.
   const positions = useMemo(() => new Map(flat.map((item, i) => [item.href, i])), [flat]);
@@ -67,7 +70,7 @@ export const GlobalSearch: FC = () => {
     <>
       <Button variant="outline" leftIcon={<SearchOutlined aria-hidden="true" />} onClick={() => setOpen(true)} aria-label="Tìm kiếm nhanh (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K" className="!hidden md:!inline-flex">
         <span className="text-text-secondary">Tìm kiếm…</span>
-        <kbd className="ml-4 rounded border border-border-divider px-1 font-sans text-(length:--font-size-sm) text-text-secondary">Ctrl K</kbd>
+        <kbd className="ml-4 rounded-sm border border-border-divider px-1 font-sans text-(length:--font-size-sm) text-text-secondary">Ctrl K</kbd>
       </Button>
       <Button variant="ghost" icon={<SearchOutlined />} onClick={() => setOpen(true)} aria-label="Tìm kiếm nhanh" className="!h-11 !w-11 md:!hidden" />
       <Modal open={open} onCancel={close} footer={null} title="Tìm kiếm nhanh" width="var(--size-modal-md)" destroyOnHidden afterOpenChange={(visible) => visible && inputRef.current?.focus()}>

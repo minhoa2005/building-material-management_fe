@@ -96,7 +96,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                   ? 'border-color-error/60'
                   : isLineEnough
                     ? 'border-border-default'
-                    : 'border-amber-300'
+                    : 'border-status-warning-border'
               }`}
             >
               {/* Header của dòng yêu cầu */}
@@ -116,7 +116,6 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                     <span>
                       SL yêu cầu: <strong className="text-text-primary">{line.issueQtyBoxes} hộp</strong> ({line.actualSqm} m²)
                     </span>
-                    <span>•</span>
                     {line.assignedLotNumber ? (
                       <Tag color="purple" className="font-semibold">
                         Lô chỉ định Sales: {line.assignedLotNumber}{' '}
@@ -125,7 +124,6 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                     ) : (
                       <span className="text-text-muted">Không chỉ định lô</span>
                     )}
-                    <span>•</span>
                     {line.acceptMultiLot ? (
                       <Tag color="cyan">Khách nhận nhiều lô</Tag>
                     ) : (
@@ -147,13 +145,13 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                           Gán dư: {totalAssigned}/{line.issueQtyBoxes} hộp
                         </span>
                       ) : (
-                        <span className="text-amber-600 font-semibold">
+                        <span className="text-status-warning font-semibold">
                           Chưa đủ: {totalAssigned}/{line.issueQtyBoxes} hộp
                         </span>
                       )}
                     </div>
                     {totalPicked !== totalAssigned && (
-                      <div className="text-[11px] text-text-muted">
+                      <div className="text-(length:--font-size-sm) text-text-muted">
                         Thực xuất: <strong>{totalPicked}</strong> hộp (lệch {totalPicked - totalAssigned})
                       </div>
                     )}
@@ -187,7 +185,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
 
               {/* Cảnh báo vi phạm quy tắc 1 lô */}
               {cannotFulfillDueToSingleLotRule && (
-                <div className="p-3 bg-red-50 border-b border-red-200 text-color-error text-xs flex items-center justify-between">
+                <div className="p-3 bg-status-danger-light border-b border-status-danger-border text-color-error text-xs flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <AlertOutlined className="text-sm" />
                     <span>
@@ -204,7 +202,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
               {/* Danh sách các lô được phân bổ */}
               <div className="p-4 space-y-3">
                 {allocatedLots.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-text-muted bg-fill-quaternary rounded-lg border border-dashed border-border-default">
+                  <div className="py-6 text-center text-xs text-text-muted bg-fill-quaternary rounded-md border border-dashed border-border-default">
                     Chưa gán lô nào cho sản phẩm này. Nhấn &quot;Gợi ý lô&quot; hoặc chọn lô bên dưới.
                   </div>
                 ) : (
@@ -243,7 +241,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                           return (
                             <tr key={lotIndex} className="hover:bg-fill-quaternary/40 transition-colors">
                               {/* 1. Lô gán */}
-                              <td className="py-2.5 pl-2 font-mono font-medium text-text-primary">
+                              <td className="py-3 pl-2 font-mono font-medium text-text-primary">
                                 {isEditable ? (
                                   <Select
                                     value={lot.lotNumber}
@@ -266,22 +264,22 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                               </td>
 
                               {/* 2. Vị trí */}
-                              <td className="py-2.5 text-brand-primary font-mono font-bold">
+                              <td className="py-3 text-brand-primary font-mono font-bold">
                                 {lot.locationCode || 'K1-A-01'}
                               </td>
 
                               {/* 3. Tone & Cỡ */}
-                              <td className="py-2.5 text-text-secondary">
+                              <td className="py-3 text-text-secondary">
                                 <div>Tone {lot.tone || 'Chuẩn'}</div>
                                 {lot.calibre && (
-                                  <div className="text-[11px] text-text-muted">
-                                    Cal {lot.calibre} · {lot.nominalSize || 'Tiêu chuẩn'}
+                                  <div className="text-(length:--font-size-sm) text-text-muted">
+                                    Cal {lot.calibre}, {lot.nominalSize || 'Tiêu chuẩn'}
                                   </div>
                                 )}
                               </td>
 
                               {/* 4. Tồn khả dụng */}
-                              <td className="py-2.5 text-right font-semibold text-text-secondary">
+                              <td className="py-3 text-right font-semibold text-text-secondary">
                                 {lot.availableBoxes !== undefined ? (
                                   `${lot.availableBoxes.toLocaleString()} hộp`
                                 ) : (
@@ -290,7 +288,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                               </td>
 
                               {/* 5. SL gán (hộp) */}
-                              <td className="py-2.5 text-right">
+                              <td className="py-3 text-right">
                                 {isEditable ? (
                                   <Input
                                     type="number"
@@ -314,7 +312,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                               </td>
 
                               {/* 6. SL thực xuất */}
-                              <td className="py-2.5 text-right">
+                              <td className="py-3 text-right">
                                 {isEditable ? (
                                   <Input
                                     type="number"
@@ -345,7 +343,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                               </td>
 
                               {/* 7. Lý do chênh lệch */}
-                              <td className="py-2.5">
+                              <td className="py-3">
                                 {hasDifference ? (
                                   isEditable ? (
                                     <div className="space-y-1">
@@ -364,7 +362,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
                                         className="w-full"
                                       />
                                       {lot.discrepancyReason === 'Vỡ khi bốc xếp' && (
-                                        <span className="text-[10px] text-color-error flex items-center gap-1">
+                                        <span className="text-(length:--font-size-sm) text-color-error flex items-center gap-1">
                                           <InfoCircleOutlined /> Sẽ tạo biên bản hàng lỗi {lot.boxes - actualPicked} hộp
                                         </span>
                                       )}
@@ -381,7 +379,7 @@ export const IssueRequestPickingTable: React.FC<IssueRequestPickingTableProps> =
 
                               {/* 8. Nút xoá */}
                               {isEditable && (
-                                <td className="py-2.5 text-center">
+                                <td className="py-3 text-center">
                                   {allocatedLots.length > 1 && (
                                     <Button
                                       size="small"

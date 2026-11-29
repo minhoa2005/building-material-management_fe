@@ -71,7 +71,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
       <div className="flex flex-col gap-4 text-xs">
         {/* Status */}
         <div>
-          <label className="mb-1.5 block font-semibold text-text-secondary">
+          <label className="mb-2 block font-semibold text-text-secondary">
             Trạng thái xử lý
           </label>
           <Select
@@ -86,7 +86,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
 
         {/* Warehouse */}
         <div>
-          <label className="mb-1.5 block font-semibold text-text-secondary">
+          <label className="mb-2 block font-semibold text-text-secondary">
             Kho xuất hàng
           </label>
           <Select
@@ -99,7 +99,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
             className="w-full h-9! text-xs"
           />
           {isWarehouse && (
-            <p className="mt-1 text-[11px] text-text-muted italic">
+            <p className="mt-1 text-(length:--font-size-sm) text-text-muted italic">
               * Nhân viên kho chỉ lọc trong kho được phân công trực thuộc.
             </p>
           )}
@@ -107,7 +107,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
 
         {/* Priority */}
         <div>
-          <label className="mb-1.5 block font-semibold text-text-secondary">
+          <label className="mb-2 block font-semibold text-text-secondary">
             Mức độ ưu tiên
           </label>
           <Select
@@ -121,13 +121,13 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
         </div>
 
         {/* Created date range */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-2">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-2">
           <span className="block font-semibold text-text-main">
             Khoảng ngày lập yêu cầu
           </span>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <span className="mb-1 block text-[11px] text-text-muted">Từ ngày</span>
+              <span className="mb-1 block text-(length:--font-size-sm) text-text-muted">Từ ngày</span>
               <Input
                 type="date"
                 value={draftFilters.fromDate}
@@ -138,7 +138,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
               />
             </div>
             <div>
-              <span className="mb-1 block text-[11px] text-text-muted">Đến ngày</span>
+              <span className="mb-1 block text-(length:--font-size-sm) text-text-muted">Đến ngày</span>
               <Input
                 type="date"
                 value={draftFilters.toDate}
@@ -152,13 +152,13 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
         </div>
 
         {/* Delivery date range */}
-        <div className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-2">
+        <div className="rounded-md border border-border-divider bg-bg-card p-3 space-y-2">
           <span className="block font-semibold text-text-main">
             Khoảng ngày hẹn giao hàng
           </span>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <span className="mb-1 block text-[11px] text-text-muted">Từ ngày</span>
+              <span className="mb-1 block text-(length:--font-size-sm) text-text-muted">Từ ngày</span>
               <Input
                 type="date"
                 value={draftFilters.fromDeliveryDate}
@@ -172,7 +172,7 @@ export const IssueRequestsAdvancedDrawer: React.FC<IssueRequestsAdvancedDrawerPr
               />
             </div>
             <div>
-              <span className="mb-1 block text-[11px] text-text-muted">Đến ngày</span>
+              <span className="mb-1 block text-(length:--font-size-sm) text-text-muted">Đến ngày</span>
               <Input
                 type="date"
                 value={draftFilters.toDeliveryDate}

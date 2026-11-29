@@ -37,6 +37,7 @@ import { WarehousePolicyModal } from "./components/WarehousePolicyModal";
 import { ProductImageGallery } from "./components/ProductImageGallery";
 import { ProductEditModal } from "./components/ProductEditModal";
 import { ProductToggleStatusModal } from "../list/components/ProductToggleStatusModal";
+import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -240,7 +241,7 @@ export const ProductDetailPage: React.FC = () => {
           {item.updatedAt
             ? new Date(item.updatedAt).toLocaleDateString("vi-VN")
             : "—"}
-          {item.updatedBy?.fullName ? ` · ${item.updatedBy.fullName}` : ""}
+          {item.updatedBy?.fullName ? `, ${item.updatedBy.fullName}` : ""}
         </span>
       ),
     },
@@ -341,8 +342,8 @@ export const ProductDetailPage: React.FC = () => {
           <div className="lg:col-span-8 xl:col-span-8 flex flex-col justify-between min-h-full">
             <div className="space-y-4">
               {/* Dòng 1: SKU (Copyable) | Mã NSX | Version | Trạng thái */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center gap-2 font-mono text-sm font-bold text-text-main bg-bg-neutral px-3 py-1.5 rounded-lg border border-border-divider/80 shadow-2xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex items-center gap-2 font-mono text-sm font-bold text-text-main bg-bg-neutral px-3 py-2 rounded-md border border-border-divider/80 shadow-2xs">
                   <span>{product.sku}</span>
                   <Tooltip
                     title={copiedSku ? "Đã sao chép!" : "Sao chép mã hàng"}
@@ -350,11 +351,11 @@ export const ProductDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCopySku}
-                      className="text-text-muted hover:text-brand transition-colors p-0.5 rounded cursor-pointer"
+                      className="text-text-muted hover:text-brand transition-colors p-0.5 rounded-sm cursor-pointer"
                       aria-label="Sao chép mã hàng"
                     >
                       {copiedSku ? (
-                        <CheckOutlined className="text-green-600 text-sm" />
+                        <CheckOutlined className="text-status-success text-sm" />
                       ) : (
                         <CopyOutlined className="text-sm" />
                       )}
@@ -364,7 +365,7 @@ export const ProductDetailPage: React.FC = () => {
 
                 <Tag
                   color={product.isActive ? "green" : "default"}
-                  className="text-xs sm:text-sm px-2.5 py-0.5"
+                  className="text-xs sm:text-sm px-3 py-0.5"
                 >
                   {product.isActive ? "Đang bán" : "Ngừng bán"}
                 </Tag>
@@ -378,7 +379,7 @@ export const ProductDetailPage: React.FC = () => {
               </div>
 
               {/* Dòng 3: Dải chỉ số trọng yếu (Quick Highlight Metrics) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 p-4 rounded-xl bg-neutral-50/80 border border-border-divider/70">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-neutral-50/80 border border-border-divider/70">
                 <div>
                   <span className="text-text-muted text-xs sm:text-sm block font-medium">
                     Đơn vị cơ bản
@@ -396,9 +397,9 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                   <span className="font-mono font-bold text-text-main text-sm sm:text-base mt-1 block">
                     {product.lengthMm && product.widthMm
-                      ? `${product.lengthMm} × ${product.widthMm} ${thicknessValue ? `× ${thicknessValue}` : ""} mm`
+                      ? formatMetreDimensions(product.lengthMm, product.widthMm, thicknessValue)
                       : product.nominalSize
-                        ? `${product.nominalSize.replace(/x/i, " × ")} mm`
+                        ? formatNominalSize(product.nominalSize)
                         : "—"}
                   </span>
                 </div>
@@ -418,7 +419,7 @@ export const ProductDetailPage: React.FC = () => {
               {/* Dòng 4: Bảng thuộc tính chi tiết (Technical Specs Matrix) */}
               <div className="border border-border-divider/80 rounded-xl overflow-hidden">
                 <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-divider/70 bg-white">
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Phân loại
                     </span>
@@ -429,7 +430,7 @@ export const ProductDetailPage: React.FC = () => {
                       {categoryName}
                     </span>
                   </div>
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Thương hiệu
                     </span>
@@ -440,7 +441,7 @@ export const ProductDetailPage: React.FC = () => {
                       {brandName}
                     </span>
                   </div>
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Chất liệu xương gạch
                     </span>
@@ -450,7 +451,7 @@ export const ProductDetailPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-divider/70 border-t border-border-divider/70 bg-white">
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Bề mặt hoàn thiện
                     </span>
@@ -458,7 +459,7 @@ export const ProductDetailPage: React.FC = () => {
                       {product.surface || "—"}
                     </span>
                   </div>
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Màu sắc
                     </span>
@@ -466,7 +467,7 @@ export const ProductDetailPage: React.FC = () => {
                       {product.color || "—"}
                     </span>
                   </div>
-                  <div className="p-3 sm:p-3.5 space-y-1">
+                  <div className="p-3 sm:p-4 space-y-1">
                     <span className="text-text-muted text-xs sm:text-sm block font-medium">
                       Xuất xứ
                     </span>
@@ -479,8 +480,8 @@ export const ProductDetailPage: React.FC = () => {
 
               {/* Dòng 5: Mô tả sản phẩm */}
               {product.description && (
-                <div className="p-3.5 rounded-xl bg-neutral-50/60 border border-border-divider/60 text-sm sm:text-base text-text-secondary leading-relaxed">
-                  <span className="font-semibold text-text-main mr-1.5">
+                <div className="p-4 rounded-xl bg-neutral-50/60 border border-border-divider/60 text-sm sm:text-base text-text-secondary leading-relaxed">
+                  <span className="font-semibold text-text-main mr-2">
                     Mô tả:
                   </span>
                   {product.description}
@@ -489,7 +490,7 @@ export const ProductDetailPage: React.FC = () => {
             </div>
 
             {/* Metadata footer */}
-            <div className="mt-5 pt-3.5 border-t border-border-divider/60 flex flex-wrap items-center justify-between text-xs sm:text-sm text-text-muted">
+            <div className="mt-5 pt-4 border-t border-border-divider/60 flex flex-wrap items-center justify-between text-xs sm:text-sm text-text-muted">
               <div>
                 <span>Ngày tạo: </span>
                 <span className="font-medium text-text-secondary">

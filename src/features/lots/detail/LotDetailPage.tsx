@@ -31,7 +31,7 @@ import {
   useUpdateLotMutation,
   type LotMovementItem,
 } from '@features/lots/api/lotsApi';
-import { formatQuantity } from '@shared/lib/format';
+import { formatQuantity, formatDateTimeVi, formatDayVi } from '@shared/lib/format';
 
 export const LotDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -138,7 +138,7 @@ export const LotDetailPage: React.FC = () => {
       width: 170,
       render: (d: string) => (
         <span className="text-xs text-text-main font-medium">
-          {new Date(d).toLocaleString('vi-VN')}
+          {formatDateTimeVi(d)}
         </span>
       ),
     },
@@ -157,7 +157,7 @@ export const LotDetailPage: React.FC = () => {
         <div className="text-xs">
           <div className="font-semibold text-text-main">{m.warehouse?.name}</div>
           {m.location && (
-            <div className="text-text-muted text-[11px]">Vị trí: {m.location.code}</div>
+            <div className="text-text-muted text-(length:--font-size-sm)">Vị trí: {m.location.code}</div>
           )}
         </div>
       ),
@@ -253,7 +253,7 @@ export const LotDetailPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded">
+              <span className="font-mono text-xs font-bold text-text-muted bg-bg-neutral px-2 py-0.5 rounded-sm">
                 Số lô: {lot.manufacturerLot}
               </span>
               <Tag color={lot.identificationStatus === 'VERIFIED' ? 'green' : 'orange'}>
@@ -265,7 +265,7 @@ export const LotDetailPage: React.FC = () => {
                 </Tag>
               )}
             </div>
-            <h1 className="text-xl font-bold text-text-main mt-1.5">
+            <h1 className="text-xl font-bold text-text-main mt-2">
               {lot.product?.name || lot.product?.sku || lot.productId || 'Lô hàng'}
               {lot.product?.sku && lot.product?.name ? ` (${lot.product.sku})` : ''}
             </h1>
@@ -293,13 +293,13 @@ export const LotDetailPage: React.FC = () => {
           <div>
             <span className="text-text-muted">Ngày sản xuất:</span>
             <div className="font-medium text-text-main mt-0.5">
-              {lot.manufacturedOn ? new Date(lot.manufacturedOn).toLocaleDateString('vi-VN') : '—'}
+              {lot.manufacturedOn ? formatDayVi(lot.manufacturedOn) : '—'}
             </div>
           </div>
           <div>
             <span className="text-text-muted">Người / Ngày kiểm tra:</span>
             <div className="font-medium text-text-main mt-0.5">
-              {lot.verifiedBy?.fullName ? `${lot.verifiedBy.fullName} (${lot.verifiedAt ? new Date(lot.verifiedAt).toLocaleDateString('vi-VN') : ''})` : 'Chưa có'}
+              {lot.verifiedBy?.fullName ? `${lot.verifiedBy.fullName} (${lot.verifiedAt ? formatDayVi(lot.verifiedAt) : ''})` : 'Chưa có'}
             </div>
           </div>
           <div>

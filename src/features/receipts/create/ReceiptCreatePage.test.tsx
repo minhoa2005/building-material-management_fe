@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest';
 import { baseApi } from '@shared/lib';
 import { server } from '../../../test/msw/server';
 import { ReceiptCreatePage } from './ReceiptCreatePage';
+import { SourceReceiptForm, SourceReceiptPicker } from './SourceReceiptForm';
 
 const wrap = (data: unknown) => HttpResponse.json({ success: true, data });
 function Location() { const location = useLocation(); return <p>at {location.pathname + location.search}</p>; }
@@ -16,11 +17,11 @@ const locations = () => wrap({ items: [
   { _id: 'quarantine', id: 'quarantine', code: 'QA-1', locationType: 'QUARANTINE' },
 ], total: 3 });
 
-function renderPage(entry: string, permissions: string[]) {
+function renderPage(entry: string, permissions: string[], element = <ReceiptCreatePage />) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions }));
   const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
   return render(<Provider store={store}><MemoryRouter initialEntries={[entry]}><Routes>
-    <Route path="/receipts/create" element={<ReceiptCreatePage />} />
+    <Route path="/receipts/create" element={element} />
     <Route path="/receipts/:id" element={<Location />} />
   </Routes></MemoryRouter></Provider>);
 }
@@ -32,8 +33,8 @@ async function choose(label: string, option: string) {
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('receives a locked customer return with evidence and opens the generated receipt', async () => {
-  let body: unknown;
+it('retries a partial customer return receipt with the original payload and opens the generated receipt', async () => {
+  const attempts: unknown[] = [];
   server.use(
     http.get('*/customer-returns/cr1', () => wrap({
       _id: 'cr1', documentNo: 'CR-1', version: 5, workflowStatus: 'ACCEPTED', counterpartyName: 'Khách A',
@@ -46,11 +47,16 @@ it('receives a locked customer return with evidence and opens the generated rece
     })),
     http.get('*/warehouse-locations', locations),
     http.post('*/customer-returns/cr1/receipt', async ({ request }) => {
-      body = await request.json();
+      attempts.push(await request.json());
+      if (attempts.length === 1) return HttpResponse.error();
       return wrap({ id: 'cr1', version: 6, workflowStatus: 'PARTIAL', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-9' }] });
     }),
   );
-  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read']);
+  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read'], <>
+    <h1>Phiếu nhập hàng khách trả</h1>
+    <SourceReceiptPicker kind="CUSTOMER_RETURN" id="cr1" locked onChange={() => {}} />
+    <SourceReceiptForm kind="CUSTOMER_RETURN" id="cr1" />
+  </>);
 
   expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeDisabled();
@@ -69,11 +75,56 @@ it('receives a locked customer return with evidence and opens the generated rece
   expect(within(dialog).getByText('Thao tác sẽ cộng hàng vào tồn kho ngay.')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Nhập kho' }));
 
-  await waitFor(() => expect(body).toMatchObject({
-    expectedVersion: 5, evidenceIds: ['ev1'],
+  const retry = await within(dialog).findByRole('button', { name: /Thử lại/ });
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0]).toMatchObject({
+    expectedVersion: 5, idempotencyKey: expect.any(String), evidenceIds: ['ev1'],
     lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
-  }));
+  });
+  fireEvent.click(retry);
   expect(await screen.findByText('at /receipts/gr-9?kind=CUSTOMER_RETURN')).toBeInTheDocument();
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
+});
+
+it('restores the numbered customer receipt draft and saves edits without posting', async () => {
+  const saved: unknown[] = [];
+  server.use(
+    http.get('*/customer-returns/cr1', () => wrap({
+      _id: 'cr1', documentNo: 'CR-1', version: 5, workflowStatus: 'ACCEPTED',
+      header: { warehouseId: 'wh' },
+      items: [{ _id: 'line', productNameSnapshot: 'Gạch men', lotCode: 'L-01', baseUnitSnapshot: 'PIECE' }],
+      receivableLines: [{ lineId: 'line', remainingQtyBase: '6', allowedQualities: ['GOOD'] }],
+      relatedDocuments: [{
+        _id: 'PNKT-01', documentNo: 'PNKT-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'DRAFT',
+        note: 'Saved receiving note', items: [{ _id: 'draft-line', qtyBase: '4', qualityCode: 'GOOD',
+          destinationLocationId: 'yard', sources: [{ itemId: 'line' }] }],
+      }],
+    })),
+    http.get('*/warehouse-locations', locations),
+    http.post('*/customer-returns/cr1/posting-draft', async ({ request }) => {
+      saved.push(await request.json());
+      return wrap({ id: 'cr1' });
+    }),
+  );
+  renderPage('/receipts/create?kind=CUSTOMER_RETURN&sourceId=cr1', ['customer_return:post', 'customer_return:read'],
+    <SourceReceiptForm kind="CUSTOMER_RETURN" id="cr1" />);
+  const quantity = await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/);
+  expect(quantity).toHaveValue('4');
+  expect(screen.getByDisplayValue('Saved receiving note')).toBeInTheDocument();
+  expect(screen.getByText('Bản nháp · PNKT-01')).toBeInTheDocument();
+  const toolbar = screen.getByRole('group', { name: 'Thao tác nhập kho' });
+  expect(within(toolbar).getByRole('button', { name: 'Nhập kho' })).toBeEnabled();
+  expect(within(toolbar).getByRole('button', { name: 'Lưu nháp phiếu nhập' })).toBeEnabled();
+  const table = screen.getByRole('table');
+  expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Tệp đính kèm' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.change(quantity, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp phiếu nhập' }));
+  await waitFor(() => expect(saved).toMatchObject([{
+    expectedVersion: 5, note: 'Saved receiving note', evidenceIds: [],
+    lines: [{ lineId: 'line', qtyBase: '3', locationId: 'yard', qualityCode: 'GOOD' }],
+  }]));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volume', async () => {
@@ -97,7 +148,8 @@ it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volu
       return wrap({ id: 'fd1', version: 3, workflowStatus: 'RECEIVED', resultRefs: [{ documentType: 'goods_receipts', documentId: 'gr-fd' }] });
     }),
   );
-  renderPage('/receipts/create?kind=FAILED_DELIVERY&sourceId=fd1', ['failed_delivery:post', 'failed_delivery:read']);
+  renderPage('/receipts/create?kind=FAILED_DELIVERY&sourceId=fd1', ['failed_delivery:post', 'failed_delivery:read'],
+    <SourceReceiptForm kind="FAILED_DELIVERY" id="fd1" />);
 
   expect(await screen.findByText('Gạch lẻ')).toBeInTheDocument();
   for (const combobox of screen.getAllByRole('combobox', { name: 'Vị trí nhận' })) {
@@ -134,8 +186,9 @@ it('requires a damage reason for transfer goods and sends dispatch line IDs', as
 
   expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
   expect(screen.getByText('Kho nguồn')).toBeInTheDocument();
-  await choose('Chất lượng', 'Hư hỏng');
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí nhận' }));
+  fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText(/^SL hư hỏng Gạch men - số .* lẻ$/), { target: { value: '8' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí cách ly' }));
   expect(await screen.findByTitle('QA-1')).toBeInTheDocument();
   expect(screen.queryByTitle('RCV-1')).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle('QA-1'));
@@ -236,8 +289,6 @@ it('opens direct receipt types in-page without PURCHASE in the selector and link
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại phiếu nhập' }));
   expect(screen.queryByTitle('Nhập mua hàng')).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByTitle('Nhập hàng khách trả'));
-
-  expect(await screen.findByText('Phiếu nhập hàng khách trả')).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Phiếu khách trả' })).toBeInTheDocument();
+  expect(screen.getByTitle('Nhập hàng khách trả')).toBeInTheDocument();
+  expect(screen.queryByTitle('Nhập giao thất bại')).not.toBeInTheDocument();
 });

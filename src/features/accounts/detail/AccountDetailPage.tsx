@@ -38,7 +38,7 @@ export function AccountDetailPage() {
   };
   const roleName = options.data?.data.roles.find(r => r.code.toLowerCase() === account?.role.toLowerCase())?.name || account?.role;
   const warehouses = account?.warehouseIds?.map(warehouseId => options.data?.data.warehouses.find(w => w.id === warehouseId)?.name || 'Kho đã phân công').join(', ');
-  return <div className="admin-page"><header className="admin-heading"><div><h1>Chi tiết tài khoản</h1><p>{account ? `${account.username} · ${account.fullName}` : 'Thông tin nhân viên và quyền truy cập'}</p></div><Button variant="outline" to="/accounts">Về danh sách</Button></header>
+  return <div className="admin-page"><header className="admin-heading"><div><h1>Chi tiết tài khoản</h1><p>{account ? `${account.username}, ${account.fullName}` : 'Thông tin nhân viên và quyền truy cập'}</p></div><Button variant="outline" to="/accounts">Về danh sách</Button></header>
     {error && <Alert type="error" message="Không tải được tài khoản." action={<Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>} />}
     {loadingAccount && <p role="status">Đang tải tài khoản…</p>}
     {failure && <Alert type="error" message={failure} />}{success && <Alert type="success" message={success} />}
@@ -54,7 +54,7 @@ export function AccountDetailPage() {
       <Button variant={account.status === 'active' ? 'danger-outline' : 'outline'} disabled={isLoading || changing || account.status === 'active' && getCurrentUser()?.id === id} onClick={() => setConfirmStatus(true)}>{account.status === 'active' ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản'}</Button>
     </div></section>}
     {allowed && <EmailChangeDialog open={changingEmail} adminMode onClose={() => setChangingEmail(false)} currentEmail={account.email}
-      subject={`Tài khoản ${account.username} · ${account.fullName}`}
+      subject={`Tài khoản ${account.username}, ${account.fullName}`}
       requestOtp={async newEmail => (await requestEmailOtp({ id, newEmail }).unwrap()).data}
       confirmOtp={async (challengeToken, otp) => { await confirmEmail({ id, challengeToken, otp }).unwrap(); }}
       onChanged={email => { setFailure(''); setSuccess(`Đã đổi email tài khoản thành ${email}.`); }} />}

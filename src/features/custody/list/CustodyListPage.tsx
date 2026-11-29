@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
-import type { ReceivingDocument } from '@features/purchase-orders/api/receivingApi';
+import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
 import { useListCustodyReceiptsQuery } from '../api/custodyApi';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 const labels: Record<string, string> = {
   DRAFT: 'Chờ cất giữ',
@@ -44,7 +45,7 @@ export function CustodyListPage() {
       </div>
     </div>
     {isError && <Alert type="error" message="Không tải được danh sách phiếu tạm giữ" />}
-    <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+    <div className="rounded-md border border-border-divider bg-white p-6 space-y-4">
       <Table<ReceivingDocument> rowKey="_id" loading={isFetching && items.length > 0} dataSource={items}
         pagination={{ current: page, pageSize: 10, total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: isLoading ? <TableSkeleton rows={5} columns={7} ariaLabel="Đang tải danh sách phiếu tạm giữ" /> : undefined }}
@@ -54,7 +55,7 @@ export function CustodyListPage() {
           { title: 'Phiếu kiểm nguồn', render: (_, row) => row.sourceInspection?.documentNo ?? '—' },
           { title: 'Kho', render: (_, row) => row.header.warehouseName ?? '—' },
           { title: 'Số dòng', align: 'right', className: 'tabular-nums', render: (_, row) => row.lines?.length ?? 0 },
-          { title: 'Ngày tạo', className: 'tabular-nums', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—' },
+          { title: 'Ngày tạo', className: 'tabular-nums', render: (_, row) => row.createdAt ? formatDateTimeVi(row.createdAt) : '—' },
           { title: 'Trạng thái', render: (_, row) => <Tag color={statusColor(row.workflowStatus)} className="text-(length:--font-size-sm) text-text-main!">{labels[row.workflowStatus] ?? '—'}</Tag> },
         ]} />
     </div>

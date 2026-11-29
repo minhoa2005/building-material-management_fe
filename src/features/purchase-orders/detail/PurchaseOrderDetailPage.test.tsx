@@ -231,7 +231,7 @@ describe('purchase order detail', () => {
     const openBtn = screen.getAllByRole('button', { name: /Đổi ngày/i })[0];
     fireEvent.click(openBtn);
 
-    expect(await screen.findByText(/Đổi ngày dự kiến giao — PO-123/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Đổi ngày dự kiến giao, PO-123/i)).toBeInTheDocument();
 
     const dateInput = screen.getByLabelText(/Ngày dự kiến giao mới/i);
     fireEvent.change(dateInput, { target: { value: '2026-12-05' } });

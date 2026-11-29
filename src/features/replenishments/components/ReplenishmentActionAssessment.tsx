@@ -112,8 +112,8 @@ export function ReplenishmentActionAssessment({
         const hasStockSufficient = row.warnings?.includes('STOCK_SUFFICIENT');
 
         return (
-          <div key={row.lineNo} className="p-3 rounded-md border border-border-divider bg-bg-app space-y-2.5 text-sm">
-            <div className="flex items-center justify-between border-b border-border-divider pb-1.5">
+          <div key={row.lineNo} className="p-3 rounded-md border border-border-divider bg-bg-app space-y-3 text-sm">
+            <div className="flex items-center justify-between border-b border-border-divider pb-2">
               <span className="font-semibold text-text-main">
                 Dòng {row.lineNo}: {line?.product.name || `Sản phẩm ${row.lineNo}`}
               </span>
@@ -123,7 +123,7 @@ export function ReplenishmentActionAssessment({
             {/* Cảnh báo OPEN_REQUEST */}
             {hasOpenRequest && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-status-warning font-medium text-xs">
+                <div className="flex items-center gap-2 text-status-warning font-medium text-xs">
                   <WarningOutlined />
                   <span>Có yêu cầu bổ sung khác đang mở hoặc đã duyệt:</span>
                 </div>
@@ -145,7 +145,7 @@ export function ReplenishmentActionAssessment({
             {/* Cảnh báo INCOMING_PO */}
             {hasIncomingPo && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-status-warning font-medium text-xs">
+                <div className="flex items-center gap-2 text-status-warning font-medium text-xs">
                   <WarningOutlined />
                   <span>Có đơn mua hàng đang mở chưa nhận đủ:</span>
                 </div>
@@ -168,7 +168,7 @@ export function ReplenishmentActionAssessment({
             {/* Cảnh báo STOCK_SUFFICIENT */}
             {hasStockSufficient && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-brand font-medium text-xs">
+                <div className="flex items-center gap-2 text-brand font-medium text-xs">
                   <InfoCircleOutlined />
                   <span>Tồn kho khả dụng hiện tại đủ đáp ứng:</span>
                 </div>
@@ -182,7 +182,7 @@ export function ReplenishmentActionAssessment({
             )}
 
             {!row.warningRequired && (
-              <div className="flex items-center gap-1.5 text-status-success font-medium text-xs">
+              <div className="flex items-center gap-2 text-status-success font-medium text-xs">
                 <CheckCircleOutlined />
                 <span>Không phát hiện cảnh báo nguồn hoặc tồn kho.</span>
               </div>
@@ -196,7 +196,7 @@ export function ReplenishmentActionAssessment({
 
             {/* Phần xác nhận chỉ bắt buộc khi gửi duyệt (mode === 'submit') */}
             {mode === 'submit' && row.warningRequired && (
-              <div className="rounded-md border border-status-warning-border bg-status-warning-light p-2.5 space-y-2 mt-2">
+              <div className="rounded-md border border-status-warning-border bg-status-warning-light p-3 space-y-2 mt-2">
                 <Alert type="warning" showIcon message="Có cảnh báo hệ thống cùng kho/sản phẩm. Cần xác nhận nhu cầu độc lập." />
                 <Checkbox
                   disabled={disabled}

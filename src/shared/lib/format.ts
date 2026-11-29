@@ -1,3 +1,4 @@
+import { formatSquareMetres } from './units';
 const CURRENCY_LABELS: Record<string, string> = { VND: 'VNĐ' };
 
 /** Visible placeholder shown instead of a guessed currency when neither the record nor the caller supplies one. */
@@ -138,4 +139,29 @@ export function summarizeQuantitiesByUnit(
 /** Today as YYYY-MM-DD in Vietnam time, for date-input bounds. */
 export function vnToday(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+/**
+ * One date-time format for every screen: DD/MM/YYYY HH:mm (UX review 25/11/2026 found four different formats).
+ * Returns '—' for an empty or invalid value.
+ */
+export function formatDateTimeVi(value?: string | number | Date | null): string {
+  if (value === undefined || value === null || value === '') return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Date only, DD/MM/YYYY. */
+export function formatDayVi(value?: string | number | Date | null): string {
+  const text = formatDateTimeVi(value);
+  return text === '—' ? text : text.slice(0, 10);
+}
+
+/** Area stored in mm², always shown in m² (1 000 000 mm² → "1 m²"); exact decimal shift (29/11/2026, screens use m²). */
+export function formatAreaMm2(value?: string | number | null): string {
+  const mm2 = Number(value);
+  if (value == null || value === '' || !Number.isFinite(mm2) || mm2 <= 0) return '—';
+  return formatSquareMetres(value);
 }

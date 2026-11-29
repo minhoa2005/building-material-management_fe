@@ -143,7 +143,7 @@ describe('ReplenishmentCreatePage', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: /Cập nhật đề nghị nhập hàng · RR-EDIT-001/ }),
+      await screen.findByRole('heading', { name: /Cập nhật đề nghị nhập hàng, RR-EDIT-001/ }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Lý do bổ sung chung')).toHaveValue(
       mockReplenishmentDetail.triggerReason,

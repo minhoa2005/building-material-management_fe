@@ -136,8 +136,8 @@ export const LotForm: React.FC<LotFormProps> = ({
             />
 
             {/* Modal Actions Footer */}
-            <div className='flex items-center justify-between border-t border-gray-100 pt-4'>
-              <div className='text-xs text-gray-500'>
+            <div className='flex items-center justify-between border-t border-border-divider pt-4'>
+              <div className='text-xs text-text-secondary'>
                 <Text type='secondary'>* Các trường bắt buộc phải điền đầy đủ</Text>
               </div>
               <Space>
@@ -210,7 +210,7 @@ export const LotForm: React.FC<LotFormProps> = ({
               {/* Bottom Actions Card */}
               <Card className='border-[#e6e8f0] bg-white p-4 rounded-xl shadow-2xs'>
                 <div className='flex flex-col sm:flex-row items-center justify-between gap-4'>
-                  <div className='text-xs text-gray-500'>
+                  <div className='text-xs text-text-secondary'>
                     <Text type='secondary'>
                       * Các trường Sản phẩm, Mã lô, Tone màu và Cỡ kích thước bắt buộc điền
                     </Text>
@@ -264,7 +264,7 @@ export const LotForm: React.FC<LotFormProps> = ({
           </div>
         }
       >
-        <p className='text-sm text-gray-700'>
+        <p className='text-sm text-text-secondary'>
           Bạn có chắc chắn muốn huỷ tạo lô hàng? Mọi thông tin bạn đã nhập sẽ
           không được lưu.
         </p>

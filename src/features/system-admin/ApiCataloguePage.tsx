@@ -1,6 +1,6 @@
 import { ApiOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import { useState, type FC } from 'react';
-import { Alert, Button, DataTable, Dialog, EmptyState, Form, Input, PageContainer, PageHeader, SearchFilterInput, Select, Switch, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, CollapsibleFilters, DataTable, Dialog, EmptyState, Form, Input, PageContainer, PageHeader, Radio, SearchFilterInput, Select, Switch, Tag, message } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import {
   useCreateApiEndpointMutation, useDeleteApiEndpointMutation, useGetApiEndpointsQuery, useSyncApiEndpointsMutation, useUpdateApiEndpointMutation,
@@ -75,12 +75,15 @@ export const ApiCataloguePage: FC = () => {
   const [searchText, setSearchText] = useState('');
   const [dialog, setDialog] = useState<{ open: boolean; editing: ApiEndpointRow | null }>({ open: false, editing: null });
   const [confirmDelete, setConfirmDelete] = useState<ApiEndpointRow | null>(null);
+  // 'modules' lists every module with its API count (25/11/2026); picking one opens the list filtered to it.
+  const [view, setView] = useState<'list' | 'modules'>('list');
   const { data, error, isFetching, refetch } = useGetApiEndpointsQuery(query);
   const [sync, { isLoading: syncing }] = useSyncApiEndpointsMutation();
   const [remove, { isLoading: removing }] = useDeleteApiEndpointMutation();
   const page = data?.data;
   const update = (patch: Partial<ApiEndpointQuery>) => setQuery((prev) => ({ ...prev, ...patch, page: patch.page ?? 1 }));
-  const filtered = Boolean(query.search || query.module || query.method || query.source || query.status);
+  const activeFilters = [query.search, query.module, query.method, query.source, query.status].filter(Boolean).length;
+  const filtered = activeFilters > 0;
 
   const runSync = async () => {
     try {
@@ -95,22 +98,40 @@ export const ApiCataloguePage: FC = () => {
         title={TITLE}
         icon={<ApiOutlined />}
         breadcrumbItems={['Quản trị hệ thống', TITLE]}
-        subtitle={page ? `${page.summary.SYSTEM ?? 0} API do hệ thống phát hiện · ${page.summary.MANUAL ?? 0} API thêm tay` : 'Danh sách API của hệ thống, lưu trong cơ sở dữ liệu.'}
+        subtitle={page ? `${page.summary.SYSTEM ?? 0} API do hệ thống phát hiện, ${page.summary.MANUAL ?? 0} API thêm tay` : 'Danh sách API của hệ thống, lưu trong cơ sở dữ liệu.'}
         extra={canEdit && <>
           <Button variant="outline" leftIcon={<SyncOutlined aria-hidden="true" />} loading={syncing} onClick={() => void runSync()}>Đồng bộ từ hệ thống</Button>
           <Button leftIcon={<PlusOutlined aria-hidden="true" />} onClick={() => setDialog({ open: true, editing: null })}>Thêm API</Button>
         </>}
       />
-      <section aria-label="Bộ lọc" className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <CollapsibleFilters activeCount={activeFilters} className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <div className="xl:col-span-2"><SearchFilterInput value={searchText} onChange={setSearchText} onSearch={() => update({ search: searchText.trim() || undefined })} onPressEnter={() => update({ search: searchText.trim() || undefined })} placeholder="Tìm theo URL, tên, mô tả" /></div>
         <Select allowClear showSearch placeholder="Module" aria-label="Lọc theo module" value={query.module} options={(page?.modules ?? []).map((m) => ({ value: m, label: m }))} onChange={(v?: string) => update({ module: v })} />
         <Select allowClear placeholder="Phương thức" aria-label="Lọc theo phương thức" value={query.method} options={METHODS.map((m) => ({ value: m, label: m }))} onChange={(v?: string) => update({ method: v })} />
         <Select allowClear placeholder="Nguồn / trạng thái" aria-label="Lọc theo nguồn hoặc trạng thái" value={query.source ?? query.status}
           options={[{ value: 'SYSTEM', label: 'Hệ thống phát hiện' }, { value: 'MANUAL', label: 'Thêm tay' }, { value: 'missing', label: 'Không còn trong mã nguồn' }, { value: 'inactive', label: 'Ngừng sử dụng' }]}
           onChange={(v?: string) => update(v === 'SYSTEM' || v === 'MANUAL' ? { source: v, status: undefined } : { status: v, source: undefined })} />
-      </section>
+      </CollapsibleFilters>
       {filtered && <div><Button variant="link" onClick={() => { setSearchText(''); setQuery({ page: 1, limit: query.limit }); }}>Xoá bộ lọc</Button></div>}
-      {error ? <Alert type="error" showIcon message="Không tải được danh mục API." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>} /> : (
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-(length:--font-size-sm) text-text-secondary">Cách xem</span>
+        <Radio.Group optionType="button" aria-label="Cách xem danh mục API" value={view} onChange={(e) => setView(e.target.value as 'list' | 'modules')}
+          options={[{ value: 'list', label: 'Danh sách API' }, { value: 'modules', label: 'Theo module' }]} />
+      </div>
+      {error ? <Alert type="error" showIcon message="Không tải được danh mục API." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>} /> : view === 'modules' ? (
+        <section aria-label="API theo module" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {(page?.moduleCounts ?? []).map((m) => (
+            <Card key={m.module || '__none'} className={query.module === m.module ? 'border-border-brand' : 'border-border-divider'}>
+              <div className="flex h-full flex-col gap-2">
+                <h2 className="m-0 break-all text-(length:--font-size-lg) font-semibold text-text-main">{m.module || 'Chưa gán module'}</h2>
+                <p className="m-0 flex-1 text-text-secondary"><strong className="tabular-nums text-text-main">{m.count}</strong> API{m.missing > 0 && <Tag color="warning" className="ml-2">{m.missing} không còn trong mã</Tag>}</p>
+                <Button variant="outline" size="sm" disabled={!m.module} onClick={() => { setView('list'); update({ module: m.module }); }}>Xem API của module</Button>
+              </div>
+            </Card>
+          ))}
+          {page && !(page.moduleCounts ?? []).length && <EmptyState variant="simple" description="Không có module nào khớp bộ lọc." />}
+        </section>
+      ) : (
         <>
           <DataTable<ApiEndpointRow>
             title="API"
@@ -125,7 +146,7 @@ export const ApiCataloguePage: FC = () => {
             columns={[
               { title: 'Phương thức', dataIndex: 'method', render: (v: HttpMethod) => <Tag color={METHOD_COLOR[v]} className="font-mono">{v}</Tag> },
               { title: 'URL', dataIndex: 'url', render: (v: string) => <span className="break-all font-mono text-(length:--font-size-sm)">{v}</span> },
-              { title: 'Tên', key: 'name', render: (_, row) => <span>{row.name}{row.description && <span className="line-clamp-2 block max-w-96 text-(length:--font-size-sm) text-text-secondary">{row.description}</span>}</span> },
+              { title: 'Tên', key: 'name', render: (_, row) => <span>{row.name && row.name !== `${row.method} ${row.url}` ? row.name : <span className="text-text-secondary">Chưa đặt tên</span>}{row.description && <span className="line-clamp-2 block max-w-96 text-(length:--font-size-sm) text-text-secondary">{row.description}</span>}</span> },
               { title: 'Module', dataIndex: 'module' },
               { title: 'Nguồn', dataIndex: 'source', render: (v: ApiEndpointRow['source']) => (v === 'SYSTEM' ? 'Hệ thống' : 'Thêm tay') },
               { title: 'Trạng thái', key: 'status', render: (_, row) => !row.isActive ? <Tag>Ngừng sử dụng</Tag> : !row.isPresent ? <Tag color="warning">Không còn trong mã</Tag> : <Tag color="success">Đang hoạt động</Tag> },

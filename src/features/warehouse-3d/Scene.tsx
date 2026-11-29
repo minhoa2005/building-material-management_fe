@@ -1,10 +1,11 @@
 import { COLORS } from '../../config/colors';
+import { SLOT_COLORS } from './plan-colors';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Layout } from './types';
 import { corners, slotCorners, palletCorners, palletHeight } from './layout-geometry';
-import { bindPalletInteraction, type PalletInteraction, type ScenePallet } from './scene-pallet-interaction';
+import { bindPalletInteraction, type PalletInteraction, type ScenePallet, type SceneSlot } from './scene-pallet-interaction';
 import type { PalletSelection } from './pallet-placement';
 
 let webglSupport: boolean | undefined;
@@ -52,6 +53,7 @@ function SceneCanvas({
   editable,
   selected,
   onSelect,
+  onSelectSlot,
   onMove,
   showWalls = true,
   selectedEdge = -1,
@@ -59,7 +61,7 @@ function SceneCanvas({
   const container = useRef<HTMLDivElement>(null);
   const [failed, reportFailure] = useRendererFailure();
   const targets = useRef<ScenePallet[]>([]);
-  const options = useRef<PalletInteraction>({ editable, onSelect, onMove });
+  const options = useRef<PalletInteraction>({ editable, onSelect, onMove, onSelectSlot });
   const selection = useRef(selected);
   const walls = useRef<THREE.Group | null>(null);
   const wallsVisible = useRef(showWalls);
@@ -69,8 +71,8 @@ function SceneCanvas({
   }, [showWalls]);
   const viewpoint = useRef<{ hadFloor: boolean; position: THREE.Vector3; target: THREE.Vector3 } | undefined>(undefined);
   useEffect(() => {
-    options.current = { editable, onSelect, onMove };
-  }, [editable, onSelect, onMove]);
+    options.current = { editable, onSelect, onMove, onSelectSlot };
+  }, [editable, onSelect, onMove, onSelectSlot]);
   useEffect(() => {
     selection.current = selected;
     for (const target of targets.current) target.outline.visible = target.selection.palletId === selected?.palletId;
@@ -112,6 +114,7 @@ function SceneCanvas({
       controls.target.copy(viewpoint.current.target);
     }
     targets.current = [];
+    const slots: SceneSlot[] = [];
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657590, 2.5));
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(10, -10, 30);
@@ -133,11 +136,13 @@ function SceneCanvas({
         const border = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color }));
         border.position.z = z + 0.005;
         scene.add(border);
+        return mesh;
       };
       for (const zone of layout.zones ?? []) {
         drawRegion(corners(zone), zone.color, 0.025, 0.65);
         for (const slot of zone.slots) {
-          drawRegion(slotCorners(zone, slot), '#ffffff', 0.04, 0.8);
+          const mesh = drawRegion(slotCorners(zone, slot), slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked, 0.04, 0.8);
+          slots.push({ mesh, zoneId: zone.id, slotId: slot.id });
           for (const pallet of slot.pallets ?? []) {
             const pHeight = palletHeight(pallet);
             const over = pHeight > (zone.maxHeight ?? layout.maxStackHeight ?? layout.height) + 1e-7;
@@ -212,7 +217,7 @@ function SceneCanvas({
     renderer.domElement.setAttribute('aria-label', 'Mô hình kho 3D; chọn và kéo pallet để bố trí');
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(renderer.domElement);
-    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current);
+    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots);
     const resize = new ResizeObserver(() => {
       const w = host.clientWidth;
       const h = host.clientHeight;

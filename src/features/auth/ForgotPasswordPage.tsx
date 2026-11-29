@@ -10,8 +10,8 @@ type Failure = { status?: number | string; data?: { message?: string; details?: 
 const messageOf = (error: unknown, fallback: string) => (error as Failure)?.data?.message || fallback;
 const fieldError = (error: unknown, field: string) => (error as Failure)?.data?.fieldErrors?.find((item) => item.path === `body.${field}`)?.message;
 
-const INPUT_CLASS = "h-11! rounded-lg border-border-standard";
-const BUTTON_CLASS = "h-11! w-full! rounded-lg font-semibold";
+const INPUT_CLASS = "h-11! rounded-md border-border-standard";
+const BUTTON_CLASS = "h-11! w-full! rounded-md font-semibold";
 
 function useCountdown() {
   const [until, setUntil] = useState(0);
@@ -92,7 +92,7 @@ export const ForgotPasswordPage: React.FC = () => {
   return (
     <div className="w-full">
       <div className="mb-6 text-center">
-        <h2 className="text-(length:--font-size-2xl) font-bold tracking-tight text-text-main">{heading}</h2>
+        <h2 className="text-(length:--font-size-2xl) font-bold text-text-main">{heading}</h2>
         {subtitle && <p className="mt-1 text-(length:--font-size-sm) text-text-secondary">{subtitle}</p>}
       </div>
 
@@ -111,7 +111,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <Button variant="primary" size="large" to="/login" className={BUTTON_CLASS}>Về trang đăng nhập</Button>
         </div>
       ) : challenge ? (
-        <Form form={resetForm} layout="vertical" requiredMark onFinish={(values) => void submitReset(values)} disabled={resetting} aria-label="Đặt mật khẩu mới">
+        <Form form={resetForm} layout="vertical" className="space-y-4" requiredMark onFinish={(values) => void submitReset(values)} disabled={resetting} aria-label="Đặt mật khẩu mới">
           <Form.Item
             name="otp"
             label="Mã xác thực"
@@ -153,7 +153,7 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
         </Form>
       ) : (
-        <Form form={emailForm} layout="vertical" requiredMark onFinish={(values) => void submitEmail(values)} disabled={sending} initialValues={{ email }} aria-label="Quên mật khẩu">
+        <Form form={emailForm} layout="vertical" className="space-y-4" requiredMark onFinish={(values) => void submitEmail(values)} disabled={sending} initialValues={{ email }} aria-label="Quên mật khẩu">
           <fieldset className="m-0 mb-6 border-0 p-0">
             <legend className="mb-2! border-0! p-0 text-(length:--font-size-sm)! font-semibold text-text-main!">Cách lấy lại mật khẩu</legend>
             <Radio.Group value={method} onChange={(event) => { setMethod(event.target.value as Method); setError(null); }} className="flex! w-full flex-col gap-2">
@@ -161,7 +161,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 <Radio
                   key={option.value}
                   value={option.value}
-                  className={`m-0! w-full rounded-lg border p-4 ${method === option.value ? "border-border-brand bg-bg-brand-soft" : "border-border-standard"}`}
+                  className={`m-0! w-full rounded-md border p-4 ${method === option.value ? "border-border-brand bg-bg-brand-soft" : "border-border-standard"}`}
                 >
                   <span className="flex items-start gap-2">
                     <span className="mt-0.5 text-text-brand">{option.icon}</span>

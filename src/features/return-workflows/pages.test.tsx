@@ -1,31 +1,38 @@
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowDetailPage, WorkflowListPage } from './pages';
 import { WorkflowCreatePage } from './create';
+import { commandLimit } from './commandQuantities';
+import { SupplierIssueWorkspace } from '@features/goods-issues/SupplierIssueWorkspace';
+import type { GoodsIssue } from '@features/goods-issues/api';
 import type { WorkflowDocument } from './api';
-const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[] }));
+const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[], command: vi.fn() }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
 vi.mock('./api', () => ({
   useWorkflowListQuery: (args: Record<string, unknown>) => { state.calls.push(args); return { data: { items: state.items, total: 60 }, error: state.error, refetch: vi.fn() }; },
-  useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
+  useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, currentData: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
   useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
-  useWorkflowCommandMutation: () => [vi.fn(), { isLoading: false }],
+  useWorkflowCommandMutation: () => [state.command, { isLoading: false }],
   useLazyWorkflowEvidenceQuery: () => [vi.fn()],
   useWorkflowTraceQuery: () => ({}),
   useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
-function detail(resource: 'customer-returns' | 'supplier-returns') {
-  return render(<MemoryRouter initialEntries={['/records/test']}><Routes><Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} /></Routes></MemoryRouter>);
+function detail(resource: 'customer-returns' | 'supplier-returns', search = '') {
+  return render(<MemoryRouter initialEntries={[`/records/test${search}`]}><Routes>
+    <Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} />
+    <Route path="/goods-issues/PXGH-TEST" element={<p>Đã mở PXGH nháp</p>} />
+  </Routes></MemoryRouter>);
 }
 describe('API return workflow screens', () => {
   beforeEach(() => { state.calls = []; state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
   afterEach(cleanup);
-  it('creates a customer request from its source without selecting a customer', () => {
+  it('uses a goods issue directly and allows a customer name when the source has none', () => {
     state.role = 'sales';
     render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
-    expect(screen.getByText(/Thông tin khách hàng được lấy từ chứng từ nguồn/)).toBeInTheDocument();
+    expect(screen.getByText(/chỉ hiện phiếu xuất bán độc lập/i)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
     expect(screen.getByText('Kho xử lý')).toBeInTheDocument();
   });
@@ -44,11 +51,208 @@ describe('API return workflow screens', () => {
     expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).not.toBeInTheDocument();
   });
+  it('opens customer inspection as a full-page form with the saved lot and carton conversion', () => {
+    state.document.header = { intakeMode: 'DIRECT' };
+    state.document.lines = [
+      { _id: 'line-1', productId: 'product-1', qtyBase: '5', productNameSnapshot: 'Gạch mẫu', lotCode: 'LOT-01', baseUnitsPerPackage: '4', baseUnitSnapshot: 'Viên' },
+    ];
+    detail('customer-returns');
+    expect(screen.getByText('Kiểm hàng trả').closest('[aria-current]')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Quyết định trả hàng')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' }));
+    expect(screen.getByRole('heading', { name: 'Kiểm hàng khách trả' })).toBeInTheDocument();
+    expect(screen.getByText('Thông tin chung')).toBeInTheDocument();
+    expect(screen.getByText('Theo dõi tình trạng')).toBeInTheDocument();
+    expect(screen.getByText('Chi tiết kiểm hàng')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Đơn vị kiểm hàng dòng 1' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Gạch mẫu.*LOT-01/ })).toBeInTheDocument();
+    expect(screen.getByText('1 thùng = 4 viên')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Về đề nghị trả hàng' }));
+    expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+  });
+  it('preserves inspection entries when an evidence upload refreshes the document version', () => {
+    state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
+      lines: [{ _id: 'arrival', productId: 'p', qtyBase: '4', baseUnitSnapshot: 'Viên' }] };
+    const page = () => <MemoryRouter initialEntries={['/records/test?inspection=inspect']}><Routes>
+      <Route path="/records/:id" element={<WorkflowDetailPage resource="customer-returns" />} />
+    </Routes></MemoryRouter>;
+    const view = render(page());
+    const quantity = () => view.container.querySelector('input[inputmode="decimal"]')!;
+    const note = () => screen.getByRole('textbox', { name: 'Lý do / ghi chú' });
+    fireEvent.change(quantity(), { target: { value: '1' } });
+    fireEvent.change(note(), { target: { value: 'Đã kiểm một viên' } });
+    state.document = { ...state.document, version: 2, evidence: [{ _id: 'photo', mediaType: 'image/png' }] };
+    view.rerender(page());
+    expect(quantity()).toHaveValue('1');
+    expect(note()).toHaveValue('Đã kiểm một viên');
+  });
+  it('opens the assessment for a row with missing required fields on confirmation', async () => {
+    state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
+      lines: [{ _id: 'arrival', productId: 'p', qtyBase: '4', baseUnitSnapshot: 'Viên' }] };
+    detail('customer-returns', '?inspection=inspect');
+    const assessment = screen.getByRole('button', { name: 'Đánh giá dòng hàng' });
+    expect(assessment).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt kiểm' }));
+    expect(await screen.findByRole('button', { name: 'Thu gọn đánh giá' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' })).toBeVisible();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' }), { target: { value: 'Còn hạn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn đánh giá' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh giá dòng hàng' }));
+    expect(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' })).toHaveValue('Còn hạn');
+  });
+  it('shows the supplier inspection layout and saves cartons as exact base pieces', async () => {
+    state.command.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
+    state.document = { ...state.document, documentKind: 'SUPPLIER_RETURN', workflowStatus: 'READY',
+      header: { inspectionRequired: 'true' }, lines: [{ _id: 'line', productId: 'p', qtyBase: '8',
+        baseUnitsPerPackage: '4', baseUnitSnapshot: 'Viên', sourceBinCode: 'CUSTODY-05', progress: { requested: '8', agreed: '8', remaining: '8' } }],
+      evidence: [{ _id: 'photo', originalName: 'Ảnh kiểm', mediaType: 'image/png' }],
+      preDispatchInspections: [{ _id: 'inspection', status: 'DRAFT', note: 'Đã kiểm', evidenceIds: ['photo'],
+        lines: [{ itemId: 'line', qtyBase: '0', condition: 'Hàng tốt' }] }] };
+    detail('supplier-returns', '?inspection=supplier');
+    expect(screen.getByText('Thông tin chung')).toBeInTheDocument();
+    expect(screen.getByText('Theo dõi tình trạng')).toBeInTheDocument();
+    expect(screen.getByText('Chi tiết kiểm hàng')).toBeInTheDocument();
+    expect(screen.getByText('CUSTODY-05')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu nháp phiếu kiểm' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Chốt kiểm' })).toBeEnabled();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị kiểm hàng dòng 1' }));
+    fireEvent.click(await screen.findByText('Thùng', { exact: true }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Thực kiểm' }), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp phiếu kiểm' }));
+    await waitFor(() => expect(state.command).toHaveBeenCalledWith(expect.objectContaining({
+      path: 'supplier-returns/test/inspection',
+      body: expect.objectContaining({ saveDraft: true, lines: [{ lineId: 'line', qtyBase: '4', condition: 'Hàng tốt' }] }),
+    })));
+    state.command.mockReturnValue({ unwrap: () => Promise.resolve({ data: { resultRefs: [{ documentType: 'custody_releases', documentId: 'PXGH-TEST' }] } }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Tách dòng' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Thực kiểm phần 2' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tình trạng phần 2' }), { target: { value: 'Hỏng' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt kiểm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận chốt kiểm' }));
+    expect(await screen.findByText('Đã mở PXGH nháp')).toBeInTheDocument();
+    expect(state.command).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ lines: [{ lineId: 'line', qtyBase: '5', condition: 'Hàng tốt',
+        parts: [{ qtyBase: '4', condition: 'Hàng tốt' }, { qtyBase: '1', condition: 'Hỏng' }] }] }),
+    }));
+  });
+  it('shows the active receipt to resolve before correcting a checked customer arrival', () => {
+    state.document = { ...state.document, workflowStatus: 'ACCEPTED', header: { arrivalMode: 'MULTIPLE' },
+      inspectionCorrection: { inspectionVersion: 2, blockers: [{ id: 'PNKT-TEST', documentNo: 'PNKT-TEST', status: 'DRAFT' }] } };
+    detail('customer-returns');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa kết quả kiểm' }));
+    expect(screen.getByRole('link', { name: 'Hủy phiếu nhập nháp PNKT-TEST' })).toHaveAttribute('href', '/receipts/PNKT-TEST?kind=CUSTOMER_RETURN');
+    expect(screen.getByRole('button', { name: 'Mở phiếu kiểm thay thế' })).toBeDisabled();
+  });
+  it('passes the checked arrival version and reason when opening a replacement', async () => {
+    state.command.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
+    state.document = { ...state.document, workflowStatus: 'ACCEPTED', header: { arrivalMode: 'MULTIPLE' },
+      inspectionCorrection: { inspectionVersion: 8, blockers: [] } };
+    detail('customer-returns');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa kết quả kiểm' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Lý do sửa kết quả kiểm' }), { target: { value: 'Đếm lại được 6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mở phiếu kiểm thay thế' }));
+    await waitFor(() => expect(state.command).toHaveBeenCalledWith({
+      path: 'customer-returns/test/inspection/replace',
+      body: { expectedVersion: 1, inspectionVersion: 8, idempotencyKey: expect.any(String), note: 'Đếm lại được 6' },
+    }));
+  });
+  it('waits for every agreement and shows the related stocktake on the supplier request', () => {
+    state.document = { ...state.document, documentKind: 'SUPPLIER_RETURN', workflowStatus: 'READY', header: { inspectionRequired: 'true' },
+      relatedStocktake: { id: 'stocktake', documentNo: 'KK-012' },
+      lines: [
+        { _id: 'ready', productId: 'a', qtyBase: '4', progress: { requested: '4', agreed: '4', remaining: '4' } },
+        { _id: 'waiting', productId: 'b', qtyBase: '2', progress: { requested: '2', remaining: '0' } },
+      ] };
+    detail('supplier-returns');
+    expect(screen.getByText('Chờ Kế toán xác minh tất cả các dòng trước khi lập phiếu kiểm.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lập phiếu kiểm' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'KK-012' })).toHaveAttribute('href', '/stocktakes/stocktake');
+    cleanup();
+    state.document.lines![1].progress!.agreed = '0';
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Lập phiếu kiểm' })).toBeEnabled();
+  });
+  it('adds a separate inspection part only to the current customer arrival', () => {
+    state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
+      lines: [
+        { _id: 'previous', productId: 'p', productNameSnapshot: 'Đã kiểm đợt trước', qtyBase: '6' },
+        { _id: 'arrival', productId: 'p', productNameSnapshot: 'Hàng mang đến', lotCode: 'LOT-02', qtyBase: '4' },
+      ] };
+    detail('customer-returns', '?inspection=inspect');
+    expect(screen.queryByText('Đã kiểm đợt trước')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tách dòng' }));
+    expect(screen.getAllByRole('row', { name: /Hàng mang đến.*LOT-02/ })).toHaveLength(2);
+  });
+  it('keeps the inspection form out of a direct URL without the inspection permission', () => {
+    state.role = 'sales';
+    detail('customer-returns', '?inspection=inspect');
+    expect(screen.getByText('Không thể kiểm tra ở trạng thái hiện tại hoặc với quyền của tài khoản này.')).toBeInTheDocument();
+    expect(screen.queryByText('Hàng hóa kiểm tra')).not.toBeInTheDocument();
+  });
+  it.each([
+    { draft: 'PXNCC-01', bin: 'TRUNG-STOCK', ownerType: 'STORE', documentKind: 'GI_SUPPLIER_RETURN' },
+    { draft: 'PXGH-01', bin: 'TRUNG-CUSTODY', ownerType: 'SUPPLIER', documentKind: 'CUSTODY_RELEASE' },
+  ])('places the $draft checked lines and handover details before posting controls', ({ draft, bin, ownerType, documentKind }) => {
+    state.document = {
+      ...state.document, documentNo: 'ĐTNCC-TEST', workflowStatus: 'READY', documentKind: 'SUPPLIER_RETURN',
+      header: { inspectionRequired: 'true' },
+      lines: [{ _id: 'line-1', productId: 'product-1', qtyBase: '3', lotCode: 'LOT-01', sourceBinCode: bin,
+        details: { ownerType }, progress: { requested: '3', agreed: '3', remaining: '3' } }],
+      preDispatchInspections: [{ _id: 'check', status: 'CONFIRMED', note: 'Đã kiểm', evidenceIds: [],
+        lines: [{ itemId: 'line-1', qtyBase: '3', condition: 'Đủ hàng' }] }],
+      linkedDocuments: [{ relationCode: 'SUPPLIER_RETURN_DISPATCH', document: {
+        _id: draft, documentNo: draft, documentKind, workflowStatus: 'DRAFT', version: 1,
+      }, lines: [{ _id: 'stock-line', productId: 'product-1', qtyBase: '3', sources: [{ subjectCollection: 'supplier_returns', documentId: 'test', itemId: 'line-1' }] }] }],
+    };
+    const issue = { id: draft, documentNo: draft, workflowStatus: 'DRAFT', header: { issueKind: ownerType === 'STORE' ? 'SUPPLIER_RETURN' : 'SUPPLIER_CUSTODY_RELEASE' },
+      items: [], supplierReturn: { id: 'test', documentNo: state.document.documentNo } } as unknown as GoodsIssue;
+    render(<MemoryRouter initialEntries={['/supplier-returns/test']}><Routes>
+      <Route path="/supplier-returns/:id" element={<WorkflowDetailPage resource="supplier-returns" />} />
+      <Route path="/goods-issues/:id" element={<SupplierIssueWorkspace doc={issue} readError={false} refresh={vi.fn()} />} />
+    </Routes></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Mở phiếu xuất nháp' });
+    expect(link).toHaveAttribute('href', `/goods-issues/${draft}`);
+    fireEvent.click(link);
+    expect(screen.getByRole('heading', { name: draft })).toBeInTheDocument();
+    const toolbar = screen.getByRole('group', { name: 'Thao tác xuất kho' });
+    expect(within(toolbar).getByRole('button', { name: 'Lưu nháp phiếu xuất' })).toBeEnabled();
+    expect(within(toolbar).getByRole('button', { name: 'Xuất kho' })).toBeEnabled();
+    const table = screen.getByRole('columnheader', { name: 'Vị trí xuất' }).closest('table')!;
+    expect(within(table).getByText(bin)).toBeInTheDocument();
+    expect(within(table).getByText('LOT-01')).toBeInTheDocument();
+    expect(table.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(screen.getByRole('textbox', { name: 'Người thực nhận bàn giao' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Xuất kho' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('shows customer return reasons to reviewers', () => {
+    state.document.lines = [{ _id: 'line-1', productId: 'product-1', productNameSnapshot: 'Gạch mẫu', qtyBase: '1', baseUnitSnapshot: 'Viên', details: { reason: 'Khách trả do sai màu' } }];
+    detail('customer-returns');
+    expect(screen.getByRole('columnheader', { name: 'Lý do trả' })).toBeInTheDocument();
+    expect(screen.getByText('Khách trả do sai màu')).toBeInTheDocument();
+  });
   it('Sales decides an inspected CR; an Owner cannot override an excluded assessment', () => {
     state.role = 'sales'; state.document.workflowStatus = 'INSPECTED'; detail('customer-returns');
-    expect(screen.getByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).toBeInTheDocument(); cleanup();
+    expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeInTheDocument(); cleanup();
     state.role = 'owner'; state.document.assessments = [{ returnLineId: 'line', damageCause: 'CUSTOMER', eligibilityStatus: 'INELIGIBLE', assessmentReason: 'Customer damage' }]; detail('customer-returns');
     expect(screen.queryByRole('button', { name: 'Phê duyệt ngoại lệ' })).not.toBeInTheDocument();
+  });
+  it('offers an Owner decision for an eligible line alongside a refused line', () => {
+    state.role = 'owner';
+    state.document.workflowStatus = 'INSPECTED';
+    state.document.assessments = [
+      { returnLineId: 'eligible', damageCause: 'SUPPLIER', eligibilityStatus: 'CASE_REVIEW', assessmentReason: 'In scope' },
+      { returnLineId: 'refused', damageCause: 'CUSTOMER', eligibilityStatus: 'INELIGIBLE', assessmentReason: 'Excluded' },
+    ];
+    detail('customer-returns');
+    expect(screen.getByRole('button', { name: 'Phê duyệt ngoại lệ' })).toBeInTheDocument();
+    const eligible = { _id: 'eligible', productId: 'product-1', qtyBase: '4' };
+    const refused = { ...eligible, _id: 'refused' };
+    expect(commandLimit('exception-decision', 'customer-returns', eligible, state.document)).toBe('4');
+    expect(commandLimit('exception-decision', 'customer-returns', refused, state.document)).toBe('0');
+    expect(commandLimit('decision', 'customer-returns', eligible, state.document)).toBe('0');
   });
   it('supplier agreement belongs to Accountant and has no Owner approval action', () => {
     state.document.workflowStatus = 'AGREEMENT_PENDING'; state.role = 'accountant'; detail('supplier-returns');
@@ -56,6 +260,55 @@ describe('API return workflow screens', () => {
     state.role = 'owner'; detail('supplier-returns');
     expect(screen.queryByRole('button', { name: 'Xác minh thỏa thuận NCC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Duyệt / từ chối xử lý' })).not.toBeInTheDocument();
+  });
+  it('can finish dispatch on an older acknowledged request with an agreed remainder', () => {
+    state.document.workflowStatus = 'ACKNOWLEDGED';
+    state.document.lines = [{ _id: 'line', productId: 'product-1', qtyBase: '10', progress: { requested: '10', agreed: '10', dispatched: '6', acknowledged: '6', remaining: '4' } }];
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Ghi nhận thực xuất trả NCC' })).toBeInTheDocument();
+  });
+  it('only offers supplier return closure after all agreed quantities are dispatched and accepted', () => {
+    state.role = 'accountant'; state.document.workflowStatus = 'AGREEMENT_PENDING';
+    state.document.lines = [{ _id: 'line-1', productId: 'product-1', qtyBase: '5', progress: { requested: '5', remaining: '5', agreed: '5', dispatched: '0', acknowledged: '0' } }];
+    detail('supplier-returns');
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument(); cleanup();
+
+    state.document.workflowStatus = 'ACKNOWLEDGED';
+    state.document.lines[0].progress = { requested: '5', remaining: '0', agreed: '5', dispatched: '5', acknowledged: '0' };
+    detail('supplier-returns');
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument(); cleanup();
+
+    state.document.lines[0].progress = { requested: '5', remaining: '0', agreed: '5.0', dispatched: '5', acknowledged: '5.00' };
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
+    cleanup();
+
+    state.document.workflowStatus = 'DISPATCHED';
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
+    cleanup();
+
+    state.document.lines[0].progress = { requested: '5', remaining: '0', dispatched: '0', acknowledged: '0' };
+    detail('supplier-returns');
+    expect(screen.getByRole('button', { name: 'Xác minh thỏa thuận NCC' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument();
+  });
+
+  it('shows the reset action only for an active customer return search or status', () => {
+    state.role = 'sales';
+    render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
+    const input = screen.getByPlaceholderText('Tìm theo mã đề nghị khách trả hàng hoặc ghi chú');
+    const reset = () => screen.queryByRole('button', { name: /Xóa bộ lọc/ });
+
+    expect(reset()).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(reset()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Đang mở' }));
+    expect(reset()).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
+    expect(screen.getByRole('tab', { name: 'Tất cả', selected: true })).toBeVisible();
+    expect(input).toHaveValue('');
+    expect(reset()).not.toBeInTheDocument();
   });
 
   it('combines status tabs with server search and resets pagination when changing status', async () => {

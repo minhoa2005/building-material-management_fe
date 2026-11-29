@@ -3,12 +3,14 @@ import { palletDragPosition, type PalletSelection } from './pallet-placement';
 import type { Point } from './types';
 
 export type ScenePallet = { mesh:THREE.Mesh; outline:THREE.LineSegments; selection:PalletSelection; origin:Point; rotation:number };
+export type SceneSlot = { mesh:THREE.Mesh; zoneId:string; slotId:string };
 export type PalletInteraction = { editable?:boolean; onSelect?:(selection:PalletSelection)=>void;
-  onMove?:(selection:PalletSelection,position:Point)=>boolean };
+  onMove?:(selection:PalletSelection,position:Point)=>boolean; onSelectSlot?:(zoneId:string,slotId:string)=>void };
 
 export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Camera,controls:{enabled:boolean},
-  targets:ScenePallet[],getOptions:()=>PalletInteraction) {
+  targets:ScenePallet[],getOptions:()=>PalletInteraction,slots:SceneSlot[] = []) {
   const raycaster=new THREE.Raycaster(),cursor=new THREE.Vector2();
+  let floorPress:{pointerId:number;screen:Point}|undefined;
   let drag:{target:ScenePallet;pointerId:number;plane:THREE.Plane;start:THREE.Vector3;original:THREE.Vector3;
     screen:Point;position:Point;wasEnabled:boolean}|undefined;
   function ray(event:PointerEvent) {
@@ -34,8 +36,13 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
   }
   function down(event:PointerEvent) {
     if(drag||event.button!==0||event.ctrlKey||!ray(event))return;
+    floorPress=undefined;
     for(const target of targets)target.mesh.updateMatrixWorld();
-    const hit=raycaster.intersectObjects(targets.map(target=>target.mesh),false)[0];if(!hit)return;
+    const hit=raycaster.intersectObjects(targets.map(target=>target.mesh),false)[0];
+    if(!hit){
+      floorPress={pointerId:event.pointerId,screen:{x:event.clientX,y:event.clientY}};
+      return;
+    }
     const target=targets.find(item=>item.mesh===hit.object)!;
     if(!getOptions().editable){getOptions().onSelect?.(target.selection);return;}
     event.stopImmediatePropagation();event.preventDefault();canvas.focus();
@@ -48,6 +55,15 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
     event.stopImmediatePropagation();update(event);
   }
   function up(event:PointerEvent) {
+    if(floorPress&&floorPress.pointerId===event.pointerId){
+      const {screen}=floorPress;
+      floorPress=undefined;
+      if(Math.hypot(event.clientX-screen.x,event.clientY-screen.y)<=4&&ray(event)){
+        const hit=raycaster.intersectObjects(slots.map(slot=>slot.mesh),false)[0];
+        const slot=slots.find(item=>item.mesh===hit?.object);
+        if(slot)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId);
+      }
+    }
     if(drag?.pointerId!==event.pointerId)return;
     event.stopImmediatePropagation();update(event);
     const previous=stop();if(!previous)return;
@@ -55,7 +71,10 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
     if(Math.hypot(event.clientX-previous.screen.x,event.clientY-previous.screen.y)>4&&getOptions().editable)
       getOptions().onMove?.(previous.target.selection,previous.position);
   }
-  function cancel(event:PointerEvent) {if(drag?.pointerId===event.pointerId)stop();}
+  function cancel(event:PointerEvent) {
+    if(floorPress&&floorPress.pointerId===event.pointerId)floorPress=undefined;
+    if(drag?.pointerId===event.pointerId)stop();
+  }
   function key(event:KeyboardEvent) {if(event.key==='Escape'&&drag){event.preventDefault();stop();}}
   canvas.addEventListener('pointerdown',down,true);canvas.addEventListener('pointermove',move,true);
   canvas.addEventListener('pointerup',up,true);canvas.addEventListener('pointercancel',cancel,true);

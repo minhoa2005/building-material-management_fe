@@ -60,7 +60,7 @@ export const IssueRequestDeliveryConfirmModal: React.FC<IssueRequestDeliveryConf
           </label>
 
           {deliveryPhoto ? (
-            <div className="relative group w-36 h-28 rounded-lg border border-border-default overflow-hidden bg-fill-tertiary">
+            <div className="relative group w-36 h-28 rounded-md border border-border-default overflow-hidden bg-fill-tertiary">
               <img
                 src={deliveryPhoto}
                 alt="Biên bản giao nhận"
@@ -74,7 +74,7 @@ export const IssueRequestDeliveryConfirmModal: React.FC<IssueRequestDeliveryConf
               </div>
             </div>
           ) : (
-            <div className="p-4 border border-dashed border-border-default rounded-lg text-center bg-fill-quaternary space-y-2">
+            <div className="p-4 border border-dashed border-border-default rounded-md text-center bg-fill-quaternary space-y-2">
               <span className="text-xs text-text-muted block">
                 Chưa đính kèm ảnh chụp biên bản giao nhận hàng
               </span>

@@ -72,7 +72,7 @@ describe('UC-94 stocktake details', () => {
     setUser();
     renderPage();
     expect(await screen.findByRole('heading', { name: /KK-TEST/ })).toBeInTheDocument();
-    expect(screen.getByText('WH-T · Kho thử nghiệm')).toBeInTheDocument();
+    expect(screen.getByText('WH-T, Kho thử nghiệm')).toBeInTheDocument();
     expect(screen.getAllByText('LOT-TEST')).toHaveLength(2);
     expect(screen.getByText('08:00:00 15/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Chưa đếm')).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('UC-94 stocktake details', () => {
     setUser();
     renderPage();
     expect((await screen.findAllByText('Chưa kích hoạt: chưa có số sổ')).length).toBeGreaterThan(0);
-    expect(screen.getByText('A-02 · Kệ trống')).toBeInTheDocument();
+    expect(screen.getByText('A-02, Kệ trống')).toBeInTheDocument();
     expect(screen.queryByText(/Đã xác nhận trống/)).not.toBeInTheDocument();
   });
 

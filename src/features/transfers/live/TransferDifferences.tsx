@@ -42,7 +42,7 @@ function DifferenceLines({ difference }: { difference: TransferDifference }) {
         <li key={item._id} className="flex flex-wrap justify-between gap-2">
           <span className="text-text-main">
             {item.productNameSnapshot || 'Sản phẩm'}
-            {item.lotLabelSnapshot && <span className="text-text-secondary"> · Lô {item.lotLabelSnapshot}</span>}
+            {item.lotLabelSnapshot && <span className="text-text-secondary">, Lô {item.lotLabelSnapshot}</span>}
           </span>
           <strong className="tabular-nums text-text-main">
             Thiếu {item.qtyBase} {item.baseUnitSnapshot || 'đơn vị gốc'}
@@ -108,7 +108,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
       <fieldset disabled={state.isLoading || retry.uncertain} className="m-0 min-w-0 border-0 p-0">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="min-w-0">
-            <label htmlFor="diff-dispatch-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+            <label htmlFor="diff-dispatch-select" className="mb-2 block text-xs font-semibold text-text-main">
               Phiếu xuất <span className="text-text-danger">*</span>
             </label>
             <Select
@@ -125,7 +125,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="diff-line-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+            <label htmlFor="diff-line-select" className="mb-2 block text-xs font-semibold text-text-main">
               Dòng hàng <span className="text-text-danger">*</span>
             </label>
             <Select
@@ -138,13 +138,13 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
               onChange={(value) => setLine((value as string) ?? '')}
               options={(dispatch?.lines ?? []).map((l) => ({
                 value: l.id,
-                label: `${l.productName}${l.lotLabel ? ` · Lô ${l.lotLabel}` : ''} · đang chuyển ${transitOf(dispatch!.id, l.id)} ${l.baseUnit ?? ''}`,
+                label: `${l.productName}${l.lotLabel ? `, Lô ${l.lotLabel}` : ''}, đang chuyển ${transitOf(dispatch!.id, l.id)} ${l.baseUnit ?? ''}`,
                 disabled: Number(transitOf(dispatch!.id, l.id)) <= 0,
               }))}
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="diff-qty-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+            <label htmlFor="diff-qty-input" className="mb-2 block text-xs font-semibold text-text-main">
               Lượng thiếu (đơn vị gốc) <span className="text-text-danger">*</span>
             </label>
             <Input
@@ -158,7 +158,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="diff-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+            <label htmlFor="diff-reason-input" className="mb-2 block text-xs font-semibold text-text-main">
               Lý do <span className="text-text-danger">*</span>
             </label>
             <Input
@@ -196,7 +196,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
       <div className="space-y-4">
         {canCreateDifference &&
           (hasDifferences ? (
-            <details className="rounded-lg border border-border-divider bg-bg-surface/60 p-4">
+            <details className="rounded-md border border-border-divider bg-bg-surface/60 p-4">
               <summary className="cursor-pointer text-sm font-semibold text-text-main">Ghi nhận thêm chênh lệch mới</summary>
               {formContent}
             </details>
@@ -207,7 +207,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
           {differences.map((d) => {
             const status = statusLabels[d.workflowStatus] ?? { label: d.workflowStatus, color: 'default' };
             return (
-              <div key={d.id} className="space-y-3 rounded-lg border border-border-divider bg-bg-card p-4">
+              <div key={d.id} className="space-y-3 rounded-md border border-border-divider bg-bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="m-0 text-sm font-semibold text-text-main">{d.documentNo}</h3>
                   <Tag color={status.color} icon={d.workflowStatus === 'RESOLVED' ? <CheckCircleOutlined /> : undefined}>
@@ -224,9 +224,9 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
                 {d.workflowStatus === 'RESOLVED' && (
                   <p className="m-0 text-sm text-text-main">
                     {d.header.resolutionMode === 'WRITE_OFF'
-                      ? `Đã ghi giảm hao hụt · Bên chịu trách nhiệm: ${liablePartyLabels[d.header.liableParty ?? 'UNKNOWN']}`
+                      ? `Đã ghi giảm hao hụt, Bên chịu trách nhiệm: ${liablePartyLabels[d.header.liableParty ?? 'UNKNOWN']}`
                       : 'Hàng đã về bù đủ theo phiếu nhận.'}
-                    {d.resolutionEvents?.[0]?.note && <span className="text-text-secondary"> · {d.resolutionEvents[0].note}</span>}
+                    {d.resolutionEvents?.[0]?.note && <span className="text-text-secondary">, {d.resolutionEvents[0].note}</span>}
                   </p>
                 )}
                 {['REJECTED', 'RETURNED'].includes(d.workflowStatus) && (

@@ -57,14 +57,15 @@ describe('unitQuantity', () => {
     expect(baseToUnitQty('12', sqm600)).toBe('4.32');
     expect(baseToUnitQty('278', sqm600)).toBe('100.08');
     expect(baseToUnitQty('56', carton)).toBe('14');
+    expect(baseToUnitQty('2', { ...sqm600, basePerUnit: '3' }, true, 'down')).toBe('0.666666');
   });
 
   it('builds consistent breakdown with whole cartons + loose pieces', () => {
-    expect(quantityBreakdown('56', [piece, carton, sqm600])).toBe('14 Thùng · 56 Viên · 20,16 m²');
+    expect(quantityBreakdown('56', [piece, carton, sqm600])).toBe('14 Thùng, 56 Viên, 20,16 m²');
     expect(quantityBreakdown('58', [piece, carton, sqm600])).toBe(
-      '14 Thùng + 2 Viên · 58 Viên · 20,88 m²',
+      '14 Thùng + 2 Viên, 58 Viên, 20,88 m²',
     );
-    expect(quantityBreakdown('2', [piece, carton, sqm600])).toBe('2 Viên · 0,72 m²');
-    expect(quantityBreakdown('56', [piece, carton, sqm600], null)).toBe('56 Viên · 20,16 m²');
+    expect(quantityBreakdown('2', [piece, carton, sqm600])).toBe('2 Viên, 0,72 m²');
+    expect(quantityBreakdown('56', [piece, carton, sqm600], null)).toBe('56 Viên, 20,16 m²');
   });
 });

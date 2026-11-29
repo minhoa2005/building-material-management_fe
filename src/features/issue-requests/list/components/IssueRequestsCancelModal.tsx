@@ -59,7 +59,7 @@ export const IssueRequestsCancelModal: React.FC<IssueRequestsCancelModalProps> =
         </p>
 
         <div>
-          <label className="mb-1.5 block font-semibold text-text-main">
+          <label className="mb-2 block font-semibold text-text-main">
             Lý do huỷ <span className="text-status-danger">*</span>
           </label>
           <Input.TextArea
@@ -75,7 +75,7 @@ export const IssueRequestsCancelModal: React.FC<IssueRequestsCancelModalProps> =
           {error && <p className="mt-1 text-xs text-status-danger font-medium">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border-divider">
+        <div className="flex items-center justify-end gap-3 pt-2 border-t border-border-divider">
           <Button variant="secondary" onClick={onClose} className="text-xs">
             Đóng
           </Button>
@@ -83,7 +83,7 @@ export const IssueRequestsCancelModal: React.FC<IssueRequestsCancelModalProps> =
             type="primary"
             variant="primary"
             onClick={handleSubmit}
-            className="bg-status-danger! border-status-danger! hover:bg-red-700! text-xs font-semibold text-white"
+            className="bg-status-danger! border-status-danger! hover:bg-status-danger! text-xs font-semibold text-white"
           >
             Xác nhận huỷ
           </Button>

@@ -32,7 +32,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
     <Card className='border-[#e6e8f0] bg-white p-5 rounded-xl shadow-2xs space-y-4'>
       <div className='flex items-center gap-2 border-b border-[#e6e8f0] pb-3'>
         <InboxOutlined className='text-base text-[#11025e]' />
-        <h2 className='m-0 text-base font-bold text-gray-900'>
+        <h2 className='m-0 text-base font-bold text-text-main'>
           Nhập Kho & Tiếp Nhận
         </h2>
       </div>
@@ -44,7 +44,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Phiếu nhập nguồn
                 </span>
               }
@@ -57,7 +57,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Tự động điền khi tạo từ màn hình phiếu nhập
             </span>
           </div>
@@ -66,7 +66,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
           <div>
             <Form.Item
               label={
-                <span className='text-xs font-semibold text-gray-800'>
+                <span className='text-xs font-semibold text-text-main'>
                   Kho lưu trữ mặc định
                 </span>
               }
@@ -82,7 +82,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
                 className='w-full'
               />
             </Form.Item>
-            <span className='text-[11px] text-gray-500'>
+            <span className='text-(length:--font-size-sm) text-text-secondary'>
               Kho tiếp nhận lô hàng
             </span>
           </div>
@@ -92,7 +92,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
         <div>
           <Form.Item
             label={
-              <span className='text-xs font-semibold text-gray-800'>
+              <span className='text-xs font-semibold text-text-main'>
                 Số lượng nhập ban đầu (hộp)
               </span>
             }
@@ -108,7 +108,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
             />
           </Form.Item>
           {initialBoxes > 0 && (
-            <span className='text-[11px] font-medium text-[#11025e]'>
+            <span className='text-(length:--font-size-sm) font-medium text-[#11025e]'>
               Quy đổi diện tích:~{' '}
               {(initialBoxes * boxSqm).toLocaleString('vi-VN')} m² (với định mức {boxSqm} m²/hộp)
             </span>
@@ -119,7 +119,7 @@ export const LotWarehouseCard: React.FC<LotWarehouseCardProps> = ({
         <div>
           <Form.Item
             label={
-              <span className='text-xs font-semibold text-gray-800'>
+              <span className='text-xs font-semibold text-text-main'>
                 Ghi chú (Tối đa 500 ký tự)
               </span>
             }

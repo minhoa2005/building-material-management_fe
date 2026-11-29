@@ -60,7 +60,7 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
       {/* Top Filter Bar: Tabs on left, Quick Toggles & Search on right */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Quick Status Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-1 text-xs sm:pb-0">
+        <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1 text-xs sm:pb-0">
           {statusTabs.map((tab) => {
             const isActive = quickStatusTab === tab.key;
             return (
@@ -70,7 +70,7 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
                 variant={isActive ? 'primary' : 'ghost'}
                 size="sm"
                 onClick={() => setQuickStatusTab(tab.key)}
-                className={`h-8! px-3 rounded-lg text-xs font-medium transition-all ${
+                className={`h-8! px-3 rounded-md text-xs font-medium transition-colors ${
                   isActive
                     ? '!bg-brand !text-white shadow-sm'
                     : 'text-text-secondary hover:bg-bg-brand-soft! hover:text-brand! border border-border-divider'
@@ -85,7 +85,7 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
         {/* Right side: Only My Requests + SearchFilterInput */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {isSales && (
-            <div className="flex items-center rounded-lg border border-border-divider bg-bg-card px-3 py-1.5">
+            <div className="flex items-center rounded-md border border-border-divider bg-bg-card px-3 py-2">
               <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-text-secondary select-none">
                 <Checkbox
                   checked={onlyMyRequests}
@@ -120,8 +120,8 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
               key={tag.key}
               closable
               onClose={tag.onRemove}
-              closeIcon={<CloseOutlined className="text-[10px] text-text-muted hover:text-text-main" />}
-              className="inline-flex items-center gap-1.5 rounded-md border border-brand/20 bg-bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand"
+              closeIcon={<CloseOutlined className="text-(length:--font-size-sm) text-text-muted hover:text-text-main" />}
+              className="inline-flex items-center gap-2 rounded-md border border-brand/20 bg-bg-brand-soft px-3 py-1 text-xs font-medium text-brand"
             >
               {tag.label}
             </Tag>
@@ -131,9 +131,9 @@ export const IssueRequestsFilterBar: React.FC<IssueRequestsFilterBarProps> = Rea
             variant="ghost"
             size="sm"
             onClick={onResetFilters}
-            className="h-6! px-2! flex items-center gap-1 text-[11px] text-text-muted hover:text-status-danger cursor-pointer"
+            className="h-6! px-2! flex items-center gap-1 text-(length:--font-size-sm) text-text-muted hover:text-status-danger cursor-pointer"
           >
-            <RedoOutlined className="text-[10px]" />
+            <RedoOutlined className="text-(length:--font-size-sm)" />
             Xoá bộ lọc
           </Button>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StopOutlined } from '@ant-design/icons';
-import { ActionForm } from '@features/sales-execution';
+import { ActionForm } from '@shared/components/DocumentActionForm';
 import { Alert, Button, Form, Input, Modal } from '@shared/ui';
 import type { Stocktake } from '../api';
 import { requiredRule } from './formRules';

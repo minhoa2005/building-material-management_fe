@@ -57,7 +57,7 @@ describe('UC-107 account list', () => {
     expect((await screen.findAllByText('alice')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Alice Active').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Nhân viên bán hàng').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('WH-1 · Kho Một').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('WH-1, Kho Một').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Chưa phân công').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Hoạt động').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Đã khoá').length).toBeGreaterThan(0);

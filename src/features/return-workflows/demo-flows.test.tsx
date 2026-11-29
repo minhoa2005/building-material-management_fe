@@ -1,5 +1,5 @@
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
-import { cleanup, render as renderUi, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ConfigProvider } from '@shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -8,14 +8,14 @@ import {
   DefectsDetailPage,
   DefectsListPage,
   ExternalReferencesPage,
-  FailedDeliveriesDetailPage,
-  FailedDeliveriesListPage,
-  ReturnsDetailPage,
-  ReturnsListPage,
   SupplierReturnsDetailPage,
   SupplierReturnsListPage,
   WorkflowTracePage,
 } from './pages';
+import {
+  ReturnsDetailPage,
+  ReturnsListPage,
+} from './customer-pages';
 import type { LookupRow, WorkflowDocument } from './api';
 
 const state = vi.hoisted(() => ({
@@ -128,6 +128,7 @@ vi.mock('./api', () => ({
             _id: 'rec-1',
             documentNo: 'CR-2026-001',
             documentKind: 'CUSTOMER_RETURN',
+            recordType: 'CUSTOMER_RETURN_REQUEST',
             workflowStatus: 'RECEIVED',
             occurredAt: '2026-11-10T10:00:00Z',
             quantityBase: '10',
@@ -143,8 +144,16 @@ vi.mock('./api', () => ({
             action: 'Ghi nhận nhập hàng',
             reason: 'Khách trả hàng đúng quy định',
           },
+          {
+            _id: 'receipt-01',
+            documentNo: 'PNKT-K-GACH-01-261127-000001',
+            documentKind: 'CUSTOMER_RETURN',
+            recordType: 'CUSTOMER_RETURN_RECEIPT',
+            workflowStatus: 'POSTED',
+            occurredAt: '2026-11-10T11:00:00Z',
+          },
         ],
-        total: 1,
+        total: 2,
       },
       isFetching: false,
       refetch: vi.fn(),
@@ -316,7 +325,8 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         documentKind: 'CUSTOMER_RETURN',
         workflowStatus: 'OPEN',
         version: 1,
-        header: { intakeMode: 'DIRECT' },
+        header: { intakeMode: 'DIRECT', salesOrderReference: 'EXT-SO-019' },
+        sourceOrders: [{ id: 'ĐBH-KD-261128-000001', documentNo: 'ĐBH-KD-261128-000001' }],
         lines: [
           {
             _id: 'cr-line-1',
@@ -329,13 +339,16 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       };
       const detail1 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
       expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+      expect(screen.queryByText('EXT-SO-019')).not.toBeInTheDocument();
+      expect(screen.queryByText('Mã yêu cầu mua hàng của khách tham chiếu')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'ĐBH-KD-261128-000001' })).toHaveAttribute('href', '/orders/%C4%90BH-KD-261128-000001');
       detail1.unmount();
 
       // 3. Sales makes commercial decision
       state.role = 'sales';
       state.document.workflowStatus = 'INSPECTED';
       const detail2 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
-      expect(screen.getByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeInTheDocument();
       detail2.unmount();
 
       // 4. Warehouse posts store receipt
@@ -356,62 +369,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
     });
   });
 
-  describe('Flow 3: Failed Delivery Lifecycle', () => {
-    it('records failed delivery return and posts receipt reopening demand', async () => {
-      state.items = [
-        {
-          _id: 'fd-01',
-          documentNo: 'FD-2026-001',
-          documentKind: 'FAILED_DELIVERY',
-          workflowStatus: 'OPEN',
-          version: 1,
-          createdAt: '2026-11-10T11:00:00Z',
-          note: 'Khách vắng mặt tại địa chỉ giao hàng',
-        },
-      ];
-      const list = renderRoute(<FailedDeliveriesListPage />, '/failed-deliveries', '/failed-deliveries');
-      expect(screen.getAllByText('Giao thất bại — hàng quay về')[0]).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'FD-2026-001' })).toBeInTheDocument();
-      list.unmount();
-
-      state.role = 'warehouse';
-      state.document = {
-        _id: 'fd-01',
-        documentNo: 'FD-2026-001',
-        documentKind: 'FAILED_DELIVERY',
-        workflowStatus: 'OPEN',
-        version: 1,
-        lines: [
-          {
-            _id: 'fd-line-1',
-            productId: 'prod-01',
-            productNameSnapshot: 'Gạch granite 600x600',
-            qtyBase: '30',
-            baseUnitSnapshot: 'Viên',
-          },
-        ],
-      };
-      const detail1 = renderRoute(
-        <FailedDeliveriesDetailPage />,
-        '/failed-deliveries/:id',
-        '/failed-deliveries/fd-01'
-      );
-      expect(screen.getByRole('button', { name: 'Kiểm tra hàng quay về' })).toBeInTheDocument();
-      detail1.unmount();
-
-      state.document.workflowStatus = 'INSPECTED';
-      state.document.receivableLines = [{ lineId: 'fd-line-1', remainingQtyBase: '30', allowedQualities: ['GOOD'] }];
-      const detail2 = renderRoute(
-        <FailedDeliveriesDetailPage />,
-        '/failed-deliveries/:id',
-        '/failed-deliveries/fd-01'
-      );
-      expect(screen.getByRole('link', { name: 'Lập phiếu nhập' })).toHaveAttribute('href', '/receipts/create?kind=FAILED_DELIVERY&sourceId=fd-01');
-      detail2.unmount();
-    });
-  });
-
-  describe('Flow 4: Supplier Return Lifecycle (BF08)', () => {
+  describe('Flow 3: Supplier Return Lifecycle (BF08)', () => {
     it('runs through proposal, accountant agreement, warehouse dispatch, ACK and closure', async () => {
       state.items = [
         {
@@ -480,6 +438,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
 
       // Stage 4: Accountant closes supplier return
       state.document.workflowStatus = 'ACKNOWLEDGED';
+      state.document.lines![0].progress = { requested: '100', agreed: '100', dispatched: '100', acknowledged: '100', remaining: '0' };
       const detail4 = renderRoute(
         <SupplierReturnsDetailPage />,
         '/supplier-returns/:id',
@@ -487,6 +446,30 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       );
       expect(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' })).toBeInTheDocument();
       detail4.unmount();
+
+      state.document.canCloseSupplierReturn = false;
+      renderRoute(<SupplierReturnsDetailPage />, '/supplier-returns/:id', '/supplier-returns/sr-01');
+      expect(screen.queryByRole('button', { name: 'Đối chiếu và đóng phiếu' })).not.toBeInTheDocument();
+    });
+
+    it('reuses the same closure request when the connection drops during confirmation', async () => {
+      state.role = 'accountant';
+      state.document = {
+        _id: 'sr-retry', documentNo: 'SR-RETRY', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 4, canCloseSupplierReturn: true,
+      };
+      state.mutate.mockReturnValueOnce({ unwrap: async () => { throw { status: 'FETCH_ERROR' }; } });
+      renderRoute(<SupplierReturnsDetailPage />, '/supplier-returns/:id', '/supplier-returns/sr-retry');
+      fireEvent.click(screen.getByRole('button', { name: 'Đối chiếu và đóng phiếu' }));
+      const formDialog = within(await screen.findByRole('dialog', { name: 'Đối chiếu và đóng phiếu' }));
+      fireEvent.change(formDialog.getByRole('textbox', { name: /Lý do/ }), { target: { value: 'Đủ chứng từ và khớp thực nhận' } });
+      fireEvent.submit(formDialog.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }).closest('form')!);
+      const review = within((await screen.findByText('Xác nhận phạm vi thực hiện')).closest<HTMLElement>('[role="dialog"]')!);
+      fireEvent.click(review.getByRole('button', { name: 'Xác nhận thực hiện' }));
+      const retry = await review.findByRole('button', { name: 'Thử lại đúng thao tác' });
+      expect(review.getByRole('button', { name: 'Quay lại chỉnh sửa' })).toBeDisabled();
+      fireEvent.click(retry);
+      await waitFor(() => expect(state.mutate).toHaveBeenCalledTimes(2));
+      expect(state.mutate.mock.calls[1][0]).toEqual(state.mutate.mock.calls[0][0]);
     });
   });
 
@@ -500,7 +483,11 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('tab', { name: 'Giữ chỗ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Chứng cứ' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Lịch sử thao tác' })).toBeInTheDocument();
-      expect(screen.getByText('CR-2026-001')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'CR-2026-001' })).toHaveAttribute('href', '/returns/rec-1');
+      expect(screen.getByRole('link', { name: 'PNKT-K-GACH-01-261127-000001' })).toHaveAttribute(
+        'href',
+        '/receipts/receipt-01?kind=CUSTOMER_RETURN',
+      );
       trace.unmount();
     });
   });

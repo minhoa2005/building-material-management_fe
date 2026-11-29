@@ -174,13 +174,13 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
     >
       <div className="space-y-4 pt-2">
         {/* Product Context Banner */}
-        <div className="p-3 bg-[#f8f9fc] rounded-lg border border-border-divider flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="p-3 bg-[#f8f9fc] rounded-md border border-border-divider flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="space-y-0.5">
             <div className="font-semibold text-text-main text-sm">
               {productName || "Sản phẩm"}
             </div>
             <div className="flex items-center gap-2 text-text-secondary">
-              <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-border-divider font-semibold text-text-main">
+              <span className="font-mono bg-white px-2 py-0.5 rounded-sm border border-border-divider font-semibold text-text-main">
                 Mã hàng: {productSku || "---"}
               </span>
               {warehouseName && (
@@ -217,9 +217,9 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                   {
                     key: "saleorders",
                     label: (
-                      <span className="flex items-center gap-1.5 px-1 py-0.5 font-medium">
+                      <span className="flex items-center gap-2 px-1 py-0.5 font-medium">
                         <ShoppingOutlined />
-                        Đơn hàng bán
+                        Yêu cầu mua hàng của khách
                       </span>
                     ),
                   },
@@ -228,7 +228,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                   {
                     key: "stocktakes",
                     label: (
-                      <span className="flex items-center gap-1.5 px-1 py-0.5 font-medium">
+                      <span className="flex items-center gap-2 px-1 py-0.5 font-medium">
                         <InboxOutlined />
                         Phiếu kiểm kê kho
                       </span>
@@ -244,7 +244,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
             prefix={<SearchOutlined className="text-text-tertiary" />}
             placeholder={
               isSales
-                ? "Tìm theo mã đơn bán hàng, tên sản phẩm..."
+                ? "Tìm theo mã yêu cầu mua hàng của khách, tên sản phẩm..."
                 : "Tìm theo mã phiếu kiểm kê, tên sản phẩm..."
             }
             allowClear
@@ -260,7 +260,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
         </div>
 
         {/* Document List Table */}
-        <div className="border border-border-divider rounded-lg overflow-hidden bg-white">
+        <div className="border border-border-divider rounded-md overflow-hidden bg-white">
           {isLoading ? (
             <div className="p-12 text-center">
               <Spin tip="Đang tải danh sách chứng từ..." />
@@ -272,7 +272,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                   searchText
                     ? "Không tìm thấy chứng từ khớp với từ khóa tìm kiếm"
                     : isSales
-                      ? "Không có đơn bán hàng đang mở cho sản phẩm này"
+                      ? "Không có yêu cầu mua hàng của khách đang mở cho sản phẩm này"
                       : "Không có phiếu kiểm kê hợp lệ cho sản phẩm này"
                 }
               />
@@ -305,7 +305,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                         <span className="font-semibold text-text-main text-(length:--font-size-md)">
                           {doc.documentNo}
                           {doc.documentType === "stocktakes" && items[0]?.label
-                            ? ` · ${items[0].label}`
+                            ? `, ${items[0].label}`
                             : ""}
                         </span>
                         <div>
@@ -313,9 +313,9 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                             color={
                               doc.documentType === "stocktakes" ? "blue" : "purple"
                             }
-                            className="text-(length:--font-size-sm) font-medium m-0 px-1.5 py-0 text-text-main!"
+                            className="text-(length:--font-size-sm) font-medium m-0 px-2 py-0 text-text-main!"
                           >
-                            {doc.documentType === "stocktakes" ? "Kiểm kê" : "Đơn bán"}
+                            {doc.documentType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
                           </Tag>
                         </div>
                       </div>
@@ -340,7 +340,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
 
                     if (isMultiLineSo) {
                       return (
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <span className="text-(length:--font-size-sm) text-text-secondary font-medium">
                             Chọn dòng đơn hàng cần bổ sung:
                           </span>
@@ -360,7 +360,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                                   {item.label}
                                 </span>
                                 <span className="text-(length:--font-size-sm) text-brand font-semibold whitespace-nowrap ml-2">
-                                  Chọn dòng này →
+                                  Chọn dòng này
                                 </span>
                               </Button>
                             ))}

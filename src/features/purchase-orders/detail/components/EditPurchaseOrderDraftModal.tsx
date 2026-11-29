@@ -382,7 +382,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             expectedOn: initialDate,
           }}
         >
-          <div className="grid gap-x-4 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <Form.Item
               name="supplierId"
               label="Nhà cung cấp"
@@ -467,7 +467,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             return (
               <div
                 key={line.localKey}
-                className="rounded-lg border border-border-divider bg-white p-3 space-y-2.5"
+                className="rounded-md border border-border-divider bg-white p-3 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -521,10 +521,10 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       disabled={locked}
                       onChange={(e) => handlePriceChange(line.localKey, e.target.value)}
                       suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">VNĐ/{unitName}</span>}
-                      className={`tabular-nums ${priceError ? 'border-rose-500! focus:border-rose-500!' : ''}`}
+                      className={`tabular-nums ${priceError ? 'border-status-danger! focus:border-status-danger!' : ''}`}
                     />
                     {priceError ? (
-                      <div className="text-xs text-rose-600 mt-1">{priceError}</div>
+                      <div className="text-xs text-status-danger mt-1">{priceError}</div>
                     ) : (() => {
                       const ctx = limitContextFor(line);
                       const lineAmt = formatLineAmount(line.enteredQty, line.unitPurchasePrice, {
@@ -578,9 +578,9 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       value={line.note}
                       disabled={locked}
                       onChange={(e) => handleNoteChange(line.localKey, e.target.value)}
-                      className={noteError ? 'border-rose-500! focus:border-rose-500!' : ''}
+                      className={noteError ? 'border-status-danger! focus:border-status-danger!' : ''}
                     />
-                    {noteError && <div className="text-xs text-rose-600 mt-1">{noteError}</div>}
+                    {noteError && <div className="text-xs text-status-danger mt-1">{noteError}</div>}
                   </div>
                 </div>
               </div>

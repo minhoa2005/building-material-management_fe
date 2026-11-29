@@ -135,6 +135,22 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       .filter((link) => link.replenishmentLineId === lineId)
       .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
 
+  const activeApproveDecision =
+    detailData?.latestDecision?.decision === "APPROVE"
+      ? detailData.latestDecision
+      : detailData?.approvalHistory?.find((item) => item.decision === "APPROVE");
+
+  const lineApprovalReason = (line: ReplenishmentLineDetail): string | null => {
+    if (!activeApproveDecision?.lines || line.approvedQtyBase == null) return null;
+    const requestedBase = Number(line.qtyBase || 0);
+    const approvedBase = Number(line.approvedQtyBase);
+    if (!Number.isFinite(requestedBase) || !Number.isFinite(approvedBase)) return null;
+    if (approvedBase >= requestedBase) return null;
+    const matched = activeApproveDecision.lines.find((entry) => entry.lineId === line.id);
+    const trimmed = matched?.reason?.trim();
+    return trimmed || null;
+  };
+
   const detailColumns: ColumnsType<ReplenishmentLineDetail> = [
     {
       title: "#",
@@ -199,7 +215,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               </div>
               {specParts.length > 0 && (
                 <div className="text-(length:--font-size-sm) text-text-secondary break-words">
-                  {specParts.join(" · ")}
+                  {specParts.join(", ")}
                 </div>
               )}
               {line.product.isActive === false && (
@@ -362,8 +378,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               : null;
 
           return (
-            <div className="space-y-1.5 py-1 flex flex-col items-end">
-              <div className="flex items-center justify-end gap-1.5">
+            <div className="space-y-2 py-1 flex flex-col items-end">
+              <div className="flex items-center justify-end gap-2">
                 <Input
                   type="number"
                   min={0}
@@ -510,13 +526,14 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         if (line.approvedQtyBase != null) {
           const approvedNum = Number(line.approvedQtyBase);
           const linkedBase = linkedQtyForLine(line.id);
+          const reductionReason = lineApprovalReason(line);
           const approvedInUnit = baseToUnitQty(
             line.approvedQtyBase,
             unitSpec,
             line.product.wholeBaseUnits,
           );
           return (
-            <div className="space-y-1 py-1 text-right">
+            <div className="space-y-2 py-1 text-right">
               <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
                 {line.enteredUnit && line.enteredUnit !== line.baseUom?.code ? (
                   <>
@@ -542,6 +559,14 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     : "Chờ lập đơn mua"}
                 </div>
               )}
+              {reductionReason && (
+                <div className="text-left text-(length:--font-size-sm) text-text-main bg-status-warning-light p-2 rounded-md border border-status-warning-border break-words whitespace-pre-wrap">
+                  <span className="font-semibold text-text-main">
+                    Lý do duyệt giảm:{" "}
+                  </span>
+                  {reductionReason}
+                </div>
+              )}
             </div>
           );
         }
@@ -562,7 +587,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             {line.productSku ? `${line.productSku} - ${line.productName}` : line.productName}
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary">
-            {line.colorTone || "Chưa yêu cầu tone"} ·{" "}
+            {line.colorTone || "Chưa yêu cầu tone"},{" "}
             {line.calibre || "Chưa yêu cầu cỡ"}
           </div>
         </div>
@@ -602,7 +627,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       align: "right",
       render: (_, line) =>
         canApprove ? (
-          <div className="space-y-1.5 py-1 flex flex-col items-end">
+          <div className="space-y-2 py-1 flex flex-col items-end">
             <Input
               type="number"
               min={0}
@@ -648,7 +673,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       key: "notes",
       width: 180,
       render: (_, line) => (
-        <div className="space-y-1.5 py-1">
+        <div className="space-y-2 py-1">
           <div className="text-(length:--font-size-sm) text-text-main">{line.notes || "—"}</div>
           {line.purchaseOrderId && (
             <Button

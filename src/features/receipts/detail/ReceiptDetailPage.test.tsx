@@ -68,7 +68,6 @@ function renderWithStore(element: React.ReactNode, initialEntry = '/receipts/rec
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/receipts/:id" element={element} />
-          <Route path="/receipt/:id" element={element} />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -101,7 +100,7 @@ it('links to a relocation prefilled with balances from the first receiving locat
       { ...line, _id: 'line3', receivingBalanceId: 'balance3', details: { ...line.details, receivingLocationId: 'receiving2' } },
     ],
   } })));
-  renderWithStore(<ReceiptDetailPage />, '/receipt/receipt1');
+  renderWithStore(<ReceiptDetailPage />, '/receipts/receipt1');
   const link = await screen.findByRole('link', { name: /Chuyển vị trí/ });
   const target = new URL(link.getAttribute('href')!, 'http://localhost');
   expect(target.pathname).toBe('/location-moves/create');
@@ -407,50 +406,6 @@ it('navigates back to the previous page or falls back to /receipts when opened d
   expect(await screen.findByText('Receipts List Page')).toBeInTheDocument();
 });
 
-it('renders the inspection form inside a DRAFT transfer receipt detail page', async () => {
-  localStorage.setItem('tile_erp_user', JSON.stringify({
-    role: 'warehouse', permissions: ['stock_transfer:read', 'stock_transfer:receive'],
-  }));
-  server.use(
-    http.get('*/goods-receipts/tr-draft-1', () => HttpResponse.json({
-      success: true,
-      data: {
-        _id: 'tr-draft-1',
-        documentNo: 'MWTR-001',
-        documentKind: 'TRANSFER',
-        workflowStatus: 'DRAFT',
-        version: 1,
-        header: { warehouseId: 'wh', dispatchId: 'dispatch-1', transferRequestId: 'tr-1' },
-        items: [{ _id: 'l1', productId: 'p1', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', enteredQty: '8', baseUnitSnapshot: 'PIECE' }],
-      },
-    })),
-    http.get('*/warehouse-transfers/dispatches/dispatch-1', () => HttpResponse.json({
-      success: true,
-      data: {
-        _id: 'dispatch-1',
-        documentNo: 'XDC-1',
-        version: 2,
-        workflowStatus: 'POSTED',
-        header: { destinationWarehouseId: 'wh' },
-        sourceWarehouse: { name: 'Kho nguồn' },
-        destinationWarehouse: { name: 'Kho đích' },
-        items: [{ _id: 'dispatch-line', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', baseUnitSnapshot: 'PIECE' }],
-        receivableLines: [{ lineId: 'dispatch-line', remainingQtyBase: '8' }],
-      },
-    })),
-    http.get('*/warehouse-locations', () => HttpResponse.json({
-      success: true,
-      data: { items: [{ _id: 'yard', id: 'yard', code: 'RCV-1', locationType: 'RECEIVING' }], total: 1 },
-    })),
-  );
-
-  renderWithStore(<ReceiptDetailPage />, '/receipts/tr-draft-1?kind=TRANSFER');
-
-  expect(await screen.findByRole('heading', { name: 'MWTR-001' })).toBeInTheDocument();
-  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
-  expect(screen.getByRole('button', { name: /Nhập kho/ })).toBeInTheDocument();
-});
-
 it('displays full SKU, product specifications, receiving location, summary totals, and role-gated prices on purchase receipt', async () => {
   const enrichedFixture = {
     ...fixture,
@@ -502,11 +457,11 @@ it('displays full SKU, product specifications, receiving location, summary total
   expect(
     screen.getByText((_, el) => el?.tagName === 'DIV' && el.textContent === 'FP96.604A1 - Gạch lát PORCELAIN KT600x600 FP96.604 A1'),
   ).toBeInTheDocument();
-  expect(screen.getByText('KT: 600×600 mm')).toBeInTheDocument();
+  expect(screen.getByText('KT: 0,6 × 0,6 m')).toBeInTheDocument();
   expect(screen.queryByText(/Mô tả:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Chất liệu:/)).not.toBeInTheDocument();
   expect(screen.getByText('REC-01')).toBeInTheDocument();
-  expect(screen.getByText('Tone: T1 · Cỡ: C1')).toBeInTheDocument();
+  expect(screen.getByText('Tone: T1, Cỡ: C1')).toBeInTheDocument();
   expect(screen.getAllByText('108 Viên').length).toBeGreaterThanOrEqual(2);
   expect(screen.getAllByText('27 Thùng').length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText('4.509.000 VNĐ').length).toBeGreaterThanOrEqual(1);

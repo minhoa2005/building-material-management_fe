@@ -8,6 +8,8 @@ import { type WorkflowDocument, useWorkflowListQuery, useWorkflowOptionsQuery } 
 import { WorkflowFilterFields } from './components/WorkflowFilterFields';
 import { workflowStatuses } from './workflowStatuses';
 import { errorText, paths, status, statusColor, titles, createLabels, recordNames, type Resource } from '../workflow-ui';
+import { formatDateTimeVi } from '@shared/lib/format';
+import { isSalesRouteVisible } from '@config/salesVisibility';
 
 export function WorkflowListPage({ resource }: { resource: Resource }) {
   const [filterForm] = Form.useForm();
@@ -19,6 +21,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
   const search = searchTerm.trim() ? debouncedSearch : '';
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const canResetFilters = Boolean(searchTerm.trim() || Object.keys(filters).length);
   const query = useWorkflowListQuery({ resource, page, filters, ...(search && { search }) });
   const createPermission =
     resource === 'customer-returns'
@@ -29,11 +32,25 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
           ? 'supplier_return:create'
           : 'customer_return:inspect';
   const create = optionQuery.data?.permissions.includes(createPermission);
+  const supplierPermissions = resource === 'supplier-returns' ? optionQuery.data?.permissions : undefined;
+  const queues = [
+    ...(supplierPermissions?.includes('supplier_return:record_agreement') ? [{ key: 'AGREEMENT_PENDING', label: 'Cần xác minh thỏa thuận' }, { key: 'DISPATCHED', label: 'Chờ biên nhận NCC' }] : []),
+    ...(supplierPermissions?.includes('supplier_return:dispatch') ? [{ key: 'READY', label: 'Sẵn sàng xuất trả' }] : []),
+    ...(supplierPermissions?.includes('supplier_return:close') ? [{ key: 'ACKNOWLEDGED', label: 'Đã có biên nhận' }] : []),
+  ];
+  const selectStatus = (value: string) => {
+    const next = { ...filters };
+    if (value === 'ALL') delete next.status; else next.status = value;
+    filterForm.setFieldValue('status', next.status);
+    setFilters(next);
+    setPage(1);
+  };
 
   return (
     <PageContainer className="grid grid-cols-1 content-start gap-6 space-y-0!">
       <PageHeader
         title={titles[resource]}
+        subtitle={resource === 'supplier-returns' ? 'Theo dõi đề nghị, từng đợt xuất trả và biên nhận của nhà cung cấp.' : undefined}
         breadcrumbItems={[{ title: 'Quản lý kho', path: '/warehouse' }, titles[resource]]}
         extra={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -41,21 +58,15 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               Tải lại
             </Button>
             {create && (
-              <Link className="w-full sm:w-auto" to={`${paths[resource]}/create`}>
-                <Button className="w-full sm:w-auto" type="primary" icon={<PlusOutlined />}>
-                  {createLabels[resource]}
-                </Button>
-              </Link>
+              <Button className="w-full sm:w-auto" to={`${paths[resource]}/create`} icon={<PlusOutlined aria-hidden />}>
+                {createLabels[resource]}
+              </Button>
             )}
-            {resource === 'customer-returns' && optionQuery.data?.permissions.includes('customer_return:inspect') && (
-              <Link className="w-full sm:w-auto" to="/failed-deliveries">
-                <Button className="w-full sm:w-auto" type="default">Giao thất bại</Button>
-              </Link>
+            {resource === 'customer-returns' && isSalesRouteVisible('/failed-deliveries') && optionQuery.data?.permissions.includes('failed_delivery:read') && (
+              <Button className="w-full sm:w-auto" to="/failed-deliveries" variant="outline">Giao thất bại</Button>
             )}
             {optionQuery.data?.permissions.includes('external_reference:read') && (
-              <Link className="w-full sm:w-auto" to="/external-references">
-                <Button className="w-full sm:w-auto" type="default">Tham chiếu chứng từ ngoài</Button>
-              </Link>
+              <Button className="w-full sm:w-auto" to="/external-references" variant="outline">Tham chiếu chứng từ ngoài</Button>
             )}
           </div>
         }
@@ -75,7 +86,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
             <Form.Item label={`Tìm ${recordNames[resource]}`}>
               <Input
                 allowClear
-                prefix={<SearchOutlined className="text-slate-400" />}
+                prefix={<SearchOutlined className="text-text-muted" />}
                 value={searchTerm}
                 onChange={(event) => {
                   setSearchTerm(event.target.value);
@@ -85,7 +96,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               />
             </Form.Item>
             <WorkflowFilterFields resource={resource} section="primary" />
-            {['customer-returns', 'failed-deliveries'].includes(resource) &&
+            {['customer-returns', 'failed-deliveries'].includes(resource) && isSalesRouteVisible('/failed-deliveries') &&
               optionQuery.data?.permissions.includes('customer_return:inspect') && (
                 <Form.Item label="Loại hàng quay về">
                   <Select
@@ -108,27 +119,28 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               </div>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            {resource === 'defects' && (
-              <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-                Bộ lọc khác
-              </Button>
-            )}
-            <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
-              filterForm.resetFields(); setFilters({}); setSearchTerm(''); setPage(1);
-            }}>Xóa bộ lọc</Button>
-          </div>
+          {(resource === 'defects' || canResetFilters) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {resource === 'defects' && (
+                <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                  Bộ lọc khác
+                </Button>
+              )}
+              {canResetFilters && <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
+                filterForm.resetFields(); setFilters({}); setSearchTerm(''); setPage(1);
+              }}>Xóa bộ lọc</Button>}
+            </div>
+          )}
         </Form>
       </Card>
       <Card className="rounded-xl border-border-divider shadow-xs">
-        <Tabs
+        {queues.length > 0 && <div role="group" aria-label="Lọc nhanh theo công việc" className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-text-main">Việc cần xử lý</span>
+          {queues.map(queue => <Button key={queue.key} variant={filters.status === queue.key ? 'primary' : 'outline'} aria-pressed={filters.status === queue.key} onClick={() => selectStatus(queue.key)}>{queue.label}</Button>)}
+        </div>}
+        <Tabs className="status-tabs-wrap"
           activeKey={filters.status || 'ALL'}
-          onChange={(value) => {
-            const next = { ...filters };
-            if (value === 'ALL') delete next.status; else next.status = value;
-            filterForm.setFieldValue('status', next.status);
-            setFilters(next); setPage(1);
-          }}
+          onChange={selectStatus}
           items={[{ key: 'ALL', label: 'Tất cả' }, ...workflowStatuses[resource].map((value) => ({ key: value, label: status(value) }))]}
         />
         {query.error && (
@@ -157,7 +169,12 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
                     ? `Không có ${recordNames[resource]} khớp tìm kiếm và bộ lọc.`
                     : create ? `Chưa có ${recordNames[resource]}. Chọn ${createLabels[resource]} để bắt đầu.` : `Chưa có ${recordNames[resource]}.`
                 }
-              />
+              >
+                {/* Empty state carries the create action so the next step is one click away (25/11/2026). */}
+                {create && !search && !Object.keys(filters).length && (
+                  <Button variant="primary" leftIcon={<PlusOutlined aria-hidden="true" />} onClick={() => navigate(`${paths[resource]}/create`)}>{createLabels[resource]}</Button>
+                )}
+              </Empty>
             ),
           }}
           pagination={{
@@ -186,18 +203,16 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
             {
               title: 'Ngày tạo',
               dataIndex: 'createdAt',
-              render: (s: string) => (s ? new Date(s).toLocaleString('vi-VN') : '—'),
+              render: (s: string) => (s ? formatDateTimeVi(s) : '—'),
             },
             { title: 'Ghi chú', dataIndex: 'note' },
             {
               title: 'Thao tác',
               key: 'action',
               render: (_, row: WorkflowDocument) => (
-                <Link to={`${paths[resource]}/${row._id}`}>
-                  <Button type="link" icon={<EyeOutlined />} size="small">
-                    Chi tiết
-                  </Button>
-                </Link>
+                <Button to={`${paths[resource]}/${row._id}`} variant="link" icon={<EyeOutlined aria-hidden />} size="small">
+                  Chi tiết
+                </Button>
               ),
             },
           ]}

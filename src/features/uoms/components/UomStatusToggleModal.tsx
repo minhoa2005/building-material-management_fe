@@ -76,20 +76,20 @@ const UomStatusSession: React.FC<UomStatusToggleModalProps> = ({
         {errorMsg && <Alert type="error" showIcon message={errorMsg} />}
 
         {!nextStatus ? (
-          <p className="text-sm text-slate-600">
-            Khi ngừng dùng, đơn vị <strong className="text-slate-900">{uom.name}</strong> sẽ không
+          <p className="text-sm text-text-secondary">
+            Khi ngừng dùng, đơn vị <strong className="text-text-main">{uom.name}</strong> sẽ không
             chọn được cho sản phẩm hoặc phiếu mới. Các phiếu đã tạo trước đây vẫn giữ nguyên thông tin cũ.
           </p>
         ) : (
-          <p className="text-sm text-slate-600">
-            Mở lại đơn vị <strong className="text-slate-900">{uom.name}</strong> để cho phép
+          <p className="text-sm text-text-secondary">
+            Mở lại đơn vị <strong className="text-text-main">{uom.name}</strong> để cho phép
             chọn lại trong sản phẩm và phiếu nhập xuất.
           </p>
         )}
 
         <div>
-          <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-            Lý do thay đổi <span className="text-rose-500">*</span>
+          <label className="block text-xs font-semibold text-text-secondary mb-1">
+            Lý do thay đổi <span className="text-status-danger">*</span>
           </label>
           <Input.TextArea
             value={reason}
@@ -101,7 +101,7 @@ const UomStatusSession: React.FC<UomStatusToggleModalProps> = ({
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+        <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
           <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isLoading}>
             Hủy
           </Button>

@@ -30,8 +30,7 @@ import {
   type CommandReceipt,
 } from "@shared/lib/commandReceipt";
 import { ExcelDocumentExportButton } from "@shared/components/ExcelExportButton";
-import { useHasPermission, useNavigateBack } from "@shared/hooks";
-import { quantityError } from "@features/return-workflows/quantity";
+import { useDebounce, useHasPermission, useNavigateBack } from "@shared/hooks";
 import { CancelDraftModal } from "../components/CancelDraftModal";
 import {
   CorrectionBlockersModal,
@@ -62,20 +61,26 @@ import {
 } from "../components/InspectionLinesGrid";
 import {
   describeQuantities,
-  lineQuantities,
+  inspectionQuantityErrors,
   sumQuantities,
+  type InspectionDraftLine,
 } from "../components/inspectionQuantities";
 
 type RowErrors = Record<
   number,
-  { enteredQty?: string; lotId?: string; destinationLocationId?: string }
+  { lotId?: string; destinationLocationId?: string }
 >;
+type FormErrors = {
+  formKey: string | undefined;
+  quantities: Record<number, string>;
+  rows?: RowErrors;
+};
 type Draft = {
   deliveryReference: string;
   deliveredBy: string;
   delivererContact: string;
   arrivedAt: string;
-  lines: InspectionLineItem[];
+  lines: InspectionDraftLine[];
 };
 
 export function toLocalInputValue(date: Date) {
@@ -193,7 +198,7 @@ export const InspectionFormPage: React.FC = () => {
     value: po.id,
     label: [po.documentNo, po.supplier?.name, po.warehouse?.name]
       .filter(Boolean)
-      .join(" · "),
+      .join(", "),
   }));
   if (targetPoId && !poOptions.some((option) => option.value === targetPoId)) {
     poOptions.unshift({
@@ -212,7 +217,7 @@ export const InspectionFormPage: React.FC = () => {
     useLazyGetCorrectionPreflightQuery();
   const [initialDate] = useState(() => toLocalInputValue(new Date()));
   const [override, setOverride] = useState<{ key: string; form: Draft }>();
-  const [formErrors, setFormErrors] = useState<RowErrors>({});
+  const [formErrors, setFormErrors] = useState<FormErrors>();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<
     "draft" | "confirm" | null
@@ -275,13 +280,27 @@ export const InspectionFormPage: React.FC = () => {
               : undefined),
         })),
   };
-  const form =
-    override?.key === formKey ? (override?.form ?? initial) : initial;
+  const editedForm = override?.key === formKey ? override?.form : undefined;
+  const form = editedForm ?? initial;
   const { lines, deliveryReference, deliveredBy, delivererContact, arrivedAt } =
     form;
+  const currentErrors = formErrors?.formKey === formKey ? formErrors : undefined;
+  const checkEditedQuantities = useDebounce((next?: InspectionDraftLine[]) => {
+    if (!context || !next || next !== editedForm?.lines) return;
+    const rows = currentErrors?.rows;
+    const quantities = inspectionQuantityErrors(context, next, Boolean(rows));
+    setFormErrors({ formKey, quantities, rows });
+  });
   const change = (patch: Partial<Draft>) => {
     if (!formKey || working || retry) return;
     setOverride({ key: formKey, form: { ...form, ...patch } });
+  };
+  const changeLines = (next: InspectionDraftLine[]) => {
+    if (next.length !== lines.length && currentErrors) {
+      setFormErrors({ ...currentErrors, quantities: {} });
+    }
+    change({ lines: next });
+    checkEditedQuantities(next);
   };
   const isConfirmed = inspectionDoc?.workflowStatus === "CONFIRMED";
   const isCancelled = inspectionDoc?.workflowStatus === "CANCELLED";
@@ -318,39 +337,9 @@ export const InspectionFormPage: React.FC = () => {
       message.error(headerError);
       return null;
     }
-    // Split rows share one PO line: compare their accepted total with what the PO still allows.
-    const accepted = new Map<string, number>();
-    lines.forEach((row) => {
-      if (row.ownershipDecision !== "ACCEPT") return;
-      accepted.set(
-        row.poLineId,
-        (accepted.get(row.poLineId) ?? 0) +
-          (lineQuantities(activeContext, row).base ?? 0),
-      );
-    });
-    const overHeadroom = (poLineId: string) => {
-      const headroom = Number(
-        activeContext.quantities?.find((row) => row?.lineId === poLineId)
-          ?.acceptanceHeadroomQtyBase ?? 0,
-      );
-      return (accepted.get(poLineId) ?? 0) > headroom + 1e-9;
-    };
-    const errors: RowErrors = {};
+    const quantities = inspectionQuantityErrors(activeContext, lines);
+    const rows: RowErrors = {};
     lines.forEach((row, i) => {
-      const { cartonUnit, loose } = lineQuantities(activeContext, row);
-      const enteredQty =
-        quantityError(row.enteredQty) ??
-        (cartonUnit &&
-        row.enteredUnit === cartonUnit &&
-        !Number.isInteger(Number(row.enteredQty))
-          ? "Số thùng phải là số nguyên — nhập phần lẻ ở dòng riêng"
-          : undefined) ??
-        (row.packagingCondition === "SEALED" && loose > 0
-          ? "Hàng nguyên thùng phải đủ số viên theo quy cách — phần lẻ ghi dòng riêng là hàng lẻ"
-          : undefined) ??
-        (row.ownershipDecision === "ACCEPT" && overHeadroom(row.poLineId)
-          ? "Tổng nhận vượt số lượng đơn mua còn lại"
-          : undefined);
       const lotId = !row.lotId ? "Chưa chọn lô" : undefined;
       const destinationLocationId =
         row.ownershipDecision === "ACCEPT" &&
@@ -361,11 +350,11 @@ export const InspectionFormPage: React.FC = () => {
         )
           ? "Chưa chọn bãi nhận hàng"
           : undefined;
-      if (enteredQty || lotId || destinationLocationId)
-        errors[i] = { enteredQty, lotId, destinationLocationId };
+      if (lotId || destinationLocationId)
+        rows[i] = { lotId, destinationLocationId };
     });
-    setFormErrors(errors);
-    if (Object.keys(errors).length) return null;
+    setFormErrors({ formKey, quantities, rows });
+    if (Object.keys(quantities).length || Object.keys(rows).length) return null;
     return {
       expectedPoVersion,
       arrivedAt: new Date(arrivedAt).toISOString(),
@@ -536,7 +525,7 @@ export const InspectionFormPage: React.FC = () => {
       const preflight = res.data;
       if (preflight.eligible && preflight.blockers.length === 0) {
         setBlockerModal(null);
-        setFormErrors({});
+        setFormErrors(undefined);
         setOverride(undefined);
         setCorrectionVersion(
           Math.max(inspectionDoc.version, preflight.inspectionVersion),
@@ -564,7 +553,7 @@ export const InspectionFormPage: React.FC = () => {
   const exitCorrection = () => {
     setCorrectionTargetId(null);
     setCorrectionSnapshot(null);
-    setFormErrors({});
+    setFormErrors(undefined);
     setOverride(undefined);
   };
 
@@ -727,7 +716,7 @@ export const InspectionFormPage: React.FC = () => {
                 ? `Phiếu kiểm thay thế cho phiếu ${previousInspectionNo}`
                 : "Phiếu kiểm thay thế cho phiếu trước đó"}
               {inspectionDoc.header.correctionReason
-                ? ` · Lý do: ${inspectionDoc.header.correctionReason}`
+                ? `, Lý do: ${inspectionDoc.header.correctionReason}`
                 : ""}
             </>
           }
@@ -750,13 +739,13 @@ export const InspectionFormPage: React.FC = () => {
       {/* Thông tin chung + Theo dõi tình trạng (2 khối 8:4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Khung Thông tin chung (8 cột) */}
-        <Card className="lg:col-span-8 rounded-lg border border-slate-200 bg-white">
-          <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">
+        <Card className="lg:col-span-8 rounded-md border border-border-divider bg-white">
+          <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2 mb-4">
             Thông tin chung
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Đơn mua hàng *
               </label>
               {choosePo ? (
@@ -777,7 +766,7 @@ export const InspectionFormPage: React.FC = () => {
                   options={poOptions}
                   onChange={(poId: string) => {
                     setOverride(undefined);
-                    setFormErrors({});
+                    setFormErrors(undefined);
                     setSearchParams({ poId });
                   }}
                 />
@@ -790,9 +779,9 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">Nhà cung cấp</label>
+              <label className="block text-text-secondary mb-1">Nhà cung cấp</label>
               {targetPoId && poDetailQuery.isFetching && !poData ? (
-                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                <div className="flex h-8 items-center rounded-sm border border-border-divider bg-bg-surface/40 px-3">
                   <InlineValueSkeleton
                     ariaLabel="Đang tải nhà cung cấp"
                     className="w-32"
@@ -809,11 +798,11 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Kho tiếp nhận *
               </label>
               {targetPoId && poDetailQuery.isFetching && !poData ? (
-                <div className="flex h-8 items-center rounded border border-border-divider bg-bg-surface/40 px-3">
+                <div className="flex h-8 items-center rounded-sm border border-border-divider bg-bg-surface/40 px-3">
                   <InlineValueSkeleton
                     ariaLabel="Đang tải kho tiếp nhận"
                     className="w-28"
@@ -830,7 +819,7 @@ export const InspectionFormPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Số phiếu giao NCC
               </label>
               <Input
@@ -842,7 +831,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Người giao hàng
               </label>
               <Input
@@ -854,7 +843,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 SĐT người giao
               </label>
               <Input
@@ -874,7 +863,7 @@ export const InspectionFormPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">
+              <label className="block text-text-secondary mb-1">
                 Thời điểm nhận *
               </label>
               <Input
@@ -889,14 +878,14 @@ export const InspectionFormPage: React.FC = () => {
         </Card>
 
         {/* Khung Theo dõi tình trạng (4 cột) */}
-        <Card className="lg:col-span-4 rounded-lg border border-slate-200 bg-white">
+        <Card className="lg:col-span-4 rounded-md border border-border-divider bg-white">
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2">
               Theo dõi tình trạng
             </h3>
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-700">Trạng thái:</span>
+                <span className="font-medium text-text-secondary">Trạng thái:</span>
                 <Tag
                   color={
                     isConfirmed ? "success" : isCancelled ? "error" : "warning"
@@ -909,9 +898,9 @@ export const InspectionFormPage: React.FC = () => {
                       : "Bản nháp"}
                 </Tag>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <span className="font-medium text-slate-700">Nhập kho:</span>
-                <strong className="text-right text-emerald-700 font-semibold tabular-nums">
+              <div className="flex items-center justify-between gap-2 border-t border-border-divider pt-3">
+                <span className="font-medium text-text-secondary">Nhập kho:</span>
+                <strong className="text-right text-status-success font-semibold tabular-nums">
                   {acceptedSummary.matched.length
                     ? acceptedSummary.text
                     : lines.length
@@ -921,15 +910,15 @@ export const InspectionFormPage: React.FC = () => {
               </div>
               {custodySummary.hasQty && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-700">Tạm giữ:</span>
-                  <strong className="text-right text-amber-700 font-semibold tabular-nums">
+                  <span className="font-medium text-text-secondary">Tạm giữ:</span>
+                  <strong className="text-right text-text-main font-semibold tabular-nums">
                     {custodySummary.text}
                   </strong>
                 </div>
               )}
               {rejectedSummary.hasQty && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-700">Từ chối:</span>
+                  <span className="font-medium text-text-secondary">Từ chối:</span>
                   <strong className="text-right text-status-danger font-semibold tabular-nums">
                     {rejectedSummary.text}
                   </strong>
@@ -941,10 +930,10 @@ export const InspectionFormPage: React.FC = () => {
       </div>
 
       {/* Bảng Chi Tiết Hàng Hóa (Editable Grid) */}
-      <Card className="rounded-lg border border-slate-200 bg-white">
+      <Card className="rounded-md border border-border-divider bg-white">
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <h3 className="text-sm font-bold text-slate-800">
+          <div className="flex items-center justify-between border-b border-border-divider pb-2">
+            <h3 className="text-sm font-bold text-text-main">
               Chi tiết kiểm hàng
             </h3>
           </div>
@@ -986,9 +975,10 @@ export const InspectionFormPage: React.FC = () => {
               context={context}
               readOnly={locked}
               compareWithPo={compareWithPo}
-              onChange={(next) => change({ lines: next })}
+              onChange={changeLines}
               refreshContext={() => contextQuery.refetch()}
-              errors={formErrors}
+              errors={currentErrors?.rows}
+              quantityErrors={currentErrors?.quantities}
             />
           )}
         </div>
@@ -1038,7 +1028,7 @@ export const InspectionFormPage: React.FC = () => {
             setCorrectionSnapshot(null);
             setCorrectionTargetId(null);
             setOverride(undefined);
-            setFormErrors({});
+            setFormErrors(undefined);
             navigate(`/inspections/${encodeURIComponent(newId)}`);
           }}
         />

@@ -18,7 +18,10 @@ export function quantityLabel(quantity: string | undefined, line: Entity) {
 export function WorkflowQuantityInput({ value = '', onChange, line, label, id, disabled, allowFractionalCartons }: {
   value?: string; onChange?: (value: string) => void; line?: Entity; label: string; id?: string; disabled?: boolean; allowFractionalCartons?: boolean;
 }) {
-  return (line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage) ? <CartonQtyInput value={value} onChange={next => onChange?.(next)}
-    perCarton={line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage} baseUnit={line?.baseUnitSnapshot || 'đơn vị gốc'} label={label} disabled={disabled} allowFractionalCartons={allowFractionalCartons} />
+  const perCarton = line?.baseUnitsPerPackage || line?.packagingSnapshot?.baseUnitsPerPackage;
+  const unit = line?.baseUnitSnapshot || 'đơn vị gốc';
+  return perCarton ? <div className="min-w-0 space-y-1"><CartonQtyInput value={value} onChange={next => onChange?.(next)}
+    perCarton={perCarton} baseUnit={unit} label={label} disabled={disabled} allowFractionalCartons={allowFractionalCartons} />
+    <div className="text-sm text-text-secondary">1 thùng = {perCarton} {unit.toLocaleLowerCase('vi-VN')}</div></div>
     : <Input id={id} aria-label={label} inputMode="decimal" suffix={line?.baseUnitSnapshot} value={value} disabled={disabled} onChange={event => onChange?.(event.target.value)} />;
 }

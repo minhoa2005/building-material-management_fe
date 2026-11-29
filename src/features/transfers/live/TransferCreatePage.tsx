@@ -25,7 +25,7 @@ import {
 import { useHasPermission, getCurrentUser } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { compareDecimal } from '@shared/lib/decimal';
-import { transferStockSummary } from './stockSummary';
+import { productsWithSourceStock, transferStockSummary } from './stockSummary';
 import { transferUnitChoices } from './unitChoices';
 import { lotSources, requestQuantityBase, sourceQuantityError, sourceQuantityTotal, validQuantity } from './sourceLocations';
 import { TransferSourceLocations } from './TransferSourceLocations';
@@ -117,6 +117,12 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
   const products = optionsData?.products ?? [];
   const product = products.find((item) => item.id === form.productId);
+  // Only products the source warehouse can actually supply are offered; already chosen ones stay visible.
+  const productChoices = useMemo(() => {
+    const stocked = productsWithSourceStock(optionsData);
+    const kept = new Set([form.productId, ...lines.map(line => line.productId)]);
+    return (optionsData?.products ?? []).filter(item => item.isActive !== false && (stocked.has(item.id) || kept.has(item.id)));
+  }, [optionsData, form.productId, lines]);
   const batches = useMemo(
     () => (optionsData?.batches ?? []).filter((batch) => batch.productId === form.productId),
     [optionsData, form.productId],
@@ -221,7 +227,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
         const badLocation = line.sourceLocations.find(row => sourceQuantityError(row, stock.find(candidate => candidate.sourceBalanceId === row.sourceBalanceId), rowProduct?.wholeBaseUnits !== false));
         const quantity = getRequestedBase(line);
         if (badLocation || quantity === null || compareDecimal(sourceQuantityTotal(line.sourceLocations), quantity) > 0) {
-          setError(`${line.name}${badLocation ? ` · Ô ${badLocation.locationCode}` : ''}: kiểm tra lại số lượng phân bổ trong dòng hàng.`);
+          setError(`${line.name}${badLocation ? `, Ô ${badLocation.locationCode}` : ''}: kiểm tra lại số lượng phân bổ trong dòng hàng.`);
           return;
         }
       }
@@ -297,14 +303,13 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       dataIndex: 'enteredQty',
       key: 'enteredQty',
       align: 'right',
-      render: (qty: string, line, index) => line.sourceLocations?.length ? <span className="tabular-nums">{qty}</span> : <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
+      render: (qty: string, line, index) => <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
         disabled={disabled} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
     },
     {
       title: 'Đơn vị',
       key: 'unit',
       render: (_val, line, index) => {
-        if (line.sourceLocations?.length) return line.enteredUnitLabel || line.enteredUnit;
         const choices = transferUnitChoices(optionsData, line.productId, line.lotId);
         const available = choices.some(unit => unit.code === line.enteredUnit);
         return <Select aria-label={`Đơn vị ${line.name}`} className="w-full min-w-40" value={line.enteredUnit}
@@ -317,11 +322,23 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     {
       title: 'Vị trí lấy hàng',
       key: 'sourceLocations',
-      render: (_val, line) => line.sourceLocations?.length ? (
-        <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
-          {line.sourceLocations.map(row => <li key={row.sourceBalanceId}>{row.locationCode} · {row.qtyBase} {line.baseUnit}</li>)}
-        </ul>
-      ) : '—',
+      render: (_val, line, index) => {
+        if (!line.lotId) return '—';
+        const rowProduct = products.find(item => item.id === line.productId);
+        const unit = transferUnitChoices(optionsData, line.productId, line.lotId).find(choice => choice.code === line.enteredUnit);
+        const rowWhole = rowProduct?.wholeBaseUnits !== false;
+        const rowRequested = rowProduct && unit
+          ? requestQuantityBase(line.enteredQty, unit.factor, rowProduct.baseUnit, unit.code, null, rowWhole) : null;
+        if (options.isFetching && !optionsData) return <Loader text="Đang tải tồn kho nguồn…" />;
+        return (
+          <div className="min-w-72">
+            <TransferSourceLocations stock={lotSources(optionsData, line.productId, line.lotId)} rows={line.sourceLocations ?? []}
+              baseUnit={line.baseUnit ?? rowProduct?.baseUnit ?? ''} baseUnitCode={rowProduct?.baseUnit} unit={unit}
+              wholeBaseUnits={rowWhole} requestedBase={rowRequested} disabled={disabled}
+              onChange={sourceLocations => setLines(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, sourceLocations } : row))} />
+          </div>
+        );
+      },
     },
     {
       title: 'Thao tác',
@@ -376,7 +393,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                 <div className="flex items-center gap-2">
                   <SwapOutlined className="text-brand" />
                   <div className="whitespace-normal">
-                    <h2 className="m-0 text-base font-semibold text-text-main">Bước 1 · Chọn tuyến kho điều chuyển</h2>
+                    <h2 className="m-0 text-base font-semibold text-text-main">Bước 1, Chọn tuyến kho điều chuyển</h2>
                     <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
                       Chọn kho nguồn xuất hàng và kho đích nhận hàng.
                     </p>
@@ -387,7 +404,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
               <div className="space-y-4">
                 {!initial && (
                   <div className="min-w-0 md:max-w-sm">
-                    <label htmlFor="transfer-direction" className="mb-1.5 block text-xs font-semibold text-text-main">Chiều yêu cầu</label>
+                    <label htmlFor="transfer-direction" className="mb-2 block text-xs font-semibold text-text-main">Chiều yêu cầu</label>
                     <Select id="transfer-direction" aria-label="Chiều yêu cầu" className="w-full" disabled={disabled || lines.length > 0} value={pullChoice ? 'PULL' : 'PUSH'}
                       options={[{ value: 'PUSH', label: 'Chuyển hàng từ kho của tôi đi' }, { value: 'PULL', label: 'Xin hàng về kho của tôi' }]}
                       onChange={(value) => { setPullChoice(value === 'PULL'); setForm((current) => ({ ...current, ...emptyProductFields, sourceWarehouseId: '', destinationWarehouseId: '' })); }} />
@@ -395,7 +412,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                 )}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="min-w-0">
-                    <label htmlFor="transfer-source-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                    <label htmlFor="transfer-source-wh" className="mb-2 block text-xs font-semibold text-text-main">
                       Kho nguồn <span className="text-text-danger">*</span>
                     </label>
                     <Select
@@ -427,7 +444,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                   </div>
 
                   <div className="min-w-0">
-                    <label htmlFor="transfer-dest-wh" className="mb-1.5 block text-xs font-semibold text-text-main">
+                    <label htmlFor="transfer-dest-wh" className="mb-2 block text-xs font-semibold text-text-main">
                       Kho đích <span className="text-text-danger">*</span>
                     </label>
                     <Select
@@ -453,10 +470,10 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                 </div>
 
                 {sourceWh && destWh && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border-brand-soft bg-bg-brand-soft/60 px-3.5 py-2 text-sm text-text-main">
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border-brand-soft bg-bg-brand-soft/60 px-4 py-2 text-sm text-text-main">
                     <span className="text-xs font-medium text-text-secondary">Tuyến chuyển:</span>
                     <strong>{sourceWh.name || sourceWh.code}</strong>
-                    <span className="text-text-brand">→</span>
+                    <span className="text-text-secondary">đến</span>
                     <strong className="text-text-brand">{destWh.name || destWh.code}</strong>
                   </div>
                 )}
@@ -467,7 +484,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
               className="mb-0!"
               title={
                 <div className="whitespace-normal">
-                  <h2 className="m-0 text-base font-semibold text-text-main">Bước 2 · Chọn gạch đưa vào đơn</h2>
+                  <h2 className="m-0 text-base font-semibold text-text-main">Bước 2, Chọn gạch đưa vào đơn</h2>
                   <p className="m-0 mt-0.5 text-xs font-normal text-text-secondary">
                     Chọn sản phẩm và nhập số lượng yêu cầu. Khi chỉ định lô, bạn có thể phân bổ số lượng theo từng ô lấy hàng.
                   </p>
@@ -476,15 +493,15 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
             >
               <div className="space-y-4">
                 {!form.sourceWarehouseId && (
-                  <div className="rounded-lg border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
+                  <div className="rounded-md border border-border-divider bg-bg-surface/60 px-4 py-3 text-sm text-text-secondary">
                     Vui lòng chọn <strong className="text-text-main">Kho nguồn</strong> ở Bước 1 trước để nạp danh sách gạch của kho.
                   </div>
                 )}
 
-                <div className="space-y-3 rounded-lg border border-border-divider bg-bg-surface/50 p-4">
+                <div className="space-y-3 rounded-md border border-border-divider bg-bg-surface/50 p-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
-                      <label htmlFor="transfer-product-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      <label htmlFor="transfer-product-select" className="mb-2 block text-xs font-semibold text-text-main">
                         Sản phẩm {!lines.length && <span className="text-text-danger">*</span>}
                       </label>
                       <Select
@@ -493,21 +510,20 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                         className="w-full"
                         showSearch
                         optionFilterProp="label"
-                        placeholder="Chọn sản phẩm"
-                        disabled={disabled || !form.sourceWarehouseId || !products.length}
+                        placeholder={form.sourceWarehouseId && optionsData && !productChoices.length ? 'Kho nguồn chưa có hàng khả dụng' : 'Chọn sản phẩm'}
+                        disabled={disabled || !form.sourceWarehouseId || !productChoices.length}
                         value={form.productId || undefined}
                         onChange={(value) => setProduct((value as string) ?? '')}
-                        options={products
-                          .filter((item) => item.isActive !== false)
+                        options={productChoices
                           .map((item) => ({
                             value: item.id,
-                            label: `${item.sku} · ${item.name}`,
+                            label: `${item.sku}, ${item.name}`,
                           }))}
                       />
                     </div>
 
                     <div className="min-w-0">
-                      <label htmlFor="transfer-lot-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      <label htmlFor="transfer-lot-select" className="mb-2 block text-xs font-semibold text-text-main">
                         Lô hàng
                       </label>
                       <Select
@@ -531,7 +547,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                     </div>
 
                     <div className="min-w-0">
-                      <label htmlFor="transfer-unit-select" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      <label htmlFor="transfer-unit-select" className="mb-2 block text-xs font-semibold text-text-main">
                         Đơn vị
                       </label>
                       <Select
@@ -551,7 +567,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                     </div>
 
                     <div className="min-w-0">
-                      <label htmlFor="transfer-qty-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                      <label htmlFor="transfer-qty-input" className="mb-2 block text-xs font-semibold text-text-main">
                         Số lượng yêu cầu ({selectedUnit?.code ?? product?.baseUnit ?? 'đơn vị'})
                       </label>
                       <Input
@@ -576,14 +592,14 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
                   {form.sourceWarehouseId && options.isFetching && <Loader text="Đang tải tồn kho nguồn…" />}
                   {product && selectedBatch && !options.isFetching && !options.error && (
-                    <TransferSourceLocations stock={sourceStock} rows={form.sourceLocations} baseUnit={baseUnitLabel ?? product.baseUnit}
+                    <TransferSourceLocations stock={sourceStock} rows={form.sourceLocations} baseUnit={baseUnitLabel ?? product.baseUnit} baseUnitCode={product.baseUnit} unit={selectedUnit}
                       wholeBaseUnits={wholeBaseUnits} requestedBase={requestedBase} disabled={disabled}
                       onChange={sourceLocations => setForm(current => ({ ...current, sourceLocations }))} />
                   )}
                   {product && !options.isFetching && !options.error && (
                     <section aria-label="Tồn kho nguồn" className="min-w-0 space-y-2" aria-live="polite">
                       <h3 className="m-0 text-sm font-semibold text-text-main">
-                        Tồn kho nguồn · {selectedBatch ? `Lô ${selectedBatch.manufacturerLot}` : 'Tất cả lô'}
+                        Tồn kho nguồn, {selectedBatch ? `Lô ${selectedBatch.manufacturerLot}` : 'Tất cả lô'}
                       </h3>
                       <Table rowKey="unit" size="small" pagination={false} dataSource={stockSummary} tableLayout="fixed"
                         columns={[
@@ -644,10 +660,10 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
             <SectionCard
               className="mb-0!"
-              title={<h2 className="m-0 text-base font-semibold text-text-main">Bước 3 · Lý do điều chuyển</h2>}
+              title={<h2 className="m-0 text-base font-semibold text-text-main">Bước 3, Lý do điều chuyển</h2>}
             >
               <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {QUICK_TRANSFER_REASONS.map((sample) => (
                     <Button
                       key={sample}
@@ -662,7 +678,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                   ))}
                 </div>
                 <div>
-                  <label htmlFor="transfer-reason-input" className="mb-1.5 block text-xs font-semibold text-text-main">
+                  <label htmlFor="transfer-reason-input" className="mb-2 block text-xs font-semibold text-text-main">
                     Lý do <span className="text-text-danger">*</span>
                   </label>
                   <Input.TextArea

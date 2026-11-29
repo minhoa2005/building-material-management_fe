@@ -6,7 +6,10 @@ import { COLORS } from './colors';
 
 const tokens: ThemeConfig['token'] = {
   colorPrimary: COLORS.brand.primary,
-  borderRadius: 10,
+  borderRadius: 8,
+  borderRadiusXS: 4,
+  borderRadiusSM: 8,
+  borderRadiusLG: 16,
   fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   controlHeight: 40,
   controlHeightSM: 32,
@@ -18,7 +21,12 @@ export function getAntdTheme(mode: ThemeMode): ThemeConfig {
   return {
     token: tokens,
     components: {
+      Modal: { borderRadiusLG: 20 },
+      Card: { borderRadiusLG: 16 },
       Button: {
+        borderRadius: 8,
+        borderRadiusSM: 8,
+        borderRadiusLG: 12,
         controlHeight: 40,
         controlHeightSM: 32,
         controlHeightLG: 48,

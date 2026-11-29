@@ -23,6 +23,7 @@ import {
   SUPPLIER_FIELD_LIMITS,
   SUPPLIER_STATUS_META,
 } from '@features/suppliers/constants';
+import { formatDateTimeVi } from '@shared/lib/format';
 
 export interface SupplierEditModalProps {
   supplier: SupplierDetailItem;
@@ -200,7 +201,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
           Cập nhật:{' '}
           <span className="text-text-main">
             {currentSupplier.updatedAt
-              ? new Date(currentSupplier.updatedAt).toLocaleString('vi-VN')
+              ? formatDateTimeVi(currentSupplier.updatedAt)
               : '—'}
           </span>
         </span>
@@ -325,7 +326,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
                 Định danh &amp; Pháp lý
               </h3>
 
-              <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
                 <Form.Item
                   label="Mã nhà cung cấp"
                   extra="Mã cố định, không thể chỉnh sửa sau khi tạo."
@@ -381,7 +382,7 @@ export const SupplierEditModal: React.FC<SupplierEditModalProps> = ({
                 Liên hệ &amp; Địa chỉ
               </h3>
 
-              <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
                 <Form.Item
                   name="contactName"
                   label="Người đại diện / Liên hệ"

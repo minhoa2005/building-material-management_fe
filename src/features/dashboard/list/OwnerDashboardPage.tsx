@@ -1,8 +1,9 @@
 ﻿import {
-  AlertOutlined, AuditOutlined, ClockCircleOutlined, DashboardOutlined, FileDoneOutlined, HistoryOutlined,
+  AlertOutlined, AuditOutlined, ClockCircleOutlined, DashboardOutlined,HistoryOutlined,
   InboxOutlined, LineChartOutlined, ReloadOutlined, SafetyCertificateOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { isOperationalShortcutVisible } from '@config/salesVisibility';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, DetailPageSkeleton, EmptyState, PageContainer, PageHeader, Table, Tag } from '@shared/ui';
@@ -15,7 +16,7 @@ function Kpi({ icon, label, value, hint, to }: { icon: ReactNode; label: string;
   const body = (
     <Card className="h-full transition-shadow hover:shadow-md">
       <div className="flex items-start gap-4">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-bg-brand-soft text-(length:--font-size-lg) text-text-brand">{icon}</span>
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-bg-brand-soft text-(length:--font-size-lg) text-text-brand">{icon}</span>
         <div className="min-w-0">
           <p className="text-(length:--font-size-sm) text-text-secondary">{label}</p>
           <p className="text-(length:--font-size-2xl) font-bold tabular-nums text-text-main">{value.toLocaleString('vi-VN')}</p>
@@ -27,14 +28,14 @@ function Kpi({ icon, label, value, hint, to }: { icon: ReactNode; label: string;
   return to ? <Link to={to} className="block h-full" aria-label={`${label}: ${value}`}>{body}</Link> : body;
 }
 
-function Approvals({ data }: { data: OwnerDashboard }) {
+function Approvals({ queues }: { queues: OwnerDashboard['approvals'] }) {
   return (
     <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><AuditOutlined aria-hidden="true" />Việc chờ phê duyệt</span>} className="h-full">
-      {data.kpis.pendingApprovals === 0 ? (
+      {queues.every(queue => queue.count === 0) ? (
         <EmptyState variant="simple" description="Không có việc nào đang chờ bạn phê duyệt." />
       ) : (
         <ul className="divide-y divide-border-divider" aria-label="Việc chờ phê duyệt">
-          {data.approvals.map((queue) => (
+          {queues.map((queue) => (
             <li key={queue.key} className="py-3 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
                 <Link to={queue.href} className="font-medium text-text-main hover:text-text-brand">{queue.label}</Link>
@@ -65,7 +66,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
         <section aria-labelledby="dash-low-stock">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 id="dash-low-stock" className="font-semibold text-text-main">Dưới ngưỡng tối thiểu</h3>
-            <Link to="/settings/sales-policy" className="text-(length:--font-size-sm) text-text-brand">Xem tất cả</Link>
+            <Link to="/inventory/stock-alerts" className="text-(length:--font-size-sm) text-text-brand">Xem tất cả</Link>
           </div>
           {data.warnings.lowStock.length === 0 ? (
             <p className="text-(length:--font-size-sm) text-text-secondary">
@@ -76,7 +77,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
               {data.warnings.lowStock.map((row) => (
                 <li key={`${row.product.id}:${row.warehouse.id}`} className="flex items-start justify-between gap-2">
                   <Link to={`/products/${row.product.id}`} className="min-w-0">
-                    <span className="block truncate font-medium text-text-main">{row.product.sku} · {row.product.name}</span>
+                    <span className="block truncate font-medium text-text-main">{row.product.sku}, {row.product.name}</span>
                     <span className="block text-(length:--font-size-sm) text-text-secondary">{row.warehouse.name}</span>
                   </Link>
                   <span className="shrink-0 text-right text-(length:--font-size-sm) tabular-nums">
@@ -102,7 +103,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
             <ul className="space-y-1">
               {data.warnings.agingLots.items.map((lot) => (
                 <li key={lot.id} className="flex justify-between gap-2 text-(length:--font-size-sm)">
-                  <Link to={lot.href} className="truncate text-text-main hover:text-text-brand">{lot.sku} · Lô {lot.lot}</Link>
+                  <Link to={lot.href} className="truncate text-text-main hover:text-text-brand">{lot.sku}, Lô {lot.lot}</Link>
                   <span className="shrink-0 tabular-nums text-text-secondary">từ {dayjs(lot.since).format('DD/MM/YYYY')}</span>
                 </li>
               ))}
@@ -131,6 +132,7 @@ export const OwnerDashboardPage: FC = () => {
     );
   }
   const { kpis } = dashboard;
+  const approvals = dashboard.approvals.filter(queue => isOperationalShortcutVisible(queue.href));
   return (
     <PageContainer>
       <PageHeader
@@ -140,20 +142,19 @@ export const OwnerDashboardPage: FC = () => {
         breadcrumbItems={[TITLE]}
         extra={<>
           <Button variant="outline" leftIcon={<ReloadOutlined aria-hidden="true" />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
-          <Button variant="outline" leftIcon={<FileDoneOutlined aria-hidden="true" />} to="/settings/sales-policy">Chính sách & ngưỡng kho</Button>
           <Button leftIcon={<LineChartOutlined aria-hidden="true" />} to="/reports/stock-balance">Báo cáo nhập xuất tồn</Button>
         </>}
       />
 
       <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={kpis.pendingApprovals} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
-        <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`trên ${kpis.thresholdsConfigured} ngưỡng đã đặt`} to="/settings/sales-policy" />
+        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={approvals.reduce((total, queue) => total + queue.count, 0)} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
+        <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`${kpis.nearThresholdItems ? `${kpis.nearThresholdItems} mặt hàng sắp hết, ` : ''}trên ${kpis.thresholdsConfigured} ngưỡng`} to="/inventory/stock-alerts" />
         <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" to="/defective-goods" />
-        <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm · ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
+        <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm, ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7"><Approvals data={dashboard} /></div>
+        <div className="min-w-0 lg:col-span-7"><Approvals queues={approvals} /></div>
         <div className="min-w-0 lg:col-span-5"><Warnings data={dashboard} /></div>
       </div>
 
@@ -179,8 +180,8 @@ export const OwnerDashboardPage: FC = () => {
             <ul className="space-y-3">
               {dashboard.recentDecisions.map((event) => (
                 <li key={event.id} className="text-(length:--font-size-sm)">
-                  <p className="font-medium text-text-main">{event.actor} · {event.actionLabel}</p>
-                  <p className="text-text-secondary">{event.subjectLabel} · <span className="font-mono">{event.subjectId}</span> · {dayjs(event.occurredAt).format('HH:mm DD/MM/YYYY')}</p>
+                  <p className="font-medium text-text-main">{event.actor}, {event.actionLabel}</p>
+                  <p className="text-text-secondary">{event.subjectLabel}, <span className="font-mono">{event.subjectId}</span>, {dayjs(event.occurredAt).format('HH:mm DD/MM/YYYY')}</p>
                 </li>
               ))}
             </ul>

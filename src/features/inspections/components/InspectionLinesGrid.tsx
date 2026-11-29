@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   DeleteOutlined,
+  ExclamationCircleOutlined,
   PlusOutlined,
   ScissorOutlined,
 } from "@ant-design/icons";
@@ -29,24 +30,26 @@ import {
   lineUnit,
   sumQuantities,
   unitFactor,
+  type InspectionDraftLine,
 } from "./inspectionQuantities";
 
 /** API limit for one inspection record. */
 export const MAX_INSPECTION_LINES = 100;
 
 export interface InspectionLinesGridProps {
-  lines: InspectionLineItem[];
+  lines: InspectionDraftLine[];
   context?: InspectionContextResponse;
   readOnly?: boolean;
   /** Compare counts with the PO's outstanding quantity; off once posting has consumed it. */
   compareWithPo?: boolean;
-  onChange: (lines: InspectionLineItem[]) => void;
+  onChange: (lines: InspectionDraftLine[]) => void;
   /** Reloads the context so a lot created from the grid shows up in the lot options. */
   refreshContext?: () => Promise<unknown>;
   errors?: Record<
     number,
-    { enteredQty?: string; lotId?: string; destinationLocationId?: string }
+    { lotId?: string; destinationLocationId?: string }
   >;
+  quantityErrors?: Record<number, string>;
 }
 
 const QUALITY_OPTIONS = [
@@ -78,8 +81,10 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   onChange,
   refreshContext,
   errors = {},
+  quantityErrors,
 }) => {
   const canCreateLot = useHasPermission("product_lot:create");
+  const quantityErrorId = useId();
   const [lotDialogIndex, setLotDialogIndex] = useState<number | null>(null);
   const [lotMenuRow, setLotMenuRow] = useState<number | null>(null);
   const receivingLocations = (context?.locations ?? [])
@@ -89,7 +94,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     .map((location) => ({
       value: location._id,
       label: location.name
-        ? `${location.name} · ${location.code}`
+        ? `${location.name}, ${location.code}`
         : location.code,
     }));
   const defaultReceivingLocationId = receivingLocations[0]?.value || "";
@@ -142,7 +147,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   const handleUpdateLine = (
     index: number,
-    patch: Partial<InspectionLineItem>,
+    patch: Partial<InspectionDraftLine>,
   ) => {
     const updated = [...lines];
     const current = updated[index];
@@ -199,6 +204,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       id: undefined,
       _id: undefined,
       enteredQty: "",
+      quantityTouched: undefined,
     });
 
     onChange(updated);
@@ -321,13 +327,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 const titledLabel = sku && sku !== baseLabel ? `${sku} - ${baseLabel}` : baseLabel;
                 return {
                   value: p._id,
-                  label: p.note ? `${titledLabel} · ${p.note}` : titledLabel,
+                  label: p.note ? `${titledLabel}, ${p.note}` : titledLabel,
                 };
               })}
             />
             {editSpecParts.length > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary leading-normal">
-                {editSpecParts.join(" · ")}
+                {editSpecParts.join(", ")}
               </div>
             )}
             {poLine?.note && (
@@ -419,10 +425,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     {
       title: "Thực nhận *",
       key: "enteredQty",
-      width: 130,
+      width: 144,
       align: "right",
       render: (_, line, idx) => {
-        const lineErr = errors[idx];
+        const quantityError = readOnly ? undefined : quantityErrors?.[idx];
+        const errorId = `${quantityErrorId}-${idx}`;
         const q = lineQuantities(context, line);
         return (
           <div className="space-y-1 text-right">
@@ -436,23 +443,39 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 inputMode="decimal"
                 size="small"
                 placeholder="0"
-                status={lineErr?.enteredQty ? "error" : undefined}
+                status={quantityError ? "error" : undefined}
+                aria-invalid={quantityError ? true : undefined}
+                aria-describedby={quantityError ? errorId : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
                 onChange={(e) =>
-                  handleUpdateLine(idx, { enteredQty: e.target.value })
+                  handleUpdateLine(idx, {
+                    enteredQty: e.target.value,
+                    quantityTouched: true,
+                  })
                 }
               />
+            )}
+            {quantityError && (
+              <div>
+                <Tooltip title={quantityError} trigger={["hover", "focus"]}>
+                  <span
+                    tabIndex={0}
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-(length:--font-size-sm) text-status-danger"
+                  >
+                    <ExclamationCircleOutlined aria-hidden="true" />
+                    <span>Giá trị không hợp lệ</span>
+                  </span>
+                </Tooltip>
+                <span id={errorId} hidden>
+                  {quantityError}
+                </span>
+              </div>
             )}
             {q.sqm !== undefined && q.sqm > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatQty(q.sqm, 6)} m²
               </div>
-            )}
-            {lineErr?.enteredQty && (
-              <span className="block text-(length:--font-size-sm) text-status-danger">
-                {lineErr.enteredQty}
-              </span>
             )}
           </div>
         );
@@ -795,7 +818,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               Xóa hết
             </Button>
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-text-secondary">
             Tổng số: {lines.length} dòng
           </span>
         </div>
@@ -811,7 +834,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 lotDialogPoLine.productSkuSnapshot,
               ]
                 .filter(Boolean)
-                .join(" · ") || lotDialogPoLine.productId,
+                .join(", ") || lotDialogPoLine.productId,
           }}
           defaults={
             lotDialogDefaults && {

@@ -43,7 +43,7 @@ export const ReplenishmentReferencesTab: React.FC<ReplenishmentReferencesTabProp
     if (!lineId) return null;
     const matched = detailData.lines.find((line) => line.id === lineId);
     if (!matched) return null;
-    return `Dòng #${matched.lineNo}${matched.product?.sku ? ` · ${matched.product.sku}` : ''}`;
+    return `Dòng #${matched.lineNo}${matched.product?.sku ? `, ${matched.product.sku}` : ''}`;
   };
 
   return (
@@ -61,7 +61,7 @@ export const ReplenishmentReferencesTab: React.FC<ReplenishmentReferencesTabProp
                 key={po.id}
                 className="p-3 rounded-md border border-border-divider bg-bg-app flex items-center justify-between gap-2 hover:border-border-brand transition-colors"
               >
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-3 min-w-0">
                   <span className="font-mono font-semibold text-brand text-xs px-2 py-0.5 bg-bg-brand-soft rounded-sm border border-border-brand-soft /* taste-skill-ignore */">
                     Đơn mua
                   </span>

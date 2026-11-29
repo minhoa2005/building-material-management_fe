@@ -39,7 +39,7 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
   | Adjacent buttons; toolbar items; filter tags | 8px | `gap-2` |
 
 - Control heights come from the theme: 32px (compact, table rows and toolbars), 40px (default), 48px (large). Primary buttons on mobile are at least 40px high.
-- Use one radius token per control family: Button, Input, Select, and Card share the same `--radius-*` token. Do not mix radii on one screen.
+- Radii follow a 4px ladder and the concentric rule (inner radius = outer radius minus the padding between them, never below 4): `--radius-xs` 4px (tags, checkboxes), `--radius-md` 8px (Button, Input, Select, up to 40px high), `--radius-lg` 12px (48px controls and items nested in a card), `--radius-xl` 16px (Card, panel, table container), `--radius-2xl` 20px (Modal, Drawer). Button, Input, and Select share one token. Supporting browsers draw these corners as continuous curves (`corner-shape: squircle`); circles and pills keep plain radii.
 - Modal and drawer widths use the `--size-modal-*` and `--size-drawer-width` tokens, not ad hoc pixel widths.
 - Group related information with whitespace and headings before adding borders or nested cards.
 - Make the page title, current context, and next action obvious. Allow one primary action per section; use secondary, text, or overflow actions for the rest.
@@ -101,6 +101,7 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
 
 - Use persistent field labels, explicit required markers, relevant units, and validation next to the affected field. Placeholders are not labels.
 - Group fields by task. Use two columns at widths of at least 1024px where reading order remains clear; use one column on mobile.
+- Keep the final note/field block at least 16px above the form action row (`space-y-4` or an equivalent tokenized gap). Keep the action row visually distinct from the note and field content; adjacent buttons still use the 8px button gap.
 - Preserve entered values after validation or request failures. Distinguish saving a draft from submitting, approving, or posting.
 - Show pending feedback and prevent duplicate submission. Show success only after the server confirms it; UI button disabling is not a substitute for server idempotency.
 - Before an irreversible or stock-affecting action, show the affected document, quantity/scope, and consequence in a confirmation dialog.
@@ -132,10 +133,10 @@ The following are domain responsibilities and UX priorities, not an exhaustive p
 
 ### Sales Staff (`sales`)
 
-- Prioritize available stock by lot/tone and Warehouse Issue Requests linked to external order references.
-- Support customer return requests and tracking; separate these requests from physical inspection and acceptance decisions.
-- Do not offer physical receipt/issue confirmation or quality-classification actions to Sales Staff.
-- WMSD is not a POS: do not add commercial sales orders, pricing/discount workflows, cashier functions, or invoices.
+- Prioritize scheduled Customer Purchase Requests (formerly Sales Orders) and standalone SALE requests that carry an external order reference. Keep the source and delivery progress visible.
+- Support Customer Returns from posted Goods Issues with the actual source lot and remaining allowance. Keep return requests separate from Warehouse inspection and Sales acceptance decisions.
+- Do not offer Warehouse picking/posting or quality-classification actions to Sales Staff. Allow customer-receipt confirmation and return decisions only when the current server capability permits them.
+- WMSD remains non-POS: Customer Purchase Requests support fulfillment scheduling. Do not add cashier, discount, invoice, or payment-processing flows.
 
 ### Accountant (`accountant`)
 
@@ -162,7 +163,7 @@ The following are domain responsibilities and UX priorities, not an exhaustive p
 - Distinguish On-hand, Available, Reserved, In-Transit, and Custody. Custody is not owned or available stock; put-away and picking are not additional stock receipts/issues.
 - Never merge stock lines in a way that loses product, lot, tone, calibre, quality, or bin identity. Do not silently substitute or mix incompatible lots.
 - Display box/piece quantities with their units and derive square metres from configured product conversion factors. Never hardcode a conversion ratio or present area as an independently editable stock balance.
-- MISA is an external reference workflow in the baseline, not a live API integration. Do not imply automatic synchronization or payment processing.
+- MISA/external order codes are human-entered references, not a live API integration. Do not imply automatic synchronization or payment processing.
 
 ## 8. States, accessibility, and responsive behavior
 

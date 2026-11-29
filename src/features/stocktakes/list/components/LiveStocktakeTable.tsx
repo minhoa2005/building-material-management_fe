@@ -4,8 +4,9 @@ import { Button, Empty, Table, Tag, type ColumnsType } from '@shared/ui';
 import type { StocktakeSummary } from '../../api';
 import { stocktakeStatusLabels } from '../../model';
 import { isFrozen } from '../liveFilters';
+import { formatDateTimeVi } from '@shared/lib/format';
 
-const dateTime = (s?: string | null) => (s ? new Date(s).toLocaleString('vi-VN') : '—');
+const dateTime = (s?: string | null) => (s ? formatDateTimeVi(s) : '—');
 
 export function buildListColumns(warehouse: (id: string) => string): ColumnsType<StocktakeSummary> {
   return [

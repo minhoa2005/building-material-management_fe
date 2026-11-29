@@ -1,14 +1,8 @@
 import { baseApi } from '@shared/lib';
 import type { ProductSpecInfo } from '@shared/components';
+import type { ApiResponse } from '@shared/api/apiResponse';
 
-export interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  code?: string;
-  fieldErrors?: Array<{ field: string; message: string }>;
-  details?: Record<string, unknown>;
-}
+export type { ApiResponse };
 
 export interface PurchaseOrderLinePreview {
   lineId: string;
@@ -76,6 +70,10 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   cancellable?: boolean;
   /** CLOSED with outstanding unreceived quantity after a receipt reversal (server-computed). */
   reopenable?: boolean;
+  /** A draft inspection or draft receipt is still open on this PO (server-computed). */
+  hasOpenReceivingWork?: boolean;
+  /** A draft inspection is open; the server refuses to close the remainder until it is confirmed or cancelled. */
+  hasDraftInspection?: boolean;
 }
 
 export interface PurchaseOrderDraftLine {

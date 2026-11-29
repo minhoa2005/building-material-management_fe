@@ -22,7 +22,7 @@ function renderComponent(requestId = 'req-120', role = 'sales') {
   );
 }
 
-describe('IssueRequestDetailPage (M-S06 · UC-83)', () => {
+describe('IssueRequestDetailPage (M-S06, UC-83)', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -48,7 +48,6 @@ describe('IssueRequestDetailPage (M-S06 · UC-83)', () => {
 
     // Header & badge
     expect(screen.getByText('YCXK-2026-0120')).toBeInTheDocument();
-    expect(screen.getByText(/M-S06 • UC-83/i)).toBeInTheDocument();
     expect(screen.getByText('Chờ Xuất Kho')).toBeInTheDocument();
     expect(screen.getByText('Gấp / Khẩn Cấp')).toBeInTheDocument();
 

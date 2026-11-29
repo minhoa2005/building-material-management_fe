@@ -37,7 +37,7 @@ export function AdjustmentLinesTable({ lines, snapshots, labels }: Props) {
         <div className="font-medium">{l.productNameSnapshot}</div>
         <div className="text-sm text-text-secondary">{l.lotId ? labels.lot(l.lotId) : 'Không gắn lô'}</div>
       </div> },
-      { title: 'Vị trí · chất lượng', key: 'location', render: (_: unknown, l) => l.variance
+      { title: 'Vị trí, chất lượng', key: 'location', render: (_: unknown, l) => l.variance
         ? <div className="space-y-1"><div>{labels.location(l.variance.locationId)}</div><div className="text-sm text-text-secondary">{qualityLabels[l.variance.qualityStatus] ?? l.variance.qualityStatus}</div></div>
         : UNAVAILABLE },
       { title: 'Lý do', key: 'reason', render: (_: unknown, l) => <div className="space-y-1">

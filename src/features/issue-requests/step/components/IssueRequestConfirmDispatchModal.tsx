@@ -51,7 +51,7 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
           <div className="font-semibold text-text-primary text-xs truncate max-w-[200px]">
             {r.productName}
           </div>
-          <div className="text-[11px] text-text-muted font-mono">{r.sku}</div>
+          <div className="text-(length:--font-size-sm) text-text-muted font-mono">{r.sku}</div>
         </div>
       ),
     },
@@ -61,8 +61,8 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
       render: (_: unknown, r: (typeof summaryData)[0]) => (
         <div className="text-xs">
           <span className="font-mono font-medium">{r.lotNumber}</span>
-          <span className="text-text-muted text-[11px]"> ({r.tone})</span>
-          <div className="text-[11px] text-brand-primary font-mono">{r.locationCode}</div>
+          <span className="text-text-muted text-(length:--font-size-sm)"> ({r.tone})</span>
+          <div className="text-(length:--font-size-sm) text-brand-primary font-mono">{r.locationCode}</div>
         </div>
       ),
     },
@@ -88,7 +88,7 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
             {val} hộp
           </span>
           {val < r.allocatedBoxes && (
-            <div className="text-[10px] text-color-error font-medium">
+            <div className="text-(length:--font-size-sm) text-color-error font-medium">
               Thiếu {r.allocatedBoxes - val} ({r.discrepancyReason})
             </div>
           )}
@@ -120,9 +120,9 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
     >
       <div className="space-y-4 py-1">
         {/* Banner trạng thái */}
-        <div className="p-3 bg-fill-quaternary border border-border-default rounded-lg text-xs space-y-1">
+        <div className="p-3 bg-fill-quaternary border border-border-default rounded-md text-xs space-y-1">
           <div className="flex items-center justify-between font-semibold text-text-primary">
-            <span>Phiếu: {request.code} · Kho xuất: {request.warehouseName}</span>
+            <span>Phiếu: {request.code}, Kho xuất: {request.warehouseName}</span>
             <Tag color={isPickup ? 'success' : 'blue'}>
               {isPickup ? 'Khách tự lấy tại kho' : 'Giao hàng tận nơi'}
             </Tag>
@@ -135,8 +135,8 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
 
         {/* Cảnh báo bể vỡ */}
         {totalBreakageBoxes > 0 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 space-y-1">
-            <div className="font-bold flex items-center gap-1.5 text-amber-900">
+          <div className="p-3 bg-status-warning-light border border-status-warning-border rounded-md text-xs text-text-main space-y-1">
+            <div className="font-bold flex items-center gap-2 text-text-main">
               <AlertOutlined /> Phát hiện {totalBreakageBoxes} hộp vỡ khi bốc xếp:
             </div>
             <p className="leading-relaxed">
@@ -147,8 +147,8 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
         )}
 
         {/* Bảng tóm tắt */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block">
+        <div className="space-y-2">
+          <label className="text-xs font-semibold text-text-muted block">
             Bảng tóm tắt hàng xuất
           </label>
           <Table
@@ -156,12 +156,12 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
             columns={columns}
             pagination={false}
             size="small"
-            className="border border-border-default rounded-lg overflow-hidden"
+            className="border border-border-default rounded-md overflow-hidden"
           />
         </div>
 
         {isPickup ? (
-          <div className="p-2.5 rounded bg-green-50 border border-green-200 text-xs text-green-800 flex items-center gap-2">
+          <div className="p-3 rounded-sm bg-status-success-light border border-status-success-border text-xs text-status-success flex items-center gap-2">
             <CheckCircleOutlined />
             <span>
               Hình thức giao là <strong>Khách tự lấy</strong>: Phiếu sẽ chuyển thẳng sang trạng thái{' '}
@@ -169,7 +169,7 @@ export const IssueRequestConfirmDispatchModal: React.FC<IssueRequestConfirmDispa
             </span>
           </div>
         ) : (
-          <div className="p-2.5 rounded bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center gap-2">
+          <div className="p-3 rounded-sm bg-status-info-light border border-status-info-border text-xs text-text-main flex items-center gap-2">
             <SendOutlined />
             <span>
               Hình thức giao là <strong>Vận chuyển tận nơi</strong>: Phiếu sẽ chuyển sang trạng thái{' '}

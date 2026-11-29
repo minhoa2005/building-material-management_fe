@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PrinterOutlined } from '@ant-design/icons';
 import { Alert, Button } from '@shared/ui';
-import { errorText } from '@features/sales-execution';
+import { errorText } from '@shared/lib/documentError';
 import { useLazyStocktakeCountSheetQuery, type CountSheet } from '../countSheetApi';
 import { CountSheetDocument } from './CountSheetDocument';
 import './countSheet.css';

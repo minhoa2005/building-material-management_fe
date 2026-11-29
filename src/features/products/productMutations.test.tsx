@@ -121,7 +121,7 @@ describe('product mutations', () => {
       baseUnit: product.baseUnit,
       wholeBaseUnits: false,
       lengthMm: product.lengthMm,
-      widthMm: product.widthMm,
+      widthMm: '812', // shown as 0,812 m, saved back without trailing zeros
       heightMm: product.heightMm,
       material: product.material,
       surface: product.surface,

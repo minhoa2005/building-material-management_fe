@@ -31,11 +31,11 @@ export function ChoiceInput<T extends string>({
       role="group"
       aria-label={typeof label === 'string' ? label : undefined}
       className={clsx(
-        'flex h-10 items-center gap-1 rounded-lg border border-border-standard bg-bg-card pl-3 pr-1',
+        'flex h-10 items-center gap-1 rounded-md border border-border-standard bg-bg-card pl-3 pr-1',
         className,
       )}
     >
-      <span className="flex-1 truncate text-[13px] text-text-secondary">{label}</span>
+      <span className="flex-1 truncate text-(length:--font-size-md) text-text-secondary">{label}</span>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -47,7 +47,7 @@ export function ChoiceInput<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={clsx(
-              'h-8! rounded-md px-3! text-[13px] font-semibold border-0 shadow-none',
+              'h-8! rounded-md px-3! text-(length:--font-size-md) font-semibold border-0 shadow-none',
               active
                 ? 'bg-btn-primary-bg! text-btn-primary-text! cursor-default'
                 : 'bg-transparent! text-text-secondary! hover:bg-btn-secondary-bg! hover:text-btn-secondary-text! cursor-pointer',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExportOutlined, PlusOutlined, FileExcelOutlined, ShopOutlined } from '@ant-design/icons';
+import { PlusOutlined, FileExcelOutlined } from '@ant-design/icons';
 import { Button, Tag } from '@shared/ui';
 import { useNavigate } from 'react-router-dom';
 
@@ -27,67 +27,52 @@ export const IssueRequestsListHeader: React.FC<IssueRequestsListHeaderProps> = R
 }) => {
   const navigate = useNavigate();
 
-  const screenCode = isSales ? 'M-S05' : isWarehouse ? 'M-N33' : 'M-S05 · M-N33';
+  const stats = [
+    { label: 'Tổng số', value: kpiCounts.total },
+    { label: 'Chờ xuất', value: kpiCounts.pending },
+    { label: 'Đang soạn', value: kpiCounts.picking },
+    { label: 'Đã xuất', value: kpiCounts.dispatched },
+    ...(!isWarehouse && kpiCounts.draft > 0 ? [{ label: 'Bản nháp', value: kpiCounts.draft }] : []),
+  ];
 
   return (
-    <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
-            <ExportOutlined className="text-xl" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-text-main sm:text-2xl">
-                {isWarehouse ? 'Hàng Đợi Soạn Hàng & Xuất Kho' : 'Yêu Cầu Xuất Kho'}
-              </h1>
-              <Tag className="border-0 bg-brand/10 font-mono text-xs font-semibold text-brand">
-                {screenCode}
+    <div className="flex flex-col gap-4 border-b border-border-divider pb-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold text-text-main sm:text-2xl">
+              {isWarehouse ? 'Hàng đợi soạn hàng và xuất kho' : 'Yêu cầu xuất kho'}
+            </h1>
+            {isWarehouse && assignedWarehouseName && (
+              <Tag className="border-border-divider bg-bg-surface text-xs font-medium text-text-secondary">
+                {assignedWarehouseName}
               </Tag>
-              {isWarehouse && assignedWarehouseName && (
-                <Tag className="flex items-center gap-1 border-0 bg-amber-50 text-xs font-medium text-amber-800">
-                  <ShopOutlined className="text-xs" />
-                  {assignedWarehouseName}
-                </Tag>
-              )}
-            </div>
-            <p className="text-xs text-text-muted sm:text-sm">
-              {isWarehouse
-                ? `Danh sách lệnh cần chuẩn bị, soạn hàng và đóng gói xuất giao tại ${assignedWarehouseName || 'kho trực thuộc'}`
-                : 'Theo dõi, lập phiếu và điều phối tiến độ giao gạch ốp lát tới công trình & khách hàng'}
-            </p>
+            )}
           </div>
+          <p className="mt-1 text-sm text-text-secondary">
+            {isWarehouse
+              ? `Danh sách lệnh cần chuẩn bị, soạn hàng và đóng gói xuất giao tại ${assignedWarehouseName || 'kho trực thuộc'}`
+              : 'Theo dõi, lập phiếu và điều phối tiến độ giao gạch ốp lát tới công trình và khách hàng'}
+          </p>
         </div>
 
-        {/* Quick KPI stats preview */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-text-secondary">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-bg-card px-2.5 py-1 font-medium border border-border-divider">
-            Tổng số: <strong className="text-text-main font-semibold">{kpiCounts.total}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 font-medium text-amber-800 border border-amber-200">
-            Chờ xuất: <strong className="font-semibold">{kpiCounts.pending}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 font-medium text-blue-800 border border-blue-200">
-            Đang soạn: <strong className="font-semibold">{kpiCounts.picking}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2.5 py-1 font-medium text-slate-700 border border-slate-200">
-            Đã xuất: <strong className="font-semibold">{kpiCounts.dispatched}</strong>
-          </span>
-          {!isWarehouse && kpiCounts.draft > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-2.5 py-1 font-medium text-gray-700 border border-gray-200">
-              Bản nháp: <strong className="font-semibold">{kpiCounts.draft}</strong>
-            </span>
-          )}
-        </div>
+        <dl className="m-0 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-text-secondary">
+          {stats.map((stat) => (
+            <div key={stat.label} className="flex items-baseline gap-2">
+              <dt>{stat.label}</dt>
+              <dd className="m-0 font-semibold tabular-nums text-text-main">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+      <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
         <Button
           variant="secondary"
           onClick={onExportExcel}
-          className="flex items-center gap-1.5 text-xs font-semibold"
+          className="flex items-center gap-2"
         >
-          <FileExcelOutlined className="text-sm text-green-700" />
+          <FileExcelOutlined />
           Xuất Excel
         </Button>
 
@@ -95,9 +80,9 @@ export const IssueRequestsListHeader: React.FC<IssueRequestsListHeaderProps> = R
           <Button
             variant="primary"
             onClick={() => navigate('/issue-requests/create')}
-            className="flex items-center gap-1.5 text-xs font-semibold"
+            className="flex items-center gap-2"
           >
-            <PlusOutlined className="text-sm" />
+            <PlusOutlined />
             Tạo yêu cầu xuất
           </Button>
         )}

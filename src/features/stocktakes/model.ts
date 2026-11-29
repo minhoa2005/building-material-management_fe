@@ -10,9 +10,9 @@ export const stocktakeStatusLabels: Record<string, string> = {
   PLANNED: 'Chờ kích hoạt',
   COUNTING: 'Đang đếm (đóng băng)',
   RECONCILING: 'Chờ duyệt chênh lệch',
-  PENDING_APPROVAL: 'Quy trình cũ · chờ duyệt phương án',
-  APPROVED: 'Quy trình cũ · đã duyệt phương án',
-  IN_PROGRESS: 'Quy trình cũ · đang thực hiện phương án',
+  PENDING_APPROVAL: 'Quy trình cũ, chờ duyệt phương án',
+  APPROVED: 'Quy trình cũ, đã duyệt phương án',
+  IN_PROGRESS: 'Quy trình cũ, đang thực hiện phương án',
   COMPLETED: 'Hoàn tất',
   CANCELLED: 'Đã hủy',
 };
