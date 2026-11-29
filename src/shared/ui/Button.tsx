@@ -1,7 +1,7 @@
 import { Button as AntButton, type ButtonProps as AntButtonProps } from 'antd';
 import clsx from 'clsx';
 import type { FC, MouseEvent, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useHref, useLinkClickHandler } from 'react-router-dom';
 
 /**
  * Các biến thể giao diện của nút (primary, secondary, outline, danger, ghost, link,...).
@@ -39,6 +39,23 @@ const SIZE_MAP: Record<ButtonSize, AntButtonProps['size']> = {
   middle: 'middle',
   large: 'large',
 };
+
+function RouterButton({ to, onClick, target, ...props }: AntButtonProps & { to: string }) {
+  const href = useHref(to);
+  const followLink = useLinkClickHandler<HTMLElement>(to, { target });
+
+  return (
+    <AntButton
+      {...props}
+      href={href}
+      target={target}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) followLink(event);
+      }}
+    />
+  );
+}
 
 /**
  * Nút bấm chuẩn của hệ thống (Button):
@@ -118,41 +135,29 @@ export const Button: FC<ButtonProps> = ({
     ? clsx('!h-8 !min-h-8 text-xs', !children && icon ? '!w-8 !px-0' : '')
     : clsx('!h-10 !min-h-10', !children && icon ? '!w-10 !px-0' : '');
 
-  const buttonElement = (
-    <AntButton
-      type={antdType}
-      size={antdSize}
-      htmlType={htmlType}
-      danger={isDanger}
-      ghost={ghost}
-      loading={loading}
-      disabled={disabled}
-      icon={icon ?? leftIcon}
-      onClick={onClick}
-      className={clsx(heightClass, variantClass, className)}
-      style={style}
-      {...rest}
-    >
-      {children}
-      {rightIcon ? <span className="ml-1 inline-flex items-center">{rightIcon}</span> : null}
-    </AntButton>
-  );
+  const buttonProps: AntButtonProps = {
+    type: antdType,
+    size: antdSize,
+    htmlType,
+    danger: isDanger,
+    ghost,
+    loading,
+    disabled,
+    icon: icon ?? leftIcon,
+    onClick,
+    className: clsx(heightClass, variantClass, className),
+    style,
+    children: rightIcon ? <>{children}<span className="ml-1 inline-flex items-center">{rightIcon}</span></> : children,
+    ...rest,
+  };
 
   if (to && !disabled && !loading) {
-    return (
-      <Link to={to} className="inline-block no-underline">
-        {buttonElement}
-      </Link>
-    );
+    return <RouterButton {...buttonProps} to={to} target={target} />;
   }
 
   if (href && !disabled && !loading) {
-    return (
-      <a href={href} target={target} rel="noreferrer" className="inline-block no-underline">
-        {buttonElement}
-      </a>
-    );
+    return <AntButton {...buttonProps} href={href} target={target} rel="noreferrer" />;
   }
 
-  return buttonElement;
+  return <AntButton {...buttonProps} />;
 };

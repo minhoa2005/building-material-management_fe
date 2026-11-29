@@ -1,5 +1,5 @@
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowDetailPage, WorkflowListPage } from './pages';
@@ -17,8 +17,8 @@ vi.mock('./api', () => ({
   useWorkflowTraceQuery: () => ({}),
   useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
-function detail(resource: 'customer-returns' | 'supplier-returns') {
-  return render(<MemoryRouter initialEntries={['/records/test']}><Routes><Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} /></Routes></MemoryRouter>);
+function detail(resource: 'customer-returns' | 'supplier-returns', search = '') {
+  return render(<MemoryRouter initialEntries={[`/records/test${search}`]}><Routes><Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} /></Routes></MemoryRouter>);
 }
 describe('API return workflow screens', () => {
   beforeEach(() => { state.calls = []; state.role = 'warehouse'; state.error = undefined; state.document = { _id: 'test', documentNo: 'CR-API-01', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'OPEN', version: 1, lines: [], evidence: [] }; state.items = [state.document]; });
@@ -45,6 +45,56 @@ describe('API return workflow screens', () => {
     detail('customer-returns');
     expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chấp nhận / từ chối trả hàng' })).not.toBeInTheDocument();
+  });
+  it('opens customer inspection as a full-page form with the saved lot and carton conversion', () => {
+    state.document.header = { intakeMode: 'DIRECT' };
+    state.document.lines = [
+      { _id: 'line-1', productId: 'product-1', qtyBase: '5', productNameSnapshot: 'Gạch mẫu', lotCode: 'LOT-01', baseUnitsPerPackage: '4', baseUnitSnapshot: 'Viên' },
+    ];
+    detail('customer-returns');
+    expect(screen.getByText('Kiểm hàng trả').closest('[aria-current]')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Quyết định trả hàng')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' }));
+    expect(screen.getByRole('heading', { name: 'Kiểm hàng khách trả' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Gạch mẫu.*LOT-01/ })).toBeInTheDocument();
+    expect(screen.getByText('1 thùng = 4 viên')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Về đề nghị trả hàng' }));
+    expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
+  });
+  it('keeps the inspection form out of a direct URL without the inspection permission', () => {
+    state.role = 'sales';
+    detail('customer-returns', '?inspection=inspect');
+    expect(screen.getByText('Không thể kiểm tra ở trạng thái hiện tại hoặc với quyền của tài khoản này.')).toBeInTheDocument();
+    expect(screen.queryByText('Hàng hóa kiểm tra')).not.toBeInTheDocument();
+  });
+  it.each([
+    { draft: 'PXNCC-01', bin: 'TRUNG-STOCK', ownerType: 'STORE', documentKind: 'GI_SUPPLIER_RETURN' },
+    { draft: 'PXGH-01', bin: 'TRUNG-CUSTODY', ownerType: 'SUPPLIER', documentKind: 'CUSTODY_RELEASE' },
+  ])('places the $draft posting controls and checked lines before handover details', ({ draft, bin, ownerType, documentKind }) => {
+    state.document = {
+      ...state.document, documentNo: 'ĐTNCC-TEST', workflowStatus: 'READY', documentKind: 'SUPPLIER_RETURN',
+      header: { inspectionRequired: 'true' },
+      lines: [{ _id: 'line-1', productId: 'product-1', qtyBase: '3', lotCode: 'LOT-01', sourceBinCode: bin,
+        details: { ownerType }, progress: { requested: '3', agreed: '3', remaining: '3' } }],
+      preDispatchInspections: [{ _id: 'check', status: 'CONFIRMED', note: 'Đã kiểm', evidenceIds: [],
+        lines: [{ itemId: 'line-1', qtyBase: '3', condition: 'Đủ hàng' }] }],
+      linkedDocuments: [{ relationCode: 'SUPPLIER_RETURN_DISPATCH', document: {
+        _id: draft, documentNo: draft, documentKind, workflowStatus: 'DRAFT', version: 1,
+      } }],
+    };
+    detail('supplier-returns', '?posting=dispatch');
+    const toolbar = screen.getByRole('group', { name: 'Thao tác xuất kho' });
+    expect(within(toolbar).getByRole('button', { name: 'Lưu nháp phiếu xuất' })).toBeEnabled();
+    expect(within(toolbar).getByRole('button', { name: 'Xuất kho' })).toBeEnabled();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText(bin)).toBeInTheDocument();
+    expect(within(table).getByText('LOT-01')).toBeInTheDocument();
+    expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(screen.getByRole('textbox', { name: 'Người thực nhận bàn giao' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Xuất kho' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
   it('shows customer return reasons to reviewers', () => {
     state.document.lines = [{ _id: 'line-1', productId: 'product-1', productNameSnapshot: 'Gạch mẫu', qtyBase: '1', baseUnitSnapshot: 'Viên', details: { reason: 'Khách trả do sai màu' } }];

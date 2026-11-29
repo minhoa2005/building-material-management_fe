@@ -326,6 +326,7 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
         workflowStatus: 'OPEN',
         version: 1,
         header: { intakeMode: 'DIRECT', salesOrderReference: 'EXT-SO-019' },
+        sourceOrders: [{ id: 'ĐBH-KD-261128-000001', documentNo: 'ĐBH-KD-261128-000001' }],
         lines: [
           {
             _id: 'cr-line-1',
@@ -338,7 +339,9 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       };
       const detail1 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
       expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
-      expect(screen.getByText('EXT-SO-019')).toBeInTheDocument();
+      expect(screen.queryByText('EXT-SO-019')).not.toBeInTheDocument();
+      expect(screen.queryByText('Mã yêu cầu mua hàng của khách tham chiếu')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'ĐBH-KD-261128-000001' })).toHaveAttribute('href', '/orders/%C4%90BH-KD-261128-000001');
       detail1.unmount();
 
       // 3. Sales makes commercial decision
