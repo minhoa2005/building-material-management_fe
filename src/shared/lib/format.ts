@@ -1,3 +1,4 @@
+import { formatSquareMetres } from './units';
 const CURRENCY_LABELS: Record<string, string> = { VND: 'VNĐ' };
 
 /** Visible placeholder shown instead of a guessed currency when neither the record nor the caller supplies one. */
@@ -158,10 +159,9 @@ export function formatDayVi(value?: string | number | Date | null): string {
   return text === '—' ? text : text.slice(0, 10);
 }
 
-/** Area stored in mm²: shown as m² when at least 0,01 m² (e.g. 1 000 000 mm² → "1 m²"), else mm² (25/11/2026). */
+/** Area stored in mm², always shown in m² (1 000 000 mm² → "1 m²"); exact decimal shift (29/11/2026, screens use m²). */
 export function formatAreaMm2(value?: string | number | null): string {
   const mm2 = Number(value);
   if (value == null || value === '' || !Number.isFinite(mm2) || mm2 <= 0) return '—';
-  if (mm2 >= 10_000) return `${(mm2 / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 4 })} m²`;
-  return `${mm2.toLocaleString('vi-VN')} mm²`;
+  return formatSquareMetres(value);
 }

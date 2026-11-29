@@ -1,4 +1,5 @@
 import { triggerDownload } from './download';
+import { mm2ToM2, mm3ToM3, mmToM } from './units';
 
 export type ExportRow = Record<string, unknown>;
 export const exportLabels: Record<string, string> = {
@@ -17,8 +18,8 @@ export const exportLabels: Record<string, string> = {
   operation: 'Loại giao dịch', occurredAt: 'Thời điểm nghiệp vụ', recordedAt: 'Thời điểm ghi', createdAt: 'Ngày lập',
   postedAt: 'Ngày ghi sổ', plannedAt: 'Ngày dự kiến', updatedAt: 'Cập nhật lúc', reason: 'Lý do', note: 'Ghi chú',
   isActive: 'Đang hoạt động', isPickable: 'Cho phép lấy hàng', identificationStatus: 'Xác minh lô',
-  lengthMm: 'Dài (mm)', widthMm: 'Rộng (mm)', heightMm: 'Cao (mm)', nominalSize: 'Kích thước',
-  cartonLengthMm: 'Dài thùng (mm)', cartonWidthMm: 'Rộng thùng (mm)', cartonHeightMm: 'Cao thùng (mm)',
+  lengthMm: 'Dài (m)', widthMm: 'Rộng (m)', heightMm: 'Cao (m)', nominalSize: 'Kích thước',
+  cartonLengthMm: 'Dài thùng (m)', cartonWidthMm: 'Rộng thùng (m)', cartonHeightMm: 'Cao thùng (m)',
   locationCount: 'Số vị trí', activeLocationCount: 'Vị trí hoạt động', lineCount: 'Số dòng',
   bookQtyBase: 'Tồn sổ', countedQtyBase: 'Thực đếm', differenceBase: 'Chênh lệch', attemptCount: 'Số lần đếm', deltaQty: 'Chênh lệch', cutoverKey: 'Đợt khởi tạo', openingAt: 'Mốc tồn đầu',
   productName: 'Sản phẩm', productSku: 'SKU', lotLabelSnapshot: 'Lô', lotNumber: 'Lô', counterpartyName: 'Đối tác',
@@ -26,7 +27,7 @@ export const exportLabels: Record<string, string> = {
   totalBoxes: 'Tổng thùng', totalSqm: 'Tổng m²', totalWeightKg: 'Tổng khối lượng (kg)',
   bookQty: 'Tồn sổ', actualQty: 'Thực đếm', diffQty: 'Chênh lệch', notes: 'Ghi chú',
   sourceDoc: 'Chứng từ nguồn', plannedQtyBase: 'Lượng dự kiến', actualQtyBase: 'Lượng thực hiện', remainingQtyBase: 'Lượng còn lại',
-  packagingState: 'Bao bì', measuredVolumeMm3: 'Thể tích thực đo (mm³)',
+  packagingState: 'Bao bì', measuredVolumeMm3: 'Thể tích thực đo (m³)',
   fromWarehouse: 'Kho nguồn', fromLocation: 'Vị trí nguồn', toWarehouse: 'Kho đích', toLocation: 'Vị trí đích',
   fromBefore: 'Tồn nguồn trước', fromAfter: 'Tồn nguồn sau', toBefore: 'Tồn đích trước', toAfter: 'Tồn đích sau',
   sourceDocumentNo: 'Chứng từ nguồn',
@@ -64,6 +65,12 @@ export function flattenExport(rows: ExportRow[]): ExportRow[] {
     return [base];
   });
 }
+/** API fields keep mm / mm² / mm³; the file shows m / m² / m³ like the screens (29/11/2026). */
+function metricValue(key: string, value: unknown): unknown {
+  if (typeof value !== 'string' && typeof value !== 'number') return value;
+  const converted = key.endsWith('Mm') ? mmToM(value) : key.endsWith('Mm2') ? mm2ToM2(value) : key.endsWith('Mm3') ? mm3ToM3(value) : undefined;
+  return converted === undefined ? value : converted ?? value;
+}
 export async function makeWorkbook(title: string, rows: ExportRow[], filters: Record<string, unknown> = {}) {
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
@@ -76,9 +83,9 @@ export async function makeWorkbook(title: string, rows: ExportRow[], filters: Re
   for (const row of flat) {
     // Explicit strings remain literal Excel text, including formula-like product names and long IDs.
     sheet.addRow(Object.fromEntries(keys.map(key => {
-      const value = row[key];
+      const value = metricValue(key, row[key]);
       if (typeof value === 'boolean') return [key, value ? 'Có' : 'Không'];
-      const numeric = /Qty|qty|quantity|Mm$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
+      const numeric = /Qty|qty|quantity|Mm[23]?$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
       return [key, numeric ? Number(value) : value ?? ''];
     })));
   }

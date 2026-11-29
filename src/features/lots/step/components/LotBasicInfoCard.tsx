@@ -15,6 +15,7 @@ import {
 } from '@shared/ui';
 import type { TileLot } from '@features/lots/types';
 import type { TileProductDetail } from '@features/products/types';
+import { formatMetreDimensions } from '@shared/lib/units';
 
 export interface LotBasicInfoCardProps {
   allProducts: TileProductDetail[];
@@ -93,8 +94,7 @@ export const LotBasicInfoCard: React.FC<LotBasicInfoCardProps> = ({
               </Tag>
               <Tag color='purple'>Hãng: {selectedProduct.brand}</Tag>
               <Tag color='cyan'>
-                Quy cách: {selectedProduct.dimensions?.length}x
-                {selectedProduct.dimensions?.width} mm
+                Quy cách: {formatMetreDimensions(selectedProduct.dimensions?.length, selectedProduct.dimensions?.width)}
               </Tag>
               <span className='font-medium text-[#11025e]'>
                 Định mức: <strong>{boxSqm}</strong> m²/hộp

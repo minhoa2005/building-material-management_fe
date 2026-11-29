@@ -37,6 +37,7 @@ import { WarehousePolicyModal } from "./components/WarehousePolicyModal";
 import { ProductImageGallery } from "./components/ProductImageGallery";
 import { ProductEditModal } from "./components/ProductEditModal";
 import { ProductToggleStatusModal } from "../list/components/ProductToggleStatusModal";
+import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -396,9 +397,9 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                   <span className="font-mono font-bold text-text-main text-sm sm:text-base mt-1 block">
                     {product.lengthMm && product.widthMm
-                      ? `${product.lengthMm} × ${product.widthMm} ${thicknessValue ? `× ${thicknessValue}` : ""} mm`
+                      ? formatMetreDimensions(product.lengthMm, product.widthMm, thicknessValue)
                       : product.nominalSize
-                        ? `${product.nominalSize.replace(/x/i, " × ")} mm`
+                        ? formatNominalSize(product.nominalSize)
                         : "—"}
                   </span>
                 </div>

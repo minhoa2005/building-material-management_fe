@@ -1,3 +1,4 @@
+import { formatMetreDimensions } from '@shared/lib/units';
 export type TileGrade = 'A1' | 'A2' | 'A3';
 export type TileSurface = 'Bóng' | 'Mờ' | 'Nhám' | 'Khác';
 export type TileMaterial = 'Ceramic' | 'Porcelain' | 'Granite' | 'Khác';
@@ -44,7 +45,7 @@ export interface TileProductDetail {
   color?: string;
   baseUnit: string; // Mã UOM như 'Viên', 'Thùng', 'M2'
   wholeBaseUnits?: boolean;
-  nominalSize?: string; // Read-only computed string '600 × 600 mm'
+  nominalSize?: string; // Read-only computed string '0,6 × 0,6 m'
   sqmPerPiece: number; // mm * mm / 1,000,000
   isLotManaged: boolean;
   oddLotThreshold: number; // m²
@@ -97,5 +98,5 @@ export function computeNominalSize(lengthMm?: number | string, widthMm?: number 
   const l = String(lengthMm).trim();
   const w = String(widthMm).trim();
   if (!l || !w) return '—';
-  return `${l} × ${w} mm`;
+  return formatMetreDimensions(l, w);
 }

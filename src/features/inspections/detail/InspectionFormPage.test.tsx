@@ -482,7 +482,7 @@ it('creates a lot from the lot selector, reloads the context and selects the new
 
   expect(await screen.findByText('Gạch 600', { selector: '.ant-modal *' })).toBeInTheDocument();
   // Carton spec is prefilled from the newest lot of the same product.
-  expect(screen.getByLabelText('Dài (mm)')).toHaveValue('620');
+  expect(screen.getByLabelText('Dài (m)')).toHaveValue('0.62');
   fireEvent.change(screen.getByLabelText('Số lô nhà máy'), { target: { value: ' L-NEW ' } });
   fireEvent.change(screen.getByLabelText('Tông màu'), { target: { value: ' B08 ' } });
   fireEvent.change(screen.getByLabelText('Cỡ gạch (Calibre)'), { target: { value: 'C2' } });

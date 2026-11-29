@@ -1,12 +1,15 @@
 import { triggerDownload } from '@shared/lib/download';
+import { mToMm } from '@shared/lib/units';
 
 export const openingColumns = {
   sku: 'SKU', manufacturerCode: 'Hãng', color: 'Màu', name: 'Tên sản phẩm mới', categoryCode: 'Mã nhóm sản phẩm', baseUnit: 'Đơn vị gốc',
-  lengthMm: 'Dài sản phẩm (mm)', widthMm: 'Rộng sản phẩm (mm)', heightMm: 'Cao sản phẩm (mm)',
-  manufacturerLot: 'Mã lô', tone: 'Tone', calibre: 'Calibre', piecesPerCarton: 'Số viên mỗi thùng', cartonLengthMm: 'Dài thùng (mm)', cartonWidthMm: 'Rộng thùng (mm)', cartonHeightMm: 'Cao thùng (mm)',
+  lengthMm: 'Dài sản phẩm (m)', widthMm: 'Rộng sản phẩm (m)', heightMm: 'Cao sản phẩm (m)',
+  manufacturerLot: 'Mã lô', tone: 'Tone', calibre: 'Calibre', piecesPerCarton: 'Số viên mỗi thùng', cartonLengthMm: 'Dài thùng (m)', cartonWidthMm: 'Rộng thùng (m)', cartonHeightMm: 'Cao thùng (m)',
   enteredQty: 'Số lượng tồn (đơn vị gốc)',
 };
 export type OpeningRow = Partial<Record<keyof typeof openingColumns, string>>;
+/** Sizes are typed in metres in the file (29/11/2026); the API keeps millimetres. */
+const metreColumns = new Set<keyof typeof openingColumns>(['lengthMm', 'widthMm', 'heightMm', 'cartonLengthMm', 'cartonWidthMm', 'cartonHeightMm']);
 export async function openingTemplate(categories: { code: string; name: string }[], units: { code: string; name: string }[]) {
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
@@ -18,8 +21,8 @@ export async function openingTemplate(categories: { code: string; name: string }
     ['Nhập tồn đầu kỳ', 'Mỗi file dùng cho một kho chọn trên màn hình. Một dòng cho mỗi sản phẩm / lô. Tối đa 1.000 dòng.'],
     ['Chuẩn bị', 'Tạo kho trước và khai báo đủ dài, rộng, chiều cao kho. Chọn kho và mốc khởi tạo trên màn hình.'],
     ['Sản phẩm đã có', 'Điền đúng SKU, hãng, màu. Không tìm gần đúng theo tên.'],
-    ['Sản phẩm mới', 'Điền thêm tên, mã nhóm, đơn vị gốc và ba kích thước. Chỉ người có quyền tạo sản phẩm được nhập mới.'],
-    ['Lô mới', 'Điền tone, calibre in trên vỏ hộp, số viên mỗi thùng và ba kích thước ngoài thùng. Kiểm tra đúng quy cách thực tế trước khi xác nhận.'],
+    ['Sản phẩm mới', 'Điền thêm tên, mã nhóm, đơn vị gốc và ba kích thước tính bằng mét (ví dụ 0,6). Chỉ người có quyền tạo sản phẩm được nhập mới.'],
+    ['Lô mới', 'Điền tone, calibre in trên vỏ hộp, số viên mỗi thùng và ba kích thước ngoài thùng tính bằng mét. Kiểm tra đúng quy cách thực tế trước khi xác nhận.'],
     ['Lô đã có', 'Có thể để trống tone, calibre và quy cách thùng. Nếu điền thì phải khớp lô trong danh mục; file không sửa lô.'],
     ['Số lượng tồn', 'Tính theo đơn vị gốc (ví dụ viên). Hệ thống tự tách phần nguyên thùng và hàng lẻ. Có hàng lẻ thì sản phẩm cần đủ ba kích thước.'],
     ['Vị trí', 'Toàn bộ hàng vào khu tiếp nhận TONDAU-NHAN do hệ thống tự tạo. Sau khi ghi tồn, dùng Điều chuyển vị trí để cất hàng vào khu lưu trữ.'],
@@ -56,7 +59,7 @@ export async function parseOpeningFile(file: File): Promise<OpeningRow[]> {
       if (value != null && typeof value !== 'string' && typeof value !== 'number') throw new Error(`Dòng ${number}: không dùng công thức hoặc kiểu ô đặc biệt.`);
       if (typeof value === 'number' && (!Number.isFinite(value) || Math.abs(value) >= 1e14)) throw new Error(`Dòng ${number}: số quá lớn; hãy dùng văn bản chính xác.`);
       const text = value == null ? '' : String(value).trim();
-      if (text) result[key] = text;
+      if (text) result[key] = metreColumns.has(key) ? mToMm(text) ?? text : text;
     });
     if (Object.keys(result).length) {
       if (blankRow) throw new Error(`Dòng ${blankRow} trống giữa vùng dữ liệu. Xóa dòng trống rồi chọn lại file.`);

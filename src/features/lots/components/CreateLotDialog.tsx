@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BarcodeOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input } from '@shared/ui';
 import { useCreateLotMutation, type LotListItem } from '../api/lotsApi';
+import { metreInputPattern, mmToM, mToMm } from '@shared/lib/units';
 
 export interface CreateLotDialogProps {
   product: { id: string; label: string };
@@ -18,9 +19,9 @@ export interface CreateLotDialogProps {
 }
 
 const CARTON_FIELDS = [
-  ['cartonLengthMm', 'Dài (mm)'],
-  ['cartonWidthMm', 'Rộng (mm)'],
-  ['cartonHeightMm', 'Cao (mm)'],
+  ['cartonLengthMm', 'Dài (m)'],
+  ['cartonWidthMm', 'Rộng (m)'],
+  ['cartonHeightMm', 'Cao (m)'],
 ] as const;
 
 /**
@@ -51,9 +52,9 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
         calibre: values.calibre.trim(),
         manufacturedOn: values.manufacturedOn || undefined,
         piecesPerCarton: Number(values.piecesPerCarton),
-        cartonLengthMm: String(values.cartonLengthMm).trim(),
-        cartonWidthMm: String(values.cartonWidthMm).trim(),
-        cartonHeightMm: String(values.cartonHeightMm).trim(),
+        cartonLengthMm: mToMm(values.cartonLengthMm) ?? '',
+        cartonWidthMm: mToMm(values.cartonWidthMm) ?? '',
+        cartonHeightMm: mToMm(values.cartonHeightMm) ?? '',
       }).unwrap();
       await onCreated(res.data);
     } catch (err: unknown) {
@@ -91,9 +92,9 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
         layout="vertical"
         initialValues={{
           piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : undefined,
-          cartonLengthMm: defaults?.cartonLengthMm,
-          cartonWidthMm: defaults?.cartonWidthMm,
-          cartonHeightMm: defaults?.cartonHeightMm,
+          cartonLengthMm: mmToM(defaults?.cartonLengthMm) ?? undefined,
+          cartonWidthMm: mmToM(defaults?.cartonWidthMm) ?? undefined,
+          cartonHeightMm: mmToM(defaults?.cartonHeightMm) ?? undefined,
         }}
         className="space-y-4 pt-2"
       >
@@ -166,14 +167,14 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
                 label={label}
                 rules={[
                   { required: true, message: 'Bắt buộc nhập.' },
-                  { pattern: /^\d+(\.\d{1,3})?$/, message: 'Số dương, tối đa 3 số lẻ.' },
+                  { pattern: metreInputPattern(6), message: 'Số mét dương, tối đa 6 số lẻ.' },
                   {
                     validator: (_, v) =>
-                      v && Number(v) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
+                      v && Number(String(v).replace(',', '.')) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
                   },
                 ]}
               >
-                <Input inputMode="decimal" placeholder="620" />
+                <Input inputMode="decimal" placeholder="0,62" />
               </Form.Item>
             ))}
           </div>

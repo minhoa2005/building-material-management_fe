@@ -27,6 +27,7 @@ import {
   useGetProductOptionsQuery,
   type CreateProductInput,
 } from "@features/products/api/productsApi";
+import { mToMm } from '@shared/lib/units';
 
 interface ConversionRow {
   key: string;
@@ -72,9 +73,9 @@ const validateDimension = (
         }
 
         const parts = normalizedVal.split(".");
-        if (parts[1] && parts[1].length > 6) {
+        if (parts[1] && parts[1].length > 9) {
           return Promise.reject(
-            new Error(`${label} chỉ được tối đa 6 chữ số phần thập phân.`),
+            new Error(`${label} chỉ được tối đa 9 chữ số phần thập phân.`),
           );
         }
       }
@@ -86,8 +87,8 @@ const validateDimension = (
 
 const formatDimensionString = (val: unknown): string | undefined => {
   if (val === undefined || val === null) return undefined;
-  const s = String(val).trim().replace(",", ".");
-  return s !== "" ? s : undefined;
+  // Entered in metres; the API keeps millimetres (29/11/2026).
+  return mToMm(String(val)) ?? undefined;
 };
 
 export const ProductCreatePage: React.FC = () => {
@@ -719,38 +720,38 @@ export const ProductCreatePage: React.FC = () => {
               <div className="grid grid-cols-3 gap-3 mb-2">
                 <Form.Item
                   name="lengthMm"
-                  label="Dài (mm)"
+                  label="Dài (m)"
                   dependencies={["widthMm"]}
                   rules={[validateDimension("Dài", "widthMm", "Rộng")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="600"
+                    placeholder="0,6"
                     className="font-mono text-center"
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="widthMm"
-                  label="Rộng (mm)"
+                  label="Rộng (m)"
                   dependencies={["lengthMm"]}
                   rules={[validateDimension("Rộng", "lengthMm", "Dài")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="600"
+                    placeholder="0,6"
                     className="font-mono text-center"
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="thicknessMm"
-                  label="Cao / Dày (mm)"
+                  label="Cao / Dày (m)"
                   rules={[validateDimension("Cao / Dày")]}
                 >
                   <Input
                     inputMode="decimal"
-                    placeholder="9.5"
+                    placeholder="0,0095"
                     className="font-mono text-center"
                   />
                 </Form.Item>

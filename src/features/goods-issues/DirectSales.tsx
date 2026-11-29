@@ -5,7 +5,7 @@ import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useHasPermission } from '@shared/hooks';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
-import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation } from '@features/return-workflows';
+import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation, volumeError } from '@features/return-workflows';
 import { useDirectIssueOptionsQuery, useUpdateGoodsIssueMutation, type DirectOptions, type GoodsIssue, type IssueItem } from './api';
 import { addDecimal, compareDecimal } from '@shared/lib/decimal';
 import { errorText, issuePath, dateLabel } from './presentation';
@@ -180,7 +180,7 @@ export function DirectIssueWorkspace({ doc, refresh, readError }: { doc: GoodsIs
         <Form.Item name="qtyBase" label={`Số lượng (${selected?.baseUnitSnapshot || 'đơn vị gốc'})`} rules={qtyRules}><Input inputMode="decimal" /></Form.Item>
         {action === 'receive-undelivered' && <><Form.Item name="qualityCode" label="Phẩm cấp thực nhận" rules={required}><Select aria-label="Phẩm cấp thực nhận" onChange={() => form.setFieldValue('locationId', undefined)} options={[{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hỏng' }, { value: 'BLOCKED', label: 'Bị chặn' }]} /></Form.Item>
           <Form.Item name="packagingState" label="Bao bì thực nhận" rules={required}><Select aria-label="Bao bì thực nhận" options={[...receiptPackagingOptions]} /></Form.Item>
-          {packaging && packaging !== 'SEALED' && <Form.Item name="measuredVolumeMm3" label="Thể tích đo thực tế (mm³, nếu có)" rules={[{ validator: async (_, value: string) => { if (value && quantityError(value)) throw new Error(quantityError(value)); } }]}><Input inputMode="decimal" /></Form.Item>}
+          {packaging && packaging !== 'SEALED' && <Form.Item name="measuredVolumeMm3" label="Thể tích đo thực tế (m³, nếu có)" rules={[{ validator: async (_, value: string) => { if (value && volumeError(value)) throw new Error(volumeError(value)); } }]}><Input inputMode="decimal" /></Form.Item>}
           <Form.Item name="locationId" label="Vị trí nhập" rules={required}><RecordPicker kind="locations" title="Vị trí nhập" filters={{ warehouseId: doc.warehouse.id, locationKinds: quality === 'GOOD' ? 'STORAGE,RECEIVING' : 'QUARANTINE' }} /></Form.Item></>}
         <EvidenceUpload documentId={doc.id} onUploaded={id => form.setFieldValue('evidenceId', id)} />
         <Form.Item name="evidenceId" label="Chứng cứ" rules={required}><RecordPicker kind="evidence" title="Chứng cứ" filters={{ documentId: doc.id }} /></Form.Item>

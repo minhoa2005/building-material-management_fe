@@ -6,7 +6,7 @@ import { GoodsIssueCreatePage } from './GoodsIssueCreatePage';
 import { GoodsIssueDetailPage } from './GoodsIssueDetailPage';
 const mocks = vi.hoisted(() => ({ role: 'warehouse', permissions: [] as string[], salesOnly: false, readError: false, create: vi.fn(), command: vi.fn(), direct: { orders: [], warehouses: [], stockSources: [] } as Record<string, unknown>, update: vi.fn(), confirm: vi.fn(), list: vi.fn(), detail: {} as Record<string, unknown> }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => mocks.role, useHasPermission: (p: string) => mocks.permissions.includes(p), useDebounce: (s: string) => s }));
-vi.mock('@features/return-workflows', () => ({ receiptPortions: () => undefined, receiptPackagingOptions: [], useWorkflowCommandMutation: () => [mocks.command, { isLoading: false }], EvidenceUpload: () => null, RecordPicker: () => null }));
+vi.mock('@features/return-workflows', () => ({ receiptPortions: () => undefined, volumeError: () => undefined, receiptPackagingOptions: [], useWorkflowCommandMutation: () => [mocks.command, { isLoading: false }], EvidenceUpload: () => null, RecordPicker: () => null }));
 vi.mock('@shared/components/ExcelExportButton', () => ({ ExcelDocumentExportButton: () => null, ExcelExportButton: () => null }));
 vi.mock('./api', () => ({
   useDirectIssueOptionsQuery: () => ({ currentData: mocks.direct }),

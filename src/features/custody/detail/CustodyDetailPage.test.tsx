@@ -59,7 +59,7 @@ it('posts torn cartons as OPEN and loose pieces as LOOSE, with optional measured
   const [openedVolume] = screen.getAllByLabelText('Thể tích thực đo');
   fireEvent.change(openedVolume, { target: { value: '0' } });
   expect(submit).toBeDisabled();
-  fireEvent.change(openedVolume, { target: { value: '1200' } });
+  fireEvent.change(openedVolume, { target: { value: '0,0000012' } });
   fireEvent.click(submit);
 
   await waitFor(() => expect(body).toMatchObject({

@@ -7,6 +7,7 @@ import {
 import { Input, Spin, type InputRef } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import type { ReplenishmentOptionProduct } from '../replenishmentTypes';
+import { formatMetreDimensions } from '@shared/lib/units';
 
 export interface ReplenishmentProductSearchProps {
   products: ReplenishmentOptionProduct[];
@@ -142,7 +143,7 @@ export const ReplenishmentProductSearch = ({
               const imageUrl = product.imageUrls?.[0];
               const dimensions =
                 product.lengthMm && product.widthMm
-                  ? `${product.lengthMm} × ${product.widthMm} mm`
+                  ? formatMetreDimensions(product.lengthMm, product.widthMm)
                   : null;
 
               return (

@@ -1,3 +1,4 @@
+import { m3ToMm3 } from '@shared/lib/units';
 // Match the API's six-decimal quantity contract without floating-point rounding.
 export function quantityUnits(value: string): bigint | undefined {
   if (!/^(0|[1-9]\d*)(\.\d{1,6})?$/.test(value)) return undefined;
@@ -19,9 +20,16 @@ export const receiptPackagingOptions = [
 ] as const;
 export type ReceiptPackaging = typeof receiptPackagingOptions[number]['value'];
 
-export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeMm3?: string):
+/** Measured volume is entered in m³ (29/11/2026); the API keeps mm³ with six decimals. */
+export function volumeError(valueM3: string | undefined): string | undefined {
+  const mm3 = m3ToMm3(valueM3);
+  return mm3 == null || quantityError(mm3) ? 'Nhập thể tích (m³) lớn hơn 0, tối đa 15 chữ số thập phân.' : undefined;
+}
+
+export function receiptPortions(packagingState: string | undefined, quantityBase: string, measuredVolumeM3?: string):
   { packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }[] | undefined {
   if ((quantityUnits(quantityBase) ?? 0n) <= 0n) return undefined;
+  const measuredVolumeMm3 = measuredVolumeM3?.trim() ? m3ToMm3(measuredVolumeM3) ?? undefined : undefined;
   return packagingState === 'OPEN' || packagingState === 'LOOSE'
     ? [{ packagingState, quantityBase, ...(measuredVolumeMm3 ? { measuredVolumeMm3 } : {}) }]
     : undefined;

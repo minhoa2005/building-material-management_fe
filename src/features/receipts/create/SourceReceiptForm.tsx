@@ -7,7 +7,7 @@ import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
 import { commandError, refOf } from '@shared/lib/commandReceipt';
 import { useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
-import { quantityError, quantityUnits, receiptPortions } from '@features/return-workflows/quantity';
+import { quantityError, quantityUnits, receiptPortions, volumeError } from '@features/return-workflows/quantity';
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
@@ -130,7 +130,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel }: {
         const carton = quantityUnits(row.perPackage ?? '');
         const quantity = quantityUnits(entry.quantity);
         if (!carton || quantity === undefined || quantity % carton !== 0n) return `${row.productName}, SL phải là bội số của quy cách thùng nguyên.`;
-      } else if (entry.volume && quantityError(entry.volume)) return `Thể tích thực đo của ${row.productName} phải là số dương hợp lệ.`;
+      } else if (entry.volume && volumeError(entry.volume)) return `Thể tích thực đo (m³) của ${row.productName} phải là số dương hợp lệ.`;
     }
   }
 

@@ -23,7 +23,7 @@ describe('native return contracts',()=>{
 
 it('keeps return packaging and only includes a volume when entered', () => {
   expect(receiptPortions('OPEN', '3', '')).toStrictEqual([{ packagingState: 'OPEN', quantityBase: '3' }]);
-  expect(receiptPortions('LOOSE', '3', '1200')).toStrictEqual([
+  expect(receiptPortions('LOOSE', '3', '0.0000012')).toStrictEqual([
     { packagingState: 'LOOSE', quantityBase: '3', measuredVolumeMm3: '1200' },
   ]);
   expect(receiptPortions('SEALED', '4', '1200')).toBeUndefined();

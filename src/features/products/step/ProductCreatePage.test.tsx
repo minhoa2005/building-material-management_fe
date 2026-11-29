@@ -145,9 +145,9 @@ describe('ProductCreatePage validation and submission', () => {
 
     fireEvent.change(skuInput, { target: { value: 'gac-test-01' } });
     fireEvent.change(nameInput, { target: { value: 'Gạch Test 60x60' } });
-    fireEvent.change(lengthInput, { target: { value: '600' } });
-    fireEvent.change(widthInput, { target: { value: '600' } });
-    fireEvent.change(thicknessInput, { target: { value: '9.5' } });
+    fireEvent.change(lengthInput, { target: { value: '0,6' } });
+    fireEvent.change(widthInput, { target: { value: '0,6' } });
+    fireEvent.change(thicknessInput, { target: { value: '0,0095' } });
 
     await selectCatalogueOptions(container);
 

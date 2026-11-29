@@ -5,6 +5,7 @@ import { ownerStore } from '@shared/lib';
 import type { TileLot } from '@features/lots/types';
 import type { TileProductDetail } from '@features/products/types';
 import type { LotFormInitialValues } from './LotFormTypes';
+import { formatMetreDimensions } from '@shared/lib/units';
 
 export const getProductBoxSqm = (p?: TileProductDetail | null): number => {
   if (!p) return 1.44;
@@ -291,8 +292,8 @@ export function useLotForm({ initialValues, onSuccess, onCancel }: UseLotFormPro
       const currentTimestamp = `${currentFormattedDate} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
       const nominalSize = selectedProduct.dimensions
-        ? `${selectedProduct.dimensions.length}x${selectedProduct.dimensions.width} mm`
-        : '800x800 mm';
+        ? formatMetreDimensions(selectedProduct.dimensions.length, selectedProduct.dimensions.width)
+        : '0,8 × 0,8 m';
 
       const resolvedSupplier =
         supplierName.trim() ||

@@ -29,6 +29,7 @@ import {
   ReplenishmentSourceSelectModal,
   type SourceSelectionResult,
 } from "./ReplenishmentSourceSelectModal";
+import { formatMetreDimensions } from '@shared/lib/units';
 
 interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
@@ -206,7 +207,7 @@ export const ReplenishmentProductTable = ({
         const imageUrl = product?.imageUrls?.[0];
         const dimensions =
           product?.lengthMm && product?.widthMm
-            ? `${product.lengthMm} × ${product.widthMm} mm`
+            ? formatMetreDimensions(product.lengthMm, product.widthMm)
             : null;
 
         return (

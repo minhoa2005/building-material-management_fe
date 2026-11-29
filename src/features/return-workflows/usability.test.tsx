@@ -38,7 +38,7 @@ async function chooseFirst(title: string) {
 }
 it('omits packaging portions when customer inspection records that no goods arrived', () => {
   expect(receiptPortions('OPEN', '0.0', '500')).toBeUndefined();
-  expect(receiptPortions('LOOSE', '1', '500')).toEqual([{ packagingState: 'LOOSE', quantityBase: '1', measuredVolumeMm3: '500' }]);
+  expect(receiptPortions('LOOSE', '1', '0,0000005')).toEqual([{ packagingState: 'LOOSE', quantityBase: '1', measuredVolumeMm3: '500' }]);
 });
 it('searches and paginates in a dropdown without opening a selection modal', async () => {
   const onChange = vi.fn(); render(<RecordPicker kind="customers" title="Khách hàng" onChange={onChange} />);
