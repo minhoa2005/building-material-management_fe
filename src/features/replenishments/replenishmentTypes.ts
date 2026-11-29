@@ -2,6 +2,7 @@ export type ReplenishmentWorkflowStatus =
   | 'DRAFT'
   | 'SUBMITTED'
   | 'APPROVED'
+  | 'CLOSED'
   | 'REJECTED'
   | 'CANCELLED';
 
@@ -92,6 +93,7 @@ export interface ReplenishmentListItem {
   latestDecision: ReplenishmentApprovalDTO | null;
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
+  hasRemainingForPo?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -104,6 +106,7 @@ export interface ListReplenishmentsParams {
   approvalDecision?: ReplenishmentApprovalDecision;
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
+  hasRemainingForPo?: boolean;
   createdFrom?: string;
   createdTo?: string;
 }
@@ -203,6 +206,9 @@ export interface ReplenishmentDetail {
   cancelReason?: string | null;
   cancelledAt?: string | null;
   cancelledBy?: UserReference | null;
+  closureReason?: string | null;
+  closedAt?: string | null;
+  closedBy?: UserReference | null;
   lines: ReplenishmentLineDetail[];
   latestDecision: ReplenishmentApprovalDTO | null;
   approvalHistory: ReplenishmentApprovalDTO[];
@@ -252,6 +258,7 @@ export interface ReplenishmentDetail {
     replenishmentLineId: string;
     purchaseLineId: string;
     linkedQtyBase: string;
+    receivedQtyBase?: string;
     purchaseOrder: {
       id: string;
       documentKind: string;

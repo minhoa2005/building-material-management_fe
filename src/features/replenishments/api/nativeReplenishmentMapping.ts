@@ -24,6 +24,10 @@ interface NativeRequest {
   cancelledAt?: string;
   cancelledBy?: string | { id?: string; fullName?: string | null };
   cancelledByUser?: { id?: string; fullName?: string };
+  closureReason?: string;
+  closedAt?: string;
+  closedBy?: string | { id?: string; fullName?: string | null };
+  closedByUser?: { id?: string; fullName?: string };
   items: NativeItem[]; approvals?: Array<{
     _id: string; subjectRevision: number; decision: 'APPROVE'|'REJECT'|'REVISE';
     requestedBy: string | { id?: string; fullName?: string | null };
@@ -35,6 +39,22 @@ interface NativeRequest {
     lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string; reason?: string | null }>;
   }>;
   purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string}>;
+  purchaseLineLinks?: Array<{
+    id: string;
+    replenishmentLineId: string;
+    purchaseLineId: string;
+    linkedQtyBase: string;
+    receivedQtyBase?: string;
+    purchaseOrder: {
+      id: string;
+      documentKind: string;
+      access: 'READABLE';
+      documentNo?: string;
+      workflowStatus?: string;
+      version?: number;
+    };
+  }>;
+  hasRemainingForPo?: boolean;
   submissions?: unknown[];
 }
 function isNative(value: unknown): value is NativeRequest {
@@ -160,19 +180,30 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     ? { id: String(value.cancelledBy), fullName: null }
     : null;
 
+  const closedBy = value.closedByUser
+    ? { id: value.closedByUser.id || String(value.closedBy), fullName: value.closedByUser.fullName || null }
+    : typeof value.closedBy === 'object' && value.closedBy
+    ? { id: value.closedBy.id || '', fullName: value.closedBy.fullName || null }
+    : value.closedBy
+    ? { id: String(value.closedBy), fullName: null }
+    : null;
+
   return { id: value.id || value._id, documentNo: value.documentNo, workflowStatus: value.workflowStatus, version: value.version,
     warehouse, createdBy, createdAt: value.createdAt,
     neededOn: value.header.neededOn, updatedAt: value.updatedAt || null, submittedBy,
     submittedAt: value.header.submittedAt || null, triggerReason: value.header.triggerReason, note: value.note || null,
     cancelReason: value.cancelReason || null, cancelledAt: value.cancelledAt || null, cancelledBy,
+    closureReason: value.closureReason || null, closedAt: value.closedAt || null, closedBy,
     lines: value.items.map(nativeLine), latestDecision: history[0] || null, approvalHistory: history, reservations: [], allocations: [],
     purchaseReferences: (value.purchaseOrders || []).map(po => ({ id: po._id, documentKind: 'PO', access: 'READABLE', documentNo: po.documentNo, workflowStatus: po.workflowStatus })),
-    sourceLineLinks: [], purchaseLineLinks: [], sourceDocumentLinks: [], submissionHistoryAvailable: Boolean(value.submissions?.length), submissionCount: value.submissions?.length || 0 };
+    sourceLineLinks: [], purchaseLineLinks: value.purchaseLineLinks || [], sourceDocumentLinks: [], submissionHistoryAvailable: Boolean(value.submissions?.length), submissionCount: value.submissions?.length || 0 };
 }
 export function adaptReplenishmentListItem(value: unknown): ReplenishmentListItem {
   if (!isNative(value)) return value as ReplenishmentListItem;
   const detail=adaptReplenishmentDetail(value);
+  const hasPurchaseOrder = Boolean(value.purchaseOrders?.length);
   return {id:detail.id,documentNo:detail.documentNo,workflowStatus:detail.workflowStatus,version:detail.version,warehouse:detail.warehouse,
     createdBy:detail.createdBy,createdAt:detail.createdAt,neededOn:detail.neededOn,lineCount:detail.lines.length,linePreview:detail.lines,
-    latestDecision:detail.latestDecision,hasPurchaseOrder:Boolean(value.purchaseOrders?.length)};
+    latestDecision:detail.latestDecision,hasPurchaseOrder,
+    hasRemainingForPo: value.hasRemainingForPo ?? (detail.workflowStatus === 'APPROVED' && !hasPurchaseOrder)};
 }

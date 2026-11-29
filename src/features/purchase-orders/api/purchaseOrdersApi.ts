@@ -458,9 +458,9 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
           body,
         };
       },
-      invalidatesTags: [
+      invalidatesTags: (_result, error) => error ? [] : [
         { type: 'PurchaseOrders' as const, id: 'LIST' },
-        { type: 'Replenishments' as const, id: 'LIST' },
+        'Replenishments',
       ],
     }),
   }),

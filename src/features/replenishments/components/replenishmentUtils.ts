@@ -30,6 +30,7 @@ export const replenishmentStatusLabels: Record<string, string> = {
   DRAFT: 'Bản nháp',
   SUBMITTED: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
+  CLOSED: 'Đã đóng',
   REJECTED: 'Từ chối',
   CANCELLED: 'Đã hủy',
 };
@@ -39,6 +40,7 @@ export const workflowStatusMeta: Record<
   { label: string; color: string; bgClass: string; textClass: string; borderClass: string }
 > = {
   CANCELLED: { label: 'Đã hủy', color: 'default', bgClass: 'bg-bg-neutral', textClass: 'text-text-secondary', borderClass: 'border-border-divider' },
+  CLOSED: { label: 'Đã đóng', color: 'default', bgClass: 'bg-bg-neutral', textClass: 'text-text-secondary', borderClass: 'border-border-divider' },
   DRAFT: {
     label: 'Bản nháp',
     color: 'default',

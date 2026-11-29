@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, ReloadOutlined, RollbackOutlined, SendOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, PageContainer, PageHeader, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, Modal, PageContainer, PageHeader, Tag, message } from '@shared/ui';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
@@ -25,6 +25,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   const [cancel] = useCancelOtherReceiptMutation();
   const [action, setAction] = useState<keyof typeof titles>();
   const [reverseOpen, setReverseOpen] = useState(false);
+  const [postConfirmOpen, setPostConfirmOpen] = useState(false);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const command = useCommandAttempt<{ action: 'submit' | 'post'; input: Parameters<typeof post>[0] }>();
   const [retryAction, setRetryAction] = useState<'submit' | 'post'>();
@@ -38,6 +39,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       await command.run(() => ({ action, input: base(crypto.randomUUID()) }), args =>
         (args.action === 'submit' ? submit(args.input) : post(args.input)).unwrap());
       message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Đã nhập kho');
+      if (action === 'post') setPostConfirmOpen(false);
       setRetryAction(undefined);
     } catch (error) {
       setRetryAction(action);
@@ -79,8 +81,31 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
         <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Duyệt</Button>
       </>}
       {capabilities?.reverse && <Button danger leftIcon={<RollbackOutlined />} onClick={() => setReverseOpen(true)}>Hoàn tác</Button>}
-      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => void run('post')}>Nhập kho</Button>}
+      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => setPostConfirmOpen(true)}>Nhập kho</Button>}
     </div>}
+    {capabilities?.post && <Modal
+      open={postConfirmOpen}
+      title="Xác nhận nhập kho"
+      okText={command.retry ? 'Thử lại' : 'Xác nhận nhập kho'}
+      cancelText="Quay lại"
+      confirmLoading={busy}
+      closable={!busy && !command.retry}
+      keyboard={!busy && !command.retry}
+      maskClosable={false}
+      cancelButtonProps={{ disabled: busy || command.retry }}
+      onCancel={() => setPostConfirmOpen(false)}
+      onOk={() => void run('post')}
+    >
+      <div className="space-y-3 py-2">
+        <p className="text-(length:--font-size-md) text-text-main">
+          Thao tác sẽ ghi sổ phiếu <strong className="font-mono">{receipt.documentNo}</strong> và cộng hàng vào tồn kho ngay.
+        </p>
+        <div className="rounded-md bg-bg-app border border-border-divider p-3 text-(length:--font-size-sm) text-text-secondary space-y-1 tabular-nums">
+          <div>Kho nhập: <strong className="text-text-main">{header.warehouseName ?? header.warehouseId ?? '—'}</strong></div>
+          <div>Số dòng hàng: <strong className="text-text-main">{receipt.lines?.length ?? 0}</strong></div>
+        </div>
+      </div>
+    </Modal>}
     {reverseOpen && <OtherReceiptReverseModal receipt={receipt} onClose={() => setReverseOpen(false)} />}
     {action && <CancelDraftModal title={titles[action]} onClose={() => setAction(undefined)}
       submit={async (reason, operationKey) => {

@@ -93,6 +93,12 @@ export const replenishmentsApi = baseApi.injectEndpoints({
       query: ({id, ...body}) => ({ url: `/replenishments/${id}/cancel`, method: 'POST', body }),
       invalidatesTags: (_result, _error, {id}) => [{type:'Replenishments',id}, {type:'Replenishments',id:'LIST'}],
     }),
+    closeReplenishment: builder.mutation<ApiResponse<{id: string}>, {
+      id: string; expectedVersion: number; operationKey: string; reason: string;
+    }>({
+      query: ({id, ...body}) => ({ url: `/replenishments/${id}/close`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, {id}) => [{type:'Replenishments',id}, {type:'Replenishments',id:'LIST'}],
+    }),
     getReplenishments: builder.query<
       ApiResponse<ListReplenishmentsResponse>,
       ListReplenishmentsParams | void
@@ -267,6 +273,7 @@ export const {
   useEvaluateReplenishmentMutation,
   useSuggestReplenishmentMutation,
   useCancelReplenishmentMutation,
+  useCloseReplenishmentMutation,
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,

@@ -8,6 +8,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   HistoryOutlined,
+  LockOutlined,
   ReloadOutlined,
   SendOutlined,
   ShoppingCartOutlined,
@@ -36,6 +37,7 @@ import {
 import type { ReplenishmentOrder } from '@features/replenishments/types';
 import {
   useCancelReplenishmentMutation,
+  useCloseReplenishmentMutation,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
   useReviewReplenishmentMutation,
@@ -106,6 +108,9 @@ const ReplenishmentDetailContent: React.FC<{
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [closeReason, setCloseReason] = useState('');
+  const [closeError, setCloseError] = useState('');
   const [actionEvaluations, setActionEvaluations] = useState<EvaluationAcknowledgment[]>([]);
 
   const {
@@ -125,6 +130,7 @@ const ReplenishmentDetailContent: React.FC<{
   const [reviewReplenishmentMutation, { isLoading: isReviewingApi }] =
     useReviewReplenishmentMutation();
   const [cancelRequest, { isLoading: cancelling }] = useCancelReplenishmentMutation();
+  const [closeRequest, { isLoading: closing }] = useCloseReplenishmentMutation();
 
   const reloadOrder = () => {
     if (id) {
@@ -173,6 +179,7 @@ const ReplenishmentDetailContent: React.FC<{
     if (s === 'SUBMITTED' || s === 'PENDING') return 'SUBMITTED';
     if (s === 'DRAFT') return 'DRAFT';
     if (s === 'APPROVED' || s === 'PO_CREATED') return 'APPROVED';
+    if (s === 'CLOSED') return 'CLOSED';
     if (s === 'REJECTED') return 'REJECTED';
     if (s === 'CANCELLED') return 'CANCELLED';
     return 'DRAFT';
@@ -204,6 +211,16 @@ const ReplenishmentDetailContent: React.FC<{
     detailData?.purchaseReferences?.some(
       (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
     ),
+  );
+  const hasDraftPurchaseOrder = Boolean(
+    detailData?.purchaseReferences?.some(
+      (po) => po.workflowStatus?.toUpperCase() === 'DRAFT',
+    ),
+  );
+  const canClose = Boolean(
+    detailData &&
+      normalizedStatus === 'APPROVED' &&
+      ((isOwner && hasApproval) || (role === 'accountant' && hasCreatePO)),
   );
   const canCancel = Boolean(
     detailData &&
@@ -431,6 +448,45 @@ const ReplenishmentDetailContent: React.FC<{
     }
   };
 
+  const handleCloseCloseModal = () => {
+    if (!closing) {
+      setCloseOpen(false);
+      setCloseReason('');
+      setCloseError('');
+    }
+  };
+
+  const handleCloseReplenishment = async () => {
+    if (!detailData) return;
+    const trimmed = closeReason.trim();
+    if (!trimmed) {
+      setCloseError('Vui lòng nhập lý do đóng đề nghị.');
+      return;
+    }
+    setCloseError('');
+
+    try {
+      await runStableCommand(
+        'close',
+        {
+          id: detailData.id,
+          expectedVersion: detailData.version,
+          operationKey: crypto.randomUUID(),
+          reason: trimmed,
+        },
+        (value) => closeRequest(value).unwrap(),
+      );
+      setCloseOpen(false);
+      setCloseReason('');
+      setCloseError('');
+      reloadOrder();
+      message.success('Đã đóng đề nghị nhập hàng.');
+    } catch (cause) {
+      const failure = cause as { data?: { message?: string } };
+      message.error(failure.data?.message || 'Không thể đóng đề nghị.');
+    }
+  };
+
   const handleMatchAll = () => {
     if (detailData?.lines) {
       const next: Record<string, number> = {};
@@ -534,7 +590,9 @@ const ReplenishmentDetailContent: React.FC<{
       : 0;
 
   const purchaseOrdersCount =
-    detailData?.purchaseReferences?.length ??
+    detailData?.purchaseReferences?.filter(
+      (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
+    ).length ??
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
   const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
@@ -650,6 +708,21 @@ const ReplenishmentDetailContent: React.FC<{
               </Button>
             </>
           )}
+          {canClose && (
+            <Button
+              variant="outline"
+              icon={<LockOutlined />}
+              disabled={hasDraftPurchaseOrder}
+              title={
+                hasDraftPurchaseOrder
+                  ? 'Cần xác nhận hoặc hủy đơn mua hàng nháp trước khi đóng đề nghị'
+                  : undefined
+              }
+              onClick={() => setCloseOpen(true)}
+            >
+              Đóng đề nghị
+            </Button>
+          )}
           {canCreatePO && eligibleLines.length > 0 && (
             <Button
               type="primary"
@@ -683,6 +756,27 @@ const ReplenishmentDetailContent: React.FC<{
           showIcon
           message="Không thể tự phê duyệt phiếu do chính bạn lập hoặc gửi duyệt"
           description="Theo quy định phân tách nhiệm vụ, người phê duyệt phải khác người tạo và người gửi yêu cầu."
+        />
+      )}
+
+      {normalizedStatus === 'CLOSED' && (
+        <Alert
+          type="info"
+          showIcon
+          message="Đề nghị đã đóng"
+          description={
+            <div className="space-y-1 text-(length:--font-size-md) text-text-main">
+              <div>{detailData?.closureReason || 'Không ghi nhận lý do đóng.'}</div>
+              {(detailData?.closedBy?.fullName || detailData?.closedAt) && (
+                <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                  {detailData?.closedBy?.fullName
+                    ? `Người đóng: ${detailData.closedBy.fullName}`
+                    : 'Người đóng: Chưa rõ'}
+                  {detailData?.closedAt ? `, ${formatDateTime(detailData.closedAt)}` : ''}
+                </div>
+              )}
+            </div>
+          }
         />
       )}
 
@@ -836,6 +930,7 @@ const ReplenishmentDetailContent: React.FC<{
         isReviewingApi={isReviewingApi}
         isSubmittingApi={isSubmittingApi}
         cancelling={cancelling}
+        closing={closing}
         selectedModalLine={selectedModalLine}
         sourceModalOpen={sourceModalOpen}
         onCloseSourceModal={() => {
@@ -875,6 +970,13 @@ const ReplenishmentDetailContent: React.FC<{
         cancelError={cancelError}
         onClearCancelError={() => setCancelError('')}
         onCancelReplenishment={handleCancelReplenishment}
+        closeOpen={closeOpen}
+        onCloseCloseDialog={handleCloseCloseModal}
+        closeReason={closeReason}
+        onCloseReasonChange={setCloseReason}
+        closeError={closeError}
+        onClearCloseError={() => setCloseError('')}
+        onCloseReplenishment={handleCloseReplenishment}
         onReloadOrder={reloadOrder}
       />
     </PageContainer>

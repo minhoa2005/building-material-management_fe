@@ -126,17 +126,20 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   });
   const suppliers = suppliersRes?.data || [];
 
-  // Query approved replenishments that have not had a PO created yet
+  // Query approved replenishments that still have approved lines not fully ordered yet
   const isRrPreSelected = Boolean(initialRrId || initialReplenishment?.id);
   const { data: approvedRrsRes, isLoading: isLoadingApprovedRrs } = useGetReplenishmentsQuery(
-    { status: 'APPROVED', hasPurchaseOrder: false, limit: 50 },
+    { status: 'APPROVED', hasRemainingForPo: true, limit: 50 },
     { skip: !open || isRrPreSelected },
   );
 
-  // Client-side guard: filter out any replenishments that already have a PO created
+  // Client-side guard: keep only replenishments with remaining un-ordered quantity
   const eligibleRrs = useMemo(() => {
     const items = approvedRrsRes?.data?.items || [];
-    return items.filter((rr) => !rr.hasPurchaseOrder && !rr.poCreated);
+    return items.filter((rr) => {
+      if (rr.hasRemainingForPo !== undefined) return rr.hasRemainingForPo;
+      return !rr.hasPurchaseOrder && !rr.poCreated;
+    });
   }, [approvedRrsRes]);
 
   // Query replenishment detail if not provided or when selector changes
@@ -603,7 +606,9 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               id={hintId}
               className={`mt-1 text-(length:--font-size-sm) leading-normal text-right tabular-nums ${qtyError ? 'text-status-danger' : 'text-text-secondary'}`}
             >
-              {qtyError ?? quantityLimitText(limit, row.uomName)}
+              {row.remainingQtyBase <= 0
+                ? 'Đã lập đủ PO'
+                : qtyError ?? quantityLimitText(limit, row.uomName)}
             </div>
             {!qtyError && row.uomCode !== row.baseUomCode && (() => {
               const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '');

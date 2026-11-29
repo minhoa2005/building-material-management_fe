@@ -165,8 +165,6 @@ const checkEvaluationWarnings = (
   return warnings;
 };
 
-const localDate = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
 const sourceChoice = (source?: ReplenishmentSourceInput) =>
   source?.documentId
     ? `${source.documentType || 'stocktakes'}:${source.documentId}:${source.itemId || ''}`
@@ -407,7 +405,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     return map;
   }, [canEvaluate, effectiveWarehouseId, suggestionEntries, validSuggestionTargets]);
 
-  const invalidateEvaluation = () => setInvalidLineNos([]);
+  const invalidateEvaluation = useCallback(
+    () => setInvalidLineNos((prev) => (prev.length ? [] : prev)),
+    [],
+  );
 
   const captureError = useCallback((cause: unknown) => {
     if (!cause || typeof cause !== 'object' || 'errorFields' in cause) {
@@ -737,7 +738,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               }
             : {
                 warehouseId: warehouses[0]?.id,
-                neededOn: localDate(),
+                neededOn: '',
                 lines: [],
               }
         }

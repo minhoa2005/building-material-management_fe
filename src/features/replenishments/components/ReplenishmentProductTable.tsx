@@ -664,8 +664,7 @@ export const ReplenishmentProductTable = ({
               placeholder="Chọn đơn vị"
               disabled={!line?.productId}
               onChange={(nextUnitCode) => {
-                form.setFieldValue(["lines", index, "enteredUnit"], nextUnitCode);
-                const raw = form.getFieldValue(["lines", index, "enteredQty"]);
+                const raw = form.getFieldValue(["lines", field.name, "enteredQty"]);
                 const nextUnit = availableUnits.find(
                   (u) => u.code === nextUnitCode,
                 );
@@ -675,13 +674,15 @@ export const ReplenishmentProductTable = ({
                     { ...nextUnit, isBase: nextUnit.code === product?.baseUnit },
                     product?.wholeBaseUnits,
                   );
-                  if (!res.error) {
+                  if (!res.error && res.enteredQty !== String(raw)) {
                     form.setFieldValue(
-                      ["lines", index, "enteredQty"],
+                      ["lines", field.name, "enteredQty"],
                       res.enteredQty,
                     );
                   }
-                  void form.validateFields([["lines", index, "enteredQty"]]);
+                  queueMicrotask(() => {
+                    void form.validateFields([["lines", field.name, "enteredQty"]]);
+                  });
                 }
                 onInvalidate();
               }}

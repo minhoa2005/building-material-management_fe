@@ -466,7 +466,88 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       'supplier:read',
     ]);
 
-    expect(await screen.findByText('Đã lập PO: 36 / 72 Mét vuông')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Đã lập PO: 36 / 72 Mét vuông · Còn chờ đặt: 36 Mét vuông'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows received-full status and allows accountant to close an APPROVED request without draft POs', async () => {
+    let capturedCloseBody: Record<string, unknown> | undefined;
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000199',
+            documentNo: 'RR-MULTI-PO-1',
+            workflowStatus: 'APPROVED',
+            version: 3,
+            lines: [
+              {
+                ...mockReplenishmentDetail.lines[0],
+                id: 'line-rec-1',
+                approvedQtyBase: '72',
+              },
+            ],
+            purchaseReferences: [
+              {
+                id: 'po-done-1',
+                documentKind: 'PO',
+                access: 'READABLE',
+                documentNo: 'PO-202611-001',
+                workflowStatus: 'COMPLETED',
+              },
+            ],
+            purchaseLineLinks: [
+              {
+                id: 'plink-done-1',
+                replenishmentLineId: 'line-rec-1',
+                purchaseLineId: 'po-line-done-1',
+                linkedQtyBase: '72',
+                receivedQtyBase: '72',
+                purchaseOrder: {
+                  id: 'po-done-1',
+                  documentKind: 'PO',
+                  access: 'READABLE',
+                  documentNo: 'PO-202611-001',
+                  workflowStatus: 'COMPLETED',
+                },
+              },
+            ],
+          },
+        }),
+      ),
+      http.post('*/replenishments/:id/close', async ({ request }) => {
+        capturedCloseBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          success: true,
+          data: { id: '671e00000000000000000199', workflowStatus: 'CLOSED', version: 4 },
+        });
+      }),
+    );
+
+    renderApiDetail('671e00000000000000000199', 'accountant', [
+      'replenishment_request:read',
+      'purchase_order:create',
+      'supplier:read',
+    ]);
+
+    expect(await screen.findByText('Đã nhận đủ (72 / 72 Mét vuông)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo đơn/i })).not.toBeInTheDocument();
+
+    const closeBtn = screen.getByRole('button', { name: /Đóng đề nghị/i });
+    fireEvent.click(closeBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    const reasonInput = within(dialog).getByLabelText(/Lý do đóng đề nghị/i);
+    fireEvent.change(reasonInput, { target: { value: 'Đã đặt và nhận đủ nhu cầu' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận đóng/i }));
+
+    await waitFor(() => expect(capturedCloseBody).toBeDefined());
+    expect(capturedCloseBody?.reason).toBe('Đã đặt và nhận đủ nhu cầu');
+    expect(capturedCloseBody?.expectedVersion).toBe(3);
   });
 
   it('places Hủy phiếu in the command bar and opens cancel dialog on click', async () => {

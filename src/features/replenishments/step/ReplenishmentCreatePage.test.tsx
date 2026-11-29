@@ -51,6 +51,9 @@ describe('ReplenishmentCreatePage', () => {
     expect(screen.getByText('Lý do bổ sung chung')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lưu nháp/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Gửi duyệt/i })).toBeInTheDocument();
+    const neededOnInput = document.querySelector('input[type="date"]') as HTMLInputElement | null;
+    expect(neededOnInput).not.toBeNull();
+    expect(neededOnInput?.value).toBe('');
   });
 
   it('renders creation form for sales role', async () => {
