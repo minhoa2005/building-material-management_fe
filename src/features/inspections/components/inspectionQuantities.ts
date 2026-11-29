@@ -53,6 +53,23 @@ export function lineQuantities(context: Ctx, line: LineRef) {
   };
 }
 
+/** Loose goods must be counted in a non-carton base unit (e.g. Viên), never in cartons. */
+export function looseUnitError(
+  context: Ctx,
+  row: Pick<InspectionLineItem, 'poLineId' | 'lotId' | 'enteredQty' | 'enteredUnit' | 'packagingCondition'>,
+): string | undefined {
+  if (!context || row.packagingCondition !== 'LOOSE') return undefined;
+  const { baseUnit } = lineQuantities(context, row);
+  const currentUnit = lineUnit(context, row);
+  const baseUnitIsCarton = Boolean(baseUnit && context.cartonUnits?.includes(baseUnit));
+  const currentUnitIsCarton = Boolean(currentUnit && context.cartonUnits?.includes(currentUnit));
+  if (baseUnitIsCarton) return 'Hàng lẻ cần đơn vị gốc khác đơn vị thùng';
+  if ((baseUnit && currentUnit !== baseUnit) || currentUnitIsCarton) {
+    return baseUnit ? `Hàng lẻ phải nhập theo đơn vị gốc (${baseUnit})` : 'Hàng lẻ phải nhập theo đơn vị gốc';
+  }
+  return undefined;
+}
+
 export function inspectionQuantityErrors(
   context: InspectionContextResponse,
   lines: InspectionDraftLine[],
@@ -69,11 +86,12 @@ export function inspectionQuantityErrors(
   lines.forEach((row, index) => {
     if (!includeUntouched && !row.enteredQty && !row.quantityTouched) return;
     const { cartonUnit, loose } = quantities[index];
+    const hasLooseUnitError = Boolean(looseUnitError(context, row));
     const headroom = Number(context.quantities?.find(
       quantity => quantity?.lineId === row.poLineId,
     )?.acceptanceHeadroomQtyBase ?? 0);
     const error = quantityError(row.enteredQty)
-      ?? (cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
+      ?? (!hasLooseUnitError && cartonUnit && row.enteredUnit === cartonUnit && !Number.isInteger(Number(row.enteredQty))
         ? 'Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng' : undefined)
       ?? (row.packagingCondition === 'SEALED' && loose > 0
         ? 'Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ' : undefined)

@@ -31,7 +31,6 @@ function Wrapper({ lines = [] }: { lines?: ComponentProps<typeof ReplenishmentPr
               lines={lines}
               products={[mockProduct]}
               sources={[]}
-              evaluations={[]}
               warehouseId="w"
               requestId="rr"
               authorized={true}
@@ -126,7 +125,6 @@ describe("ReplenishmentProductTable", () => {
                   ]}
                   products={[productWithUnits]}
                   sources={[]}
-                  evaluations={[]}
                   warehouseId="w"
                   authorized={true}
                   onInvalidate={vi.fn()}
@@ -174,12 +172,12 @@ describe("ReplenishmentProductTable", () => {
       screen.getByRole("button", { name: "Nguồn nhu cầu" }),
     ).toBeInTheDocument();
 
-    // Linked line: solid button with documentNo and tag
+    // Linked line: solid button with documentNo without type badge
     expect(
       screen.getByRole("button", { name: "Chứng từ nguồn KK-202611-001" }),
     ).toBeInTheDocument();
     expect(screen.getByText("KK-202611-001")).toBeInTheDocument();
-    expect(screen.getByText("Kiểm kê")).toBeInTheDocument();
+    expect(screen.queryByText("Kiểm kê")).not.toBeInTheDocument();
 
     // Red delete button
     expect(
@@ -231,7 +229,6 @@ describe("ReplenishmentProductTable", () => {
                   lines={watchedLines}
                   products={[areaProduct]}
                   sources={[]}
-                  evaluations={[]}
                   warehouseId="w"
                   authorized={true}
                   onInvalidate={onInvalidate}
@@ -266,5 +263,126 @@ describe("ReplenishmentProductTable", () => {
     expect(
       await screen.findByText("Số lượng theo đơn vị gốc phải là số nguyên"),
     ).toBeInTheDocument();
+  });
+
+  it("renders suggestion states under quantity and applies suggested quantity in base unit", async () => {
+    const productWithUnits = {
+      id: "p-sug",
+      sku: "GAC-SUG",
+      name: "Gạch đề xuất 60x60",
+      baseUnit: "PIECE",
+      wholeBaseUnits: true,
+      units: [
+        { id: "u1", code: "PIECE", name: "viên", basePerUnit: "1" },
+        { id: "u2", code: "BOX", name: "Thùng", basePerUnit: "4", isCarton: true },
+      ],
+    };
+
+    const initialLines = [
+      { _rowKey: "r-ok", productId: "p-sug", enteredUnit: "BOX", sourceChoice: "MANUAL_OTHER", enteredQty: "" },
+      { _rowKey: "r-loading", productId: "p-sug", enteredUnit: "PIECE", sourceChoice: "MANUAL_OTHER", enteredQty: "" },
+      { _rowKey: "r-zero", productId: "p-sug", enteredUnit: "PIECE", sourceChoice: "MANUAL_OTHER", enteredQty: "" },
+      { _rowKey: "r-none", productId: "p-sug", enteredUnit: "PIECE", sourceChoice: "MANUAL_OTHER", enteredQty: "" },
+      { _rowKey: "r-src", productId: "p-sug", enteredUnit: "PIECE", sourceChoice: "MANUAL_OTHER", enteredQty: "" },
+    ];
+
+    const suggestionsByKey: ComponentProps<typeof ReplenishmentProductTable>["suggestionsByKey"] = {
+      "r-ok": {
+        loading: false,
+        suggestion: {
+          lineNo: 1,
+          productId: "p-sug",
+          basis: "MIN_STOCK",
+          suggestedQtyBase: "50",
+          availableQtyBase: "10",
+          minimumQtyBase: "60",
+          status: "OK",
+        },
+      },
+      "r-loading": { loading: true },
+      "r-zero": {
+        loading: false,
+        suggestion: {
+          lineNo: 3,
+          productId: "p-sug",
+          basis: "MIN_STOCK",
+          suggestedQtyBase: "0",
+          availableQtyBase: "60",
+          minimumQtyBase: "60",
+          status: "OK",
+        },
+      },
+      "r-none": {
+        loading: false,
+        suggestion: {
+          lineNo: 4,
+          productId: "p-sug",
+          basis: "MIN_STOCK",
+          suggestedQtyBase: null,
+          availableQtyBase: "10",
+          minimumQtyBase: null,
+          status: "NO_THRESHOLD",
+        },
+      },
+      "r-src": {
+        loading: false,
+        suggestion: {
+          lineNo: 5,
+          productId: "p-sug",
+          basis: "SALES_SHORTAGE",
+          suggestedQtyBase: null,
+          availableQtyBase: null,
+          minimumQtyBase: null,
+          status: "SOURCE_UNAVAILABLE",
+        },
+      },
+    };
+
+    const onInvalidate = vi.fn();
+
+    function SuggestionWrapper() {
+      const [form] = Form.useForm();
+      const watchedLines = Form.useWatch("lines", form) || initialLines;
+      return (
+        <Provider store={store}>
+          <Form form={form} initialValues={{ lines: initialLines }}>
+            <Form.List name="lines">
+              {(fields, { remove }) => (
+                <ReplenishmentProductTable
+                  fields={fields}
+                  remove={remove}
+                  form={form}
+                  lines={watchedLines}
+                  products={[productWithUnits]}
+                  sources={[]}
+                  warehouseId="w"
+                  authorized={true}
+                  suggestionsByKey={suggestionsByKey}
+                  onInvalidate={onInvalidate}
+                />
+              )}
+            </Form.List>
+          </Form>
+        </Provider>
+      );
+    }
+
+    render(<SuggestionWrapper />);
+
+    expect(screen.getByText("50 viên")).toBeInTheDocument();
+    expect(screen.getByText("Đang tính đề xuất...")).toBeInTheDocument();
+    expect(screen.getByText("Chưa cần nhập thêm")).toBeInTheDocument();
+    expect(screen.getByText("Chưa cài tồn tối thiểu")).toBeInTheDocument();
+    expect(screen.getByText("Không tính được từ nguồn")).toBeInTheDocument();
+
+    const applyButton = screen.getByRole("button", { name: "Áp dụng đề xuất 50 viên" });
+    fireEvent.click(applyButton);
+
+    const qtyInputs = screen.getAllByLabelText("Số lượng yêu cầu");
+    await waitFor(() => {
+      expect(qtyInputs[0]).toHaveValue("50");
+      expect(screen.getByText("12 Thùng + 2 viên, 50 viên")).toBeInTheDocument();
+    });
+    expect(onInvalidate).toHaveBeenCalled();
   });
 });

@@ -45,6 +45,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
         >
           <Select
             loading={loadingOptions}
+            disabled={isInitialData}
             placeholder="Chọn kho nhận hàng..."
             options={warehouses.map((w) => ({
               value: w.id,
@@ -95,11 +96,11 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
         </Form.Item>
       </div>
 
-      {/* Trạng thái tự động đánh giá nguồn */}
+      {/* Trạng thái kiểm tra tồn kho và cảnh báo khi lưu/gửi duyệt */}
       {evaluating && (
         <div className="pt-3 border-t border-border-divider">
-          <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-sm bg-bg-app border border-border-divider text-xs text-text-secondary">
-            <span>Đang tự động đánh giá nguồn...</span>
+          <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-sm bg-bg-app border border-border-divider text-(length:--font-size-sm) text-text-secondary">
+            <span>Đang kiểm tra tồn kho và cảnh báo...</span>
           </div>
         </div>
       )}

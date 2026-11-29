@@ -58,22 +58,20 @@ import {
 import {
   InspectionLinesGrid,
   MAX_INSPECTION_LINES,
+  type InspectionRowErrors,
 } from "../components/InspectionLinesGrid";
 import {
   describeQuantities,
   inspectionQuantityErrors,
+  looseUnitError,
   sumQuantities,
   type InspectionDraftLine,
 } from "../components/inspectionQuantities";
 
-type RowErrors = Record<
-  number,
-  { lotId?: string; destinationLocationId?: string }
->;
 type FormErrors = {
   formKey: string | undefined;
   quantities: Record<number, string>;
-  rows?: RowErrors;
+  rows?: InspectionRowErrors;
 };
 type Draft = {
   deliveryReference: string;
@@ -256,29 +254,34 @@ export const InspectionFormPage: React.FC = () => {
       : initialDate,
     lines: isCreate
       ? defaultLines(context)
-      : (inspectionDoc?.lines ?? []).filter(Boolean).map((line) => ({
-          ...line,
-          id: correctionActive ? undefined : line._id,
-          poLineId: line.details?.poLineId ?? "",
-          enteredQty: String(line.enteredQty ?? line.qtyBase ?? "0"),
-          enteredUnit:
-            line.enteredUnit ??
-            line.baseUnitSnapshot ??
-            line.enteredUomCodeSnapshot,
-          qualityCode: line.details?.qualityCode ?? "GOOD",
-          ownershipDecision:
+      : (inspectionDoc?.lines ?? []).filter(Boolean).map((line) => {
+          const ownershipDecision =
             line.details?.ownershipDecision ??
             (line.details?.disposition === "PENDING"
               ? "CUSTODY"
-              : (line.details?.disposition ?? "ACCEPT")),
-          packagingCondition: line.details?.packagingCondition ?? "SEALED",
-          handlingNote: line.details?.handlingNote,
-          destinationLocationId:
-            line.details?.receivingLocationId ??
-            (inspectionDoc?.workflowStatus === "DRAFT" || correctionActive
-              ? firstLocation
-              : undefined),
-        })),
+              : (line.details?.disposition ?? "ACCEPT"));
+          return {
+            ...line,
+            id: correctionActive ? undefined : line._id,
+            poLineId: line.details?.poLineId ?? "",
+            enteredQty: String(line.enteredQty ?? line.qtyBase ?? "0"),
+            enteredUnit:
+              line.enteredUnit ??
+              line.baseUnitSnapshot ??
+              line.enteredUomCodeSnapshot,
+            qualityCode: line.details?.qualityCode ?? "GOOD",
+            ownershipDecision,
+            packagingCondition: line.details?.packagingCondition ?? "SEALED",
+            handlingNote: line.details?.handlingNote,
+            destinationLocationId:
+              ownershipDecision === "ACCEPT"
+                ? (line.details?.receivingLocationId ??
+                  (inspectionDoc?.workflowStatus === "DRAFT" || correctionActive
+                    ? firstLocation
+                    : undefined))
+                : undefined,
+          };
+        }),
   };
   const editedForm = override?.key === formKey ? override?.form : undefined;
   const form = editedForm ?? initial;
@@ -297,7 +300,7 @@ export const InspectionFormPage: React.FC = () => {
   };
   const changeLines = (next: InspectionDraftLine[]) => {
     if (next.length !== lines.length && currentErrors) {
-      setFormErrors({ ...currentErrors, quantities: {} });
+      setFormErrors({ formKey, quantities: {} });
     }
     change({ lines: next });
     checkEditedQuantities(next);
@@ -338,9 +341,17 @@ export const InspectionFormPage: React.FC = () => {
       return null;
     }
     const quantities = inspectionQuantityErrors(activeContext, lines);
-    const rows: RowErrors = {};
+    const rows: InspectionRowErrors = {};
     lines.forEach((row, i) => {
       const lotId = !row.lotId ? "Chưa chọn lô" : undefined;
+      const enteredUnit = looseUnitError(activeContext, row);
+      const ownershipDecision =
+        row.qualityCode !== "GOOD" && row.ownershipDecision !== "CUSTODY"
+          ? "Hàng chưa đạt phải chọn Tạm giữ."
+          : (requireReceivingLocation || correctionActive) &&
+              row.ownershipDecision === "REJECT"
+            ? "Chọn lại quyết định xử lý cho dòng Từ chối."
+            : undefined;
       const destinationLocationId =
         row.ownershipDecision === "ACCEPT" &&
         (requireReceivingLocation || row.destinationLocationId) &&
@@ -350,8 +361,8 @@ export const InspectionFormPage: React.FC = () => {
         )
           ? "Chưa chọn bãi nhận hàng"
           : undefined;
-      if (lotId || destinationLocationId)
-        rows[i] = { lotId, destinationLocationId };
+      if (lotId || enteredUnit || destinationLocationId || ownershipDecision)
+        rows[i] = { lotId, enteredUnit, destinationLocationId, ownershipDecision };
     });
     setFormErrors({ formKey, quantities, rows });
     if (Object.keys(quantities).length || Object.keys(rows).length) return null;

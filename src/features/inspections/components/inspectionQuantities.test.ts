@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InspectionContextResponse } from '../api/inspectionsApi';
 import {
-  describeQuantities, describeVariance, lineQuantities, outstandingLines, quantityVariance, sumQuantities,
+  describeQuantities, describeVariance, inspectionQuantityErrors, lineQuantities, looseUnitError, outstandingLines, quantityVariance, sumQuantities,
 } from './inspectionQuantities';
 
 const context = {
@@ -20,6 +20,20 @@ describe('inspection quantity conversion', () => {
   it('splits into whole cartons and loose pieces', () => {
     expect(lineQuantities(context, { ...line, enteredQty: '10', enteredUnit: 'Viên' })).toMatchObject({ cartons: 2, loose: 2, cartonUnit: 'Thùng' });
     expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]))).toContain('2 Thùng + 2 Viên = 10 Viên');
+  });
+  it('rejects carton units for loose goods across normal, carton-base, and missing-base contexts', () => {
+    const looseCarton = { ...line, qualityCode: 'GOOD' as const, ownershipDecision: 'CUSTODY' as const, packagingCondition: 'LOOSE' as const };
+    expect(looseUnitError(context, looseCarton)).toBe('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
+    expect(looseUnitError(context, { ...looseCarton, enteredUnit: 'Viên', enteredQty: '3' })).toBeUndefined();
+    const cartonProduct = { ...context, products: context.products?.map(product => ({ ...product, baseUnit: 'Thùng' })) };
+    expect(looseUnitError(cartonProduct, looseCarton)).toBe('Hàng lẻ cần đơn vị gốc khác đơn vị thùng');
+    const missingBase = {
+      ...context,
+      products: [],
+      lines: [{ _id: 'l1', productId: 'p1', conversionSnapshot: '10', enteredUnit: 'Thùng' }],
+    } as unknown as InspectionContextResponse;
+    expect(looseUnitError(missingBase, looseCarton)).toBe('Hàng lẻ phải nhập theo đơn vị gốc');
+    expect(inspectionQuantityErrors(context, [{ ...looseCarton, enteredQty: '1.5' }])).toEqual({});
   });
   it('compares counted quantity with the PO outstanding quantity', () => {
     const withDue = { ...context, quantities: [{ lineId: 'l1', outstandingQtyBase: '10' }] } as unknown as InspectionContextResponse;

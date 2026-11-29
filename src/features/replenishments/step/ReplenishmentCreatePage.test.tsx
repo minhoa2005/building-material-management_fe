@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@test/msw/server';
 import { store } from '@app/store';
+import { baseApi } from '@shared/lib';
 import { ReplenishmentCreatePage } from './ReplenishmentCreatePage';
 
 function renderCreatePage(role: string, permissions: string[] = []) {
@@ -21,6 +22,7 @@ function renderCreatePage(role: string, permissions: string[] = []) {
 describe('ReplenishmentCreatePage', () => {
   beforeEach(() => {
     localStorage.clear();
+    store.dispatch(baseApi.util.resetApiState());
   });
 
   afterEach(() => {
@@ -189,5 +191,323 @@ describe('ReplenishmentCreatePage', () => {
     );
 
     expect(await screen.findByText('Không thể chỉnh sửa đề nghị này')).toBeInTheDocument();
+  });
+
+  it('locks warehouse selection in edit mode and triggers one lazy suggestion fetch for existing lines', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    const suggestionCalls: Array<Record<string, unknown>> = [];
+    server.use(
+      http.get('*/replenishments/options', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            warehouses: [
+              { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true },
+            ],
+            products: [
+              {
+                id: '671e00000000000000000041',
+                sku: 'TILE-PRIM-80',
+                name: 'Gạch Prime Khắc Kim 80x80',
+                baseUnit: 'PIECE',
+                wholeBaseUnits: true,
+                units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+              },
+            ],
+            sources: [],
+          },
+        }),
+      ),
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...mockReplenishmentDetail,
+            id: '671e00000000000000000203',
+            documentNo: 'RR-EDIT-LOCK',
+            workflowStatus: 'DRAFT',
+          },
+        }),
+      ),
+      http.post('*/replenishments/suggestions', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        suggestionCalls.push(body);
+        return HttpResponse.json({
+          success: true,
+          data: [
+            {
+              lineNo: 1,
+              productId: '671e00000000000000000041',
+              basis: 'MIN_STOCK',
+              suggestedQtyBase: '25',
+              availableQtyBase: '5',
+              minimumQtyBase: '30',
+              status: 'OK',
+            },
+          ],
+        });
+      }),
+    );
+
+    localStorage.setItem(
+      'tile_erp_user',
+      JSON.stringify({
+        role: 'warehouse',
+        permissions: ['replenishment_request:read', 'replenishment_request:update'],
+      }),
+    );
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/replenishments/671e00000000000000000203/edit']}>
+          <Routes>
+            <Route path="/replenishments/:id/edit" element={<ReplenishmentCreatePage />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const applyBtn = await screen.findByLabelText(/Áp dụng đề xuất 25/, {}, { timeout: 5000 });
+    expect(applyBtn).toBeInTheDocument();
+    expect(suggestionCalls).toHaveLength(1);
+    expect(suggestionCalls[0].requestId).toBe('671e00000000000000000203');
+
+    const warehouseCombobox = screen.getByLabelText(/Kho nhận hàng/i);
+    expect(warehouseCombobox).toBeDisabled();
+  });
+
+  it('calls suggestions lazily on add/source change, never on empty form or qty/note/apply edits, and ignores stale or deleted-row responses', async () => {
+    const suggestionCalls: Array<{ warehouseId: string; lines: Array<{ productId: string; source?: Record<string, unknown> }> }> = [];
+    const evaluateCalls: Array<unknown> = [];
+
+    const optionsProducts = [
+      {
+        id: '671e00000000000000000041',
+        sku: 'TILE-A',
+        name: 'Gạch A 60x60',
+        baseUnit: 'PIECE',
+        wholeBaseUnits: true,
+        units: [
+          { id: 'u-piece', code: 'PIECE', name: 'viên', basePerUnit: '1' },
+          { id: 'u-box', code: 'BOX', name: 'Thùng', basePerUnit: '4', isCarton: true },
+        ],
+      },
+      {
+        id: '671e00000000000000000042',
+        sku: 'TILE-B',
+        name: 'Gạch B 80x80',
+        baseUnit: 'PIECE',
+        wholeBaseUnits: true,
+        units: [{ id: 'u-piece', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+      },
+    ];
+
+    server.use(
+      http.get('*/replenishments/options', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            warehouses: [
+              { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true },
+            ],
+            products: optionsProducts,
+            sources: [],
+          },
+        }),
+      ),
+      http.get('*/replenishments/options/sources', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            items: [
+              {
+                id: '671e00000000000000000501',
+                documentNo: 'SO-261129-0001',
+                documentType: 'sales_orders',
+                version: 1,
+                items: [
+                  {
+                    id: '671e00000000000000000511',
+                    productId: '671e00000000000000000041',
+                    label: 'Gạch A 60x60 - 45 viên',
+                  },
+                ],
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 100,
+          },
+        }),
+      ),
+      http.post('*/replenishments/evaluate', async ({ request }) => {
+        evaluateCalls.push(await request.json());
+        return HttpResponse.json({ success: true, data: [] });
+      }),
+      http.post('*/replenishments/suggestions', async ({ request }) => {
+        const body = (await request.json()) as {
+          warehouseId: string;
+          lines: Array<{ productId: string; source?: { triggerType?: string } }>;
+        };
+        suggestionCalls.push(body);
+        return HttpResponse.json({
+          success: true,
+          data: body.lines.map((line, index) => ({
+            lineNo: index + 1,
+            productId: line.productId,
+            basis: line.source?.triggerType === 'SALES_SHORTAGE' ? 'SALES_SHORTAGE' : 'MIN_STOCK',
+            suggestedQtyBase: line.source?.triggerType === 'SALES_SHORTAGE' ? '45' : line.productId.endsWith('41') ? '30' : '15',
+            availableQtyBase: '10',
+            minimumQtyBase: line.source?.triggerType === 'SALES_SHORTAGE' ? null : '40',
+            status: 'OK',
+          })),
+        });
+      }),
+    );
+
+    renderCreatePage('sales', ['replenishment_request:create', 'sales_order:read']);
+
+    const searchInput = await screen.findByPlaceholderText(/Tìm kiếm sản phẩm/i);
+    // Wait briefly to confirm empty form fires 0 suggestion / evaluate calls
+    await new Promise((r) => setTimeout(r, 260));
+    expect(suggestionCalls).toHaveLength(0);
+    expect(evaluateCalls).toHaveLength(0);
+
+    // Add first product
+    fireEvent.change(searchInput, { target: { value: 'TILE-A' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    fireEvent.click(await screen.findByText(/TILE-A - Gạch A 60x60/));
+
+    const apply30 = await screen.findByLabelText('Áp dụng đề xuất 30 viên', {}, { timeout: 5000 });
+    expect(apply30).toBeInTheDocument();
+    expect(suggestionCalls).toHaveLength(1);
+    expect(evaluateCalls).toHaveLength(0);
+
+    // Edit quantity, reason note, and click Apply -> 0 additional suggestion or evaluate calls
+    const qtyInput = screen.getByLabelText('Số lượng yêu cầu');
+    fireEvent.change(qtyInput, { target: { value: '12' } });
+    const noteInput = screen.getByLabelText('Lý do cho dòng này');
+    fireEvent.change(noteInput, { target: { value: 'Cần gấp' } });
+    fireEvent.click(apply30);
+
+    await waitFor(() => expect(qtyInput).toHaveValue('30'));
+    await new Promise((r) => setTimeout(r, 260));
+    expect(suggestionCalls).toHaveLength(1);
+    expect(evaluateCalls).toHaveLength(0);
+
+    // Attach SO source -> triggers suggestion refresh with SALES_SHORTAGE -> 45 viên
+    fireEvent.click(screen.getByLabelText('Nguồn nhu cầu'));
+    const selectSoBtn = await screen.findByText('Chọn', {}, { timeout: 5000 });
+    fireEvent.click(selectSoBtn);
+
+    expect(await screen.findByLabelText('Áp dụng đề xuất 45 viên', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(suggestionCalls).toHaveLength(2);
+    expect(suggestionCalls[1].lines[0].source?.triggerType).toBe('SALES_SHORTAGE');
+
+    // Clear SO source -> returns to MIN_STOCK -> 30 viên
+    fireEvent.click(screen.getByLabelText('Xóa chứng từ nguồn'));
+    expect(await screen.findByLabelText('Áp dụng đề xuất 30 viên', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(suggestionCalls).toHaveLength(3);
+    expect(evaluateCalls).toHaveLength(0);
+  });
+
+  it('does not misassign suggestion when deleting a row while a request is in flight and keeps Save/Submit enabled on suggestion error', async () => {
+    let releaseRequest!: () => void;
+    const inFlightGate = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+
+    server.use(
+      http.get('*/replenishments/options', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            warehouses: [
+              { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true },
+            ],
+            products: [
+              {
+                id: '671e00000000000000000041',
+                sku: 'TILE-A',
+                name: 'Gạch A',
+                baseUnit: 'PIECE',
+                wholeBaseUnits: true,
+                units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+              },
+              {
+                id: '671e00000000000000000042',
+                sku: 'TILE-B',
+                name: 'Gạch B',
+                baseUnit: 'PIECE',
+                wholeBaseUnits: true,
+                units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+              },
+            ],
+            sources: [],
+          },
+        }),
+      ),
+      http.post('*/replenishments/suggestions', async ({ request }) => {
+        const body = (await request.json()) as { lines: Array<{ productId: string }> };
+        await inFlightGate;
+        return HttpResponse.json({
+          success: true,
+          data: body.lines.map((line, index) => ({
+            lineNo: index + 1,
+            productId: line.productId,
+            basis: 'MIN_STOCK',
+            suggestedQtyBase: line.productId.endsWith('41') ? '99' : '17',
+            availableQtyBase: '0',
+            minimumQtyBase: line.productId.endsWith('41') ? '99' : '17',
+            status: 'OK',
+          })),
+        });
+      }),
+    );
+
+    renderCreatePage('warehouse', ['replenishment_request:create']);
+    const searchInput = await screen.findByPlaceholderText(/Tìm kiếm sản phẩm/i);
+
+    // Add TILE-A and TILE-B quickly within debounce window
+    fireEvent.change(searchInput, { target: { value: 'TILE-A' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    fireEvent.click(await screen.findByText(/TILE-A - Gạch A/));
+
+    fireEvent.change(searchInput, { target: { value: 'TILE-B' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    fireEvent.click(await screen.findByText(/TILE-B - Gạch B/));
+
+    // Wait for debounced request to be dispatched and in-flight
+    await new Promise((r) => setTimeout(r, 260));
+
+    // Delete first row (TILE-A) while request for [TILE-A, TILE-B] is in flight
+    fireEvent.click(screen.getByLabelText('Xóa mặt hàng 1'));
+
+    // Release in-flight response -> remaining TILE-B must get 17 viên, NOT 99 viên
+    releaseRequest();
+    expect(await screen.findByLabelText('Áp dụng đề xuất 17 viên', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Áp dụng đề xuất 99 viên')).not.toBeInTheDocument();
+
+    // Now test suggestion API error -> buttons stay enabled and manual input remains usable
+    cleanup();
+    server.use(
+      http.post('*/replenishments/suggestions', () =>
+        HttpResponse.json({ success: false, message: 'Server error' }, { status: 500 }),
+      ),
+    );
+
+    renderCreatePage('warehouse', ['replenishment_request:create']);
+    const searchInput2 = await screen.findByPlaceholderText(/Tìm kiếm sản phẩm/i);
+    fireEvent.change(searchInput2, { target: { value: 'TILE-A' } });
+    fireEvent.keyDown(searchInput2, { key: 'Enter' });
+    fireEvent.click(await screen.findByText(/TILE-A - Gạch A/));
+
+    expect(await screen.findByText('Chưa lấy được đề xuất', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('Lưu nháp').closest('button')).not.toBeDisabled();
+    expect(screen.getByText('Gửi duyệt').closest('button')).not.toBeDisabled();
+    const qtyInput = screen.getByLabelText('Số lượng yêu cầu');
+    expect(qtyInput).not.toBeDisabled();
+    fireEvent.change(qtyInput, { target: { value: '22' } });
+    expect(qtyInput).toHaveValue('22');
   });
 });

@@ -28,6 +28,7 @@ import {
   formatQty,
   lineQuantities,
   lineUnit,
+  looseUnitError,
   sumQuantities,
   unitFactor,
   type InspectionDraftLine,
@@ -45,32 +46,56 @@ export interface InspectionLinesGridProps {
   onChange: (lines: InspectionDraftLine[]) => void;
   /** Reloads the context so a lot created from the grid shows up in the lot options. */
   refreshContext?: () => Promise<unknown>;
-  errors?: Record<
-    number,
-    { lotId?: string; destinationLocationId?: string }
-  >;
+  errors?: InspectionRowErrors;
   quantityErrors?: Record<number, string>;
 }
 
+export type InspectionRowErrors = Record<
+  number,
+  {
+    lotId?: string;
+    enteredUnit?: string;
+    destinationLocationId?: string;
+    ownershipDecision?: string;
+  }
+>;
+
+const QUALITY_LABELS: Record<InspectionLineItem["qualityCode"], string> = {
+  GOOD: "Đạt chuẩn",
+  DAMAGED: "Hư hỏng - Lỗi",
+  PENDING: "Cần xử lý",
+  BLOCKED: "Cách ly",
+};
+
 const QUALITY_OPTIONS = [
-  { value: "GOOD", label: "Đạt chuẩn" },
-  { value: "DAMAGED", label: "Hư hỏng - Lỗi" },
-  { value: "PENDING", label: "Chờ kiểm tra" },
-  { value: "BLOCKED", label: "Cách ly" },
+  { value: "GOOD", label: QUALITY_LABELS.GOOD },
+  { value: "PENDING", label: QUALITY_LABELS.PENDING },
 ];
+
+const PACKAGING_LABELS: Record<InspectionLineItem["packagingCondition"], string> = {
+  SEALED: "Nguyên thùng",
+  LOOSE: "Hàng lẻ",
+  OPENED: "Thùng mở/rách",
+  TORN: "Rách vỡ bao bì",
+  UNKNOWN: "Chưa rõ",
+};
 
 const PACKAGING_OPTIONS = [
-  { value: "SEALED", label: "Nguyên thùng" },
-  { value: "LOOSE", label: "Hàng lẻ" },
-  { value: "OPENED", label: "Đã mở thùng" },
-  { value: "TORN", label: "Rách vỡ bao bì" },
-  { value: "UNKNOWN", label: "Chưa rõ" },
+  { value: "SEALED", label: PACKAGING_LABELS.SEALED },
+  { value: "OPENED", label: PACKAGING_LABELS.OPENED },
+  { value: "LOOSE", label: PACKAGING_LABELS.LOOSE },
 ];
 
+const DECISION_LABELS: Record<InspectionLineItem["ownershipDecision"], string> = {
+  ACCEPT: "Nhận hàng",
+  CUSTODY: "Tạm giữ",
+  REJECT: "Từ chối",
+};
+
+const CUSTODY_OPTION = { value: "CUSTODY", label: DECISION_LABELS.CUSTODY };
 const DECISION_OPTIONS = [
-  { value: "ACCEPT", label: "Nhận hàng" },
-  { value: "CUSTODY", label: "Tạm giữ" },
-  { value: "REJECT", label: "Từ chối" },
+  { value: "ACCEPT", label: DECISION_LABELS.ACCEPT },
+  CUSTODY_OPTION,
 ];
 
 export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
@@ -85,6 +110,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 }) => {
   const canCreateLot = useHasPermission("product_lot:create");
   const quantityErrorId = useId();
+  const unitErrorId = useId();
+  const decisionErrorId = useId();
   const [lotDialogIndex, setLotDialogIndex] = useState<number | null>(null);
   const [lotMenuRow, setLotMenuRow] = useState<number | null>(null);
   const receivingLocations = (context?.locations ?? [])
@@ -172,6 +199,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     if (patch.ownershipDecision) {
       if (patch.ownershipDecision === "ACCEPT" && !next.destinationLocationId) {
         next.destinationLocationId = defaultReceivingLocationId;
+      } else if (patch.ownershipDecision === "CUSTODY") {
+        next.destinationLocationId = undefined;
       }
     }
 
@@ -484,26 +513,44 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     {
       title: "Đơn vị",
       key: "enteredUnit",
-      width: 100,
+      width: 136,
       render: (_, line, idx) => {
         const unit = lineUnit(context, line);
         if (readOnly)
           return <span className="text-(length:--font-size-sm) text-text-main">{unit || "—"}</span>;
         const baseUnit = baseUnitOf(line.poLineId);
         const cartonUnit = cartonUnitOf(context, baseUnit);
+        const unitError = context
+          ? looseUnitError(context, line)
+          : errors[idx]?.enteredUnit;
+        const errorId = `${unitErrorId}-${idx}`;
         const options = [
           ...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []),
           baseUnit,
         ].map((value) => ({ value, label: value }));
         return (
-          <Select
-            aria-label="Đơn vị"
-            size="small"
-            value={unit}
-            onChange={(val) => handleUnitChange(idx, val as string)}
-            className="w-full text-(length:--font-size-md)"
-            options={options}
-          />
+          <div>
+            <Select
+              aria-label="Đơn vị"
+              aria-describedby={unitError ? errorId : undefined}
+              aria-invalid={unitError ? true : undefined}
+              status={unitError ? "error" : undefined}
+              size="small"
+              value={unit}
+              onChange={(val) => handleUnitChange(idx, val as string)}
+              className="w-full text-(length:--font-size-md)"
+              options={options}
+            />
+            {unitError && (
+              <span
+                id={errorId}
+                role="alert"
+                className="mt-1 block text-(length:--font-size-sm) leading-normal text-status-danger"
+              >
+                {unitError}
+              </span>
+            )}
+          </div>
         );
       },
     },
@@ -530,17 +577,23 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   </div>
                 );
               }
-              const ordered = context?.quantities?.find(
+              const poQty = context?.quantities?.find(
                 (row) => row?.lineId === line.poLineId,
-              )?.orderedQtyBase;
-              const matchingLines = lines.filter(
-                (l) => l.poLineId === line.poLineId,
               );
-              const actual = matchingLines.every(
+              const ordered = poQty?.orderedQtyBase;
+              // compareWithPo is only enabled on open drafts and active corrections, so prior posted receipts always apply.
+              const received = Number(poQty?.receivedQtyBase ?? 0) || 0;
+              const matchingLines = lines.filter(
+                (l) =>
+                  l.poLineId === line.poLineId &&
+                  l.ownershipDecision === "ACCEPT",
+              );
+              const current = matchingLines.every(
                 (l) => lineQuantities(context, l).base !== undefined,
               )
                 ? sumQuantities(context, matchingLines).base
                 : undefined;
+              const actual = current === undefined ? undefined : received + current;
               const orderedQty =
                 ordered != null &&
                 ordered.trim() !== "" &&
@@ -565,9 +618,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 140,
       render: (_, line, idx) => {
         if (readOnly) {
-          const qualityLabel =
-            QUALITY_OPTIONS.find((o) => o.value === line.qualityCode)?.label ||
-            line.qualityCode;
+          const qualityLabel = QUALITY_LABELS[line.qualityCode] ?? line.qualityCode;
           const color =
             line.qualityCode === "GOOD"
               ? "success"
@@ -583,6 +634,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             aria-label="Chất lượng"
             size="small"
             value={line.qualityCode}
+            labelRender={({ label }) => label ?? QUALITY_LABELS[line.qualityCode]}
             onChange={(val) =>
               handleUpdateLine(idx, {
                 qualityCode: val as InspectionLineItem["qualityCode"],
@@ -601,14 +653,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       render: (_, line, idx) =>
         readOnly ? (
           <span className="text-text-main text-(length:--font-size-md)">
-            {PACKAGING_OPTIONS.find((o) => o.value === line.packagingCondition)
-              ?.label || line.packagingCondition}
+            {PACKAGING_LABELS[line.packagingCondition] ?? line.packagingCondition}
           </span>
         ) : (
           <Select
             aria-label="Tình trạng bao bì"
             size="small"
             value={line.packagingCondition}
+            labelRender={({ label }) => label ?? PACKAGING_LABELS[line.packagingCondition]}
             onChange={(val) =>
               handleUpdateLine(idx, {
                 packagingCondition:
@@ -626,9 +678,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 150,
       render: (_, line, idx) => {
         const isAccept = line.ownershipDecision === "ACCEPT";
-        const decisionLabel =
-          DECISION_OPTIONS.find((o) => o.value === line.ownershipDecision)
-            ?.label || line.ownershipDecision;
+        const decisionLabel = DECISION_LABELS[line.ownershipDecision] ?? line.ownershipDecision;
+        const hasInvalidDecision =
+          line.ownershipDecision === "REJECT" ||
+          (line.qualityCode !== "GOOD" && line.ownershipDecision !== "CUSTODY");
+        const decisionError = hasInvalidDecision
+          ? errors[idx]?.ownershipDecision
+          : undefined;
+        const errorId = `${decisionErrorId}-${idx}`;
         const decisionColor = isAccept
           ? "success"
           : line.ownershipDecision === "CUSTODY"
@@ -637,25 +694,29 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         return readOnly ? (
           <Tag color={decisionColor} className="text-(length:--font-size-sm) text-text-main!">{decisionLabel}</Tag>
         ) : (
-          <Select
-            aria-label="Quyết định xử lý"
-            size="small"
-            value={line.ownershipDecision}
-            onChange={(val) =>
-              handleUpdateLine(idx, {
-                ownershipDecision:
-                  val as InspectionLineItem["ownershipDecision"],
-              })
-            }
-            className="w-full text-(length:--font-size-md) font-semibold"
-            options={
-              line.qualityCode === "GOOD"
-                ? DECISION_OPTIONS
-                : DECISION_OPTIONS.filter(
-                    (option) => option.value === "CUSTODY",
-                  )
-            }
-          />
+          <div>
+            <Select
+              aria-label="Quyết định xử lý"
+              aria-describedby={decisionError ? errorId : undefined}
+              aria-invalid={Boolean(decisionError)}
+              size="small"
+              value={line.ownershipDecision}
+              labelRender={({ label }) => label ?? decisionLabel}
+              onChange={(val) =>
+                handleUpdateLine(idx, {
+                  ownershipDecision: val as InspectionLineItem["ownershipDecision"],
+                })
+              }
+              status={decisionError ? "error" : undefined}
+              className="w-full text-(length:--font-size-md) font-semibold"
+              options={line.qualityCode === "GOOD" ? DECISION_OPTIONS : [CUSTODY_OPTION]}
+            />
+            {decisionError && (
+              <span id={errorId} className="mt-0.5 block text-(length:--font-size-sm) text-status-danger" role="alert">
+                {decisionError}
+              </span>
+            )}
+          </div>
         );
       },
     },
@@ -665,13 +726,20 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 170,
       render: (_, line, idx) => {
         const isAccept = line.ownershipDecision === "ACCEPT";
+        const isCustody = line.ownershipDecision === "CUSTODY";
         const lineErr = errors[idx];
 
         return !isAccept ? (
           <div className={readOnly ? undefined : "flex h-8 items-center"}>
-            <Tag color="warning" className="text-(length:--font-size-sm) text-text-main!">
-              Kho tạm giữ
-            </Tag>
+            {isCustody ? (
+              <Tag color="warning" className="text-(length:--font-size-sm) text-text-main!">
+                Kho tạm giữ
+              </Tag>
+            ) : (
+              <span className="text-text-secondary text-(length:--font-size-sm)">
+                —
+              </span>
+            )}
           </div>
         ) : readOnly ? (
           <div className="text-text-main font-medium text-(length:--font-size-sm)">
@@ -754,30 +822,37 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 90,
       align: "center",
       fixed: "right",
-      render: (_, _line, idx) => (
-        <div className="flex items-center justify-center gap-1">
-          <Tooltip title="Tách dòng hàng">
-            <Button
-              size="small"
-              variant="outline"
-              title="Tách dòng hàng"
-              icon={<ScissorOutlined />}
-              onClick={() => handleSplitLine(idx)}
-              className="text-text-secondary hover:text-brand"
-            />
-          </Tooltip>
-          <Tooltip title="Xóa dòng">
-            <Button
-              size="small"
-              variant="danger-outline"
-              title="Xóa dòng"
-              icon={<DeleteOutlined />}
-              onClick={() => handleRemoveLine(idx)}
-              disabled={lines.length <= 1}
-            />
-          </Tooltip>
-        </div>
-      ),
+      render: (_, line, idx) => {
+        const splitLabel =
+          line.ownershipDecision === "REJECT"
+            ? "Chọn lại quyết định trước khi tách dòng"
+            : "Tách dòng hàng";
+        return (
+          <div className="flex items-center justify-center gap-1">
+            <Tooltip title={splitLabel}>
+              <Button
+                size="small"
+                variant="outline"
+                title={splitLabel}
+                icon={<ScissorOutlined />}
+                disabled={line.ownershipDecision === "REJECT"}
+                onClick={() => handleSplitLine(idx)}
+                className="text-text-secondary hover:text-brand"
+              />
+            </Tooltip>
+            <Tooltip title="Xóa dòng">
+              <Button
+                size="small"
+                variant="danger-outline"
+                title="Xóa dòng"
+                icon={<DeleteOutlined />}
+                onClick={() => handleRemoveLine(idx)}
+                disabled={lines.length <= 1}
+              />
+            </Tooltip>
+          </div>
+        );
+      },
     });
   }
 

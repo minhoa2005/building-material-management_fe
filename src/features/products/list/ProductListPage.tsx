@@ -9,6 +9,7 @@ import {
   EyeOutlined,
   CheckCircleOutlined,
   StopOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
@@ -35,6 +36,7 @@ export const ProductListPage: React.FC = () => {
   const navigate = useNavigate();
   const role = useCurrentRole();
   const isOwner = role === 'owner';
+  const canCreate = useHasPermission('product:create');
   const canUpdate = useHasPermission('product:update');
 
   const [page, setPage] = useState(1);
@@ -197,14 +199,27 @@ export const ProductListPage: React.FC = () => {
         icon={<AppstoreOutlined />}
         subtitle="Quản lý danh mục gạch, vật liệu, đơn vị tính và định mức tồn kho."
         extra={
-          isOwner && (
-            <Button
-              type="primary"
-              leftIcon={<PlusOutlined />}
-              onClick={() => navigate('/products/create')}
-            >
-              Thêm mới
-            </Button>
+          (isOwner || canCreate) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreate && (
+                <Button
+                  variant="outline"
+                  leftIcon={<UploadOutlined aria-hidden="true" />}
+                  onClick={() => navigate('/products/import')}
+                >
+                  Nhập từ Excel
+                </Button>
+              )}
+              {isOwner && (
+                <Button
+                  type="primary"
+                  leftIcon={<PlusOutlined />}
+                  onClick={() => navigate('/products/create')}
+                >
+                  Thêm mới
+                </Button>
+              )}
+            </div>
           )
         }
       />

@@ -303,6 +303,41 @@ export interface ReplenishmentEvaluation {
   evaluatedAt: string;
 }
 
+export type ReplenishmentSuggestionBasis = 'SALES_SHORTAGE' | 'MIN_STOCK';
+
+export type ReplenishmentSuggestionStatus =
+  | 'OK'
+  | 'NO_THRESHOLD'
+  | 'SOURCE_UNAVAILABLE'
+  | 'PRODUCT_INACTIVE';
+
+export interface ReplenishmentSuggestionLineInput {
+  productId: string;
+  source?: ReplenishmentSourceInput;
+}
+
+export interface SuggestReplenishmentInput {
+  warehouseId: string;
+  requestId?: string;
+  lines: ReplenishmentSuggestionLineInput[];
+}
+
+export interface ReplenishmentLineSuggestion {
+  lineNo: number;
+  productId: string;
+  basis: ReplenishmentSuggestionBasis;
+  suggestedQtyBase: string | null;
+  availableQtyBase: string | null;
+  minimumQtyBase: string | null;
+  status: ReplenishmentSuggestionStatus;
+}
+
+export interface LineSuggestionState {
+  loading: boolean;
+  suggestion?: ReplenishmentLineSuggestion;
+  error?: boolean;
+}
+
 export interface EvaluationAcknowledgment {
   lineId: string;
   independentNeedConfirmed?: boolean;

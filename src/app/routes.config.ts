@@ -108,6 +108,7 @@ export function getFirstSidebarRouteForRole(
 
 export const routesConfig: AppRouteItem[] = [
   { path: '/settings/opening-stocks', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read', sidebar: { label: 'Tồn đầu kỳ', key: '/settings/opening-stocks', order: 13.5 } } },
+  { path: '/settings/opening-stocks/new', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Nhập tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:create' } },
   { path: '/settings/opening-stocks/:id', lazyComponent: lazy(() => import('@features/opening-stock/OpeningStockPage').then(m => ({ default: m.OpeningStockPage }))), meta: { title: 'Phiếu tồn đầu kỳ', requiresAuth: true, allowedRoles: ['owner'], requiredPermission: 'opening_stock:read' } },
   {
     path: '/',
@@ -160,6 +161,18 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Thêm sản phẩm',
       requiresAuth: true,
       allowedRoles: ['owner'],
+    },
+  },
+  {
+    path: '/products/import',
+    lazyComponent: lazy(() =>
+      import('@features/products/import/ProductImportPage').then((m) => ({ default: m.ProductImportPage })),
+    ),
+    meta: {
+      title: 'Nhập danh mục sản phẩm & lô',
+      requiresAuth: true,
+      allowedRoles: ['owner'],
+      requiredPermission: 'product:create',
     },
   },
   {

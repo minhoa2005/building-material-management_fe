@@ -12,18 +12,21 @@ import {
   Input,
   Select,
   Table,
-  Tag,
   type ColumnsType,
 } from "@shared/ui";
 import type {
   CreateReplenishmentLineInput,
-  ReplenishmentEvaluation,
+  LineSuggestionState,
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
   ReplenishmentSourceOption,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
-import { normalizeQuantity, quantityBreakdown } from "./replenishmentUtils";
+import {
+  formatDecimalNumber,
+  normalizeQuantity,
+  quantityBreakdown,
+} from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
   ReplenishmentSourceSelectModal,
@@ -32,12 +35,103 @@ import {
 
 interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
+  _rowKey?: string;
   sourceChoice?: string;
   sourceDocInfo?: {
     documentNo: string;
     documentType: "stocktakes" | "sales_orders";
     itemLabel?: string;
   };
+}
+
+function QuantitySuggestionHint({
+  state,
+  product,
+  onApply,
+}: {
+  state?: LineSuggestionState;
+  product?: ReplenishmentOptionProduct;
+  onApply: (suggestedQtyBase: string) => void;
+}) {
+  if (!state) return null;
+
+  if (state.loading) {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Đang tính đề xuất...
+      </div>
+    );
+  }
+
+  if (state.error) {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Chưa lấy được đề xuất
+      </div>
+    );
+  }
+
+  const suggestion = state.suggestion;
+  if (!suggestion) return null;
+
+  if (suggestion.status === "NO_THRESHOLD") {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Chưa cài tồn tối thiểu
+      </div>
+    );
+  }
+
+  if (suggestion.status === "SOURCE_UNAVAILABLE") {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Không tính được từ nguồn
+      </div>
+    );
+  }
+
+  if (suggestion.status === "PRODUCT_INACTIVE") {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Sản phẩm ngừng hoạt động
+      </div>
+    );
+  }
+
+  if (suggestion.suggestedQtyBase === null) return null;
+
+  const numericQty = Number(suggestion.suggestedQtyBase);
+  if (!(numericQty > 0)) {
+    return (
+      <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
+        Chưa cần nhập thêm
+      </div>
+    );
+  }
+
+  const baseUnitOption = product?.units?.find((u) => u.code === product.baseUnit);
+  const baseUnitLabel = baseUnitOption?.name || product?.baseUnit || "";
+  const formattedQty = formatDecimalNumber(suggestion.suggestedQtyBase);
+  const displayText = baseUnitLabel ? `${formattedQty} ${baseUnitLabel}` : formattedQty;
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-(length:--font-size-sm) text-text-secondary tabular-nums">
+      <span>
+        Đề xuất <strong className="font-semibold text-text-main">{displayText}</strong>
+      </span>
+      <span aria-hidden="true">·</span>
+      <Button
+        variant="link"
+        size="small"
+        htmlType="button"
+        onClick={() => onApply(suggestion.suggestedQtyBase!)}
+        aria-label={`Áp dụng đề xuất ${displayText}`}
+        className="h-auto! min-h-0! px-0! py-0! text-(length:--font-size-sm) font-medium text-brand hover:text-brand-hover"
+      >
+        Áp dụng
+      </Button>
+    </div>
+  );
 }
 
 /** Quantity breakdown line under the quantity input, derived from base pieces. */
@@ -116,11 +210,11 @@ export interface ReplenishmentProductTableProps {
   lines: DraftLine[];
   products: ReplenishmentOptionProduct[];
   sources: ReplenishmentSourceOption[];
-  evaluations?: ReplenishmentEvaluation[];
   warehouseId?: string;
   requestId?: string;
   authorized: boolean;
   invalidLineNos?: number[];
+  suggestionsByKey?: Record<string, LineSuggestionState>;
   onInvalidate: () => void;
 }
 
@@ -135,6 +229,7 @@ export const ReplenishmentProductTable = ({
   requestId,
   authorized,
   invalidLineNos,
+  suggestionsByKey,
   onInvalidate,
 }: ReplenishmentProductTableProps) => {
   const [selectedLineForModal, setSelectedLineForModal] = useState<
@@ -178,6 +273,19 @@ export const ReplenishmentProductTable = ({
     onInvalidate();
   };
 
+  const handleApplySuggestion = (
+    index: number,
+    suggestedQtyBase: string,
+    product?: ReplenishmentOptionProduct,
+  ) => {
+    form.setFieldValue(["lines", index, "enteredQty"], suggestedQtyBase);
+    if (product?.baseUnit) {
+      form.setFieldValue(["lines", index, "enteredUnit"], product.baseUnit);
+    }
+    void form.validateFields([["lines", index, "enteredQty"]]);
+    onInvalidate();
+  };
+
   if (fields.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border-divider p-8 text-center bg-white">
@@ -211,6 +319,9 @@ export const ReplenishmentProductTable = ({
 
         return (
           <div className="space-y-1">
+            <Form.Item name={[field.name, "_rowKey"]} noStyle hidden>
+              <Input />
+            </Form.Item>
             <Form.Item
               name={[field.name, "productId"]}
               noStyle
@@ -294,15 +405,6 @@ export const ReplenishmentProductTable = ({
             ? `CT-${choiceDocId.slice(-6)}`
             : undefined);
 
-        const docType =
-          docInfo?.documentType ||
-          matchingPreloadedDoc?.documentType ||
-          effectiveLine?.source?.documentType ||
-          (effectiveLine?.source?.triggerType === "SALES_SHORTAGE" ||
-          choiceDocType === "sales_orders"
-            ? "sales_orders"
-            : "stocktakes");
-
         const hasLinkedDoc =
           Boolean(docNo) ||
           Boolean(
@@ -348,7 +450,7 @@ export const ReplenishmentProductTable = ({
                     size="middle"
                     disabled={isSavedDocumentLine}
                     onClick={() => setSelectedLineForModal(index)}
-                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-between gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
+                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-start gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
                     title={
                       isSavedDocumentLine
                         ? "Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới"
@@ -357,14 +459,6 @@ export const ReplenishmentProductTable = ({
                     aria-label={`Chứng từ nguồn ${docNo}`}
                   >
                     <span className="truncate">{docNo}</span>
-                    <Tag
-                      color={
-                        docType === "stocktakes" ? "blue" : "purple"
-                      }
-                      className="m-0 text-(length:--font-size-sm) px-1 py-0 font-normal flex-shrink-0 text-text-main!"
-                    >
-                      {docType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
-                    </Tag>
                   </Button>
                   {!isSavedDocumentLine && (
                     <Button
@@ -417,10 +511,12 @@ export const ReplenishmentProductTable = ({
         </span>
       ),
       key: "enteredQty",
-      width: 148,
+      width: 184,
       render: (_, field, index) => {
         const line = lines[index];
         const product = products.find((p) => p.id === line?.productId);
+        const rowKey = line?._rowKey || line?.id || String(field.key);
+        const suggestionState = suggestionsByKey?.[rowKey];
         return (
           <div>
             <div>
@@ -500,6 +596,11 @@ export const ReplenishmentProductTable = ({
               warehouseId={warehouseId}
               requestId={requestId}
               allowed={authorized}
+            />
+            <QuantitySuggestionHint
+              state={suggestionState}
+              product={product}
+              onApply={(qty) => handleApplySuggestion(index, qty, product)}
             />
           </div>
         );
@@ -695,7 +796,7 @@ export const ReplenishmentProductTable = ({
           columns={columns}
           rowKey={(field) => String(field.key)}
           pagination={false}
-          scroll={{ x: 1108 }}
+          scroll={{ x: 1144 }}
           className="[&_tbody>tr>td.ant-table-cell]:align-top!"
           rowClassName={(_, index) =>
             invalidLineNos?.includes(index + 1)
