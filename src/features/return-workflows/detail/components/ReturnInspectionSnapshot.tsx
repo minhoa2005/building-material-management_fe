@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
-import { Alert, Button, Card, PageContainer, PageHeader, Table, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, PageContainer, PageHeader, Table, message } from '@shared/ui';
 import { formatDateTimeVi } from '@shared/lib/format';
 import { useLazyWorkflowEvidenceQuery, type WorkflowDocument } from '../../api';
-import { inspectionPath, inspectionStatuses } from '../../inspectionLabels';
+import { inspectionPath } from '../../inspectionLabels';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { errorText, status } from '../../workflow-ui';
 import { issuePath } from '@features/goods-issues/presentation';
+import { ReturnInspectionOverview } from './ReturnInspectionOverview';
 
 type CheckedLine = { key: string; lineId: string; quantity: string; result: string; note?: string };
 
-export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, customer, canOpenSupplierEditor, correctionAction }: {
-  doc: WorkflowDocument; inspectionId: string; parentPath: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
+export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, warehouse, customer, canOpenSupplierEditor, correctionAction }: {
+  doc: WorkflowDocument; inspectionId: string; parentPath: string; warehouse: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
 }) {
   const [getEvidence, { isFetching }] = useLazyWorkflowEvidenceQuery();
   const customerRecord = customer ? doc.inspections?.find(record => record._id === inspectionId) : undefined;
@@ -30,7 +31,7 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, custom
   const evidence = doc.evidence?.filter(file => evidenceIds.has(file._id ?? file.id ?? '')) ?? [];
   const correction = doc.inspectionCorrections?.find(row => row.returnVersion === customerRecord?.returnVersion);
   const replaced = customerRecord?.replacesReturnVersion && doc.inspections?.find(row => row.returnVersion === customerRecord.replacesReturnVersion);
-  const state = supplierRecord ? inspectionStatuses[supplierRecord.status] : correction ? inspectionStatuses.CANCELLED : inspectionStatuses.CONFIRMED;
+  const state = supplierRecord?.status ?? (correction ? 'CANCELLED' : 'CONFIRMED');
   const recordedAt = customerRecord?.inspectedAt ?? supplierRecord?.inspectedAt;
   const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(line => [line._id, line]));
   const issues = supplierRecord ? (doc.linkedDocuments ?? []).flatMap(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' &&
@@ -47,41 +48,53 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, custom
         {supplierRecord && canOpenSupplierEditor && <Button type="primary" to={`${parentPath}?inspection=supplier&from=return-inspections`}>Mở thao tác kiểm</Button>}
       </div>} />
     {!customerRecord && !supplierRecord ? <Alert type="warning" showIcon message="Phiếu kiểm này không còn khả dụng." />
-      : <Card title="Kết quả kiểm hàng" extra={<Tag color={state.color}>{state.label}</Tag>}>
-        <div className="space-y-4">
-          <p className="text-text-secondary">Thời điểm ghi nhận: {formatDateTimeVi(recordedAt)}</p>
-          {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
-          {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
-          {issues.length > 0 && <div className="flex flex-wrap gap-2">
-            {issues.map(issue => <Button key={issue._id} to={issuePath(issue._id)}>Mở {issue.documentNo}</Button>)}
-            {issues.length > 1 && supplierRecord?.status === 'CONFIRMED' && canOpenSupplierEditor &&
-              <Button type="primary" to={`${parentPath}?posting=dispatch`}>Mở các phiếu để xuất cùng nhau</Button>}
-          </div>}
-          <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} columns={[
-            { title: 'Hàng hóa', render: (_, row) => {
-              const item = items.get(row.lineId);
-              return item ? <ReturnProductCell line={item} /> : '—';
-            } },
-            { title: 'Lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
-            { title: 'Thực kiểm', align: 'right', render: (_, row) => {
-              const item = items.get(row.lineId);
-              return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
-            } },
-            { title: 'Kết quả', render: (_, row) => <div>{row.result}{row.note && <div className="text-text-secondary">{row.note}</div>}</div> },
-          ]} />
-          {supplierRecord?.note && <p><strong>Ghi chú</strong> · {supplierRecord.note}</p>}
-          {evidence.length > 0 && <section aria-label="Chứng cứ kiểm hàng" className="flex flex-wrap gap-2">
-            {evidence.map((file, index) => {
-              const evidenceId = file._id ?? file.id!;
-              return <Button key={evidenceId} variant="outline" disabled={isFetching} onClick={async () => {
-                try {
-                  const result = await getEvidence({ id: doc._id, evidenceId }).unwrap();
-                  window.open(result.url, '_blank', 'noopener,noreferrer');
-                } catch (error) { message.error(errorText(error)); }
-              }}>{file.originalName || `Chứng cứ ${index + 1}`}</Button>;
-            })}
-          </section>}
-        </div>
-      </Card>}
+      : <>
+        <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier={!customer}
+          quantities={lines.map(line => line.quantity)} lineCount={lines.length} status={state}>
+          <p className="m-0 text-sm text-text-secondary">Thời điểm ghi nhận · {formatDateTimeVi(recordedAt)}</p>
+        </ReturnInspectionOverview>
+        <Card title="Chi tiết kiểm hàng">
+          <div className="space-y-4">
+            {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
+            {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
+            {issues.length > 0 && <div className="flex flex-wrap gap-2">
+              {issues.map(issue => <Button key={issue._id} to={issuePath(issue._id)}>Mở {issue.documentNo}</Button>)}
+              {issues.length > 1 && supplierRecord?.status === 'CONFIRMED' && canOpenSupplierEditor &&
+                <Button type="primary" to={`${parentPath}?posting=dispatch`}>Mở các phiếu để xuất cùng nhau</Button>}
+            </div>}
+            <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 'max-content' }} columns={[
+              { title: 'Hàng hóa', render: (_, row) => {
+                const item = items.get(row.lineId);
+                return item ? <ReturnProductCell line={item} /> : '—';
+              } },
+              { title: 'Lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
+              ...(!customer ? [
+                { title: 'NCC đồng ý hiện tại', render: (_: unknown, row: CheckedLine) => {
+                  const item = items.get(row.lineId);
+                  return item ? quantityLabel(item.progress?.agreed, item) : '—';
+                } },
+                { title: 'Lý do trả', render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
+              ] : []),
+              { title: 'Thực kiểm', align: 'right', render: (_, row) => {
+                const item = items.get(row.lineId);
+                return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
+              } },
+              { title: 'Kết quả', render: (_, row) => <div>{row.result}{row.note && <div className="text-text-secondary">{row.note}</div>}</div> },
+            ]} />
+            {supplierRecord?.note && <p><strong>Ghi chú</strong> · {supplierRecord.note}</p>}
+            {evidence.length > 0 && <section aria-label="Chứng cứ kiểm hàng" className="flex flex-wrap gap-2">
+              {evidence.map((file, index) => {
+                const evidenceId = file._id ?? file.id!;
+                return <Button key={evidenceId} variant="outline" disabled={isFetching} onClick={async () => {
+                  try {
+                    const result = await getEvidence({ id: doc._id, evidenceId }).unwrap();
+                    window.open(result.url, '_blank', 'noopener,noreferrer');
+                  } catch (error) { message.error(errorText(error)); }
+                }}>{file.originalName || `Chứng cứ ${index + 1}`}</Button>;
+              })}
+            </section>}
+          </div>
+        </Card>
+      </>}
   </PageContainer>;
 }

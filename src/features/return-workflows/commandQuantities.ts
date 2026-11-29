@@ -1,9 +1,9 @@
 import type { Line, WorkflowDocument } from './api';
 import { quantityUnits } from './quantity';
 
-export function canAcceptCustomerLine(document: WorkflowDocument, lineId: string, exception: boolean) {
+function canAcceptCustomerLine(document: WorkflowDocument, lineId: string) {
   return (document.assessments ?? []).filter(row => row.returnLineId === lineId)
-    .every(row => row.eligibilityStatus === 'CASE_REVIEW' && (exception || row.damageCause === 'NONE'));
+    .every(row => row.eligibilityStatus === 'CASE_REVIEW' && row.damageCause === 'NONE');
 }
 
 export function commandLimit(action: string, resource: string, line: Line, document: WorkflowDocument, correction = false) {
@@ -11,8 +11,8 @@ export function commandLimit(action: string, resource: string, line: Line, docum
   if (action === 'proposals') return line.progress?.proposable ?? line.qtyBase;
   if (action === 'dispatch') return line.progress?.remaining ?? line.qtyBase;
   if (action === 'handback') return line.progress?.handbackAvailable ?? line.qtyBase;
-  if (['decision', 'exception-decision'].includes(action) && resource === 'customer-returns') {
-    return canAcceptCustomerLine(document, line._id, action === 'exception-decision') ? line.progress?.inspected ?? line.qtyBase : '0';
+  if (action === 'decision' && resource === 'customer-returns') {
+    return canAcceptCustomerLine(document, line._id) ? line.progress?.inspected ?? line.qtyBase : '0';
   }
   if (action === 'acknowledgement' && !correction) {
     const used = (document.linkedDocuments ?? []).flatMap(row => row.document?.acknowledgements ?? [])

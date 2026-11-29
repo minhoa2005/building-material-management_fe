@@ -19,19 +19,20 @@ const supplierSteps = [
 const customerStage: Record<string, number> = { OPEN: 0, INSPECTED: 1, ACCEPTED: 2, PARTIAL: 2, RECEIVED: 2, REJECTED: 2 };
 const supplierStage: Record<string, number> = { AGREEMENT_PENDING: 0, READY: 1, PARTIAL: 1, DISPATCHED: 2, ACKNOWLEDGED: 3 };
 
-export function ReturnWorkflowProgress({ supplier, workflowStatus, hasHandback, withSupplierInspection, supplierInspectionConfirmed }: {
+export function ReturnWorkflowProgress({ supplier, workflowStatus, hasHandback, multiArrival, withSupplierInspection, supplierInspectionConfirmed }: {
   supplier: boolean; workflowStatus: string; hasHandback: boolean;
-  withSupplierInspection?: boolean; supplierInspectionConfirmed?: boolean;
+  multiArrival?: boolean; withSupplierInspection?: boolean; supplierInspectionConfirmed?: boolean;
 }) {
   const steps = supplier && withSupplierInspection
     ? [supplierSteps[0], { label: 'Kiểm hàng trả NCC', role: 'Nhân viên kho' }, ...supplierSteps.slice(1)]
-    : supplier ? supplierSteps : customerSteps;
+    : supplier ? supplierSteps : multiArrival ? [customerSteps[0], customerSteps[2]] : customerSteps;
   const stopped = ['CANCELLED', 'REFUSED'].includes(workflowStatus) || (!supplier && workflowStatus === 'REJECTED' && !hasHandback);
   const finished = ['COMPLETED', 'CLOSED'].includes(workflowStatus) && !hasHandback;
   const stageByStatus = supplier ? supplierStage : customerStage;
   const baseStage = finished ? steps.length : (stageByStatus[workflowStatus] ?? (workflowStatus === 'COMPLETED' ? 2 : 0));
+  const customerStep = multiArrival && !finished ? Math.min(baseStage, 1) : baseStage;
   const stage = supplier && withSupplierInspection && !finished &&
-    (baseStage > 1 || (baseStage === 1 && supplierInspectionConfirmed)) ? baseStage + 1 : baseStage;
+    (baseStage > 1 || (baseStage === 1 && supplierInspectionConfirmed)) ? baseStage + 1 : customerStep;
   const currentLabel = (workflowStatus === 'CANCELLED' ? 'Đã hủy' : status(workflowStatus));
 
   if (stopped || workflowStatus === 'DRAFT') return <Tag>{currentLabel}</Tag>;

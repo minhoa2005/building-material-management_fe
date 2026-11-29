@@ -20,7 +20,7 @@ import {
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowLookupQuery, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
 import { normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
-import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
+import { EvidenceFile, errorText, fileFingerprint, paths, required, returnPlannedDateLabel, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
   const lotId = Form.useWatch([name, 'lotId']) as string | undefined;
@@ -219,7 +219,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           setReview({ values, draft: saveDraft, quantities: lines.map(line => line.qtyBase) });
           return;
         }
-        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { arrivalMode: 'MULTIPLE', customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
+        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { arrivalMode: 'MULTIPLE', customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -303,6 +303,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 <RecordPicker kind="suppliers" title="Nhà cung cấp" disabled={sourceLocked || state.isLoading} />
               </Form.Item>
             )}
+            {inlineReturn && <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplierReturn)}>
+              <Input type="date" />
+            </Form.Item>}
             {['defects', 'supplier-returns'].includes(resource) && (
               <Form.Item name="balanceId" label="Hàng tồn để xử lý (theo lô và vị trí)" rules={required}>
                 <RecordPicker

@@ -3,6 +3,7 @@ import { Button, Upload, message } from '@shared/ui';
 import { useWorkflowCommandMutation } from './api';
 
 export type Resource = 'defects' | 'customer-returns' | 'supplier-returns' | 'failed-deliveries';
+export const returnPlannedDateLabel = (supplier: boolean) => supplier ? 'Ngày dự kiến bàn giao' : 'Ngày khách dự kiến mang hàng đến';
 export const paths: Record<Resource, string> = { defects: '/defective-goods', 'customer-returns': '/returns', 'supplier-returns': '/supplier-returns', 'failed-deliveries': '/failed-deliveries' };
 export const titles: Record<Resource, string> = { defects: 'Hàng lỗi', 'customer-returns': 'Hàng khách trả', 'supplier-returns': 'Trả nhà cung cấp', 'failed-deliveries': 'Giao thất bại, hàng quay về' };
 export const recordNames: Record<Resource, string> = { defects: 'báo cáo hàng lỗi', 'customer-returns': 'đề nghị khách trả hàng', 'supplier-returns': 'đề nghị trả hàng NCC', 'failed-deliveries': 'ghi nhận giao thất bại' };

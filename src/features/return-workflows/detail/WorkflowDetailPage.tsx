@@ -16,8 +16,8 @@ import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ReturnWorkflowProgress } from './components/ReturnWorkflowProgress';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { CommandForm, type Action } from '../command';
-import { canAcceptCustomerLine, commandLimit } from '../commandQuantities';
-import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
+import { commandLimit } from '../commandQuantities';
+import { errorText, paths, returnPlannedDateLabel, status, statusColor, titles, type Resource } from '../workflow-ui';
 import { inspectionPath } from '../inspectionLabels';
 import { issuePath } from '@features/goods-issues/presentation';
 import { CustomerInspectionCorrection } from './components/CustomerInspectionCorrection';
@@ -74,17 +74,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     if (can('customer_return:inspect') && s === 'OPEN') actions.push(['inspect', doc.correctionInProgress ? 'Mở phiếu kiểm thay thế' : 'Ghi nhận kiểm tra']);
     if (can('customer_return:inspect') && (doc.canReassess ?? s === 'INSPECTED'))
       actions.push(['reassess', doc.hasPendingReassessment ? 'Mở bản nháp kiểm lại' : 'Sửa kết quả kiểm']);
-    if (can('customer_return:post') && hasCustomerHandback && !doc.hasPendingReassessment && !doc.arrivalExceptionPending)
+    if (can('customer_return:post') && hasCustomerHandback && !doc.hasPendingReassessment)
       actions.push(['handback', doc.header?.intakeMode === 'DIRECT' ? 'Trả lại hàng bị từ chối cho khách' : 'Bàn giao lại hàng giữ hộ cho khách']);
     if (can('customer_return:accept') && s === 'INSPECTED' && !doc.hasPendingReassessment && !doc.currentArrivalLineIds)
       actions.push(['decision', 'Chấp nhận / từ chối trả hàng']);
     if (doc.canShortClose) actions.push(['short-close', 'Chốt thiếu']);
-    if (
-      can('customer_return:approve_exception') &&
-      !doc.hasPendingReassessment && (doc.currentArrivalLineIds ? doc.arrivalExceptionPending
-        : s === 'INSPECTED' && doc.assessments?.some(row => row.damageCause !== 'NONE' && canAcceptCustomerLine(doc, row.returnLineId, true)))
-    )
-      actions.push(['exception-decision', 'Phê duyệt ngoại lệ']);
   } else if (resource === 'failed-deliveries') {
     if (can('failed_delivery:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
       actions.push(['inspect', 'Kiểm tra hàng quay về']);
@@ -187,6 +181,10 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
     { label: 'Phiên bản', value: String(doc.version) },
     { label: 'Ngày tạo', value: doc.createdAt ? formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh') : '—' },
+    ...(customerReturn || supplierReturn ? [{
+      label: returnPlannedDateLabel(supplierReturn),
+      value: doc.header?.plannedDate ? doc.header.plannedDate.split('-').reverse().join('/') : '—',
+    }] : []),
     { label: 'Ghi chú', value: doc.note || doc.header?.reason || '—' },
   ];
 
@@ -226,7 +224,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       (customerReturn && can('customer_return:accept'));
     if (!canReadInspection) return <PageContainer><Alert type="warning" showIcon message="Phiếu kiểm không khả dụng với tài khoản này."
       action={<Button variant="outline" to={parentPath}>Về đề nghị trả hàng</Button>} /></PageContainer>;
-    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} customer={customerReturn}
+    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} warehouse={warehouseName} customer={customerReturn}
       canOpenSupplierEditor={canInspectSupplier && supplierInspection?._id === inspectionRecord}
       correctionAction={customerReturn && doc.inspectionCorrection?.inspectionVersion != null &&
         doc.inspections?.find(record => record._id === inspectionRecord)?.returnVersion === doc.inspectionCorrection.inspectionVersion
@@ -299,7 +297,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
         extra={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
             {(customerReturn || supplierReturn) && <ReturnWorkflowProgress supplier={supplierReturn}
-              workflowStatus={s} hasHandback={hasCustomerHandback}
+              workflowStatus={s} hasHandback={hasCustomerHandback} multiArrival={customerReturn && doc.header?.arrivalMode === 'MULTIPLE'}
               withSupplierInspection={Boolean(doc.header?.inspectionRequired)}
               supplierInspectionConfirmed={supplierInspection?.status === 'CONFIRMED'} />}
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -448,6 +446,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       <WorkflowRecordTabs
         doc={doc}
         customerInspectionPath={customerReturn && (can('customer_return:inspect') || can('customer_return:accept')) ? parentPath : undefined}
+        supplierInspectionPath={supplierReturn && can('supplier_return:dispatch') ? parentPath : undefined}
         postingDraftResource={supplierReturn && can('supplier_return:dispatch') ? 'supplier-returns'
           : customerReturn && can('customer_return:post') ? 'customer-returns' : undefined}
         reversal={supplierReturn && can('supplier_return:dispatch') ? 'supplier'

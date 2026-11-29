@@ -77,7 +77,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier confirmed={confirmed}
         quantities={quantities ?? lines.map(line => previous(line)?.qtyBase)} lineCount={lines.length} />
       <Card title="Chi tiết kiểm hàng" className="min-w-0">
-      <Table<Line> aria-label="Các dòng kiểm hàng trả" rowKey="_id" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 1000 }} columns={[
+      <Table<Line> aria-label="Các dòng kiểm hàng trả" rowKey="_id" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 1300 }} columns={[
         { title: 'STT', width: 48, render: (_, _line, index) => index + 1 },
         { title: 'Mặt hàng', width: 205, render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Số lô', width: 130, render: (_, line) => line.lotCode || '—' },
@@ -85,10 +85,14 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
           <div className="font-medium">{line.sourceBinCode || '—'}</div>
           {line.sources?.[0]?.documentId && <div className="text-sm text-text-secondary">{line.sources[0].documentId}</div>}
         </div> },
-        { title: 'Thực kiểm', width: 210, render: (_, line, index) => <Form.Item className="mb-0" name={['quantities', index]} rules={[...required, {
+        { title: 'NCC đã đồng ý nhận', width: 170, render: (_, line) => <div className="tabular-nums">
+          <div className="font-medium">{quantityLabel(line.progress?.agreed, line)}</div>
+          <div className="text-sm text-text-secondary">Còn theo thỏa thuận {quantityLabel(line.progress?.remaining, line)}</div>
+        </div> },
+        { title: 'Lý do trả', width: 170, render: (_, line) => <span className="break-words">{line.details?.reason || doc.note || '—'}</span> },
+        { title: 'Thực kiểm đợt này', width: 210, render: (_, line, index) => <Form.Item className="mb-0" name={['quantities', index]} rules={[...required, {
           validator: async (_, value) => { const error = quantityError(value, limit(line), true, line.wholeBaseUnits); if (error) throw new Error(error); },
         }]}><InspectionQuantityInput disabled={confirmed || isLoading} line={line} label="Thực kiểm" index={index} limit={limit(line)} /></Form.Item> },
-        { title: 'Còn theo thỏa thuận', width: 135, render: (_, line) => quantityLabel(line.progress?.remaining, line) },
         { title: 'Tình trạng', width: 180, render: (_, _line, index) => <Form.Item className="mb-0" name={['conditions', index]} rules={required}>
           <Input size="small" disabled={confirmed} aria-label="Tình trạng" />
         </Form.Item> },

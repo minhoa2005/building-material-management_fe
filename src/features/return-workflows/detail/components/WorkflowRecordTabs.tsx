@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { issuePath } from '@features/goods-issues/presentation';
-import { Alert, Button, Card, Input, Modal, Empty, Space, Tabs, Tag, message } from '@shared/ui';
+import { Alert, Button, Card, Input, Modal, Empty, Space, Table, Tabs, Tag, message } from '@shared/ui';
 import { type WorkflowDocument, useLazyWorkflowEvidenceQuery, useWorkflowCommandMutation } from '../../api';
 import { EvidenceUpload, errorText, historyNote, status, statusColor } from '../../workflow-ui';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
@@ -48,10 +48,42 @@ const historyLabels: Record<string, string> = {
   EXECUTE_DEFECT: 'Ghi nhận xử lý hàng lỗi',
 };
 
-export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResource, customerInspectionPath, canUploadEvidence, onUploaded }: {
+const documentKindLabels: Record<string, string> = {
+  CUSTOMER_RETURN: 'Phiếu nhập hàng khách trả',
+  GI_SUPPLIER_RETURN: 'Phiếu xuất trả NCC',
+  CUSTODY_RELEASE: 'Phiếu xuất hàng tạm giữ',
+  CUSTODY_RECEIPT: 'Phiếu tạm giữ',
+  REVERSAL: 'Phiếu hoàn tác',
+  FAILED_DELIVERY: 'Phiếu nhập giao thất bại',
+  STOCK_SCRAP: 'Phiếu tiêu hủy',
+  STOCK_QUALITY_CHANGE: 'Phiếu đổi chất lượng',
+  INSPECTION: 'Phiếu kiểm hàng',
+};
+
+function stockDocumentPath(document: WorkflowDocument) {
+  if (document.documentKind === 'CUSTOMER_RETURN') return `/receipts/${encodeURIComponent(document._id)}?kind=CUSTOMER_RETURN`;
+  if (document.documentKind === 'CUSTODY_RECEIPT') return '/custody-receipts/' + encodeURIComponent(document._id);
+  if (document.documentKind === 'FAILED_DELIVERY') return `/receipts/${encodeURIComponent(document._id)}?kind=FAILED_DELIVERY`;
+  if (['GI_SUPPLIER_RETURN', 'CUSTODY_RELEASE'].includes(document.documentKind)) return issuePath(document._id);
+}
+
+type InspectionRow = {
+  id: string;
+  sequence: number;
+  at?: string;
+  note?: string;
+  status: string;
+  color: string;
+  path?: string;
+  quantities: { id: string; text: string }[];
+  documents: WorkflowDocument[];
+};
+
+export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResource, customerInspectionPath, supplierInspectionPath, canUploadEvidence, onUploaded }: {
   doc: WorkflowDocument;
   progress?: ReactNode;
   customerInspectionPath?: string;
+  supplierInspectionPath?: string;
   reversal?: 'supplier' | 'customer';
   postingDraftResource?: 'supplier-returns' | 'customer-returns';
   canUploadEvidence: boolean;
@@ -79,8 +111,58 @@ export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResour
     } catch (error) { setCancelError(errorText(error)); }
   }
   const [getEvidence] = useLazyWorkflowEvidenceQuery();
-  const customerBatches = [...new Map((doc.inspections ?? []).map(row => [row.returnVersion ?? row._id, row])).values()];
-  const replacedChecks = new Set(doc.inspectionCorrections?.map(row => row.returnVersion));
+  const documents = (doc.linkedDocuments ?? []).flatMap(link => link.document ? [{ ...link, document: link.document }] : []);
+  const inspectionPath = (path: string | undefined, id: string) => path && `${path}?inspectionRecord=${encodeURIComponent(id)}`;
+  const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(item => [item._id, item]));
+  const customerBatches = new Map<number | string, NonNullable<WorkflowDocument['inspections']>>();
+  for (const record of doc.documentKind === 'CUSTOMER_RETURN' ? doc.inspections ?? [] : []) {
+    const key = record.returnVersion ?? record._id;
+    const batch = customerBatches.get(key) ?? [];
+    batch.push(record);
+    customerBatches.set(key, batch);
+  }
+  const replaced = new Set(doc.inspectionCorrections?.map(record => record.returnVersion));
+  const sequences = new Map<number, number>();
+  let sequence = 0;
+  const inspectionRows: InspectionRow[] = [...customerBatches.values()].map(batch => {
+    const first = batch[0];
+    const number = sequences.get(first.replacesReturnVersion ?? -1) ?? ++sequence;
+    if (first.returnVersion != null) sequences.set(first.returnVersion, number);
+    const corrected = replaced.has(first.returnVersion ?? -1);
+    const receipts = documents.filter(({ document, lines }) => document.documentKind === 'CUSTOMER_RETURN' &&
+      lines?.some(line => batch.some(record => line.inspectionId ? line.inspectionId === record._id :
+        line.sources?.some(source => source.documentId === doc._id && source.itemId === record.returnLineId) &&
+        doc.inspections?.filter(candidate => candidate.returnLineId === record.returnLineId).length === 1)));
+    return {
+      id: first._id, sequence: number, at: first.inspectedAt,
+      status: corrected ? 'Đã thay kết quả' : 'Đã chốt kiểm',
+      color: corrected ? 'default' : 'success', path: inspectionPath(customerInspectionPath, first._id),
+      quantities: batch.flatMap(record => {
+        const item = items.get(record.returnLineId);
+        return record.portions.map((portion, index) => ({
+          id: `${record._id}-${index}`,
+          text: `${item?.productNameSnapshot || 'Mặt hàng'} · ${item ? quantityLabel(portion.quantityBase || '0', item) : portion.quantityBase || '0'}`,
+        }));
+      }),
+      documents: receipts.map(({ document }) => document),
+    };
+  });
+  for (const [index, record] of (doc.preDispatchInspections ?? []).entries()) {
+    const ids = new Set([...(record.draftDispatchIds ?? []), ...(record.dispatchIds ?? [])]);
+    const issues = documents.filter(({ document, relationCode }) => relationCode === 'SUPPLIER_RETURN_DISPATCH' &&
+      (ids.has(document._id) || (!ids.size && record.status === 'CONFIRMED' && document.workflowStatus === 'DRAFT')));
+    inspectionRows.push({
+      id: record._id, sequence: index + 1, at: record.inspectedAt, note: record.note,
+      status: { DRAFT: 'Bản nháp', CONFIRMED: 'Đã chốt kiểm', DISPATCHED: 'Đã dùng để xuất', CANCELLED: 'Đã hủy' }[record.status],
+      color: ['CONFIRMED', 'DISPATCHED'].includes(record.status) ? 'success' : 'default',
+      path: inspectionPath(supplierInspectionPath, record._id),
+      quantities: record.lines.map(line => {
+        const item = items.get(line.itemId);
+        return { id: line.itemId, text: [item?.productNameSnapshot || 'Mặt hàng', item ? quantityLabel(line.qtyBase, item) : line.qtyBase, line.condition].filter(Boolean).join(' · ') };
+      }),
+      documents: issues.map(({ document }) => document),
+    });
+  }
   return <Card className="rounded-xl border-border-divider shadow-xs">
     <Tabs defaultActiveKey={progress ? 'progress' : 'evidence'} items={[
       ...(progress ? [{ key: 'progress', label: 'Tiến độ mặt hàng', children: progress }] : []),
@@ -109,66 +191,64 @@ export function WorkflowRecordTabs({ doc, progress, reversal, postingDraftResour
         </div>
 
       </div> },
-      ...(customerInspectionPath && customerBatches.length ? [{
-        key: 'customer-inspections', label: 'Phiếu kiểm (' + customerBatches.length + ')',
-        children: <ul className="m-0 list-none divide-y divide-border-divider p-0">
-          {customerBatches.map(row => <li key={row._id} className="flex flex-wrap items-center gap-2 py-2">
-            <Link to={customerInspectionPath + '?inspectionRecord=' + encodeURIComponent(row._id)}>
-              {row.inspectedAt ? formatDate(row.inspectedAt, 'Asia/Ho_Chi_Minh') : 'Xem phiếu kiểm'}
-            </Link>
-            <Tag color={replacedChecks.has(row.returnVersion ?? 0) ? 'default' : 'success'}>
-              {replacedChecks.has(row.returnVersion ?? 0) ? 'Đã thay kết quả' : 'Đã chốt kiểm'}
-            </Tag>
-          </li>)}
-        </ul>,
+      ...(inspectionRows.length || customerInspectionPath || supplierInspectionPath ? [{
+        key: 'inspections', label: `Các đợt kiểm (${inspectionRows.length})`,
+        children: <Table rowKey="id" dataSource={inspectionRows} pagination={false} scroll={{ x: 680 }}
+          locale={{ emptyText: 'Chưa có đợt kiểm' }} columns={[
+            { title: 'Đợt kiểm', render: (_, row) => <div>
+              <div>Đợt {row.sequence}</div>
+              {row.note && <div className="text-sm text-text-secondary">{row.note}</div>}
+            </div> },
+            { title: 'Thời điểm', render: (_, row) => formatDate(row.at, 'Asia/Ho_Chi_Minh') || '—' },
+            { title: 'Thực kiểm', render: (_, row) => row.quantities.map(quantity => <div key={quantity.id}>{quantity.text}</div>) },
+            { title: 'Trạng thái', render: (_, row) => <Tag color={row.color}>{row.status}</Tag> },
+            { title: 'Phiếu nhập / xuất', render: (_, row) => row.documents.length ? <Space wrap>
+              {row.documents.map(document => <Link key={document._id} to={stockDocumentPath(document)!}>
+                {document.documentNo} · {status(document.workflowStatus)}
+              </Link>)}
+            </Space> : '—' },
+            { title: 'Thao tác', render: (_, row) => row.path && <Button size="small" to={row.path}>Xem phiếu kiểm</Button> },
+          ]} />,
       }] : []),
-      ...(doc.preDispatchInspections?.length ? [{
-        key: 'inspections', label: `Phiếu kiểm (${doc.preDispatchInspections.length})`, children: <div className="space-y-4">
-          {doc.preDispatchInspections.map((record, index) => <section key={record._id} className="border-b border-border-divider pb-4">
-            <h3 className="font-semibold">Lần kiểm {index + 1} · {({ DRAFT: 'Bản nháp', CONFIRMED: 'Đã chốt kiểm', DISPATCHED: 'Đã dùng để xuất', CANCELLED: 'Đã hủy' })[record.status]}</h3>
-            <p>{record.note}</p>
-            {record.lines.map(checked => {
-              const item = doc.lines?.find(line => line._id === checked.itemId);
-              return <div key={checked.itemId}>{item?.productNameSnapshot} · {item?.lotCode} · {item ? quantityLabel(checked.qtyBase, item) : checked.qtyBase} · {checked.condition}</div>;
-            })}
-            {record.dispatchIds?.map(id => <div key={id}>{id}{record.reversedDispatchIds?.includes(id) && ' · Đã hoàn tác'}</div>)}
-          </section>)}
-        </div>,
-      }] : []),
-      { key: 'documents', label: `Chứng từ liên quan (${doc.linkedDocuments?.length || 0})`, children: <div>
-        {!doc.linkedDocuments?.length && <Empty description="Chưa có chứng từ liên quan" />}
-
-        {drafts.length > 0 && <Space wrap>
-          {postingDraftResource === 'customer-returns' &&
-            <Button to={`/receipts/${encodeURIComponent(drafts[0].document!._id)}?kind=CUSTOMER_RETURN`}>Mở phiếu nhập nháp</Button>}
-          <Button variant="outline" onClick={() => { setCancelError(''); setCancelOpen(true); }}>Hủy chứng từ kho nháp</Button>
-        </Space>}
-
-        {doc.linkedDocuments?.map((x, i) => (
-          <div key={i} className="py-2 border-b border-border-divider last:border-b-0">
-            {doc.documentKind === 'SUPPLIER_RETURN' && x.relationCode === 'SUPPLIER_RETURN_DISPATCH' && x.document
-              ? <Link to={issuePath(x.document._id)}>{x.document.documentNo}</Link>
-              : <span className="font-medium">{x.document?.documentNo}</span>}, {x.relationCode},{' '}
-            <Tag color={statusColor(x.document?.workflowStatus || '')}>{status(x.document?.workflowStatus || '')}</Tag>
-            {reversal && x.document?.workflowStatus === 'POSTED' && (reversal === 'supplier' ? x.relationCode === 'SUPPLIER_RETURN_DISPATCH' : x.document.documentKind === 'CUSTOMER_RETURN') &&
-              <Button variant="outline" onClick={() => setPosting(x.document)}>Hoàn tác</Button>}
-            <div className="ml-4 mt-1 text-sm text-text-secondary">
-              {x.lines?.map((line) => (
-                <div key={line._id}>
-                  {line.productNameSnapshot}, {quantityLabel(line.qtyBase, line)}, {line.details?.outcome}
-                </div>
-              ))}
-              {x.document?.acknowledgements?.map((ack) => (
-                <div key={ack._id}>
-                  Biên nhận {ack.documentNo},{' '}
-                  <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag>,{' '}
-                  {ack.lines?.map((line) => `${quantityLabel(line.qtyBase, line)} ${line.details?.outcome ?? ''}`.trim()).join(', ')}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-
+      { key: 'documents', label: `Chứng từ liên quan (${documents.length})`, children: <div className="space-y-3">
+        {drafts.length > 0 && <Button variant="outline" onClick={() => { setCancelError(''); setCancelOpen(true); }}>Hủy chứng từ kho nháp</Button>}
+        <Table rowKey={row => row.document._id} dataSource={documents} pagination={false} scroll={{ x: 680 }}
+          locale={{ emptyText: 'Chưa có chứng từ liên quan' }} columns={[
+            { title: 'Loại phiếu', render: (_, { document }) => <Tag>{documentKindLabels[document.documentKind] || 'Chứng từ kho'}</Tag> },
+            { title: 'Số phiếu', render: (_, { document }) => {
+              const path = stockDocumentPath(document);
+              return path ? <Link to={path}>{document.documentNo}</Link> : document.documentNo;
+            } },
+            { title: 'Trạng thái', render: (_, { document }) => <Tag color={statusColor(document.workflowStatus)}>{status(document.workflowStatus)}</Tag> },
+            { title: 'Thời điểm', render: (_, { document }) => formatDate(document.occurredAt || document.createdAt, 'Asia/Ho_Chi_Minh') || '—' },
+            { title: 'Thao tác', render: (_, { document, relationCode }) => {
+              const path = stockDocumentPath(document);
+              return <Space wrap>
+                {path && <Button size="small" to={path}>Xem</Button>}
+                {reversal && document.workflowStatus === 'POSTED' &&
+                  (reversal === 'supplier' ? relationCode === 'SUPPLIER_RETURN_DISPATCH' : document.documentKind === 'CUSTOMER_RETURN') &&
+                  <Button size="small" variant="outline" onClick={() => setPosting(document)}>Hoàn tác</Button>}
+              </Space>;
+            } },
+          ]} expandable={{
+            rowExpandable: row => Boolean(row.lines?.length || row.document.acknowledgements?.length),
+            expandIcon: ({ expanded, onExpand, record, expandable }) => expandable && <button
+              type="button" className="h-6 w-6 rounded border border-border-divider bg-white" aria-expanded={expanded}
+              aria-label={expanded ? 'Thu gọn chi tiết' : 'Mở chi tiết'} onClick={event => onExpand(record, event)}>
+              {expanded ? '−' : '+'}
+            </button>,
+            expandedRowRender: ({ document, lines }) => <div className="space-y-2">
+              {lines?.length ? <Table rowKey="_id" size="small" dataSource={lines} pagination={false} columns={[
+                { title: 'Tên hàng hóa', dataIndex: 'productNameSnapshot' },
+                { title: 'Số lô', render: (_, line) => line.lotCode || doc.lines?.find(item => item.lotId === line.lotId)?.lotCode || '—' },
+                { title: 'Số lượng', render: (_, line) => quantityLabel(line.qtyBase, line) },
+              ]} /> : null}
+              {document.acknowledgements?.map(ack => <div key={ack._id}>
+                Biên nhận {ack.documentNo} · <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag>
+                {ack.lines?.map(line => `${quantityLabel(line.qtyBase, line)} ${line.details?.outcome ?? ''}`.trim()).join(', ')}
+              </div>)}
+            </div>,
+          }} />
       </div> },
       { key: 'history', label: `Lịch sử (${doc.history?.length || 0})`, children: <div>
         {!doc.history?.length && <Empty description="Chưa có lịch sử thao tác" />}
