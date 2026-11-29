@@ -173,11 +173,12 @@ export function normalizeQuantity(
   };
 }
 
-/** Converts a base quantity back to the target unit rounded half-up to 6 decimal places. */
+/** Converts a base quantity back to the target unit at six decimal places. */
 export function baseToUnitQty(
   qtyBase: string | number | null | undefined,
   unit?: UnitDescriptor | null,
   _wholeBaseUnits = true,
+  rounding: 'nearest' | 'down' = 'nearest',
 ): string {
   const baseAt6 = parseQtyAt6(qtyBase);
   if (baseAt6 === null) return '';
@@ -185,7 +186,8 @@ export function baseToUnitQty(
   const factorAt12 = parseFactorAt12(unit?.basePerUnit ?? '1');
   if (factorAt12 === null || factorAt12 <= 0n) return formatScaled6(baseAt6);
   if (factorAt12 === SCALE_12) return formatScaled6(baseAt6);
-  const convertedAt6 = divRoundHalfUp(baseAt6 * SCALE_12, factorAt12);
+  const numerator = baseAt6 * SCALE_12;
+  const convertedAt6 = rounding === 'down' ? numerator / factorAt12 : divRoundHalfUp(numerator, factorAt12);
   return formatScaled6(convertedAt6);
 }
 

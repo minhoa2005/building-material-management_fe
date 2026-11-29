@@ -14,9 +14,9 @@ const lockedStock = (kind: LookupKind, row: LookupRow, filters: LookupFilters) =
 /** Shown on locked stock in the defect picker so users understand why a frozen balance can still be chosen. */
 const STOCKTAKE_LOCK_DEFECT_TAG = 'Đang khóa kiểm kê, vẫn chọn được để báo hàng lỗi';
 const quality: Record<string, string> = { GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn' };
-export function RecordPicker({ kind, title, value, selectedRow, onChange, onSelect, filters = {}, disabled, id, allowClear = true }: {
+export function RecordPicker({ kind, title, value, selectedRow, onChange, onSelect, filters = {}, disabled, id, allowClear = true, compactDocument = false }: {
   kind: LookupKind; title: string; value?: string; selectedRow?: LookupRow; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;
-  filters?: LookupFilters; disabled?: boolean; id?: string; allowClear?: boolean;
+  filters?: LookupFilters; disabled?: boolean; id?: string; allowClear?: boolean; compactDocument?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<LookupRow>();
@@ -34,7 +34,11 @@ export function RecordPicker({ kind, title, value, selectedRow, onChange, onSele
   if (value && current?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(current), disabled: false });
   return <div className="w-full min-w-0 space-y-2">
     <Select id={id} className="w-full" aria-label={title} value={value} allowClear={allowClear} disabled={disabled} loading={query.isFetching} showSearch={{ filterOption: false, onSearch: text => { setSearch(text); setPage(1); } }}
-      placeholder={`Nhập mã hoặc tên ${title.toLocaleLowerCase('vi-VN')}`} options={options}
+      size={compactDocument ? 'small' : undefined}
+      labelRender={compactDocument ? ({ label }) => current?.documentNo || current?.code || label : undefined}
+      popupMatchSelectWidth={compactDocument ? false : undefined}
+      styles={compactDocument ? { popup: { root: { maxWidth: 'min(40rem, calc(100vw - 2rem))' } } } : undefined}
+      placeholder={compactDocument ? 'Chọn chứng từ' : `Nhập mã hoặc tên ${title.toLocaleLowerCase('vi-VN')}`} options={options}
       onOpenChange={setOpen} onChange={next => { onChange?.(next); const row = rows.find(item => item._id === next); setSelected(row); if (row) onSelect?.(row); setSearch(''); setPage(1); }}
       notFoundContent={query.isFetching ? 'Đang tải…' : 'Không có kết quả phù hợp'}
       popupRender={menu => <>{menu}{query.isError && <Alert type="error" message="Chưa tải được danh sách" action={<Button onClick={() => query.refetch()}>Thử lại</Button>} />}<div className="flex items-center justify-between gap-2 border-t border-card-border p-2" onMouseDown={event => event.preventDefault()}>

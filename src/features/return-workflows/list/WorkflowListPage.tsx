@@ -21,6 +21,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
   const search = searchTerm.trim() ? debouncedSearch : '';
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const canResetFilters = Boolean(searchTerm.trim() || Object.keys(filters).length);
   const query = useWorkflowListQuery({ resource, page, filters, ...(search && { search }) });
   const createPermission =
     resource === 'customer-returns'
@@ -118,16 +119,18 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
               </div>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            {resource === 'defects' && (
-              <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-                Bộ lọc khác
-              </Button>
-            )}
-            <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
-              filterForm.resetFields(); setFilters({}); setSearchTerm(''); setPage(1);
-            }}>Xóa bộ lọc</Button>
-          </div>
+          {(resource === 'defects' || canResetFilters) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {resource === 'defects' && (
+                <Button variant="outline" icon={<FilterOutlined />} aria-expanded={filtersOpen} aria-controls="workflow-more-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                  Bộ lọc khác
+                </Button>
+              )}
+              {canResetFilters && <Button variant="ghost" icon={<ClearOutlined />} onClick={() => {
+                filterForm.resetFields(); setFilters({}); setSearchTerm(''); setPage(1);
+              }}>Xóa bộ lọc</Button>}
+            </div>
+          )}
         </Form>
       </Card>
       <Card className="rounded-xl border-border-divider shadow-xs">

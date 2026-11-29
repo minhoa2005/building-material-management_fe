@@ -36,6 +36,9 @@ export function ReturnReversalDialog({ doc, posting, supplier, onClose, onDone }
       {preflight.isFetching && <Alert type="info" message="Đang kiểm tra điều kiện hoàn tác" />}
       {preflight.isError && <Alert type="error" message={errorText(preflight.error)} action={<Button onClick={() => void preflight.refetch()}>Thử lại</Button>} />}
       {preflight.data?.eligible === false && <Alert type="warning" message={preflight.data.reason} />}
+      {eligible && <Alert type="info" message={supplier
+        ? 'Hoàn tác sẽ trả lượng thực xuất về đúng tồn nguồn và mở lại phần cần xử lý của đề nghị.'
+        : 'Hoàn tác sẽ trừ lượng đã nhập trên phiếu này và mở lại lượng được nhận còn thiếu.'} />}
       {error && <Alert type="error" message={error} />}
       {supplier && <Form.Item name="confirmedOnSite" valuePropName="checked" rules={[{
         validator: async (_, checked) => { if (!checked) throw new Error('Xác nhận hàng còn tại kho'); },

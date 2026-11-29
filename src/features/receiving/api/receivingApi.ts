@@ -27,6 +27,8 @@ export interface PackagingSnapshot {
 
 export interface ReceivingDocumentLine {
   custodyBalanceId?: string;
+  custodyBalanceQty?: string;
+  custodyStocktakeDeltaQty?: string;
   receivingBalanceId?: string;
   returnAvailableQty?: string;
   _id: string;

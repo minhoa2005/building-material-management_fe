@@ -211,10 +211,10 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     <Button variant="outline" leftIcon={customerReturn ? <ArrowLeftOutlined aria-hidden /> : <CloseOutlined />}
       onClick={onCancel ?? goBack} disabled={busy || command.retry || saveAttempt.retry}>Quay lại</Button>
     <div className="flex flex-wrap items-center gap-2">
-      {customerReturn && doc && <Button variant="outline" disabled={busy || command.retry || confirmed || query.isFetching}
+      {customerReturn && doc && <Button variant="outline" disabled={busy || command.retry || confirmed || query.isFetching || doc.hasPendingReassessment}
         onClick={() => void persistDraft()}>{saveAttempt.retry ? 'Thử lưu nháp lại' : 'Lưu nháp phiếu nhập'}</Button>}
       <Button type="primary" leftIcon={<CheckOutlined aria-hidden />} loading={busy}
-        disabled={saveAttempt.retry || !command.retry && (!lines.length || query.isFetching || locationQuery.isFetching)}
+        disabled={saveAttempt.retry || !command.retry && (!lines.length || query.isFetching || locationQuery.isFetching || doc?.hasPendingReassessment)}
         onClick={() => {
           const failure = command.retry ? undefined : validate();
           setError(failure ?? '');
@@ -224,7 +224,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     </div>
   </div>;
   return <>
-    {customerReturn && postingActions}
+    {customerReturn && doc?.hasPendingReassessment && <Alert type="info" message="Cần chốt hoặc hủy bản nháp kiểm lại trước khi nhập kho." />}
     {customerReturn && error && !confirmed && <Alert type="error" message={error} />}
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
@@ -260,12 +260,12 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
           void detail.refetch();
         }} />
         <Select aria-label="Tệp đính kèm" mode="multiple" value={evidenceIds} onChange={setEvidenceIds} disabled={locked}
-          placeholder="Chọn tệp đã đính kèm" className="min-w-64"
+          placeholder="Chọn tệp đã đính kèm" className="w-full sm:w-auto sm:min-w-64"
           options={[...availableEvidence].map(([value, label]) => ({ value, label }))} />
       </div>
     </Card>}
     {!customerReturn && error && !confirmed && <Alert type="error" message={error} />}
-    {kind !== 'CUSTOMER_RETURN' && postingActions}
+    {postingActions}
     <Modal open={confirmed} title="Xác nhận nhập kho" okText={command.retry ? 'Thử lại' : 'Nhập kho'} cancelText="Quay lại"
       confirmLoading={busy} closable={!busy && !command.retry} keyboard={!busy && !command.retry} maskClosable={false}
       cancelButtonProps={{ disabled: busy || command.retry }} onCancel={() => setConfirmed(false)} onOk={() => void post()}>
