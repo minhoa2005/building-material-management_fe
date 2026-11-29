@@ -7,9 +7,22 @@ export type Evidence = { originalName?: string; _id?: string; id?: string; media
 export type ReceivableLine = { lineId: string; remainingQtyBase: string; allowedQualities: ('GOOD' | 'DAMAGED' | 'BLOCKED')[]; packagingCondition?: string };
 export type SupplierInspection = {
   _id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISPATCHED' | 'CANCELLED'; note: string;
+  inspectedAt?: string;
   evidenceIds: string[]; dispatchIds?: string[]; reversedDispatchIds?: string[]; lines: { itemId: string; qtyBase: string; condition: string }[];
 };
+export type CustomerInspection = {
+  _id: string; returnVersion?: number; returnLineId: string; inspectionNo?: number; inspectedAt?: string; inspectedBy?: string;
+  portions: { quantityBase?: string; eligibilityStatus: string; damageCause: string; reason: string; evidenceIds?: string[] }[];
+};
+export type ReturnInspectionStatus = 'WAITING' | 'DRAFT' | 'CONFIRMED' | 'DISPATCHED' | 'CANCELLED';
+export type ReturnInspectionFlow = 'CUSTOMER' | 'STORE' | 'CUSTODY' | 'MIXED';
+export type ReturnInspectionRow = {
+  returnId: string; returnNo: string; inspectionId?: string; sequence?: number; flow: ReturnInspectionFlow;
+  status: ReturnInspectionStatus; warehouseId: string; warehouseCode?: string; warehouseName?: string;
+  recordedAt?: string; lineCount: number; editMode?: 'inspect' | 'reassess' | 'supplier';
+};
 export type WorkflowDocument = { evidenceIds?: string[];
+  inspections?: CustomerInspection[];
   pendingInspection?: { reassess: boolean; note: string; custodyLocationId?: string; evidenceIds: string[];
     lines: ({ [key: string]: unknown } & { returnLineId: string; qtyReceived: string; portions?: { packagingState: string; measuredVolumeMm3?: string }[] })[] };
  preDispatchInspections?: SupplierInspection[]; canEditDraft?: boolean; sourceOrders?: { id: string; documentNo: string }[]; sourceIssues?: { id: string; documentNo: string }[]; canCloseSupplierReturn?: boolean; warehouseName?: string; counterpartyName?: string; receivableLines?: ReceivableLine[]; assessmentHistory?: { returnLineId: string; inspectionNo?: number; inspectedAt?: string; inspectedBy?: string; quantityBase?: string; eligibilityStatus: string; reason: string }[]; acknowledgements?: WorkflowDocument[]; items?: Line[]; _id: string; documentNo: string; documentKind: string; workflowStatus: string; version: number; createdAt?: string; note?: string; header?: Record<string, string>; lines?: Line[]; evidence?: Evidence[]; unresolvedQty?: string; dispositions?: { document: WorkflowDocument; lines: Line[]; approval?: { reason: string; decision: string } }[]; linkedDocuments?: { relationCode: string; document?: WorkflowDocument; lines?: Line[] }[]; assessments?: { returnLineId: string; eligibilityStatus: string; damageCause: string; assessmentReason: string }[]; history?: { action: string; eventAt: string; details: string }[]; agreements?: { itemId: string; agreedQtyBase: string; verifiedBy: string; verifiedAt: string; version: number }[] };
@@ -22,6 +35,13 @@ export type TraceRecord = Record<string, unknown> & { _id: string; recordType?: 
 type Envelope<T> = { data: T; message: string; meta?: { total: number; page: number; limit: number } };
 type TraceResult = { lot: Entity; documents: WorkflowDocument[]; lines: Line[]; history: { action: string; eventAt: string }[]; movements: { _id: string; qtyBase: string; fromBefore?: string; fromAfter?: string; toBefore?: string; toAfter?: string }[]; reservations: { _id: string; qtyBase: string; status: string }[]; evidence: { _id: string; uploadedAt: string }[] };
 export const workflowApi = baseApi.injectEndpoints({ endpoints: (build) => ({
+  returnInspections: build.query<{ items: ReturnInspectionRow[]; total: number }, {
+    page: number; search?: string; warehouseId?: string; flow?: ReturnInspectionFlow; status?: ReturnInspectionStatus;
+  }>({
+    query: params => ({ url: '/return-workflows/inspections', params: { ...params, limit: 10 } }),
+    transformResponse: (r: Envelope<ReturnInspectionRow[]>) => ({ items: r.data, total: r.meta?.total ?? r.data.length }),
+    providesTags: ['ReturnWorkflows'],
+  }),
   workflowList: build.query<{ items: WorkflowDocument[]; total: number }, { resource: string; search?: string; page: number; filters?: Record<string, string> }>({
     query: ({ resource, filters, ...params }) => ({ url: `/${resource}`, params: { ...params, ...filters, limit: 25 } }),
     transformResponse: (r: Envelope<WorkflowDocument[]>) => ({ items: r.data, total: r.meta?.total ?? r.data.length }),
@@ -41,4 +61,4 @@ export const workflowApi = baseApi.injectEndpoints({ endpoints: (build) => ({
   workflowTraceEvidence: build.query<{ url: string }, { id: string; evidenceId: string }>({ query: ({ id, evidenceId }) => `/lots/${id}/trace/evidence/${evidenceId}`, transformResponse: (r: Envelope<{ url: string }>) => r.data }),
   workflowEvidence: build.query<{ url: string }, { id: string; evidenceId: string }>({ query: ({ id, evidenceId }) => `/return-workflows/${id}/evidence/${evidenceId}`, transformResponse: (r: Envelope<{ url: string }>) => r.data }),
 }) });
-export const { useReturnReversalPreflightQuery, useWorkflowListQuery, useWorkflowDetailQuery, useWorkflowOptionsQuery, useWorkflowLookupQuery, useWorkflowReferenceContextQuery, useWorkflowCommandMutation, useWorkflowTraceQuery, useWorkflowTraceRecordsQuery, useLazyWorkflowEvidenceQuery, useLazyWorkflowTraceEvidenceQuery } = workflowApi;
+export const { useReturnInspectionsQuery, useReturnReversalPreflightQuery, useWorkflowListQuery, useWorkflowDetailQuery, useWorkflowOptionsQuery, useWorkflowLookupQuery, useWorkflowReferenceContextQuery, useWorkflowCommandMutation, useWorkflowTraceQuery, useWorkflowTraceRecordsQuery, useLazyWorkflowEvidenceQuery, useLazyWorkflowTraceEvidenceQuery } = workflowApi;

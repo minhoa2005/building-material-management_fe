@@ -1,4 +1,5 @@
 import { SupplierInspectionEditor } from './components/SupplierInspectionEditor';
+import { ReturnInspectionSnapshot } from './components/ReturnInspectionSnapshot';
 import { ReturnDraftEditor } from './components/ReturnDraftEditor';
 import { ReturnProductCell } from '../ReturnProductCell';
 import { QuantityProgressTable } from '../QuantityProgressTable';
@@ -17,6 +18,7 @@ import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton'
 import { CommandForm, type Action } from '../command';
 import { canAcceptCustomerLine, commandLimit } from '../commandQuantities';
 import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
+import { inspectionPath } from '../inspectionLabels';
 
 export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const { id = '' } = useParams();
@@ -129,10 +131,16 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     setSearchParams(params, { replace: true });
   };
   const inspectMode = customerReturn ? searchParams.get('inspection') : null;
+  const inspectionRecord = searchParams.get('inspectionRecord');
+  const fromInspectionList = searchParams.get('from') === 'return-inspections';
+  const parentPath = `${paths[resource]}/${encodeURIComponent(id)}`;
+  const listLink = fromInspectionList && <Button variant="outline" to={inspectionPath}>Về danh sách phiếu kiểm</Button>;
   function showInspection(mode: 'inspect' | 'reassess' | 'supplier' | null, replace = false) {
     const params = new URLSearchParams(searchParams);
     if (mode) params.set('inspection', mode);
     else params.delete('inspection');
+    params.delete('inspectionRecord');
+    params.delete('from');
     setSearchParams(params, { replace });
   }
   const renderAction = ([key, label]: [Action, string], primary: boolean) => (
@@ -171,11 +179,21 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     </PageContainer>;
   }
 
-  if (supplierReturn && searchParams.get('inspection') === 'supplier') {
+  const supplierInspectionMode = supplierReturn && searchParams.get('inspection') === 'supplier';
+  const matchingDraft = inspectionRecord && supplierInspection?._id === inspectionRecord && supplierInspection.status === 'DRAFT';
+  if (inspectionRecord && (customerReturn || supplierReturn) && !(supplierInspectionMode && matchingDraft)) {
+    if (optionsQuery.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu kiểm hàng trả…" />;
+    const canReadInspection = can(customerReturn ? 'customer_return:inspect' : 'supplier_return:dispatch');
+    if (!canReadInspection) return <PageContainer><Alert type="warning" showIcon message="Phiếu kiểm không khả dụng với tài khoản này."
+      action={<Button variant="outline" to={parentPath}>Về đề nghị trả hàng</Button>} /></PageContainer>;
+    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} customer={customerReturn}
+      canOpenSupplierEditor={canInspectSupplier && supplierInspection?._id === inspectionRecord} />;
+  }
+  if (supplierInspectionMode) {
     return <PageContainer>
       <PageHeader title="Kiểm hàng trước khi trả NCC" subtitle={doc.documentNo}
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo, 'Phiếu kiểm']}
-        extra={<Button variant="outline" onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button>} />
+        extra={<div className="flex flex-wrap gap-2">{listLink}<Button variant="outline" onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button></div>} />
       {optionsQuery.isLoading ? <DetailPageSkeleton ariaLabel="Đang tải quyền kiểm hàng" />
         : canInspectSupplier ? <SupplierInspectionEditor key={doc.version} doc={doc} inspection={supplierInspection} onSaved={() => void query.refetch()} />
           : <Alert type="warning" showIcon message="Phiếu kiểm không khả dụng ở trạng thái hiện tại hoặc với quyền của tài khoản này." />}
@@ -192,7 +210,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, {
           title: doc.documentNo, path: `${paths[resource]}/${encodeURIComponent(id)}`,
         }, title]}
-        extra={<Button variant="outline" icon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button>}
+        extra={<div className="flex flex-wrap gap-2">{listLink}<Button variant="outline" icon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button></div>}
       />
       {optionsQuery.isError ? <Alert type="error" showIcon message="Chưa tải được thao tác được phép."
         action={<Button onClick={() => void optionsQuery.refetch()}>Thử lại</Button>} />
