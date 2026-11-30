@@ -25,18 +25,18 @@ export function GoodsIssueListPage() {
       {salesOrderId && <p>Yêu cầu mua hàng: {salesOrderId} · <Link to="/goods-issues">Xem tất cả phiếu xuất</Link></p>}
       {active && <div className="flex flex-wrap gap-2">{Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <Tag key={key} closable onClose={() => { setFilters(current => ({ ...current, [key]: '' })); setPage(1); }}>{({ sourceRequest: 'Yêu cầu', status: 'Trạng thái', from: 'Từ', to: 'Đến', issueKind: 'Loại phiếu' }[key])}: {key === 'issueKind' ? issueReason(value) : issueStatuses[value] || value}</Tag>)}</div>}
       {query.error ? <Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /> : <SectionCard><Table<GoodsIssue> rowKey="id" loading={query.isFetching} dataSource={(query.currentData?.items ?? []).filter(row => isGoodsIssueKindVisible(row.header?.issueKind, row.header?.fulfillmentMode))} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Chưa có phiếu xuất phù hợp.' }} pagination={{ current: page, pageSize: 20, total: query.currentData?.total ?? 0, onChange: setPage, showSizeChanger: false }} columns={[
-        { title: 'Số phiếu', render: (_, row) => <Link to={issuePath(row.id)}>{row.documentNo}</Link> },
+        { title: 'Số phiếu', render: (_, row) => <Link to={issuePath(row.id, row.header?.issueKind)}>{row.documentNo}</Link> },
         { title: 'Tham chiếu', render: (_, row) => row.header?.referenceNo || '—' },
         { title: 'Lý do xuất', render: (_, row) => issueReason(row.header?.issueKind) },
         { title: 'Kho xuất', render: (_, row) => row.warehouse?.name ?? '—' },
         { title: 'Ngày xuất', render: (_, row) => dateLabel(row.occurredAt) },
         { title: 'Trạng thái', render: (_, row) => <Tag>{issueStatuses[row.workflowStatus] ?? row.workflowStatus}</Tag> },
-        { title: 'Thao tác', render: (_, row) => <Button variant="link" to={issuePath(row.id)}>Xem chi tiết</Button> },
+        { title: 'Thao tác', render: (_, row) => <Button variant="link" to={issuePath(row.id, row.header?.issueKind)}>Xem chi tiết</Button> },
       ]} /></SectionCard>}
       <AdvancedSearchDrawer open={drawer} onClose={() => setDrawer(false)} onApply={() => { if (!draft.from || !draft.to || draft.from <= draft.to) { setFilters(draft); setPage(1); } }} onReset={() => { const empty = { sourceRequest: '', status: '', from: '', to: '', issueKind: '' }; setDraft(empty); setFilters(empty); setPage(1); }}>
         <label className="space-y-2"><span>Mã đơn / chứng từ nguồn</span><Input aria-label="Mã đơn / chứng từ nguồn" value={draft.sourceRequest} onChange={e => setDraft({ ...draft, sourceRequest: e.target.value })} /></label>
         <label className="space-y-2"><span>Loại phiếu</span><Select aria-label="Loại phiếu" className="w-full" allowClear
-          value={draft.issueKind || undefined} options={['SALE', 'OTHER', ...(role !== 'sales' ? ['SUPPLIER_RETURN', 'SUPPLIER_CUSTODY_RELEASE'] : [])].map(value => ({ value, label: issueReason(value) }))}
+          value={draft.issueKind || undefined} options={['SALE', 'OTHER', ...(role !== 'sales' ? ['SUPPLIER_RETURN', 'SUPPLIER_CUSTODY_RELEASE', 'TRANSFER'] : [])].map(value => ({ value, label: issueReason(value) }))}
           onChange={value => setDraft({ ...draft, issueKind: value || '' })} /></label>
         <label className="space-y-2"><span>Trạng thái</span><Select aria-label="Trạng thái" className="w-full" allowClear value={draft.status || undefined} options={['PENDING_APPROVAL', 'DRAFT', 'PICKED', 'POSTED', 'CANCELLED'].map(value => ({ value, label: issueStatuses[value] }))} onChange={value => setDraft({ ...draft, status: value || '' })} /></label>
         <label className="space-y-2"><span>Ngày xuất từ</span><Input aria-label="Ngày xuất từ" type="date" value={draft.from} max={draft.to || undefined} onChange={e => setDraft({ ...draft, from: e.target.value })} /></label>

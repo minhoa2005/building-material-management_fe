@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, DetailPageSkeleton, Input, Modal, Select, TableSkeleton, Tag, message } from '@shared/ui';
 import { useGetWarehouseLocationsQuery } from '@shared/api/warehouseLocationsApi';
@@ -224,6 +224,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     </div>
   </div>;
   return <>
+    {customerReturn && postingActions}
     {customerReturn && doc?.hasPendingReassessment && <Alert type="info" message="Cần chốt hoặc hủy bản nháp kiểm lại trước khi nhập kho." />}
     {customerReturn && error && !confirmed && <Alert type="error" message={error} />}
     <div className="grid gap-6 lg:grid-cols-12">
@@ -238,7 +239,8 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color="warning">{receiptDraft ? `Bản nháp · ${receiptDraft.document?.documentNo}` : 'Chờ nhập kho'}</Tag>
-        {sourceDoc && <p className="mt-2"><span className="text-text-secondary">Tham chiếu </span>{sourceDoc.documentNo}</p>}
+        {sourceDoc && <p className="mt-2"><span className="text-text-secondary">Tham chiếu </span>{customerReturn
+          ? <Link to={`/returns/${encodeURIComponent(sourceDoc._id)}`}>{sourceDoc.documentNo}</Link> : sourceDoc.documentNo}</p>}
       </Card>
     </div>
     {id && query.isError && <Alert type="error" message="Không tải được phiếu nguồn" />}
@@ -265,7 +267,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       </div>
     </Card>}
     {!customerReturn && error && !confirmed && <Alert type="error" message={error} />}
-    {postingActions}
+    {!customerReturn && postingActions}
     <Modal open={confirmed} title="Xác nhận nhập kho" okText={command.retry ? 'Thử lại' : 'Nhập kho'} cancelText="Quay lại"
       confirmLoading={busy} closable={!busy && !command.retry} keyboard={!busy && !command.retry} maskClosable={false}
       cancelButtonProps={{ disabled: busy || command.retry }} onCancel={() => setConfirmed(false)} onOk={() => void post()}>

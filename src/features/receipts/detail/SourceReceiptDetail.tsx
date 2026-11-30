@@ -27,7 +27,9 @@ export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericRece
     ? <ReturnStockActions sourceId={header.returnId} documentId={receipt._id} supplier={false}
         draft={receipt.workflowStatus === 'DRAFT'} refresh={refresh} /> : null;
   return <PageContainer>
-    <PageHeader title={receipt.documentNo} />
+    <PageHeader title={documentKind === 'CUSTOMER_RETURN' ? <span className="flex flex-wrap items-center gap-3">
+      <span>{receipt.documentNo}</span><Tag color={status.color}>{status.label}</Tag>
+    </span> : receipt.documentNo} />
     {!editCustomerDraft && <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
       <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
