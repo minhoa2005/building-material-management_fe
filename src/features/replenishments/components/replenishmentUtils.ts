@@ -11,6 +11,7 @@ import type {
   ReplenishmentApprovalDecision,
   ReplenishmentTriggerType,
   ReplenishmentOptionUnit,
+  SavedLineConversion,
 } from '@features/replenishments/replenishmentTypes';
 
 export {
@@ -144,6 +145,25 @@ export function replenishmentDateInput(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const instant = new Date(value);
   return Number.isNaN(instant.getTime()) ? '' : new Date(instant.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+/**
+ * A saved line keeps its stored factor until product, lot or unit changes (same rule as the BE),
+ * so the form must not recompute it from the current catalogue.
+ */
+export function savedFactor(line?: {
+  productId?: string;
+  enteredUnit?: string;
+  lotId?: string;
+  savedConversion?: SavedLineConversion;
+}): string | undefined {
+  const saved = line?.savedConversion;
+  return saved &&
+    saved.productId === line.productId &&
+    saved.enteredUnit === line.enteredUnit &&
+    (saved.lotId || '') === (line.lotId || '')
+    ? saved.factor
+    : undefined;
 }
 
 /**

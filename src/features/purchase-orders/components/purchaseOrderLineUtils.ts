@@ -70,17 +70,17 @@ export function maxEnteredQty(
 }
 
 /**
- * BR-08 group rule shared with the backend (`groupWithinApproved` and `draftItems`): base quantity one PO line may still
- * take on an RR line. `remaining` is the approval minus every other live PO line. `cap` (carton lines) widens it by the
- * largest carton allowance of those lines, since the RR line total may pass the approval by strictly less than one carton.
- * `looseCap` (other units) stays at `remaining`, except that a saved line (`savedQtyBase`) may keep its quantity.
+ * BR-08 rule shared with the backend (`groupWithinApproved` and `draftItems`): base quantity one PO line may still
+ * take on an RR line. `remaining` is the approval minus every other live PO line. `looseCap` stays at `remaining`,
+ * except that a saved line (`savedQtyBase`) may keep its quantity while the RR line total passes the approval by
+ * strictly less than one carton of those lines.
  */
 export function rrLineAllowance(
   approvedBase: string | number | null | undefined,
   otherLinks: readonly { linkedQtyBase: string; roundingAllowanceQtyBase?: string }[],
   wholeBaseUnits: boolean,
   savedQtyBase?: string | null,
-): { remaining: number; cap: number; looseCap: number } {
+): { remaining: number; looseCap: number } {
   const approved = parseDecimalToScaled(approvedBase ?? 0) ?? 0n;
   const other = otherLinks.reduce((sum, link) => sum + (parseDecimalToScaled(link.linkedQtyBase) ?? 0n), 0n);
   const allowance = otherLinks.reduce((max, link) => {
@@ -96,29 +96,29 @@ export function rrLineAllowance(
     const below = wholeBaseUnits ? ((ceiling - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE : ceiling - 1n;
     if (below > cap) cap = below;
   }
-  // Same as BE draftItems: a new line may not start once the RR line is covered, and a non-carton line may not
-  // borrow another line's carton allowance; a saved line may keep, but not raise, its quantity within the group cap.
-  if (saved === null && remaining <= 0n) cap = 0n;
+  // Same as BE draftItems: a new or raised line may not borrow another line's carton allowance;
+  // a saved line may keep its quantity within the group cap.
   let looseCap = remaining;
   if (saved !== null) {
     const kept = saved < cap ? saved : cap;
     if (kept > looseCap) looseCap = kept;
   }
   const show = (value: bigint) => Number(formatScaledDecimal(value > 0n ? value : 0n));
-  return { remaining: show(remaining), cap: show(cap), looseCap: show(looseCap) };
+  return { remaining: show(remaining), looseCap: show(looseCap) };
 }
 
-/** Entered-quantity limit under the group rule: this line's own cartons round up the remaining part; other lines' cartons widen the cap. */
+/** Entered-quantity limit: a carton line rounds up the remaining part by its own carton; a saved line may also keep its quantity. */
 export function maxEnteredQtyInGroup(
-  allowance: { remaining: number; cap: number; looseCap: number },
+  allowance: { remaining: number; looseCap: number },
   factor: string | number,
   roundArea = false,
   isCarton = !roundArea,
 ) {
-  if (!isCarton) return maxEnteredQty(allowance.looseCap, factor, roundArea, false);
-  const capped = maxEnteredQty(allowance.cap, factor, roundArea, false);
+  const open = maxEnteredQty(allowance.looseCap, factor, roundArea, false);
+  if (!isCarton) return open;
   const own = maxEnteredQty(allowance.remaining, factor, false, true).packaged;
-  return { exact: capped.exact, packaged: Math.max(own, Math.floor(capped.exact)) };
+  const packaged = Math.max(own, Math.floor(open.exact));
+  return { exact: Math.min(open.exact, packaged), packaged };
 }
 
 /**

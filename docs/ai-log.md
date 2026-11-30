@@ -35,6 +35,16 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-30 - Keep saved carton factors on the replenishment edit form (UC-04)
+
+- **Tool and model:** Claude Code (plan: Claude Opus 5.5; implementation: Claude Sonnet 5.5).
+- **Prompt summary:** Show the factor the server keeps on a saved draft line after the carton lookup order changed to lot first.
+- **Result used:** `savedFactor` keeps the stored factor until product, unit or lot changes; used by the quantity breakdown, quantity validation and the warning dialog.
+- **Intervention:** Adopted (pending user review).
+- **Human changes:** The user supplied the business rules.
+- **Files affected:** `src/features/replenishments` (create page, draft editor, product table and its test, utils, types).
+- **Validation:** `npm run typecheck` and ESLint on `src/features/replenishments` passed; Vitest `features/replenishments` and `features/purchase-orders` 164/165 together (one existing case timed out at 15 s), that file alone 9/9. Browser check on an isolated local database: saved line 10 cartons = 40 pieces, new line 50; saving from the UI, denied roles and narrow widths not checked.
+
 ### 2026-11-29 - Make lot selection optional on carton replenishment lines (UC-03, UC-04)
 
 - **Tool and model:** Claude Code (implementation) and Antigravity, Gemini 4 (review and documentation sync).
