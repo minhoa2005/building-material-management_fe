@@ -1,9 +1,19 @@
 import { useRef, useState } from 'react';
-import { Button, Upload, message } from '@shared/ui';
+import { Button, Form, Input, Upload, message } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import { useWorkflowCommandMutation } from './api';
 
 export type Resource = 'defects' | 'customer-returns' | 'supplier-returns' | 'failed-deliveries';
 export const returnPlannedDateLabel = (supplier: boolean) => supplier ? 'Ngày dự kiến bàn giao' : 'Ngày khách dự kiến mang hàng đến';
+export function ReturnPlannedDateField({ supplier, existingDate }: { supplier: boolean; existingDate?: string }) {
+  return <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)} rules={[{
+    validator: async (_, value?: string) => {
+      if (value && value !== existingDate && value < vnToday()) throw new Error('Ngày hẹn không được trước hôm nay.');
+    },
+  }]}>
+    <Input type="date" min={vnToday()} />
+  </Form.Item>;
+}
 export const paths: Record<Resource, string> = { defects: '/defective-goods', 'customer-returns': '/returns', 'supplier-returns': '/supplier-returns', 'failed-deliveries': '/failed-deliveries' };
 export const titles: Record<Resource, string> = { defects: 'Hàng lỗi', 'customer-returns': 'Hàng khách trả', 'supplier-returns': 'Trả nhà cung cấp', 'failed-deliveries': 'Giao thất bại, hàng quay về' };
 export const recordNames: Record<Resource, string> = { defects: 'báo cáo hàng lỗi', 'customer-returns': 'đề nghị khách trả hàng', 'supplier-returns': 'đề nghị trả hàng NCC', 'failed-deliveries': 'ghi nhận giao thất bại' };

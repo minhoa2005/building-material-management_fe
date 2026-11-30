@@ -5,11 +5,11 @@ import { RollbackOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input, Modal, Table } from '@shared/ui';
 import type { ReceivingDocument, ReceivingDocumentLine } from '@features/receiving/api/receivingApi';
 import { useWorkflowCommandMutation } from '@features/return-workflows/api';
-import { errorText } from '@features/return-workflows/workflow-ui';
+import { errorText, ReturnPlannedDateField } from '@features/return-workflows/workflow-ui';
 import { CustodyStockSummary } from './CustodyStockSummary';
 import { formatQuantity } from '@shared/lib/format';
 
-type ReturnFields = { enteredQty: string; enteredUnit?: string; reason: string };
+type ReturnFields = { enteredQty: string; enteredUnit?: string; reason: string; plannedDate?: string };
 
 export function CustodySupplierReturnAction({ document, line }: { document: ReceivingDocument; line: ReceivingDocumentLine }) {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
   const quantitySource = { ...line, availableQty: available };
 
   const submit = async (values: ReturnFields, saveDraft = false, confirmed = false) => {
-    const { enteredQty, enteredUnit, reason } = values;
+    const { enteredQty, enteredUnit, reason, plannedDate } = values;
     const { qtyBase: quantity, error } = normalizeReturnRequestQuantity(enteredQty, enteredUnit, quantitySource);
     if (error) { setError(error); return; }
     if (!confirmed && (!saveDraft || Number(line.custodyBalanceQty) > Number(available))) {
@@ -32,13 +32,13 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
       setReview({ values, quantity, draft: saveDraft });
       return;
     }
-    const fingerprint = JSON.stringify({ quantity, reason, saveDraft });
+    const fingerprint = JSON.stringify({ quantity, reason, plannedDate, saveDraft });
     if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
     setError('');
     try {
       const response = await create({ path: 'supplier-returns', body: {
         warehouseId: document.header.warehouseId, supplierId: document.header.supplierId, inspectionRequired: true,
-        idempotencyKey: pending.current.key, note: reason, ...(saveDraft && { saveDraft: true }),
+        idempotencyKey: pending.current.key, note: reason, ...(saveDraft && { saveDraft: true }), ...(plannedDate && { plannedDate }),
         lines: [{ originLineId: line._id, balanceId: line.custodyBalanceId, qtyBase: quantity }],
       } }).unwrap();
       const id = response.data?.id || response.data?.documentId || response.data?._id;
@@ -60,6 +60,7 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
           {document.header.supplierName && <div><span className="text-text-secondary">Nhà cung cấp </span><strong>{document.header.supplierName}</strong></div>}
           {line.holdingLocationCode && <div><span className="text-text-secondary">Vị trí giữ hộ </span><strong>{line.holdingLocationCode}</strong></div>}
         </div>
+        <ReturnPlannedDateField supplier />
         <section className="min-w-0 space-y-4 rounded-xl border border-border-divider bg-bg-card p-4">
           <h3 className="border-b border-border-divider pb-3 text-base font-semibold">Danh sách sản phẩm</h3>
           <Table bordered size="small" rowKey="_id" pagination={false} scroll={{ x: 980 }} dataSource={[line]}
