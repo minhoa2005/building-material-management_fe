@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferCreatePage } from './TransferCreatePage';
 import type { TransferDetail } from './api';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), permission: true, loading: false, stale: false, initial: undefined as TransferDetail | undefined }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), permission: true, loading: false, stale: false, initial: undefined as TransferDetail | undefined, mine: ['source', 'destination'] }));
 vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'me' }), useHasPermission: () => mocks.permission }));
 vi.mock('./api', () => ({
   useLiveTransferQuery: () => ({currentData:mocks.initial}),
@@ -14,8 +14,9 @@ vi.mock('./api', () => ({
       warehouses: [
         { id: 'source', code: 'K1', name: 'Kho nguồn' },
         { id: 'destination', code: 'K2', name: 'Kho đích' },
+        { id: 'other', code: 'K3', name: 'Kho khác' },
       ],
-      sourceWarehouseIds: ['source', 'destination'],
+      sourceWarehouseIds: mocks.mine,
     },
     isFetching: !!warehouseId && mocks.loading,
     currentData: warehouseId && mocks.stale ? undefined : {
@@ -44,6 +45,7 @@ beforeEach(() => {
   mocks.loading = false;
   mocks.stale = false;
   mocks.initial = undefined;
+  mocks.mine = ['source', 'destination'];
   mocks.create.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'saved' }) });
 });
 
@@ -91,6 +93,23 @@ it('creates from its own route and navigates to the saved document', async () =>
   });
 });
 
+// 01/12/2026 (user decision): no "Chiều yêu cầu" select; the source lists only the warehouses the user is in charge of,
+// and the destination any other warehouse.
+it('has no direction select, offers only my warehouses as the source and any other as the destination', async () => {
+  mocks.mine = ['source'];
+  setup();
+  expect(screen.queryByRole('combobox', { name: 'Chiều yêu cầu' })).not.toBeInTheDocument();
+  const offered = async (label: string, shown: string) => {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+    await screen.findAllByText(shown);
+    const dropdowns = document.querySelectorAll('.ant-select-dropdown');
+    return [...dropdowns[dropdowns.length - 1].querySelectorAll('.ant-select-item-option')].map(option => option.getAttribute('title'));
+  };
+  expect(await offered('Kho nguồn', 'Kho nguồn')).toEqual(['Kho nguồn']);
+  await selectOption('Kho nguồn', 'Kho nguồn');
+  expect(await offered('Kho đích', 'Kho khác')).toEqual(['Kho đích', 'Kho khác']);
+});
+
 it('shows bin stock after the lot is selected and validates each quantity and the converted total as it is entered', async () => {
   setup();
   await selectOption('Kho nguồn', 'Kho nguồn');
@@ -98,6 +117,8 @@ it('shows bin stock after the lot is selected and validates each quantity and th
   await selectOption('Sản phẩm', 'SP1, Gạch');
   expect(screen.queryByRole('combobox', { name: 'Vị trí lấy hàng' })).not.toBeInTheDocument();
   await selectOption('Lô hàng', 'L1');
+  // 01/12/2026 (user request): no source stock summary table.
+  expect(screen.queryByRole('region', { name: 'Tồn kho nguồn' })).not.toBeInTheDocument();
   await selectOption('Đơn vị', 'Thùng (CARTON)');
   fireEvent.change(screen.getByLabelText('Số lượng yêu cầu (CARTON)'), { target: { value: '2' } });
   await selectOption('Vị trí lấy hàng', 'A-01');

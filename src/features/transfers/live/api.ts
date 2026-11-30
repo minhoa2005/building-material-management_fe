@@ -12,7 +12,9 @@ export type TransferLine = { id: string; lineNo: number; productId: string; prod
 export type PickPlanBin = { sourceBalanceId: string; locationCode: string; availableQtyBase: string; lockedByStocktake: boolean };
 export type PickPlanGroup = { requestLineId: string; productName: string; lotLabel?: string; baseUnit?: string; plannedQtyBase: string;
   rows: { taskLineId: string; sourceBalanceId: string; qtyBase: string }[]; bins: PickPlanBin[] };
-export type TransferDoc = { id: string; documentNo: string; status: string; version: number; dispatchId?: string; dispatchedBy?: string; lines: TransferLine[] };
+/** Handover of a posted dispatch to the carrier ("Bàn giao"), shown as "Thông tin người giao" on the detail page (01/12/2026). */
+export type TransferHandover = { id: string; documentNo?: string; recipientName?: string; vehiclePlate?: string; driverName?: string; driverPhone?: string; note?: string; handedOverAt?: string };
+export type TransferDoc = { id: string; documentNo: string; status: string; version: number; dispatchId?: string; dispatchedBy?: string; lines: TransferLine[]; handovers?: TransferHandover[] };
 export type TransferDifferenceItem = { _id: string; qtyBase: string; productNameSnapshot?: string; lotLabelSnapshot?: string; baseUnitSnapshot?: string; details: { sourceLineId: string; resolutionStatus?: string } };
 export type TransferDifference = { id: string; documentNo: string; workflowStatus: string; version: number; note?: string; createdAt?: string;
   header: { sourceRef: { documentId: string }; reportedAt?: string; resolutionMode?: 'RECEIVED' | 'WRITE_OFF'; liableParty?: string };
@@ -27,7 +29,7 @@ export type TransferDetail = { stockCheck?: TransferStockCheck[]; neededOn?: str
 export type DispatchReceiptSource = {
   _id: string; documentNo: string; workflowStatus: string; version: number;
   header?: Record<string, string>;
-  items?: { _id: string; productId: string; productNameSnapshot?: string; lotId?: string; baseUnitSnapshot?: string; lotLabelSnapshot?: string }[];
+  items?: { _id: string; productId: string; productNameSnapshot?: string; lotId?: string; baseUnitSnapshot?: string; lotLabelSnapshot?: string; lotLabel?: string; piecesPerCarton?: string }[];
   sourceWarehouse?: { name: string }; destinationWarehouse?: { name: string };
   receivableLines?: { lineId: string; remainingQtyBase: string }[];
 };
@@ -45,7 +47,7 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
     sourceLocations?: Pick<TransferSourceLocation, 'sourceBalanceId' | 'qtyBase'>[] }[] };
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 export type TransferPutawayTask = {id:string;documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;requestId:string;requestStatus:string;receiptId:string;receiptNo:string;
-  lines:{receiptLineId:string;productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;toLocationId:string|null;toLocationLabel:string|null}[]};
+  lines:{receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   transferPutawayTask:b.query<TransferPutawayTask,string>({query:id=>'/warehouse-transfers/tasks/'+encodeURIComponent(id),transformResponse:(response:Envelope<TransferPutawayTask>)=>response.data,providesTags:['Transfers']}),

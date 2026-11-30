@@ -28,23 +28,27 @@ const mocks = vi.hoisted(() => ({
   options:vi.fn(),
   canUpdate:true,
   warehouses:['src','dst'] as string[],
+  assigned: null as string[] | null,
   review: vi.fn(),
   cancel: vi.fn(),
   cancelDispatch: vi.fn(),
   confirmTask: vi.fn(),
+  locations: [] as Record<string, unknown>[],
+  putawayTask: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock('@features/receipts/create/SourceReceiptForm', () => ({ SourceReceiptForm: ({ id, onCancel }: { id: string; onCancel?: () => void }) => <div><p>Form nhận hàng inline {id}</p><button type="button" onClick={onCancel}>Hủy nhận</button></div> }));
 vi.mock('@features/goods-issues/NativeIssueForm', () => ({ TransferIssueForm: ({ id }: { id: string }) => <p>Form tạo phiếu xuất inline {id}</p> }));
-vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'viewer',warehouseIds:mocks.warehouses }), useHasPermission: (permission:string) => permission==='stock_transfer:approve_variance'?false:permission==='stock_transfer:update' ? mocks.canUpdate : true }));
+vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'viewer',warehouseIds:mocks.assigned ?? mocks.warehouses }), useHasPermission: (permission:string) => permission==='stock_transfer:approve_variance'?false:permission==='stock_transfer:update' ? mocks.canUpdate : true }));
 vi.mock('./api', () => ({
   useLiveTransferQuery: () => ({ data: mocks.transfer, refetch: vi.fn() }),
   useLiveTransfersQuery: () => ({}),
-  useTransferOptionsQuery: (...args:unknown[]) => {mocks.options(...args);return { data: { sourceWarehouseIds: mocks.warehouses, warehouses: [], locations: [], balances: [], holdingPoints: [], batches: [], products: [] } };},
+  useTransferOptionsQuery: (...args:unknown[]) => {mocks.options(...args);const data = { sourceWarehouseIds: mocks.warehouses, warehouses: [], locations: mocks.locations, balances: [], holdingPoints: [], batches: [], products: [] };return { data, currentData: data };},
   useReviewTransferMutation: () => [mocks.review, { isLoading: false }],
   useCancelTransferMutation: () => [mocks.cancel, { isLoading: false }],
   useCancelDraftDispatchMutation: () => [mocks.cancelDispatch, { isLoading: false }],
   useConfirmTransferTaskMutation: () => [mocks.confirmTask, { isLoading: false }],
+  useTransferPutawayTaskQuery: () => ({ currentData: mocks.putawayTask, isError: false }),
   ...Object.fromEntries(['useCreateDispatchMutation', 'useCreateRequirementMutation', 'useReceiveTransferMutation', 'useCloseTransferMutation', 'useClosePartialTransferMutation', 'useProposeTransferDifferenceMutation', 'useReviewTransferDifferenceMutation'].map(name => [name, () => [vi.fn(), { isLoading: false }]])),
 }));
 
@@ -53,6 +57,9 @@ beforeEach(() => {
   mocks.options.mockClear();
   mocks.canUpdate=true;
   mocks.warehouses=['src','dst'];
+  mocks.assigned=null;
+  mocks.locations=[];
+  mocks.putawayTask=undefined;
   mocks.cancelDispatch.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'draft' }) });
   mocks.cancel.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'one' }) });
   mocks.review.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({ id: 'one' }) });
@@ -88,6 +95,22 @@ it('reviews in the item table: Duyệt warns until the approved quantity is ente
   fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Thùng'), { target: { value: '20' } });
   fireEvent.click(screen.getByRole('button', { name: /Duyệt/ }));
   await waitFor(() => expect(mocks.review).toHaveBeenCalledWith({ id: 'one', body: expect.objectContaining({ decision: 'APPROVE', lines: [{ lineId: 'line', approvedQtyBase: '120' }] }) }));
+});
+
+// 01/12/2026 (user request): the source availability under "SL duyệt" is shown in cartons, like the approved quantity.
+it('shows source availability in cartons and warns in cartons when the approval exceeds it', async () => {
+  const check = (free: string) => [{ lineId: 'line', sourceFreeQtyBase: free, destinationQtyBase: '0', sourceLots: [] }];
+  mocks.transfer = { ...pending, stockCheck: check('186') };
+  const view = renderDetail();
+  expect(screen.getByText('Khả dụng kho nguồn: 31 Thùng')).toBeInTheDocument();
+  view.unmount();
+  mocks.transfer = { ...pending, stockCheck: check('100') };
+  renderDetail();
+  expect(screen.getByText('Khả dụng kho nguồn: 16 Thùng + 4 Viên')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Thùng'), { target: { value: '17' } });
+  fireEvent.click(screen.getByRole('button', { name: /Duyệt/ }));
+  expect(await screen.findByText('Gạch chỉ còn 16 Thùng + 4 Viên khả dụng tại kho nguồn.')).toBeInTheDocument();
+  expect(mocks.review).not.toHaveBeenCalled();
 });
 
 it('rejects only after a reason is entered in the dialog', async () => {
@@ -177,10 +200,149 @@ it('hands over an open pick task from the bottom-right "Bàn giao" button after 
   fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
   await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith({ id: 'TO-1', body: expect.objectContaining({
     expectedVersion: 4, recipientName: 'Nguyễn Văn An', vehiclePlate: '29C-123.45', driverPhone: '0912 345 678' }) }));
+  // Success is a green toast at the top right, never the red page alert.
+  const toast = await waitFor(() => { const node = [...document.querySelectorAll('.ant-notification-notice-success')].find(n => n.textContent?.includes('Đã bàn giao hàng')); expect(node).toBeDefined(); return node!; });
+  expect(toast).toHaveTextContent('Đã bàn giao hàng');
+  expect(document.querySelector('.ant-notification-topRight')).not.toBeNull();
+  expect(screen.queryByRole('alert', { name: /Đã bàn giao hàng/ })).not.toBeInTheDocument();
 });
 
 it('shows no "Bàn giao" button without an open pick task', () => {
   mocks.transfer = { ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '180' }], tasks: [] };
   renderDetail();
   expect(screen.queryByRole('button', { name: /^Bàn giao$/ })).not.toBeInTheDocument();
+});
+
+it('after the handover ticks "Xuất kho nguồn", moves to "Đang vận chuyển" and shows the transfer as in transit', () => {
+  mocks.transfer = { ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '180' }],
+    lineProgress: [{ lineId: 'line', dispatchedQtyBase: '180', receivedGoodQtyBase: '0', receivedDamagedQtyBase: '0', transitQtyBase: '180', unresolvedQtyBase: '0' }] };
+  renderDetail();
+  const step = (title: string) => screen.getByText(title, { selector: '.ant-steps-item-title, .ant-steps-item-title *' }).closest('.ant-steps-item');
+  expect(step('Xuất kho nguồn')).toHaveClass('ant-steps-item-finish');
+  expect(step('Đang vận chuyển')).toHaveClass('ant-steps-item-process');
+  expect(step('Nhận & cất hàng')).toHaveClass('ant-steps-item-wait');
+  expect(screen.getAllByText('Đang vận chuyển').length).toBeGreaterThan(1);
+  expect(screen.queryByText('Đã duyệt, Chờ thực hiện')).not.toBeInTheDocument();
+});
+
+const sentTransfer = {
+  ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '180' }],
+  dispatches: [{ id: 'PXĐC-1', documentNo: 'PXĐC-1', status: 'POSTED', version: 3, lines: [
+    { id: 'd1', lineNo: 1, productId: 'p', productName: 'Gạch', lotId: null, enteredUnit: 'Viên', enteredQty: '114', baseUnit: 'Viên', qtyBase: '114', approvedQtyBase: null, requestLineId: 'line' },
+    { id: 'd2', lineNo: 2, productId: 'p', productName: 'Gạch', lotId: null, enteredUnit: 'Viên', enteredQty: '66', baseUnit: 'Viên', qtyBase: '66', approvedQtyBase: null, requestLineId: 'line' }] }],
+  receipts: [{ id: 'PNĐC-1', documentNo: 'PNĐC-1', status: 'DRAFT', version: 1, lines: [
+    { id: 'r1', lineNo: 1, productId: 'p', productName: 'Gạch', lotId: null, enteredUnit: 'Viên', enteredQty: '114', baseUnit: 'Viên', qtyBase: '114', approvedQtyBase: null, dispatchLineId: 'd1' }] }],
+  progress: [{ dispatchId: 'PXĐC-1', lines: [{ lineId: 'd1', remainingQtyBase: '114' }] }],
+};
+
+// 01/12/2026 (user request): "Thông tin người giao" sits under the goods table once the goods are handed over.
+it('shows the handover person, plate, phone and time under the goods table', () => {
+  mocks.transfer = { ...pending, status: 'APPROVED' };
+  const view = renderDetail();
+  expect(screen.queryByRole('region', { name: 'Thông tin người giao' })).not.toBeInTheDocument();
+  view.unmount();
+  mocks.transfer = { ...sentTransfer, dispatches: [{ ...sentTransfer.dispatches[0], handovers: [{ id: 'h1', documentNo: 'HO-1',
+    recipientName: 'Nguyễn Văn A', vehiclePlate: '29C-12345', driverPhone: '0912345678', handedOverAt: '2026-12-01T03:00:00Z' }] }] };
+  renderDetail();
+  const info = within(screen.getByRole('region', { name: 'Thông tin người giao' }));
+  const value = (label: string) => info.getByText(label).nextElementSibling?.textContent;
+  expect(value('Người giao hàng')).toBe('Nguyễn Văn A');
+  expect(value('Biển số xe')).toBe('29C-12345');
+  expect(value('Số điện thoại')).toBe('0912345678');
+  expect(value('Bàn giao lúc')).toBe(new Date('2026-12-01T03:00:00Z').toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  expect(value('Phiếu bàn giao')).toBe('HO-1');
+  expect(info.queryByText(/Phiếu xuất/)).not.toBeInTheDocument();
+});
+
+it('shows dispatch and receipt lines in the documents panel in cartons, not pieces', async () => {
+  mocks.transfer = sentTransfer;
+  renderDetail();
+  fireEvent.click(screen.getByRole('button', { name: /Đơn phiếu/ }));
+  const panel = await screen.findByRole('dialog');
+  expect(within(panel).getAllByText('19 Thùng')).toHaveLength(2);
+  expect(within(panel).getByText('11 Thùng')).toBeInTheDocument();
+  expect(within(panel).queryByText(/114 Viên/)).not.toBeInTheDocument();
+});
+
+it('shows "Nhận hàng" only to staff assigned to the destination warehouse', () => {
+  mocks.transfer = sentTransfer;
+  mocks.warehouses = ['src', 'dst'];
+  renderDetail();
+  expect(screen.getByRole('button', { name: /Nhận hàng/ })).toBeInTheDocument();
+  cleanup();
+  // The catalogue still lists the destination (as for an owner), but this user is not assigned to it.
+  mocks.assigned = ['src'];
+  renderDetail();
+  expect(screen.queryByRole('button', { name: /Nhận hàng/ })).not.toBeInTheDocument();
+});
+
+// 30/11/2026: after the receipt the transfer shows "Đã nhập kho" and putaway runs from a bottom-right "Cất hàng" dialog.
+const receivedTransfer = () => ({ ...sentTransfer, progress: [],
+  receipts: [{ ...sentTransfer.receipts[0], status: 'POSTED' }],
+  tasks: [{ id: 'TO-PUT', documentNo: 'TO-PUT', taskKind: 'PUTAWAY', status: 'OPEN', version: 2, warehouseId: 'dst', lines: [] }] });
+const putawayLine = (receiptLineId: string, qtyBase: string) => ({ receiptLineId, productId: 'p', lotId: 'lot', receivingLocationId: 'in',
+  productName: 'Gạch', lotLabel: 'L-01', fromLocationLabel: 'IN', qtyBase, baseUnit: 'Viên', piecesPerCarton: '6', toLocationId: null, toLocationLabel: null });
+const openPutaway = async () => {
+  mocks.transfer = receivedTransfer();
+  mocks.locations = [{ id: 'bin', code: 'S-01', warehouseId: 'dst', locationType: 'STORAGE', isActive: true },
+    { id: 'bin2', code: 'S-02', warehouseId: 'dst', locationType: 'STORAGE', isActive: true }];
+  mocks.putawayTask = { id: 'TO-PUT', documentNo: 'TO-PUT', status: 'OPEN', version: 2, warehouseId: 'dst', warehouseLabel: 'Kho đích',
+    requestId: 'one', requestStatus: 'APPROVED', receiptId: 'PNĐC-1', receiptNo: 'PNĐC-1', lines: [putawayLine('r1', '114'), putawayLine('r2', '66')] };
+  renderDetail();
+  fireEvent.click(screen.getByRole('button', { name: /Cất hàng/ }));
+  return screen.findByRole('dialog');
+};
+const pick = async (dialog: HTMLElement, label: string, option: string) => {
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: label }));
+  const options = await screen.findAllByTitle(option);
+  fireEvent.click(options[options.length - 1]);
+};
+
+it('shows a received transfer as "Đã nhập kho" and puts the merged lot row away in one bin', async () => {
+  const dialog = await openPutaway();
+  expect(screen.getAllByText('Đã nhập kho').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Đã duyệt, Chờ thực hiện')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Nhận hàng/ })).not.toBeInTheDocument();
+  // Two receipt lines of the same product, lot and receiving bin are one row: 114 + 66 pieces = 30 cartons.
+  expect(within(dialog).getAllByText('L-01')).toHaveLength(1);
+  expect(within(dialog).getByText('30 Thùng')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
+  expect(await within(dialog).findByText('Chọn vị trí cất cho Gạch.')).toBeInTheDocument();
+  expect(mocks.confirmTask).not.toHaveBeenCalled();
+
+  await pick(dialog, 'Vị trí cất Gạch 1', 'S-01');
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
+  await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'TO-PUT',
+    body: expect.objectContaining({ expectedVersion: 2, destinations: [
+      { receiptLineId: 'r1', locationId: 'bin', qtyBase: '114' }, { receiptLineId: 'r2', locationId: 'bin', qtyBase: '66' }] }) })));
+  await waitFor(() => expect([...document.querySelectorAll('.ant-notification-notice-success')].some(n => n.textContent?.includes('Đã cất hàng'))).toBe(true));
+});
+
+it('splits one putaway row across two bins in cartons and checks the total', async () => {
+  const dialog = await openPutaway();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Chia thêm vị trí/ }));
+  await pick(dialog, 'Vị trí cất Gạch 1', 'S-01');
+  await pick(dialog, 'Vị trí cất Gạch 2', 'S-02');
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 1 - số Thùng'), { target: { value: '20' } });
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Thùng'), { target: { value: '5' } });
+  expect(within(dialog).getByText('Còn 5 Thùng chưa chia')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
+  expect(await within(dialog).findByText('Gạch, Tổng số lượng cất phải bằng 30 Thùng.')).toBeInTheDocument();
+  expect(mocks.confirmTask).not.toHaveBeenCalled();
+
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Thùng'), { target: { value: '10' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
+  // 20 cartons (120) fill line r1 (114) and 6 pieces of r2; the other 10 cartons (60) finish r2.
+  await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith(expect.objectContaining({
+    body: expect.objectContaining({ destinations: [
+      { receiptLineId: 'r1', locationId: 'bin', qtyBase: '114' },
+      { receiptLineId: 'r2', locationId: 'bin', qtyBase: '6' },
+      { receiptLineId: 'r2', locationId: 'bin2', qtyBase: '60' }] }) })));
+});
+
+// 30/11/2026: a completed transfer shows no 'Bước hiện tại' box.
+it('hides the current-step box once the transfer is completed', () => {
+  renderDetail();
+  expect(screen.queryByText(/Bước hiện tại/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Đã hoàn thành, Xem chứng từ/)).not.toBeInTheDocument();
 });
