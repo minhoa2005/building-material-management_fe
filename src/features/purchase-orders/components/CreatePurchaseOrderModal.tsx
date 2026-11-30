@@ -85,8 +85,8 @@ interface LineRowState {
   approvedQtyBase: number;
   linkedQtyBase: number;
   remainingQtyBase: number;
-  /** BR-08 group allowance of the RR line; `cap` may pass `remaining` thanks to other POs' whole cartons. */
-  allowance: { remaining: number; cap: number };
+  /** BR-08 group allowance of the RR line; for carton units `cap` may pass `remaining` thanks to other POs' whole cartons. */
+  allowance: { remaining: number; cap: number; looseCap: number };
   approvedSourceQty: string;
   linkedSourceQty: string;
   remainingSourceQty: string;
@@ -319,7 +319,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     } else if (exceedsQuantityLimit(parsedQty, limit)) {
       qtyError = quantityLimitText(limit, row.uomName);
     } else if (row.roundArea) {
-      const ordered = orderedBaseQuantity(row.enteredQty, row.factor, true, row.allowance.cap);
+      const ordered = orderedBaseQuantity(row.enteredQty, row.factor, true, row.allowance.looseCap);
       if (ordered && Number(ordered.over) > 0) {
         qtyError = quantityLimitText(limit, row.uomName);
       }

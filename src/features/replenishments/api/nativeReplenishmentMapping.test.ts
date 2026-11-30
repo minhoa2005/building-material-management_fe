@@ -176,4 +176,37 @@ describe('native RR detail mapping', () => {
     expect(detail.purchaseLineLinks).toHaveLength(1);
     expect(detail.purchaseLineLinks[0].receivedQtyBase).toBe('100');
   });
+
+  it('preserves UNAVAILABLE PO access on purchaseReferences and purchaseLineLinks', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-sales-1',
+      documentNo: 'RR-SALES-1',
+      workflowStatus: 'APPROVED',
+      version: 2,
+      createdBy: 'sales-1',
+      createdAt: '2026-11-25T08:00:00.000Z',
+      header: { warehouseId: 'wh-1', neededOn: '2026-11-30', triggerReason: 'Bổ sung' },
+      items: [],
+      purchaseOrders: [{ _id: 'po-1', documentNo: 'PO-1', workflowStatus: 'OPEN', access: 'UNAVAILABLE' }],
+      purchaseLineLinks: [
+        {
+          id: 'po-1:poline-1',
+          replenishmentLineId: 'rrline-1',
+          purchaseLineId: 'poline-1',
+          linkedQtyBase: '40',
+          receivedQtyBase: '0',
+          purchaseOrder: {
+            id: 'po-1',
+            documentKind: 'PO',
+            access: 'UNAVAILABLE',
+            documentNo: 'PO-1',
+            workflowStatus: 'OPEN',
+          },
+        },
+      ],
+    });
+
+    expect(detail.purchaseReferences[0].access).toBe('UNAVAILABLE');
+    expect(detail.purchaseLineLinks[0].purchaseOrder?.access).toBe('UNAVAILABLE');
+  });
 });

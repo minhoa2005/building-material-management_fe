@@ -264,7 +264,7 @@ export interface ReplenishmentDetail {
     purchaseOrder: {
       id: string;
       documentKind: string;
-      access: 'READABLE';
+      access: 'READABLE' | 'UNAVAILABLE';
       documentNo?: string;
       workflowStatus?: string;
       version?: number;

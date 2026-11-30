@@ -38,7 +38,7 @@ interface NativeRequest {
     itemDecisions?: Array<{ itemId?: string; lineId?: string; approvedQtyBase?: string; approvedQty?: string; reason?: string; outcome: string }>;
     lines?: Array<{ lineId?: string; approvedQtyBase?: string | null; outcome: string; reason?: string | null }>;
   }>;
-  purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string}>;
+  purchaseOrders?: Array<{_id: string; documentNo: string; workflowStatus: string; access?: 'READABLE' | 'UNAVAILABLE'}>;
   purchaseLineLinks?: Array<{
     id: string;
     replenishmentLineId: string;
@@ -50,7 +50,7 @@ interface NativeRequest {
     purchaseOrder: {
       id: string;
       documentKind: string;
-      access: 'READABLE';
+      access: 'READABLE' | 'UNAVAILABLE';
       documentNo?: string;
       workflowStatus?: string;
       version?: number;
@@ -196,6 +196,12 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     ? { id: String(value.closedBy), fullName: null }
     : null;
 
+  const linkAccessByPoId = new Map(
+    (value.purchaseLineLinks || [])
+      .filter((link) => link.purchaseOrder?.id)
+      .map((link) => [link.purchaseOrder.id, link.purchaseOrder.access]),
+  );
+
   return { id: value.id || value._id, documentNo: value.documentNo, workflowStatus: value.workflowStatus, version: value.version,
     warehouse, createdBy, createdAt: value.createdAt,
     neededOn: value.header.neededOn, updatedAt: value.updatedAt || null, submittedBy,
@@ -203,7 +209,13 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     cancelReason: value.cancelReason || null, cancelledAt: value.cancelledAt || null, cancelledBy,
     closureReason: value.closureReason || null, closedAt: value.closedAt || null, closedBy,
     lines: value.items.map(nativeLine), latestDecision: history[0] || null, approvalHistory: history, reservations: [], allocations: [],
-    purchaseReferences: (value.purchaseOrders || []).map(po => ({ id: po._id, documentKind: 'PO', access: 'READABLE', documentNo: po.documentNo, workflowStatus: po.workflowStatus })),
+    purchaseReferences: (value.purchaseOrders || []).map(po => ({
+      id: po._id,
+      documentKind: 'PO',
+      access: po.access ?? linkAccessByPoId.get(po._id) ?? 'READABLE',
+      documentNo: po.documentNo,
+      workflowStatus: po.workflowStatus,
+    })),
     sourceLineLinks: [], purchaseLineLinks: value.purchaseLineLinks || [], sourceDocumentLinks: [], submissionHistoryAvailable: Boolean(value.submissions?.length), submissionCount: value.submissions?.length || 0 };
 }
 export function adaptReplenishmentListItem(value: unknown): ReplenishmentListItem {

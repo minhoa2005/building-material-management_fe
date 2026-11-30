@@ -108,18 +108,30 @@ describe('formatUomLabel', () => {
   });
 });
 
-describe('BR-08 group allowance (matches BE groupWithinApproved)', () => {
+describe('BR-08 group allowance (matches BE groupWithinApproved and draftItems)', () => {
   const link = (linkedQtyBase: string, roundingAllowanceQtyBase = '0') => ({ linkedQtyBase, roundingAllowanceQtyBase });
 
-  it('lets a piece line keep 5 of 10 when another PO rounded its share up to 2 cartons of 4', () => {
-    const allowance = rrLineAllowance('10', [link('8', '4')], true);
-    expect(allowance).toEqual({ remaining: 2, cap: 5 });
-    expect(maxEnteredQtyInGroup(allowance, '1', false, false)).toEqual({ exact: 5, packaged: 5 });
+  it('lets a saved piece line keep 5 of 10 after another PO rounded its share up to 2 cartons of 4, but not raise it', () => {
+    const kept = rrLineAllowance('10', [link('8', '4')], true, '5');
+    expect(kept).toEqual({ remaining: 2, cap: 5, looseCap: 5 });
+    expect(maxEnteredQtyInGroup(kept, '1', false, false)).toEqual({ exact: 5, packaged: 5 });
+    expect(rrLineAllowance('10', [link('8', '4')], true, '4').looseCap).toBe(4);
+  });
+
+  it('keeps a new piece line within the remaining part, without borrowing another PO carton allowance', () => {
+    const fresh = rrLineAllowance('10', [link('4', '4')], true);
+    expect(fresh).toEqual({ remaining: 6, cap: 9, looseCap: 6 });
+    expect(maxEnteredQtyInGroup(fresh, '1', false, false).exact).toBe(6);
+  });
+
+  it('closes the RR line to a new line once other POs cover it', () => {
+    expect(rrLineAllowance('10', [link('12', '4')], true)).toEqual({ remaining: 0, cap: 0, looseCap: 0 });
+    expect(maxEnteredQtyInGroup(rrLineAllowance('10', [link('12', '4')], true), '4', false, true).packaged).toBe(0);
   });
 
   it('keeps the old remaining limit when no other line is a whole-carton line', () => {
     const allowance = rrLineAllowance('10', [link('5')], true);
-    expect(allowance).toEqual({ remaining: 5, cap: 5 });
+    expect(allowance).toEqual({ remaining: 5, cap: 5, looseCap: 5 });
     expect(maxEnteredQtyInGroup(allowance, '4', false, true)).toEqual({ exact: 1.25, packaged: 2 });
   });
 
@@ -128,10 +140,9 @@ describe('BR-08 group allowance (matches BE groupWithinApproved)', () => {
     expect(maxEnteredQtyInGroup(rrLineAllowance('30', [], true), '4', false, true).packaged).toBe(8);
   });
 
-  it('caps strictly below approval plus allowance, also for decimal base units', () => {
-    expect(rrLineAllowance('6', [link('8', '4')], true)).toEqual({ remaining: 0, cap: 1 });
-    expect(rrLineAllowance('6', [link('8', '4')], false).cap).toBe(1.999999);
-    expect(rrLineAllowance('10', [link('12', '4')], true)).toEqual({ remaining: 0, cap: 1 });
-    expect(rrLineAllowance('10', [link('16', '4')], true)).toEqual({ remaining: 0, cap: 0 });
+  it('caps a saved line strictly below approval plus allowance, also for decimal base units', () => {
+    expect(rrLineAllowance('6', [link('8', '4')], true, '3')).toEqual({ remaining: 0, cap: 1, looseCap: 1 });
+    expect(rrLineAllowance('6', [link('8', '4')], false, '3').cap).toBe(1.999999);
+    expect(rrLineAllowance('10', [link('16', '4')], true, '1').looseCap).toBe(0);
   });
 });
