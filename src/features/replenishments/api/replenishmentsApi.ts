@@ -12,7 +12,9 @@ import type {
   SubmissionItemDTO,
   SubmissionDetailDTO,
   ReplenishmentEvaluation,
+  ReplenishmentLineSuggestion,
   ReplenishmentSourceInput,
+  SuggestReplenishmentInput,
 } from '../replenishmentTypes';
 
 export interface ApiResponse<T> {
@@ -75,6 +77,16 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         reasonNote?: string;
       }>;
     }>({ query: body => ({ url: '/replenishments/evaluate', method: 'POST', body }) }),
+    suggestReplenishment: builder.mutation<
+      ApiResponse<ReplenishmentLineSuggestion[]>,
+      SuggestReplenishmentInput
+    >({
+      query: (body) => ({
+        url: '/replenishments/suggestions',
+        method: 'POST',
+        body,
+      }),
+    }),
     cancelReplenishment: builder.mutation<ApiResponse<{id: string}>, {
       id: string; expectedVersion: number; operationKey: string; reason: string;
     }>({
@@ -253,6 +265,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
 
 export const {
   useEvaluateReplenishmentMutation,
+  useSuggestReplenishmentMutation,
   useCancelReplenishmentMutation,
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,

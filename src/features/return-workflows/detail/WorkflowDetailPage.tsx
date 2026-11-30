@@ -16,8 +16,8 @@ import { WorkflowRecordTabs } from './components/WorkflowRecordTabs';
 import { ReturnWorkflowProgress } from './components/ReturnWorkflowProgress';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { CommandForm, type Action } from '../command';
-import { canAcceptCustomerLine, commandLimit } from '../commandQuantities';
-import { errorText, paths, status, statusColor, titles, type Resource } from '../workflow-ui';
+import { commandLimit } from '../commandQuantities';
+import { errorText, paths, returnPlannedDateLabel, status, statusColor, titles, type Resource } from '../workflow-ui';
 import { inspectionPath } from '../inspectionLabels';
 import { issuePath } from '@features/goods-issues/presentation';
 import { CustomerInspectionCorrection } from './components/CustomerInspectionCorrection';
@@ -74,17 +74,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     if (can('customer_return:inspect') && s === 'OPEN') actions.push(['inspect', doc.correctionInProgress ? 'Mở phiếu kiểm thay thế' : 'Ghi nhận kiểm tra']);
     if (can('customer_return:inspect') && (doc.canReassess ?? s === 'INSPECTED'))
       actions.push(['reassess', doc.hasPendingReassessment ? 'Mở bản nháp kiểm lại' : 'Sửa kết quả kiểm']);
-    if (can('customer_return:post') && hasCustomerHandback && !doc.hasPendingReassessment && !doc.arrivalExceptionPending)
+    if (can('customer_return:post') && hasCustomerHandback && !doc.hasPendingReassessment)
       actions.push(['handback', doc.header?.intakeMode === 'DIRECT' ? 'Trả lại hàng bị từ chối cho khách' : 'Bàn giao lại hàng giữ hộ cho khách']);
     if (can('customer_return:accept') && s === 'INSPECTED' && !doc.hasPendingReassessment && !doc.currentArrivalLineIds)
       actions.push(['decision', 'Chấp nhận / từ chối trả hàng']);
     if (doc.canShortClose) actions.push(['short-close', 'Chốt thiếu']);
-    if (
-      can('customer_return:approve_exception') &&
-      !doc.hasPendingReassessment && (doc.currentArrivalLineIds ? doc.arrivalExceptionPending
-        : s === 'INSPECTED' && doc.assessments?.some(row => row.damageCause !== 'NONE' && canAcceptCustomerLine(doc, row.returnLineId, true)))
-    )
-      actions.push(['exception-decision', 'Phê duyệt ngoại lệ']);
   } else if (resource === 'failed-deliveries') {
     if (can('failed_delivery:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
       actions.push(['inspect', 'Kiểm tra hàng quay về']);
@@ -113,7 +107,6 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
   const receiptKind = resource === 'customer-returns' ? 'CUSTOMER_RETURN'
     : resource === 'failed-deliveries' ? 'FAILED_DELIVERY' : undefined;
   const dispatchDocs = supplierReturn ? (doc.linkedDocuments ?? []).filter(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
-  const hasDispatch = dispatchDocs.length > 0 || ['DISPATCHED', 'ACKNOWLEDGED'].includes(s);
   const hasPendingAcknowledgement = dispatchDocs.some(link => link.lines?.some(line => commandLimit('acknowledgement', resource, line, doc) !== '0'));
   const hasAgreement = Boolean(doc.agreements?.length) || ['READY', 'PARTIAL', 'DISPATCHED', 'ACKNOWLEDGED', 'COMPLETED'].includes(s);
   const hasDisputedAcknowledgement = dispatchDocs.some(link => link.document?.acknowledgements?.some(entry => entry.workflowStatus !== 'SUPERSEDED' && (entry.items ?? entry.lines ?? []).some(line => ['REJECTED', 'DAMAGED'].includes(line.details?.outcome ?? ''))));
@@ -182,11 +175,22 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     doc.header?.warehouseId || '—';
   const counterpartyLabel = resource === 'supplier-returns' ? 'Nhà cung cấp'
     : resource === 'defects' ? 'Chủ hàng' : 'Khách hàng';
+  const sourceLinks = <>
+    {doc.sourceOrders?.map(order => <div key={order.id}><Link to={`/orders/${encodeURIComponent(order.id)}`}>{order.documentNo}</Link>
+      {can('goods_issue:read') && <> · <Link to={`/goods-issues?salesOrderId=${encodeURIComponent(order.id)}&warehouseId=${encodeURIComponent(doc.header?.warehouseId || '')}`}>Xem các phiếu xuất của yêu cầu</Link></>}</div>)}
+    {doc.sourceIssues?.map(issue => <div key={issue.id}><Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link></div>)}
+  </>;
   const details = [
     { label: 'Kho', value: warehouseName },
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
-    { label: 'Phiên bản', value: String(doc.version) },
+    ...(!customerReturn && !supplierReturn ? [{ label: 'Phiên bản', value: String(doc.version) }] : []),
     { label: 'Ngày tạo', value: doc.createdAt ? formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh') : '—' },
+    ...(customerReturn || supplierReturn ? [{
+      label: returnPlannedDateLabel(supplierReturn),
+      value: doc.header?.plannedDate ? doc.header.plannedDate.split('-').reverse().join('/') : '—',
+    }] : []),
+    ...(doc.sourceOrders?.length || doc.sourceIssues?.length ? [{ label: 'Chứng từ bán hàng', value: sourceLinks }] : []),
+    ...(doc.relatedStocktake ? [{ label: 'Chứng từ kiểm kê', value: <Link to={'/stocktakes/' + encodeURIComponent(doc.relatedStocktake.id)}>{doc.relatedStocktake.documentNo}</Link> }] : []),
     { label: 'Ghi chú', value: doc.note || doc.header?.reason || '—' },
   ];
 
@@ -226,7 +230,7 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
       (customerReturn && can('customer_return:accept'));
     if (!canReadInspection) return <PageContainer><Alert type="warning" showIcon message="Phiếu kiểm không khả dụng với tài khoản này."
       action={<Button variant="outline" to={parentPath}>Về đề nghị trả hàng</Button>} /></PageContainer>;
-    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} customer={customerReturn}
+    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} warehouse={warehouseName} customer={customerReturn}
       canOpenSupplierEditor={canInspectSupplier && supplierInspection?._id === inspectionRecord}
       correctionAction={customerReturn && doc.inspectionCorrection?.inspectionVersion != null &&
         doc.inspections?.find(record => record._id === inspectionRecord)?.returnVersion === doc.inspectionCorrection.inspectionVersion
@@ -236,7 +240,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     return <PageContainer>
       <PageHeader title="Kiểm hàng trước khi trả NCC"
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo, 'Phiếu kiểm']}
-        extra={<div className="flex flex-wrap gap-2">{listLink}<Button variant="outline" onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button></div>} />
+        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button>
+        {listLink}
+      </div>
       {optionsQuery.isLoading ? <DetailPageSkeleton ariaLabel="Đang tải quyền kiểm hàng" />
         : canInspectSupplier ? <SupplierInspectionEditor key={[doc._id, supplierInspection?._id, supplierInspection?.status, supplierInspection?.inspectedAt].join(':')} doc={doc} warehouse={warehouseName} inspection={supplierInspection} onSaved={result => void afterSupplierInspection(result)} />
           : <Alert type="warning" showIcon message="Phiếu kiểm không khả dụng ở trạng thái hiện tại hoặc với quyền của tài khoản này." />}
@@ -252,8 +260,11 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, {
           title: doc.documentNo, path: `${paths[resource]}/${encodeURIComponent(id)}`,
         }, title]}
-        extra={<div className="flex flex-wrap gap-2">{listLink}<Button variant="outline" icon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button></div>}
       />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button>
+        {listLink}
+      </div>
       {optionsQuery.isError ? <Alert type="error" showIcon message="Chưa tải được thao tác được phép."
         action={<Button onClick={() => void optionsQuery.refetch()}>Thử lại</Button>} />
         : permitted && optionsQuery.data ? <CommandForm key={`${doc._id}:${inspectMode}:${doc.pendingInspection?.savedAt ?? ''}`} resource={resource} doc={doc} action={inspectMode}
@@ -275,16 +286,71 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
     </PageContainer>;
   }
 
-  const generalInformation = <Card title="Thông tin chung" className={customerReturn || supplierReturn ? "min-w-0 lg:col-span-8" : "min-w-0"}>
-        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-          {details.map(({ label, value }) => (
-            <div key={label} className={label === 'Ghi chú' ? 'min-w-0 sm:col-span-2 xl:col-span-4' : 'min-w-0'}>
-              <dt className="text-text-secondary">{label}</dt>
-              <dd className="m-0 mt-1 break-words font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>;
+  const returns = customerReturn || supplierReturn;
+  const generalInformation = <Card title="Thông tin chung" className={returns ? "min-w-0 lg:col-span-8" : "min-w-0"}>
+    <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+      {details.map(({ label, value }) => (
+        <div key={label} className={label === 'Ghi chú' ? 'min-w-0 sm:col-span-2 xl:col-span-3' : 'min-w-0'}>
+          <dt className="text-text-secondary">{label}</dt>
+          <dd className="m-0 mt-1 break-words font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  </Card>;
+
+  const requestItems = <Card title="Danh sách hàng" className="rounded-md border-border-divider">
+    <Table
+      scroll={{ x: 'max-content' }}
+      rowKey="_id"
+      pagination={false}
+      dataSource={doc.lines || []}
+      columns={[
+        {
+          title: 'Sản phẩm',
+          dataIndex: 'productNameSnapshot',
+          render: (name: string, line: Line) => returns ? <ReturnProductCell line={line} /> : <span className="font-medium">{name || '—'}</span>,
+        },
+        {
+          title: resource === 'defects' ? 'Số lượng nghi lỗi' : 'Số lượng đề nghị',
+          align: 'right',
+          render: (_, line: Line) => (
+            <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
+          ),
+        },
+        ...(doc.sourceIssues?.length ? [{ title: 'Phiếu xuất nguồn', render: (_: unknown, line: Line) => {
+          const issue = doc.sourceIssues?.find(ref => line.sources?.some(src => src.subjectCollection === 'sales_goods_issues' && src.documentId === ref.id));
+          return issue ? <Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link> : '—';
+        } }] : []),
+        ...(resource === 'customer-returns'
+          ? [{ title: 'Lý do trả', render: (_: unknown, line: Line) => line.details?.reason || '—' }]
+          : []),
+        {
+          title: 'Lô',
+          dataIndex: 'lotId',
+          render: (lot: string, line: Line) =>
+            lot ? (
+              can('stock_movement:read') ? (
+                <Link to={`/lots/${lot}/trace`} className="text-brand hover:underline">
+                  {line.lotCode || lot}
+                </Link>
+              ) : (
+                line.lotCode || lot
+              )
+            ) : (
+              '—'
+            ),
+        },
+        ...(resource === 'supplier-returns'
+          ? [
+              {
+                title: 'Thỏa thuận NCC',
+                render: (_: unknown, line: Line) => (line.details?.agreedQty ? formatQuantity(line.details.agreedQty, line.baseUnitSnapshot) : 'Chưa xác minh'),
+              },
+            ]
+          : []),
+      ]}
+    />
+  </Card>;
 
   return (
     <PageContainer className="grid grid-cols-1 content-start gap-4 space-y-0!">
@@ -296,33 +362,31 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
           </div>
         }
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo]}
-        extra={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-            {(customerReturn || supplierReturn) && <ReturnWorkflowProgress supplier={supplierReturn}
-              workflowStatus={s} hasHandback={hasCustomerHandback}
-              withSupplierInspection={Boolean(doc.header?.inspectionRequired)}
-              supplierInspectionConfirmed={supplierInspection?.status === 'CONFIRMED'} />}
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <Button className="w-full sm:w-auto" to={paths[resource]} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>Danh sách</Button>
-              <Button className="w-full sm:w-auto" variant="outline" loading={query.isFetching} icon={<ReloadOutlined />} onClick={() => query.refetch()}>
-                Tải lại
-              </Button>
-              {canCreateReceipt && (
-                <Button className="w-full sm:w-auto" type="primary" to={receiptDraft ? `/receipts/${encodeURIComponent(receiptDraft._id)}?kind=CUSTOMER_RETURN` : `/receipts/create?kind=${receiptKind}&sourceId=${encodeURIComponent(doc._id)}`}>
-                  {receiptDraft ? `Mở ${receiptDraft.documentNo}` : 'Lập phiếu nhập'}
-                </Button>
-              )}
-              {!supplierReturn && actions.map((item, index) => renderAction(item, !canCreateReceipt && index === 0))}
-              {customerReturn && doc.inspectionCorrection && <CustomerInspectionCorrection doc={doc}
-                onDone={() => { showInspection('inspect'); void query.refetch(); }} />}
-              <ExcelDocumentExportButton document={doc} title={doc.documentNo} />
-            </div>
-          </div>
-        }
+        extra={returns && <ReturnWorkflowProgress supplier={supplierReturn}
+          workflowStatus={s} hasHandback={hasCustomerHandback} multiArrival={customerReturn && doc.header?.arrivalMode === 'MULTIPLE'}
+          withSupplierInspection={Boolean(doc.header?.inspectionRequired)}
+          supplierInspectionConfirmed={supplierInspection?.status === 'CONFIRMED'} />}
       />
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <Button to={paths[resource]} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button variant="outline" loading={query.isFetching} icon={<ReloadOutlined />} onClick={() => query.refetch()}>Làm mới</Button>
+          {canCreateReceipt && (
+            <Button type="primary" to={receiptDraft ? `/receipts/${encodeURIComponent(receiptDraft._id)}?kind=CUSTOMER_RETURN` : `/receipts/create?kind=${receiptKind}&sourceId=${encodeURIComponent(doc._id)}`}>
+              {receiptDraft ? `Mở ${receiptDraft.documentNo}` : 'Lập phiếu nhập'}
+            </Button>
+          )}
+          {canInspectSupplier && <Button variant={supplierInspection?.status === 'CONFIRMED' ? 'outline' : undefined}
+            onClick={() => showInspection('supplier')}>{supplierInspection ? 'Mở phiếu kiểm' : 'Lập phiếu kiểm'}</Button>}
+          {actions.map((item, index) => renderAction(item, supplierReturn
+            ? item[0] === preferred && (!canInspectSupplier || supplierInspection?.status === 'CONFIRMED')
+            : !canCreateReceipt && index === 0))}
+          {customerReturn && doc.inspectionCorrection && <CustomerInspectionCorrection doc={doc}
+            onDone={() => { showInspection('inspect'); void query.refetch(); }} />}
+          <ExcelDocumentExportButton document={doc} title={doc.documentNo} />
+        </div>
+      </div>
 
-
-      {doc.canEditDraft && <ReturnDraftEditor key={doc.version} doc={doc} resource={resource} canLinkStocktake={can('stocktake:read')} onSaved={() => void query.refetch()} />}
       {doc.canWithdraw && <ReturnWithdrawAction doc={doc} supplier={supplierReturn} refresh={() => void query.refetch()} />}
       {doc.shortClosure && <Alert type="info" showIcon message="Đã chốt lượng khách chưa mang đến"
         description={`${formatDate(doc.shortClosure.closedAt, 'Asia/Ho_Chi_Minh')} · ${doc.shortClosure.reason}`} />}
@@ -341,6 +405,10 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
             <div className="flex items-center justify-between gap-2 pb-3">
               <dt>Trạng thái</dt><dd className="m-0"><Tag color={statusColor(s)}>{status(s)}</Tag></dd>
             </div>
+            <div className="flex items-center justify-between gap-2 py-2">
+              <dt>Số phiếu kho đã ghi sổ</dt>
+              <dd className="m-0 tabular-nums">{supplierReturn ? dispatchDocs.length : doc.linkedDocuments?.filter(link => link.document?.documentKind === 'CUSTOMER_RETURN' && link.document.workflowStatus === 'POSTED').length ?? 0}</dd>
+            </div>
             <div className="flex items-start justify-between gap-2 pt-3">
               <dt>{supplierReturn ? 'Phiếu xuất nháp' : 'Phiếu nhập nháp'}</dt>
               <dd className="m-0 space-y-1 text-right">
@@ -353,26 +421,8 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
         </Card>
       </div> : generalInformation}
 
-      {!!(doc.sourceOrders?.length || doc.sourceIssues?.length) && <Card title="Chứng từ bán hàng">
-        {doc.sourceOrders?.map(order => <p key={order.id}>Yêu cầu mua hàng: <Link to={`/orders/${encodeURIComponent(order.id)}`}>{order.documentNo}</Link>
-          {can('goods_issue:read') && <> · <Link to={`/goods-issues?salesOrderId=${encodeURIComponent(order.id)}&warehouseId=${encodeURIComponent(doc.header?.warehouseId || '')}`}>Xem các phiếu xuất của yêu cầu</Link></>}</p>)}
-        {doc.sourceIssues?.map(issue => <p key={issue.id}>Phiếu xuất dùng để trả: <Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link></p>)}
-      </Card>}
 
-      {supplierReturn && <Card title="Tiến độ trả nhà cung cấp" className="min-w-0 rounded-xl border-border-divider">
-        <div className="space-y-4">
-          <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[769px]:grid-cols-4">
-            {[
-              { title: 'Xác minh thỏa thuận', role: 'Kế toán', state: closed || hasAgreement ? 'Đã xác minh' : s === 'REFUSED' ? 'NCC từ chối' : 'Chờ xác minh' },
-              { title: 'Xuất trả hàng', role: 'Nhân viên kho', state: hasDispatch ? s === 'PARTIAL' ? 'Đã có đợt xuất' : 'Đã xuất trả' : closed ? 'Không phát sinh xuất trả' : 'Chưa xuất' },
-              { title: 'Ghi biên nhận NCC', role: 'Kế toán', state: hasDisputedAcknowledgement ? 'Có dòng cần đối chiếu' : hasDispatch ? hasPendingAcknowledgement || s === 'DISPATCHED' || s === 'PARTIAL' ? 'Đối chiếu từng đợt' : 'Đã ghi nhận' : closed ? 'Không phát sinh biên nhận' : 'Chưa có phiếu xuất' },
-              { title: 'Đối chiếu và đóng phiếu', role: 'Kế toán', state: closed ? 'Đã đóng' : canCloseSupplierReturn ? 'Đã khớp số lượng' : 'Chưa khớp số lượng' },
-            ].map((step, index) => <li key={step.title} className="min-w-0 space-y-1 border-t border-border-divider pt-3">
-              <div className="font-semibold text-text-main">{index + 1}. {step.title}</div>
-              <div className="text-sm text-text-secondary">{step.role}</div>
-              <div className="text-sm text-text-main">{step.state}</div>
-            </li>)}
-          </ol>
+      {supplierReturn && <>
           {s === 'PARTIAL' && <Alert type="info" showIcon message="Phiếu còn xử lý một phần. Có thể xuất tiếp hoặc ghi biên nhận cho các đợt đã xuất." />}
           {s === 'REFUSED' && <Alert type="warning" showIcon message="Nhà cung cấp từ chối. Xem thỏa thuận, biên nhận và chứng cứ để đối chiếu." />}
           {!closed && hasDisputedAcknowledgement && <Alert type="warning" showIcon message="Có biên nhận từ chối hoặc ghi nhận hàng hỏng. Đối chiếu chứng cứ và đính chính biên nhận nếu cần trước khi đóng phiếu." />}
@@ -381,79 +431,23 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
           {optionsQuery.isError && <Alert type="error" showIcon message="Chưa tải được thao tác được phép." action={<Button onClick={() => void optionsQuery.refetch()}>Thử lại</Button>} />}
           {agreementIncomplete && doc.header?.inspectionRequired && !closed && can('supplier_return:dispatch') &&
             <Alert type="info" showIcon message="Chờ Kế toán xác minh tất cả các dòng trước khi lập phiếu kiểm." />}
-          {canInspectSupplier && <Button variant={supplierInspection?.status === 'CONFIRMED' ? 'outline' : undefined}
-            onClick={() => showInspection('supplier')}>{supplierInspection ? 'Mở phiếu kiểm' : 'Lập phiếu kiểm'}</Button>}
-          {actions.length > 0 && <div className="flex flex-wrap gap-2">{[...actions.filter(([key]) => key === preferred), ...actions.filter(([key]) => key !== preferred)].map(item => renderAction(item, item[0] === preferred))}</div>}
-        </div>
-      </Card>}
+      </>}
 
-      {doc.relatedStocktake && <Card title="Chứng từ liên quan">
-        <Link to={'/stocktakes/' + encodeURIComponent(doc.relatedStocktake.id)}>{doc.relatedStocktake.documentNo}</Link>
-      </Card>}
-      <Card title="Danh sách hàng" className="rounded-xl border-border-divider shadow-xs">
-        <Table
-          scroll={{ x: 'max-content' }}
-          rowKey="_id"
-          pagination={false}
-          dataSource={doc.lines || []}
-          columns={[
-            {
-              title: 'Sản phẩm',
-              dataIndex: 'productNameSnapshot',
-              render: (name: string, line: Line) => customerReturn || supplierReturn ? <ReturnProductCell line={line} /> : <span className="font-medium">{name || '—'}</span>,
-            },
-            {
-              title: resource === 'defects' ? 'Số lượng nghi lỗi' : 'Số lượng đề nghị',
-              align: 'right',
-              render: (_, line: Line) => (
-                <span className="font-medium tabular-nums">{line.qtyBase} {line.baseUnitSnapshot || 'đơn vị gốc'}</span>
-              ),
-            },
-            ...(doc.sourceIssues?.length ? [{ title: 'Phiếu xuất nguồn', render: (_: unknown, line: Line) => {
-              const issue = doc.sourceIssues?.find(ref => line.sources?.some(src => src.subjectCollection === 'sales_goods_issues' && src.documentId === ref.id));
-              return issue ? <Link to={`/goods-issues/${encodeURIComponent(issue.id)}`}>{issue.documentNo}</Link> : '—';
-            } }] : []),
-            ...(resource === 'customer-returns'
-              ? [{ title: 'Lý do trả', render: (_: unknown, line: Line) => line.details?.reason || '—' }]
-              : []),
-            {
-              title: 'Lô',
-              dataIndex: 'lotId',
-              render: (lot: string, line: Line) =>
-                lot ? (
-                  can('stock_movement:read') ? (
-                    <Link to={`/lots/${lot}/trace`} className="text-brand hover:underline">
-                      {line.lotCode || lot}
-                    </Link>
-                  ) : (
-                    line.lotCode || lot
-                  )
-                ) : (
-                  '—'
-                ),
-            },
-            ...(resource === 'supplier-returns'
-              ? [
-                  {
-                    title: 'Thỏa thuận NCC',
-                    render: (_: unknown, line: Line) => (line.details?.agreedQty ? formatQuantity(line.details.agreedQty, line.baseUnitSnapshot) : 'Chưa xác minh'),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Card>
+      {doc.canEditDraft && <ReturnDraftEditor key={doc.version} doc={doc} resource={resource} canLinkStocktake={can('stocktake:read')} onSaved={() => void query.refetch()} />}
+      {!returns && requestItems}
 
       {!customerReturn && !supplierReturn && <QuantityProgressTable resource={resource} document={doc} />}
       <WorkflowRecordTabs
         doc={doc}
         customerInspectionPath={customerReturn && (can('customer_return:inspect') || can('customer_return:accept')) ? parentPath : undefined}
+        supplierInspectionPath={supplierReturn && can('supplier_return:dispatch') ? parentPath : undefined}
         postingDraftResource={supplierReturn && can('supplier_return:dispatch') ? 'supplier-returns'
           : customerReturn && can('customer_return:post') ? 'customer-returns' : undefined}
         reversal={supplierReturn && can('supplier_return:dispatch') ? 'supplier'
           : customerReturn && can('customer_return:post') && doc.header?.intakeMode === 'DIRECT' ? 'customer' : undefined}
-        progress={(customerReturn || supplierReturn) && doc.lines?.some(line => line.progress)
+        progress={returns && doc.lines?.some(line => line.progress)
           ? <QuantityProgressTable resource={resource} document={doc} /> : undefined}
+        requestItems={returns ? requestItems : undefined}
         canUploadEvidence={resource === 'defects'
           ? can('defect:create') || can('defect:execute')
           : resource === 'supplier-returns'
@@ -565,7 +559,6 @@ export function WorkflowDetailPage({ resource }: { resource: Resource }) {
           />
         </Card>
       )}
-
 
 
       <Modal

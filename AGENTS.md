@@ -53,3 +53,13 @@ When documentation changes, record the changes in the [documentation changelog](
 Run only the tests related to the parts added or changed in the task: the changed files, their direct tests and any test covering the changed contract. Do not run the full suite unless the user asks or the change touches shared code. Report which tests were run and which were skipped.
 
 After completing a feature, suggest that the user push the code. Do not automatically commit or push.
+
+## Test classification and workflow priority
+
+These rules apply to every contributor, agent and feature, including changes to existing tests and test reports.
+
+- **Unit test (Report 5.1):** exercise a named backend function directly. Set up its inputs inside the case, isolate external dependencies, and assert the return value, error or intended side effect. Record the function and its report module. Track frontend presentation and component checks separately from the UT count.
+- **Integration test (Report 5.2):** exercise a business workflow across collaborating modules or services and persistence. Identify the feature, actors and starting state. Follow the commands in business order and verify persisted transitions and the final business outcome.
+- **System test (Report 5.3 FR):** exercise a complete workflow through the running application’s public entry point using the actual application and an isolated database. Verify the result as the relevant actor can observe it. Record whether execution used the UI or HTTP API. Scenarios that specify UI interactions require UI evidence.
+- For every feature, implement and run the main successful business workflow first. Then cover alternate paths, permissions, validation, boundary conditions and retries. For HieuDT’s warehouse scope, the primary flows are BF03 (intra-warehouse relocation) and BF04 (inter-warehouse transfer).
+- Use the report’s module or feature name when one exists. Count individual business cases once at their actual test level. Grouping functions and setup are not additional cases.

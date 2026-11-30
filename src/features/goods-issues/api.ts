@@ -8,7 +8,7 @@ type DocumentRef = { id: string; documentNo: string };
 export type IssueTask = DocumentRef & { workflowStatus: string; version: number; canConfirm: boolean;
   items: { _id: string; productNameSnapshot: string; lotLabel: string; sourceLocation: string; stagingLocation: string; qtyBase: string; actualQtyBase: string; baseUnitSnapshot: string }[] };
 export type GoodsIssue = DocumentRef & { workflowStatus: string; version: number; createdAt: string; occurredAt?: string; postedAt?: string; note?: string; cancelReason?: string;
-  header: { issueKind: 'SALE' | 'OTHER' | 'SUPPLIER_RETURN' | 'SUPPLIER_CUSTODY_RELEASE'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string; completedAt?: string; recipientName?: string }; manualReference?: boolean;
+  header: { issueKind: 'SALE' | 'OTHER' | 'SUPPLIER_RETURN' | 'SUPPLIER_CUSTODY_RELEASE' | 'TRANSFER'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string; completedAt?: string; recipientName?: string }; manualReference?: boolean;
   supplierReturn?: DocumentRef; supplierName?: string;
   warehouse: { id: string; code: string; name: string }; deliveryOrder: DocumentRef | null; issueRequest: DocumentRef | null; salesOrder: DocumentRef | null;
   stockSources?: { id: string; productId: string; lotLabel: string; location: string; availableQtyBase: string }[];

@@ -3,12 +3,12 @@ import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@share
 import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
-import { errorText, required, type Resource } from '../../workflow-ui';
+import { errorText, required, returnPlannedDateLabel, type Resource } from '../../workflow-ui';
 import { quantityError } from '../../quantity';
 import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
 
-type DraftForm = { note: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
+type DraftForm = { note: string; plannedDate?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
 export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: {
@@ -38,6 +38,7 @@ export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: 
       expectedVersion: doc.version, ...((supplier || action === 'cancel') && { note: values.note }),
       ...(action !== 'cancel' && {
         warehouseId: doc.header?.warehouseId,
+        plannedDate: values.plannedDate || null,
         ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? values.relatedStocktakeId : doc.header?.relatedStocktakeId } : {
           customerName: doc.header?.customerName, customerPhone: doc.header?.customerPhone,
           salesOrderReference: doc.header?.salesOrderReference,
@@ -68,8 +69,12 @@ export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: 
 
   return <Card title="Sửa bản nháp">
     <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
+      plannedDate: doc.header?.plannedDate ?? '',
       note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
+      <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)} className="max-w-sm">
+        <Input type="date" />
+      </Form.Item>
       <Table<Line> rowKey="_id" dataSource={lines} pagination={false} columns={[
         { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Lô', dataIndex: 'lotCode' },

@@ -77,26 +77,32 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier confirmed={confirmed}
         quantities={quantities ?? lines.map(line => previous(line)?.qtyBase)} lineCount={lines.length} />
       <Card title="Chi tiết kiểm hàng" className="min-w-0">
-      <Table<Line> aria-label="Các dòng kiểm hàng trả" rowKey="_id" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 1000 }} columns={[
-        { title: 'STT', width: 48, render: (_, _line, index) => index + 1 },
-        { title: 'Mặt hàng', width: 205, render: (_, line) => <ReturnProductCell line={line} /> },
-        { title: 'Số lô', width: 130, render: (_, line) => line.lotCode || '—' },
-        { title: 'Nguồn / Vị trí', width: 180, render: (_, line) => <div className="break-words">
+      <Table<Line> aria-label="Các dòng kiểm hàng trả" rowKey="_id" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 1048 }} columns={[
+        { title: 'STT', width: 42, render: (_, _line, index) => index + 1 },
+        { title: 'Mặt hàng', width: 148, render: (_, line) => <ReturnProductCell line={line} /> },
+        { title: 'Số lô', width: 110, render: (_, line) => line.lotCode || '—' },
+        { title: 'Nguồn / Vị trí', width: 105, render: (_, line) => <div className="break-words">
           <div className="font-medium">{line.sourceBinCode || '—'}</div>
-          {line.sources?.[0]?.documentId && <div className="text-sm text-text-secondary">{line.sources[0].documentId}</div>}
+          {line.details?.ownerType && <div className="text-sm text-text-secondary">
+            {line.details.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : 'Tồn cửa hàng'}
+          </div>}
         </div> },
-        { title: 'Thực kiểm', width: 210, render: (_, line, index) => <Form.Item className="mb-0" name={['quantities', index]} rules={[...required, {
+        { title: 'NCC đã đồng ý nhận', width: 128, render: (_, line) => <div className="tabular-nums">
+          <div className="font-medium">{quantityLabel(line.progress?.agreed, line)}</div>
+          <div className="text-sm text-text-secondary">Còn theo thỏa thuận {quantityLabel(line.progress?.remaining, line)}</div>
+        </div> },
+        { title: 'Lý do trả', width: 104, render: (_, line) => <span className="break-words">{line.details?.reason || doc.note || '—'}</span> },
+        { title: 'Thực kiểm đợt này', width: 185, render: (_, line, index) => <Form.Item className="mb-0" name={['quantities', index]} rules={[...required, {
           validator: async (_, value) => { const error = quantityError(value, limit(line), true, line.wholeBaseUnits); if (error) throw new Error(error); },
         }]}><InspectionQuantityInput disabled={confirmed || isLoading} line={line} label="Thực kiểm" index={index} limit={limit(line)} /></Form.Item> },
-        { title: 'Còn theo thỏa thuận', width: 135, render: (_, line) => quantityLabel(line.progress?.remaining, line) },
-        { title: 'Tình trạng', width: 180, render: (_, _line, index) => <Form.Item className="mb-0" name={['conditions', index]} rules={required}>
+        { title: 'Tình trạng', width: 118, render: (_, _line, index) => <Form.Item className="mb-0" name={['conditions', index]} rules={required}>
           <Input size="small" disabled={confirmed} aria-label="Tình trạng" />
         </Form.Item> },
-        { title: 'Thao tác', width: 180, render: (_, line, index) => <Form.List name={['extraParts', index]}>
+        { title: 'Thao tác', width: 108, render: (_, line, index) => <Form.List name={['extraParts', index]}>
           {(parts, { add, remove }) => <div className="space-y-2">
             {parts.map(part => <div key={part.key} className="space-y-1 border-b border-border-divider pb-2">
               <Form.Item className="mb-0" name={[part.name, 'qtyBase']} rules={required}>
-                <InspectionQuantityInput disabled={confirmed || isLoading} line={line} label={`Thực kiểm phần ${part.name + 2}`} index={index} />
+                <InspectionQuantityInput disabled={confirmed || isLoading} line={line} label={`Thực kiểm phần ${part.name + 2}`} index={index} stacked />
               </Form.Item>
               <Form.Item className="mb-0" name={[part.name, 'condition']} rules={required}>
                 <Input size="small" aria-label={`Tình trạng phần ${part.name + 2}`} disabled={confirmed} />

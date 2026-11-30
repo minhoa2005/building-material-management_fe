@@ -2,6 +2,7 @@ import { Card, Table } from '@shared/ui';
 import type { Line, QuantityProgress, WorkflowDocument } from './api';
 import type { Resource } from './workflow-ui';
 import { quantityLabel } from './WorkflowQuantity';
+import { ReturnProductCell } from './ReturnProductCell';
 
 const stages: Partial<Record<Resource, [keyof QuantityProgress, string][]>> = {
   'customer-returns': [['requested', 'Đề nghị'], ['inspected', 'Thực đến'], ['accepted', 'Chấp nhận'], ['received', 'Đã nhập'], ['remaining', 'Còn được nhập'], ['awaitingArrival', 'Chưa mang đến'], ['shortClosed', 'Đã chốt thiếu'], ['custodyRemaining', 'Còn giữ hộ']],
@@ -11,9 +12,11 @@ const stages: Partial<Record<Resource, [keyof QuantityProgress, string][]>> = {
 
 export function QuantityProgressTable({ resource, document }: { resource: Resource; document: WorkflowDocument }) {
   if (!stages[resource] || !document.lines?.some(line => line.progress)) return null;
-  return <Card title="Tiến độ số lượng">
+  const title = resource === 'defects' ? 'Tiến độ số lượng'
+    : resource === 'customer-returns' ? 'Tiến độ nhập hàng theo dòng' : 'Tiến độ bàn giao theo dòng';
+  return <Card title={title} className="rounded-md border-border-divider">
     <Table<Line> rowKey="_id" dataSource={document.lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
-      { title: 'Sản phẩm / Lô', render: (_, line) => <div>{line.productNameSnapshot}<div>{line.lotCode || '—'}</div></div> },
+      { title: 'Sản phẩm / Lô', render: (_, line) => <div><ReturnProductCell line={line} /><div className="text-xs text-text-secondary">{line.lotCode || '—'}</div></div> },
       ...stages[resource]!.map(([key, title]) => [key, key === 'custodyRemaining' && document.header?.intakeMode === 'DIRECT' ? 'Còn chờ xử lý' : title] as [keyof QuantityProgress, string]).map(([key, title]) => ({ title, align: 'right' as const,
         render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line)}</span> })),
     ]} />

@@ -20,7 +20,7 @@ import {
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowLookupQuery, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
 import { normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
-import { EvidenceFile, errorText, fileFingerprint, paths, required, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
+import { EvidenceFile, errorText, fileFingerprint, paths, required, returnPlannedDateLabel, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
   const lotId = Form.useWatch([name, 'lotId']) as string | undefined;
@@ -130,7 +130,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const inlineReturn = resource === 'customer-returns' || supplierReturn;
   const emptyLines = inlineReturn ? [{}] : [];
   const salesOrderId = selectedOrder;
-  const returnSection = 'min-w-0 space-y-4 rounded-xl border border-border-divider bg-bg-card p-4 sm:p-6';
+  const returnSection = 'min-w-0 space-y-4 rounded-md border border-border-divider bg-bg-card p-4 sm:p-6';
   const sourceLocked = supplierReturn && (draftPending || Object.keys(selectedLines).length > 0);
   const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : !balanceId ? 'Chọn lô và vị trí tồn để mở danh sách dòng nguồn.' : undefined;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId };
@@ -219,7 +219,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           setReview({ values, draft: saveDraft, quantities: lines.map(line => line.qtyBase) });
           return;
         }
-        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(resource === 'customer-returns' && { arrivalMode: 'MULTIPLE', customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
+        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { arrivalMode: 'MULTIPLE', customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -232,12 +232,10 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
       <PageHeader
         title={createLabels[resource]}
         breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, createLabels[resource]]}
-        extra={
-          <Button to={paths[resource]} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>
-            Về danh sách
-          </Button>
-        }
       />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button to={paths[resource]} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
+      </div>
         <Form
           form={form}
           layout="vertical"
@@ -267,7 +265,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
         >
           <section className={inlineReturn ? returnSection : 'space-y-4'}>
           <Typography.Title level={4} className={inlineReturn ? 'm-0! border-b border-border-divider pb-3' : 'mb-4'}>
-            Nguồn hàng
+            {inlineReturn ? 'Thông tin chung' : 'Nguồn hàng'}
           </Typography.Title>
           <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
             <Form.Item name="warehouseId" label="Kho xử lý" rules={required}>
@@ -303,6 +301,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 <RecordPicker kind="suppliers" title="Nhà cung cấp" disabled={sourceLocked || state.isLoading} />
               </Form.Item>
             )}
+            {inlineReturn && <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplierReturn)}>
+              <Input type="date" />
+            </Form.Item>}
             {['defects', 'supplier-returns'].includes(resource) && (
               <Form.Item name="balanceId" label="Hàng tồn để xử lý (theo lô và vị trí)" rules={required}>
                 <RecordPicker

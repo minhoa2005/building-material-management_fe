@@ -31,8 +31,8 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   // Transfers receive good and damaged pieces of the same dispatch line in one receipt: damaged is a second, optional entry.
   const damaged = (row: EligibleLine): Entry => entries[damagedKey(row.id)] ?? { ...initialEntry(row, true), quality: 'DAMAGED' };
   const columns: ColumnsType<EligibleLine> = [
-    { title: 'Mặt hàng', dataIndex: 'productName' },
-    { title: 'Số lô', dataIndex: 'lot' },
+    { title: 'Mặt hàng', dataIndex: 'productName', width: kind === 'CUSTOMER_RETURN' ? 200 : undefined },
+    { title: 'Số lô', dataIndex: 'lot', width: kind === 'CUSTOMER_RETURN' ? 115 : undefined },
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
@@ -82,5 +82,5 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
       ? <Input aria-label="Lý do hư hỏng" className="min-w-40" maxLength={2000} disabled={disabled} value={damaged(row).damageReason}
           onChange={e => onChange(damagedKey(row.id), { ...damaged(row), damageReason: e.target.value })} /> : '—' },
   );
-  return <Table<EligibleLine> rowKey="id" dataSource={rows} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />;
+  return <Table<EligibleLine> rowKey="id" dataSource={rows} columns={columns} pagination={false} scroll={{ x: kind === 'CUSTOMER_RETURN' ? 980 : 'max-content' }} />;
 }

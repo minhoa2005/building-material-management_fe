@@ -31,28 +31,30 @@ function setup(url='/goods-issues/create?reason=TRANSFER&transferId=request') {
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/goods-issues/create" element={<GoodsIssueCreatePage />} /><Route path="/transfers/request" element={<p>Đơn chuyển chứa phiếu xuất</p>} /></Routes></MemoryRouter>);
 }
 
-it('dispatches only from allocated bins and subtracts the quantity from earlier dispatches', async () => {
+it('takes the quantity typed for each planned location, in cartons, with the 5th column holding the locations', async () => {
   mocks.planned = 'full';
   setup();
-  expect(screen.getByText('B-02, 6 Viên')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'), { target: { value: '2' } });
+  expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Sản phẩm', 'Được duyệt', 'Đã xuất', 'Lô xuất', 'Vị trí lấy hàng', 'Số lượng đợt này']);
+  expect(screen.getByText('B-02, 1 Thùng 2 Viên')).toBeInTheDocument();
+  expect(screen.getByText('LOT-01')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Lượng xuất Gạch tại B-02 - số Viên lẻ/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch tại B-02 - số Thùng'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch tại C-03 - số Thùng'), { target: { value: '1' } });
+  expect(screen.getByText('2 Thùng')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất điều chuyển' }));
   await screen.findByText('Đơn chuyển chứa phiếu xuất');
   expect(mocks.dispatch.mock.calls[0][0].body.lines).toEqual([
-    { requestLineId: 'line', sourceBalanceId: 'balance2', stagingLocationId: 'stage', qtyBase: '2' },
-    { requestLineId: 'line', sourceBalanceId: 'balance3', stagingLocationId: 'stage', qtyBase: '6' },
+    { requestLineId: 'line', sourceBalanceId: 'balance2', stagingLocationId: 'stage', qtyBase: '4' },
+    { requestLineId: 'line', sourceBalanceId: 'balance3', stagingLocationId: 'stage', qtyBase: '4' },
   ]);
 });
 
-it('fills the unallocated part from other available bins after using the plan', async () => {
+it('refuses a location quantity above what that location still holds', async () => {
   mocks.planned = 'partial';
   setup();
-  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch - số Thùng'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Lượng xuất Gạch tại C-03 - số Thùng'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu xuất điều chuyển' }));
-  await screen.findByText('Đơn chuyển chứa phiếu xuất');
-  expect(mocks.dispatch.mock.calls[0][0].body.lines).toEqual([
-    { requestLineId: 'line', sourceBalanceId: 'balance2', stagingLocationId: 'stage', qtyBase: '2' },
-    { requestLineId: 'line', sourceBalanceId: 'balance3', stagingLocationId: 'stage', qtyBase: '2' },
-    { requestLineId: 'line', sourceBalanceId: 'balance', stagingLocationId: 'stage', qtyBase: '4' },
-  ]);
+  expect(await screen.findByText(/C-03 chỉ còn 8 Viên khả dụng|chỉ còn 8 đơn vị được phép xuất/)).toBeInTheDocument();
+  expect(mocks.dispatch).not.toHaveBeenCalled();
 });
+

@@ -52,26 +52,24 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
         title={titles[resource]}
         subtitle={resource === 'supplier-returns' ? 'Theo dõi đề nghị, từng đợt xuất trả và biên nhận của nhà cung cấp.' : undefined}
         breadcrumbItems={[{ title: 'Quản lý kho', path: '/warehouse' }, titles[resource]]}
-        extra={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-            <Button className="w-full sm:w-auto" variant="outline" icon={<ReloadOutlined />} loading={query.isFetching} onClick={() => query.refetch()}>
-              Tải lại
-            </Button>
-            {create && (
-              <Button className="w-full sm:w-auto" to={`${paths[resource]}/create`} icon={<PlusOutlined aria-hidden />}>
-                {createLabels[resource]}
-              </Button>
-            )}
-            {resource === 'customer-returns' && isSalesRouteVisible('/failed-deliveries') && optionQuery.data?.permissions.includes('failed_delivery:read') && (
-              <Button className="w-full sm:w-auto" to="/failed-deliveries" variant="outline">Giao thất bại</Button>
-            )}
-            {optionQuery.data?.permissions.includes('external_reference:read') && (
-              <Button className="w-full sm:w-auto" to="/external-references" variant="outline">Tham chiếu chứng từ ngoài</Button>
-            )}
-          </div>
-        }
       />
-      <ExcelExportButton url={"/" + resource} title={titles[resource]} params={{ limit: 25, ...filters, search: search || undefined }} disabled={query.isFetching || !!query.error} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button className="w-full sm:w-auto" variant="outline" icon={<ReloadOutlined />} loading={query.isFetching} onClick={() => query.refetch()}>
+          Làm mới
+        </Button>
+        {create && (
+          <Button className="w-full sm:w-auto" to={`${paths[resource]}/create`} icon={<PlusOutlined aria-hidden />}>
+            {createLabels[resource]}
+          </Button>
+        )}
+        {resource === 'customer-returns' && isSalesRouteVisible('/failed-deliveries') && optionQuery.data?.permissions.includes('failed_delivery:read') && (
+          <Button className="w-full sm:w-auto" to="/failed-deliveries" variant="outline">Giao thất bại</Button>
+        )}
+        {optionQuery.data?.permissions.includes('external_reference:read') && (
+          <Button className="w-full sm:w-auto" to="/external-references" variant="outline">Tham chiếu chứng từ ngoài</Button>
+        )}
+        <ExcelExportButton url={"/" + resource} title={titles[resource]} params={{ limit: 25, ...filters, search: search || undefined }} disabled={query.isFetching || !!query.error} />
+      </div>
 
       <Card styles={{ body: { padding: 24 } }}>
         <Form form={filterForm} layout="vertical" className="flex min-w-0 flex-col gap-4" onValuesChange={() => {
@@ -133,7 +131,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
           )}
         </Form>
       </Card>
-      <Card className="rounded-xl border-border-divider shadow-xs">
+      <Card className="rounded-md border-border-divider">
         {queues.length > 0 && <div role="group" aria-label="Lọc nhanh theo công việc" className="mb-4 flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-text-main">Việc cần xử lý</span>
           {queues.map(queue => <Button key={queue.key} variant={filters.status === queue.key ? 'primary' : 'outline'} aria-pressed={filters.status === queue.key} onClick={() => selectStatus(queue.key)}>{queue.label}</Button>)}

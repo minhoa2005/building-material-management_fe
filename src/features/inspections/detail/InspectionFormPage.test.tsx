@@ -72,10 +72,10 @@ it('preserves quality and decision when splitting and confirms both accepted lin
 const user = () => localStorage.setItem('tile_erp_user', JSON.stringify({
   role: 'warehouse', permissions: ['goods_receipt_inspection:create', 'goods_receipt_inspection:update'],
 }));
-const context = (headroom = '19') => wrap({
+const context = (headroom = '19', locations = [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }]) => wrap({
   purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
   quantities: [{ lineId: 'po-line', acceptanceHeadroomQtyBase: headroom }],
-  locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+  locations,
   batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
   products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
 });
@@ -86,6 +86,109 @@ function renderForm(entry: string) {
     <Route path="/inspections/:id" element={entry.startsWith('/inspections/create') ? <Destination /> : <InspectionFormPage />} />
   </Routes></MemoryRouter></Provider>);
 }
+
+const visibleOption = '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-content';
+async function selectOption(field: string, label: string, expectedLabels?: string[]) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: field }));
+  const option = await screen.findByText(label, { selector: visibleOption });
+  if (expectedLabels) {
+    const menu = option.closest('.ant-select-dropdown')!;
+    expect(Array.from(menu.querySelectorAll('.ant-select-item-option-content'), item => item.textContent)).toEqual(expectedLabels);
+  }
+  fireEvent.click(option);
+}
+
+it('uses the reduced inspection options and clears the receiving bay when holding a line', async () => {
+  user();
+  let createBody: unknown;
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('19', [
+      { _id: 'yard', code: 'YARD', locationType: 'RECEIVING' },
+      { _id: 'yard-other', code: 'YARD-OTHER', locationType: 'RECEIVING' },
+    ])),
+    http.post('*/purchase-orders/po/inspections', async ({ request }) => {
+      createBody = await request.json();
+      return wrap({ id: 'inspection', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+  renderForm('/inspections/create?poId=po');
+  fireEvent.change(await screen.findByLabelText('Thực nhận'), { target: { value: '5' } });
+  await selectOption('Vị trí tiếp nhận', 'YARD-OTHER');
+  await selectOption('Quyết định xử lý', 'Tạm giữ', ['Nhận hàng', 'Tạm giữ']);
+  expect(screen.queryByRole('combobox', { name: 'Vị trí tiếp nhận' })).not.toBeInTheDocument();
+  await selectOption('Quyết định xử lý', 'Nhận hàng');
+  expect(screen.getByRole('combobox', { name: 'Vị trí tiếp nhận' }).closest('td')).toHaveTextContent('YARD');
+  expect(screen.getByRole('combobox', { name: 'Vị trí tiếp nhận' }).closest('td')).not.toHaveTextContent('YARD-OTHER');
+  await selectOption('Chất lượng', 'Cần xử lý', ['Đạt chuẩn', 'Cần xử lý']);
+  expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
+  expect(screen.queryByRole('combobox', { name: 'Vị trí tiếp nhận' })).not.toBeInTheDocument();
+  await selectOption('Quyết định xử lý', 'Tạm giữ', ['Tạm giữ']);
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+  fireEvent.change(screen.getByLabelText('Ghi chú dòng kiểm'), { target: { value: 'Rách miệng thùng' } });
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  await waitFor(() => expect(createBody).toMatchObject({ lines: [{
+    enteredQty: '5', qualityCode: 'PENDING', ownershipDecision: 'CUSTODY', packagingCondition: 'OPENED',
+    handlingNote: 'Rách miệng thùng',
+  }] }));
+  expect((createBody as { lines: unknown[] }).lines[0]).not.toHaveProperty('receivingLocationId');
+});
+
+it('preserves legacy draft values on save and requires a new decision before confirming', async () => {
+  user();
+  const updates: unknown[] = [];
+  let confirmations = 0;
+  const draft = {
+    _id: 'legacy', documentNo: 'INS-LEGACY', version: 3, workflowStatus: 'DRAFT',
+    capabilities: { edit: true, confirm: true },
+    header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+    items: [
+      {
+        _id: 'rejected', lineNo: 1, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4', note: 'Đã giao lại',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'REJECT', packagingCondition: 'TORN' },
+      },
+      {
+        _id: 'held', lineNo: 2, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4',
+        details: { poLineId: 'po-line', qualityCode: 'DAMAGED', ownershipDecision: 'CUSTODY', packagingCondition: 'UNKNOWN' },
+      },
+    ],
+  };
+  server.use(
+    http.get('*/goods-inspections/legacy', () => wrap(draft)),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context()),
+    http.put('*/goods-inspections/legacy', async ({ request }) => {
+      updates.push(await request.json());
+      return wrap({ id: 'legacy', version: 3, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+    http.post('*/goods-inspections/legacy/confirm', () => {
+      confirmations += 1;
+      return wrap({ id: 'legacy', version: 4, workflowStatus: 'CONFIRMED', resultRefs: [] });
+    }),
+  );
+  renderForm('/inspections/legacy');
+  const decisions = await screen.findAllByRole('combobox', { name: 'Quyết định xử lý' });
+  expect(decisions[0].closest('td')).toHaveTextContent('Từ chối');
+  const packaging = screen.getAllByRole('combobox', { name: 'Tình trạng bao bì' });
+  expect(packaging[0].closest('td')).toHaveTextContent('Rách vỡ bao bì');
+  expect(packaging[1].closest('td')).toHaveTextContent('Chưa rõ');
+  expect(screen.getAllByRole('combobox', { name: 'Chất lượng' })[1].closest('td')).toHaveTextContent('Hư hỏng - Lỗi');
+  expect(screen.getByTitle('Chọn lại quyết định trước khi tách dòng')).toBeDisabled();
+  expect(screen.getAllByText('Kho tạm giữ')).toHaveLength(1);
+  expect(screen.getAllByLabelText('Ghi chú dòng kiểm')[0]).toHaveValue('Đã giao lại');
+  fireEvent.change(screen.getAllByLabelText('Ghi chú dòng kiểm')[0], { target: { value: 'Ghi chú bổ sung' } });
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  await waitFor(() => expect(updates).toMatchObject([{ lines: [
+    { qualityCode: 'GOOD', ownershipDecision: 'REJECT', packagingCondition: 'TORN', handlingNote: 'Ghi chú bổ sung' },
+    { qualityCode: 'DAMAGED', ownershipDecision: 'CUSTODY', packagingCondition: 'UNKNOWN' },
+  ] }]));
+  const confirm = screen.getByRole('button', { name: /Chốt kiểm/ });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Chọn lại quyết định xử lý cho dòng Từ chối.')).toBeInTheDocument();
+  expect(updates).toHaveLength(1);
+  expect(confirmations).toBe(0);
+});
 
 it('shows an empty state when every purchase line is already received', async () => {
   user();
@@ -318,7 +421,7 @@ it('does not pin the product column or render the add-loose-line action', async 
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
     http.get('*/purchase-orders/po/inspection-context', () => wrap({
       purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
-      quantities: [{ lineId: 'po-line', orderedQtyBase: '40', outstandingQtyBase: '16', acceptanceHeadroomQtyBase: '16' }],
+      quantities: [{ lineId: 'po-line', orderedQtyBase: '40', receivedQtyBase: '24', outstandingQtyBase: '16', acceptanceHeadroomQtyBase: '16' }],
       locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
       batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
       products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
@@ -341,12 +444,12 @@ it('does not pin the product column or render the add-loose-line action', async 
 
   expect(screen.getByRole('columnheader', { name: 'Thực nhận / Đặt mua' })).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: 'Đối chiếu PO' })).not.toBeInTheDocument();
-  expect(screen.getByText('0 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('24 / 40 Viên')).toBeInTheDocument();
 
   fireEvent.change(qtyInput, { target: { value: '12' } });
-  expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('36 / 40 Viên')).toBeInTheDocument();
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
-  expect(screen.getByText('12 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('36 / 40 Viên')).toBeInTheDocument();
   expect(screen.getByText('Gộp với dòng 1')).toBeInTheDocument();
 });
 
@@ -385,25 +488,132 @@ it('allows manual split on a line with quantity 1 without halving it', async () 
   expect(qtyInputs[1]).toHaveValue('');
 });
 
-it('saves an odd quantity under the loose-pieces packaging condition', async () => {
+it('blocks confirming loose goods in cartons with inline unit error and confirms once switched to base unit', async () => {
   user();
   let saved: { lines: unknown[] } | undefined;
+  let confirmBody: unknown;
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
     http.get('*/purchase-orders/po/inspection-context', () => context('10')),
     http.post('*/purchase-orders/po/inspections', async ({ request }) => {
       saved = await request.json() as { lines: unknown[] };
-      return wrap({ id: 'saved', version: 1, workflowStatus: 'DRAFT' });
+      return wrap({ id: 'saved', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+    http.get('*/goods-inspections/saved', () => wrap({
+      _id: 'saved', version: 1, header: { warehouseId: 'wh', purchaseOrderId: 'po' },
+      items: [{ _id: 'saved-line', lineNo: 1, enteredQty: '3', enteredUnit: 'Viên', qtyBase: '3', lotId: 'lot' }],
+    })),
+    http.post('*/goods-inspections/saved/confirm', async ({ request }) => {
+      confirmBody = await request.json();
+      return wrap({
+        id: 'saved', version: 2, workflowStatus: 'CONFIRMED',
+        resultRefs: [{ documentType: 'goods_receipts', documentId: 'receipt-loose' }],
+      });
     }),
   );
-  renderForm('/inspections/create?poId=po');
-  fireEvent.change(await screen.findByLabelText('Thực nhận'), { target: { value: '3' } });
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tình trạng bao bì' }));
-  fireEvent.click(await screen.findByText('Hàng lẻ', { selector: '.ant-select-item-option-content' }));
-  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/create?poId=po']}>
+        <Routes>
+          <Route path="/inspections/create" element={<InspectionFormPage />} />
+          <Route path="/receipts/:id" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  const unitSelect = screen.getByRole('combobox', { name: 'Đơn vị' });
+  fireEvent.change(qtyInput, { target: { value: '4' } });
+  await selectOption('Đơn vị', 'Thùng');
+  expect(qtyInput).toHaveValue('1');
+  await selectOption('Tình trạng bao bì', 'Hàng lẻ');
+  expect(unitSelect).toHaveAttribute('aria-invalid', 'true');
+  expect(unitSelect).toHaveAccessibleDescription('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
+  expect(within(unitSelect.closest('td')!).getByRole('alert')).toHaveTextContent('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
+  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
+  expect(saved).toBeUndefined();
+  expect(confirmBody).toBeUndefined();
+
+  await selectOption('Đơn vị', 'Viên');
+  expect(unitSelect).not.toHaveAttribute('aria-invalid');
+  expect(screen.queryByText('Hàng lẻ phải nhập theo đơn vị gốc (Viên)')).not.toBeInTheDocument();
+  expect(qtyInput).toHaveValue('4');
+  fireEvent.change(qtyInput, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   await waitFor(() => expect(saved?.lines).toEqual([
-    expect.objectContaining({ enteredQty: '3', packagingCondition: 'LOOSE' }),
+    expect.objectContaining({ enteredQty: '3', enteredUnit: 'Viên', packagingCondition: 'LOOSE' }),
   ]));
+  await waitFor(() => expect(confirmBody).toMatchObject({
+    expectedVersion: 1,
+    expectedPoVersion: 5,
+    destinations: [{ inspectionItemId: 'saved-line', locationId: 'yard' }],
+  }));
+  expect(await screen.findByText('/receipts/receipt-loose?kind=PURCHASE')).toBeInTheDocument();
+});
+
+it('blocks confirming a legacy draft with loose cartons and blocks loose cartons during correction', async () => {
+  user();
+  let updates = 0;
+  let confirmations = 0;
+  server.use(
+    http.get('*/goods-inspections/legacy-loose', () => wrap({
+      _id: 'legacy-loose', documentNo: 'GIN-LOOSE', version: 2, workflowStatus: 'DRAFT',
+      capabilities: { edit: true, confirm: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'l1', lineNo: 1, lotId: 'lot', enteredQty: '1', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '4',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'LOOSE', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.put('*/goods-inspections/legacy-loose', () => {
+      updates += 1;
+      return wrap({ id: 'legacy-loose', version: 3, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+    http.post('*/goods-inspections/legacy-loose/confirm', () => {
+      confirmations += 1;
+      return wrap({ id: 'legacy-loose', version: 4, workflowStatus: 'CONFIRMED', resultRefs: [] });
+    }),
+  );
+
+  renderForm('/inspections/legacy-loose');
+  const legacyUnit = await screen.findByRole('combobox', { name: 'Đơn vị' });
+  expect(legacyUnit).toHaveAttribute('aria-invalid', 'true');
+  expect(within(legacyUnit.closest('td')!).getByRole('alert')).toHaveTextContent('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
+  fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
+  expect(updates).toBe(0);
+  expect(confirmations).toBe(0);
+
+  cleanup();
+  server.use(
+    http.get('*/goods-inspections/confirmed-loose', () => wrap({
+      _id: 'confirmed-loose', documentNo: 'GIN-CONF-LOOSE', version: 4, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'c1', lineNo: 1, lotId: 'lot', enteredQty: '1', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '4',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-documents/confirmed-loose/evidence', () => wrap({ items: [] })),
+    http.get('*/goods-inspections/confirmed-loose/correction-preflight', () => wrap({
+      eligible: true, inspectionVersion: 4, blockers: [],
+    })),
+  );
+
+  renderForm('/inspections/confirmed-loose');
+  fireEvent.click(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ }));
+  expect(await screen.findByLabelText('Thực nhận')).toBeEnabled();
+  await selectOption('Tình trạng bao bì', 'Hàng lẻ');
+  const correctionUnit = screen.getByRole('combobox', { name: 'Đơn vị' });
+  expect(correctionUnit).toHaveAttribute('aria-invalid', 'true');
+  expect(within(correctionUnit.closest('td')!).getByRole('alert')).toHaveTextContent('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('keeps only status and non-zero decision totals in the status summary card', async () => {
@@ -568,7 +778,7 @@ it('marks a replaced inspection and links to its replacement', async () => {
   expect(screen.queryByRole('button', { name: /Sửa kết quả kiểm/ })).not.toBeInTheDocument();
 });
 
-it('unlocks existing fields and table when eligible, then submits via confirmation dialog without evidence', async () => {
+it('requires resolving a legacy rejected line before submitting a correction without evidence', async () => {
   user();
   let correctionBody: unknown;
   server.use(
@@ -578,7 +788,7 @@ it('unlocks existing fields and table when eligible, then submits via confirmati
       header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
       items: [{
         _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8',
-        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'REJECT', packagingCondition: 'SEALED' },
       }],
     })),
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
@@ -613,6 +823,11 @@ it('unlocks existing fields and table when eligible, then submits via confirmati
   expect(qtyInput).toBeEnabled();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.change(qtyInput, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+  expect(await screen.findByText('Chọn lại quyết định xử lý cho dòng Từ chối.')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await selectOption('Quyết định xử lý', 'Nhận hàng', ['Nhận hàng', 'Tạm giữ']);
+  expect(screen.queryByText('Chọn lại quyết định xử lý cho dòng Từ chối.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
 
   const dialog = await screen.findByRole('dialog');
@@ -749,4 +964,171 @@ it('shows the exact previous inspection document code on the replacement banner'
   expect(await screen.findByText(/Phiếu kiểm thay thế cho phiếu GIN-OLD-007/)).toBeInTheDocument();
   expect(screen.getByText(/Lý do: Nhập nhầm số thùng/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Xem phiếu trước' })).toBeInTheDocument();
+});
+
+it('displays consistent read-only labels for PENDING and OPENED and hides custody tag on legacy REJECT lines', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed-labels', () => wrap({
+      _id: 'confirmed-labels', documentNo: 'GIN-LABELS', version: 2, workflowStatus: 'CONFIRMED',
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [
+        {
+          _id: 'i1', lineNo: 1, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4',
+          details: { poLineId: 'po-line', qualityCode: 'PENDING', ownershipDecision: 'CUSTODY', packagingCondition: 'OPENED' },
+        },
+        {
+          _id: 'i2', lineNo: 2, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4',
+          details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'REJECT', packagingCondition: 'LOOSE' },
+        },
+      ],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+  );
+
+  renderForm('/inspections/confirmed-labels');
+  expect(await screen.findByText('Cần xử lý')).toBeInTheDocument();
+  expect(screen.getByText('Thùng mở/rách')).toBeInTheDocument();
+  expect(screen.getByText('Hàng lẻ')).toBeInTheDocument();
+  expect(screen.queryByText('Chờ kiểm tra')).not.toBeInTheDocument();
+  expect(screen.queryByText('Đã mở thùng')).not.toBeInTheDocument();
+  expect(screen.getAllByText('Kho tạm giữ')).toHaveLength(1);
+});
+
+it('applies reduced options on draft edit, blocks non-GOOD REJECT on draft save, and keeps received PO progress for read-only draft viewers', async () => {
+  user();
+  let updateBody: unknown;
+  server.use(
+    http.get('*/goods-inspections/draft-edit', () => wrap({
+      _id: 'draft-edit', documentNo: 'GIN-DRAFT-EDIT', version: 2, workflowStatus: 'DRAFT',
+      capabilities: { edit: true, confirm: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'd1', lineNo: 1, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4',
+        details: { poLineId: 'po-line', qualityCode: 'DAMAGED', ownershipDecision: 'REJECT', packagingCondition: 'SEALED' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => wrap({
+      purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
+      quantities: [{ lineId: 'po-line', orderedQtyBase: '40', receivedQtyBase: '24', outstandingQtyBase: '16', acceptanceHeadroomQtyBase: '16' }],
+      locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+      batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
+      products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
+    })),
+    http.put('*/goods-inspections/draft-edit', async ({ request }) => {
+      updateBody = await request.json();
+      return wrap({ id: 'draft-edit', version: 3, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+
+  renderForm('/inspections/draft-edit');
+  expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  expect(await screen.findByText('Hàng chưa đạt phải chọn Tạm giữ.')).toBeInTheDocument();
+  expect(updateBody).toBeUndefined();
+
+  await selectOption('Chất lượng', 'Cần xử lý', ['Đạt chuẩn', 'Cần xử lý']);
+  expect(screen.queryByText('Hàng chưa đạt phải chọn Tạm giữ.')).not.toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+
+  await waitFor(() => expect(updateBody).toMatchObject({
+    lines: [{ id: 'd1', qualityCode: 'PENDING', ownershipDecision: 'CUSTODY', packagingCondition: 'OPENED' }],
+  }));
+  expect((updateBody as { lines: unknown[] }).lines[0]).not.toHaveProperty('receivingLocationId');
+
+  cleanup();
+  server.use(
+    http.get('*/goods-inspections/draft-readonly', () => wrap({
+      _id: 'draft-readonly', documentNo: 'GIN-DRAFT-RO', version: 2, workflowStatus: 'DRAFT',
+      capabilities: { edit: false, confirm: false },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [
+        {
+          _id: 'r1', lineNo: 1, lotId: 'lot', enteredQty: '8', enteredUnit: 'Viên', qtyBase: '8',
+          details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+        },
+        {
+          _id: 'r2', lineNo: 2, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', qtyBase: '4',
+          details: { poLineId: 'po-line', qualityCode: 'PENDING', ownershipDecision: 'CUSTODY', packagingCondition: 'OPENED' },
+        },
+      ],
+    })),
+  );
+
+  renderForm('/inspections/draft-readonly');
+  expect(await screen.findByText('32 / 40 Viên')).toBeInTheDocument();
+  expect(screen.getByText('Cần xử lý')).toBeInTheDocument();
+  expect(screen.getByText('Thùng mở/rách')).toBeInTheDocument();
+});
+
+it('uses the reduced quality, packaging and custody options when correcting a confirmed inspection', async () => {
+  user();
+  let correctionBody: unknown;
+  server.use(
+    http.get('*/goods-inspections/confirmed-opts', () => wrap({
+      _id: 'confirmed-opts', documentNo: 'GIN-CONF-OPTS', version: 4, workflowStatus: 'CONFIRMED',
+      capabilities: { correct: true },
+      header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+      items: [{
+        _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '4', enteredUnit: 'Viên', baseUnitSnapshot: 'Viên', qtyBase: '4',
+        details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+      }],
+    })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed-opts/evidence', () => wrap({ items: [] })),
+    http.get('*/goods-inspections/confirmed-opts/correction-preflight', () => wrap({
+      eligible: true,
+      inspectionVersion: 4,
+      blockers: [],
+    })),
+    http.post('*/goods-inspections/confirmed-opts/corrections', async ({ request }) => {
+      correctionBody = await request.json();
+      return wrap({ id: 'new-ins-opts', version: 1, workflowStatus: 'DRAFT', resultRefs: [] });
+    }),
+  );
+
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections/confirmed-opts']}>
+        <Routes>
+          <Route path="/inspections/new-ins-opts" element={<Destination />} />
+          <Route path="/inspections/:id" element={<InspectionFormPage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ }));
+  expect(await screen.findByLabelText('Thực nhận')).toBeEnabled();
+
+  await selectOption('Chất lượng', 'Cần xử lý', ['Đạt chuẩn', 'Cần xử lý']);
+  expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
+  expect(screen.queryByRole('combobox', { name: 'Vị trí tiếp nhận' })).not.toBeInTheDocument();
+  await selectOption('Quyết định xử lý', 'Tạm giữ', ['Tạm giữ']);
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/Lý do sửa kết quả kiểm/), { target: { value: 'Phát hiện rách thùng' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+
+  expect(await screen.findByText('/inspections/new-ins-opts')).toBeInTheDocument();
+  expect(correctionBody).toMatchObject({
+    lines: [{
+      poLineId: 'po-line',
+      lotId: 'lot',
+      enteredQty: '4',
+      enteredUnit: 'Viên',
+      qualityCode: 'PENDING',
+      ownershipDecision: 'CUSTODY',
+      packagingCondition: 'OPENED',
+    }],
+  });
+  expect((correctionBody as { lines: Array<Record<string, unknown>> }).lines[0]).not.toHaveProperty('receivingLocationId');
 });
