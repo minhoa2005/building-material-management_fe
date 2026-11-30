@@ -26,9 +26,10 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
  nativeLocations:b.query<Page<Location>,ListQuery>({query:params=>({url:'/warehouse-locations',params}),transformResponse:data,providesTags:['WarehouseLocations','NativeStock']}),
  nativeLocation:b.query<LocationDetail,string>({query:id=>'/warehouse-locations/'+id,transformResponse:data,providesTags:['WarehouseLocations']}),
  saveNativeLocation:b.mutation<{id:string;version:number},{id?:string;body:LocationInput|{isActive:boolean;expectedVersion:number;idempotencyKey:string}}>({query:({id,body})=>({url:'/warehouse-locations'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
+ deleteNativeLocation:b.mutation<{id:string;workflowStatus:string},{id:string;body:{expectedVersion:number;idempotencyKey:string}}>({query:({id,body})=>({url:'/warehouse-locations/'+id,method:'DELETE',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
  nativeInventory:b.query<Omit<Page<BalanceSummary>,'warehouses'>,ListQuery>({query:params=>({url:'/inventory',params:{...params,view:'summary'}}),transformResponse:data,providesTags:['NativeStock']}),
  nativeBalance:b.query<Balance,string>({query:id=>'/inventory/'+id,transformResponse:data,providesTags:['NativeStock']}),
  nativeMovements:b.query<Page<Movement>,ListQuery>({query:params=>({url:'/stock-movements',params}),transformResponse:data,providesTags:['NativeStock']}),
  nativeMovement:b.query<Movement,string>({query:id=>'/stock-movements/'+id,transformResponse:data,providesTags:['NativeStock']}),
 })});
-export const {useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useWarehouseProductsQuery,useSaveWarehouseMutation,useNativeLocationsQuery,useNativeLocationQuery,useSaveNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery}=api;
+export const {useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useWarehouseProductsQuery,useSaveWarehouseMutation,useNativeLocationsQuery,useNativeLocationQuery,useSaveNativeLocationMutation,useDeleteNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery}=api;
