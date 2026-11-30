@@ -12,7 +12,8 @@ import { useEvidenceCommandVersion } from '@features/return-workflows/workflow-u
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
-import { allowedLocation, damagedKey, initialEntry, SourceReceiptLinesGrid, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
+import { allowedLocation, initialEntry, SourceReceiptLinesGrid, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
+import { TransferDamageSection, TransferGoodsTable, transferGroups, transferReceiptLines, type DamageRow, type TransferGood } from './TransferReceiptLines';
 
 const sources = {
   CUSTOMER_RETURN: { resource: 'customer-returns', status: 'ACCEPTED,PARTIAL', label: 'Phiếu khách trả', party: 'Khách hàng' },
@@ -75,6 +76,8 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
   const [saveDraft, draftCommand] = useWorkflowCommandMutation();
   const saveAttempt = useCommandAttempt<{ path: string; body: unknown }>();
   const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [transferGood, setTransferGood] = useState<Record<string, TransferGood>>({});
+  const [damageRows, setDamageRows] = useState<DamageRow[]>([]);
   const [noteOverride, setNote] = useState<string>();
   const [evidenceOverride, setEvidenceIds] = useState<string[]>();
   const [uploadedIds, setUploadedIds] = useState<string[]>([]);
@@ -90,16 +93,9 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
   }));
   for (const id of uploadedIds) if (!availableEvidence.has(id)) availableEvidence.set(id, 'Tệp vừa tải');
 
-  const lines: EligibleLine[] = isTransfer ? (transfer?.items ?? []).flatMap(row => {
-    const available = transfer?.receivableLines?.find(line => line.lineId === row._id);
-    if (!available || Number(available.remainingQtyBase) <= 0) return [];
-    return [{
-      id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotLabelSnapshot ?? row.lotId ?? '—',
-      unit: row.baseUnitSnapshot, variants: ['GOOD', 'DAMAGED'].map(quality => ({
-        quality: quality as 'GOOD' | 'DAMAGED', remaining: available.remainingQtyBase, packaging: 'SEALED',
-      })),
-    }];
-  }) : (doc?.lines ?? []).flatMap(row => {
+  // Transfers merge dispatch lines by product and lot and keep damaged goods in their own section (30/11/2026).
+  const groups = isTransfer ? transferGroups(transfer) : [];
+  const lines: EligibleLine[] = isTransfer ? [] : (doc?.lines ?? []).flatMap(row => {
     const variants: EligibleLine['variants'] = (doc?.receivableLines ?? []).filter(line => line.lineId === row._id)
       .flatMap(line => line.allowedQualities.map(quality => ({
         quality, remaining: line.remainingQtyBase,
@@ -124,25 +120,21 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
   }));
   const visibleEntries = { ...restoredEntries, ...entries };
   const filled = ({ entry }: { entry: Entry }) => entry.quantity !== '' && quantityUnits(entry.quantity) !== 0n;
-  const goodRows = lines.map(row => ({ row, entry: visibleEntries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') })).filter(filled);
-  // Transfer receipts may split one dispatch line into good and damaged quantities.
-  const damagedRows = isTransfer ? lines.flatMap(row => entries[damagedKey(row.id)] ? [{ row, entry: { ...entries[damagedKey(row.id)], quality: 'DAMAGED' as const } }] : []).filter(filled) : [];
-  const rows = [...goodRows, ...damagedRows];
+  const rows = lines.map(row => ({ row, entry: visibleEntries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN') })).filter(filled);
+  const hasLines = isTransfer ? groups.length > 0 : lines.length > 0;
 
   function validate() {
+    if (isTransfer) {
+      const result = transferReceiptLines(groups, transferGood, damageRows);
+      return 'error' in result ? result.error : undefined;
+    }
     if (!rows.length) return 'Nhập số lượng nhận cho ít nhất một dòng.';
-    if (!isTransfer && !evidenceIds.length) return 'Chọn ít nhất một tệp đính kèm.';
+    if (!evidenceIds.length) return 'Chọn ít nhất một tệp đính kèm.';
     for (const { row, entry } of rows) {
-      const limit = isTransfer ? row.variants[0] : row.variants.find(variant => variant.quality === entry.quality);
+      const limit = row.variants.find(variant => variant.quality === entry.quality);
       const error = quantityError(entry.quantity, limit?.remaining, false, row.whole);
       if (error || !limit) return `${row.productName}, ${error ?? 'Chất lượng không khớp dòng đã kiểm.'}`;
       if (!locations.some(loc => loc.id === entry.locationId && allowedLocation(kind, entry.quality, loc))) return `Chọn vị trí nhận cho ${row.productName}.`;
-      if (isTransfer && entry.quality === 'DAMAGED' && !entry.damageReason.trim()) return `Nhập lý do hư hỏng cho ${row.productName}.`;
-      if (isTransfer) {
-        const total = rows.filter(other => other.row.id === row.id).reduce((sum, other) => sum + (quantityUnits(other.entry.quantity) ?? 0n), 0n);
-        const remaining = quantityUnits(limit.remaining);
-        if (remaining !== undefined && total > remaining) return `${row.productName}, Tổng số lượng tốt và hư hỏng vượt số còn được nhập.`;
-      }
       if (kind !== 'FAILED_DELIVERY') continue;
       if (entry.packaging === 'SEALED') {
         const carton = quantityUnits(row.perPackage ?? '');
@@ -159,10 +151,10 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       const response = await command.run(() => {
         const base = { expectedVersion: kind === 'TRANSFER' ? sourceDoc.version : commandVersion(), idempotencyKey: crypto.randomUUID() };
         return kind === 'TRANSFER' ? {
-          kind: 'TRANSFER', input: { id, body: { ...base, lines: rows.map(({ row, entry }) => ({
-            dispatchLineId: row.id, qtyBase: entry.quantity, qualityCode: entry.quality === 'DAMAGED' ? 'DAMAGED' : 'GOOD',
-            locationId: entry.locationId!, damageReason: entry.quality === 'DAMAGED' ? entry.damageReason.trim() : undefined,
-          })) } },
+          kind: 'TRANSFER', input: { id, body: { ...base, lines: (() => {
+            const result = transferReceiptLines(groups, transferGood, damageRows);
+            return 'lines' in result ? result.lines : [];
+          })() } },
         } : {
           kind: 'RETURN', input: { kind, id, body: { ...base, note: note.trim() || undefined, evidenceIds,
             lines: rows.map(({ row, entry }) => ({
@@ -217,7 +209,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       {customerReturn && doc && <Button variant="outline" disabled={busy || command.retry || confirmed || query.isFetching || doc.hasPendingReassessment}
         onClick={() => void persistDraft()}>{saveAttempt.retry ? 'Thử lưu nháp lại' : 'Lưu nháp phiếu nhập'}</Button>}
       <Button type="primary" leftIcon={<CheckOutlined aria-hidden />} loading={busy}
-        disabled={saveAttempt.retry || !command.retry && (!lines.length || query.isFetching || locationQuery.isFetching || doc?.hasPendingReassessment)}
+        disabled={saveAttempt.retry || !command.retry && (!hasLines || query.isFetching || locationQuery.isFetching || doc?.hasPendingReassessment)}
         onClick={() => {
           const failure = command.retry ? undefined : validate();
           setError(failure ?? '');
@@ -247,16 +239,20 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       </Card>
     </div>
     {id && query.isError && <Alert type="error" message="Không tải được phiếu nguồn" />}
-    {sourceDoc && !lines.length && <Alert type="warning" message="Phiếu không còn dòng đủ điều kiện nhập" />}
+    {sourceDoc && !hasLines && <Alert type="warning" message="Phiếu không còn dòng đủ điều kiện nhập" />}
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí nhận" />}
     <Card title="Hàng hóa">
       {locationQuery.isFetching && !locations.length ? (
         <TableSkeleton rows={3} columns={5} ariaLabel="Đang tải vị trí nhận" />
+      ) : isTransfer ? (
+        <TransferGoodsTable groups={groups} good={transferGood} locations={locations} disabled={locked}
+          onChange={(key, next) => setTransferGood(previous => ({ ...previous, [key]: next }))} />
       ) : (
         <SourceReceiptLinesGrid kind={kind} rows={lines} entries={visibleEntries} locations={locations} disabled={locked}
           onChange={(lineId, entry) => setEntries(previous => ({ ...previous, [lineId]: entry }))} />
       )}
     </Card>
+    {isTransfer && groups.length > 0 && <TransferDamageSection groups={groups} rows={damageRows} locations={locations} disabled={locked} onChange={setDamageRows} />}
     {!isTransfer && id && sourceDoc && <Card title="Tệp đính kèm">
       <div className="flex flex-wrap gap-2">
         <ReceiptEvidence id={id} disabled={locked} onUploaded={(attachmentId, ownerRevision) => {

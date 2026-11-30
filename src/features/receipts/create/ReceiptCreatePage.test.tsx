@@ -176,14 +176,18 @@ it('maps failed-delivery packaging to OPEN/LOOSE portions and omits a blank volu
   ]));
 });
 
-it('requires a damage reason for transfer goods and sends dispatch line IDs', async () => {
+// 30/11/2026: one row per product and lot, cartons, and damaged goods in their own expandable section.
+it('merges dispatch lines by lot, receives in cartons and splits good and damaged goods across dispatch lines', async () => {
   let body: unknown;
   server.use(
     http.get('*/warehouse-transfers/dispatches/dispatch1', () => wrap({
       _id: 'dispatch1', documentNo: 'XDC-1', version: 3, workflowStatus: 'POSTED',
       header: { destinationWarehouseId: 'wh' }, sourceWarehouse: { name: 'Kho nguồn' }, destinationWarehouse: { name: 'Kho đích' },
-      items: [{ _id: 'dispatch-line', productNameSnapshot: 'Gạch men', lotLabelSnapshot: 'L-01', baseUnitSnapshot: 'PIECE' }],
-      receivableLines: [{ lineId: 'dispatch-line', remainingQtyBase: '8' }],
+      items: [
+        { _id: 'line-a', productId: 'p1', lotId: 'lot1', productNameSnapshot: 'Gạch men', lotLabel: 'L-01', piecesPerCarton: '6', baseUnitSnapshot: 'Viên' },
+        { _id: 'line-b', productId: 'p1', lotId: 'lot1', productNameSnapshot: 'Gạch men', lotLabel: 'L-01', piecesPerCarton: '6', baseUnitSnapshot: 'Viên' },
+      ],
+      receivableLines: [{ lineId: 'line-a', remainingQtyBase: '114' }, { lineId: 'line-b', remainingQtyBase: '66' }],
     })),
     http.get('*/warehouse-locations', locations),
     http.post('*/warehouse-transfers/dispatches/dispatch1/receipts', async ({ request }) => {
@@ -193,27 +197,63 @@ it('requires a damage reason for transfer goods and sends dispatch line IDs', as
   );
   renderPage('/receipts/create?kind=TRANSFER&sourceId=dispatch1', ['stock_transfer:receive', 'stock_transfer:read']);
 
-  expect(await screen.findByLabelText(/^SL nhận Gạch men - số .* lẻ$/)).toHaveValue('8');
-  expect(screen.getByText('Kho nguồn')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '' } });
-  fireEvent.change(screen.getByLabelText(/^SL hư hỏng Gạch men - số .* lẻ$/), { target: { value: '8' } });
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Vị trí cách ly' }));
-  expect(await screen.findByTitle('QA-1')).toBeInTheDocument();
-  expect(screen.queryByTitle('RCV-1')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByTitle('QA-1'));
+  const good = await screen.findByLabelText('SL nhận Gạch men - số Thùng');
+  expect(good).toHaveValue('30');
+  expect(screen.getAllByLabelText('SL nhận Gạch men - số Thùng')).toHaveLength(1);
+  expect(screen.getByRole('columnheader', { name: 'Lô' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Vị trí nhận hàng' })).toBeInTheDocument();
+  expect(screen.queryByText('Lý do hư hỏng')).not.toBeInTheDocument();
+  expect(screen.getByText('L-01')).toBeInTheDocument();
+  expect(screen.getByText('30 Thùng')).toBeInTheDocument();
 
+  fireEvent.change(good, { target: { value: '25' } });
   fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
-  expect(await screen.findByText('Nhập lý do hư hỏng cho Gạch men.')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Lý do hư hỏng'), { target: { value: 'Vỡ góc khi vận chuyển' } });
+  expect(await screen.findByText('Chọn vị trí nhận cho Gạch men.')).toBeInTheDocument();
+  await choose('Vị trí nhận', 'RCV-1');
+
+  fireEvent.click(screen.getByRole('button', { name: /Thêm dòng hư hỏng/ }));
+  await choose('Mặt hàng hư hỏng', 'Gạch men');
+  // A product with one lot fills the lot automatically.
+  expect(within(screen.getByRole('combobox', { name: 'Lô hư hỏng' }).closest('.ant-select')!).getByText('L-01')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('SL hư hỏng'), { target: { value: '5' } });
+  await choose('Vị trí cách ly', 'QA-1');
+  fireEvent.change(screen.getByLabelText('Ghi chú hư hỏng'), { target: { value: 'Vỡ góc' } });
+
   fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Nhập kho' }));
 
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 3,
-    lines: [{ dispatchLineId: 'dispatch-line', qtyBase: '8', qualityCode: 'DAMAGED', locationId: 'quarantine', damageReason: 'Vỡ góc khi vận chuyển' }],
+    lines: [
+      { dispatchLineId: 'line-a', qtyBase: '114', qualityCode: 'GOOD', locationId: 'yard' },
+      { dispatchLineId: 'line-b', qtyBase: '36', qualityCode: 'GOOD', locationId: 'yard' },
+      { dispatchLineId: 'line-b', qtyBase: '30', qualityCode: 'DAMAGED', locationId: 'quarantine', damageReason: 'Vỡ góc' },
+    ],
   }));
   expect(body).not.toHaveProperty('evidenceIds');
   expect(await screen.findByText('at /receipts/gr-transfer?kind=TRANSFER')).toBeInTheDocument();
+});
+
+it('refuses damaged transfer goods beyond what is left to receive', async () => {
+  server.use(
+    http.get('*/warehouse-transfers/dispatches/dispatch1', () => wrap({
+      _id: 'dispatch1', documentNo: 'XDC-1', version: 3, workflowStatus: 'POSTED',
+      header: { destinationWarehouseId: 'wh' }, sourceWarehouse: { name: 'Kho nguồn' },
+      items: [{ _id: 'line-a', productId: 'p1', lotId: 'lot1', productNameSnapshot: 'Gạch men', lotLabel: 'L-01', piecesPerCarton: '6', baseUnitSnapshot: 'Viên' }],
+      receivableLines: [{ lineId: 'line-a', remainingQtyBase: '12' }],
+    })),
+    http.get('*/warehouse-locations', locations),
+  );
+  renderPage('/receipts/create?kind=TRANSFER&sourceId=dispatch1', ['stock_transfer:receive', 'stock_transfer:read']);
+  await screen.findByLabelText('SL nhận Gạch men - số Thùng');
+  await choose('Vị trí nhận', 'RCV-1');
+  fireEvent.click(screen.getByRole('button', { name: /Thêm dòng hư hỏng/ }));
+  await choose('Mặt hàng hư hỏng', 'Gạch men');
+  await choose('Đơn vị hư hỏng', 'Viên');
+  fireEvent.change(screen.getByLabelText('SL hư hỏng'), { target: { value: '1' } });
+  await choose('Vị trí cách ly', 'QA-1');
+  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
+  expect(await screen.findByText('Gạch men, Tổng số lượng tốt và hư hỏng vượt số còn được nhập.')).toBeInTheDocument();
 });
 
 it('refuses a receipt kind the user cannot create', async () => {
