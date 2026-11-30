@@ -7,8 +7,7 @@ import {
   CloseCircleOutlined,
   ExclamationCircleOutlined,
   HomeOutlined,
-  SyncOutlined,
-} from '@ant-design/icons';
+  SyncOutlined, CarOutlined } from '@ant-design/icons';
 import { Breadcrumb, Button, Descriptions, Tag } from '@shared/ui';
 import { SectionCard } from './SectionCard';
 import { movementStatuses } from './MovementList';
@@ -18,6 +17,8 @@ const STATUS_STYLE: Record<string, { color: string; icon: ReactNode }> = {
   PENDING_APPROVAL: { color: 'warning', icon: <ClockCircleOutlined /> },
   REVISION_REQUIRED: { color: 'orange', icon: <ExclamationCircleOutlined /> },
   APPROVED: { color: 'blue', icon: <SyncOutlined /> },
+  IN_TRANSIT: { color: 'processing', icon: <CarOutlined /> },
+  RECEIVED: { color: 'success', icon: <CheckCircleOutlined /> },
   DRAFT: { color: 'default', icon: <ClockCircleOutlined /> },
   PARTIAL: { color: 'processing', icon: <SyncOutlined /> },
   POSTED: { color: 'success', icon: <CheckCircleOutlined /> },
@@ -57,16 +58,17 @@ const stageNotes: Record<string, { boxClass: string; labelClass: string; text: s
     labelClass: 'text-status-info',
     text: 'Đang thực hiện, Theo dõi xuất, nhận và cất hàng trước khi hoàn tất đơn.',
   },
-  CONFIRMED: {
+  RECEIVED: {
     boxClass: 'border-status-success-border bg-status-success-light',
-    labelClass: 'text-text-success',
-    text: 'Đã hoàn thành, Xem chi tiết hàng hóa và lịch sử cập nhật tồn bên dưới.',
+    labelClass: 'text-status-success',
+    text: 'Đã nhập kho, Hàng đã nhận tại kho đích, chờ cất vào vị trí lưu trữ.',
   },
-  COMPLETED: {
-    boxClass: 'border-status-success-border bg-status-success-light',
-    labelClass: 'text-text-success',
-    text: 'Đã hoàn thành, Xem chứng từ xuất, nhận và nhiệm vụ liên quan bên dưới.',
+  IN_TRANSIT: {
+    boxClass: 'border-status-info-border bg-status-info-light',
+    labelClass: 'text-status-info',
+    text: 'Đang vận chuyển, Hàng đã bàn giao rời kho nguồn, chờ kho đích nhận và cất hàng.',
   },
+  // 30/11/2026: a finished document (CONFIRMED, COMPLETED) shows no "Bước hiện tại" box.
   CANCELLED: {
     boxClass: 'border-border-divider bg-bg-surface',
     labelClass: 'text-text-secondary',
