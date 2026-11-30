@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag, Modal } from '@shared/ui';
-import { useNavigate } from 'react-router-dom';
+import { UNSAFE_DataRouterContext, useBlocker, useNavigate } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useGetRolesQuery, usePermissionsQuery, useCreateRoleMutation, useUpdateRolePermissionsMutation, type RolePermissionItem } from '../api/accountsApi';
 import { PermissionChecklist, type CataloguePermission } from '../components/PermissionChecklist';
@@ -11,18 +11,24 @@ function errorMessage(error: unknown) {
   return (error as { data?: { message?: string } })?.data?.message || 'Không lưu được. Vui lòng kiểm tra kết nối và thử lại.';
 }
 
-function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem; catalogue: CataloguePermission[]; unavailable: boolean }) {
+const samePermissions = (left: string[], right: string[]) => [...left].sort().join('|') === [...right].sort().join('|');
+
+function RoleEditor({ role, catalogue, unavailable, onDirtyChange }: { role: RolePermissionItem; catalogue: CataloguePermission[]; unavailable: boolean; onDirtyChange: (roleId: string, dirty: boolean) => void }) {
   const allowed = useHasPermission('access_control:update');
   const [save, { isLoading }] = useUpdateRolePermissionsMutation();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const permissions = draft ?? role.permissions;
-  const dirty = [...permissions].sort().join('|') !== [...role.permissions].sort().join('|');
+  const dirty = !samePermissions(permissions, role.permissions);
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
+    onDirtyChange(role.id, dirty);
+  }, [dirty, onDirtyChange, role.id]);
+  useEffect(() => () => onDirtyChange(role.id, false), [onDirtyChange, role.id]);
+  useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
@@ -30,7 +36,7 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
     if (!allowed || unavailable) return;
     try {
       await save({ roleCode: role.code, permissionCodes: permissions }).unwrap();
-      setError(''); setSuccess(true);
+      setDraft(null); onDirtyChange(role.id, false); setError(''); setSuccess(true);
     } catch (e) { setError(errorMessage(e)); setSuccess(false); }
     setConfirming(false);
   };
@@ -45,10 +51,10 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
     {success && <Alert type="success" message="Đã lưu quyền truy cập của vai trò." />}
     {!allowed && <Alert type="info" message="Bạn đang xem quyền truy cập. Tài khoản chưa có quyền chỉnh sửa phân quyền." />}
     <PermissionChecklist catalogue={catalogue} value={permissions} disabled={!allowed || isLoading || unavailable}
-      onChange={value => { setDraft(value); setSuccess(false); }} />
+      onChange={value => { setDraft(value); onDirtyChange(role.id, !samePermissions(value, role.permissions)); setSuccess(false); }} />
     {allowed && <div className="admin-save-bar">
       <Button loading={isLoading} disabled={unavailable || !dirty} onClick={() => setConfirming(true)}>Lưu quyền</Button>
-      <Button variant="outline" disabled={!dirty || isLoading} onClick={() => { setDraft(null); setError(''); setSuccess(false); }}>Khôi phục quyền đã lưu</Button>
+      <Button variant="outline" disabled={!dirty || isLoading} onClick={() => { setDraft(null); onDirtyChange(role.id, false); setError(''); setSuccess(false); }}>Khôi phục quyền đã lưu</Button>
       {dirty && !success && <span className="admin-muted">Có thay đổi chưa lưu</span>}
     </div>}
     <Modal open={confirming} title="Xác nhận thay đổi phân quyền" okText="Xác nhận lưu" cancelText="Quay lại" confirmLoading={isLoading}
@@ -62,8 +68,21 @@ function RoleEditor({ role, catalogue, unavailable }: { role: RolePermissionItem
   </section>;
 }
 
+function UnsavedNavigationGuard({ dirty }: { dirty: boolean }) {
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (!dirty && blocker.state === 'blocked') blocker.proceed();
+  }, [blocker, dirty]);
+  return <Modal open={blocker.state === 'blocked'} title="Rời trang khi chưa lưu?" okText="Rời trang" cancelText="Tiếp tục chỉnh sửa"
+    onOk={() => { if (blocker.state === 'blocked') blocker.proceed(); }}
+    onCancel={() => { if (blocker.state === 'blocked') blocker.reset(); }}>
+    <p>Có thay đổi quyền chưa lưu. Rời trang sẽ làm mất các bản nháp này.</p>
+  </Modal>;
+}
+
 export function RolePermissionsPage() {
   const navigate = useNavigate();
+  const dataRouter = useContext(UNSAFE_DataRouterContext);
   const roles = useGetRolesQuery();
   const permissions = usePermissionsQuery();
   const canCreate = useHasPermission('access_control:create');
@@ -74,6 +93,15 @@ export function RolePermissionsPage() {
   const [failure, setFailure] = useState('');
   const [created, setCreated] = useState('');
   const [showAccounts, setShowAccounts] = useState(false);
+  const [dirtyRoleIds, setDirtyRoleIds] = useState<Set<string>>(() => new Set());
+  const setRoleDirty = useCallback((roleId: string, dirty: boolean) => {
+    setDirtyRoleIds(current => {
+      if (current.has(roleId) === dirty) return current;
+      const next = new Set(current);
+      if (dirty) next.add(roleId); else next.delete(roleId);
+      return next;
+    });
+  }, []);
   const [form] = Form.useForm();
   const catalogue = permissions.data?.data ?? [];
   const activeId = selected ?? roles.data?.data[0]?.id;
@@ -112,12 +140,13 @@ export function RolePermissionsPage() {
       </button>)}</nav></section>
       <div>{canReadUsers && <div className="role-members-action"><Button variant="outline" onClick={() => setShowAccounts(true)}>Gán tài khoản vào vai trò này</Button></div>}
         {roles.data.data.map(role => <div key={role.id} hidden={role.id !== activeId}>
-        <RoleEditor role={role} catalogue={catalogue} unavailable={unavailable} />
+        <RoleEditor role={role} catalogue={catalogue} unavailable={unavailable} onDirtyChange={setRoleDirty} />
       </div>)}</div>
       <Modal open={showAccounts} title="Gán tài khoản vào vai trò" footer={null} width={900} onCancel={() => setShowAccounts(false)}>
         {showAccounts && roles.data.data.find(role => role.id === activeId) && <BulkRoleAssignment key={activeId} roleCode={roles.data.data.find(role => role.id === activeId)!.code} />}
       </Modal>
     </div>}
+    {dataRouter && <UnsavedNavigationGuard dirty={dirtyRoleIds.size > 0} />}
   </div>;
 }
 export default RolePermissionsPage;

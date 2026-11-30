@@ -14,15 +14,15 @@ const isRawId = (value?: string | null) => !value || /^[0-9a-f]{24}$/i.test(valu
 const show = (value: unknown) => (value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
 
 function AuditDetail({ id, onClose, onShowSubject }: { id: string | null; onClose: () => void; onShowSubject: (subjectId: string) => void }) {
-  const { data, isFetching, error } = useGetAuditLogQuery(id ?? '', { skip: !id });
-  const event = data?.data;
+  const { currentData, isFetching, error } = useGetAuditLogQuery(id ?? '', { skip: !id });
+  const event = currentData?.data;
   return (
     <SideDrawer open={Boolean(id)} onClose={onClose} title="Chi tiết nhật ký">
-      {isFetching ? <div className="flex justify-center py-6"><Spin /></div> : error || !event ? <Alert type="error" showIcon message="Không tải được bản ghi nhật ký." /> : (
+      {isFetching ? <div className="flex justify-center py-6"><Spin /></div> : error ? <Alert type="error" showIcon message={auditDetailErrorMessage(error)} /> : !event ? <Alert type="error" showIcon message="Không tìm thấy bản ghi nhật ký." /> : (
         <div className="space-y-6">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><dt className="text-(length:--font-size-sm) text-text-secondary">Thời gian</dt><dd className="tabular-nums">{dayjs(event.occurredAt).format('DD/MM/YYYY HH:mm:ss')}</dd></div>
-            <div><dt className="text-(length:--font-size-sm) text-text-secondary">Người thực hiện</dt><dd>{event.actor ? `${event.actor.fullName} (${event.actor.username})` : 'Hệ thống'}</dd></div>
+            <div><dt className="text-(length:--font-size-sm) text-text-secondary">Người thực hiện</dt><dd>{actorText(event)}</dd></div>
             <div><dt className="text-(length:--font-size-sm) text-text-secondary">Thao tác</dt><dd>{event.actionLabel}</dd></div>
             <div><dt className="text-(length:--font-size-sm) text-text-secondary">Mã thao tác (kỹ thuật)</dt><dd className="break-all font-mono text-(length:--font-size-sm)">{event.action}</dd></div>
             <div><dt className="text-(length:--font-size-sm) text-text-secondary">Kết quả</dt><dd><Tag color={RESULT_LABEL[event.result].color}>{RESULT_LABEL[event.result].label}</Tag></dd></div>
@@ -54,7 +54,19 @@ function AuditDetail({ id, onClose, onShowSubject }: { id: string | null; onClos
 type ViewMode = 'events' | 'subjects';
 const EXPORT_PAGE = 100;
 const EXPORT_MAX = 20000;
-const actorText = (row: AuditLogRow) => (row.actor ? `${row.actor.fullName} (${row.actor.username})` : 'Hệ thống');
+function actorText(row: AuditLogRow) {
+  if (row.actorSnapshot?.username) return `${row.actorSnapshot.username} (${row.actorSnapshot.roleCode})`;
+  if (row.actorType === 'SYSTEM') return 'Hệ thống';
+  return row.actor ? `${row.actor.fullName} (${row.actor.username})` : 'Không rõ người dùng';
+}
+
+function auditDetailErrorMessage(error: unknown) {
+  if (error && typeof error === 'object' && 'status' in error) {
+    if (error.status === 403) return 'Bạn không có quyền xem bản ghi nhật ký này.';
+    if (error.status === 404) return 'Không tìm thấy bản ghi nhật ký.';
+  }
+  return 'Không tải được bản ghi nhật ký.';
+}
 
 /** Events of the loaded page grouped by the record they touched, in first-seen (newest) order. */
 function groupBySubject(rows: AuditLogRow[]) {
@@ -176,7 +188,7 @@ export const AuditLogPage: FC = () => {
             scroll={{ x: 'max-content' }}
             columns={[
               { title: 'Thời gian', dataIndex: 'occurredAt', render: (v: string) => <span className="whitespace-nowrap tabular-nums">{dayjs(v).format('DD/MM/YYYY HH:mm:ss')}</span> },
-              { title: 'Người thực hiện', key: 'actor', render: (_, row) => row.actor ? <span>{row.actor.fullName}<span className="block text-(length:--font-size-sm) text-text-secondary">{row.actor.username}</span></span> : 'Hệ thống' },
+              { title: 'Người thực hiện', key: 'actor', render: (_, row) => actorText(row) },
               { title: 'Thao tác', key: 'action', render: (_, row) => row.actionLabel },
               { title: 'Đối tượng', key: 'subject', render: (_, row) => <span>{row.subjectLabel}{!isRawId(row.subjectId) && <span className="block max-w-56 truncate font-mono text-(length:--font-size-sm) text-text-secondary">{row.subjectId}</span>}</span> },
               { title: 'Lý do / ghi chú', dataIndex: 'reason', render: (v: string | null) => <span className="line-clamp-2 max-w-80 break-words">{v ?? '—'}</span> },
