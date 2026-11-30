@@ -92,6 +92,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const navigate = useNavigate(); const [form] = Form.useForm<Values>(); const [file, setFile] = useState<File>();
   const query = useWorkflowOptionsQuery(); const [mutate, state] = useWorkflowCommandMutation();
   const [balance, setBalance] = useState<LookupRow>(); const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>({});
+  const [supplierBalances, setSupplierBalances] = useState<Record<string, LookupRow>>({});
   const draftLines = Form.useWatch('lines', form);
   const customerLimits = resource === 'customer-returns' ? enteredCustomerReturnLimits(draftLines ?? [], selectedLines) : undefined;
   const exceedsCustomerLimit = Object.values(customerLimits ?? {}).some(limit => limit.exceeded);
@@ -134,18 +135,19 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const emptyLines = inlineReturn ? [{}] : [];
   const salesOrderId = selectedOrder;
   const returnSection = 'min-w-0 space-y-4 rounded-md border border-border-divider bg-bg-card p-4 sm:p-6';
-  const sourceLocked = supplierReturn && (draftPending || Object.keys(selectedLines).length > 0);
-  const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : !balanceId ? 'Chọn lô và vị trí tồn để mở danh sách dòng nguồn.' : undefined;
+  const sourceLocked = supplierReturn && (draftLines ?? []).some((line: Record<string, string>) => Boolean(line.balanceId));
+  const hasStoreLine = (draftLines ?? []).some((line: Record<string, string>) => supplierBalances[line.balanceId]?.ownerType === 'STORE');
+  const sourceStep = !warehouseId || !supplierId ? 'Chọn kho và nhà cung cấp để tìm hàng.' : undefined;
   const filters: LookupFilters = { purpose: resource, warehouseId, supplierId };
   if (resource === 'customer-returns') {
     if (salesOrderId) filters.salesOrderId = salesOrderId;
     else filters.withoutSalesOrder = 'true';
     if (initialIssue) filters.documentId = initialIssue;
   }
-  if (supplierReturn) Object.assign(filters, { lotId: balance?.lotId, balanceId });
   const resetLines = () => {
     form.setFieldsValue({ lines: emptyLines, sourceLineId: undefined, customerName: linkedOrder?.customerName, customerPhone: linkedOrder?.customerPhone });
     setSelectedLines({});
+    setSupplierBalances({});
     setOrderContact(undefined);
   };
   const updateSources = (next: Record<number, LookupRow>) => {
@@ -211,18 +213,21 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           const selected = selectedLines[index];
           if (!selected || selected._id !== (line.originLineId || line.salesIssueLineId) || (selected.sourceLots && selected.lotId !== line.lotId)) throw new Error('Chọn lại dòng nguồn hoặc lô sau khi đổi kho hoặc đối tác.');
           if (resource === 'customer-returns' && (selected.salesOrderId || undefined) !== salesOrderId) throw new Error('Chọn yêu cầu mua hàng tương ứng trước khi chọn phiếu xuất bán.');
-          return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
+          return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId: line.balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), ...(resource === 'customer-returns' && selected.sourceLots && { lotId: line.lotId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
         const customerPhone = typeof values.customerPhone === 'string' ? values.customerPhone.trim() : '';
         const overlap = Object.values(selectedLines).some(source => Number(source.returnAllowance?.claimedQty) > 0 ||
           source.sourceLots?.some(lot => lot.lotId === source.lotId && Number(lot.claimedQty) > 0)) ||
-          (supplierReturn && Number(balance?.quantityBase) > Number(balance?.availableQty));
+          (supplierReturn && enteredLines.some(line => {
+            const stock = line.balanceId && supplierBalances[line.balanceId];
+            return stock && Number(stock.quantityBase) > Number(stock.availableQty);
+          }));
         if (inlineReturn && !confirmed && (!saveDraft || overlap)) {
           setReview({ values, draft: saveDraft, quantities: lines.map(line => line.qtyBase) });
           return;
         }
-        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
+        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(hasStoreLine && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -305,14 +310,14 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               </Form.Item>
             )}
             {inlineReturn && <ReturnPlannedDateField supplier={supplierReturn} />}
-            {['defects', 'supplier-returns'].includes(resource) && (
+            {resource === 'defects' && (
               <Form.Item name="balanceId" label="Hàng tồn để xử lý (theo lô và vị trí)" rules={required}>
                 <RecordPicker
                   key={`${warehouseId}-${supplierId}`}
                   kind="balances"
                   title="Hàng tồn"
                   filters={{ purpose: resource, warehouseId, supplierId }}
-                  disabled={sourceLocked || state.isLoading || !warehouseId || (supplierReturn && !supplierId)}
+                  disabled={state.isLoading || !warehouseId}
                   onSelect={(row) => {
                     setBalance(row);
                     resetLines();
@@ -322,7 +327,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               </Form.Item>
             )}
           </div>
-          {sourceLocked && <p className="text-sm text-text-secondary">Xóa các dòng đã chọn để đổi kho, nhà cung cấp hoặc số dư.</p>}
+          {sourceLocked && <p className="text-sm text-text-secondary">Bỏ chọn hàng tồn ở các dòng để đổi kho hoặc nhà cung cấp.</p>}
           </section>
           {resource === 'defects' ? (
             <>
@@ -428,8 +433,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             {inlineReturn ? <InlineReturnItems
               key={JSON.stringify([warehouseId, supplierId, balanceId, selectedOrder])}
               filters={filters} supplier={supplierReturn} selectedLines={selectedLines} customerLimits={customerLimits}
-              disabled={state.isLoading || !warehouseId || (supplierReturn && !balanceId)}
+              disabled={state.isLoading || !warehouseId || (supplierReturn && !supplierId)}
               onSelect={selectSource} onRemove={removeSource}
+              balances={supplierBalances} onSelectBalance={row => setSupplierBalances(previous => ({ ...previous, [row._id]: row }))}
             /> : <SourceItems
               key={warehouseId}
               setDraftPending={setDraftPending} filters={filters} supplier={false} selectedLines={selectedLines}
@@ -439,7 +445,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           )}
           <section className={inlineReturn ? returnSection : 'flex min-w-0 flex-col gap-4'}>
             {supplierReturn && <Typography.Title level={4} className="m-0! border-b border-border-divider pb-3">Gửi đề nghị</Typography.Title>}
-            {supplierReturn && balance?.ownerType === 'STORE' && query.data.permissions.includes('stocktake:read') && (
+            {supplierReturn && hasStoreLine && query.data.permissions.includes('stocktake:read') && (
               <Form.Item name="stocktakeId" label="Chứng từ kiểm kê liên quan" preserve={false}>
                 <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan" filters={{ warehouseId, purpose: 'supplier-returns' }} />
               </Form.Item>
@@ -483,11 +489,12 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           {review?.quantities.map((qty, index) => {
             const source = selectedLines[index];
             if (!source) return null;
+            const stock = supplierBalances[review.values.lines?.[index]?.balanceId || ''];
             return <div key={index} className="border-b border-border-divider py-2">
               <strong>{[source.documentNo, source.manufacturerLot, source.productNameSnapshot || source.name].filter(Boolean).join(' · ')}</strong>
               <div>Lần này {quantityFromSource(source, qty)} · Còn theo nguồn {quantityFromSource(source, source.availableQty ?? undefined)}</div>
               {source.returnAllowance && <div>Theo nguồn {quantityFromSource(source, source.returnAllowance.basisQty)} · Đã dùng hạn mức {quantityFromSource(source, source.returnAllowance.claimedQty)}</div>}
-              {supplierReturn && balance?.quantityBase != null && <div>Tồn vật lý {quantityFromSource(source, balance.quantityBase)} · Tồn khả dụng {quantityFromSource(source, balance.availableQty ?? undefined)}</div>}
+              {supplierReturn && stock?.quantityBase != null && <div>{stock.locationCode && `${stock.locationCode} · `}Tồn vật lý {quantityFromSource(source, stock.quantityBase)} · Tồn khả dụng {quantityFromSource(source, stock.availableQty ?? undefined)}</div>}
             </div>;
           })}
           {submitError && <Alert type="error" showIcon message={submitError} />}

@@ -245,9 +245,10 @@ it('submits two goods issues under the selected purchase request', async () => {
   expect(body).toMatchObject({ customerName: 'Khách theo yêu cầu', customerPhone: '0901234567' });
   expect(body).not.toHaveProperty('salesOrderReference');
 });
-it('edits and removes store-stock return rows before submitting', async () => {
+it('submits store-stock return rows from two distinct balances', async () => {
   state.rows = [{ _id: 'supplier', code: 'NCC-01', name: 'Nhà cung cấp mẫu' },
-    { _id: 'balance', code: 'BIN-01', name: 'Gạch mẫu', ownerType: 'STORE', lotId: 'lot', locationCode: 'TRUNG-STOCK' }];
+    { _id: 'balance', code: 'BIN-01', name: 'Gạch mẫu', ownerType: 'STORE', lotId: 'lot', locationCode: 'TRUNG-STOCK' },
+    { _id: 'balance-two', code: 'BIN-02', name: 'Gạch thứ hai', ownerType: 'STORE', lotId: 'lot-two', locationCode: 'TRUNG-STOCK-02' }];
   state.sourceRows = ['PN-01', 'PN-02'].map(documentNo => ({
     _id: documentNo, documentNo, documentKind: 'PURCHASE', productCode: 'AP6601', name: 'Gạch mẫu', manufacturerLot: 'LOT-01',
     qtyBase: '20', availableQty: '8', baseUnitsPerPackage: '4', unit: 'Viên',
@@ -268,22 +269,30 @@ it('edits and removes store-stock return rows before submitting', async () => {
   const table = within(screen.getByRole('table'));
   expect(table.getByRole('columnheader', { name: 'Sản phẩm' })).toBeVisible();
   expect(table.getByRole('cell', { name: /AP6601 - Gạch mẫu/ })).toBeVisible();
-  expect(table.getByRole('cell', { name: 'LOT-01' })).toBeVisible();
+  expect(table.getByRole('cell', { name: /TRUNG-STOCK/ })).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
-  fireEvent.mouseDown(screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[1]);
+  const secondStock = screen.getAllByRole('combobox', { name: 'Hàng tồn' })[1];
+  fireEvent.mouseDown(secondStock);
+  const stockOption = (await screen.findAllByText(/BIN-02, Gạch thứ hai, TRUNG-STOCK-02/))
+    .find(option => option.closest('.ant-select-dropdown') && !option.closest('.ant-select-dropdown-hidden'));
+  fireEvent.click(stockOption!);
+  const secondSource = () => screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[1];
+  await waitFor(() => expect(secondSource()).toBeEnabled());
+  fireEvent.mouseDown(secondSource());
+  await waitFor(() => expect(state.calls).toContainEqual(expect.objectContaining({ kind: 'sources', lotId: 'lot-two', balanceId: 'balance-two' })));
   fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Thùng, Còn 2 Thùng/)).at(-1)!);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị nhập phần 2' }));
   fireEvent.click(await screen.findByText('Thùng', { exact: true }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '1' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Xóa dòng 1' }));
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Quy đổi 4 Viên'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Trả hàng thử' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   expect(state.mutate.mock.calls[0][0].body).toMatchObject({
-    supplierId: 'supplier', lines: [{ originLineId: 'PN-02', balanceId: 'balance', qtyBase: '4' }],
+    supplierId: 'supplier', lines: [{ originLineId: 'PN-01', balanceId: 'balance', qtyBase: '2' },
+      { originLineId: 'PN-02', balanceId: 'balance-two', qtyBase: '4' }],
   });
 });
 it('does not silently propose scrapping or prefill an observed defect quantity', () => {
