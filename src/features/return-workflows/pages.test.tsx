@@ -37,6 +37,18 @@ describe('API return workflow screens', () => {
     expect(screen.queryByLabelText('Khách hàng của đơn nguồn')).not.toBeInTheDocument();
     expect(screen.getByText('Kho xử lý')).toBeInTheDocument();
   });
+  it.each([
+    ['customer-returns', 'Ngày khách dự kiến mang hàng đến'],
+    ['supplier-returns', 'Ngày dự kiến bàn giao'],
+  ] as const)('rejects a past planned date when creating %s', async (resource, label) => {
+    state.role = resource === 'customer-returns' ? 'sales' : 'warehouse';
+    render(<MemoryRouter><WorkflowCreatePage resource={resource} /></MemoryRouter>);
+    const input = screen.getByLabelText(label);
+    fireEvent.change(input, { target: { value: '2000-01-01' } });
+    expect(await screen.findByText('Ngày hẹn không được trước hôm nay.')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '' } });
+    await waitFor(() => expect(screen.queryByText('Ngày hẹn không được trước hôm nay.')).not.toBeInTheDocument());
+  });
   it('shows server records and creates links using the real document identity', () => {
     render(<MemoryRouter><WorkflowListPage resource="customer-returns" /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'CR-API-01' })).toHaveAttribute('href', '/returns/test');

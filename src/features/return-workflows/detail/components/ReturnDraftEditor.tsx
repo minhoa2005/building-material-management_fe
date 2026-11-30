@@ -4,7 +4,7 @@ import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@share
 import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
-import { errorText, required, returnPlannedDateLabel, type Resource } from '../../workflow-ui';
+import { errorText, required, ReturnPlannedDateField, type Resource } from '../../workflow-ui';
 import { quantityError } from '../../quantity';
 import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
@@ -92,9 +92,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           </h3>
           <Form.Item label={supplier ? 'Kho xuất' : 'Kho tiếp nhận'}><Input value={warehouse} readOnly /></Form.Item>
           <Form.Item label={supplier ? 'Nhà cung cấp' : 'Khách hàng'}><Input value={doc.counterpartyName || '—'} readOnly /></Form.Item>
-          <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)}>
-            <Input type="date" />
-          </Form.Item>
+          <ReturnPlannedDateField supplier={supplier} existingDate={doc.header?.plannedDate} />
           {supplier && canLinkStocktake && lines.some(line => line.details?.ownerType === 'STORE') && (
             <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
               <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
