@@ -1,5 +1,5 @@
 import { Input, Select, Table } from '@shared/ui';
-import { CartonQtyInput, formatCartons } from '@shared/components';
+import { CartonQtyInput, formatCartons, ProductSpecificationCell } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
 import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
@@ -7,7 +7,7 @@ import type { GoodsReceiptKind, SourceQuality } from '../api/receiptsApi';
 
 export type SourceKind = Exclude<GoodsReceiptKind, 'PURCHASE' | 'OTHER'>;
 export type EligibleLine = {
-  id: string; productName: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
+  id: string; productName: string; productImageUrl?: string; productSku?: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
   variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
 };
 export type Entry = { quantity: string; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
@@ -31,7 +31,9 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   // Transfers receive good and damaged pieces of the same dispatch line in one receipt: damaged is a second, optional entry.
   const damaged = (row: EligibleLine): Entry => entries[damagedKey(row.id)] ?? { ...initialEntry(row, true), quality: 'DAMAGED' };
   const columns: ColumnsType<EligibleLine> = [
-    { title: 'Mặt hàng', dataIndex: 'productName', width: kind === 'CUSTOMER_RETURN' ? 200 : undefined },
+    { title: 'Mặt hàng', render: (_, row) => kind === 'CUSTOMER_RETURN'
+      ? <ProductSpecificationCell sku={row.productSku} name={row.productName} productImageUrl={row.productImageUrl} showThumbnail />
+      : row.productName, width: kind === 'CUSTOMER_RETURN' ? 240 : undefined },
     { title: 'Số lô', dataIndex: 'lot', width: kind === 'CUSTOMER_RETURN' ? 115 : undefined },
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },

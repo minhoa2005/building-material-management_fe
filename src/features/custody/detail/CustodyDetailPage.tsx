@@ -182,6 +182,7 @@ export function CustodyDetailPage() {
                 note={row.details?.handlingNote ?? row.note ?? null}
                 fallbackText={row.productId ?? '—'}
                 compact
+                showThumbnail
               />
             );
           },

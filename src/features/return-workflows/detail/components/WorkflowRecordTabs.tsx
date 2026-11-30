@@ -4,11 +4,12 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { issuePath } from '@features/goods-issues/presentation';
 import { Alert, Button, Card, Input, Modal, Empty, Space, Table, Tabs, Tag, message } from '@shared/ui';
-import { type WorkflowDocument, useLazyWorkflowEvidenceQuery, useWorkflowCommandMutation } from '../../api';
+import { type Line, type WorkflowDocument, useLazyWorkflowEvidenceQuery, useWorkflowCommandMutation } from '../../api';
 import { EvidenceUpload, errorText, historyNote, status, statusColor } from '../../workflow-ui';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { formatDate } from '@shared/lib';
 import { quantityLabel } from '../../WorkflowQuantity';
+import { ReturnProductCell } from '../../ReturnProductCell';
 
 import { customerInspectionBatches, customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
 import { ReturnReversalDialog } from './ReturnReversalDialog';
@@ -78,7 +79,7 @@ type InspectionRow = {
   status: string;
   color: string;
   path?: string;
-  quantities: { id: string; text: string }[];
+  quantities: { id: string; item?: Line; text: string }[];
   documents: WorkflowDocument[];
 };
 
@@ -133,7 +134,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
         const item = items.get(record.returnLineId);
         return record.portions.map((portion, index) => ({
           id: `${record._id}-${index}`,
-          text: `${item?.productNameSnapshot || 'Mặt hàng'} · ${item ? quantityLabel(portion.quantityBase || '0', item) : portion.quantityBase || '0'}`,
+          item, text: item ? quantityLabel(portion.quantityBase || '0', item) : portion.quantityBase || '0',
         }));
       }),
       documents: customerInspectionReceipts(doc, batch),
@@ -147,7 +148,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
       path: inspectionPath(supplierInspectionPath, record._id),
       quantities: record.lines.map(line => {
         const item = items.get(line.itemId);
-        return { id: line.itemId, text: [item?.productNameSnapshot || 'Mặt hàng', item ? quantityLabel(line.qtyBase, item) : line.qtyBase, line.condition].filter(Boolean).join(' · ') };
+        return { id: line.itemId, item, text: [item ? quantityLabel(line.qtyBase, item) : line.qtyBase, line.condition].filter(Boolean).join(' · ') };
       }),
       documents: supplierInspectionIssues(doc, record),
     });
@@ -182,7 +183,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
             </button>,
             expandedRowRender: ({ document, lines }) => <div className="space-y-2">
               {lines?.length ? <Table rowKey="_id" size="small" dataSource={lines} pagination={false} columns={[
-                { title: 'Tên hàng hóa', dataIndex: 'productNameSnapshot' },
+                { title: 'Tên hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
                 { title: 'Số lô', render: (_, line) => line.lotCode || doc.lines?.find(item => item.lotId === line.lotId)?.lotCode || '—' },
                 { title: 'Số lượng', render: (_, line) => quantityLabel(line.qtyBase, line) },
               ]} /> : null}
@@ -200,7 +201,8 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
               {row.note && <div className="text-sm text-text-secondary">{row.note}</div>}
             </div> },
             { title: 'Thời điểm', render: (_, row) => formatDate(row.at, 'Asia/Ho_Chi_Minh') || '—' },
-            { title: 'Thực kiểm', render: (_, row) => row.quantities.map(quantity => <div key={quantity.id}>{quantity.text}</div>) },
+            { title: 'Thực kiểm', render: (_, row) => row.quantities.map(({ id, item, text }) =>
+              <div key={id} className="my-1">{item && <ReturnProductCell line={item} />}<div className="text-xs text-text-secondary">{text}</div></div>) },
             { title: 'Trạng thái', render: (_, row) => <Tag color={row.color}>{row.status}</Tag> },
             { title: 'Phiếu nhập / xuất', render: (_, row) => row.documents.length ? <Space wrap>
               {row.documents.map(document => <Link key={document._id} to={stockDocumentPath(document)!}>

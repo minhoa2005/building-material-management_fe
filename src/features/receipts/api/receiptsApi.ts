@@ -29,6 +29,7 @@ export interface ReceiptLineItem {
   productSkuSnapshot?: string;
   productSpec?: ProductSpecInfo | null;
   lotId?: string;
+  inspectionId?: string;
   lotLabelSnapshot?: string;
   lotSpec?: LotSpecInfo | null;
   packagingSnapshot?: PackagingSnapshot;

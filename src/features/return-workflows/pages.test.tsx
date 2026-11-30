@@ -166,19 +166,15 @@ describe('API return workflow screens', () => {
         lines: [expect.objectContaining({ lineId: 'line', qtyBase: '4' })] }),
     })));
   });
-  it('opens the assessment for a row with missing required fields on confirmation', async () => {
+  it('shows the customer inspection result inline without the old assessment fields', () => {
     state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
       lines: [{ _id: 'arrival', productId: 'p', qtyBase: '4', baseUnitSnapshot: 'Viên' }] };
     detail('customer-returns', '?inspection=inspect');
-    const assessment = screen.getByRole('button', { name: 'Đánh giá dòng hàng' });
-    expect(assessment).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Chốt kiểm' }));
-    expect(await screen.findByRole('button', { name: 'Thu gọn đánh giá' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' })).toBeVisible();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' }), { target: { value: 'Còn hạn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn đánh giá' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Đánh giá dòng hàng' }));
-    expect(screen.getByRole('textbox', { name: 'Căn cứ thời hạn / lý do chưa rõ' })).toHaveValue('Còn hạn');
+    expect(screen.getByRole('columnheader', { name: 'Chất lượng' })).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: 'Bao bì' })).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: 'Quyết định' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Ghi chú dòng hàng 1' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Đánh giá dòng hàng' })).not.toBeInTheDocument();
   });
   it('shows the supplier inspection layout and saves cartons as exact base pieces', async () => {
     state.command.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
@@ -210,13 +206,13 @@ describe('API return workflow screens', () => {
     state.command.mockReturnValue({ unwrap: () => Promise.resolve({ data: { resultRefs: [{ documentType: 'custody_releases', documentId: 'PXGH-TEST' }] } }) });
     fireEvent.click(screen.getByRole('button', { name: 'Tách dòng' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Thực kiểm phần 2' }), { target: { value: '1' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tình trạng phần 2' }), { target: { value: 'Hỏng' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ghi chú phần 2' }), { target: { value: 'Hỏng' } });
     fireEvent.click(screen.getByRole('button', { name: 'Chốt kiểm' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận chốt kiểm' }));
     expect(await screen.findByText('Đã mở PXGH nháp')).toBeInTheDocument();
     expect(state.command).toHaveBeenLastCalledWith(expect.objectContaining({
       body: expect.objectContaining({ lines: [{ lineId: 'line', qtyBase: '5', condition: 'Hàng tốt',
-        parts: [{ qtyBase: '4', condition: 'Hàng tốt' }, { qtyBase: '1', condition: 'Hỏng' }] }] }),
+        parts: [{ qtyBase: '4', condition: 'Hàng tốt' }, { qtyBase: '1', condition: 'Hỏng', packagingCondition: 'LOOSE' }] }] }),
     }));
   });
   it('shows the active receipt to resolve before correcting a checked customer arrival', () => {

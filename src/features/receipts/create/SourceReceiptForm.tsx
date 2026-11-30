@@ -107,6 +107,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       })));
     if (!variants.length) return [];
     return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
+      productImageUrl: row.productImageUrl, productSku: row.productSku,
       unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, variants }];
   });
   const receiptDraft = kind === 'CUSTOMER_RETURN'
