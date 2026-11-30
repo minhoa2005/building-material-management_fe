@@ -29,7 +29,6 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [action, setAction] = useState<Action>();
-  const [customerDecision, setCustomerDecision] = useState<'APPROVE' | 'REJECT'>();
   const [returnTab, setReturnTab] = useState('items');
   const [commandLocked, setCommandLocked] = useState(false);
   const query = useWorkflowDetailQuery({ resource, id });
@@ -78,8 +77,6 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
       actions.push(['reassess', doc.hasPendingReassessment ? 'Mở bản nháp kiểm lại' : 'Sửa kết quả kiểm']);
     if (can('customer_return:post') && hasCustomerHandback && !doc.hasPendingReassessment)
       actions.push(['handback', doc.header?.intakeMode === 'DIRECT' ? 'Trả lại hàng bị từ chối cho khách' : 'Bàn giao lại hàng giữ hộ cho khách']);
-    if (can('customer_return:accept') && s === 'INSPECTED' && !doc.hasPendingReassessment && !doc.currentArrivalLineIds)
-      actions.push(['decision', 'Chấp nhận / từ chối trả hàng']);
     if (doc.canShortClose) actions.push(['short-close', 'Chốt thiếu']);
   } else if (resource === 'failed-deliveries') {
     if (can('failed_delivery:inspect') && ['OPEN', 'INSPECTED', 'PARTIAL'].includes(s))
@@ -89,7 +86,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     if (can('supplier_return:record_agreement') && (['AGREEMENT_PENDING', 'READY', 'PARTIAL'].includes(s) || (hasUnverifiedAgreement && ['DISPATCHED', 'ACKNOWLEDGED'].includes(s))))
       actions.push(['agreement', 'Xác minh thỏa thuận NCC']);
     const hasRemainingDispatch = doc.lines?.some(line => compareDecimal(line.progress?.remaining ?? '0', '0') > 0);
-    if (can('supplier_return:dispatch') && (!doc.header?.inspectionRequired || (supplierInspection?.status === 'CONFIRMED' && supplierInspection.lines.some(line => compareDecimal(line.qtyBase, '0') > 0))) && (['READY', 'PARTIAL'].includes(s) || (s === 'ACKNOWLEDGED' && hasRemainingDispatch)))
+    if (!hasUnverifiedAgreement && can('supplier_return:dispatch') && (!doc.header?.inspectionRequired || (supplierInspection?.status === 'CONFIRMED' && supplierInspection.lines.some(line => compareDecimal(line.qtyBase, '0') > 0))) && (['READY', 'PARTIAL'].includes(s) || (s === 'ACKNOWLEDGED' && hasRemainingDispatch)))
       actions.push(['dispatch', 'Ghi nhận thực xuất trả NCC']);
     if (can('supplier_return:record_agreement') && ['PARTIAL', 'DISPATCHED', 'ACKNOWLEDGED'].includes(s))
       actions.push(['acknowledgement', 'Ghi biên nhận NCC']);
@@ -109,10 +106,10 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const receiptKind = resource === 'customer-returns' ? 'CUSTOMER_RETURN'
     : resource === 'failed-deliveries' ? 'FAILED_DELIVERY' : undefined;
   const dispatchDocs = supplierReturn ? (doc.linkedDocuments ?? []).filter(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
-  const hasPendingAcknowledgement = dispatchDocs.some(link => link.lines?.some(line => commandLimit('acknowledgement', resource, line, doc) !== '0'));
+  const hasPendingAcknowledgement = dispatchDocs.some(link => link.lines?.some(line => commandLimit('acknowledgement', line, doc) !== '0'));
   const hasAgreement = Boolean(doc.agreements?.length) || ['READY', 'PARTIAL', 'DISPATCHED', 'ACKNOWLEDGED', 'COMPLETED'].includes(s);
   const hasDisputedAcknowledgement = dispatchDocs.some(link => link.document?.acknowledgements?.some(entry => entry.workflowStatus !== 'SUPERSEDED' && (entry.items ?? entry.lines ?? []).some(line => ['REJECTED', 'DAMAGED'].includes(line.details?.outcome ?? ''))));
-  const closed = ['COMPLETED', 'CLOSED'].includes(s);
+  const closed = ['COMPLETED', 'CLOSED', 'REFUSED'].includes(s);
   const preferred = (['close', ...(hasPendingAcknowledgement || s === 'DISPATCHED' ? ['acknowledgement'] : []), 'dispatch', 'agreement', 'acknowledgement'] as Action[]).find(key => actions.some(([candidate]) => candidate === key));
   const agreementIncomplete = supplierReturn && doc.lines?.some(line => line.progress?.agreed == null);
   const canInspectSupplier = supplierReturn && (Boolean(supplierInspection) || !agreementIncomplete) && can('supplier_return:dispatch') && ['READY', 'PARTIAL', 'ACKNOWLEDGED'].includes(s) &&
@@ -156,12 +153,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     const latest = result && fresh?.data?.preDispatchInspections?.slice().reverse().find(record => record.status === 'CONFIRMED');
     if (latest) navigate(`${parentPath}?inspectionRecord=${encodeURIComponent(latest._id)}`);
   }
-  const renderAction = ([key, label]: [Action, string], primary: boolean) => customerReturn && key === 'decision'
-    ? <div key={key} className="flex flex-wrap gap-2">
-        <Button variant="danger-outline" onClick={() => { setCustomerDecision('REJECT'); setAction('decision'); }}>Từ chối</Button>
-        <Button type="primary" onClick={() => { setCustomerDecision('APPROVE'); setAction('decision'); }}>Chấp nhận</Button>
-      </div>
-    : key === 'dispatch' && hasDispatchDraft
+  const renderAction = ([key, label]: [Action, string], primary: boolean) => key === 'dispatch' && hasDispatchDraft
     ? dispatchDrafts.map(draft => <Button key={draft._id} type={primary ? 'primary' : 'default'} to={issuePath(draft._id)}>
         {dispatchDrafts.length === 1 ? 'Mở phiếu xuất nháp' : draft.documentNo}
       </Button>) : (
@@ -533,7 +525,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
 
       {supplierReturn && <>
           {s === 'PARTIAL' && <Alert type="info" showIcon message="Phiếu còn xử lý một phần. Có thể xuất tiếp hoặc ghi biên nhận cho các đợt đã xuất." />}
-          {s === 'REFUSED' && <Alert type="warning" showIcon message="Nhà cung cấp từ chối. Xem thỏa thuận, biên nhận và chứng cứ để đối chiếu." />}
+          {s === 'REFUSED' && <Alert type="warning" showIcon message="NCC từ chối toàn bộ. Đề nghị đã kết thúc và hàng đã được bỏ giữ chỗ." />}
           {!closed && hasDisputedAcknowledgement && <Alert type="warning" showIcon message="Có biên nhận từ chối hoặc ghi nhận hàng hỏng. Đối chiếu chứng cứ và đính chính biên nhận nếu cần trước khi đóng phiếu." />}
           {!closed && can('supplier_return:close') && !canCloseSupplierReturn && unsettledLines.length > 0 && hasAgreement && <Alert type="info" showIcon message={`Còn ${unsettledLines.length} dòng chưa khớp lượng thỏa thuận, thực xuất và NCC xác nhận. Kiểm tra bảng tiến độ từng dòng trước khi đóng phiếu.`} />}
           {optionsQuery.isLoading && <p role="status" className="text-sm text-text-secondary">Đang tải thao tác được phép…</p>}
@@ -606,7 +598,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
       {!returns && agreementHistory}
 
       <Modal
-        title={action === 'decision' && customerDecision ? (customerDecision === 'APPROVE' ? 'Chấp nhận trả hàng' : 'Từ chối trả hàng') : actions.find(([key]) => key === action)?.[1]}
+        title={actions.find(([key]) => key === action)?.[1]}
         open={!!action}
         onCancel={() => { if (!commandLocked) setAction(undefined); }}
         closable={!commandLocked}
@@ -622,7 +614,6 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
             resource={resource}
             doc={doc}
             action={action}
-            customerDecision={action === 'decision' ? customerDecision : undefined}
             o={optionsQuery.data}
             onLockChange={supplierReturn ? setCommandLocked : undefined}
             onDone={() => {

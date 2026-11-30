@@ -1,11 +1,11 @@
 import { SolutionOutlined } from '@ant-design/icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@shared/ui';
 import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { errorText, required, ReturnPlannedDateField, type Resource } from '../../workflow-ui';
-import { quantityError } from '../../quantity';
+import { customerReturnQuantityLimits, quantityError } from '../../quantity';
 import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
 
@@ -25,8 +25,18 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   const supplier = resource === 'supplier-returns';
   const lines = doc.lines ?? [];
   const quantities = Form.useWatch('quantities', form) ?? [];
+  useEffect(() => {
+    if (!supplier) void readReview({ resource, id: doc._id });
+  }, [doc._id, doc.version, readReview, resource, supplier]);
+  const customerLimits = supplier ? {} : customerReturnQuantityLimits(lines.flatMap((line, index) => {
+    const row = review.currentData?.find(candidate => candidate.lineId === line._id);
+    const sourceId = line.details?.originalIssueLineId ?? line.details?.historicalExternalLineId;
+    return row && sourceId ? [{ index, sourceId, lotId: line.lotId, quantity: quantities[index],
+      available: row.available, sourceAvailable: row.sourceAvailable }] : [];
+  }));
+  const exceedsCustomerLimit = Object.values(customerLimits).some(limit => limit.exceeded);
   const hasOverlap = review.currentData?.some(line => Number(line.claimed ?? line.reserved) > 0);
-  const hasOverage = review.currentData?.some(row => {
+  const hasOverage = exceedsCustomerLimit || review.currentData?.some(row => {
     const index = lines.findIndex(line => line._id === row.lineId);
     return row.available !== undefined && row.available !== null && Boolean(quantityError(quantities[index], row.available));
   });
@@ -79,9 +89,12 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: 640 }} columns={[
             { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
             { title: 'Lô', dataIndex: 'lotCode', width: 120, className: 'break-words' },
-            { title: 'Số lượng đề nghị', width: 190, render: (_, line, index) => <Form.Item name={['quantities', index]} rules={[...required, {
+            { title: 'Số lượng đề nghị', width: 190, render: (_, line, index) => <Form.Item name={['quantities', index]}
+              validateStatus={customerLimits[index]?.exceeded ? 'error' : undefined}
+              extra={customerLimits[index]?.exceeded && <div role="alert" className="text-text-error">Tổng các phần vượt lượng còn được đề nghị.</div>}
+              rules={[...required, {
               validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
-            }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} /></Form.Item> },
+            }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} limit={customerLimits[index]?.available} /></Form.Item> },
             ...(!supplier ? [{ title: 'Lý do trả', width: 140, render: (_: unknown, _line: Line, index: number) =>
               <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
           ]} />
@@ -104,8 +117,8 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
             <Input.TextArea />
           </Form.Item>
           <div className="grid gap-2 border-t border-border-divider pt-4">
-            <Button variant="outline" onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
-            <Button type="primary" onClick={() => void form.validateFields().then(() => {
+            <Button variant="outline" disabled={exceedsCustomerLimit} onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
+            <Button type="primary" disabled={exceedsCustomerLimit} onClick={() => void form.validateFields().then(() => {
               setReviewed(false);
               setConfirm('submit');
               void readReview({ resource, id: doc._id });

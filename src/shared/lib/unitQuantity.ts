@@ -47,7 +47,7 @@ function parseQtyAt6(raw: string | number | null | undefined): bigint | null {
   return BigInt(whole) * SCALE_6 + BigInt(fraction.padEnd(6, '0'));
 }
 
-function formatScaled6(scaled: bigint): string {
+export function formatScaled6(scaled: bigint): string {
   const sign = scaled < 0n ? '-' : '';
   const abs = scaled < 0n ? -scaled : scaled;
   const intPart = abs / SCALE_6;

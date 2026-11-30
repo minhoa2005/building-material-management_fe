@@ -13,7 +13,7 @@ import { ReturnProductCell } from './ReturnProductCell';
 import { CustomerReturnInspectionRows } from './detail/components/CustomerReturnInspectionRows';
 import { ReturnInspectionOverview } from './detail/components/ReturnInspectionOverview';
 export type Action = 'proposals' | 'decision' | 'execute' | 'inspect' | 'reassess' | 'handback' | 'receipt' | 'agreement' | 'dispatch' | 'acknowledgement' | 'close' | 'short-close';
-export function CommandForm({ resource, doc, action, o, onDone, onLockChange, onPostingBack, postingDraftId, customerDecision }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: (savedInspectionDraft?: boolean, result?: WorkflowCommandResult) => void; onLockChange?: (locked: boolean) => void; onPostingBack?: () => void; postingDraftId?: string; customerDecision?: 'APPROVE' | 'REJECT' }) {
+export function CommandForm({ resource, doc, action, o, onDone, onLockChange, onPostingBack, postingDraftId }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: (savedInspectionDraft?: boolean, result?: WorkflowCommandResult) => void; onLockChange?: (locked: boolean) => void; onPostingBack?: () => void; postingDraftId?: string }) {
   const plans = resource === 'defects' ? (doc.dispositions ?? []).filter(plan => action === 'decision' ? plan.document.workflowStatus === 'SUBMITTED' : action === 'execute' && plan.document.workflowStatus === 'APPROVED' && plan.lines.some(line => (line.remainingQtyBase ?? line.qtyBase) !== '0')) : [];
   const [planId, setPlanId] = useState(plans[0]?.document._id);
   const activePlan = plans.find(plan => plan.document._id === planId) ?? plans[0] ?? doc.dispositions?.[0];
@@ -36,11 +36,11 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const isDecisionAction = action === 'decision';
   const correction = Form.useWatch('supersedesAcknowledgementId', form) as string | undefined;
   const decision = Form.useWatch('decision', form) as string | undefined;
-  const isRejectDecision = isDecisionAction && (customerDecision ?? decision) === 'REJECT';
+  const isRejectDecision = isDecisionAction && decision === 'REJECT';
   const liveLines = Form.useWatch('lines', form) as Record<string, string>[] | undefined;
   const effects: Partial<Record<Action, string>> = { execute: 'Ghi nhận thực hiện theo phương án được duyệt; tồn hoặc phẩm cấp sẽ thay đổi.', receipt: resource === 'failed-deliveries' ? 'Nhập lượng thực quay về và mở lại nhu cầu nguồn cùng giao dịch.' : doc.header?.intakeMode === 'DIRECT' ? 'Nhập lượng được chấp nhận vào tồn cửa hàng.' : 'Chuyển lượng được nhận từ giữ hộ khách sang sở hữu cửa hàng.', inspect: resource === 'customer-returns' ? doc.header?.intakeMode === 'DIRECT' ? (doc.header?.arrivalMode === 'MULTIPLE' ? 'Hàng đủ điều kiện được lập phiếu nhập nháp. Ghi bàn giao khi khách nhận lại hàng bị từ chối.' : 'Lưu lượng thực đến, tình trạng và chứng cứ. Chưa thay đổi tồn kho.') : 'Ghi nhận lượng thực đến vào khu giữ hộ khách; chưa nhận sở hữu.' : 'Lưu kết quả kiểm tra thực tế.', dispatch: 'Trừ lượng thực bàn giao khỏi tồn nguồn. Xác nhận người nhận và chứng cứ trước khi gửi.', handback: doc.header?.intakeMode === 'DIRECT' ? 'Ghi nhận trả lại hàng bị từ chối cho khách. Không thay đổi tồn kho.' : 'Xuất lượng thực bàn giao khỏi hàng đang giữ hộ khách.', decision: 'Lưu quyết định theo phiên bản chứng từ và lượng được xác nhận.', close: 'Đối chiếu và đóng đề nghị trả hàng NCC. Thao tác này không ghi thêm biến động tồn.' };
   const supplierEffects: Partial<Record<Action, string>> = {
-    agreement: 'Lưu lượng thỏa thuận theo từng dòng. Nhập 0 nếu NCC từ chối dòng đó. Chưa xuất hàng khỏi kho.',
+    agreement: 'Xác minh tất cả dòng trong một lần. Nhập 0 cho từng dòng NCC từ chối. Nếu tất cả đều bằng 0, đề nghị kết thúc và hàng được bỏ giữ chỗ.',
     dispatch: 'Ghi lượng thực bàn giao: giảm tồn sở hữu đối với hàng của cửa hàng hoặc giải phóng hàng đang giữ hộ NCC.',
     acknowledgement: 'Ghi phản hồi của NCC theo từng dòng đã xuất. Không phát sinh biến động tồn kho.',
     'short-close': 'Đóng phần còn thiếu sau khi đối chiếu. Giải phóng số lượng chưa giao đang giữ, ghi lại lý do và không phát sinh biến động tồn kho.',
@@ -51,11 +51,10 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const dispatchLinks = action === 'acknowledgement' ? (doc.linkedDocuments || []).filter(link =>
     link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
   const priorAcknowledgements = dispatchLinks.flatMap(link => link.document?.acknowledgements || []).filter(entry => entry.workflowStatus !== 'SUPERSEDED');
-  const eligibleIds = customerInspection ? doc.arrivalLineIds
-    : isDecisionAction ? doc.currentArrivalLineIds : undefined;
-  const allLines = (action === 'execute' || action === 'decision' && resource === 'defects') ? activePlan?.lines || [] : action === 'acknowledgement'
+  const eligibleIds = customerInspection ? doc.arrivalLineIds : undefined;
+  const allLines = (action === 'execute' || action === 'decision') ? activePlan?.lines || [] : action === 'acknowledgement'
     ? dispatchLinks.flatMap(link => link.lines || []) : (doc.lines || []).filter(line => !eligibleIds || eligibleIds.includes(line._id));
-  const limit = (line: import('./api').Line) => commandLimit(action, resource, line, doc, Boolean(correction));
+  const limit = (line: import('./api').Line) => commandLimit(action, line, doc, Boolean(correction));
   const dispatchDrafts = action === 'dispatch' ? doc.linkedDocuments?.filter(link => link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'DRAFT' &&
     (!postingDraftId || link.document._id === postingDraftId)) : undefined;
   const savedDispatchLines = dispatchDrafts?.flatMap(link => link.lines ?? []);
@@ -77,7 +76,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       const prepared = { ...values, lines: values.lines?.map(({ packagingState, measuredVolumeMm3, ...line }) => ({ ...line, lineId: line.lineId, qtyBase: line.qtyBase, portions: receiptPortions(packagingState, line.qtyBase, measuredVolumeMm3) })) };
       let body: Record<string, unknown> = { ...prepared, expectedVersion: pending.current.version, idempotencyKey: pending.current.key };
       if (action === 'decision') {
-        body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, reason: values.note, ...(resource === 'defects' && { planId: activePlan?.document._id }), decision: customerDecision ?? values.decision ?? 'APPROVE', lines: values.lines?.map(({ lineId, qtyBase }) => ({ lineId, qtyBase: customerDecision === 'REJECT' ? '0' : qtyBase })) };
+        body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, reason: values.note, planId: activePlan?.document._id, decision: values.decision ?? 'APPROVE', lines: values.lines?.map(({ lineId, qtyBase }) => ({ lineId, qtyBase })) };
       }
       if (action === 'execute') body = { planId: activePlan?.document._id, expectedVersion: pending.current.version, idempotencyKey: pending.current.key, evidenceIds: values.evidenceIds, note: values.note, lines: values.lines?.map(({ lineId, qtyBase, locationId }) => ({ lineId, qtyBase, ...(locationId && { locationId }) })) };
       if (action === 'close' || action === 'short-close') body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, note: values.note, ...(supplierReturn && action === 'short-close' && { shortClose: true }) };
@@ -187,7 +186,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       {isDecisionAction && isRejectDecision ? <>
         <Form.Item name={[name, 'qtyBase']} hidden><Input /></Form.Item>
         <Typography.Text type="secondary">Số lượng chấp nhận: 0 {original?.baseUnitSnapshot || 'đơn vị gốc'}, Dòng này sẽ bị từ chối.</Typography.Text>
-      </> : <Form.Item name={[name, 'qtyBase']} label={isDecisionAction ? 'Số lượng chấp nhận' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} help={isDecisionAction ? `Nhập số lượng ${resource === 'customer-returns' ? 'không âm' : 'lớn hơn 0'}, tối đa ${original ? limit(original) : ''} ${original?.baseUnitSnapshot || 'đơn vị gốc'}.` : undefined} rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, original ? limit(original) : undefined, (['agreement', 'inspect', 'reassess'].includes(action) && resource !== 'failed-deliveries') || (isDecisionAction && resource === 'customer-returns'), original?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput disabled={locked || Boolean(correction) || Boolean(checked)} allowFractionalCartons={action === 'execute' && original?.details?.outcome === 'SCRAP'} line={original} label={isDecisionAction ? 'Số lượng chấp nhận' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} /></Form.Item>}
+      </> : <Form.Item name={[name, 'qtyBase']} label={isDecisionAction ? 'Số lượng chấp nhận' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} help={isDecisionAction ? `Nhập số lượng lớn hơn 0, tối đa ${original ? limit(original) : ''} ${original?.baseUnitSnapshot || 'đơn vị gốc'}.` : undefined} rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, original ? limit(original) : undefined, (['agreement', 'inspect', 'reassess'].includes(action) && resource !== 'failed-deliveries'), original?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput disabled={locked || Boolean(correction) || Boolean(checked)} allowFractionalCartons={action === 'execute' && original?.details?.outcome === 'SCRAP'} line={original} label={isDecisionAction ? 'Số lượng chấp nhận' : `Số lượng thực tế (${original?.baseUnitSnapshot || 'đơn vị gốc'})`} /></Form.Item>}
       {action === 'receipt' && resource === 'failed-deliveries' && <>
         <Form.Item name={[name, 'packagingState']} label="Quy cách thực nhận" initialValue="SEALED"><Select options={[...receiptPackagingOptions]} /></Form.Item>
         {['OPEN', 'LOOSE'].includes(liveLines?.[name]?.packagingState || '') && <Form.Item name={[name, 'measuredVolumeMm3']} label="Thể tích chiếm chỗ thực đo (m³, tùy chọn)" rules={[{ validator: async (_, value?: string) => { const error = value && volumeError(value); if (error) throw new Error(error); } }]}><Input inputMode="decimal" placeholder="Để trống = tự ước tính theo lô" /></Form.Item>}
@@ -226,7 +225,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
 
     {Boolean(dispatchDrafts?.length) && <Alert type="info" message={dispatchDrafts?.map(link => link.document?.documentNo).join(', ')} />}
     {plans.length > 1 && <Form.Item name="planId" label="Phương án xử lý"><Select options={plans.map(plan => ({ value: plan.document._id, label: plan.document.documentNo }))} onChange={value => { const id = String(value); setPlanId(id); const selected = plans.find(plan => plan.document._id === id); form.setFieldValue('lines', selected?.lines.filter(line => action !== 'execute' || (line.remainingQtyBase ?? line.qtyBase) !== '0').map(line => ({ lineId: line._id, ...(isDecisionAction && { qtyBase: line.qtyBase }) }))); }} /></Form.Item>}
-    {!customerDecision && action === 'decision' && <Form.Item name="decision" label="Quyết định" rules={required}><Select options={[{ value: 'APPROVE', label: 'Chấp nhận' }, { value: 'REJECT', label: 'Từ chối' }]} /></Form.Item>}
+    {action === 'decision' && <Form.Item name="decision" label="Quyết định" rules={required}><Select options={[{ value: 'APPROVE', label: 'Chấp nhận' }, { value: 'REJECT', label: 'Từ chối' }]} /></Form.Item>}
     {!dispatch && !customerInspection && evidenceFields}
     {action === 'handback' && recipientFields}
     {action === 'acknowledgement' && <>
@@ -234,11 +233,12 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       <Form.Item name="supersedesAcknowledgementId" label="Đính chính biên nhận trước" help="Giữ nguyên dòng và số lượng đã ghi; chỉ cập nhật kết quả, lý do và chứng cứ.">
         <Select allowClear options={priorAcknowledgements.map(entry => ({ value: entry._id, label: entry.documentNo }))} onChange={value => {
           const previous = priorAcknowledgements.find(entry => entry._id === value);
-          form.setFieldValue('lines', previous ? (previous.items ?? previous.lines ?? []).flatMap(line => line.details?.dispatchLineId ? [{ lineId: line.details.dispatchLineId, qtyBase: line.qtyBase }] : []) : allLines.filter(line => commandLimit(action, resource, line, doc) !== '0').map(line => ({ lineId: line._id })));
+          form.setFieldValue('lines', previous ? (previous.items ?? previous.lines ?? []).flatMap(line => line.details?.dispatchLineId ? [{ lineId: line.details.dispatchLineId, qtyBase: line.qtyBase }] : []) : allLines.filter(line => commandLimit(action, line, doc) !== '0').map(line => ({ lineId: line._id })));
         }} />
       </Form.Item>
     </>}
-    {action === 'agreement' && <Form.Item name="reference" label="Số / nội dung thỏa thuận NCC" rules={required}><Input /></Form.Item>}
+    {action === 'agreement' && <Form.Item name="reference" label="Số / nội dung thỏa thuận NCC" rules={required}
+      extra="Điền số lượng NCC đồng ý cho tất cả các dòng. Nhập 0 nếu NCC từ chối dòng đó."><Input /></Form.Item>}
     {customerInspection && <ReturnInspectionOverview doc={doc}
       warehouse={doc.warehouseName || o.warehouses.find(warehouse => warehouse._id === doc.header?.warehouseId)?.name || doc.header?.warehouseId}
       quantities={liveLines?.map(line => line?.qtyBase) ?? []} lineCount={lines.length}>
@@ -278,7 +278,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
         const item = allLines.find(candidate => candidate._id === line.lineId);
         const source = dispatchLinks.find(link => link.lines?.some(candidate => candidate._id === line.lineId))?.document?.documentNo;
         const outcome = { ACCEPTED: 'Chấp nhận', REJECTED: 'Từ chối / tranh chấp', DAMAGED: 'Hỏng' }[line.outcome];
-        const actual = customerDecision === 'REJECT' ? '0' : line.qtyBase;
+        const actual = line.qtyBase;
         return <li key={`${line.lineId}-${index}`} className="flex flex-wrap justify-between gap-2 py-2"><span className="min-w-0 break-words">{item?.productNameSnapshot || `Dòng ${index + 1}`}{item?.lotCode && ` · Lô ${item.lotCode}`}{source && ` · ${source}`}{outcome && ` · ${outcome}`}</span><strong className="tabular-nums">{item ? quantityLabel(actual, item) : actual}</strong></li>;
       })}</ul>}
       <p className="break-words">Ghi chú: {String(review?.note || '')}</p>

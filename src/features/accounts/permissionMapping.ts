@@ -167,7 +167,6 @@ export const MODULE_ACTION_TO_BACKEND_PERMS: Record<string, Partial<Record<Permi
     view: ['customer_return:read'],
     create: ['customer_return:create'],
     edit: ['customer_return:inspect', 'customer_return:post', 'customer_return:accept'],
-    approve: ['customer_return:approve_exception'],
   },
   defective_goods: {
     view: ['defect:read'],
