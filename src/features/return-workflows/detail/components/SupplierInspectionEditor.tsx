@@ -140,7 +140,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       <Card title="Chứng cứ và ghi chú" className="min-w-0">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="min-w-0">
-            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng" rules={required}>
+            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng (tùy chọn)">
               <Select mode="multiple" disabled={confirmed} options={doc.evidence?.map(file => ({ value: file._id, label: file.originalName }))} />
             </Form.Item>
             {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {

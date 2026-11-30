@@ -34,6 +34,7 @@ async function choose(label: string, option: string) {
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 it.each([
+  { proof: 'no', expectedVersion: 5, evidenceId: undefined },
   { proof: 'existing', expectedVersion: 5, evidenceId: 'ev1' },
   { proof: 'uploaded', expectedVersion: 6, evidenceId: 'ev2' },
 ])('retries a partial customer return receipt with $proof evidence using the original payload', async ({ proof, expectedVersion, evidenceId }) => {
@@ -70,13 +71,11 @@ it.each([
 
   fireEvent.change(screen.getByLabelText(/^SL nhận Gạch men - số .* lẻ$/), { target: { value: '4' } });
   await choose('Vị trí nhận', 'RCV-1');
-  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
-  expect(await screen.findByText('Chọn ít nhất một tệp đính kèm.')).toBeInTheDocument();
 
   if (proof === 'uploaded') {
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['proof'], 'anh-nhap-kho.png', { type: 'image/png' })] } });
     expect(await screen.findByText('Tệp vừa tải')).toBeInTheDocument();
-  } else await choose('Tệp đính kèm', 'anh-tra-hang.jpg');
+  } else if (proof === 'existing') await choose('Tệp đính kèm', 'anh-tra-hang.jpg');
   const post = screen.getByRole('button', { name: /Nhập kho/ });
   await waitFor(() => expect(post).toBeEnabled());
   fireEvent.click(post);
@@ -87,7 +86,7 @@ it.each([
   const retry = await within(dialog).findByRole('button', { name: /Thử lại/ });
   expect(attempts).toHaveLength(1);
   expect(attempts[0]).toMatchObject({
-    expectedVersion, idempotencyKey: expect.any(String), evidenceIds: [evidenceId],
+    expectedVersion, idempotencyKey: expect.any(String), evidenceIds: evidenceId ? [evidenceId] : [],
     lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
   });
   fireEvent.click(retry);

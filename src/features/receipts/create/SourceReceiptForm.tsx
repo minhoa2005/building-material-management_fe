@@ -129,7 +129,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       return 'error' in result ? result.error : undefined;
     }
     if (!rows.length) return 'Nhập số lượng nhận cho ít nhất một dòng.';
-    if (!evidenceIds.length) return 'Chọn ít nhất một tệp đính kèm.';
+    if (kind === 'FAILED_DELIVERY' && !evidenceIds.length) return 'Chọn ít nhất một tệp đính kèm.';
     for (const { row, entry } of rows) {
       const limit = row.variants.find(variant => variant.quality === entry.quality);
       const error = quantityError(entry.quantity, limit?.remaining, false, row.whole);
@@ -253,7 +253,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       )}
     </Card>
     {isTransfer && groups.length > 0 && <TransferDamageSection groups={groups} rows={damageRows} locations={locations} disabled={locked} onChange={setDamageRows} />}
-    {!isTransfer && id && sourceDoc && <Card title="Tệp đính kèm">
+    {!isTransfer && id && sourceDoc && <Card title={customerReturn ? "Tệp đính kèm (tùy chọn)" : "Tệp đính kèm"}>
       <div className="flex flex-wrap gap-2">
         <ReceiptEvidence id={id} disabled={locked} onUploaded={(attachmentId, ownerRevision) => {
           recordUpload(ownerRevision);

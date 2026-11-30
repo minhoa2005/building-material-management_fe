@@ -427,7 +427,7 @@ it('requires an explicit quantity on every supplier agreement row, including zer
   fireEvent.change(quantities[0], { target: { value: '3' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số / nội dung thỏa thuận NCC' }), { target: { value: 'Thỏa thuận' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú' }), { target: { value: 'NCC từ chối dòng B' } });
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Chứng cứ (tùy chọn)' }));
   fireEvent.click((await screen.findAllByText(/^Ảnh 1,/)).at(-1)!);
   fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }));
   expect(await screen.findByText('Vui lòng nhập thông tin này')).toBeInTheDocument();

@@ -305,7 +305,7 @@ describe('API return workflow screens', () => {
     expect(within(table).getByText('LOT-01')).toBeInTheDocument();
     expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(table.compareDocumentPosition(screen.getByRole('textbox', { name: 'Người thực nhận bàn giao' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(screen.getByRole('combobox', { name: 'Chứng cứ (tùy chọn)' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Xuất kho' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
