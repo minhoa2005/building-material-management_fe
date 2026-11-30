@@ -71,7 +71,7 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
         <ExcelExportButton url={"/" + resource} title={titles[resource]} params={{ limit: 25, ...filters, search: search || undefined }} disabled={query.isFetching || !!query.error} />
       </div>
 
-      <Card styles={{ body: { padding: 24 } }}>
+      <Card title="Bộ lọc" styles={{ body: { padding: 24 } }}>
         <Form form={filterForm} layout="vertical" className="flex min-w-0 flex-col gap-4" onValuesChange={() => {
           const values = filterForm.getFieldsValue(true) as Record<string, string | undefined>;
           setFilters(current => ({
@@ -91,6 +91,15 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
                   setPage(1);
                 }}
                 placeholder={`Tìm theo mã ${recordNames[resource]} hoặc ghi chú`}
+              />
+            </Form.Item>
+            <Form.Item name="warehouseId" label="Kho">
+              <Select allowClear showSearch optionFilterProp="label" placeholder="Tất cả kho"
+                loading={optionQuery.isFetching}
+                options={optionQuery.data?.warehouses.map(warehouse => ({
+                  value: warehouse._id,
+                  label: warehouse.name || warehouse.code || warehouse._id,
+                }))}
               />
             </Form.Item>
             <WorkflowFilterFields resource={resource} section="primary" />

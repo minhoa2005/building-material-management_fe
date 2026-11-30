@@ -7,20 +7,22 @@ import { WorkflowCreatePage } from './create';
 import { SupplierIssueWorkspace } from '@features/goods-issues/SupplierIssueWorkspace';
 import type { GoodsIssue } from '@features/goods-issues/api';
 import type { WorkflowDocument } from './api';
-const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[], command: vi.fn() }));
+const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], role: 'warehouse', document: {} as WorkflowDocument, error: undefined as unknown, items: [] as WorkflowDocument[], command: vi.fn(), getEvidence: vi.fn() }));
 vi.mock('@shared/hooks', () => ({ useCurrentRole: () => state.role }));
 vi.mock('./api', () => ({
   useWorkflowListQuery: (args: Record<string, unknown>) => { state.calls.push(args); return { data: { items: state.items, total: 60 }, error: state.error, refetch: vi.fn() }; },
   useWorkflowDetailQuery: () => ({ data: state.error ? undefined : state.document, currentData: state.error ? undefined : state.document, error: state.error, refetch: vi.fn() }),
-  useWorkflowOptionsQuery: () => ({ data: { warehouses: [], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
+  useWorkflowOptionsQuery: () => ({ data: { warehouses: [{ _id: 'wh1', name: 'Kho mẫu' }], locations: [], lots: [], parties: [], sourceDocuments: [], sourceLines: [], balances: [], accounts: [], conversions: [], permissions: state.role === 'warehouse' ? ['customer_return:inspect', 'customer_return:post', 'defect:create', 'defect:execute', 'supplier_return:create', 'supplier_return:dispatch'] : state.role === 'sales' ? ['customer_return:accept', 'customer_return:create'] : state.role === 'owner' ? ['defect:approve', 'customer_return:approve_exception'] : ['supplier_return:record_agreement', 'supplier_return:close'] } }),
   useWorkflowCommandMutation: () => [state.command, { isLoading: false }],
-  useLazyWorkflowEvidenceQuery: () => [vi.fn(), { isFetching: false }],
+  useLazyReturnDraftReviewQuery: () => [vi.fn(), {}],
+  useLazyWorkflowEvidenceQuery: () => [state.getEvidence, { isFetching: false }],
   useWorkflowTraceQuery: () => ({}),
   useWorkflowLookupQuery: () => ({ currentData: { items: [], total: 0 } }),
 }));
 function detail(resource: 'customer-returns' | 'supplier-returns', search = '') {
-  return render(<MemoryRouter initialEntries={[`/records/test${search}`]}><Routes>
-    <Route path="/records/:id" element={<WorkflowDetailPage resource={resource} />} />
+  return render(<MemoryRouter initialEntries={[`${resource === 'customer-returns' ? '/returns' : '/supplier-returns'}/test${search}`]}><Routes>
+    <Route path={resource === 'customer-returns' ? '/returns/:id' : '/supplier-returns/:id'} element={<WorkflowDetailPage resource={resource} />} />
+    <Route path={resource === 'customer-returns' ? '/returns/:id/edit' : '/supplier-returns/:id/edit'} element={<WorkflowDetailPage resource={resource} editDraft />} />
     <Route path="/goods-issues/PXGH-TEST" element={<p>Đã mở PXGH nháp</p>} />
   </Routes></MemoryRouter>);
 }
@@ -40,6 +42,15 @@ describe('API return workflow screens', () => {
     expect(screen.getByRole('link', { name: 'CR-API-01' })).toHaveAttribute('href', '/returns/test');
     expect(screen.queryByRole('button', { name: 'Tạo hồ sơ' })).not.toBeInTheDocument();
   });
+  it.each(['customer-returns', 'supplier-returns', 'failed-deliveries', 'defects'] as const)('filters %s by warehouse and resets the filter', (resource) => {
+    render(<MemoryRouter><WorkflowListPage resource={resource} /></MemoryRouter>);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho' }));
+    fireEvent.click(screen.getByText('Kho mẫu', { exact: true }));
+    expect(state.calls.at(-1)).toMatchObject({ resource, page: 1, filters: { warehouseId: 'wh1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, filters: {} });
+  });
+
   it('keeps API errors visible instead of substituting demo records', () => {
     state.error = { status: 404, data: { message: 'Outside warehouse scope' } }; detail('customer-returns');
     expect(screen.getByText('Outside warehouse scope')).toBeInTheDocument();
@@ -56,9 +67,8 @@ describe('API return workflow screens', () => {
       { _id: 'line-1', productId: 'product-1', qtyBase: '5', productNameSnapshot: 'Gạch mẫu', lotCode: 'LOT-01', baseUnitsPerPackage: '4', baseUnitSnapshot: 'Viên' },
     ];
     detail('customer-returns');
-    expect(screen.getByText('Kiểm hàng trả').closest('[aria-current]')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Nhập hàng hoặc bàn giao lại')).toBeVisible();
-    expect(screen.queryByText('Quyết định trả hàng')).not.toBeInTheDocument();
+    expect(screen.getByText('Đang mở', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chấp nhận trả hàng' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' }));
     expect(screen.getByRole('heading', { name: 'Kiểm hàng khách trả' })).toBeInTheDocument();
     expect(screen.getByText('Thông tin chung')).toBeInTheDocument();
@@ -84,6 +94,12 @@ describe('API return workflow screens', () => {
         lines: [{ _id: batch + '-line', productId: 'p', qtyBase: '1', inspectionId: batch + '-check' }],
       })),
     };
+    detail('customer-returns');
+    fireEvent.click(screen.getByText('Chứng từ liên quan (4)', { exact: true }));
+    const secondBatch = screen.getByText('Đợt 2', { exact: true }).closest('tr')!;
+    expect(within(secondBatch).getByText(/PNKT-second/)).toHaveAttribute('href', '/receipts/second-receipt?kind=CUSTOMER_RETURN');
+    expect(within(secondBatch).queryByText(/PNKT-first/)).not.toBeInTheDocument();
+    cleanup();
     detail('customer-returns', '?inspectionRecord=second-check');
     expect(screen.getByRole('link', { name: 'Phiếu nhập' })).toHaveAttribute('href', '/receipts/second-receipt?kind=CUSTOMER_RETURN');
     expect(screen.queryByRole('link', { name: 'PNKT-first' })).not.toBeInTheDocument();
@@ -232,6 +248,9 @@ describe('API return workflow screens', () => {
       <Route path="/supplier-returns/:id" element={<WorkflowDetailPage resource="supplier-returns" />} />
       <Route path="/goods-issues/:id" element={<SupplierIssueWorkspace doc={issue} readError={false} refresh={vi.fn()} />} />
     </Routes></MemoryRouter>);
+    fireEvent.click(screen.getByText('Chứng từ liên quan (2)', { exact: true }));
+    const batch = screen.getByText('Đợt 1', { exact: true }).closest('tr')!;
+    expect(within(batch).getByText(new RegExp(draft))).toHaveAttribute('href', `/goods-issues/${draft}`);
     const link = screen.getByRole('link', { name: 'Mở phiếu xuất nháp' });
     expect(link).toHaveAttribute('href', `/goods-issues/${draft}`);
     fireEvent.click(link);
@@ -251,7 +270,7 @@ describe('API return workflow screens', () => {
   it('shows customer return reasons to reviewers', () => {
     state.document.lines = [{ _id: 'line-1', productId: 'product-1', productNameSnapshot: 'Gạch mẫu', qtyBase: '1', baseUnitSnapshot: 'Viên', details: { reason: 'Khách trả do sai màu' } }];
     detail('customer-returns');
-    expect(screen.getByRole('columnheader', { name: 'Lý do trả' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tiến độ Gạch mẫu' }));
     expect(screen.getByText('Khách trả do sai màu')).toBeInTheDocument();
   });
   it('Sales decides an inspected CR; an Owner cannot override an excluded assessment', () => {
@@ -368,10 +387,97 @@ describe('API return workflow screens', () => {
   });
 
   it('keeps history available in the document tabs', async () => {
-    state.document.history = [{ eventAt: '2026-11-12T12:00:00Z', action: 'CREATED', details: 'Original request' }];
+    state.document.history = [{ eventAt: '2026-11-12T12:00:00Z', action: 'CREATED', details: 'Original request', actorSnapshot: { username: 'Sales mẫu' } }];
     detail('customer-returns');
-    fireEvent.click(screen.getByRole('tab', { name: 'Lịch sử (1)' }));
+    fireEvent.click(screen.getByText('Lịch sử & chứng cứ', { exact: true }));
     expect(await screen.findByText(/Original request/)).toBeInTheDocument();
+    expect(screen.getByText('Sales mẫu')).toBeInTheDocument();
+  });
+
+  it.each(['customer-returns', 'supplier-returns'] as const)('shows the request overview and opens the line table for %s', (resource) => {
+    state.document.canEditDraft = true;
+    state.document.workflowStatus = 'DRAFT';
+    state.document.lines = [
+      { _id: 'line-1', productId: 'brick', qtyBase: '6', baseUnitSnapshot: 'Viên', productNameSnapshot: 'Gạch mẫu', progress: { requested: '6', remaining: '6' } },
+      { _id: 'line-2', productId: 'brick', qtyBase: '3', baseUnitSnapshot: 'Viên' },
+      { _id: 'line-3', productId: 'other', qtyBase: '1', baseUnitSnapshot: 'm²' },
+    ];
+    detail(resource);
+    expect(screen.getByRole('heading', { name: /Đề nghị.*CR-API-01/ })).toBeInTheDocument();
+    expect(screen.getByText('Thông tin chung', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Theo dõi tình trạng', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Số đợt kiểm', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Bản nháp', { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: resource === 'customer-returns' ? 'Đã nhập' : 'Đã bàn giao' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.getByRole('tab', { name: 'Tiến độ mặt hàng', selected: true })).toBeInTheDocument();
+    if (resource === 'customer-returns') {
+      fireEvent.click(screen.getByRole('button', { name: 'Xem tiến độ Gạch mẫu' }));
+      expect(screen.getByText('Tiến độ số lượng')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Chứng từ liên quan (0)', { exact: true }));
+      expect(screen.getByText('Chưa có chứng từ liên quan')).toBeInTheDocument();
+      expect(screen.queryByText('Chưa có đợt kiểm')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('Lịch sử & chứng cứ', { exact: true }));
+      expect(screen.getByText('Chứng cứ (0)')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Tiến độ mặt hàng', { exact: true }));
+    }
+    expect(screen.getByRole('columnheader', { name: 'Số lượng đề nghị' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Sửa bản nháp' }));
+    expect(screen.getByRole('heading', { name: /Cập nhật đề nghị.*CR-API-01/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gửi đề nghị' })).toBeEnabled();
+  });
+
+
+  it.each([
+    ['customer-returns', 'CUSTOMER_RETURN', 'Đã nhập', 'Chưa mang đến', { requested: '9', received: '6', remaining: '0', awaitingArrival: '3' }],
+    ['supplier-returns', 'SUPPLIER_RETURN', 'Đã bàn giao', 'Còn bàn giao', { requested: '9', agreed: '9', dispatched: '6', acknowledged: '5', remaining: '3' }],
+  ] as const)('puts operational quantities in the main table for %s', (resource, documentKind, posted, remaining, progress) => {
+    state.document = { ...state.document, documentKind, workflowStatus: 'PARTIAL',
+      lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '9', baseUnitSnapshot: 'Viên', progress }] };
+    detail(resource);
+    expect(screen.getByText('Thông tin chung', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Theo dõi tình trạng', { exact: true })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.getByRole('tab', { name: 'Tiến độ mặt hàng', selected: true })).toBeInTheDocument();
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByRole('columnheader', { name: posted })).toBeInTheDocument();
+    expect(within(panel).getByRole('columnheader', { name: remaining })).toBeInTheDocument();
+    expect(within(panel).getByText('6 Viên')).toBeInTheDocument();
+    expect(within(panel).getByText('3 Viên')).toBeInTheDocument();
+  });
+
+
+  it.each(['customer-returns', 'supplier-returns'] as const)('downloads original evidence names for %s', async (resource) => {
+    const filename = 'Ảnh kiểm hàng đợt 2 (bản gốc).png';
+    const signed = 'https://evidence.example.invalid/file';
+    const download = vi.fn();
+    const fetchFile = vi.fn().mockResolvedValue(new Response(new Blob(['original'], { type: 'image/png' })));
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      download(this.href, this.download);
+    });
+    vi.stubGlobal('fetch', fetchFile);
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL() { return 'blob:original-evidence'; }
+      static revokeObjectURL() {}
+    });
+    state.getEvidence.mockReturnValue({ unwrap: async () => ({ url: signed }) });
+    state.document.evidence = [{ _id: 'photo', originalName: filename, mediaType: 'image/png' }];
+    try {
+      detail(resource);
+      fireEvent.click(screen.getByText('Lịch sử & chứng cứ', { exact: true }));
+      fireEvent.click(screen.getByText(filename, { exact: true }));
+      await waitFor(() => expect(download).toHaveBeenCalledWith('blob:original-evidence', filename));
+      expect(state.getEvidence).toHaveBeenCalledWith({ id: 'test', evidenceId: 'photo' });
+      expect(fetchFile).toHaveBeenCalledWith(signed, expect.anything());
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      click.mockRestore();
+      open.mockRestore();
+      vi.unstubAllGlobals();
+      state.getEvidence.mockReset();
+    }
   });
 
 });

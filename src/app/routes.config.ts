@@ -928,6 +928,11 @@ export const routesConfig: AppRouteItem[] = [
     meta: { title: 'Tạo yêu cầu khách trả hàng', requiresAuth: true, requiredPermission: 'customer_return:create' },
   },
   {
+    path: '/returns/:id/edit',
+    lazyComponent: lazy(() => import('@features/return-workflows/customer-pages').then(m => ({ default: m.ReturnsEditPage }))),
+    meta: { title: 'Cập nhật đề nghị khách trả', requiresAuth: true, requiredPermission: 'customer_return:create' },
+  },
+  {
     path: '/returns/:id',
     lazyComponent: lazy(() => import('@features/return-workflows/customer-pages').then(m => ({ default: m.ReturnsDetailPage }))),
     meta: { title: 'Chi tiết hàng khách trả', requiresAuth: true, requiredPermission: 'customer_return:read' },
@@ -942,6 +947,11 @@ export const routesConfig: AppRouteItem[] = [
       requiresAuth: true,
       requiredPermission: 'supplier_return:create',
     },
+  },
+  {
+    path: '/supplier-returns/:id/edit',
+    lazyComponent: lazy(() => import('@features/return-workflows/pages').then(m => ({ default: m.SupplierReturnsEditPage }))),
+    meta: { title: 'Cập nhật đề nghị trả NCC', requiresAuth: true, requiredPermission: 'supplier_return:create' },
   },
   {
     path: '/supplier-returns/:id',

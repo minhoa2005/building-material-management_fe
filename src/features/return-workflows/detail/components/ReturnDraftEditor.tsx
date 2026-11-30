@@ -1,3 +1,4 @@
+import { SolutionOutlined } from '@ant-design/icons';
 import { useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@shared/ui';
 import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
@@ -11,8 +12,8 @@ import { ReturnProductCell } from '../../ReturnProductCell';
 type DraftForm = { note: string; plannedDate?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
-export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: {
-  doc: WorkflowDocument; resource: Resource; canLinkStocktake?: boolean; onSaved: () => void;
+export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, onSaved }: {
+  doc: WorkflowDocument; resource: Resource; warehouse: string; canLinkStocktake?: boolean; onSaved: () => void;
 }) {
   const [form] = Form.useForm<DraftForm>();
   const [command, { isLoading }] = useWorkflowCommandMutation();
@@ -67,42 +68,53 @@ export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: 
     } catch (error) { setFailure(errorText(error)); setConfirm(undefined); }
   }
 
-  return <Card title="Sửa bản nháp">
-    <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
+  return <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
       plannedDate: doc.header?.plannedDate ?? '',
       note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
-      <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)} className="max-w-sm">
-        <Input type="date" />
-      </Form.Item>
-      <Table<Line> rowKey="_id" dataSource={lines} pagination={false} columns={[
-        { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
-        { title: 'Lô', dataIndex: 'lotCode' },
-        { title: 'Số lượng đề nghị', render: (_, line, index) => <Form.Item name={['quantities', index]} rules={[...required, {
-          validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
-        }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} /></Form.Item> },
-        ...(!supplier ? [{ title: 'Lý do trả', render: (_: unknown, _line: Line, index: number) =>
-          <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
-      ]} />
-      {supplier && canLinkStocktake && lines.some(line => line.details?.ownerType === 'STORE') && (
-        <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
-          <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
-            filters={{ warehouseId: doc.header?.warehouseId, purpose: 'supplier-returns' }}
-            selectedRow={doc.relatedStocktake && { _id: doc.relatedStocktake.id, documentNo: doc.relatedStocktake.documentNo }} />
-        </Form.Item>
-      )}
-      <Form.Item name="note" label="Ghi chú / lý do hủy" rules={confirm === 'cancel' || supplier ? required : undefined}>
-        <Input.TextArea />
-      </Form.Item>
       {failure && <Alert type="error" showIcon message={failure} />}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
-        <Button type="primary" onClick={() => void form.validateFields().then(() => {
-          setReviewed(false);
-          setConfirm('submit');
-          void readReview({ resource, id: doc._id });
-        }, () => undefined)}>Gửi đề nghị</Button>
-        <Button variant="outline" onClick={() => setConfirm('cancel')}>Hủy bản nháp</Button>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <Card className="min-w-0 border-border-divider xl:col-span-8 2xl:col-span-9">
+          <h3 className="mb-4 border-b border-border-divider pb-3 text-base font-semibold">Danh sách sản phẩm</h3>
+          <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: 640 }} columns={[
+            { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
+            { title: 'Lô', dataIndex: 'lotCode', width: 120, className: 'break-words' },
+            { title: 'Số lượng đề nghị', width: 190, render: (_, line, index) => <Form.Item name={['quantities', index]} rules={[...required, {
+              validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
+            }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} /></Form.Item> },
+            ...(!supplier ? [{ title: 'Lý do trả', width: 140, render: (_: unknown, _line: Line, index: number) =>
+              <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
+          ]} />
+        </Card>
+        <Card className="min-w-0 border-border-divider xl:col-span-4 2xl:col-span-3">
+          <h3 className="mb-4 flex items-center gap-2 border-b border-border-divider pb-3 text-base font-semibold">
+            <SolutionOutlined aria-hidden /> Thông tin yêu cầu
+          </h3>
+          <Form.Item label={supplier ? 'Kho xuất' : 'Kho tiếp nhận'}><Input value={warehouse} readOnly /></Form.Item>
+          <Form.Item label={supplier ? 'Nhà cung cấp' : 'Khách hàng'}><Input value={doc.counterpartyName || '—'} readOnly /></Form.Item>
+          <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)}>
+            <Input type="date" />
+          </Form.Item>
+          {supplier && canLinkStocktake && lines.some(line => line.details?.ownerType === 'STORE') && (
+            <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
+              <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
+                filters={{ warehouseId: doc.header?.warehouseId, purpose: 'supplier-returns' }}
+                selectedRow={doc.relatedStocktake && { _id: doc.relatedStocktake.id, documentNo: doc.relatedStocktake.documentNo }} />
+            </Form.Item>
+          )}
+          <Form.Item name="note" label="Ghi chú / lý do hủy" rules={confirm === 'cancel' || supplier ? required : undefined}>
+            <Input.TextArea />
+          </Form.Item>
+          <div className="grid gap-2 border-t border-border-divider pt-4">
+            <Button variant="outline" onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
+            <Button type="primary" onClick={() => void form.validateFields().then(() => {
+              setReviewed(false);
+              setConfirm('submit');
+              void readReview({ resource, id: doc._id });
+            }, () => undefined)}>Gửi đề nghị</Button>
+            <Button variant="outline" onClick={() => setConfirm('cancel')}>Hủy bản nháp</Button>
+          </div>
+        </Card>
       </div>
       <Modal title={confirm === 'cancel' ? 'Hủy bản nháp' : 'Kiểm tra trước khi gửi'} open={Boolean(confirm)} confirmLoading={isLoading}
         okText={confirm === 'cancel' ? 'Xác nhận hủy' : 'Xác nhận gửi'}
@@ -126,6 +138,5 @@ export function ReturnDraftEditor({ doc, resource, canLinkStocktake, onSaved }: 
           {hasOverlap && <Checkbox checked={reviewed} onChange={event => setReviewed(event.target.checked)}>Đã kiểm tra phần hàng đang được giữ hoặc đã dùng hạn mức</Checkbox>}
         </>}
       </Modal>
-    </Form>
-  </Card>;
+  </Form>;
 }
