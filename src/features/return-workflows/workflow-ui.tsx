@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Upload, message } from '@shared/ui';
 import { useWorkflowCommandMutation } from './api';
 
@@ -65,13 +65,23 @@ export function EvidenceFile({ value, onChange, label = 'Chọn ảnh hoặc PDF
     <Button>{label}</Button><span className="ml-3">PNG, JPEG hoặc PDF, tối đa 5 MB</span>
   </Upload>;
 }
-export function EvidenceUpload({ documentId, onUploaded }: { documentId: string; onUploaded?: (id?: string) => void }) {
+export function useEvidenceCommandVersion(documentVersion: number) {
+  const uploadedVersion = useRef(documentVersion);
+  const commandVersion = () => Math.max(documentVersion, uploadedVersion.current);
+  const recordUpload = (ownerRevision?: number) => {
+    // A gap can contain a business change by another user. Only advance across our own upload.
+    if (ownerRevision === commandVersion()) uploadedVersion.current = ownerRevision + 1;
+  };
+  return { commandVersion, recordUpload };
+}
+
+export function EvidenceUpload({ documentId, onUploaded }: { documentId: string; onUploaded?: (id?: string, ownerRevision?: number) => void }) {
   const [mutate, state] = useWorkflowCommandMutation();
   const [filename, setFilename] = useState('');
   return <div className="space-y-2"><Upload accept="image/png,image/jpeg,application/pdf" showUploadList={false} disabled={state.isLoading} beforeUpload={async file => {
     if (!validFile(file)) return false;
     const body = new FormData(); body.append('file', file);
-    try { const result = await mutate({ path: `return-workflows/${documentId}/evidence`, body }).unwrap(); setFilename(file.name); message.success('Đã lưu chứng cứ'); onUploaded?.(result.data?._id); } catch (error) { message.error(errorText(error)); }
+    try { const result = await mutate({ path: `return-workflows/${documentId}/evidence`, body }).unwrap(); onUploaded?.(result.data?._id, result.data?.ownerRevision); setFilename(file.name); message.success('Đã lưu chứng cứ'); } catch (error) { message.error(errorText(error)); }
     return false;
   }}><Button type="default" loading={state.isLoading}>Thêm chứng cứ</Button></Upload>{filename && <p>Đã lưu: {filename}</p>}</div>;
 }

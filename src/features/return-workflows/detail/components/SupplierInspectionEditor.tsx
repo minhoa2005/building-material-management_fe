@@ -4,7 +4,7 @@ import { Alert, Button, Card, Form, Input, Modal, Select, Table } from '@shared/
 import { useWorkflowCommandMutation, type Line, type SupplierInspection, type WorkflowDocument, type WorkflowCommandResult } from '../../api';
 import { quantityError, quantityUnits } from '../../quantity';
 import { quantityLabel } from '../../WorkflowQuantity';
-import { EvidenceUpload, errorText, required } from '../../workflow-ui';
+import { EvidenceUpload, errorText, required, useEvidenceCommandVersion } from '../../workflow-ui';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
@@ -27,6 +27,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
   const [error, setError] = useState('');
   const [review, setReview] = useState<Values>();
   const prior = useRef({ fingerprint: '', key: '' });
+  const { commandVersion, recordUpload } = useEvidenceCommandVersion(doc.version);
   const lines = (doc.lines ?? []).filter(line => Number(line.progress?.remaining || '0') > 0);
   const confirmed = inspection?.status === 'CONFIRMED';
   const quantities = Form.useWatch('quantities', form);
@@ -48,7 +49,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
     }) : undefined;
     if (rows?.some(row => row == null)) { setError('Mỗi phần phải lớn hơn 0 và tổng các phần không được vượt giới hạn dòng nguồn.'); return; }
     const payload = {
-      expectedVersion: doc.version, note: values.note,
+      expectedVersion: commandVersion(), note: values.note,
       ...(action === 'draft' && { saveDraft: true }),
       ...(inProgress && { evidenceIds: values.evidenceIds, lines: rows }),
     };
@@ -120,7 +121,8 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
             <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng" rules={required}>
               <Select mode="multiple" disabled={confirmed} options={doc.evidence?.map(file => ({ value: file._id, label: file.originalName }))} />
             </Form.Item>
-            {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={id => {
+            {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {
+              recordUpload(ownerRevision);
               if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') ?? []), id]);
             }} />}
           </div>

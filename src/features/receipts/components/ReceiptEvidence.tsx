@@ -3,7 +3,7 @@ import { Button, Upload, message } from '@shared/ui';
 import { commandError } from '@shared/lib/commandReceipt';
 import { useUploadReceiptEvidenceMutation } from '../api/receiptsApi';
 
-export function ReceiptEvidence({ id, disabled, onUploaded, onBusy }: { id: string; disabled?: boolean; onUploaded?: (id: string) => void; onBusy?: (busy: boolean) => void }) {
+export function ReceiptEvidence({ id, disabled, onUploaded, onBusy }: { id: string; disabled?: boolean; onUploaded?: (id: string, ownerRevision?: number) => void; onBusy?: (busy: boolean) => void }) {
   const [upload, { isLoading }] = useUploadReceiptEvidenceMutation();
   return <Upload accept="image/png,image/jpeg,application/pdf" showUploadList={false} disabled={disabled || isLoading}
     beforeUpload={async file => {
@@ -14,7 +14,7 @@ export function ReceiptEvidence({ id, disabled, onUploaded, onBusy }: { id: stri
       onBusy?.(true);
       try {
         const { data } = await upload({ id, file }).unwrap();
-        onUploaded?.(data._id);
+        onUploaded?.(data._id, data.ownerRevision);
         message.success(`Đã đính kèm ${file.name}`);
       } catch (error) {
         message.error(commandError(error, 'Không tải được tệp đính kèm'));

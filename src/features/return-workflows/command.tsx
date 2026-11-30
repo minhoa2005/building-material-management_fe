@@ -8,7 +8,7 @@ import { Alert, Button, Card, Form, Input, Modal, Select, Table, Typography, mes
 import { type WorkflowDocument, type WorkflowOptions, type WorkflowCommandResult, useWorkflowCommandMutation } from './api';
 import { RecordPicker } from './RecordPicker';
 import { quantityUnits, quantityError, receiptPackagingOptions, receiptPortions, volumeError } from './quantity';
-import { EvidenceUpload, errorText, required, status, type Resource, type Values } from './workflow-ui';
+import { EvidenceUpload, errorText, required, status, useEvidenceCommandVersion, type Resource, type Values } from './workflow-ui';
 import { ReturnProductCell } from './ReturnProductCell';
 import { CustomerReturnInspectionRows } from './detail/components/CustomerReturnInspectionRows';
 import { ReturnInspectionOverview } from './detail/components/ReturnInspectionOverview';
@@ -18,6 +18,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const [planId, setPlanId] = useState(plans[0]?.document._id);
   const activePlan = plans.find(plan => plan.document._id === planId) ?? plans[0] ?? doc.dispositions?.[0];
   const [form] = Form.useForm<Values>(); const [mutate, state] = useWorkflowCommandMutation(); const pending = useRef({ fingerprint: '', key: '', version: doc.version });
+  const { commandVersion, recordUpload } = useEvidenceCommandVersion(doc.version);
   const [submitError, setSubmitError] = useState(''); const [review, setReview] = useState<Values>();
   const retry = useRetryableCommand();
   const busy = useRef(false);
@@ -72,7 +73,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
     setSubmitError('');
     try {
       const fingerprint = JSON.stringify({ values, inspectionDraft });
-      if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID(), version: doc.version };
+      if (pending.current.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID(), version: commandVersion() };
       const prepared = { ...values, lines: values.lines?.map(({ packagingState, measuredVolumeMm3, ...line }) => ({ ...line, lineId: line.lineId, qtyBase: line.qtyBase, portions: receiptPortions(packagingState, line.qtyBase, measuredVolumeMm3) })) };
       let body: Record<string, unknown> = { ...prepared, expectedVersion: pending.current.version, idempotencyKey: pending.current.key };
       if (action === 'decision') {
@@ -88,7 +89,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
         recipientName: typeof values.recipientName === 'string' ? values.recipientName.trim() || undefined : undefined,
         lines: values.lines?.map(({ lineId, qtyBase }) => ({ lineId, qtyBase })),
       };
-      if (inspectionDraft === 'cancel') body = { expectedVersion: doc.version, idempotencyKey: pending.current.key, note: values.note };
+      if (inspectionDraft === 'cancel') body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, note: values.note };
       if (postingDraftId) body.postingDraftId = postingDraftId;
       const suffix = inspectionDraft === 'dispatch-draft' ? 'posting-draft' : inspectionDraft === 'cancel' ? 'inspection/cancel' : action === 'short-close' && supplierReturn ? 'close' : action;
       const path = `${resource}/${doc._id}/${suffix}`;
@@ -120,7 +121,10 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const recipientFields = <Form.Item name="recipientName" label="Người thực nhận bàn giao" rules={required}><Input /></Form.Item>;
   const evidenceFields = evidenceNeeded ? <>
     <Form.Item name="evidenceIds" label="Bằng chứng của chứng từ" rules={required}><Select mode="multiple" options={doc.evidence?.map((x, i) => ({ value: x._id || x.id, label: `Ảnh ${i + 1}, ${x.uploadedAt || ''}` }))} /></Form.Item>
-    {evidenceNeeded && !locked && <div className="mb-4"><EvidenceUpload documentId={doc._id} onUploaded={id => { if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') || []), id]); }} /></div>}
+    {!locked && <div className="mb-4"><EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {
+      recordUpload(ownerRevision);
+      if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') || []), id]);
+    }} /></div>}
   </> : null;
   const noteField = <Form.Item name="note" label="Lý do / ghi chú" rules={required}><Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} style={{ resize: 'none' }} /></Form.Item>;
   const submitButton = <Button htmlType="submit" type="primary" loading={state.isLoading}

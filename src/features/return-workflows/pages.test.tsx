@@ -120,6 +120,40 @@ describe('API return workflow screens', () => {
     expect(quantity()).toHaveValue('1');
     expect(note()).toHaveValue('Đã kiểm một viên');
   });
+  it.each([
+    { revisions: [1, 2], expectedVersion: 3 },
+    { revisions: [3], expectedVersion: 1 },
+  ])('confirms a supplier agreement with its own evidence revisions $revisions before the detail refresh', async ({ revisions, expectedVersion }) => {
+    state.role = 'accountant';
+    state.document = { ...state.document, documentKind: 'SUPPLIER_RETURN', workflowStatus: 'AGREEMENT_PENDING',
+      lines: [{ _id: 'line', productId: 'p', qtyBase: '4', baseUnitSnapshot: 'Viên', progress: { requested: '4', remaining: '0' } }] };
+    const attachments = revisions.map(ownerRevision => ({ _id: `photo-${ownerRevision}`, ownerRevision }));
+    const uploaded = [...attachments];
+    state.command.mockReset().mockImplementation(({ path }) => ({ unwrap: async () => ({
+      data: path.endsWith('/evidence') ? uploaded.shift() : {},
+    }) }));
+    detail('supplier-returns');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác minh thỏa thuận NCC' }));
+    const form = within(screen.getByRole('dialog', { name: 'Xác minh thỏa thuận NCC' }));
+    const quantity = form.getByRole('textbox', { name: 'Số lượng thực tế (Viên)' });
+    const note = form.getByRole('textbox', { name: 'Lý do / ghi chú' });
+    fireEvent.change(quantity, { target: { value: '4' } });
+    fireEvent.change(note, { target: { value: 'NCC đồng ý nhận 4 viên' } });
+    fireEvent.change(form.getByRole('textbox', { name: 'Số / nội dung thỏa thuận NCC' }), { target: { value: 'XN-001' } });
+    for (const { _id } of attachments) {
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['proof'], `${_id}.png`, { type: 'image/png' })] } });
+      expect(await form.findByText(`Đã lưu: ${_id}.png`)).toBeInTheDocument();
+    }
+    expect(quantity).toHaveValue('4');
+    expect(note).toHaveValue('NCC đồng ý nhận 4 viên');
+    fireEvent.click(form.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận thực hiện' }));
+    await waitFor(() => expect(state.command).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: 'supplier-returns/test/agreement',
+      body: expect.objectContaining({ expectedVersion, evidenceIds: attachments.map(({ _id }) => _id), note: 'NCC đồng ý nhận 4 viên',
+        lines: [expect.objectContaining({ lineId: 'line', qtyBase: '4' })] }),
+    })));
+  });
   it('opens the assessment for a row with missing required fields on confirmation', async () => {
     state.document = { ...state.document, header: { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' }, arrivalLineIds: ['arrival'],
       lines: [{ _id: 'arrival', productId: 'p', qtyBase: '4', baseUnitSnapshot: 'Viên' }] };
