@@ -1,15 +1,17 @@
 import { SolutionOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@shared/ui';
-import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type WorkflowDocument } from '../../api';
+import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type LookupRow, type WorkflowDocument } from '../../api';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { errorText, required, ReturnPlannedDateField, type Resource } from '../../workflow-ui';
-import { customerReturnQuantityLimits, quantityError } from '../../quantity';
+import { customerReturnQuantityLimits, normalizeReturnRequestQuantity, quantityError } from '../../quantity';
 import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
+import { InlineReturnItems } from '../../InlineReturnItems';
 
-type DraftForm = { note: string; plannedDate?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
+type SupplierDraftLine = { originLineId?: string; balanceId?: string; defectHoldId?: string; enteredQty?: string; enteredUnit?: string };
+type DraftForm = { lines?: SupplierDraftLine[]; note: string; plannedDate?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
 export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, onSaved }: {
@@ -24,7 +26,28 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   const pending = useRef({ fingerprint: '', key: '' });
   const supplier = resource === 'supplier-returns';
   const lines = doc.lines ?? [];
-  const quantities = Form.useWatch('quantities', form) ?? [];
+  const editStockLines = supplier && lines.some(line => line.details?.ownerType === 'STORE');
+  const initialStockLines: SupplierDraftLine[] = lines.map(line => ({
+    originLineId: line.details?.originLineId, balanceId: line.details?.sourceBalanceId,
+    defectHoldId: line.details?.defectHoldId, enteredQty: line.qtyBase,
+  }));
+  const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>(() => Object.fromEntries(lines.flatMap((line, index) => {
+    const id = line.details?.originLineId;
+    return id ? [[index, { ...line, _id: id, productCode: line.productSku, documentNo: line.sources?.[0]?.documentId }]] : [];
+  })));
+  const [balances, setBalances] = useState<Record<string, LookupRow>>(() => Object.fromEntries(lines.flatMap(line => {
+    const id = line.details?.sourceBalanceId;
+    return id ? [[id, { ...line, _id: id, code: line.lotCode, lotId: line.lotId, locationCode: line.sourceBinCode,
+      productCode: line.productSku, ownerType: line.details?.ownerType }]] : [];
+  })));
+  const stockLines = Form.useWatch('lines', form) ?? initialStockLines;
+  const enteredQuantities = Form.useWatch('quantities', form) ?? [];
+  const quantities = editStockLines ? stockLines.map((line, index) =>
+    normalizeReturnRequestQuantity(line.enteredQty, line.enteredUnit, selectedLines[index]).qtyBase) : enteredQuantities;
+  const stockLinesChanged = editStockLines && (stockLines.length !== initialStockLines.length || stockLines.some((line, index) =>
+    line.originLineId !== initialStockLines[index]?.originLineId || line.balanceId !== initialStockLines[index]?.balanceId ||
+    line.defectHoldId !== initialStockLines[index]?.defectHoldId));
+  const hasStoreLine = stockLines.some(line => line.balanceId && balances[line.balanceId]?.ownerType === 'STORE');
   useEffect(() => {
     if (!supplier) void readReview({ resource, id: doc._id });
   }, [doc._id, doc.version, readReview, resource, supplier]);
@@ -45,16 +68,23 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
     const values = action === 'cancel' ? await form.validateFields(['note']).catch(() => undefined)
       : await form.validateFields().catch(() => undefined);
     if (!values) return;
+    const editedRows = editStockLines && action !== 'cancel' ? values.lines?.map(({ enteredQty, enteredUnit, ...source }, index) => ({
+      ...source, qtyBase: normalizeReturnRequestQuantity(enteredQty, enteredUnit, selectedLines[index]).qtyBase,
+    })) : undefined;
+    if (editedRows && new Set(editedRows.map(line => line.originLineId)).size !== editedRows.length) {
+      setFailure('Mỗi dòng chứng từ nguồn chỉ được chọn một lần.');
+      return;
+    }
     const payload = {
       expectedVersion: doc.version, ...((supplier || action === 'cancel') && { note: values.note }),
       ...(action !== 'cancel' && {
         warehouseId: doc.header?.warehouseId,
         plannedDate: values.plannedDate || null,
-        ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? values.relatedStocktakeId : doc.header?.relatedStocktakeId } : {
+        ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? (hasStoreLine ? values.relatedStocktakeId : undefined) : doc.header?.relatedStocktakeId } : {
           customerName: doc.header?.customerName, customerPhone: doc.header?.customerPhone,
           salesOrderReference: doc.header?.salesOrderReference,
         }),
-        lines: lines.map((line, index) => ({
+        lines: editedRows ?? lines.map((line, index) => ({
           qtyBase: values.quantities[index],
           ...(supplier ? {
             originLineId: line.details?.originLineId, balanceId: line.details?.sourceBalanceId,
@@ -79,12 +109,28 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   }
 
   return <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
+      lines: editStockLines ? initialStockLines : undefined,
       plannedDate: doc.header?.plannedDate ?? '',
       note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
       {failure && <Alert type="error" showIcon message={failure} />}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Card className="min-w-0 border-border-divider xl:col-span-8 2xl:col-span-9">
+        {editStockLines ? <div className="min-w-0 xl:col-span-8 2xl:col-span-9">
+          <InlineReturnItems supplier disabled={isLoading} filters={{
+            purpose: 'supplier-returns', warehouseId: doc.header?.warehouseId, supplierId: doc.header?.supplierId,
+          }} balances={balances} selectedLines={selectedLines}
+            onSelectBalance={row => setBalances(previous => ({ ...previous, [row._id]: row }))}
+            onSelect={(index, row) => setSelectedLines(previous => {
+              const next = { ...previous };
+              if (row) next[index] = row;
+              else delete next[index];
+              return next;
+            })}
+            onRemove={index => setSelectedLines(previous => Object.fromEntries(Object.entries(previous)
+              .filter(([key]) => Number(key) !== index)
+              .map(([key, row]) => [Number(key) > index ? Number(key) - 1 : Number(key), row])))}
+          />
+        </div> : <Card className="min-w-0 border-border-divider xl:col-span-8 2xl:col-span-9">
           <h3 className="mb-4 border-b border-border-divider pb-3 text-base font-semibold">Danh sách sản phẩm</h3>
           <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: 640 }} columns={[
             { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
@@ -98,7 +144,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
             ...(!supplier ? [{ title: 'Lý do trả', width: 140, render: (_: unknown, _line: Line, index: number) =>
               <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
           ]} />
-        </Card>
+        </Card>}
         <Card className="min-w-0 border-border-divider xl:col-span-4 2xl:col-span-3">
           <h3 className="mb-4 flex items-center gap-2 border-b border-border-divider pb-3 text-base font-semibold">
             <SolutionOutlined aria-hidden /> Thông tin yêu cầu
@@ -106,7 +152,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           <Form.Item label={supplier ? 'Kho xuất' : 'Kho tiếp nhận'}><Input value={warehouse} readOnly /></Form.Item>
           <Form.Item label={supplier ? 'Nhà cung cấp' : 'Khách hàng'}><Input value={doc.counterpartyName || '—'} readOnly /></Form.Item>
           <ReturnPlannedDateField supplier={supplier} existingDate={doc.header?.plannedDate} />
-          {supplier && canLinkStocktake && lines.some(line => line.details?.ownerType === 'STORE') && (
+          {supplier && canLinkStocktake && hasStoreLine && (
             <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
               <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
                 filters={{ warehouseId: doc.header?.warehouseId, purpose: 'supplier-returns' }}
@@ -118,7 +164,8 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           </Form.Item>
           <div className="grid gap-2 border-t border-border-divider pt-4">
             <Button variant="outline" disabled={exceedsCustomerLimit} onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
-            <Button type="primary" disabled={exceedsCustomerLimit} onClick={() => void form.validateFields().then(() => {
+            {stockLinesChanged && <p className="m-0 text-sm text-text-secondary">Lưu chỉnh sửa để kiểm tra hạn mức của các dòng mới trước khi gửi.</p>}
+            <Button type="primary" disabled={exceedsCustomerLimit || stockLinesChanged} onClick={() => void form.validateFields().then(() => {
               setReviewed(false);
               setConfirm('submit');
               void readReview({ resource, id: doc._id });

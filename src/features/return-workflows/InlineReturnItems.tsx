@@ -55,16 +55,21 @@ function AllowanceFacts({ index, label, row, facts }: { index: number; label: st
   </dl>;
 }
 
-export function InlineReturnItems({ filters, supplier, disabled, selectedLines, customerLimits, onSelect, onRemove }: {
+export function InlineReturnItems({ filters, supplier, disabled, selectedLines, balances, onSelectBalance, customerLimits, onSelect, onRemove }: {
   filters: LookupFilters;
   supplier: boolean;
   disabled: boolean;
   selectedLines: Record<number, LookupRow>;
+  balances?: Record<string, LookupRow>;
+  onSelectBalance?: (row: LookupRow) => void;
   customerLimits?: ReturnType<typeof customerReturnQuantityLimits>;
   onSelect: (index: number, row?: LookupRow) => void;
   onRemove: (index: number) => void;
 }) {
   const form = Form.useFormInstance();
+  const lines = Form.useWatch('lines', form) ?? [];
+  const balanceFor = (index: number) => balances?.[lines[index]?.balanceId];
+  const supplierFilters = (balance?: LookupRow) => ({ ...filters, lotId: balance?.lotId, balanceId: balance?._id });
   const sourceField = supplier ? 'originLineId' : 'salesIssueLineId';
 
   return <Form.List name="lines" rules={[{ validator: async (_, rows) => {
@@ -75,17 +80,33 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
       {filters.withoutSalesOrder && <p className="text-sm text-text-secondary">Chỉ hiện phiếu xuất bán độc lập và chứng từ giao ngoài đã xác minh.</p>}
       {!supplier && Object.values(selectedLines).some(row => row.returnAllowance) &&
         <p className="text-sm text-text-secondary">Hạn mức đã dùng gồm hàng đã trả và lượng còn giữ trên các đề nghị đã gửi.</p>}
-      <Table bordered size="small" rowKey="key" pagination={false} scroll={{ x: 1200 }} dataSource={fields}
+      <Table bordered size="small" rowKey="key" pagination={false} scroll={{ x: supplier ? 1350 : 1200 }} dataSource={fields}
         className="[&_tbody>tr>td.ant-table-cell]:align-top!"
         locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
           {
             title: 'Sản phẩm', key: 'product', width: 240, render: (_, { name }) => {
               const row = selectedLines[name];
-              return <ReturnRequestProductCell sku={row?.productCode} name={row?.name || row?.productNameSnapshot} unit={row?.unit} productImageUrl={row?.productImageUrl} />;
+              const product = row ?? balanceFor(name);
+              return <ReturnRequestProductCell sku={product?.productCode} name={product?.name || product?.productNameSnapshot} unit={product?.unit} productImageUrl={product?.productImageUrl} />;
             },
           },
+          ...(supplier ? [{ title: 'Hàng tồn theo lô và vị trí', width: 240, render: (_: unknown, { name }: { name: number }) => {
+            const balance = balanceFor(name);
+            const resetSource = () => {
+              form.setFieldValue(['lines', name, sourceField], undefined);
+              form.setFieldValue(['lines', name, 'enteredQty'], undefined);
+              form.setFieldValue(['lines', name, 'enteredUnit'], undefined);
+              form.setFieldValue(['lines', name, 'defectHoldId'], undefined);
+              onSelect(name, undefined);
+            };
+            return <Form.Item className="mb-0" name={[name, 'balanceId']} rules={required}>
+              <RecordPicker kind="balances" title="Hàng tồn" filters={filters} selectedRow={balance} disabled={disabled}
+                onChange={resetSource} onSelect={onSelectBalance} />
+            </Form.Item>;
+          } }] : []),
           { title: 'Dòng chứng từ nguồn', width: 260, render: (_, { name }) => {
             const row = selectedLines[name];
+            const balance = balanceFor(name);
             const allowance = row?.returnAllowance;
             const otherSource = Object.entries(selectedLines).find(([index]) => Number(index) !== name)?.[1];
             const documentId = filters.documentId || (filters.withoutSalesOrder ? otherSource?.documentId : undefined);
@@ -98,7 +119,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               onSelect(name, selected);
             };
             return <><Form.Item className="mb-0" name={[name, sourceField]} rules={required}>
-              <RecordPicker kind="sources" title="Dòng nguồn" selectedRow={row} filters={documentId ? { ...filters, documentId } : filters} disabled={disabled} compactDocument
+              <RecordPicker key={balance?._id} kind="sources" title="Dòng nguồn" selectedRow={row} filters={supplier ? supplierFilters(balance) : documentId ? { ...filters, documentId } : filters} disabled={disabled || (supplier && !balance)} compactDocument
                 onSelect={resetSource} onChange={value => { if (!value) resetSource(); }} />
             </Form.Item>
             {!supplier && row && allowance && <AllowanceFacts index={name} label="Hạn mức dòng chứng từ" row={row} facts={[
@@ -107,7 +128,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               ['Còn theo dòng', row.sourceAvailableQty ?? row.availableQty ?? undefined],
             ]} />}</>;
           } },
-          { title: 'Lô hàng', width: 190, render: (_, { name }) => {
+          ...(!supplier ? [{ title: 'Lô hàng', width: 190, render: (_: unknown, { name }: { name: number }) => {
             const row = selectedLines[name];
             if (!row?.sourceLots) return row?.manufacturerLot || row?.lotCode || '—';
             const lot = row.sourceLots.find(option => option.lotId === row.lotId);
@@ -127,7 +148,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               ['Đã dùng hạn mức', lot.claimedQty],
               ['Còn theo lô', lot.availableQty],
             ]} />}</>;
-          } },
+          } }] : []),
           { title: 'Số lượng đề nghị', width: 146, render: (_, { name }) => {
             const row = selectedLines[name];
             return <ReturnQuantityField index={name} source={row} requestLimit={customerLimits?.[name]}
@@ -139,7 +160,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
           } },
           supplier
             ? { title: 'Hàng lỗi giữ chỗ', render: (_, { name }) => <Form.Item className="mb-0" name={[name, 'defectHoldId']}>
-              <RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={disabled || !selectedLines[name]} />
+              <RecordPicker key={balanceFor(name)?._id} kind="holds" title="Báo cáo hàng lỗi" filters={supplierFilters(balanceFor(name))} disabled={disabled || !selectedLines[name]} />
             </Form.Item> }
             : { title: 'Lý do trả', render: (_, { name }) => <Form.Item className="mb-0" name={[name, 'reason']}>
               <Input.TextArea aria-label={'Lý do phần ' + (name + 1)} placeholder="Lý do của dòng (tùy chọn)" rows={2} disabled={disabled} />
