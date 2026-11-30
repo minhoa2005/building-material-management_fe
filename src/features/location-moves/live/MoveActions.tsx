@@ -26,7 +26,7 @@ export function MoveActions({
 }) {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [review, setReview] = useState<'confirm' | 'cancel' | null>(null);
+  const [review, setReview] = useState<'cancel' | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [confirm, confirmState] = useConfirmLiveLocationMoveMutation();
@@ -54,6 +54,7 @@ export function MoveActions({
     onClose?.();
   };
 
+  // Valid quantities are sent at once: the "Xác nhận số lượng" button is the confirmation, no second dialog (29/11/2026).
   const prepare = () => {
     const next: Record<string, string> = {};
     for (const line of remaining) {
@@ -68,18 +69,18 @@ export function MoveActions({
     if (!lines.length) next[remaining[0].id] = 'Nhập lượng vừa chuyển cho ít nhất một dòng.';
     setErrors(next);
     setError('');
-    if (!Object.keys(next).length) setReview('confirm');
+    if (!Object.keys(next).length) void submit('confirm');
     else document.getElementById('move-line-' + Object.keys(next)[0])?.querySelector('input')?.focus();
   };
 
-  const submit = async () => {
-    if (review === 'cancel' && !reason.trim()) {
+  const submit = async (mode: 'confirm' | 'cancel') => {
+    if (mode === 'cancel' && !reason.trim()) {
       setError('Nhập lý do hủy phần còn lại.');
       return;
     }
     setError('');
     try {
-      if (review === 'confirm') {
+      if (mode === 'confirm') {
         await retry.run(
           'confirm',
           { id: doc.id, body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), lines } },
@@ -177,27 +178,35 @@ export function MoveActions({
     </div>
   ) : null;
 
+  const alerts = (
+    <>
+      {error && <Alert type="error" title={error} />}
+      {retry.uncertain && (
+        <Alert
+          type="warning"
+          title="Chưa rõ kết quả. Thử lại sẽ kiểm tra cùng yêu cầu, không chuyển thêm một lần nữa."
+        />
+      )}
+    </>
+  );
+
+  const confirmButton = canConfirm && (
+    <Button
+      variant="primary"
+      loading={confirmState.isLoading}
+      disabled={busy}
+      leftIcon={<CheckCircleOutlined aria-hidden="true" />}
+      className="w-full sm:w-auto"
+      onClick={prepare}
+    >
+      {retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận số lượng'}
+    </Button>
+  );
+
   const reviewContent = (
     <div className="space-y-4">
       <p className="m-0 font-semibold break-words text-text-main">{doc.documentNo}</p>
-      {review === 'confirm' ? (
-        <>
-          <div className="space-y-2">
-            {lines.map((row) => {
-              const line = doc.lines.find((l) => l.id === row.lineId)!;
-              return (
-                <p key={row.lineId} className="m-0 text-sm text-text-main">
-                  {lineLabel(line)}: <strong>{row.actualQtyBase} {line.baseUnit}</strong>
-                </p>
-              );
-            })}
-          </div>
-          <p className="m-0 text-xs text-text-secondary">
-            Chỉ lượng trên được chuyển từ ô nguồn sang ô đích. Tổng tồn kho không đổi.
-          </p>
-        </>
-      ) : (
-        <>
+      <>
           <p className="m-0 text-sm text-text-main">
             Hủy phần chưa chuyển. Các lần đã chuyển và tồn ở vị trí đích được giữ nguyên.
           </p>
@@ -220,15 +229,8 @@ export function MoveActions({
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
-        </>
-      )}
-      {error && <Alert type="error" title={error} />}
-      {retry.uncertain && (
-        <Alert
-          type="warning"
-          title="Chưa rõ kết quả. Thử lại sẽ kiểm tra cùng yêu cầu, không chuyển thêm một lần nữa."
-        />
-      )}
+      </>
+      {alerts}
     </div>
   );
 
@@ -241,21 +243,15 @@ export function MoveActions({
         width={680}
         className="max-w-[calc(100vw-24px)]"
         icon={<CheckCircleOutlined aria-hidden="true" />}
-        title={
-          review === 'confirm'
-            ? `Xác nhận chuyển vị trí lần này, ${doc.documentNo}`
-            : review === 'cancel'
-              ? `Hủy phần chưa chuyển, ${doc.documentNo}`
-              : `Xác nhận lượng chuyển, ${doc.documentNo}`
-        }
+        title={review === 'cancel' ? `Hủy phần chưa chuyển, ${doc.documentNo}` : `Xác nhận lượng chuyển, ${doc.documentNo}`}
         footer={
           review ? (
             <div className="flex flex-col-reverse gap-2 border-t border-border-divider pt-3 sm:flex-row sm:justify-end">
               <Button variant="outline" disabled={locked} className="w-full sm:w-auto" onClick={() => setReview(null)}>
                 Quay lại
               </Button>
-              <Button loading={busy} disabled={busy} className="w-full sm:w-auto" onClick={() => void submit()}>
-                {retry.uncertain ? 'Kiểm tra / thử lại' : review === 'confirm' ? 'Xác nhận chuyển' : 'Xác nhận hủy'}
+              <Button loading={busy} disabled={busy} className="w-full sm:w-auto" onClick={() => void submit('cancel')}>
+                {retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận hủy'}
               </Button>
             </div>
           ) : (
@@ -280,17 +276,7 @@ export function MoveActions({
                 <Button variant="outline" disabled={locked} className="w-full sm:w-auto" onClick={handleClose}>
                   Đóng
                 </Button>
-                {canConfirm && (
-                  <Button
-                    variant="primary"
-                    disabled={locked}
-                    leftIcon={<CheckCircleOutlined aria-hidden="true" />}
-                    className="w-full sm:w-auto"
-                    onClick={prepare}
-                  >
-                    Xác nhận lượng vừa chuyển
-                  </Button>
-                )}
+                {confirmButton}
               </div>
             </div>
           )
@@ -303,6 +289,7 @@ export function MoveActions({
                 Nhập số lượng đã chuyển sang ô mới (hoặc bấm Điền hết). Dòng chưa chuyển có thể để trống.
               </p>
               {lineCards}
+              {alerts}
             </>
           ) : (
             reviewContent
@@ -326,19 +313,10 @@ export function MoveActions({
     >
       <div className="space-y-4">
         {lineCards}
+        {!review && alerts}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          {canConfirm && (
-            <Button
-              variant="primary"
-              disabled={locked}
-              leftIcon={<CheckCircleOutlined aria-hidden="true" />}
-              className="w-full sm:w-auto"
-              onClick={prepare}
-            >
-              Xác nhận lượng vừa chuyển
-            </Button>
-          )}
+          {confirmButton}
           {canCancel && (
             <Button
               variant="danger-outline"
@@ -357,7 +335,7 @@ export function MoveActions({
 
         <Dialog
           open={!!review}
-          title={review === 'confirm' ? 'Xác nhận chuyển vị trí lần này' : 'Hủy phần chưa chuyển'}
+          title="Hủy phần chưa chuyển"
           onClose={() => {
             if (!locked) setReview(null);
           }}
@@ -366,8 +344,8 @@ export function MoveActions({
               <Button variant="outline" disabled={locked} onClick={() => setReview(null)}>
                 Quay lại
               </Button>
-              <Button loading={busy} disabled={busy} onClick={() => void submit()}>
-                {retry.uncertain ? 'Kiểm tra / thử lại' : review === 'confirm' ? 'Xác nhận chuyển' : 'Xác nhận hủy'}
+              <Button loading={busy} disabled={busy} onClick={() => void submit('cancel')}>
+                {retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận hủy'}
               </Button>
             </div>
           }
