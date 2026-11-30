@@ -18,8 +18,11 @@ describe('native role permissions', () => {
   it('shows custom server roles and saves exactly their granted permissions', async () => {
     render(<MemoryRouter><RolePermissionsPage /></MemoryRouter>);
     expect(screen.getByText('Nhân viên soạn riêng, 2 tài khoản')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu quyền' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Xác nhận soạn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
-    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read'] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận lưu' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ roleCode: 'CUSTOM_PICKER', permissionCodes: ['picking_task:read', 'picking_task:confirm'] }));
   });
 
   it('creates a custom role with only checked catalogue permissions', async () => {

@@ -124,6 +124,8 @@ export const SystemMonitorPage: FC = () => {
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Heap đang dùng</dt><dd className="tabular-nums">{m.server.memory ? `${m.server.memory.heapUsedMb} / ${m.server.memory.heapTotalMb} MB` : 'Không đo được trên nền tảng này'}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Node.js</dt><dd>{m.server.node}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Nền tảng</dt><dd>{m.server.platform}</dd></div>
+                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Máy chủ</dt><dd className="break-all">{m.server.hostname ?? '—'}</dd></div>
+                <div><dt className="text-(length:--font-size-sm) text-text-secondary">Tải CPU (1 / 5 / 15 phút)</dt><dd className="tabular-nums">{m.server.loadAverage ? m.server.loadAverage.join(' / ') : '—'}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Tổng yêu cầu từ khi khởi động</dt><dd className="tabular-nums">{m.requests.total.toLocaleString('vi-VN')}</dd></div>
                 <div><dt className="text-(length:--font-size-sm) text-text-secondary">Lỗi 5xx / 4xx</dt><dd className="tabular-nums">{m.requests.errors5xx} / {m.requests.errors4xx}</dd></div>
               </dl>

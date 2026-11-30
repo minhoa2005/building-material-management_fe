@@ -4,10 +4,6 @@ import { groupRoleNavigation } from './roleNavigation';
 import { canAccessAppRoute, routesConfig } from './routes.config';
 const flatten = (groups: MenuGroup[]) => groups.flatMap(group => group.items?.map(item => item.path) ?? (group.path ? [group.path] : []));
 const allEntries: MenuGroup[] = routesConfig.filter(route => route.meta?.sidebar).map(route => ({ key: route.path, path: route.path, label: route.meta!.sidebar!.label }));
-for (const {} of ['owner', 'warehouse', 'sales', 'accountant', 'admin', 'custom_auditor']) {
-
-}
-
 it('groups and orders purchasing and inbound items by workflow', () => {
   const inboundPaths = ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'];
   const entries: MenuGroup[] = [...inboundPaths].reverse().map(path => ({ key: path, path, label: path }));

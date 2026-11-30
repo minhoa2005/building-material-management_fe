@@ -1,9 +1,9 @@
 import { memo, useState } from 'react';
 import { CheckCircleOutlined } from '@ant-design/icons';
 import { Button, Input, Select } from '@shared/ui';
-import { formatQuantity } from '@shared/lib/format';
+import { currencyLabel, formatDecimal, formatQuantity } from '@shared/lib/format';
 import type { StocktakeLine } from '../api';
-import { compareDecimal, isNonNegativeDecimal, subDecimal } from '../decimal';
+import { compareDecimal, isNegativeDecimal, isNonNegativeDecimal, mulDecimal, subDecimal } from '../decimal';
 import { countPrecisionProblem, toCountedValue, type CountedValue, type UnitChoice } from '../countUnits';
 import { unitOf } from '../model';
 import { useDraft, type DraftStore } from './countDrafts';
@@ -92,10 +92,39 @@ export const LineCountInput = memo(function LineCountInput({ line, store, units,
 type DifferenceProps = { line: StocktakeLine; store: DraftStore; units: DraftStore; choices: UnitChoice[] };
 
 /** Difference of a line in the base unit; follows the draft (converted from the chosen unit) while it is typed. */
-export const LineDifference = memo(function LineDifference({ line, store, units, choices }: DifferenceProps) {
+function usePreviewDifference(line: StocktakeLine, store: DraftStore, units: DraftStore, choices: UnitChoice[]): string | null {
   const draft = useDraft(store, line.snapshotId)?.trim();
   const choice = useChosenUnit(units, line.snapshotId, choices);
   const counted = draft ? toCountedValue(draft, choice, choices[0]) : null;
-  const preview = counted && isNonNegativeDecimal(counted.total) ? subDecimal(counted.total, line.bookQtyBase) : line.differenceBase;
-  return <DifferenceCell diff={preview} unit={unitOf(line)}/>;
+  return counted && isNonNegativeDecimal(counted.total) ? subDecimal(counted.total, line.bookQtyBase) : line.differenceBase;
+}
+
+export const LineDifference = memo(function LineDifference({ line, store, units, choices }: DifferenceProps) {
+  const diff = usePreviewDifference(line, store, units, choices);
+  return <DifferenceCell diff={diff} unit={unitOf(line)}/>;
+});
+
+type MoneyProps = { line: StocktakeLine; store: DraftStore; units: DraftStore; prices: DraftStore; choices: UnitChoice[]; editable: boolean };
+
+/**
+ * Money view of the count difference. Stocktake payloads carry no price, so staff enter a unit price for the line and
+ * the value is computed locally for display only; it is never sent to or stored by the backend.
+ */
+export const LineMoneyDifference = memo(function LineMoneyDifference({ line, store, units, prices, choices, editable }: MoneyProps) {
+  const id = line.snapshotId;
+  const price = useDraft(prices, id)?.trim() ?? '';
+  const diff = usePreviewDifference(line, store, units, choices);
+  const validPrice = price !== '' && isNonNegativeDecimal(price);
+  const amount = diff !== null && validPrice ? mulDecimal(diff, price) : null;
+  const unit = unitOf(line) ?? 'đơn vị gốc';
+  return <div className="space-y-1">
+    <Input size="small" inputMode="decimal" className="w-32" aria-label={`Đơn giá theo ${unit} của ${line.sku ?? ''} lô ${line.manufacturerLot ?? ''}`}
+      placeholder={`Đơn giá / ${unit}`} suffix={currencyLabel('VND')} value={price} disabled={!editable}
+      status={price !== '' && !validPrice ? 'error' : undefined}
+      onChange={event => prices.set(id, event.target.value.replace(',', '.'))}/>
+    <div className={`text-sm leading-normal tabular-nums ${amount !== null && isNegativeDecimal(amount) ? 'text-text-danger' : 'text-text-secondary'}`} aria-live="polite">
+      {amount === null ? 'Chênh lệch tiền: —' : `Chênh lệch tiền: ${formatDecimal(amount)} ${currencyLabel('VND')}`}
+    </div>
+    {price !== '' && !validPrice && <div role="alert" className="text-sm leading-normal text-text-danger">Đơn giá không hợp lệ.</div>}
+  </div>;
 });

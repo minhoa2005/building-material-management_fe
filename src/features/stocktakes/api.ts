@@ -266,6 +266,11 @@ export const stocktakeApi = baseApi.injectEndpoints({
       query: search => ({ url: '/lots', params: { limit: 20, identificationStatus: 'VERIFIED', ...(search ? { manufacturerLot: search } : {}) } }),
       transformResponse: (r: Envelope<{ items: LotChoice[] }>) => r.data.items,
     }),
+    // Verified lots inside the session's product/lot filter, for recording found stock.
+    stocktakeScopeLots: b.query<LotChoice[], { stocktakeId: string; search: string }>({
+      query: ({ stocktakeId, search }) => ({ url: `/stocktakes/${encodeURIComponent(stocktakeId)}/lots`, params: { limit: 20, ...(search ? { manufacturerLot: search } : {}) } }),
+      transformResponse: (r: Envelope<{ items: LotChoice[] }>) => r.data.items,
+    }),
     // Stocktake commands (count, cancel, ...) refresh the detail and the lists afterwards.
     stocktakeCommand: b.mutation<CommandReceipt, { url: string; body: object }>({
       query: ({ url, body }) => ({ url, method: 'POST', body }),
@@ -295,6 +300,7 @@ export const {
   useStocktakePlanningOptionsQuery,
   useStocktakeLookupsQuery,
   useStocktakeLotsQuery,
+  useStocktakeScopeLotsQuery,
   useUploadStocktakeEvidenceMutation,
   useStocktakeCommandMutation,
   useLazyStocktakeEvidenceUrlQuery,
