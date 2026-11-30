@@ -824,6 +824,10 @@ export function ReplenishmentDraftEditor({
       message.warning("Một yêu cầu tối đa 100 dòng hàng.");
       return;
     }
+    if (currentLines.some((line) => line.productId === product.id)) {
+      message.warning("Sản phẩm đã có trong danh sách yêu cầu.");
+      return;
+    }
     // If the only line in the table is an unassigned empty placeholder, replace it
     const isSingleEmptyLine =
       currentLines.length === 1 && !currentLines[0]?.productId;
