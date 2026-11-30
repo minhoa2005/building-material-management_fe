@@ -19,7 +19,7 @@ import {
 } from '@shared/ui';
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowLookupQuery, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
-import { normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
+import { enteredCustomerReturnLimits, normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
 import { EvidenceFile, errorText, fileFingerprint, paths, required, ReturnPlannedDateField, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
@@ -92,6 +92,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const navigate = useNavigate(); const [form] = Form.useForm<Values>(); const [file, setFile] = useState<File>();
   const query = useWorkflowOptionsQuery(); const [mutate, state] = useWorkflowCommandMutation();
   const [balance, setBalance] = useState<LookupRow>(); const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>({});
+  const draftLines = Form.useWatch('lines', form);
+  const customerLimits = resource === 'customer-returns' ? enteredCustomerReturnLimits(draftLines ?? [], selectedLines) : undefined;
+  const exceedsCustomerLimit = Object.values(customerLimits ?? {}).some(limit => limit.exceeded);
   const [submitError, setSubmitError] = useState(''); const pending = useRef({ fingerprint: '', key: '' }); const [draftPending, setDraftPending] = useState(false);
   const [review, setReview] = useState<{ values: Values; draft: boolean; quantities: string[] }>();
   const [selectedOrder, setSelectedOrder] = useState(linkedOrderId);
@@ -219,7 +222,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           setReview({ values, draft: saveDraft, quantities: lines.map(line => line.qtyBase) });
           return;
         }
-        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { arrivalMode: 'MULTIPLE', customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
+        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(balance?.ownerType === 'STORE' && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -424,7 +427,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             {supplierReturn && sourceStep && <Alert type="info" showIcon message={sourceStep} />}
             {inlineReturn ? <InlineReturnItems
               key={JSON.stringify([warehouseId, supplierId, balanceId, selectedOrder])}
-              filters={filters} supplier={supplierReturn} selectedLines={selectedLines}
+              filters={filters} supplier={supplierReturn} selectedLines={selectedLines} customerLimits={customerLimits}
               disabled={state.isLoading || !warehouseId || (supplierReturn && !balanceId)}
               onSelect={selectSource} onRemove={removeSource}
             /> : <SourceItems
@@ -455,6 +458,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 className="w-full min-[769px]:w-auto"
                 htmlType="submit"
                 loading={state.isLoading}
+                disabled={exceedsCustomerLimit}
               >
                 {resource === 'defects'
                   ? 'Ghi nhận và chặn hàng'
@@ -462,7 +466,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     ? 'Ghi nhận giao thất bại'
                     : 'Tạo đề nghị'}
               </Button>
-              {inlineReturn && <Button variant="outline" loading={state.isLoading}
+              {inlineReturn && <Button variant="outline" loading={state.isLoading} disabled={exceedsCustomerLimit}
                 onClick={() => void form.validateFields().then(values => submit(values, true), () => undefined)}>
                 Lưu nháp
               </Button>}

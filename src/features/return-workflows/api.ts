@@ -6,7 +6,7 @@ export type Line = Entity & { inspectionId?: string; productSku?: string; produc
 export type Evidence = { originalName?: string; _id?: string; id?: string; mediaType: string; uploadedAt?: string };
 export type ReceivableLine = { lineId: string; remainingQtyBase: string; allowedQualities: ('GOOD' | 'DAMAGED' | 'BLOCKED')[]; packagingCondition?: string };
 export type WorkflowCommandResult = { id?: string; documentId?: string; _id?: string; ownerRevision?: number; resultRefs?: { documentType: string; documentId: string }[] };
-export type ReturnDraftReviewRow = { lineId: string; received?: string; claimed?: string; available?: string; physical?: string; reserved?: string };
+export type ReturnDraftReviewRow = { lineId: string; received?: string; claimed?: string; available?: string; sourceAvailable?: string; physical?: string; reserved?: string };
 export type SupplierInspection = {
   _id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISPATCHED' | 'CANCELLED'; note: string;
   inspectedAt?: string;
@@ -31,9 +31,6 @@ export type WorkflowDocument = { evidenceIds?: string[];
   inspectionCorrections?: { returnVersion: number; reason: string }[];
   retiredInspectionLines?: Line[];
   arrivalLineIds?: string[];
-  currentArrivalLineIds?: string[];
-  arrivalExceptionPending?: boolean;
-  arrivalExceptionLineIds?: string[];
   canShortClose?: boolean;
   shortClosure?: { reason: string; closedAt: string; closedBy: string };
   withdrawBlock?: 'INSPECTION' | 'AGREEMENT';

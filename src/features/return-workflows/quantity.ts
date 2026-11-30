@@ -1,5 +1,5 @@
 import { m3ToMm3 } from '@shared/lib/units';
-import { normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
+import { formatScaled6, normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
 import type { LookupRow } from './api';
 
 // Match the API's six-decimal quantity contract without floating-point rounding.
@@ -61,4 +61,34 @@ export function normalizeReturnRequestQuantity(value: string | undefined, unitCo
     qtyBase: normalized.qtyBase,
     error: normalized.error || quantityError(normalized.qtyBase, source?.availableQty ?? undefined, false, source?.wholeBaseUnits),
   };
+}
+
+type CustomerReturnPart = { index: number; sourceId: string; lotId?: string; quantity: string; available?: string | null; sourceAvailable?: string | null };
+
+export function customerReturnQuantityLimits(parts: CustomerReturnPart[]): Record<number, { available: string; exceeded: boolean }> {
+  const quantities = parts.map(part => ({ ...part, quantity: quantityUnits(part.quantity) ?? 0n }));
+  return Object.fromEntries(quantities.flatMap(({ index, sourceId, lotId, available, sourceAvailable, quantity }) => {
+    const sourceCap = quantityUnits(sourceAvailable ?? available ?? '');
+    const lotCap = quantityUnits(available ?? '');
+    if (sourceCap === undefined || lotCap === undefined) return [];
+    let sourceLeft = sourceCap, lotLeft = lotCap;
+    for (const other of quantities) {
+      if (other.index === index || other.sourceId !== sourceId) continue;
+      sourceLeft -= other.quantity;
+      if (other.lotId === lotId) lotLeft -= other.quantity;
+    }
+    const left = sourceLeft < lotLeft ? sourceLeft : lotLeft;
+    return [[index, { available: formatScaled6(left > 0n ? left : 0n), exceeded: quantity > 0n && quantity > left }]];
+  }));
+}
+
+export function enteredCustomerReturnLimits(lines: Record<string, string>[], sources: Record<number, LookupRow>) {
+  return customerReturnQuantityLimits(lines.flatMap((line, index) => {
+    const source = sources[index];
+    if (!source || source._id !== line.salesIssueLineId ||
+        (source.sourceLots && (!source.lotId || source.lotId !== line.lotId))) return [];
+    const { qtyBase } = normalizeReturnRequestQuantity(line.enteredQty, line.enteredUnit, source);
+    return [{ index, sourceId: source._id, lotId: source.lotId, quantity: qtyBase,
+      available: source.availableQty, sourceAvailable: source.sourceAvailableQty }];
+  }));
 }

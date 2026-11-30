@@ -344,11 +344,11 @@ describe('Automated End-to-End Return Workflow Demo Suites', () => {
       expect(screen.getByRole('link', { name: 'ĐBH-KD-261128-000001' })).toHaveAttribute('href', '/orders/%C4%90BH-KD-261128-000001');
       detail1.unmount();
 
-      // 3. Sales makes commercial decision
+      // 3. Warehouse inspection applies the outcome directly
       state.role = 'sales';
-      state.document.workflowStatus = 'INSPECTED';
+      state.document.workflowStatus = 'ACCEPTED';
       const detail2 = renderRoute(<ReturnsDetailPage />, '/returns/:id', '/returns/cr-01');
-      expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Chấp nhận' })).not.toBeInTheDocument();
       detail2.unmount();
 
       // 4. Warehouse posts store receipt

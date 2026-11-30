@@ -5,24 +5,26 @@ import { baseToUnitQty } from '@shared/lib/unitQuantity';
 import { normalizeReturnRequestQuantity, returnRequestUnits, type ReturnQuantitySource } from './quantity';
 import { required } from './workflow-ui';
 
-type QuantityFieldProps = { index?: number; source?: ReturnQuantitySource; disabled?: boolean };
+type QuantityFieldProps = { index?: number; source?: ReturnQuantitySource; disabled?: boolean; requestLimit?: { available: string; exceeded: boolean } };
 
-export function ReturnQuantityField({ index, source, disabled }: QuantityFieldProps) {
+export function ReturnQuantityField({ index, source, disabled, requestLimit }: QuantityFieldProps) {
   const form = Form.useFormInstance();
   const { enteredUnit, enteredQty } = Form.useWatch(values => index === undefined ? values : values.lines?.[index], form) ?? {};
   const unitPath = index === undefined ? ['enteredUnit'] : ['lines', index, 'enteredUnit'];
   const normalized = normalizeReturnRequestQuantity(enteredQty, enteredUnit, source);
   const unit = source?.unit || source?.baseUnitSnapshot;
-  const available = source?.availableQty;
+  const available = requestLimit?.available ?? source?.availableQty;
   const selectedUnit = returnRequestUnits(source).find(option => option.code === (enteredUnit ?? 'BASE'));
   const limit = selectedUnit?.isCarton && available != null
     ? splitCartons(available, selectedUnit.basePerUnit ?? undefined).cartons
     : selectedUnit?.areaMm2 != null ? baseToUnitQty(available, selectedUnit, undefined, 'down') : available;
   return <Form.Item className="mb-0" name={index === undefined ? 'enteredQty' : [index, 'enteredQty']}
+    validateStatus={requestLimit?.exceeded ? 'error' : undefined}
     extra={!disabled && source && available != null && <div className="space-y-1">
       {enteredUnit === 'CARTON' && <div>1 thùng = {formatQuantity(source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage, unit)}</div>}
       {enteredUnit && enteredUnit !== 'BASE' && enteredQty && !normalized.error && <div>Quy đổi {formatQuantity(normalized.qtyBase, unit)}</div>}
       <div className="font-medium text-text-main">Còn đề nghị {formatQuantity(limit, selectedUnit?.name || unit)}</div>
+      {requestLimit?.exceeded && <div role="alert" className="text-text-error">Tổng các phần vượt lượng còn được đề nghị.</div>}
     </div>}
     rules={[...required, { validator: async (_, value: string) => {
       const { error } = normalizeReturnRequestQuantity(value, form.getFieldValue(unitPath), source);

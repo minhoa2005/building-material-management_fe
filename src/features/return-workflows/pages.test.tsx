@@ -319,9 +319,9 @@ describe('API return workflow screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem tiến độ Gạch mẫu' }));
     expect(screen.getByText('Khách trả do sai màu')).toBeInTheDocument();
   });
-  it('Sales decides an inspected CR; an Owner cannot override an excluded assessment', () => {
+  it('an older inspected customer return has no Sales or Owner approval action', () => {
     state.role = 'sales'; state.document.workflowStatus = 'INSPECTED'; detail('customer-returns');
-    expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeInTheDocument(); cleanup();
+    expect(screen.queryByRole('button', { name: 'Chấp nhận' })).not.toBeInTheDocument(); cleanup();
     state.role = 'owner'; state.document.assessments = [{ returnLineId: 'line', damageCause: 'CUSTOMER', eligibilityStatus: 'INELIGIBLE', assessmentReason: 'Customer damage' }]; detail('customer-returns');
     expect(screen.queryByRole('button', { name: 'Phê duyệt ngoại lệ' })).not.toBeInTheDocument();
   });
@@ -329,8 +329,6 @@ describe('API return workflow screens', () => {
     state.role = 'owner';
     state.document.workflowStatus = 'INSPECTED';
     state.document.header = { intakeMode: 'DIRECT', arrivalMode: 'MULTIPLE' };
-    state.document.currentArrivalLineIds = ['damaged'];
-    Object.assign(state.document, { arrivalExceptionPending: true, arrivalExceptionLineIds: ['damaged'] });
     state.document.lines = [{ _id: 'damaged', productId: 'product-1', qtyBase: '1', progress: { requested: '1', handbackAvailable: '1', remaining: '0' } }];
     state.document.assessments = [{ returnLineId: 'damaged', damageCause: 'SUPPLIER', eligibilityStatus: 'CASE_REVIEW', assessmentReason: 'Gạch nứt' }];
     detail('customer-returns');
@@ -404,8 +402,10 @@ describe('API return workflow screens', () => {
     fireEvent.change(input, { target: { value: 'CR-API' } });
     fireEvent.click(screen.getByRole('listitem', { name: '2' }));
     await waitFor(() => expect(state.calls.at(-1)).toMatchObject({ page: 2, search: 'CR-API' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Đã kiểm tra' }));
-    expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: { status: 'INSPECTED' } });
+    expect(screen.queryByRole('tab', { name: 'Đã kiểm tra' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Đã nhận' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Đang mở' }));
+    expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: { status: 'OPEN' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Tất cả' }));
     expect(state.calls.at(-1)).toMatchObject({ page: 1, search: 'CR-API', filters: {} });
     fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/ }));

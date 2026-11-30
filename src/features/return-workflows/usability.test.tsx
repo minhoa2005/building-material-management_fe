@@ -7,6 +7,7 @@ import { RecordPicker } from './RecordPicker';
 import { WorkflowCreatePage } from './create';
 import { CommandForm } from './command';
 import { WorkflowTracePage } from './trace';
+import { ReturnDraftEditor } from './detail/components/ReturnDraftEditor';
 import { quantityError, receiptPortions } from './quantity';
 import type { LookupRow, WorkflowDocument, WorkflowOptions } from './api';
 
@@ -14,6 +15,7 @@ const state = vi.hoisted(() => ({ calls: [] as Record<string, unknown>[], mutate
 vi.mock('./api', () => ({
   useWorkflowOptionsQuery: () => ({ data: { warehouses: [{ _id: 'w1', code: 'K01', name: 'Kho 1' }, { _id: 'w2', code: 'K02', name: 'Kho 2' }], permissions: ['customer_return:create', 'defect:create', 'supplier_return:create'], locations: [] }, refetch: vi.fn() }),
   useWorkflowCommandMutation: () => [state.mutate, { isLoading: false }],
+  useLazyReturnDraftReviewQuery: () => [vi.fn(), { currentData: ['a', 'b'].map(lineId => ({ lineId, available: '6', sourceAvailable: '6' })) }],
   useLazyWorkflowTraceEvidenceQuery: () => [vi.fn()],
   useWorkflowTraceRecordsQuery: (query: Record<string, unknown>) => { state.calls.push(query); return { data: { lot: { manufacturerLot: 'LOT-01' } }, currentData: { items: [{ _id: 'record', documentNo: 'DOC-01', quantityBase: '4' }], total: 21 }, refetch: vi.fn() }; },
   useWorkflowLookupQuery: (query: Record<string, unknown>, options: { skip: boolean }) => {
@@ -35,7 +37,7 @@ async function chooseFirst(title: string, index = 0) {
   const picker = () => screen.getAllByRole('combobox', { name: new RegExp(title, 'i') })[index];
   await waitFor(() => expect(picker()).toBeEnabled());
   fireEvent.mouseDown(picker());
-  fireEvent.click((await screen.findAllByText(/^PX-01, (?:Mã ngoài [^,]+, )?Gạch mẫu, 10 Viên, Còn 6 Viên$/)).at(-1)!);
+  fireEvent.click((await screen.findAllByText(/^PX-01, (?:Mã ngoài [^,]+, )?Gạch mẫu, 10 Viên, Còn \d+ Viên$/)).at(-1)!);
 }
 it('omits packaging portions when customer inspection records that no goods arrived', () => {
   expect(receiptPortions('OPEN', '0.0', '500')).toBeUndefined();
@@ -299,19 +301,40 @@ it('splits a customer source into independent blank parts while enforcing the co
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '4' } });
   fireEvent.click(await screen.findByRole('button', { name: 'Chia thêm phần' }));
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 2' })).toHaveValue('');
+  expect(await screen.findByText('Còn đề nghị 2 Viên')).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '3' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Chia phần kiểm hàng' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
-  expect(await screen.findByText('Tổng các phần vượt lượng nguồn còn được đề nghị.')).toBeInTheDocument();
+  expect(await screen.findAllByText('Tổng các phần vượt lượng còn được đề nghị.')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeDisabled();
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '2' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   expect(state.mutate.mock.calls[0][0].body.lines.map((line: Record<string, string>) => [line.salesIssueLineId, line.qtyBase])).toEqual([['source', '4'], ['source', '2']]);
 });
+it('blocks a saved customer draft edit that exceeds the combined source allowance', async () => {
+  const draft: WorkflowDocument = {
+    _id: 'return-draft', documentNo: 'CR-DRAFT', documentKind: 'CUSTOMER_RETURN', workflowStatus: 'DRAFT', version: 1,
+    lines: ['a', 'b'].map(_id => ({
+      _id, productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '3', baseUnitSnapshot: 'Viên',
+      details: { originalIssueLineId: 'shared-source', reason: 'Khách trả' },
+    })),
+  };
+  render(<MemoryRouter><ReturnDraftEditor doc={draft} resource="customer-returns" warehouse="Kho mẫu" onSaved={vi.fn()} /></MemoryRouter>);
+  const quantities = screen.getAllByRole('textbox', { name: 'Số lượng đề nghị' });
+  fireEvent.change(quantities[1], { target: { value: '4' } });
+  expect(await screen.findAllByText('Tổng các phần vượt lượng còn được đề nghị.')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Lưu chỉnh sửa' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Gửi đề nghị' })).toBeDisabled();
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(quantities[0], { target: { value: '2' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu chỉnh sửa' })).toBeEnabled());
+});
 it('lets Sales allocate one return request across the lots recorded on a Goods Issue', async () => {
-  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', sourceLots: [
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', qtyBase: '10', availableQty: '4', unit: 'Viên', sourceLots: [
     { lotId: 'lot1', manufacturerLot: 'LOT-01', quantityBase: '4', claimedQty: '0', availableQty: '4' },
     { lotId: 'lot2', manufacturerLot: 'LOT-02', quantityBase: '3', claimedQty: '1', availableQty: '2' },
   ] }];
@@ -331,6 +354,9 @@ it('lets Sales allocate one return request across the lots recorded on a Goods I
   fireEvent.click((await screen.findAllByText('LOT-02 · còn 2 Viên')).at(-1)!);
   expect(screen.getAllByLabelText('Hạn mức lô đã chọn')[1]).toHaveTextContent(/Đã xuất theo lô\s*3 Viên.*Còn theo lô\s*2 Viên/);
   expect(screen.getByText('Còn đề nghị 2 Viên')).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '3' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '2' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeDisabled());
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '1' } });
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Số lượng phần 2' })).toHaveValue('1'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Verified batch labels' } });
@@ -338,7 +364,7 @@ it('lets Sales allocate one return request across the lots recorded on a Goods I
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   expect(state.mutate.mock.calls[0][0].body.lines.map((line: Record<string, string>) => [line.salesIssueLineId, line.lotId, line.qtyBase])).toEqual([
-    ['source', 'lot1', '2'], ['source', 'lot2', '1'],
+    ['source', 'lot1', '3'], ['source', 'lot2', '1'],
   ]);
 });
 const doc: WorkflowDocument = { _id: 'return', documentNo: 'SR-01', documentKind: 'SUPPLIER_RETURN', workflowStatus: 'ACKNOWLEDGED', version: 1, header: { warehouseId: 'w1' }, lines: [{ _id: 'line', productId: 'p', productNameSnapshot: 'Gạch mẫu', qtyBase: '10', baseUnitSnapshot: 'Viên' }], evidence: [] };

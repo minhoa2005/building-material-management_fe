@@ -8,7 +8,7 @@ import { RecordPicker } from './RecordPicker';
 import { ReturnQuantityField, ReturnUnitField } from './ReturnQuantityFields';
 import { ReturnRequestProductCell } from './ReturnProductCell';
 import { quantityLabel } from './WorkflowQuantity';
-import { quantityUnits, returnRequestUnits } from './quantity';
+import { quantityUnits, returnRequestUnits, type customerReturnQuantityLimits } from './quantity';
 import { required } from './workflow-ui';
 
 export function quantityFromSource(row: LookupRow, quantity: string | undefined) {
@@ -55,11 +55,12 @@ function AllowanceFacts({ index, label, row, facts }: { index: number; label: st
   </dl>;
 }
 
-export function InlineReturnItems({ filters, supplier, disabled, selectedLines, onSelect, onRemove }: {
+export function InlineReturnItems({ filters, supplier, disabled, selectedLines, customerLimits, onSelect, onRemove }: {
   filters: LookupFilters;
   supplier: boolean;
   disabled: boolean;
   selectedLines: Record<number, LookupRow>;
+  customerLimits?: ReturnType<typeof customerReturnQuantityLimits>;
   onSelect: (index: number, row?: LookupRow) => void;
   onRemove: (index: number) => void;
 }) {
@@ -129,7 +130,8 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
           } },
           { title: 'Số lượng đề nghị', width: 146, render: (_, { name }) => {
             const row = selectedLines[name];
-            return <ReturnQuantityField index={name} source={row} disabled={disabled || Boolean(row?.sourceLots && !row.lotId)} />;
+            return <ReturnQuantityField index={name} source={row} requestLimit={customerLimits?.[name]}
+              disabled={disabled || Boolean(row?.sourceLots && !row.lotId)} />;
           } },
           { title: 'Đơn vị nhập', width: 114, render: (_, { name }) => {
             const row = selectedLines[name];
