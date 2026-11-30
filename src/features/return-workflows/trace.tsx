@@ -1,3 +1,4 @@
+import { downloadEvidenceFile } from './downloadEvidenceFile';
 import { isDocumentKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -110,13 +111,14 @@ export function WorkflowTracePage() {
             onClick={async () => {
               try {
                 const result = await getEvidence({ id, evidenceId: row._id }).unwrap();
-                window.open(result.url, '_blank', 'noopener,noreferrer');
+                await downloadEvidenceFile(result.url, typeof row.originalName === 'string' ? row.originalName : undefined,
+                  typeof row.mediaType === 'string' ? row.mediaType : undefined);
               } catch (error) {
                 message.error(errorText(error));
               }
             }}
           >
-            Xem chứng cứ
+            Tải chứng cứ
           </Button>
         ),
       },

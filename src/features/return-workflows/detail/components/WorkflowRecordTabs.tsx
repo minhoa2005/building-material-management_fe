@@ -1,3 +1,5 @@
+import { downloadEvidenceFile } from '../../downloadEvidenceFile';
+import { AppstoreOutlined, FileTextOutlined, HistoryOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { issuePath } from '@features/goods-issues/presentation';
@@ -8,7 +10,7 @@ import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { formatDate } from '@shared/lib';
 import { quantityLabel } from '../../WorkflowQuantity';
 
-import { customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
+import { customerInspectionBatches, customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
 import { ReturnReversalDialog } from './ReturnReversalDialog';
 
 const historyLabels: Record<string, string> = {
@@ -80,10 +82,13 @@ type InspectionRow = {
   documents: WorkflowDocument[];
 };
 
-export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, postingDraftResource, customerInspectionPath, supplierInspectionPath, canUploadEvidence, onUploaded }: {
+export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspectionDetails, activeTab, onTabChange, reversal, postingDraftResource, customerInspectionPath, supplierInspectionPath, canUploadEvidence, onUploaded }: {
   doc: WorkflowDocument;
-  progress?: ReactNode;
   requestItems?: ReactNode;
+  agreementHistory?: ReactNode;
+  inspectionDetails?: ReactNode;
+  activeTab?: string;
+  onTabChange?: (key: string) => void;
   customerInspectionPath?: string;
   supplierInspectionPath?: string;
   reversal?: 'supplier' | 'customer';
@@ -116,23 +121,12 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
   const documents = (doc.linkedDocuments ?? []).flatMap(link => link.document ? [{ ...link, document: link.document }] : []);
   const inspectionPath = (path: string | undefined, id: string) => path && `${path}?inspectionRecord=${encodeURIComponent(id)}`;
   const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(item => [item._id, item]));
-  const customerBatches = new Map<number | string, NonNullable<WorkflowDocument['inspections']>>();
-  for (const record of doc.documentKind === 'CUSTOMER_RETURN' ? doc.inspections ?? [] : []) {
-    const key = record.returnVersion ?? record._id;
-    const batch = customerBatches.get(key) ?? [];
-    batch.push(record);
-    customerBatches.set(key, batch);
-  }
   const replaced = new Set(doc.inspectionCorrections?.map(record => record.returnVersion));
-  const sequences = new Map<number, number>();
-  let sequence = 0;
-  const inspectionRows: InspectionRow[] = [...customerBatches.values()].map(batch => {
+  const inspectionRows: InspectionRow[] = customerInspectionBatches(doc).map(({ batch, sequence }) => {
     const first = batch[0];
-    const number = sequences.get(first.replacesReturnVersion ?? -1) ?? ++sequence;
-    if (first.returnVersion != null) sequences.set(first.returnVersion, number);
     const corrected = replaced.has(first.returnVersion ?? -1);
     return {
-      id: first._id, sequence: number, at: first.inspectedAt,
+      id: first._id, sequence, at: first.inspectedAt,
       status: corrected ? 'Đã thay kết quả' : 'Đã chốt kiểm',
       color: corrected ? 'default' : 'success', path: inspectionPath(customerInspectionPath, first._id),
       quantities: batch.flatMap(record => {
@@ -158,10 +152,8 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
       documents: supplierInspectionIssues(doc, record),
     });
   }
-  return <div className="min-w-0">
-    <Tabs defaultActiveKey={progress ? 'progress' : requestItems ? 'items' : 'evidence'} items={[
-      ...(progress ? [{ key: 'progress', label: 'Tiến độ mặt hàng', children: progress }] : []),
-      { key: 'documents', label: `Chứng từ liên quan (${documents.length})`, children: <Card className="rounded-md border-border-divider"><div className="space-y-3">
+  const panelCard = { className: 'min-w-0 rounded-md border-border-divider' };
+  const stockDocuments = <Card {...panelCard}><div className="space-y-3">
         {drafts.length > 0 && <Button variant="outline" onClick={() => { setCancelError(''); setCancelOpen(true); }}>Hủy chứng từ kho nháp</Button>}
         <Table rowKey={row => row.document._id} dataSource={documents} pagination={false} bordered scroll={{ x: 680 }}
           locale={{ emptyText: 'Chưa có chứng từ liên quan' }} columns={[
@@ -200,10 +192,8 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
               </div>)}
             </div>,
           }} />
-      </div></Card> },
-      ...(inspectionRows.length || customerInspectionPath || supplierInspectionPath ? [{
-        key: 'inspections', label: `Các đợt kiểm (${inspectionRows.length})`,
-        children: <Card className="rounded-md border-border-divider"><Table rowKey="id" dataSource={inspectionRows} pagination={false} bordered scroll={{ x: 680 }}
+      </div></Card>;
+  const inspections = inspectionRows.length > 0 && <Card {...panelCard} title={`Các đợt kiểm (${inspectionRows.length})`}><Table rowKey="id" dataSource={inspectionRows} pagination={false} bordered scroll={{ x: 680 }}
           locale={{ emptyText: 'Chưa có đợt kiểm' }} columns={[
             { title: 'Đợt kiểm', render: (_, row) => <div>
               <div>Đợt {row.sequence}</div>
@@ -218,11 +208,11 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
               </Link>)}
             </Space> : '—' },
             { title: 'Thao tác', render: (_, row) => row.path && <Button size="small" to={row.path}>Xem phiếu kiểm</Button> },
-          ]} /></Card>,
-      }] : []),
-      ...(requestItems ? [{ key: 'items', label: 'Dòng đề nghị', children: requestItems }] : []),
-      { key: 'evidence', label: `Chứng cứ (${doc.evidence?.length || 0})`, children: <Card className="space-y-4 rounded-md border-border-divider">
-        {!doc.evidence?.length && <Empty description="Chưa có chứng cứ" />}
+          ]} /></Card>;
+  const evidenceCount = doc.evidence?.length ?? 0;
+  const evidence = <Card {...panelCard} title={requestItems ? `Chứng cứ (${evidenceCount})` : undefined}>
+        {!evidenceCount && !requestItems && <Empty description="Chưa có chứng cứ" />}
+        {!evidenceCount && requestItems && !canUploadEvidence && <div className="text-sm text-text-secondary">Chưa có chứng cứ</div>}
 
         <Space wrap>
           {doc.evidence?.map((x, i) => (
@@ -231,7 +221,7 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
               onClick={async () => {
                 try {
                   const result = await getEvidence({ id: doc._id, evidenceId: x._id || x.id || '' }).unwrap();
-                  window.open(result.url, '_blank', 'noopener,noreferrer');
+                  await downloadEvidenceFile(result.url, x.originalName, x.mediaType);
                 } catch (error) {
                   message.error(errorText(error));
                 }
@@ -241,18 +231,18 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
             </Button>
           ))}
         </Space>
-        <div className="mt-4">
-          {canUploadEvidence && <EvidenceUpload documentId={doc._id} onUploaded={onUploaded} />}
-        </div>
-
-      </Card> },
-      { key: 'history', label: `Lịch sử (${doc.history?.length || 0})`, children: <Card className="rounded-md border-border-divider">
+        {canUploadEvidence && <div className={evidenceCount ? 'mt-4' : undefined}>
+          <EvidenceUpload documentId={doc._id} onUploaded={onUploaded} />
+        </div>}
+      </Card>;
+  const history = <Card {...panelCard} title={requestItems ? 'Lịch sử thao tác' : undefined}>
         {!doc.history?.length && <Empty description="Chưa có lịch sử thao tác" />}
 
         {doc.history?.map((x) => (
-          <div key={`${x.eventAt}-${x.action}-${x.details}`} className="grid gap-1 border-b border-border-divider py-3 text-sm last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
+          <div key={x._id ?? `${x.eventAt}-${x.action}-${x.details}`} className="grid gap-1 border-b border-border-divider py-3 text-sm last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
             <div className="min-w-0">
               <div className="font-medium">{historyLabels[x.action] || x.action}</div>
+              {x.actorSnapshot?.username && <div className="text-xs text-text-secondary">{x.actorSnapshot.username}</div>}
               {historyNote(x.details) && <div className="mt-1 break-words text-text-secondary">{historyNote(x.details)}</div>}
             </div>
             <time className="shrink-0 text-text-secondary" dateTime={x.eventAt}>
@@ -261,8 +251,24 @@ export function WorkflowRecordTabs({ doc, progress, requestItems, reversal, post
           </div>
         ))}
 
-      </Card> },
-    ]} />
+      </Card>;
+  const tabs = <Tabs className={requestItems ? 'status-tabs-wrap' : undefined}
+    defaultActiveKey={requestItems ? 'items' : 'evidence'} activeKey={activeTab} onChange={onTabChange} items={[
+      ...(requestItems ? [{ key: 'items', icon: <AppstoreOutlined aria-hidden />, label: 'Tiến độ mặt hàng',
+        children: <Card {...panelCard}><div className="mb-3 font-semibold">Tiến độ từng dòng hàng</div>{requestItems}</Card> }] : []),
+      { key: 'documents', icon: <FileTextOutlined aria-hidden />,
+        label: `Chứng từ liên quan (${documents.length + (requestItems ? inspectionRows.length : 0)})`,
+        children: requestItems && (inspections || inspectionDetails)
+          ? <div className="space-y-4">{inspections}{(documents.length > 0 || !inspections) && stockDocuments}{inspectionDetails}</div>
+          : stockDocuments },
+      ...(!requestItems ? [{ key: 'evidence', icon: <PaperClipOutlined aria-hidden />, label: `Chứng cứ (${evidenceCount})`, children: evidence }] : []),
+      { key: 'history', icon: <HistoryOutlined aria-hidden />, label: requestItems ? 'Lịch sử & chứng cứ' : `Lịch sử (${doc.history?.length || 0})`,
+        children: requestItems ? <div className="space-y-4">
+          <div className="grid items-start gap-4 lg:grid-cols-2">{history}{evidence}</div>{agreementHistory}
+        </div> : history },
+    ]} />;
+  return <div className="min-w-0">
+    {tabs}
     <Modal title="Hủy chứng từ kho nháp" open={cancelOpen} okText={cancelAttempt.retry ? 'Thử lại' : 'Xác nhận hủy'}
       confirmLoading={isLoading} okButtonProps={{ danger: true, disabled: !cancelReason.trim() }}
       onCancel={() => { if (!isLoading && !cancelAttempt.retry) { setCancelOpen(false); setCancelReason(''); } }}

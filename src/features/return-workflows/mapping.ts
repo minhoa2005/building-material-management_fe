@@ -1,5 +1,5 @@
 import type { CustomerInspection, Entity, Line, WorkflowDocument, WorkflowOptions } from './api';
-type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: { action: string; occurredAt?: string; createdAt?: string; reason?: string; eventAt: string; details: string }[] };
+type NativeDocument = Omit<WorkflowDocument, 'history'> & { items?: Line[]; resolutionPlans?: NativeDocument[]; reviewDecisions?: { reason: string; decision: string }[]; relatedDocuments?: NativeDocument[]; acknowledgements?: NativeDocument[]; history?: (NonNullable<WorkflowDocument['history']>[number] & { occurredAt?: string; createdAt?: string; reason?: string })[] };
 export function mapDocument(value: NativeDocument): WorkflowDocument {
   const related = value.relatedDocuments || [];
   const latest = new Map<string, CustomerInspection>();

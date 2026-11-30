@@ -1,3 +1,4 @@
+import { downloadEvidenceFile } from '../../downloadEvidenceFile';
 import type { ReactNode } from 'react';
 import { ArrowLeftOutlined, FileAddOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Table, message } from '@shared/ui';
@@ -92,7 +93,7 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
                 return <Button key={evidenceId} variant="outline" disabled={isFetching} onClick={async () => {
                   try {
                     const result = await getEvidence({ id: doc._id, evidenceId }).unwrap();
-                    window.open(result.url, '_blank', 'noopener,noreferrer');
+                    await downloadEvidenceFile(result.url, file.originalName, file.mediaType);
                   } catch (error) { message.error(errorText(error)); }
                 }}>{file.originalName || `Chứng cứ ${index + 1}`}</Button>;
               })}
