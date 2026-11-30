@@ -33,7 +33,10 @@ async function choose(label: string, option: string) {
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('retries a partial customer return receipt with the original payload and opens the generated receipt', async () => {
+it.each([
+  { proof: 'existing', expectedVersion: 5, evidenceId: 'ev1' },
+  { proof: 'uploaded', expectedVersion: 6, evidenceId: 'ev2' },
+])('retries a partial customer return receipt with $proof evidence using the original payload', async ({ proof, expectedVersion, evidenceId }) => {
   const attempts: unknown[] = [];
   server.use(
     http.get('*/customer-returns/cr1', () => wrap({
@@ -46,6 +49,7 @@ it('retries a partial customer return receipt with the original payload and open
       receivableLines: [{ lineId: 'line', remainingQtyBase: '6', allowedQualities: ['GOOD', 'DAMAGED', 'BLOCKED'] }],
     })),
     http.get('*/warehouse-locations', locations),
+    http.post('*/return-workflows/cr1/evidence', () => wrap({ _id: 'ev2', ownerRevision: 5 })),
     http.post('*/customer-returns/cr1/receipt', async ({ request }) => {
       attempts.push(await request.json());
       if (attempts.length === 1) return HttpResponse.error();
@@ -69,8 +73,13 @@ it('retries a partial customer return receipt with the original payload and open
   fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
   expect(await screen.findByText('Chọn ít nhất một tệp đính kèm.')).toBeInTheDocument();
 
-  await choose('Tệp đính kèm', 'anh-tra-hang.jpg');
-  fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
+  if (proof === 'uploaded') {
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['proof'], 'anh-nhap-kho.png', { type: 'image/png' })] } });
+    expect(await screen.findByText('Tệp vừa tải')).toBeInTheDocument();
+  } else await choose('Tệp đính kèm', 'anh-tra-hang.jpg');
+  const post = screen.getByRole('button', { name: /Nhập kho/ });
+  await waitFor(() => expect(post).toBeEnabled());
+  fireEvent.click(post);
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText('Thao tác sẽ cộng hàng vào tồn kho ngay.')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Nhập kho' }));
@@ -78,7 +87,7 @@ it('retries a partial customer return receipt with the original payload and open
   const retry = await within(dialog).findByRole('button', { name: /Thử lại/ });
   expect(attempts).toHaveLength(1);
   expect(attempts[0]).toMatchObject({
-    expectedVersion: 5, idempotencyKey: expect.any(String), evidenceIds: ['ev1'],
+    expectedVersion, idempotencyKey: expect.any(String), evidenceIds: [evidenceId],
     lines: [{ lineId: 'line', qtyBase: '4', qualityCode: 'GOOD', locationId: 'yard' }],
   });
   fireEvent.click(retry);

@@ -5,7 +5,7 @@ export type Entity = { packagingSnapshot?: { baseUnitsPerPackage?: string }; bas
 export type Line = Entity & { inspectionId?: string; productSku?: string; productImageUrl?: string; sourceBinCode?: string; sourcePhysicalQty?: string; destinationLocationId?: string; sources?: { subjectCollection: string; documentId: string; itemId?: string }[]; progress?: QuantityProgress; remainingQtyBase?: string; baseUnitsPerPackage?: string; holderName?: string; qtyBase: string; productId: string; lotId?: string; details?: Record<string, string> };
 export type Evidence = { originalName?: string; _id?: string; id?: string; mediaType: string; uploadedAt?: string };
 export type ReceivableLine = { lineId: string; remainingQtyBase: string; allowedQualities: ('GOOD' | 'DAMAGED' | 'BLOCKED')[]; packagingCondition?: string };
-export type WorkflowCommandResult = { id?: string; documentId?: string; _id?: string; resultRefs?: { documentType: string; documentId: string }[] };
+export type WorkflowCommandResult = { id?: string; documentId?: string; _id?: string; ownerRevision?: number; resultRefs?: { documentType: string; documentId: string }[] };
 export type ReturnDraftReviewRow = { lineId: string; received?: string; claimed?: string; available?: string; physical?: string; reserved?: string };
 export type SupplierInspection = {
   _id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISPATCHED' | 'CANCELLED'; note: string;

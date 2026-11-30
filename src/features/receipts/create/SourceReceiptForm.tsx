@@ -8,6 +8,7 @@ import { useNavigateBack } from '@shared/hooks';
 import { commandError, refOf } from '@shared/lib/commandReceipt';
 import { useWorkflowCommandMutation, useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
 import { quantityError, quantityUnits, receiptPortions, volumeError } from '@features/return-workflows/quantity';
+import { useEvidenceCommandVersion } from '@features/return-workflows/workflow-ui';
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
@@ -61,6 +62,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
   const detail = useWorkflowDetailQuery({ resource: source.resource, id }, { skip: !id || isTransfer });
   const dispatch = useDispatchReceiptSourceQuery(id, { skip: !id || !isTransfer });
   const doc = detail.currentData;
+  const { commandVersion, recordUpload } = useEvidenceCommandVersion(doc?.version ?? 0);
   const transfer = dispatch.currentData;
   const warehouseId = (isTransfer ? transfer?.header?.destinationWarehouseId : doc?.header?.warehouseId) ?? '';
   const locationQuery = useGetWarehouseLocationsQuery({ warehouseId }, { skip: !warehouseId });
@@ -154,7 +156,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     setError('');
     try {
       const response = await command.run(() => {
-        const base = { expectedVersion: sourceDoc.version, idempotencyKey: crypto.randomUUID() };
+        const base = { expectedVersion: kind === 'TRANSFER' ? sourceDoc.version : commandVersion(), idempotencyKey: crypto.randomUUID() };
         return kind === 'TRANSFER' ? {
           kind: 'TRANSFER', input: { id, body: { ...base, lines: rows.map(({ row, entry }) => ({
             dispatchLineId: row.id, qtyBase: entry.quantity, qualityCode: entry.quality === 'DAMAGED' ? 'DAMAGED' : 'GOOD',
@@ -185,7 +187,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     try {
       await saveAttempt.run(() => ({
         path: `customer-returns/${encodeURIComponent(id)}/posting-draft`,
-        body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), note: note.trim() || undefined, evidenceIds,
+        body: { expectedVersion: commandVersion(), idempotencyKey: crypto.randomUUID(), note: note.trim() || undefined, evidenceIds,
           lines: rows.map(({ row, entry }) => ({ lineId: row.id, qtyBase: entry.quantity,
             qualityCode: entry.quality, locationId: entry.locationId })) },
       }), request => saveDraft(request).unwrap());
@@ -256,7 +258,8 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     </Card>
     {!isTransfer && id && sourceDoc && <Card title="Tệp đính kèm">
       <div className="flex flex-wrap gap-2">
-        <ReceiptEvidence id={id} disabled={locked} onUploaded={attachmentId => {
+        <ReceiptEvidence id={id} disabled={locked} onUploaded={(attachmentId, ownerRevision) => {
+          recordUpload(ownerRevision);
           setUploadedIds(ids => [...ids, attachmentId]);
           setEvidenceIds(ids => [...new Set([...(ids ?? evidenceIds), attachmentId])]);
           void detail.refetch();
