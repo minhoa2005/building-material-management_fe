@@ -12,18 +12,22 @@ import {
 import {
   exceedsQuantityLimit,
   formatLineAmount,
+  formatPricingQuantity,
   formatUomLabel,
   MAX_LINE_NOTE_LENGTH,
   maxEnteredQty,
+  maxEnteredQtyInGroup,
   orderedBaseNote,
   orderedBaseQuantity,
   parseDecimalToScaled,
   sumLineAmounts,
   quantityLimitText,
+  rrLineAllowance,
   validateLineNote,
   validateUnitPrice,
 } from '../../components/purchaseOrderLineUtils';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
+import { PriceUnitInput } from '../../components/PriceUnitInput';
 
 interface HeaderValues {
   supplierId: string;
@@ -38,6 +42,7 @@ interface DraftLineState {
   enteredQty: string;
   enteredUomCode: string;
   unitPurchasePrice: string;
+  priceUnit: string;
   note: string;
   productId?: string;
   productLabel: string;
@@ -56,9 +61,10 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const suppliers = useGetSupplierNamesQuery();
   const { data: rrDetailRes } = useGetReplenishmentByIdQuery(order.replenishmentRequestId ?? '', {
     skip: !order.replenishmentRequestId,
+    refetchOnMountOrArgChange: true,
   });
 
-  const unitOptions = useGetReplenishmentOptionsQuery({ mode: 'FILTER' });
+  const unitOptions = useGetReplenishmentOptionsQuery({ mode: 'FILTER', includePriceUnits: true });
 
   const initialLines = useMemo<DraftLineState[]>(() => {
     const raw = order.draftEdit?.lines ?? [];
@@ -73,6 +79,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         enteredUomCode: line.enteredUomCode ?? '',
         productId: product?.id,
         unitPurchasePrice: line.unitPurchasePrice ?? '',
+        priceUnit: line.priceUnit ?? '',
         note: line.note ?? '',
         productLabel: product?.name ?? product?.sku ?? line.id,
       };
@@ -94,6 +101,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   }
 
   const unitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.units ?? [];
+  const priceUnitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.priceUnits ?? [];
+  const priceUnitFor = (line: DraftLineState) => priceUnitsFor(line).find((unit) => unit.code === line.priceUnit);
   const sourceFor = (line: DraftLineState) => rrDetailRes?.data?.lines.find((rrLine) => rrLine.id === line.rrLineId);
   const unitCodeFor = (line: DraftLineState) => line.enteredUomCode || sourceFor(line)?.enteredUom?.code || '';
   const unitNameFor = (line: DraftLineState) => {
@@ -112,26 +121,33 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     if (!source) return null;
     const unit = unitsFor(line).find((option) => option.code === unitCode);
     const isSource = unitCode === (source.enteredUom?.code ?? line.enteredUomCode);
-    // The RR unit keeps its snapshot factor, matching the BE (a lot carton may differ from the product default).
-    const factor = isSource ? source.conversionSnapshot : unit?.basePerUnit;
+    // Same order as the BE: a saved line keeping its unit keeps its saved factor, the RR unit keeps the RR snapshot
+    // (a lot carton may differ from the product default), any other unit reads the current catalogue factor.
+    const saved = order.lines.find((item) => item.lineId === line.persistedId);
+    const factor = saved?.baseUnitsPerUnit && saved.enteredUnit === unitCode
+      ? saved.baseUnitsPerUnit
+      : isSource ? source.conversionSnapshot : unit?.basePerUnit;
     if (!factor) return null;
-    const otherLinkedBase = (rrDetailRes?.data?.purchaseLineLinks ?? [])
-      .filter((link) => link.replenishmentLineId === source.id && link.purchaseOrder?.id !== order.id)
-      .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
-    const remainingBase = Math.max(0, Number(source.approvedQtyBase || 0) - otherLinkedBase);
+    const otherLinks = (rrDetailRes?.data?.purchaseLineLinks ?? [])
+      .filter((link) => link.replenishmentLineId === source.id && link.purchaseOrder?.id !== order.id);
+    const otherLinkedBase = otherLinks.reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
     const areaMm2 = isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
     const isCarton = Boolean(unit ? unit.isCarton : isSource ? source.enteredUom?.isCarton : false);
     const isBase = unitCode === source.baseUom?.code;
     const wholeBaseUnits = source.product?.wholeBaseUnits !== false;
     const roundArea = Boolean(wholeBaseUnits && areaMm2 != null && !isBase);
-    const limit = maxEnteredQty(remainingBase, factor, roundArea, isCarton);
-    return { limit, factor, roundArea, isCarton, isBase, wholeBaseUnits, remainingBase, source };
+    const allowance = rrLineAllowance(source.approvedQtyBase, otherLinks, wholeBaseUnits);
+    const remainingBase = allowance.cap;
+    const limit = maxEnteredQtyInGroup(allowance, factor, roundArea, isCarton);
+    // A unit change refills what is still open, not the widest quantity the group rule allows.
+    const prefill = maxEnteredQty(allowance.remaining, factor, roundArea, isCarton);
+    return { limit, prefill, factor, roundArea, isCarton, isBase, wholeBaseUnits, remainingBase, otherLinkedBase, source };
   };
 
   const handleUnitChange = (line: DraftLineState, enteredUomCode: string) => {
     const ctx = limitContextFor(line, enteredUomCode);
     if (!ctx) return;
-    const enteredQty = String((ctx.isCarton ? ctx.limit.packaged : ctx.limit.exact) || '');
+    const enteredQty = String((ctx.isCarton ? ctx.prefill.packaged : ctx.prefill.exact) || '');
     setDraftLines((prev) => prev.map((l) => l.localKey === line.localKey ? { ...l, enteredUomCode, enteredQty } : l));
   };
 
@@ -245,7 +261,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         return;
       }
 
-      if (draftLines.some((line) => Boolean(validateUnitPrice(line.unitPurchasePrice)))) {
+      if (draftLines.some((line) => !priceUnitFor(line) || Boolean(validateUnitPrice(line.unitPurchasePrice)))) {
         setError('Vui lòng nhập đơn giá mua cho từng dòng.');
         submitting.current = false;
         return;
@@ -305,6 +321,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             approvalId: line.approvalId,
             enteredQty: norm && !norm.error ? norm.enteredQty : line.enteredQty.trim(),
             uomCode: unitCodeFor(line),
+            priceUnit: line.priceUnit,
             unitPurchasePrice: line.unitPurchasePrice.trim(),
             ...(trimmedNote ? { note: trimmedNote } : {}),
           };
@@ -345,7 +362,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             type="primary"
             leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
             loading={isLoading}
-            disabled={missingSource}
+            disabled={missingSource || (!uncertain && draftLines.some((line) => !priceUnitFor(line)))}
             aria-label={uncertain ? 'Thử lại' : 'Lưu'}
             onClick={() => void save()}
           >
@@ -426,6 +443,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       enteredQty: l.enteredQty,
                       factor: ctx?.factor,
                       roundArea: ctx?.roundArea,
+                      priceUnitsPerBase: priceUnitFor(l)?.priceUnitsPerBase,
                     };
                   }),
                 ),
@@ -438,7 +456,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         {unitOptions.isError && (
           <Alert
             type="warning"
-            message="Không tải được danh sách đơn vị đặt."
+            message="Không tải được đơn vị đặt và đơn vị tính giá."
             action={<Button onClick={() => void unitOptions.refetch()}>Thử lại</Button>}
           />
         )}
@@ -458,6 +476,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
               unitChoices.unshift({ value: unitCode, label: fallbackLabel });
             }
             const limit = limitFor(line);
+            const priceUnit = priceUnitFor(line);
+            const priceUnitLabel = formatUomLabel(priceUnit, line.priceUnit);
             const { qtyError, noteError, priceError } = getLineValidation(line);
             const qtyAria =
               pos > 1 ? `Số lượng đặt mua ${line.productLabel} (dòng ${pos})` : `Số lượng đặt mua ${line.productLabel}`;
@@ -511,29 +531,44 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-text-secondary mb-1">
-                      Đơn giá (VNĐ/{unitName})
+                      Đơn giá
                     </label>
-                    <Input
-                      inputMode="decimal"
-                      aria-label={`Đơn giá mua ${line.productLabel}${pos > 1 ? ` (dòng ${pos})` : ''}`}
-                      placeholder="Nhập giá..."
-                      value={line.unitPurchasePrice}
-                      disabled={locked}
-                      onChange={(e) => handlePriceChange(line.localKey, e.target.value)}
-                      suffix={<span className="text-(length:--font-size-sm) text-text-secondary select-none">VNĐ/{unitName}</span>}
-                      className={`tabular-nums ${priceError ? 'border-status-danger! focus:border-status-danger!' : ''}`}
+                    <PriceUnitInput
+                      price={line.unitPurchasePrice}
+                      priceUnitCode={line.priceUnit || undefined}
+                      unitOptions={priceUnitsFor(line).map((unit) => ({ code: unit.code, label: formatUomLabel(unit) }))}
+                      priceAriaLabel={`Đơn giá mua ${line.productLabel}${pos > 1 ? ` (dòng ${pos})` : ''}`}
+                      unitAriaLabel={`Tính giá theo ${line.productLabel}`}
+                      priceDisabled={locked || !priceUnit}
+                      unitDisabled={locked}
+                      loading={unitOptions.isFetching}
+                      priceStatus={priceError ? 'error' : undefined}
+                      unitStatus={!unitOptions.isFetching && unitOptions.isSuccess && !priceUnit ? 'error' : undefined}
+                      onPriceChange={(val) => handlePriceChange(line.localKey, val)}
+                      onPriceUnitChange={(priceUnit) =>
+                        setDraftLines((prev) =>
+                          prev.map((row) =>
+                            row.localKey === line.localKey ? { ...row, priceUnit, unitPurchasePrice: '' } : row,
+                          ),
+                        )
+                      }
                     />
+                    {!unitOptions.isFetching && unitOptions.isSuccess && !priceUnit && (
+                      <div className="text-sm text-status-danger mt-1">Chọn đơn vị tính giá hiện hành và nhập lại đơn giá.</div>
+                    )}
                     {priceError ? (
                       <div className="text-xs text-status-danger mt-1">{priceError}</div>
                     ) : (() => {
                       const ctx = limitContextFor(line);
-                      const lineAmt = formatLineAmount(line.enteredQty, line.unitPurchasePrice, {
-                        factor: ctx?.factor,
-                        roundArea: ctx?.roundArea,
-                      });
+                      const pricing = {
+                        enteredQty: line.enteredQty, factor: ctx?.factor, roundArea: ctx?.roundArea,
+                        priceUnitsPerBase: priceUnit?.priceUnitsPerBase,
+                      };
+                      const lineAmt = formatLineAmount(pricing, line.unitPurchasePrice);
                       return lineAmt !== null && (
                         <div className="text-xs text-text-secondary mt-1 tabular-nums">
-                          Thành tiền: <strong className="text-text-main">{lineAmt} VNĐ</strong>
+                          {formatPricingQuantity(pricing)} {priceUnitLabel} × {line.unitPurchasePrice}{' '}
+                          = <strong className="text-text-main">{lineAmt} VNĐ</strong>
                         </div>
                       );
                     })()}
@@ -562,9 +597,24 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     )}
                     {!qtyError && (() => {
                       const context = limitContextFor(line);
-                      if (!context || unitCode === context.source.baseUom?.code) return null;
-                      const note = orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, formatUomLabel(context.source.baseUom));
-                      return note && <div className="mt-0.5 text-xs text-status-info tabular-nums">{note}</div>;
+                      if (!context) return null;
+                      const baseLabel = formatUomLabel(context.source.baseUom);
+                      const showBaseNote = unitCode !== context.source.baseUom?.code;
+                      const note = showBaseNote
+                        ? orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, baseLabel)
+                        : null;
+                      return (
+                        <>
+                          {note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums">{note}</div>}
+                          {context.otherLinkedBase > 0 && (
+                            <div className="mt-0.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                              Đã duyệt: {Number(context.source.approvedQtyBase || 0).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                              {' · '}
+                              Đơn khác đã đặt: {context.otherLinkedBase.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                            </div>
+                          )}
+                        </>
+                      );
                     })()}
                   </div>
                   <div>

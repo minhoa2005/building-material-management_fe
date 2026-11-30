@@ -107,20 +107,8 @@ export function PurchaseReceiptReview({
         const unitPrice = canSeeFinancials
           ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
           : null;
-        const poUnit = line.poEnteredUnit ?? poLine?.enteredUnit ?? poLine?.baseUom?.code ?? null;
-        const lineAmount = canSeeFinancials
-          ? (line.receivedLineAmount ??
-            (unitPrice != null &&
-            line.qtyBase &&
-            poLine?.baseUnitsPerUnit &&
-            Number(poLine.baseUnitsPerUnit) > 0
-              ? String(
-                  Math.round(
-                    Number(unitPrice) * (Number(line.qtyBase) / Number(poLine.baseUnitsPerUnit)) * 1_000_000,
-                  ) / 1_000_000,
-                )
-              : null))
-          : null;
+        const poUnit = line.poEnteredUnit ?? poLine?.priceUnit ?? null;
+        const lineAmount = canSeeFinancials ? line.receivedLineAmount ?? null : null;
 
         return {
           line,

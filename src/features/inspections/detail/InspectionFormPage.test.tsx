@@ -1025,7 +1025,9 @@ it('applies reduced options on draft edit, blocks non-GOOD REJECT on draft save,
 
   renderForm('/inspections/draft-edit');
   expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  const saveDraft = screen.getByRole('button', { name: /Lưu nháp/ });
+  await waitFor(() => expect(saveDraft).toBeEnabled());
+  fireEvent.click(saveDraft);
   expect(await screen.findByText('Hàng chưa đạt phải chọn Tạm giữ.')).toBeInTheDocument();
   expect(updateBody).toBeUndefined();
 

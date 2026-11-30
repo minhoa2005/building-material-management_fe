@@ -128,7 +128,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
 
     getReplenishmentOptions: builder.query<
       ApiResponse<ReplenishmentOptionsResponse>,
-      { mode: 'CREATE' | 'FILTER'; requestId?: string } | void
+      { mode: 'CREATE' | 'FILTER'; requestId?: string; includePriceUnits?: true } | void
     >({
       query: (params) => ({
         url: '/replenishments/options',
@@ -200,7 +200,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: (_res, _err, { id }) => [
+      invalidatesTags: (_res, err, { id }) => err ? [] : [
         { type: 'Replenishments', id },
         { type: 'Replenishments', id: 'LIST' },
       ],
@@ -221,7 +221,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_res, _err, { id }) => [
+      invalidatesTags: (_res, err, { id }) => err ? [] : [
         { type: 'Replenishments', id },
         { type: 'Replenishments', id: 'LIST' },
       ],

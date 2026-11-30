@@ -33,6 +33,8 @@ export interface PurchaseOrderLinePreview {
     baseUnitsPerPackage?: string | null;
   } | null;
   productSpec?: ProductSpecInfo | null;
+  priceUnitsPerBase?: string | null;
+  priceUnit?: string | null;
   unitPurchasePrice?: string | null;
   lineAmount?: string | null;
   note?: string | null;
@@ -83,6 +85,7 @@ export interface PurchaseOrderDraftLine {
   enteredQty: string;
   enteredUomCode: string | null;
   /** Omitted for roles that cannot see purchase prices. */
+  priceUnit?: string | null;
   unitPurchasePrice?: string | null;
   note?: string | null;
 }
@@ -112,6 +115,7 @@ export interface CreatePurchaseOrderLineInput {
   approvalId: string;
   enteredQty: string;
   uomCode?: string;
+  priceUnit: string;
   unitPurchasePrice: string;
   note?: string;
 }
@@ -179,6 +183,8 @@ export interface ReceivingSummaryQuantity {
     packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
     baseUnitSnapshot?: string;
     qtyBase: string;
+    priceUnit?: string;
+    priceUnitsPerBase?: string;
     unitPurchasePrice?: string;
     lineAmount?: string;
     note?: string | null;
@@ -256,6 +262,8 @@ type NativeOrderFields = {
     requestItemId?: string;
     enteredQty?: string;
     enteredUnit?: string;
+    priceUnit?: string;
+    priceUnitsPerBase?: string;
     unitPurchasePrice?: string;
     lineAmount?: string;
     note?: string | null;
@@ -290,6 +298,8 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
       baseUnitsPerUnit: item.baseUnitsPerUnit ?? null,
       packagingSnapshot: item.packagingSnapshot ?? null,
       productSpec: item.productSpec ?? null,
+      priceUnit: item.priceUnit ?? null,
+      priceUnitsPerBase: item.priceUnitsPerBase ?? null,
       unitPurchasePrice: item.unitPurchasePrice ?? null,
       lineAmount: item.lineAmount ?? null,
       note: item.note ?? null,
@@ -306,6 +316,7 @@ function serializeOrderLines(lines: CreatePurchaseOrderLineInput[] = []) {
       approvalId: line.approvalId,
       enteredQty: String(line.enteredQty),
       ...(line.uomCode && { uomCode: line.uomCode }),
+      priceUnit: line.priceUnit,
       unitPurchasePrice: line.unitPurchasePrice.trim(),
       ...(trimmedNote ? { note: trimmedNote } : {}),
     };

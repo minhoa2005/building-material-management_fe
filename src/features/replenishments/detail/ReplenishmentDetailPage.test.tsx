@@ -661,6 +661,27 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(screen.queryByRole('button', { name: /Hủy phiếu/i })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['approval permission', '671e00000000000000000301', ['replenishment_request:approve'], true],
+    ['PO creation with RR read', '671e00000000000000000302', ['purchase_order:create', 'replenishment_request:read'], true],
+    ['PO creation without RR read', '671e00000000000000000303', ['purchase_order:create'], false],
+  ])('offers closing an APPROVED request by permission: %s', async (_name, id, permissions, offered) => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    server.use(
+      http.get('*/replenishments/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: { ...mockReplenishmentDetail, id, documentNo: 'RR-CLOSE-RIGHTS', workflowStatus: 'APPROVED' },
+        }),
+      ),
+    );
+
+    renderApiDetail(id, 'warehouse', permissions);
+
+    await screen.findByRole('heading', { name: 'RR-CLOSE-RIGHTS' });
+    expect(Boolean(screen.queryByRole('button', { name: /Đóng đề nghị/i }))).toBe(offered);
+  });
+
   it('keeps the source check in the approval dialog', async () => {
     renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
 

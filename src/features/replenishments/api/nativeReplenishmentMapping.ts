@@ -1,7 +1,7 @@
 import type { ReplenishmentDetail, ReplenishmentLineDetail, ReplenishmentListItem, ReplenishmentSourceInput, ReplenishmentWorkflowStatus } from '../replenishmentTypes';
 interface NativeItem {
   _id: string; productId: string; productNameSnapshot?: string; productSkuSnapshot?: string;
-  productIsActive?: boolean; productImageUrl?: string; productWholeBaseUnits?: boolean; enteredUomAreaMm2?: string | null;
+  productIsActive?: boolean; productImageUrl?: string; productWholeBaseUnits?: boolean; enteredUomAreaMm2?: string | null; enteredUomIsCarton?: boolean;
   enteredUnit: string; enteredQty: string; qtyBase: string; baseUnitSnapshot: string;
   baseUnitsPerUnit: string; lotId?: string; approvedQtyBase?: string; lineNo: number;
   packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string };
@@ -45,6 +45,8 @@ interface NativeRequest {
     purchaseLineId: string;
     linkedQtyBase: string;
     receivedQtyBase?: string;
+    /** Base units by which this whole-carton line lets the RR line total pass its approval (strictly less); "0" otherwise. */
+    roundingAllowanceQtyBase?: string;
     purchaseOrder: {
       id: string;
       documentKind: string;
@@ -73,7 +75,13 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     },
     enteredQty: item.enteredQty, enteredUnit: item.enteredUnit, lotId: item.lotId,
     packagingSnapshot: item.packagingSnapshot ?? null,
-    enteredUom: { id: item.enteredUnit, code: item.enteredUnit, name: item.enteredUnit, areaMm2: item.enteredUomAreaMm2 ?? null },
+    enteredUom: {
+      id: item.enteredUnit,
+      code: item.enteredUnit,
+      name: item.enteredUnit,
+      areaMm2: item.enteredUomAreaMm2 ?? null,
+      ...(item.enteredUomIsCarton !== undefined && { isCarton: item.enteredUomIsCarton }),
+    },
     conversionId: '', conversionVersion: null, conversionSnapshot: item.baseUnitsPerUnit, qtyBase: item.qtyBase,
     baseUom: { id: item.baseUnitSnapshot, code: item.baseUnitSnapshot, name: item.baseUnitSnapshot },
     approvedQtyBase: item.approvedQtyBase || null, reasonNote: details?.reasonNote || null,

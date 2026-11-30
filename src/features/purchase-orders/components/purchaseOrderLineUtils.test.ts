@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   exceedsQuantityLimit,
   formatLineAmount,
+  formatPricingQuantity,
+  sumLineAmounts,
   formatUomLabel,
   maxEnteredQty,
+  maxEnteredQtyInGroup,
   orderedBaseNote,
+  rrLineAllowance,
   orderedBaseQuantity,
   parseDecimalToScaled,
   quantityLimitText,
@@ -66,18 +70,30 @@ describe('ordered base quantity', () => {
 });
 
 describe('formatLineAmount', () => {
+  const base = (enteredQty: string) => ({ enteredQty, factor: '1', priceUnitsPerBase: '1' });
+
+  it('prices a carton order in square metres and uses ordered whole pieces for area orders', () => {
+    const carton = { enteredQty: '100', factor: '10', priceUnitsPerBase: '0.36' };
+    expect(formatLineAmount(carton, '200000')).toBe('72.000.000');
+    expect(formatPricingQuantity(carton)).toBe('360');
+    const area = { enteredQty: '100', factor: '2.777777777778', roundArea: true, priceUnitsPerBase: '0.36' };
+    expect(formatPricingQuantity(area)).toBe('100,08');
+    expect(formatLineAmount(area, '200000')).toBe('20.016.000');
+    const line = { ...base('1'), priceUnitsPerBase: '0.5', unitPurchasePrice: '0.000001' };
+    expect(sumLineAmounts([line, line])).toBe('0.000002');
+  });
   it('computes exact line subtotals formatted in vi-VN locale', () => {
-    expect(formatLineAmount('4', '125000.5')).toBe('500.002');
-    expect(formatLineAmount('2.5', '100000')).toBe('250.000');
-    expect(formatLineAmount('10', '0')).toBe('0');
+    expect(formatLineAmount(base('4'), '125000.5')).toBe('500.002');
+    expect(formatLineAmount(base('2.5'), '100000')).toBe('250.000');
+    expect(formatLineAmount(base('10'), '0')).toBe('0');
   });
 
   it('returns null when quantity or price is incomplete or invalid', () => {
-    expect(formatLineAmount('', '100000')).toBeNull();
-    expect(formatLineAmount('4', '')).toBeNull();
-    expect(formatLineAmount('0', '100000')).toBeNull();
-    expect(formatLineAmount('4', '-1')).toBeNull();
-    expect(formatLineAmount('abc', '1000')).toBeNull();
+    expect(formatLineAmount(base(''), '100000')).toBeNull();
+    expect(formatLineAmount(base('4'), '')).toBeNull();
+    expect(formatLineAmount(base('0'), '100000')).toBeNull();
+    expect(formatLineAmount(base('4'), '-1')).toBeNull();
+    expect(formatLineAmount(base('abc'), '1000')).toBeNull();
   });
 });
 
@@ -89,5 +105,33 @@ describe('formatUomLabel', () => {
     expect(formatUomLabel({ code: 'M2', name: 'm²' })).toBe('m²');
     expect(formatUomLabel({ code: 'PIECE', name: null })).toBe('PIECE');
     expect(formatUomLabel(null, 'Đơn vị')).toBe('Đơn vị');
+  });
+});
+
+describe('BR-08 group allowance (matches BE groupWithinApproved)', () => {
+  const link = (linkedQtyBase: string, roundingAllowanceQtyBase = '0') => ({ linkedQtyBase, roundingAllowanceQtyBase });
+
+  it('lets a piece line keep 5 of 10 when another PO rounded its share up to 2 cartons of 4', () => {
+    const allowance = rrLineAllowance('10', [link('8', '4')], true);
+    expect(allowance).toEqual({ remaining: 2, cap: 5 });
+    expect(maxEnteredQtyInGroup(allowance, '1', false, false)).toEqual({ exact: 5, packaged: 5 });
+  });
+
+  it('keeps the old remaining limit when no other line is a whole-carton line', () => {
+    const allowance = rrLineAllowance('10', [link('5')], true);
+    expect(allowance).toEqual({ remaining: 5, cap: 5 });
+    expect(maxEnteredQtyInGroup(allowance, '4', false, true)).toEqual({ exact: 1.25, packaged: 2 });
+  });
+
+  it('allows a carton line one carton over the remaining part, and no more', () => {
+    // RR 30, nothing else ordered, 4 per carton: 8 cartons (32) pass, 9 do not.
+    expect(maxEnteredQtyInGroup(rrLineAllowance('30', [], true), '4', false, true).packaged).toBe(8);
+  });
+
+  it('caps strictly below approval plus allowance, also for decimal base units', () => {
+    expect(rrLineAllowance('6', [link('8', '4')], true)).toEqual({ remaining: 0, cap: 1 });
+    expect(rrLineAllowance('6', [link('8', '4')], false).cap).toBe(1.999999);
+    expect(rrLineAllowance('10', [link('12', '4')], true)).toEqual({ remaining: 0, cap: 1 });
+    expect(rrLineAllowance('10', [link('16', '4')], true)).toEqual({ remaining: 0, cap: 0 });
   });
 });

@@ -24,7 +24,7 @@ beforeEach(() => {
     lines: [{ lineId, lineNo: 1, product: { id: 'product-a', name: 'Gạch A', sku: 'GACHA' },
       baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' }, orderedQtyBase: '280',
       confirmedQtyBase: null, receivedQtyBase: '0', outstandingQtyBase: '280', quantityState: 'KNOWN' }],
-    draftEdit: { lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '70', enteredUomCode: 'BOX', unitPurchasePrice: '15000' }] },
+    draftEdit: { lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '70', enteredUomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '15000' }] },
   };
   server.use(
     http.get('*/purchase-orders/:id', () => HttpResponse.json({ success: true, data: order })),
@@ -34,6 +34,7 @@ beforeEach(() => {
       purchaseOrder: { _id: poId, version: order.version, workflowStatus: order.workflowStatus }, lines: [], locations: [], quantities: [],
     } })),
     http.get('*/suppliers/names', () => HttpResponse.json({ success: true, data: [{ id: 'supplier-a', name: 'NCC A' }] })),
+    http.get('*/replenishments/options', () => HttpResponse.json({ success: true, data: { products: [{ id: 'product-a', priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }] }] } })),
   );
 });
 
@@ -63,10 +64,11 @@ describe('API-backed PO draft actions', () => {
     const input = await screen.findByLabelText('Số lượng đặt mua Gạch A');
     expect(input).toHaveValue('70');
     fireEvent.change(input, { target: { value: '12.345678' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect(payloads[0]).toMatchObject({ expectedVersion: 4, warehouseId: 'warehouse-a', supplierId: 'supplier-a',
-      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', uomCode: 'BOX', unitPurchasePrice: '15000' }] });
+      expectedOn: '2026-11-12T00:00:00.000Z', lines: [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '12.345678', uomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '15000' }] });
     expect(payloads[0]).not.toHaveProperty('id');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Mở đơn' }));
@@ -111,10 +113,12 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa nháp' }));
     const input = await screen.findByLabelText('Số lượng đặt mua Gạch A');
     fireEvent.change(input, { target: { value: '0' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await screen.findByText(/Nhập số lượng lớn hơn 0/);
     expect(payloads).toHaveLength(0);
     fireEvent.change(input, { target: { value: '80' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await screen.findByText('PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.');
     expect(input).toHaveValue('80');
@@ -129,7 +133,9 @@ describe('API-backed PO draft actions', () => {
     server.use(http.put('*/purchase-orders/:id', handler), http.post('*/purchase-orders/:id/confirm', handler));
     mount();
     fireEvent.click(await screen.findByRole('button', { name: action === 'save' ? 'Sửa nháp' : 'Mở đơn' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? 'Lưu' : 'Mở đơn' }));
+    const submit = within(screen.getByRole('dialog')).getByRole('button', { name: action === 'save' ? 'Lưu' : 'Mở đơn' });
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
     const retry = await screen.findByRole('button', { name: 'Thử lại' });
     fireEvent.click(retry);
     await waitFor(() => expect(payloads).toHaveLength(2));
@@ -166,10 +172,10 @@ describe('API-backed PO draft actions', () => {
 
   it('switches a draft line to a supplier box, caps it at one whole box over approval and sends the unit', async () => {
     order = { ...order, replenishmentRequestId: 'rr-1', draftEdit: { lines: [
-      { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '10', enteredUomCode: 'PIECE', unitPurchasePrice: '15000' },
+      { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '10', enteredUomCode: 'PIECE', priceUnit: 'PIECE', unitPurchasePrice: '15000' },
     ] } };
     server.use(
-      http.get('*/replenishments/options', () => HttpResponse.json({ success: true, data: { products: [{ id: 'product-a', units: [
+      http.get('*/replenishments/options', () => HttpResponse.json({ success: true, data: { products: [{ id: 'product-a', priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }], units: [
         { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
         { code: 'BOX', name: 'Hộp', basePerUnit: '3', isCarton: true },
       ] }] } })),
@@ -191,10 +197,12 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(await screen.findByText('Hộp', { selector: '.ant-select-item-option-content' }));
     expect(qty).toHaveValue('4');
     fireEvent.change(qty, { target: { value: '5' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText(/Tối đa 4 Hộp/)).toBeInTheDocument();
     expect(payloads).toHaveLength(0);
     fireEvent.change(qty, { target: { value: '4' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     expect((payloads[0].lines as Array<Record<string, unknown>>)[0]).toMatchObject({ id: lineId, enteredQty: '4', uomCode: 'BOX' });
@@ -205,10 +213,11 @@ describe('API-backed PO draft actions', () => {
     order = {
       ...order,
       replenishmentRequestId: 'rr-1',
+      lines: [...order.lines, { ...order.lines[0], lineId: extraId }],
       draftEdit: {
         lines: [
-          { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '40', enteredUomCode: 'BOX', unitPurchasePrice: '15000', note: 'Lô TA2311' },
-          { id: extraId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '30', enteredUomCode: 'BOX', unitPurchasePrice: '15000', note: 'Lô TB2311' },
+          { id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '40', enteredUomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '15000', note: 'Lô TA2311' },
+          { id: extraId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '30', enteredUomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '15000', note: 'Lô TB2311' },
         ],
       },
     };
@@ -232,12 +241,14 @@ describe('API-backed PO draft actions', () => {
     // Lots are split at inspection and receipt, so the PO offers no split action.
     expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
 
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await screen.findByText(/chỉ có một dòng đơn mua/i);
     expect(payloads).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: /Xóa dòng .*\(dòng 2\)/ }));
     fireEvent.change(qty1, { target: { value: '70' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;

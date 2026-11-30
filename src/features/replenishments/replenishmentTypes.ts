@@ -259,6 +259,8 @@ export interface ReplenishmentDetail {
     purchaseLineId: string;
     linkedQtyBase: string;
     receivedQtyBase?: string;
+    /** Base units by which this whole-carton line lets the RR line total pass its approval (strictly less); "0" otherwise. */
+    roundingAllowanceQtyBase?: string;
     purchaseOrder: {
       id: string;
       documentKind: string;
@@ -436,6 +438,12 @@ export interface ReplenishmentOptionUnit {
   basePerUnit: string;
 }
 
+export interface ReplenishmentPriceUnit {
+  code: string;
+  name: string;
+  priceUnitsPerBase: string;
+}
+
 export interface ReplenishmentOptionProduct {
   id: string;
   sku: string;
@@ -446,6 +454,9 @@ export interface ReplenishmentOptionProduct {
   widthMm?: string;
   imageUrls?: string[];
   units?: ReplenishmentOptionUnit[];
+  priceUnits?: ReplenishmentPriceUnit[];
+  /** Price unit the backend suggests for a new PO line (area unit when the product has one). */
+  defaultPriceUnit?: string | null;
 }
 
 export interface ReplenishmentOptionsResponse {

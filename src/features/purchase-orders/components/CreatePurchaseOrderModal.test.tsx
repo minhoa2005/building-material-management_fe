@@ -72,7 +72,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.getByText('TILE-PRIM-80')).toBeInTheDocument();
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
     expect(screen.getAllByText('Số lượng duyệt')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Đơn giá (VNĐ/đơn vị)')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Đơn giá')[0]).toBeInTheDocument();
     expect(screen.getAllByText(/^Tối đa/)[0]).toBeInTheDocument();
     expect(screen.getAllByText('Số lượng đặt mua')[0]).toBeInTheDocument();
     expect(document.querySelector('.visible-table-scroll.po-lines-table')).toBeInTheDocument();
@@ -126,7 +126,8 @@ describe('CreatePurchaseOrderModal', () => {
       ),
       http.get('*/replenishments/options', ({ request }) => {
         expect(new URL(request.url).searchParams.get('mode')).toBe('FILTER');
-        return HttpResponse.json({ success: true, data: { products: [{ id: 'prod-1', units: [
+        expect(new URL(request.url).searchParams.get('includePriceUnits')).toBe('true');
+        return HttpResponse.json({ success: true, data: { products: [{ id: 'prod-1', priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }], units: [
           { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
           { code: 'BOX', name: 'Hộp', basePerUnit: '3', isCarton: true },
         ] }] } });
@@ -192,13 +193,13 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.5');
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125,000.50' } });
     expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.50');
-    expect(screen.getAllByText(/500\.002 VNĐ/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/1\.500\.006 VNĐ/).length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
     expect(sentLines[0]).toMatchObject({
-      rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '4', uomCode: 'BOX', unitPurchasePrice: '125000.50',
+      rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '4', uomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '125000.50',
     });
     expect(sentLines[0]).not.toHaveProperty('note');
     expect(onSuccess).toHaveBeenCalledWith('po-1');
@@ -207,7 +208,7 @@ describe('CreatePurchaseOrderModal', () => {
   it('keeps the RR lot carton factor when switching back to the RR unit', async () => {
     server.use(
       http.get('*/replenishments/options', () =>
-        HttpResponse.json({ success: true, data: { products: [{ id: 'prod-1', units: [
+        HttpResponse.json({ success: true, data: { products: [{ id: 'prod-1', priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }], units: [
           { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
           { code: 'BOX', name: 'Hộp', basePerUnit: '4', isCarton: true },
         ] }] } }),
@@ -284,7 +285,15 @@ describe('CreatePurchaseOrderModal', () => {
 
   it('prefills an area-unit RR line with the remaining m2 the BE accepts', async () => {
     const payloads: Array<Record<string, unknown>> = [];
+    let releaseOptions!: () => void;
+    const optionsReady = new Promise<void>((resolve) => { releaseOptions = resolve; });
     server.use(
+      http.get('*/replenishments/options', async () => {
+        await optionsReady;
+        return HttpResponse.json({ success: true, data: { products: [{
+          id: 'prod-1', priceUnits: [{ code: 'M2', name: 'm²', priceUnitsPerBase: '0.36' }],
+        }] } });
+      }),
       http.get('*/suppliers/names', () =>
         HttpResponse.json({ success: true, data: [{ id: 'sup-1', name: 'NCC Prime' }] }),
       ),
@@ -318,6 +327,11 @@ describe('CreatePurchaseOrderModal', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Nhà cung cấp' }));
     fireEvent.click(await screen.findByText('NCC Prime'));
     const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
+    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toBeDisabled();
+    expect(screen.getByText('VNĐ/Đơn vị')).toBeInTheDocument();
+    releaseOptions();
+    await waitFor(() => expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).not.toBeDisabled());
+    expect(await screen.findByText('VNĐ/m²')).toBeInTheDocument();
     // 278 approved pieces = 100.08 m2; the BE rounds 100.08 m2 back up to 278 pieces.
     expect(qty).toHaveValue(100.08);
     fireEvent.change(qty, { target: { value: '100.09' } });
@@ -341,6 +355,8 @@ describe('CreatePurchaseOrderModal', () => {
             products: [
               {
                 id: 'prod-1',
+                priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }, { code: 'M2', name: 'm²', priceUnitsPerBase: '0.36' }],
+                defaultPriceUnit: 'M2',
                 units: [
                   { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
                   { code: 'M2', name: 'Mét vuông', basePerUnit: '2.777777777778', areaMm2: '1000000' },
@@ -371,7 +387,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     expect(screen.queryByText(/Mét vuông/i)).not.toBeInTheDocument();
-    expect(screen.getByText('VNĐ/M2')).toBeInTheDocument();
+    expect(await screen.findByText('VNĐ/m²')).toBeInTheDocument();
     expect(screen.getByText(/Tối đa 4\.32 M2/)).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
@@ -395,6 +411,8 @@ describe('CreatePurchaseOrderModal', () => {
             products: [
               {
                 id: 'prod-1',
+                priceUnits: [{ code: 'PIECE', name: 'Viên', priceUnitsPerBase: '1' }, { code: 'M2', name: 'm²', priceUnitsPerBase: '0.36' }],
+                defaultPriceUnit: 'M2',
                 units: [
                   { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
                   { code: 'BOX', name: 'Thùng', basePerUnit: '4', isCarton: true },
@@ -437,5 +455,69 @@ describe('CreatePurchaseOrderModal', () => {
     // 30 approved pieces at 4/carton -> 8 cartons (32 pieces) allowed, 9 cartons blocked.
     expect(qty).toHaveValue(8);
     expect(screen.getByText(/Tối đa 8 Thùng/)).toBeInTheDocument();
+    const price = screen.getByLabelText('Đơn giá mua TILE-PRIM-80');
+    expect(price).toHaveValue('100,000');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tính giá theo TILE-PRIM-80' }));
+    const baseOptions = await screen.findAllByText('Viên', { selector: '.ant-select-item-option-content' });
+    fireEvent.click(baseOptions.at(-1)!);
+    expect(price).toHaveValue('');
+    expect(screen.getByText('VNĐ/Viên')).toBeInTheDocument();
+  });
+
+  it('shows ordered and remaining quantities per RR line, disables completed lines, and prefills only remaining qty', async () => {
+    const lineFullyOrdered = {
+      ...mockApprovedReplenishmentDetail.lines[0],
+      id: 'rr-line-full',
+      lineNo: 1,
+      approvedQtyBase: '100',
+      conversionSnapshot: '1',
+      product: { id: 'prod-1', sku: 'AP6601', name: 'Gạch An Phú', isActive: true },
+      enteredUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+      baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+    };
+    const linePartiallyOrdered = {
+      ...mockApprovedReplenishmentDetail.lines[0],
+      id: 'rr-line-partial',
+      lineNo: 2,
+      approvedQtyBase: '72',
+      conversionSnapshot: '1',
+      product: { id: 'prod-2', sku: 'TV3601', name: 'Gạch Thành Việt', isActive: true },
+      enteredUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+      baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
+    };
+    const rrDetail = {
+      ...mockApprovedReplenishmentDetail,
+      lines: [lineFullyOrdered, linePartiallyOrdered],
+      purchaseLineLinks: [
+        {
+          id: 'po-1:pol-1',
+          replenishmentLineId: 'rr-line-full',
+          purchaseLineId: 'pol-1',
+          linkedQtyBase: '100',
+          purchaseOrder: { id: 'po-1', documentKind: 'PO', access: 'READABLE', documentNo: 'PO-1', workflowStatus: 'COMPLETED' },
+        },
+        {
+          id: 'po-1:pol-2',
+          replenishmentLineId: 'rr-line-partial',
+          purchaseLineId: 'pol-2',
+          linkedQtyBase: '66',
+          purchaseOrder: { id: 'po-1', documentKind: 'PO', access: 'READABLE', documentNo: 'PO-1', workflowStatus: 'OPEN' },
+        },
+      ],
+      latestDecision: { id: 'approval-1', decision: 'APPROVE' },
+    } as unknown as ReplenishmentDetail;
+
+    renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    expect(screen.getByText('Đã đặt: 100 Viên')).toBeInTheDocument();
+    expect(screen.getAllByText('Đã lập đủ PO').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText('Chọn mặt hàng AP6601')).toBeDisabled();
+
+    expect(screen.getByText('Đã đặt: 66 Viên')).toBeInTheDocument();
+    expect(screen.getByText('Còn lại: 6 Viên')).toBeInTheDocument();
+    expect(screen.getByLabelText('Chọn mặt hàng TV3601')).not.toBeDisabled();
+    expect(screen.getByLabelText('Số lượng đặt mua TV3601')).toHaveValue(6);
+    expect(screen.getByText('Tối đa 6 Viên')).toBeInTheDocument();
   });
 });

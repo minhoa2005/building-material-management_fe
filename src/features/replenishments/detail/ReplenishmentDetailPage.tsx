@@ -80,6 +80,7 @@ const ReplenishmentDetailContent: React.FC<{
   const hasSupplierRead = useHasPermission('supplier:read');
   const hasApproval = useHasPermission('replenishment_request:approve');
   const hasUpdate = useHasPermission('replenishment_request:update');
+  const hasRead = useHasPermission('replenishment_request:read');
   const canCreatePO = role === 'accountant' && hasCreatePO && hasSupplierRead;
   const isMockStoreId = Boolean(id && id.startsWith('rep-'));
   const [legacyOrder, setStoreOrder] = useState<ReplenishmentOrder | undefined>(() =>
@@ -104,7 +105,9 @@ const ReplenishmentDetailContent: React.FC<{
   const [rejectOpen, setRejectOpen] = useState(false);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
-  const { run: runStableCommand, uncertain: actionUncertain } = useRetryableCommand();
+  const { run: runStableCommand, uncertain: actionUncertain, pendingKind } = useRetryableCommand();
+  const retrySubmit = pendingKind === 'submit';
+  const [sourceConflict, setSourceConflict] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
@@ -220,7 +223,7 @@ const ReplenishmentDetailContent: React.FC<{
   const canClose = Boolean(
     detailData &&
       normalizedStatus === 'APPROVED' &&
-      ((isOwner && hasApproval) || (role === 'accountant' && hasCreatePO)),
+      (hasApproval || (hasCreatePO && hasRead)),
   );
   const canCancel = Boolean(
     detailData &&
@@ -363,35 +366,50 @@ const ReplenishmentDetailContent: React.FC<{
   };
 
   const handleSubmit = async () => {
-    if (!canEdit) return;
+    if ((!canEdit && !retrySubmit) || isSubmittingApi) return;
     if (detailData) {
+      setSourceConflict('');
       try {
         await runStableCommand(
           'submit',
-          {
+          () => ({
             id: detailData.id,
             expectedVersion: detailData.version,
             operationKey: crypto.randomUUID(),
             ...(actionEvaluations.length && { evaluations: actionEvaluations }),
+          }),
+          async (value) => {
+            const result = await submitReplenishmentMutation(value).unwrap();
+            if (result?.data?.id !== value.id || !Number.isInteger(result.data.version)) {
+              throw new Error('Invalid replenishment submission receipt');
+            }
+            return result;
           },
-          (value) => submitReplenishmentMutation(value).unwrap(),
         );
         reloadOrder();
         setSubmitOpen(false);
         message.success('Đã gửi yêu cầu bổ sung hàng cho chủ cửa hàng duyệt.');
       } catch (cause: unknown) {
         const apiErr = cause as {
+          status?: number;
           data?: {
+            code?: string;
             message?: string;
-            details?: { invalidLines?: Array<{ lineNo: number; message: string }> };
+            details?: { invalidLines?: Array<{ lineNo: number; message: string; reason?: string }> };
           };
         };
         const lines = apiErr?.data?.details?.invalidLines
           ?.map((line) => `Dòng ${line.lineNo}: ${line.message}`)
           .join('; ');
-        message.error(
-          [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', '),
-        );
+        const failure = [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', ');
+        if (apiErr?.data?.code === 'ERR-RR-409-004' &&
+            apiErr.data.details?.invalidLines?.some((line) => line.reason === 'SOURCE_VERSION_CHANGED')) {
+          setSourceConflict(`${apiErr.data.code} — ${failure}`);
+          setSubmitOpen(false);
+        } else {
+          message.error(failure);
+        }
+        if (apiErr?.status === 409) reloadOrder();
       }
       return;
     }
@@ -667,7 +685,7 @@ const ReplenishmentDetailContent: React.FC<{
           <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
             Làm mới
           </Button>
-          {canCancel && (
+          {canCancel && !retrySubmit && (
             <Button
               variant="danger-outline"
               icon={<CloseCircleOutlined />}
@@ -676,7 +694,7 @@ const ReplenishmentDetailContent: React.FC<{
               Hủy phiếu
             </Button>
           )}
-          {canEdit && (
+          {canEdit && !retrySubmit && (
             <>
               <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
                 Sửa
@@ -684,7 +702,10 @@ const ReplenishmentDetailContent: React.FC<{
               <Button
                 type="primary"
                 icon={<SendOutlined />}
-                onClick={() => setSubmitOpen(true)}
+                onClick={() => {
+                  setActionEvaluations([]);
+                  setSubmitOpen(true);
+                }}
               >
                 Gửi duyệt
               </Button>
@@ -747,6 +768,22 @@ const ReplenishmentDetailContent: React.FC<{
           type="warning"
           showIcon
           message="Chưa rõ kết quả thao tác. Thử lại đúng hành động trước; số liệu và mã gửi được giữ nguyên."
+          action={retrySubmit && (
+            <Button size="small" variant="outline" loading={isSubmittingApi} onClick={() => void handleSubmit()}>
+              Thử lại gửi duyệt
+            </Button>
+          )}
+        />
+      )}
+      {sourceConflict && (
+        <Alert
+          type="error"
+          showIcon
+          message={sourceConflict}
+          description="Mở bản nháp để xem lại nhu cầu, lưu phiên bản nguồn hiện tại rồi gửi duyệt."
+          action={canEdit && (
+            <Button size="small" variant="outline" onClick={handleGoToEdit}>Xem lại bản nháp</Button>
+          )}
         />
       )}
 
@@ -819,7 +856,7 @@ const ReplenishmentDetailContent: React.FC<{
               </div>
             }
             action={
-              canEdit ? (
+              canEdit && !retrySubmit ? (
                 <Button size="small" variant="outline" onClick={handleGoToEdit}>
                   Sửa lại phiếu
                 </Button>
@@ -924,7 +961,7 @@ const ReplenishmentDetailContent: React.FC<{
         warehouseName={warehouseName}
         totalLines={totalLines}
         canApprove={canApprove}
-        canEdit={canEdit}
+        canEdit={canEdit && !retrySubmit}
         canCreatePO={canCreatePO}
         actionUncertain={actionUncertain}
         isReviewingApi={isReviewingApi}
@@ -959,8 +996,8 @@ const ReplenishmentDetailContent: React.FC<{
         rejectionError={rejectionError}
         onClearRejectionError={() => setRejectionError('')}
         onReject={handleReject}
-        submitOpen={submitOpen}
-        onCloseSubmit={() => setSubmitOpen(false)}
+        submitOpen={submitOpen && !retrySubmit}
+        onCloseSubmit={() => { if (!isSubmittingApi) setSubmitOpen(false); }}
         onActionEvaluationsChange={setActionEvaluations}
         onSubmit={handleSubmit}
         cancelOpen={cancelOpen}

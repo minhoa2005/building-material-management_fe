@@ -12,8 +12,10 @@ export function refOf(result: CommandReceipt, documentType: 'goods_receipts' | '
 
 export function uncertainCommand(error: unknown) {
   if (!error || typeof error !== 'object' || !('status' in error)) return true;
-  if (typeof error.status === 'number') return error.status >= 500;
-  return !('originalStatus' in error) || typeof error.originalStatus !== 'number' || error.originalStatus >= 500;
+  const status = typeof error.status === 'number'
+    ? error.status
+    : 'originalStatus' in error ? error.originalStatus : undefined;
+  return typeof status !== 'number' || status < 400 || status === 408 || status >= 500;
 }
 
 export function commandError(error: unknown, fallback: string) {

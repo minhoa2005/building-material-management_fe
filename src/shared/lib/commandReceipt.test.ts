@@ -13,9 +13,11 @@ describe('command receipts', () => {
 
   it('treats only server or network failures as uncertain', () => {
     expect(uncertainCommand({ status: 500 })).toBe(true);
+    expect(uncertainCommand({ status: 408 })).toBe(true);
     expect(uncertainCommand({ status: 'FETCH_ERROR', error: 'offline' })).toBe(true);
     expect(uncertainCommand({ status: 'PARSING_ERROR', originalStatus: 502 })).toBe(true);
-    expect(uncertainCommand({ status: 'PARSING_ERROR', originalStatus: 200 })).toBe(false);
+    expect(uncertainCommand({ status: 'PARSING_ERROR', originalStatus: 200 })).toBe(true);
+    expect(uncertainCommand({ status: 'PARSING_ERROR', originalStatus: 409 })).toBe(false);
     expect(uncertainCommand({ status: 409, data: { message: 'Phiên bản đã đổi' } })).toBe(false);
     expect(uncertainCommand({ status: 400 })).toBe(false);
   });
