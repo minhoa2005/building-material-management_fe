@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useHasPermission } from '@shared/hooks';
 import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
@@ -16,6 +16,7 @@ export interface ProductSpecInfo {
   heightMm?: string | number | null;
   description?: string | null;
   baseUnit?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface LotSpecInfo {
@@ -39,6 +40,17 @@ export interface ProductSpecificationCellProps {
   noteLabel?: string;
   fallbackText?: string | null;
   compact?: boolean;
+  showThumbnail?: boolean;
+  productImageUrl?: string | null;
+}
+
+function ProductThumbnail({ url, sku }: { url?: string | null; sku: string }) {
+  const [failed, setFailed] = useState(false);
+  return url && !failed
+    ? <img src={url} alt="" onError={() => setFailed(true)} className="h-9 w-9 shrink-0 rounded-md border border-border-divider object-cover" />
+    : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border-divider bg-bg-app text-xs">
+      {sku.slice(0, 3) || 'SP'}
+    </span>;
 }
 
 function formatDimensionValue(val: string | number | null | undefined): string {
@@ -83,6 +95,7 @@ export function useProductSpecLookup(
         heightMm: product.heightMm ?? product.thicknessMm ?? null,
         description: product.description ?? null,
         baseUnit: product.baseUnit ?? product.baseUom?.code ?? null,
+        imageUrl: product.imageUrls?.[0] ?? null,
       });
     }
     return map;
@@ -125,6 +138,8 @@ export function ProductSpecificationCell({
   note,
   noteLabel = 'Ghi chú',
   fallbackText,
+  showThumbnail,
+  productImageUrl,
 }: ProductSpecificationCellProps) {
   const resolvedSku = (sku || productSpec?.sku || '').trim();
   const resolvedName = (name || productSpec?.name || '').trim();
@@ -133,7 +148,7 @@ export function ProductSpecificationCell({
   const specParts = formatProductSpecSummary(productSpec);
   const noteText = note?.trim();
 
-  return (
+  const content = (
     <div className="space-y-1 min-w-0">
       <div className="font-medium text-text-main text-(length:--font-size-md) break-words">
         {resolvedSku ? (
@@ -164,4 +179,8 @@ export function ProductSpecificationCell({
       )}
     </div>
   );
+  const image = productImageUrl || productSpec?.imageUrl;
+  return showThumbnail
+    ? <div className="flex min-w-0 items-center gap-2"><ProductThumbnail key={image} url={image} sku={resolvedSku} />{content}</div>
+    : content;
 }

@@ -81,7 +81,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
           {
             title: 'Sản phẩm', key: 'product', width: 240, render: (_, { name }) => {
               const row = selectedLines[name];
-              return <ReturnRequestProductCell sku={row?.productCode} name={row?.name || row?.productNameSnapshot} unit={row?.unit} />;
+              return <ReturnRequestProductCell sku={row?.productCode} name={row?.name || row?.productNameSnapshot} unit={row?.unit} productImageUrl={row?.productImageUrl} />;
             },
           },
           { title: 'Dòng chứng từ nguồn', width: 260, render: (_, { name }) => {

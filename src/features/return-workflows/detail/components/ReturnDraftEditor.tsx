@@ -139,7 +139,8 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
             const index = lines.findIndex(line => line._id === row.lineId), line = lines[index];
             if (!line) return null;
             return <div key={row.lineId} className="border-b border-border-divider py-2">
-              <strong>{line.productNameSnapshot} {line.lotCode}</strong>
+              <ReturnProductCell line={line} />
+              {line.lotCode && <div className="text-xs text-text-secondary">{line.lotCode}</div>}
               <div>{supplier ? `Tồn vật lý ${quantityLabel(row.physical, line)} · Đang giữ ${quantityLabel(row.reserved, line)}`
                 : `Theo nguồn ${quantityLabel(row.received, line)} · Đã dùng hạn mức ${quantityLabel(row.claimed, line)}`}</div>
               <div>{`Lần này ${quantityLabel(quantities[index], line)}`}{row.available != null && ` · Còn ${quantityLabel(row.available, line)}`}</div>

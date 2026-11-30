@@ -407,6 +407,56 @@ it('reviews supplier closure and submits only fields accepted by the close API',
   expect(request.path).toBe('supplier-returns/return/close');
   expect(request.body).toEqual({ expectedVersion: 1, idempotencyKey: expect.any(String), note: 'Đã đối chiếu đầy đủ' });
 });
+it('requires an explicit quantity on every supplier agreement row, including zero for refusal', async () => {
+  render(<CommandForm resource="supplier-returns" doc={{ ...doc, lines: [
+    { _id: 'a', productId: 'p', productNameSnapshot: 'Gạch A', qtyBase: '4', baseUnitSnapshot: 'Viên' },
+    { _id: 'b', productId: 'p', productNameSnapshot: 'Gạch B', qtyBase: '5', baseUnitSnapshot: 'Viên' },
+  ], evidence: [{ _id: 'evidence', mediaType: 'image/png' }] }} action="agreement" o={options} onDone={vi.fn()} />);
+  expect(screen.getByRole('columnheader', { name: 'NCC đồng ý nhận' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Bỏ dòng khỏi lần xử lý này' })).not.toBeInTheDocument();
+  const quantities = screen.getAllByRole('textbox', { name: 'Số lượng thực tế (Viên)' });
+  fireEvent.change(quantities[0], { target: { value: '3' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số / nội dung thỏa thuận NCC' }), { target: { value: 'Thỏa thuận' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú' }), { target: { value: 'NCC từ chối dòng B' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Bằng chứng của chứng từ' }));
+  fireEvent.click((await screen.findAllByText(/^Ảnh 1,/)).at(-1)!);
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }));
+  expect(await screen.findByText('Vui lòng nhập thông tin này')).toBeInTheDocument();
+  fireEvent.change(quantities[1], { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra trước khi xác nhận' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận thực hiện' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  expect(state.mutate.mock.calls[0][0].body.lines).toEqual([
+    expect.objectContaining({ lineId: 'a', qtyBase: '3' }),
+    expect.objectContaining({ lineId: 'b', qtyBase: '0' }),
+  ]);
+});
+it('shows each posted supplier dispatch line in a compact acknowledgement row', async () => {
+  const dispatch = (id: string, workflowStatus: string) => ({
+    relationCode: 'SUPPLIER_RETURN_DISPATCH',
+    document: { ...doc, _id: id, documentNo: id, workflowStatus },
+    lines: [{ _id: id + '-line', productId: 'p', productNameSnapshot: 'Gạch mẫu', productImageUrl: '/tile.png', qtyBase: '4', baseUnitSnapshot: 'Viên' }],
+  });
+  render(<CommandForm resource="supplier-returns" doc={{ ...doc, linkedDocuments: [
+    dispatch('PXNCC-01', 'POSTED'), dispatch('PXNCC-02', 'POSTED'), dispatch('PXNCC-NHAP', 'DRAFT'),
+  ] }} action="acknowledgement" o={options} onDone={vi.fn()} />);
+  expect(screen.getByRole('columnheader', { name: 'Kết quả NCC' })).toBeVisible();
+  expect(screen.queryByText('PXNCC-NHAP')).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Đính chính biên nhận trước' })).not.toBeInTheDocument();
+  const first = screen.getByRole('row', { name: /PXNCC-01/ });
+  expect(first.querySelector('img')).toHaveAttribute('src', '/tile.png');
+  await user().click(within(first).getByRole('button', { name: 'Bỏ dòng khỏi lần xử lý này' }));
+  expect(screen.queryByRole('row', { name: /PXNCC-01/ })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('row', { name: /PXNCC-02/ })).getByRole('combobox', { name: 'Kết quả NCC thực nhận' })).toBeVisible();
+});
+it('shows the catalog thumbnail after Sales picks a return source', async () => {
+  state.sourceRows[0].productImageUrl = '/catalog-tile.png';
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01, Kho 1'));
+  await chooseFirst('dòng nguồn');
+  expect(screen.getByRole('table').querySelector('img')).toHaveAttribute('src', '/catalog-tile.png');
+});
 it('keeps actual quantities blank and preserves work when uploaded evidence refreshes the document', async () => {
   const props = { resource: 'supplier-returns' as const, doc, action: 'dispatch' as const, o: options, onDone: vi.fn() };
   const view = render(<CommandForm {...props} />);

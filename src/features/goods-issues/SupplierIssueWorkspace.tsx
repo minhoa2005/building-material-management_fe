@@ -1,8 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { PageContainer, PageHeader, SectionCard } from '@shared/components';
+import { PageContainer, PageHeader, ProductSpecificationCell, SectionCard } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Descriptions, Table, Tag } from '@shared/ui';
 import { CommandForm } from '@features/return-workflows/command';
+import { supplierInspectionIssues } from '@features/return-workflows/detail/components/inspectionDocuments';
 import { useWorkflowDetailQuery, useWorkflowOptionsQuery } from '@features/return-workflows/api';
 import type { GoodsIssue } from './api';
 import { dateLabel, issueReason, issueStatuses } from './presentation';
@@ -13,19 +14,23 @@ export function SupplierIssueWorkspace({ doc, readError, refresh }: { doc: Goods
   const source = doc.supplierReturn;
   const sourcePath = source ? '/supplier-returns/' + encodeURIComponent(source.id) : '';
   const draft = doc.workflowStatus === 'DRAFT';
-  const parentQuery = useWorkflowDetailQuery({ resource: 'supplier-returns', id: source?.id ?? '' }, { skip: !draft || !source });
+  const parentQuery = useWorkflowDetailQuery({ resource: 'supplier-returns', id: source?.id ?? '' }, { skip: !source });
   const options = useWorkflowOptionsQuery(undefined, { skip: !source || (!draft && doc.workflowStatus !== 'POSTED') });
   const parent = parentQuery.currentData;
   const drafts = parent?.linkedDocuments?.filter(link =>
     link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'DRAFT') ?? [];
+  const inspection = parent?.preDispatchInspections?.find(record => supplierInspectionIssues(parent, record).some(issue => issue._id === doc.id));
+  const inspectionLink = inspection && options.data?.permissions.includes('supplier_return:dispatch')
+    ? sourcePath + '?inspectionRecord=' + encodeURIComponent(inspection._id) : undefined;
   const selected = drafts.find(link => link.document?._id === doc.id);
   const mayDispatch = options.data?.permissions.includes('supplier_return:dispatch') &&
     parent && ['READY', 'PARTIAL', 'ACKNOWLEDGED'].includes(parent.workflowStatus);
-  const canEdit = !readError && !parentQuery.error && !options.error && mayDispatch && selected && drafts.length === 1;
+  const canEdit = draft && !readError && !parentQuery.error && !options.error && mayDispatch && selected && drafts.length === 1;
 
   return <PageContainer>
     <PageHeader title={doc.documentNo} subtitle={issueReason(doc.header.issueKind)}
       extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} />
+        {inspectionLink && <Button variant="outline" to={inspectionLink}>Phiếu kiểm</Button>}
         {source && options.data?.permissions.includes('supplier_return:dispatch') && (draft || doc.workflowStatus === 'POSTED') &&
           <ReturnStockActions sourceId={source.id} documentId={doc.id} supplier draft={draft} refresh={refresh} />}
       </>} />
@@ -51,11 +56,11 @@ export function SupplierIssueWorkspace({ doc, readError, refresh }: { doc: Goods
       ? <CommandForm key={selected.document?.version} resource="supplier-returns" doc={parent} action="dispatch" o={options.data}
           postingDraftId={doc.id} onPostingBack={() => navigate(sourcePath)} onDone={refresh} />
       : <SectionCard title="Danh sách sản phẩm"><Table rowKey="_id" dataSource={doc.items} pagination={false} scroll={{ x: 'max-content' }} columns={[
-          { title: 'Sản phẩm', dataIndex: 'productNameSnapshot' },
+          { title: 'Sản phẩm', render: (_, item) => <ProductSpecificationCell name={item.productNameSnapshot} productSpec={item.productSpec} showThumbnail /> },
           { title: 'Lô hàng', render: (_, item) => item.lotLabel || '—' },
           { title: 'Vị trí xuất', render: (_, item) => item.sourceLocations?.join(', ') || '—' },
           { title: 'Số lượng', align: 'right', render: (_, item) => `${item.qtyBase} ${item.baseUnitName || item.baseUnitSnapshot}` },
-          { title: 'Tình trạng khi kiểm', render: (_, item) => item.note || '—' },
+          { title: 'Ghi chú khi kiểm', render: (_, item) => item.note || '—' },
         ]} /></SectionCard>}
     {draft && !readError && !parentQuery.error && !options.error && mayDispatch && selected && drafts.length > 1 &&
       <Alert type="info" title="Đề nghị này có nhiều phiếu xuất nháp dùng chung một lần kiểm."

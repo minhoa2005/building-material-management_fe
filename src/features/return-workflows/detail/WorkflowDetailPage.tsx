@@ -549,7 +549,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
         activeTab={returns ? returnTab : undefined}
         onTabChange={returns ? setReturnTab : undefined}
         agreementHistory={returns ? agreementHistory : undefined}
-        inspectionDetails={returns ? inspectionDetails : undefined}
+        inspectionDetails={returns && !doc.inspections?.length ? inspectionDetails : undefined}
         canUploadEvidence={resource === 'defects'
           ? can('defect:create') || can('defect:execute')
           : resource === 'supplier-returns'

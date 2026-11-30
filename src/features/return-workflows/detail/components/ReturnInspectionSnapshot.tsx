@@ -12,7 +12,9 @@ import { issuePath } from '@features/goods-issues/presentation';
 import { customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
 
-type CheckedLine = { key: string; lineId: string; quantity: string; result: string; note?: string };
+import { inspectionPackagingOptions, inspectionQualityOptions } from './returnInspectionFields';
+
+type CheckedLine = { key: string; lineId: string; quantity: string; result?: string; note?: string; qualityCode?: string; packagingCondition?: string };
 
 export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, warehouse, customer, canOpenSupplierEditor, correctionAction }: {
   doc: WorkflowDocument; inspectionId: string; parentPath: string; warehouse: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
@@ -23,11 +25,15 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
   const batch = customerRecord ? (doc.inspections ?? []).filter(record => customerRecord.returnVersion == null
     ? record._id === customerRecord._id : record.returnVersion === customerRecord.returnVersion) : [];
   const lines: CheckedLine[] = supplierRecord?.lines.flatMap(line => (line.parts?.length ? line.parts : [line]).map((part, index) => ({
-    key: `${line.itemId}:${index}`, lineId: line.itemId, quantity: part.qtyBase, result: part.condition,
+    key: `${line.itemId}:${index}`, lineId: line.itemId, quantity: part.qtyBase, qualityCode: part.qualityCode, packagingCondition: part.packagingCondition, note: part.condition,
   }))) ?? batch.flatMap(record => record.portions.length
     ? record.portions.map((portion, i) => ({
         key: `${record._id}:${i}`, lineId: record.returnLineId, quantity: portion.quantityBase ?? '0',
-        result: status(portion.eligibilityStatus), note: portion.reason,
+        qualityCode: portion.qualityCode ?? (portion.damageCause === 'NONE' ? 'GOOD'
+          : portion.damageCause && portion.damageCause !== 'UNKNOWN' ? 'DAMAGED' : undefined),
+        packagingCondition: portion.packagingCondition,
+        result: portion.qualityCode === 'GOOD' ? 'Nhập hàng' : portion.qualityCode === 'DAMAGED' ? 'Trả lại khách' : status(portion.eligibilityStatus),
+        note: portion.reason,
       }))
     : [{ key: record._id, lineId: record.returnLineId, quantity: '0', result: 'Không nhận hàng' }]);
   const evidenceIds = new Set(supplierRecord?.evidenceIds ?? batch.flatMap(record => record.portions.flatMap(portion => portion.evidenceIds ?? [])));
@@ -68,12 +74,14 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
             {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
             {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
             <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 'max-content' }} columns={[
+              { title: 'STT', width: 42, render: (_, _row, index) => index + 1 },
               { title: 'Mặt hàng', render: (_, row) => {
                 const item = items.get(row.lineId);
                 return item ? <ReturnProductCell line={item} /> : '—';
               } },
               { title: 'Số lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
               ...(!customer ? [
+                { title: 'Nguồn / Vị trí', render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
                 { title: 'NCC đồng ý hiện tại', render: (_: unknown, row: CheckedLine) => {
                   const item = items.get(row.lineId);
                   return item ? quantityLabel(item.progress?.agreed, item) : '—';
@@ -84,7 +92,10 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
                 const item = items.get(row.lineId);
                 return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
               } },
-              { title: 'Kết quả', render: (_, row) => <div>{row.result}{row.note && <div className="text-text-secondary">{row.note}</div>}</div> },
+              { title: 'Chất lượng', render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
+              { title: 'Bao bì', render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },
+              ...(customer ? [{ title: 'Quyết định', render: (_: unknown, row: CheckedLine) => row.result || '—' }] : []),
+              { title: 'Ghi chú', render: (_, row) => row.note || '—' },
             ]} />
             {supplierRecord?.note && <p><strong>Ghi chú</strong> · {supplierRecord.note}</p>}
             {evidence.length > 0 && <section aria-label="Chứng cứ kiểm hàng" className="flex flex-wrap gap-2">

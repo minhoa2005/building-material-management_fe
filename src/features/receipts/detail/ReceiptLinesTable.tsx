@@ -44,6 +44,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
             baseUnit={getBaseUnit(row)}
             note={row.note}
             fallbackText={row.productId}
+            showThumbnail
           />
         );
       },
