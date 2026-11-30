@@ -148,6 +148,12 @@ type PendingInspection = {
 
 export const InspectionFormPage: React.FC = () => {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  return <InspectionFormContent key={id && id !== 'create' ? id : `create:${params.get('poId') ?? ''}`} />;
+};
+
+const InspectionFormContent: React.FC = () => {
+  const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const goBack = useNavigateBack("/inspections");
@@ -223,6 +229,7 @@ export const InspectionFormPage: React.FC = () => {
   const working = pendingAction !== null;
   const [retry, setRetry] = useState(false);
   const pending = useRef<PendingInspection | undefined>(undefined);
+  const commandBusy = useRef(false);
   const [correctionTargetId, setCorrectionTargetId] = useState<string | null>(
     null,
   );
@@ -393,29 +400,30 @@ export const InspectionFormPage: React.FC = () => {
   };
 
   const run = async (confirm: boolean) => {
-    if (working) return;
+    if (commandBusy.current || (!pending.current && (readOnly || correctionActive))) return;
+    commandBusy.current = true;
     let command = pending.current;
-    if (!command) {
-      let activeContext = context;
-      if (!activeContext && targetPoId) {
-        activeContext = (await contextQuery.refetch()).data?.data;
-      }
-      if (!activeContext) return;
-      const validated = buildValidatedForm(activeContext, confirm);
-      if (!validated) return;
-      command = {
-        poId: targetPoId,
-        id: inspectionDoc?._id,
-        version: inspectionDoc?.version,
-        key: crypto.randomUUID(),
-        confirm,
-        form: validated,
-      };
-      pending.current = command;
-    }
-    setPendingAction(command.confirm ? "confirm" : "draft");
     try {
-      command.saved ??= (
+      if (!command) {
+        let activeContext = context;
+        if (!activeContext && targetPoId) {
+          activeContext = (await contextQuery.refetch()).data?.data;
+        }
+        if (!activeContext) return;
+        const validated = buildValidatedForm(activeContext, confirm);
+        if (!validated) return;
+        command = {
+          poId: targetPoId,
+          id: inspectionDoc?._id,
+          version: inspectionDoc?.version,
+          key: crypto.randomUUID(),
+          confirm,
+          form: validated,
+        };
+        pending.current = command;
+      }
+      setPendingAction(command.confirm ? "confirm" : "draft");
+      const saved = command.saved ?? (
         command.id && command.version != null
           ? await updateInspection({
               id: command.id,
@@ -437,7 +445,10 @@ export const InspectionFormPage: React.FC = () => {
               },
             }).unwrap()
       ).data;
-      const saved = command.saved;
+      if (!saved?.id || !Number.isInteger(saved.version)) {
+        throw new Error('Invalid inspection save receipt');
+      }
+      command.saved = saved;
       if (command.confirm) {
         if (!command.confirmation) {
           const [detail, freshContext] = await Promise.all([
@@ -480,6 +491,9 @@ export const InspectionFormPage: React.FC = () => {
           id: saved.id,
           body: command.confirmation,
         }).unwrap();
+        if (data?.id !== saved.id || !Array.isArray(data.resultRefs)) {
+          throw new Error('Invalid inspection confirmation receipt');
+        }
         const receiptId = refOf(data, "goods_receipts");
         const custodyId = refOf(data, "custody_receipts");
         message.success("Đã chốt kiểm hàng");
@@ -497,21 +511,21 @@ export const InspectionFormPage: React.FC = () => {
           navigate(`/inspections/${encodeURIComponent(saved.id)}`, {
             replace: true,
           });
-        else await inspectionDetailQuery.refetch().unwrap();
+        else void inspectionDetailQuery.refetch();
       }
       setOverride(undefined);
       pending.current = undefined;
       setRetry(false);
     } catch (error) {
-      const uncertain = uncertainCommand(error);
+      const uncertain = !!command && uncertainCommand(error);
       setRetry(uncertain);
       if (!uncertain) {
         pending.current = undefined;
-        if (isCreate && command.saved)
+        if (isCreate && command?.saved)
           navigate(`/inspections/${encodeURIComponent(command.saved.id)}`, {
             replace: true,
           });
-        else if (command.saved) {
+        else if (!isCreate && command) {
           setOverride(undefined);
           void inspectionDetailQuery.refetch();
         }
@@ -525,6 +539,7 @@ export const InspectionFormPage: React.FC = () => {
         ),
       );
     } finally {
+      commandBusy.current = false;
       setPendingAction(null);
     }
   };
@@ -651,7 +666,7 @@ export const InspectionFormPage: React.FC = () => {
               title={inspectionDoc.documentNo}
             />
           )}
-          {canCorrect && !correctionActive && (
+          {canCorrect && !correctionActive && !retry && !working && (
             <Button
               variant="outline"
               leftIcon={<EditOutlined />}
@@ -691,6 +706,26 @@ export const InspectionFormPage: React.FC = () => {
             )}
         </div>
       </div>
+
+      {retry && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Chưa xác định kết quả thao tác kiểm hàng."
+          action={
+            <div className="flex flex-wrap gap-2">
+              {!isCreate && (
+                <Button size="small" variant="outline" onClick={() => void inspectionDetailQuery.refetch()}>
+                  Làm mới
+                </Button>
+              )}
+              <Button size="small" type="primary" loading={working} onClick={() => void run(false)}>
+                Thử lại
+              </Button>
+            </div>
+          }
+        />
+      )}
 
       {inspectionDoc?.replacedBy && (
         <Alert
@@ -1046,7 +1081,7 @@ export const InspectionFormPage: React.FC = () => {
       )}
 
       {/* Footer Action Bar */}
-      {!readOnly && (
+      {!readOnly && !retry && (
         <div className="flex items-center justify-end gap-3 py-3">
           {correctionActive ? (
             <>
@@ -1083,7 +1118,7 @@ export const InspectionFormPage: React.FC = () => {
                 leftIcon={<SaveOutlined />}
                 onClick={() => void run(false)}
                 loading={pendingAction === "draft"}
-                disabled={working || retry || !lines.length}
+                disabled={working || !context || !lines.length}
               >
                 Lưu nháp
               </Button>
@@ -1092,15 +1127,9 @@ export const InspectionFormPage: React.FC = () => {
                 leftIcon={<CheckCircleOutlined />}
                 onClick={() => void run(true)}
                 loading={pendingAction === "confirm"}
-                disabled={
-                  !retry &&
-                  (!lines.length ||
-                    (isCreate
-                      ? !canConfirm
-                      : !inspectionDoc?.capabilities?.confirm))
-                }
+                disabled={working || !context || !lines.length || (isCreate ? !canConfirm : !inspectionDoc?.capabilities?.confirm)}
               >
-                {retry ? "Thử lại" : "Chốt kiểm"}
+                Chốt kiểm
               </Button>
             </>
           )}

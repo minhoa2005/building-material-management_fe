@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, formatDate, formatQuantity, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
@@ -107,20 +107,8 @@ export function PurchaseReceiptReview({
         const unitPrice = canSeeFinancials
           ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
           : null;
-        const poUnit = line.poEnteredUnit ?? poLine?.enteredUnit ?? poLine?.baseUom?.code ?? null;
-        const lineAmount = canSeeFinancials
-          ? (line.receivedLineAmount ??
-            (unitPrice != null &&
-            line.qtyBase &&
-            poLine?.baseUnitsPerUnit &&
-            Number(poLine.baseUnitsPerUnit) > 0
-              ? String(
-                  Math.round(
-                    Number(unitPrice) * (Number(line.qtyBase) / Number(poLine.baseUnitsPerUnit)) * 1_000_000,
-                  ) / 1_000_000,
-                )
-              : null))
-          : null;
+        const poUnit = line.poEnteredUnit ?? poLine?.priceUnit ?? null;
+        const lineAmount = canSeeFinancials ? line.receivedLineAmount ?? null : null;
 
         return {
           line,
@@ -512,6 +500,82 @@ export function PurchaseReceiptReview({
             onReload();
           }}
         />
+      )}
+
+      {/* Post Confirmation Modal */}
+      {actions.canPost && receipt.workflowStatus === 'DRAFT' && (
+        <Modal
+          open={actions.postModalOpen}
+          title="Xác nhận nhập kho"
+          closable={!actions.isLoading && !actions.uncertain}
+          keyboard={!actions.isLoading && !actions.uncertain}
+          maskClosable={false}
+          onCancel={() => {
+            if (!actions.isLoading && !actions.uncertain) {
+              actions.setPostModalOpen(false);
+            }
+          }}
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                leftIcon={<CloseOutlined />}
+                disabled={actions.isLoading || actions.uncertain}
+                onClick={() => actions.setPostModalOpen(false)}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="primary"
+                leftIcon={<CheckOutlined />}
+                loading={actions.isLoading}
+                disabled={
+                  actions.isLoading ||
+                  !actions.source.data ||
+                  actions.source.isFetching ||
+                  Boolean(actions.source.error)
+                }
+                onClick={async () => {
+                  const ok = await actions.run('post');
+                  if (ok) {
+                    actions.setPostModalOpen(false);
+                  }
+                }}
+              >
+                {actions.uncertain ? 'Thử lại' : 'Xác nhận nhập kho'}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3 py-2">
+            <p className="text-(length:--font-size-md) text-text-main">
+              Thao tác sẽ ghi sổ phiếu{' '}
+              <strong className="font-mono">{receipt.documentNo}</strong> và cộng hàng vào tồn kho ngay.
+              Nếu cần điều chỉnh sau khi ghi sổ, phải thực hiện hoàn tác phiếu nhập.
+            </p>
+            <div className="rounded-md bg-bg-app border border-border-divider p-3 text-(length:--font-size-sm) text-text-secondary space-y-1 tabular-nums">
+              <div>
+                Kho lưu trữ:{' '}
+                <strong className="text-text-main">{receipt.header?.warehouseName || '—'}</strong>
+              </div>
+              <div>
+                Tổng số lượng ({resolvedLines.length} dòng):{' '}
+                <strong className="text-text-main">
+                  {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
+                </strong>
+              </div>
+            </div>
+            {actions.error && !actions.uncertain && (
+              <Alert type="error" message={getCommandErrorMessage(actions.error)} />
+            )}
+            {actions.uncertain && (
+              <Alert
+                type="warning"
+                message="Chưa xác định kết quả nhập kho. Bấm Thử lại để gửi đúng lệnh đang chờ."
+              />
+            )}
+          </div>
+        </Modal>
       )}
 
       {/* Cancel Modal */}

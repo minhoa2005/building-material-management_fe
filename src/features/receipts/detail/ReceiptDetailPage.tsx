@@ -131,7 +131,7 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
             actions.uncertain ||
             actions.isLoading
           }
-          onClick={() => void actions.run('post')}
+          onClick={() => actions.setPostModalOpen(true)}
         >
           Nhập kho
         </Button>

@@ -1,0 +1,37 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { store } from '@app/store';
+import { baseApi } from '@shared/lib';
+import { server } from '@test/msw/server';
+import { InspectionsListPage } from './InspectionsListPage';
+
+it('searches the full inspection list on page one and retains a status filter', async () => {
+  store.dispatch(baseApi.util.resetApiState());
+  const requests: Array<{ q: string | null; page: string | null; status: string | null }> = [];
+  server.use(http.get('*/goods-inspections', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const q = params.get('q');
+    const page = params.get('page');
+    const status = params.get('status');
+    requests.push({ q, page, status });
+    const documentNo = q || page === '2' ? 'PKN-OLD' : 'PKN-NEW';
+    const items = status === 'CANCELLED' ? [] : [{ _id: documentNo, documentNo, header: {}, workflowStatus: 'DRAFT' }];
+    return HttpResponse.json({ success: true, data: { items, total: status ? 0 : q ? 1 : 11, page: Number(page), limit: 10 } });
+  }));
+  render(<Provider store={store}><MemoryRouter><InspectionsListPage /></MemoryRouter></Provider>);
+
+  expect(await screen.findByRole('link', { name: 'PKN-NEW' })).toBeVisible();
+  fireEvent.click(screen.getByTitle('2'));
+  expect(await screen.findByRole('link', { name: 'PKN-OLD' })).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tìm phiếu kiểm hàng' }), { target: { value: ' pkn-old ' } });
+  await waitFor(() => expect(requests.at(-1)).toEqual({ q: 'pkn-old', page: '1', status: null }));
+  expect(await screen.findByRole('link', { name: 'PKN-OLD' })).toBeVisible();
+  expect(screen.getByText('Tổng số:', { exact: false })).toHaveTextContent('Tổng số: 1 phiếu');
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Đã hủy' }));
+  expect(await screen.findByText('Không tìm thấy phiếu kiểm phù hợp.')).toBeVisible();
+  expect(requests.at(-1)).toEqual({ q: 'pkn-old', page: '1', status: 'CANCELLED' });
+});

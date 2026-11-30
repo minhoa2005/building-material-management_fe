@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useHasPermission } from '@shared/hooks';
+import { uncertainCommand } from '@shared/lib/commandReceipt';
 import { Alert, Button, Card, Checkbox, Dialog, Form, Input, TableSkeleton, message, Tag } from '@shared/ui';
 import {
   useCreateReplenishmentMutation,
@@ -66,6 +67,7 @@ interface Props {
 interface PendingSave {
   payload: CreateReplenishmentInput | UpdateReplenishmentInput;
   update: boolean;
+  submit: boolean;
 }
 
 interface RequestError {
@@ -165,12 +167,30 @@ const checkEvaluationWarnings = (
   return warnings;
 };
 
-const localDate = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
 const sourceChoice = (source?: ReplenishmentSourceInput) =>
   source?.documentId
     ? `${source.documentType || 'stocktakes'}:${source.documentId}:${source.itemId || ''}`
     : source?.triggerType || 'MANUAL_OTHER';
+
+const sourceFor = (line: DraftLine): ReplenishmentSourceInput | undefined => {
+  if (!line.source) {
+    if (line.sourceChoice === 'STOCK_THRESHOLD') return { triggerType: 'STOCK_THRESHOLD' };
+    if (!line.sourceChoice || line.sourceChoice === 'MANUAL_OTHER') return { triggerType: 'MANUAL_OTHER' };
+    return undefined;
+  }
+  if (line.sourceChoice && line.sourceChoice !== sourceChoice(line.source)) return undefined;
+  const { triggerType, documentType, documentId, itemId, version } = line.source;
+  if (triggerType === 'MANUAL_OTHER' || triggerType === 'STOCK_THRESHOLD') return { triggerType };
+  if (!documentId || !version) return undefined;
+  if (triggerType === 'STOCKTAKE_LOW_STOCK' && documentType === 'stocktakes') {
+    return { triggerType, documentType, documentId, version };
+  }
+  if (triggerType === 'SALES_SHORTAGE' && itemId &&
+      (documentType === 'sales_orders' || documentType === 'warehouse_issue_requests')) {
+    return { triggerType, documentType, documentId, itemId, version };
+  }
+  return undefined;
+};
 
 export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Props) {
   const authorized = useHasPermission(
@@ -241,48 +261,6 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   const warehouseId = Form.useWatch('warehouseId', form);
   const effectiveWarehouseId = warehouseId || form.getFieldValue('warehouseId');
 
-  const sourceFor = useCallback((line: DraftLine): ReplenishmentSourceInput => {
-    if (
-      line.source &&
-      line.source.triggerType &&
-      (line.sourceChoice === undefined ||
-        line.sourceChoice === sourceChoice(line.source) ||
-        (line.source.documentId && line.sourceChoice.includes(line.source.documentId)))
-    ) {
-      const { triggerType, documentType, documentId, itemId, version } = line.source;
-      return {
-        triggerType,
-        ...(documentType && { documentType }),
-        ...(documentId && { documentId }),
-        ...(itemId && { itemId }),
-        ...(version && { version }),
-      };
-    }
-    if (line.sourceChoice === 'MANUAL_OTHER' || !line.sourceChoice) return { triggerType: 'MANUAL_OTHER' };
-    if (line.sourceChoice === 'STOCK_THRESHOLD') return { triggerType: 'STOCK_THRESHOLD' };
-
-    const selected = sources
-      .flatMap((doc) => doc.items.map((item) => ({ doc, item })))
-      .find(
-        ({ doc, item }) =>
-          `${doc.documentType}:${doc.id}:${doc.documentType === 'stocktakes' ? '' : item.id}` ===
-          line.sourceChoice,
-      );
-
-    if (!selected) {
-      return { triggerType: 'MANUAL_OTHER' };
-    }
-
-    const { doc, item } = selected;
-    return {
-      triggerType: doc.documentType === 'stocktakes' ? 'STOCKTAKE_LOW_STOCK' : 'SALES_SHORTAGE',
-      documentType: doc.documentType,
-      documentId: doc.id,
-      ...(doc.documentType !== 'stocktakes' && { itemId: item.id }),
-      version: doc.version,
-    };
-  }, [sources]);
-
   const validSuggestionTargets = useMemo<SuggestionTarget[]>(() => {
     if (!effectiveWarehouseId) return [];
     const targets: SuggestionTarget[] = [];
@@ -290,12 +268,13 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
       if (!line?.productId) return;
       const rowKey = line._rowKey || line.id || `line-${index}`;
       const source = sourceFor(line);
+      if (!source) return;
       const sourceKey = `${source.triggerType}|${source.documentType ?? ''}|${source.documentId ?? ''}|${source.itemId ?? ''}|${source.version ?? ''}`;
       const signature = `${effectiveWarehouseId}|${line.productId}|${sourceKey}`;
       targets.push({ rowKey, productId: line.productId, source, signature });
     });
     return targets;
-  }, [effectiveWarehouseId, lines, sourceFor]);
+  }, [effectiveWarehouseId, lines]);
 
   const suggestionScanKey = useMemo(
     () => validSuggestionTargets.map((item) => `${item.rowKey}=${item.signature}`).join(';'),
@@ -407,7 +386,10 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     return map;
   }, [canEvaluate, effectiveWarehouseId, suggestionEntries, validSuggestionTargets]);
 
-  const invalidateEvaluation = () => setInvalidLineNos([]);
+  const invalidateEvaluation = useCallback(
+    () => setInvalidLineNos((prev) => (prev.length ? [] : prev)),
+    [],
+  );
 
   const captureError = useCallback((cause: unknown) => {
     if (!cause || typeof cause !== 'object' || 'errorFields' in cause) {
@@ -424,6 +406,19 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     }
     return failure;
   }, []);
+
+  const sendPendingSave = async (request: PendingSave) => {
+    const response = request.update
+      ? await update(request.payload as UpdateReplenishmentInput).unwrap()
+      : await create(request.payload as CreateReplenishmentInput).unwrap();
+    if (!response?.data?.id || !response.data.workflowStatus) {
+      throw new Error('Invalid replenishment save receipt');
+    }
+    pending.current = null;
+    setUncertain(false);
+    message.success(request.submit ? 'Đã gửi duyệt yêu cầu bổ sung.' : 'Đã lưu yêu cầu bổ sung.');
+    onSaved({ id: response.data.id, status: response.data.workflowStatus });
+  };
 
   const executeSave = async (
     values: DraftValues,
@@ -445,7 +440,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         ...(line.lotId && line.lotId.trim() ? { lotId: line.lotId.trim() } : {}),
         enteredQty: String(line.enteredQty),
         ...(line.reasonNote?.trim() ? { reasonNote: line.reasonNote.trim() } : line.id ? { reasonNote: null } : {}),
-        source: sourceFor(line),
+        source: line.source,
         ...(line.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
         ...(line.independentNeedReason?.trim()
           ? {
@@ -466,6 +461,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     pending.current = initialData
       ? {
           update: true,
+          submit,
           payload: {
             ...common,
             id: initialData.id,
@@ -475,6 +471,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         }
       : {
           update: false,
+          submit,
           payload: {
             ...common,
             creationKey: crypto.randomUUID(),
@@ -482,15 +479,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
           },
         };
 
-    const request = pending.current;
-    const response = request.update
-      ? await update(request.payload as UpdateReplenishmentInput).unwrap()
-      : await create(request.payload as CreateReplenishmentInput).unwrap();
-
-    pending.current = null;
-    setUncertain(false);
-    message.success(submit ? 'Đã gửi duyệt yêu cầu bổ sung.' : 'Đã lưu yêu cầu bổ sung.');
-    onSaved({ id: response.data.id, status: response.data.workflowStatus });
+    await sendPendingSave(pending.current);
   };
 
   const handleSave = async (submit: boolean) => {
@@ -501,9 +490,29 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     setInvalidLineNos([]);
     try {
       if (!pending.current) {
-        const values = await form.validateFields();
-        if (!values.lines?.length) {
+        const validated = await form.validateFields();
+        if (!validated.lines?.length) {
           setError('Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu.');
+          return;
+        }
+        // validateFields omits unregistered metadata such as the selected source.
+        const storedLines: DraftLine[] = form.getFieldValue('lines') || [];
+        const linesByKey = new Map(storedLines.map((line) => [line.id || line._rowKey, line]));
+        const invalidSources: number[] = [];
+        const values = {
+          ...validated,
+          lines: validated.lines.map((line, index) => {
+            const key = line.id || line._rowKey;
+            const stored = key && linesByKey.get(key);
+            const snapshot = { ...(stored || {}), ...line };
+            const source = stored ? sourceFor(snapshot) : undefined;
+            if (!source) invalidSources.push(index + 1);
+            return { ...snapshot, source };
+          }),
+        };
+        if (invalidSources.length) {
+          setInvalidLineNos(invalidSources);
+          setError(`Kiểm tra lại chứng từ nguồn ở dòng ${invalidSources.join(', ')}.`);
           return;
         }
 
@@ -514,7 +523,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
           ...(initialData && { requestId: initialData.id }),
           lines: values.lines.map((line) => ({
             productId: line.productId,
-            source: sourceFor(line),
+            source: line.source,
             ...(line.id && { id: line.id }),
             ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
             ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
@@ -547,15 +556,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
 
         await executeSave(values, submit, activeEvaluations);
       } else {
-        const request = pending.current;
-        const response = request.update
-          ? await update(request.payload as UpdateReplenishmentInput).unwrap()
-          : await create(request.payload as CreateReplenishmentInput).unwrap();
-
-        pending.current = null;
-        setUncertain(false);
-        message.success('Đã lưu yêu cầu bổ sung.');
-        onSaved({ id: response.data.id, status: response.data.workflowStatus });
+        await sendPendingSave(pending.current);
       }
     } catch (cause) {
       if (cause && typeof cause === 'object' && 'errorFields' in cause) {
@@ -564,11 +565,11 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         return;
       }
       if (cause instanceof Error) {
-        setError(cause.message);
+        setUncertain(pending.current !== null);
+        setError(pending.current ? 'Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại.' : cause.message);
       } else {
         const failure = captureError(cause);
-        const unknownOutcome =
-          !failure.status || typeof failure.status === 'string' || failure.status >= 500;
+        const unknownOutcome = uncertainCommand(failure);
         setUncertain(unknownOutcome && pending.current !== null);
         if (!unknownOutcome) pending.current = null;
       }
@@ -590,6 +591,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
       ),
     );
 
+    if (pending.current) return;
     if (pendingSubmitData) {
       const updatedLines = [...pendingSubmitData.values.lines];
       if (updatedLines[lineIndex]) {
@@ -632,11 +634,15 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
     busy.current = true;
     setError('');
     try {
-      await executeSave(
-        pendingSubmitData.values,
-        pendingSubmitData.submit,
-        pendingSubmitData.evaluations,
-      );
+      if (pending.current) {
+        await sendPendingSave(pending.current);
+      } else {
+        await executeSave(
+          pendingSubmitData.values,
+          pendingSubmitData.submit,
+          pendingSubmitData.evaluations,
+        );
+      }
       setConfirmSubmitOpen(false);
       setPendingSubmitData(null);
       setDialogError('');
@@ -645,10 +651,15 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
         return;
       }
       if (cause instanceof Error) {
-        setError(cause.message);
-        setDialogError(cause.message);
+        setUncertain(pending.current !== null);
+        const failure = pending.current ? 'Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại.' : cause.message;
+        setError(failure);
+        setDialogError(failure);
       } else {
         const failure = captureError(cause);
+        const unknownOutcome = uncertainCommand(failure);
+        setUncertain(unknownOutcome && pending.current !== null);
+        if (!unknownOutcome) pending.current = null;
         setDialogError(failure.data?.message || 'Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.');
       }
     } finally {
@@ -657,6 +668,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
   };
 
   const handleCancelSubmitDialog = () => {
+    if (busy.current || uncertain) return;
     setConfirmSubmitOpen(false);
     setPendingSubmitData(null);
     setDialogError('');
@@ -737,7 +749,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               }
             : {
                 warehouseId: warehouses[0]?.id,
-                neededOn: localDate(),
+                neededOn: '',
                 lines: [],
               }
         }
@@ -838,7 +850,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
             <Button
               variant="outline"
               leftIcon={<CloseOutlined />}
-              disabled={saving}
+              disabled={saving || uncertain}
               onClick={handleCancelSubmitDialog}
             >
               Hủy
@@ -849,7 +861,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
               loading={saving}
               onClick={() => void handleConfirmSubmitFromDialog()}
             >
-              {pendingSubmitData?.submit
+              {uncertain ? 'Thử lại' : pendingSubmitData?.submit
                 ? 'Gửi duyệt'
                 : initialData
                 ? 'Lưu'
@@ -980,6 +992,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                   {item.warningRequired && (
                     <div className="rounded-md border border-warning-border bg-warning-bg/40 p-4 space-y-3">
                       <Checkbox
+                        disabled={saving || uncertain}
                         checked={Boolean(item.independentNeedConfirmed)}
                         onChange={(e) =>
                           handleUpdateIndependentNeed(
@@ -996,6 +1009,7 @@ export function ReplenishmentDraftEditor({ initialData, onSaved, onCancel }: Pro
                           Lý do bổ sung <span className="text-text-error">*</span>
                         </label>
                         <Input.TextArea
+                          disabled={saving || uncertain}
                           rows={2}
                           maxLength={2000}
                           value={item.independentNeedReason || ''}

@@ -136,4 +136,77 @@ describe('native RR detail mapping', () => {
     expect(detail.lines[0].evaluationSnapshot.onHandCoverageQtyBase).toBeNull();
     expect(detail.lines[0].evaluationSnapshot.availableQtyBase).toBe('15');
   });
+
+  it('maps purchaseLineLinks, closure metadata, and hasRemainingForPo from native payloads', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-closed-1',
+      documentNo: 'RR-CLOSED-1',
+      workflowStatus: 'CLOSED',
+      version: 4,
+      createdBy: 'worker-1',
+      createdAt: '2026-11-25T08:00:00.000Z',
+      closureReason: 'Không cần đặt thêm phần dư',
+      closedAt: '2026-11-26T09:00:00.000Z',
+      closedBy: 'acc-1',
+      closedByUser: { id: 'acc-1', fullName: 'Nguyễn Kế Toán' },
+      header: { warehouseId: 'wh-1', neededOn: '2026-11-30', triggerReason: 'Bổ sung' },
+      items: [],
+      purchaseOrders: [{ _id: 'po-1', documentNo: 'PO-1', workflowStatus: 'COMPLETED' }],
+      purchaseLineLinks: [
+        {
+          id: 'po-1:poline-1',
+          replenishmentLineId: 'rrline-1',
+          purchaseLineId: 'poline-1',
+          linkedQtyBase: '100',
+          receivedQtyBase: '100',
+          purchaseOrder: {
+            id: 'po-1',
+            documentKind: 'PO',
+            access: 'READABLE',
+            documentNo: 'PO-1',
+            workflowStatus: 'COMPLETED',
+          },
+        },
+      ],
+    });
+
+    expect(detail.closureReason).toBe('Không cần đặt thêm phần dư');
+    expect(detail.closedAt).toBe('2026-11-26T09:00:00.000Z');
+    expect(detail.closedBy).toEqual({ id: 'acc-1', fullName: 'Nguyễn Kế Toán' });
+    expect(detail.purchaseLineLinks).toHaveLength(1);
+    expect(detail.purchaseLineLinks[0].receivedQtyBase).toBe('100');
+  });
+
+  it('preserves UNAVAILABLE PO access on purchaseReferences and purchaseLineLinks', () => {
+    const detail = adaptReplenishmentDetail({
+      _id: 'rr-sales-1',
+      documentNo: 'RR-SALES-1',
+      workflowStatus: 'APPROVED',
+      version: 2,
+      createdBy: 'sales-1',
+      createdAt: '2026-11-25T08:00:00.000Z',
+      header: { warehouseId: 'wh-1', neededOn: '2026-11-30', triggerReason: 'Bổ sung' },
+      items: [],
+      purchaseOrders: [{ _id: 'po-1', documentNo: 'PO-1', workflowStatus: 'OPEN', access: 'UNAVAILABLE' }],
+      purchaseLineLinks: [
+        {
+          id: 'po-1:poline-1',
+          replenishmentLineId: 'rrline-1',
+          purchaseLineId: 'poline-1',
+          linkedQtyBase: '40',
+          receivedQtyBase: '0',
+          purchaseOrder: {
+            id: 'po-1',
+            documentKind: 'PO',
+            access: 'UNAVAILABLE',
+            documentNo: 'PO-1',
+            workflowStatus: 'OPEN',
+          },
+        },
+      ],
+    });
+
+    expect(detail.purchaseReferences[0].access).toBe('UNAVAILABLE');
+    expect(detail.purchaseLineLinks[0].purchaseOrder?.access).toBe('UNAVAILABLE');
+  });
 });

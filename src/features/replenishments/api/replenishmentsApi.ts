@@ -93,6 +93,12 @@ export const replenishmentsApi = baseApi.injectEndpoints({
       query: ({id, ...body}) => ({ url: `/replenishments/${id}/cancel`, method: 'POST', body }),
       invalidatesTags: (_result, _error, {id}) => [{type:'Replenishments',id}, {type:'Replenishments',id:'LIST'}],
     }),
+    closeReplenishment: builder.mutation<ApiResponse<{id: string}>, {
+      id: string; expectedVersion: number; operationKey: string; reason: string;
+    }>({
+      query: ({id, ...body}) => ({ url: `/replenishments/${id}/close`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, {id}) => [{type:'Replenishments',id}, {type:'Replenishments',id:'LIST'}],
+    }),
     getReplenishments: builder.query<
       ApiResponse<ListReplenishmentsResponse>,
       ListReplenishmentsParams | void
@@ -122,7 +128,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
 
     getReplenishmentOptions: builder.query<
       ApiResponse<ReplenishmentOptionsResponse>,
-      { mode: 'CREATE' | 'FILTER'; requestId?: string } | void
+      { mode: 'CREATE' | 'FILTER'; requestId?: string; includePriceUnits?: true } | void
     >({
       query: (params) => ({
         url: '/replenishments/options',
@@ -194,7 +200,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: (_res, _err, { id }) => [
+      invalidatesTags: (_res, err, { id }) => err ? [] : [
         { type: 'Replenishments', id },
         { type: 'Replenishments', id: 'LIST' },
       ],
@@ -215,7 +221,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_res, _err, { id }) => [
+      invalidatesTags: (_res, err, { id }) => err ? [] : [
         { type: 'Replenishments', id },
         { type: 'Replenishments', id: 'LIST' },
       ],
@@ -267,6 +273,7 @@ export const {
   useEvaluateReplenishmentMutation,
   useSuggestReplenishmentMutation,
   useCancelReplenishmentMutation,
+  useCloseReplenishmentMutation,
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,

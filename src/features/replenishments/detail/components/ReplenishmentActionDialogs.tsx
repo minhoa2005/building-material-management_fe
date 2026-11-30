@@ -4,6 +4,7 @@ import {
   CloseCircleOutlined,
   CloseOutlined,
   ExclamationCircleOutlined,
+  LockOutlined,
   SendOutlined,
 } from '@ant-design/icons';
 import { Button, Dialog, Input } from '@shared/ui';
@@ -31,6 +32,7 @@ export interface ReplenishmentActionDialogsProps {
   isReviewingApi: boolean;
   isSubmittingApi: boolean;
   cancelling: boolean;
+  closing: boolean;
 
   selectedModalLine: ReplenishmentLineDetail | null;
   sourceModalOpen: boolean;
@@ -67,6 +69,14 @@ export interface ReplenishmentActionDialogsProps {
   onClearCancelError: () => void;
   onCancelReplenishment: () => void;
 
+  closeOpen: boolean;
+  onCloseCloseDialog: () => void;
+  closeReason: string;
+  onCloseReasonChange: (value: string) => void;
+  closeError: string;
+  onClearCloseError: () => void;
+  onCloseReplenishment: () => void;
+
   onReloadOrder: () => void;
 }
 
@@ -83,6 +93,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   isReviewingApi,
   isSubmittingApi,
   cancelling,
+  closing,
   selectedModalLine,
   sourceModalOpen,
   onCloseSourceModal,
@@ -112,6 +123,13 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   cancelError,
   onClearCancelError,
   onCancelReplenishment,
+  closeOpen,
+  onCloseCloseDialog,
+  closeReason,
+  onCloseReasonChange,
+  closeError,
+  onClearCloseError,
+  onCloseReplenishment,
   onReloadOrder,
 }) => {
   return (
@@ -341,6 +359,79 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             />
             {cancelError && (
               <span className="mt-1 block text-xs text-status-danger">{cancelError}</span>
+            )}
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={closeOpen}
+        onClose={onCloseCloseDialog}
+        title={`Đóng đề nghị nhập hàng: ${documentNo}`}
+        footer={
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              leftIcon={<CloseOutlined />}
+              disabled={closing}
+              onClick={onCloseCloseDialog}
+            >
+              Quay lại
+            </Button>
+            <Button
+              type="primary"
+              leftIcon={<LockOutlined />}
+              loading={closing}
+              disabled={!closeReason.trim()}
+              onClick={onCloseReplenishment}
+            >
+              Xác nhận đóng
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-2">
+          <div className="rounded-md bg-status-warning-light border border-status-warning-border p-3 text-text-main text-(length:--font-size-sm) flex items-start gap-2">
+            <ExclamationCircleOutlined className="shrink-0 text-base text-status-warning mt-0.5" />
+            <span>
+              Đóng đề nghị sẽ khóa việc lập thêm đơn mua mới cho phần số lượng chưa đặt và{' '}
+              <strong className="font-semibold">không thể mở lại</strong>. Các đơn mua đã phát hành vẫn tiếp tục nhận hàng bình thường.
+            </span>
+          </div>
+
+          <div className="text-(length:--font-size-sm) text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex items-center justify-between tabular-nums">
+            <span>
+              Kho tiếp nhận: <strong className="text-text-main">{warehouseName}</strong>
+            </span>
+            <span>
+              Số mặt hàng: <strong className="text-text-main">{totalLines}</strong>
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="replenishment-close-reason"
+              className="block text-(length:--font-size-sm) font-semibold text-text-main"
+            >
+              Lý do đóng đề nghị <span className="text-status-danger">*</span>:
+            </label>
+            <Input.TextArea
+              id="replenishment-close-reason"
+              disabled={actionUncertain || closing}
+              rows={3}
+              maxLength={2000}
+              showCount
+              value={closeReason}
+              onChange={(event) => {
+                onCloseReasonChange(event.target.value);
+                if (closeError) onClearCloseError();
+              }}
+              status={closeError ? 'error' : undefined}
+              placeholder="Ví dụ: Đã đặt đủ nhu cầu thực tế, không cần mua thêm phần còn lại..."
+              className="text-(length:--font-size-md)"
+            />
+            {closeError && (
+              <span className="mt-1 block text-(length:--font-size-sm) text-status-danger">{closeError}</span>
             )}
           </div>
         </div>

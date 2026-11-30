@@ -8,6 +8,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   HistoryOutlined,
+  LockOutlined,
   ReloadOutlined,
   SendOutlined,
   ShoppingCartOutlined,
@@ -36,6 +37,7 @@ import {
 import type { ReplenishmentOrder } from '@features/replenishments/types';
 import {
   useCancelReplenishmentMutation,
+  useCloseReplenishmentMutation,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
   useReviewReplenishmentMutation,
@@ -78,6 +80,7 @@ const ReplenishmentDetailContent: React.FC<{
   const hasSupplierRead = useHasPermission('supplier:read');
   const hasApproval = useHasPermission('replenishment_request:approve');
   const hasUpdate = useHasPermission('replenishment_request:update');
+  const hasRead = useHasPermission('replenishment_request:read');
   const canCreatePO = role === 'accountant' && hasCreatePO && hasSupplierRead;
   const isMockStoreId = Boolean(id && id.startsWith('rep-'));
   const [legacyOrder, setStoreOrder] = useState<ReplenishmentOrder | undefined>(() =>
@@ -102,10 +105,15 @@ const ReplenishmentDetailContent: React.FC<{
   const [rejectOpen, setRejectOpen] = useState(false);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
-  const { run: runStableCommand, uncertain: actionUncertain } = useRetryableCommand();
+  const { run: runStableCommand, uncertain: actionUncertain, pendingKind } = useRetryableCommand();
+  const retrySubmit = pendingKind === 'submit';
+  const [sourceConflict, setSourceConflict] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [closeReason, setCloseReason] = useState('');
+  const [closeError, setCloseError] = useState('');
   const [actionEvaluations, setActionEvaluations] = useState<EvaluationAcknowledgment[]>([]);
 
   const {
@@ -125,6 +133,7 @@ const ReplenishmentDetailContent: React.FC<{
   const [reviewReplenishmentMutation, { isLoading: isReviewingApi }] =
     useReviewReplenishmentMutation();
   const [cancelRequest, { isLoading: cancelling }] = useCancelReplenishmentMutation();
+  const [closeRequest, { isLoading: closing }] = useCloseReplenishmentMutation();
 
   const reloadOrder = () => {
     if (id) {
@@ -173,6 +182,7 @@ const ReplenishmentDetailContent: React.FC<{
     if (s === 'SUBMITTED' || s === 'PENDING') return 'SUBMITTED';
     if (s === 'DRAFT') return 'DRAFT';
     if (s === 'APPROVED' || s === 'PO_CREATED') return 'APPROVED';
+    if (s === 'CLOSED') return 'CLOSED';
     if (s === 'REJECTED') return 'REJECTED';
     if (s === 'CANCELLED') return 'CANCELLED';
     return 'DRAFT';
@@ -204,6 +214,16 @@ const ReplenishmentDetailContent: React.FC<{
     detailData?.purchaseReferences?.some(
       (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
     ),
+  );
+  const hasDraftPurchaseOrder = Boolean(
+    detailData?.purchaseReferences?.some(
+      (po) => po.workflowStatus?.toUpperCase() === 'DRAFT',
+    ),
+  );
+  const canClose = Boolean(
+    detailData &&
+      normalizedStatus === 'APPROVED' &&
+      (hasApproval || (hasCreatePO && hasRead)),
   );
   const canCancel = Boolean(
     detailData &&
@@ -346,35 +366,50 @@ const ReplenishmentDetailContent: React.FC<{
   };
 
   const handleSubmit = async () => {
-    if (!canEdit) return;
+    if ((!canEdit && !retrySubmit) || isSubmittingApi) return;
     if (detailData) {
+      setSourceConflict('');
       try {
         await runStableCommand(
           'submit',
-          {
+          () => ({
             id: detailData.id,
             expectedVersion: detailData.version,
             operationKey: crypto.randomUUID(),
             ...(actionEvaluations.length && { evaluations: actionEvaluations }),
+          }),
+          async (value) => {
+            const result = await submitReplenishmentMutation(value).unwrap();
+            if (result?.data?.id !== value.id || !Number.isInteger(result.data.version)) {
+              throw new Error('Invalid replenishment submission receipt');
+            }
+            return result;
           },
-          (value) => submitReplenishmentMutation(value).unwrap(),
         );
         reloadOrder();
         setSubmitOpen(false);
         message.success('Đã gửi yêu cầu bổ sung hàng cho chủ cửa hàng duyệt.');
       } catch (cause: unknown) {
         const apiErr = cause as {
+          status?: number;
           data?: {
+            code?: string;
             message?: string;
-            details?: { invalidLines?: Array<{ lineNo: number; message: string }> };
+            details?: { invalidLines?: Array<{ lineNo: number; message: string; reason?: string }> };
           };
         };
         const lines = apiErr?.data?.details?.invalidLines
           ?.map((line) => `Dòng ${line.lineNo}: ${line.message}`)
           .join('; ');
-        message.error(
-          [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', '),
-        );
+        const failure = [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', ');
+        if (apiErr?.data?.code === 'ERR-RR-409-004' &&
+            apiErr.data.details?.invalidLines?.some((line) => line.reason === 'SOURCE_VERSION_CHANGED')) {
+          setSourceConflict(`${apiErr.data.code} — ${failure}`);
+          setSubmitOpen(false);
+        } else {
+          message.error(failure);
+        }
+        if (apiErr?.status === 409) reloadOrder();
       }
       return;
     }
@@ -428,6 +463,45 @@ const ReplenishmentDetailContent: React.FC<{
     } catch (cause) {
       const failure = cause as { data?: { message?: string } };
       message.error(failure.data?.message || 'Không thể hủy đề nghị.');
+    }
+  };
+
+  const handleCloseCloseModal = () => {
+    if (!closing) {
+      setCloseOpen(false);
+      setCloseReason('');
+      setCloseError('');
+    }
+  };
+
+  const handleCloseReplenishment = async () => {
+    if (!detailData) return;
+    const trimmed = closeReason.trim();
+    if (!trimmed) {
+      setCloseError('Vui lòng nhập lý do đóng đề nghị.');
+      return;
+    }
+    setCloseError('');
+
+    try {
+      await runStableCommand(
+        'close',
+        {
+          id: detailData.id,
+          expectedVersion: detailData.version,
+          operationKey: crypto.randomUUID(),
+          reason: trimmed,
+        },
+        (value) => closeRequest(value).unwrap(),
+      );
+      setCloseOpen(false);
+      setCloseReason('');
+      setCloseError('');
+      reloadOrder();
+      message.success('Đã đóng đề nghị nhập hàng.');
+    } catch (cause) {
+      const failure = cause as { data?: { message?: string } };
+      message.error(failure.data?.message || 'Không thể đóng đề nghị.');
     }
   };
 
@@ -534,7 +608,9 @@ const ReplenishmentDetailContent: React.FC<{
       : 0;
 
   const purchaseOrdersCount =
-    detailData?.purchaseReferences?.length ??
+    detailData?.purchaseReferences?.filter(
+      (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
+    ).length ??
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
   const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
@@ -609,7 +685,7 @@ const ReplenishmentDetailContent: React.FC<{
           <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
             Làm mới
           </Button>
-          {canCancel && (
+          {canCancel && !retrySubmit && (
             <Button
               variant="danger-outline"
               icon={<CloseCircleOutlined />}
@@ -618,7 +694,7 @@ const ReplenishmentDetailContent: React.FC<{
               Hủy phiếu
             </Button>
           )}
-          {canEdit && (
+          {canEdit && !retrySubmit && (
             <>
               <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
                 Sửa
@@ -626,7 +702,10 @@ const ReplenishmentDetailContent: React.FC<{
               <Button
                 type="primary"
                 icon={<SendOutlined />}
-                onClick={() => setSubmitOpen(true)}
+                onClick={() => {
+                  setActionEvaluations([]);
+                  setSubmitOpen(true);
+                }}
               >
                 Gửi duyệt
               </Button>
@@ -649,6 +728,21 @@ const ReplenishmentDetailContent: React.FC<{
                 Duyệt
               </Button>
             </>
+          )}
+          {canClose && (
+            <Button
+              variant="outline"
+              icon={<LockOutlined />}
+              disabled={hasDraftPurchaseOrder}
+              title={
+                hasDraftPurchaseOrder
+                  ? 'Cần xác nhận hoặc hủy đơn mua hàng nháp trước khi đóng đề nghị'
+                  : undefined
+              }
+              onClick={() => setCloseOpen(true)}
+            >
+              Đóng đề nghị
+            </Button>
           )}
           {canCreatePO && eligibleLines.length > 0 && (
             <Button
@@ -674,6 +768,22 @@ const ReplenishmentDetailContent: React.FC<{
           type="warning"
           showIcon
           message="Chưa rõ kết quả thao tác. Thử lại đúng hành động trước; số liệu và mã gửi được giữ nguyên."
+          action={retrySubmit && (
+            <Button size="small" variant="outline" loading={isSubmittingApi} onClick={() => void handleSubmit()}>
+              Thử lại gửi duyệt
+            </Button>
+          )}
+        />
+      )}
+      {sourceConflict && (
+        <Alert
+          type="error"
+          showIcon
+          message={sourceConflict}
+          description="Mở bản nháp để xem lại nhu cầu, lưu phiên bản nguồn hiện tại rồi gửi duyệt."
+          action={canEdit && (
+            <Button size="small" variant="outline" onClick={handleGoToEdit}>Xem lại bản nháp</Button>
+          )}
         />
       )}
 
@@ -683,6 +793,27 @@ const ReplenishmentDetailContent: React.FC<{
           showIcon
           message="Không thể tự phê duyệt phiếu do chính bạn lập hoặc gửi duyệt"
           description="Theo quy định phân tách nhiệm vụ, người phê duyệt phải khác người tạo và người gửi yêu cầu."
+        />
+      )}
+
+      {normalizedStatus === 'CLOSED' && (
+        <Alert
+          type="info"
+          showIcon
+          message="Đề nghị đã đóng"
+          description={
+            <div className="space-y-1 text-(length:--font-size-md) text-text-main">
+              <div>{detailData?.closureReason || 'Không ghi nhận lý do đóng.'}</div>
+              {(detailData?.closedBy?.fullName || detailData?.closedAt) && (
+                <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                  {detailData?.closedBy?.fullName
+                    ? `Người đóng: ${detailData.closedBy.fullName}`
+                    : 'Người đóng: Chưa rõ'}
+                  {detailData?.closedAt ? `, ${formatDateTime(detailData.closedAt)}` : ''}
+                </div>
+              )}
+            </div>
+          }
         />
       )}
 
@@ -725,7 +856,7 @@ const ReplenishmentDetailContent: React.FC<{
               </div>
             }
             action={
-              canEdit ? (
+              canEdit && !retrySubmit ? (
                 <Button size="small" variant="outline" onClick={handleGoToEdit}>
                   Sửa lại phiếu
                 </Button>
@@ -830,12 +961,13 @@ const ReplenishmentDetailContent: React.FC<{
         warehouseName={warehouseName}
         totalLines={totalLines}
         canApprove={canApprove}
-        canEdit={canEdit}
+        canEdit={canEdit && !retrySubmit}
         canCreatePO={canCreatePO}
         actionUncertain={actionUncertain}
         isReviewingApi={isReviewingApi}
         isSubmittingApi={isSubmittingApi}
         cancelling={cancelling}
+        closing={closing}
         selectedModalLine={selectedModalLine}
         sourceModalOpen={sourceModalOpen}
         onCloseSourceModal={() => {
@@ -864,8 +996,8 @@ const ReplenishmentDetailContent: React.FC<{
         rejectionError={rejectionError}
         onClearRejectionError={() => setRejectionError('')}
         onReject={handleReject}
-        submitOpen={submitOpen}
-        onCloseSubmit={() => setSubmitOpen(false)}
+        submitOpen={submitOpen && !retrySubmit}
+        onCloseSubmit={() => { if (!isSubmittingApi) setSubmitOpen(false); }}
         onActionEvaluationsChange={setActionEvaluations}
         onSubmit={handleSubmit}
         cancelOpen={cancelOpen}
@@ -875,6 +1007,13 @@ const ReplenishmentDetailContent: React.FC<{
         cancelError={cancelError}
         onClearCancelError={() => setCancelError('')}
         onCancelReplenishment={handleCancelReplenishment}
+        closeOpen={closeOpen}
+        onCloseCloseDialog={handleCloseCloseModal}
+        closeReason={closeReason}
+        onCloseReasonChange={setCloseReason}
+        closeError={closeError}
+        onClearCloseError={() => setCloseError('')}
+        onCloseReplenishment={handleCloseReplenishment}
         onReloadOrder={reloadOrder}
       />
     </PageContainer>

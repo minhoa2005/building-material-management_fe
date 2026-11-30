@@ -70,6 +70,58 @@ export function maxEnteredQty(
 }
 
 /**
+ * BR-08 group rule shared with the backend (`groupWithinApproved` and `draftItems`): base quantity one PO line may still
+ * take on an RR line. `remaining` is the approval minus every other live PO line. `cap` (carton lines) widens it by the
+ * largest carton allowance of those lines, since the RR line total may pass the approval by strictly less than one carton.
+ * `looseCap` (other units) stays at `remaining`, except that a saved line (`savedQtyBase`) may keep its quantity.
+ */
+export function rrLineAllowance(
+  approvedBase: string | number | null | undefined,
+  otherLinks: readonly { linkedQtyBase: string; roundingAllowanceQtyBase?: string }[],
+  wholeBaseUnits: boolean,
+  savedQtyBase?: string | null,
+): { remaining: number; cap: number; looseCap: number } {
+  const approved = parseDecimalToScaled(approvedBase ?? 0) ?? 0n;
+  const other = otherLinks.reduce((sum, link) => sum + (parseDecimalToScaled(link.linkedQtyBase) ?? 0n), 0n);
+  const allowance = otherLinks.reduce((max, link) => {
+    const value = parseDecimalToScaled(link.roundingAllowanceQtyBase ?? '0') ?? 0n;
+    return value > max ? value : max;
+  }, 0n);
+  const remaining = approved - other;
+  const saved = savedQtyBase == null ? null : parseDecimalToScaled(savedQtyBase);
+  let cap = remaining;
+  if (allowance > 0n) {
+    // Largest quantity strictly below remaining + allowance, in whole base units when the product requires them.
+    const ceiling = remaining + allowance;
+    const below = wholeBaseUnits ? ((ceiling - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE : ceiling - 1n;
+    if (below > cap) cap = below;
+  }
+  // Same as BE draftItems: a new line may not start once the RR line is covered, and a non-carton line may not
+  // borrow another line's carton allowance; a saved line may keep, but not raise, its quantity within the group cap.
+  if (saved === null && remaining <= 0n) cap = 0n;
+  let looseCap = remaining;
+  if (saved !== null) {
+    const kept = saved < cap ? saved : cap;
+    if (kept > looseCap) looseCap = kept;
+  }
+  const show = (value: bigint) => Number(formatScaledDecimal(value > 0n ? value : 0n));
+  return { remaining: show(remaining), cap: show(cap), looseCap: show(looseCap) };
+}
+
+/** Entered-quantity limit under the group rule: this line's own cartons round up the remaining part; other lines' cartons widen the cap. */
+export function maxEnteredQtyInGroup(
+  allowance: { remaining: number; cap: number; looseCap: number },
+  factor: string | number,
+  roundArea = false,
+  isCarton = !roundArea,
+) {
+  if (!isCarton) return maxEnteredQty(allowance.looseCap, factor, roundArea, false);
+  const capped = maxEnteredQty(allowance.cap, factor, roundArea, false);
+  const own = maxEnteredQty(allowance.remaining, factor, false, true).packaged;
+  return { exact: capped.exact, packaged: Math.max(own, Math.floor(capped.exact)) };
+}
+
+/**
  * Base units (pieces) an ordered amount turns into, and how far that is over what is still approved.
  * Mirrors the server: round base quantity up to six decimals, then up to whole pieces for area units.
  */
@@ -136,62 +188,48 @@ export function formatUomLabel(
   return name || code || fallback;
 }
 
-/** Line subtotal (price × entered quantity) formatted in vi-VN locale; null when incomplete or invalid. */
-export function formatLineAmount(
-  enteredQty: string,
-  unitPurchasePrice: string,
-  options?: { factor?: string | number; roundArea?: boolean },
-): string | null {
-  if (!enteredQty.trim() || !unitPurchasePrice.trim()) return null;
-  let effectiveQty = enteredQty;
-  if (options?.roundArea && options.factor) {
-    const qtyScaled = parseDecimalToScaled(enteredQty);
-    const factorAt12 = parseFactorAt12(options.factor);
-    if (qtyScaled !== null && qtyScaled > 0n && factorAt12 !== null && factorAt12 > 0n) {
-      const unit12 = DECIMAL_SCALE * DECIMAL_SCALE;
-      const rawBase = (qtyScaled * factorAt12 + unit12 / 2n) / unit12;
-      const baseInt = ((rawBase + DECIMAL_SCALE - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE;
-      const num = baseInt * unit12;
-      const q = num / factorAt12;
-      const rem = num % factorAt12;
-      const normScaled = 2n * rem >= factorAt12 ? q + 1n : q;
-      effectiveQty = formatScaledDecimal(normScaled);
-    }
-  }
-  const qty = parseDecimalToScaled(effectiveQty);
-  const price = parseDecimalToScaled(unitPurchasePrice);
-  if (qty === null || qty <= 0n || price === null) return null;
-  const amountScaled = (price * qty + DECIMAL_SCALE / 2n) / DECIMAL_SCALE;
-  return Number(formatScaledDecimal(amountScaled)).toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+interface PricingQuantity {
+  enteredQty: string;
+  factor?: string | number;
+  roundArea?: boolean;
+  priceUnitsPerBase?: string;
 }
 
-/** Order total (price × entered quantity), exact; invalid rows count as 0. */
-export function sumLineAmounts(
-  lines: readonly { unitPurchasePrice: string; enteredQty: string; factor?: string | number; roundArea?: boolean }[],
-): string {
-  let total = 0n;
-  for (const line of lines) {
-    const price = parseDecimalToScaled(line.unitPurchasePrice);
-    let effectiveQty = line.enteredQty;
-    if (line.roundArea && line.factor) {
-      const qtyScaled = parseDecimalToScaled(line.enteredQty);
-      const factorAt12 = parseFactorAt12(line.factor);
-      if (qtyScaled !== null && qtyScaled > 0n && factorAt12 !== null && factorAt12 > 0n) {
-        const unit12 = DECIMAL_SCALE * DECIMAL_SCALE;
-        const rawBase = (qtyScaled * factorAt12 + unit12 / 2n) / unit12;
-        const baseInt = ((rawBase + DECIMAL_SCALE - 1n) / DECIMAL_SCALE) * DECIMAL_SCALE;
-        const num = baseInt * unit12;
-        const q = num / factorAt12;
-        const rem = num % factorAt12;
-        const normScaled = 2n * rem >= factorAt12 ? q + 1n : q;
-        effectiveQty = formatScaledDecimal(normScaled);
-      }
-    }
-    const qty = parseDecimalToScaled(effectiveQty);
-    if (price !== null && qty !== null) total += price * qty;
-  }
-  // price × qty is at scale 12; round half-up back to scale 6 for display.
-  return formatScaledDecimal((total + DECIMAL_SCALE / 2n) / DECIMAL_SCALE);
+function pricingQuantityAt18(line: PricingQuantity): bigint | null {
+  if (!line.factor || !line.priceUnitsPerBase) return null;
+  const qty = orderedBaseQuantity(line.enteredQty, line.factor, Boolean(line.roundArea), 0);
+  const base = parseDecimalToScaled(qty?.ordered);
+  const priceFactor = parseFactorAt12(line.priceUnitsPerBase);
+  return base !== null && priceFactor !== null && priceFactor > 0n ? base * priceFactor : null;
+}
+
+function amountAt6(line: PricingQuantity, unitPrice: string): bigint | null {
+  const price = parseDecimalToScaled(unitPrice);
+  const qty = pricingQuantityAt18(line);
+  const scale = DECIMAL_SCALE ** 3n;
+  return price === null || qty === null ? null : (price * qty + scale / 2n) / scale;
+}
+
+function formatPricingDecimal(value: string): string {
+  const [whole, fraction] = value.split('.');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction ? `,${fraction}` : '');
+}
+
+export function formatPricingQuantity(line: PricingQuantity): string | null {
+  const qty = pricingQuantityAt18(line);
+  if (qty === null) return null;
+  const scale = DECIMAL_SCALE ** 3n;
+  const fraction = (qty % scale).toString().padStart(18, '0').replace(/0+$/, '');
+  return formatPricingDecimal(fraction ? `${qty / scale}.${fraction}` : String(qty / scale));
+}
+
+export function formatLineAmount(line: PricingQuantity, unitPrice: string): string | null {
+  const amount = amountAt6(line, unitPrice);
+  return amount === null ? null : formatPricingDecimal(formatScaledDecimal(amount));
+}
+
+export function sumLineAmounts(lines: readonly (PricingQuantity & { unitPurchasePrice: string })[]): string {
+  return formatScaledDecimal(lines.reduce((sum, line) => sum + (amountAt6(line, line.unitPurchasePrice) ?? 0n), 0n));
 }
 
 /** Validate an optional line note against BE's trimmed 2000-character maximum. */

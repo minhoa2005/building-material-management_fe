@@ -170,6 +170,13 @@ it('confirms a DRAFT receipt in a single click', async () => {
   await waitFor(() => expect(postBtn).not.toBeDisabled());
   fireEvent.click(postBtn);
 
+  // Clicking "Nhập kho" opens confirmation dialog without posting immediately.
+  const dialog = await screen.findByRole('dialog');
+  expect(postedBody).toBeUndefined();
+  expect(within(dialog).getByText(/cộng hàng vào tồn kho ngay/i)).toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận nhập kho/ }));
+
   await waitFor(() => expect(postedBody).toBeDefined());
   expect(postedBody?.expectedVersion).toBe(1);
   expect(postedBody?.expectedPoVersion).toBe(3);
@@ -194,6 +201,8 @@ it('posts an opened line without sending measured packaging', async () => {
   const postBtn = await screen.findByRole('button', { name: /Xác nhận nhập kho/ });
   await waitFor(() => expect(postBtn).not.toBeDisabled());
   fireEvent.click(postBtn);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận nhập kho/ }));
   await waitFor(() => expect(postedBody).toBeDefined());
   expect(postedBody).not.toHaveProperty('packaging');
 });

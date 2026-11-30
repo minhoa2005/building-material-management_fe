@@ -5,6 +5,7 @@ import {
   CloseCircleOutlined,
   ClockCircleOutlined,
   FileTextOutlined,
+  LockOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import type { ReplenishmentWorkflowStatus } from '@features/replenishments/replenishmentTypes';
@@ -30,9 +31,18 @@ export const ReplenishmentStatusRibbon: React.FC<ReplenishmentStatusRibbonProps>
 
   if (status === 'CANCELLED') {
     return (
-      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-xs">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-(length:--font-size-sm)">
         <CloseCircleOutlined className="text-neutral-text" />
         <span>Đã hủy yêu cầu</span>
+      </div>
+    );
+  }
+
+  if (status === 'CLOSED') {
+    return (
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text font-semibold text-(length:--font-size-sm)">
+        <LockOutlined className="text-neutral-text" />
+        <span>Đã đóng đề nghị</span>
       </div>
     );
   }

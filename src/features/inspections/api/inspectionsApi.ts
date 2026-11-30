@@ -36,6 +36,7 @@ export interface InspectionListParams {
   status?: string;
   purchaseOrderId?: string;
   warehouseId?: string;
+  q?: string;
 }
 
 export type InspectionContextResponse = ReceivingContext;
@@ -124,7 +125,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders'],
     }),
 
     updateInspection: builder.mutation<
@@ -158,7 +159,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders'],
     }),
 
     confirmInspection: builder.mutation<
@@ -181,7 +182,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchaseOrders'],
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders'],
     }),
 
     cancelInspection: builder.mutation<
