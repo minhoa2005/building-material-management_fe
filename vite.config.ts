@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
         '@features': path.resolve(import.meta.dirname, 'src/features'),
         '@shared': path.resolve(import.meta.dirname, 'src/shared'),
         '@config': path.resolve(import.meta.dirname, 'src/config'),
-        '@test': path.resolve(import.meta.dirname, 'src/test'),
+        '@test': path.resolve(import.meta.dirname, 'test'),
       },
     },
     build: {
