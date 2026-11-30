@@ -1,6 +1,7 @@
 import { isGoodsIssueKindVisible } from '@config/salesVisibility';
 import { useRef, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { TransferDispatchDetail } from './TransferDispatchDetail';
 import { Alert, Button, Descriptions, Input, Modal, Select, Table, Tag, Typography, DetailPageSkeleton } from '@shared/ui';
 import { PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
@@ -17,7 +18,10 @@ const taskLabel = (item: IssueTask['items'][number]) => `${item.productNameSnaps
 
 export function GoodsIssueDetailPage() {
   const { id = '' } = useParams(), allowed = useHasPermission('goods_issue:read');
-  const query = useGoodsIssueQuery(id, { skip: !allowed || !id });
+  // Transfer dispatches (PXĐC) listed under "Phiếu xuất kho" open their own detail with the cancel action (30/11/2026).
+  const transfer = useSearchParams()[0].get('kind') === 'TRANSFER' || /^PXĐC-/i.test(id);
+  const query = useGoodsIssueQuery(id, { skip: !allowed || !id || transfer });
+  if (transfer && allowed) return <TransferDispatchDetail id={id} />;
   if (!allowed) return <PageContainer><Alert type="error" title="Bạn không có quyền xem phiếu xuất." /></PageContainer>;
   if (query.isLoading) return <DetailPageSkeleton ariaLabel="Đang tải phiếu xuất…" />;
   if (!query.currentData) return <PageContainer><Button to="/goods-issues">Danh sách phiếu xuất</Button><Alert type="error" title={errorText(query.error)} action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /></PageContainer>;

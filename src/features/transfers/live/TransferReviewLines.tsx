@@ -1,62 +1,63 @@
-import { Alert, Input, Table, Tag } from '@shared/ui';
+import { CartonQtyInput } from '@shared/components';
 import { compareDecimal, isNonNegativeDecimal } from '@shared/lib/decimal';
 import type { TransferDetail, TransferLine } from './api';
-import { formatDayVi } from '@shared/lib/format';
 
 export type ApprovedQuantities = Record<string, string>;
 
-/** Quantity actually approved for a line: the reviewer's edit, else the requested quantity. */
-export const approvedFor = (line: TransferLine, edits: ApprovedQuantities) => edits[line.id]?.trim() || line.qtyBase;
+/** Quantity the reviewer typed for a line ('' while not filled in). */
+export const approvedFor = (line: TransferLine, edits: ApprovedQuantities) => edits[line.id]?.trim() ?? '';
 
-/** Returns a message when any edited quantity is unusable, otherwise ''. */
+/** Base unit label of a line, matching the rest of the transfer page. */
+export const lineBaseUnit = (line: TransferLine) =>
+  line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc';
+
+/** Pieces per pack when the line was requested in packs (e.g. Thùng), otherwise undefined. */
+export const linePackSize = (line: TransferLine) =>
+  line.enteredUnit && line.enteredUnit !== line.baseUnit && Number(line.baseUnitsPerUnit) > 1 ? line.baseUnitsPerUnit : undefined;
+
+/**
+ * Returns a message when the approval cannot be sent, otherwise ''. Every line needs a typed quantity
+ * (0 declines that line) since 30/11/2026: the owner must enter the approved amount before pressing Duyệt.
+ */
 export function reviewLinesError(transfer: TransferDetail, edits: ApprovedQuantities) {
   let any = false;
   for (const line of transfer.lines) {
     const value = approvedFor(line, edits);
+    if (!value) return `Nhập số lượng duyệt cho ${line.productName} trước khi duyệt.`;
     if (!isNonNegativeDecimal(value)) return `Lượng duyệt của ${line.productName} không hợp lệ.`;
     if (compareDecimal(value, line.qtyBase) > 0) return `Lượng duyệt của ${line.productName} vượt lượng yêu cầu.`;
     const check = transfer.stockCheck?.find((row) => row.lineId === line.id);
-    if (check && compareDecimal(value, check.sourceFreeQtyBase) > 0) return `${line.productName} chỉ còn ${check.sourceFreeQtyBase} ${line.baseUnit ?? ''} khả dụng tại kho nguồn.`;
+    if (check && compareDecimal(value, check.sourceFreeQtyBase) > 0) return `${line.productName} chỉ còn ${check.sourceFreeQtyBase} ${lineBaseUnit(line)} khả dụng tại kho nguồn.`;
     if (compareDecimal(value, '0') > 0) any = true;
   }
   return any ? '' : 'Cần duyệt ít nhất một dòng có số lượng lớn hơn 0, hoặc chọn Từ chối.';
 }
 
-export function TransferReviewLines({ transfer, edits, onChange, disabled }: {
-  transfer: TransferDetail; edits: ApprovedQuantities; onChange: (value: ApprovedQuantities) => void; disabled?: boolean;
+/** Approved-quantity entry shown in the "SL duyệt" column while the owner reviews the request; packs only (30/11/2026). */
+export function ApprovalQtyCell({ transfer, line, edits, onChange, disabled, invalid }: {
+  transfer: TransferDetail; line: TransferLine; edits: ApprovedQuantities; onChange: (value: ApprovedQuantities) => void;
+  disabled?: boolean; invalid?: boolean;
 }) {
-  const error = reviewLinesError(transfer, edits);
+  const check = transfer.stockCheck?.find((row) => row.lineId === line.id);
+  const short = check && compareDecimal(check.sourceFreeQtyBase, line.qtyBase) < 0;
   return (
-    <div className="space-y-3">
-      {transfer.neededOn && <p className="m-0 text-sm text-text-main">Cần hàng trước: <strong>{formatDayVi(transfer.neededOn)}</strong></p>}
-      <Table<TransferLine>
-        size="small"
-        rowKey="id"
-        dataSource={transfer.lines}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        columns={[
-          { title: 'Sản phẩm', render: (_, row) => <div>{row.productName}{row.lotLabel && <div className="text-xs text-text-muted">Lô {row.lotLabel}</div>}</div> },
-          { title: 'Yêu cầu', align: 'right', render: (_, row) => `${row.qtyBase} ${row.baseUnit ?? ''}` },
-          { title: 'Tồn khả dụng kho nguồn', render: (_, row) => {
-            const check = transfer.stockCheck?.find((item) => item.lineId === row.id);
-            if (!check) return '—';
-            const short = compareDecimal(check.sourceFreeQtyBase, row.qtyBase) < 0;
-            return (
-              <div className="text-sm tabular-nums">
-                <Tag color={short ? 'red' : 'green'}>{check.sourceFreeQtyBase} {row.baseUnit}</Tag>
-                {!row.lotId && check.sourceLots.length > 1 && <ul className="m-0 mt-1 list-none p-0 text-xs text-text-muted">{check.sourceLots.map((lot) => <li key={lot.lotId}>Lô {lot.lotLabel}: {lot.freeQtyBase}</li>)}</ul>}
-              </div>
-            );
-          } },
-          { title: 'Tồn kho đích', align: 'right', render: (_, row) => { const check = transfer.stockCheck?.find((item) => item.lineId === row.id); return check ? `${check.destinationQtyBase} ${row.baseUnit ?? ''}` : '—'; } },
-          { title: 'Lượng duyệt', render: (_, row) => (
-            <Input aria-label={`Lượng duyệt ${row.productName}`} inputMode="decimal" className="w-32" disabled={disabled} value={edits[row.id] ?? row.qtyBase}
-              onChange={(event) => onChange({ ...edits, [row.id]: event.target.value })} />
-          ) },
-        ]}
+    <div className="flex flex-col items-end gap-1">
+      <CartonQtyInput
+        value={edits[line.id] ?? ''}
+        perCarton={linePackSize(line)}
+        cartonOnly
+        cartonUnit={line.enteredUnit || undefined}
+        baseUnit={lineBaseUnit(line)}
+        label={`Lượng duyệt ${line.productName}`}
+        disabled={disabled}
+        invalid={invalid}
+        onChange={(value) => onChange({ ...edits, [line.id]: value })}
       />
-      {error && <Alert type="warning" title={error} />}
+      {check && (
+        <span className={`text-xs tabular-nums ${short ? 'text-text-danger' : 'text-text-secondary'}`}>
+          Khả dụng kho nguồn: {check.sourceFreeQtyBase} {lineBaseUnit(line)}
+        </span>
+      )}
     </div>
   );
 }
