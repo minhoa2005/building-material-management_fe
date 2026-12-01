@@ -65,7 +65,7 @@ export function normalizeReturnRequestQuantity(value: string | undefined, unitCo
 
 type CustomerReturnPart = { index: number; sourceId: string; lotId?: string; quantity: string; available?: string | null; sourceAvailable?: string | null };
 
-export function customerReturnQuantityLimits(parts: CustomerReturnPart[]): Record<number, { available: string; exceeded: boolean }> {
+export function customerReturnQuantityLimits(parts: CustomerReturnPart[]): Record<number, { available: string; remaining: string; exceeded: boolean }> {
   const quantities = parts.map(part => ({ ...part, quantity: quantityUnits(part.quantity) ?? 0n }));
   return Object.fromEntries(quantities.flatMap(({ index, sourceId, lotId, available, sourceAvailable, quantity }) => {
     const sourceCap = quantityUnits(sourceAvailable ?? available ?? '');
@@ -78,7 +78,12 @@ export function customerReturnQuantityLimits(parts: CustomerReturnPart[]): Recor
       if (other.lotId === lotId) lotLeft -= other.quantity;
     }
     const left = sourceLeft < lotLeft ? sourceLeft : lotLeft;
-    return [[index, { available: formatScaled6(left > 0n ? left : 0n), exceeded: quantity > 0n && quantity > left }]];
+    const remaining = left - quantity;
+    return [[index, {
+      available: formatScaled6(left > 0n ? left : 0n),
+      remaining: formatScaled6(remaining > 0n ? remaining : 0n),
+      exceeded: quantity > 0n && quantity > left,
+    }]];
   }));
 }
 
@@ -90,5 +95,16 @@ export function enteredCustomerReturnLimits(lines: Record<string, string>[], sou
     const { qtyBase } = normalizeReturnRequestQuantity(line.enteredQty, line.enteredUnit, source);
     return [{ index, sourceId: source._id, lotId: source.lotId, quantity: qtyBase,
       available: source.availableQty, sourceAvailable: source.sourceAvailableQty }];
+  }));
+}
+
+export function enteredSupplierReturnLimits(lines: Record<string, string>[], sources: Record<number, LookupRow>, balances: Record<string, LookupRow>) {
+  return customerReturnQuantityLimits(lines.flatMap((line, index) => {
+    const source = sources[index];
+    const balance = balances[line.balanceId];
+    if (!source || source._id !== line.originLineId || balance?.availableQty == null || line.defectHoldId) return [];
+    const { qtyBase } = normalizeReturnRequestQuantity(line.enteredQty, line.enteredUnit, source);
+    return [{ index, sourceId: balance._id, lotId: source._id, quantity: qtyBase,
+      available: source.availableQty, sourceAvailable: balance.availableQty }];
   }));
 }

@@ -35,7 +35,8 @@ export function CustomerReturnInspectionRows({ rows, liveLines, initialInspectio
                 if (error) throw new Error(error);
               },
             }]}>
-              <InspectionQuantityInput line={line} label={label} index={name} limit={line ? limit(line) : undefined} />
+              <InspectionQuantityInput line={line} label={label} index={name} limit={line ? limit(line) : undefined}
+                limitLabel={initialInspection ? 'còn theo đề nghị' : 'được kiểm lại'} />
             </Form.Item>
           </>;
         } },

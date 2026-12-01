@@ -128,6 +128,10 @@ it('uses a replenishment-style unit selector and combines cartons and pieces acr
   fireEvent.click(await screen.findByText('PX-01, Gạch mẫu, 2 Thùng, Còn 1 Thùng + 2 Viên'));
   const quantity = await screen.findByRole('textbox', { name: 'Số lượng phần 1' });
   expect(screen.getByText('Còn đề nghị 6 Viên')).toBeVisible();
+  fireEvent.change(quantity, { target: { value: '6' } });
+  expect(await screen.findByText('Còn đề nghị 0 Viên')).toBeVisible();
+  fireEvent.change(quantity, { target: { value: '' } });
+  expect(await screen.findByText('Còn đề nghị 6 Viên')).toBeVisible();
   const shipment = screen.getByLabelText('Hạn mức dòng chứng từ');
   const lot = screen.getByLabelText('Hạn mức lô đã chọn');
   expect(shipment).toHaveTextContent(/Khách đã nhận\s*7 Viên/);
@@ -246,9 +250,9 @@ it('submits two goods issues under the selected purchase request', async () => {
   expect(body).toMatchObject({ customerName: 'Khách theo yêu cầu', customerPhone: '0907654321' });
   expect(body).not.toHaveProperty('salesOrderReference');
 });
-it('submits store-stock return rows from two distinct balances', async () => {
+it('shares the available stock across rows of one balance and submits separate balances', async () => {
   state.rows = [{ _id: 'supplier', code: 'NCC-01', name: 'Nhà cung cấp mẫu' },
-    { _id: 'balance', code: 'BIN-01', name: 'Gạch mẫu', ownerType: 'STORE', lotId: 'lot', locationCode: 'TRUNG-STOCK' },
+    { _id: 'balance', code: 'BIN-01', name: 'Gạch mẫu', ownerType: 'STORE', lotId: 'lot', locationCode: 'TRUNG-STOCK', availableQty: '8' },
     { _id: 'balance-two', code: 'BIN-02', name: 'Gạch thứ hai', ownerType: 'STORE', lotId: 'lot-two', locationCode: 'TRUNG-STOCK-02' }];
   state.sourceRows = ['PN-01', 'PN-02'].map(documentNo => ({
     _id: documentNo, documentNo, documentKind: 'PURCHASE', productCode: 'AP6601', name: 'Gạch mẫu', manufacturerLot: 'LOT-01',
@@ -272,13 +276,24 @@ it('submits store-stock return rows from two distinct balances', async () => {
   expect(table.getByRole('cell', { name: /AP6601 - Gạch mẫu/ })).toBeVisible();
   expect(table.getByRole('cell', { name: /TRUNG-STOCK/ })).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '2' } });
+  expect(await screen.findByText('Còn đề nghị 6 Viên')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
   const secondStock = screen.getAllByRole('combobox', { name: 'Hàng tồn' })[1];
+  const secondSource = () => screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[1];
+  fireEvent.mouseDown(secondStock);
+  fireEvent.click((await screen.findAllByText(/BIN-01, Gạch mẫu, TRUNG-STOCK/)).at(-1)!);
+  await waitFor(() => expect(secondSource()).toBeEnabled());
+  fireEvent.mouseDown(secondSource());
+  fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Thùng, Còn 2 Thùng/)).at(-1)!);
+  const secondQuantity = screen.getByRole('textbox', { name: 'Số lượng phần 2' });
+  fireEvent.change(secondQuantity, { target: { value: '5' } });
+  await waitFor(() => expect(screen.getAllByText('Còn đề nghị 1 Viên')).toHaveLength(2));
+  fireEvent.change(secondQuantity, { target: { value: '7' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeDisabled());
   fireEvent.mouseDown(secondStock);
   const stockOption = (await screen.findAllByText(/BIN-02, Gạch thứ hai, TRUNG-STOCK-02/))
     .find(option => option.closest('.ant-select-dropdown') && !option.closest('.ant-select-dropdown-hidden'));
   fireEvent.click(stockOption!);
-  const secondSource = () => screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[1];
   await waitFor(() => expect(secondSource()).toBeEnabled());
   fireEvent.mouseDown(secondSource());
   await waitFor(() => expect(state.calls).toContainEqual(expect.objectContaining({ kind: 'sources', lotId: 'lot-two', balanceId: 'balance-two' })));
@@ -311,7 +326,7 @@ it('splits a customer source into independent blank parts while enforcing the co
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '4' } });
   fireEvent.click(await screen.findByRole('button', { name: 'Chia thêm phần' }));
   expect(screen.getByRole('textbox', { name: 'Số lượng phần 2' })).toHaveValue('');
-  expect(await screen.findByText('Còn đề nghị 2 Viên')).toBeVisible();
+  await waitFor(() => expect(screen.getAllByText('Còn đề nghị 2 Viên')).toHaveLength(2));
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '3' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Chia phần kiểm hàng' } });
   expect(await screen.findAllByText('Tổng các phần vượt lượng còn được đề nghị.')).toHaveLength(2);
@@ -319,6 +334,7 @@ it('splits a customer source into independent blank parts while enforcing the co
   expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeDisabled();
   expect(state.mutate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '2' } });
+  await waitFor(() => expect(screen.getAllByText('Còn đề nghị 0 Viên')).toHaveLength(2));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Tạo đề nghị' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
@@ -363,7 +379,7 @@ it('lets Sales allocate one return request across the lots recorded on a Goods I
   fireEvent.mouseDown(screen.getAllByRole('combobox', { name: 'Lô hàng khách trả' })[1]);
   fireEvent.click((await screen.findAllByText('LOT-02 · còn 2 Viên')).at(-1)!);
   expect(screen.getAllByLabelText('Hạn mức lô đã chọn')[1]).toHaveTextContent(/Đã xuất theo lô\s*3 Viên.*Còn theo lô\s*2 Viên/);
-  expect(screen.getByText('Còn đề nghị 2 Viên')).toBeVisible();
+  await waitFor(() => expect(screen.getAllByText('Còn đề nghị 2 Viên')).toHaveLength(2));
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '3' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '2' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đề nghị' })).toBeDisabled());

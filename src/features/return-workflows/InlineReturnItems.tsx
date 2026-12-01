@@ -55,14 +55,14 @@ function AllowanceFacts({ index, label, row, facts }: { index: number; label: st
   </dl>;
 }
 
-export function InlineReturnItems({ filters, supplier, disabled, selectedLines, balances, onSelectBalance, customerLimits, onSelect, onRemove }: {
+export function InlineReturnItems({ filters, supplier, disabled, selectedLines, balances, onSelectBalance, requestLimits, onSelect, onRemove }: {
   filters: LookupFilters;
   supplier: boolean;
   disabled: boolean;
   selectedLines: Record<number, LookupRow>;
   balances?: Record<string, LookupRow>;
   onSelectBalance?: (row: LookupRow) => void;
-  customerLimits?: ReturnType<typeof customerReturnQuantityLimits>;
+  requestLimits?: ReturnType<typeof customerReturnQuantityLimits>;
   onSelect: (index: number, row?: LookupRow) => void;
   onRemove: (index: number) => void;
 }) {
@@ -151,7 +151,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
           } }] : []),
           { title: 'Số lượng đề nghị', width: 146, render: (_, { name }) => {
             const row = selectedLines[name];
-            return <ReturnQuantityField index={name} source={row} requestLimit={customerLimits?.[name]}
+            return <ReturnQuantityField index={name} source={row} requestLimit={requestLimits?.[name]}
               disabled={disabled || Boolean(row?.sourceLots && !row.lotId)} />;
           } },
           { title: 'Đơn vị nhập', width: 114, render: (_, { name }) => {
