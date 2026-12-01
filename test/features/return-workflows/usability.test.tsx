@@ -78,7 +78,7 @@ it('fills and locks the customer name from a Goods Issue snapshot', async () => 
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách phiếu PX-01'));
   expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeDisabled();
   expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toHaveValue('0900000000');
-  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toBeEnabled();
 });
 it('searches a customer-return source by external order reference and labels the selected PXB', async () => {
   state.sourceRows = [{ _id: 'source', documentNo: 'PXB-K01-000001', referenceNo: 'DEMO-XUAT-TRUNG-01', name: 'Gạch mẫu', manufacturerLot: 'LOT-01', qtyBase: '8', availableQty: '8', unit: 'Viên' }];
@@ -226,7 +226,8 @@ it('submits two goods issues under the selected purchase request', async () => {
   expect(customer).toHaveValue('Khách theo yêu cầu');
   expect(customer).toBeDisabled();
   expect(phone).toHaveValue('0901234567');
-  expect(phone).toBeDisabled();
+  expect(phone).toBeEnabled();
+  fireEvent.change(phone, { target: { value: '0907654321' } });
   for (const [index, row] of state.sourceRows.entries()) {
     if (index > 0) fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
     fireEvent.mouseDown(screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[index]);
@@ -242,7 +243,7 @@ it('submits two goods issues under the selected purchase request', async () => {
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   const { body } = state.mutate.mock.calls[0][0];
   expect(body).toMatchObject({ salesOrderId: 'order', lines: [{salesIssueLineId:'PX-01-line'}, {salesIssueLineId:'PX-02-line'}] });
-  expect(body).toMatchObject({ customerName: 'Khách theo yêu cầu', customerPhone: '0901234567' });
+  expect(body).toMatchObject({ customerName: 'Khách theo yêu cầu', customerPhone: '0907654321' });
   expect(body).not.toHaveProperty('salesOrderReference');
 });
 it('submits store-stock return rows from two distinct balances', async () => {

@@ -436,6 +436,56 @@ describe('API return workflow screens', () => {
     expect(screen.getByText('Sales mẫu')).toBeInTheDocument();
   });
 
+  it('shows the customer phone and saves a replacement from the draft editor', async () => {
+    state.role = 'sales';
+    state.document = {
+      ...state.document, workflowStatus: 'DRAFT', canEditDraft: true, note: 'Ghi chú ban đầu',
+      header: { warehouseId: 'wh1', customerPhone: '0901234567' },
+      lines: [{ _id: 'line', productId: 'p', qtyBase: '1', details: { reason: 'Trả hàng' } }],
+    };
+    state.command.mockReturnValueOnce({ unwrap: async () => ({}) });
+    detail('customer-returns');
+    expect(screen.getByText('0901234567')).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Sửa bản nháp' }));
+    const phone = screen.getByLabelText('Số điện thoại khách (không bắt buộc)');
+    expect(phone).toHaveValue('0901234567');
+    fireEvent.change(phone, { target: { value: '0907654321' } });
+    const note = screen.getByLabelText('Ghi chú chung');
+    expect(note).toHaveValue('Ghi chú ban đầu');
+    fireEvent.change(note, { target: { value: 'Ghi chú đã sửa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu chỉnh sửa' }));
+    await waitFor(() => expect(state.command).toHaveBeenCalledWith(expect.objectContaining({
+      path: 'customer-returns/test/draft/edit', body: expect.objectContaining({ customerPhone: '0907654321', note: 'Ghi chú đã sửa' }),
+    })));
+  });
+
+  it('identifies each recorded supplier acknowledgement by dispatch line', () => {
+    const line = { _id: 'issue-line-2', lineNo: 2, productId: 'tile', productNameSnapshot: 'Gạch mẫu', qtyBase: '2', lotCode: 'LÔ-02', baseUnitSnapshot: 'Viên' };
+    state.document = { ...state.document, documentKind: 'SUPPLIER_RETURN', workflowStatus: 'COMPLETED',
+      header: { agreementReference: 'Thỏa thuận AP-001' },
+      sourceDocuments: [{ id: 'receipt-source', kind: 'PURCHASE', documentNo: 'PNM-NGUON' }],
+      agreements: [{ itemId: 'return-line', agreedQtyBase: '2', verifiedBy: 'internal-user-id', verifiedByName: 'Nhân viên kế toán', verifiedAt: '2026-12-01T03:00:00Z', version: 1 }],
+      linkedDocuments: [{ relationCode: 'SUPPLIER_RETURN_DISPATCH', lines: [line], document: {
+        _id: 'issue', documentNo: 'PXNCC-01', workflowStatus: 'POSTED', documentKind: 'GI_SUPPLIER_RETURN', version: 1,
+        acknowledgements: [{ _id: 'ack', documentNo: 'XNNCC-01', documentKind: 'SUPPLIER_ACK', workflowStatus: 'RECORDED', version: 1,
+          note: 'Thiếu một viên', header: { recordedAt: '2026-12-01T03:30:00Z' },
+          lines: [{ ...line, _id: 'ack-line', qtyBase: '1', details: { dispatchLineId: line._id, outcome: 'REJECTED' } }],
+        }],
+      } }],
+    };
+    detail('supplier-returns');
+    expect(screen.getByRole('link', { name: 'PNM-NGUON' })).toHaveAttribute('href', '/receipts/receipt-source?kind=PURCHASE');
+    expect(screen.getByText('Thỏa thuận AP-001')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /Chứng từ liên quan/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở chi tiết' }));
+    expect(screen.getByText('Dòng 2 · LÔ-02')).toBeVisible();
+    expect(screen.getByText('Từ chối / tranh chấp')).toBeVisible();
+    expect(screen.getByText('Thiếu một viên')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Lịch sử & chứng cứ' }));
+    expect(screen.getByText('Nhân viên kế toán')).toBeVisible();
+    expect(screen.queryByText('internal-user-id')).not.toBeInTheDocument();
+  });
+
   it.each(['customer-returns', 'supplier-returns'] as const)('shows the request overview and opens the line table for %s', (resource) => {
     state.document.canEditDraft = true;
     state.document.workflowStatus = 'DRAFT';

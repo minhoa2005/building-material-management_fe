@@ -64,6 +64,12 @@ const documentKindLabels: Record<string, string> = {
   INSPECTION: 'Phiếu kiểm hàng',
 };
 
+const acknowledgementOutcomes: Record<string, string> = {
+  ACCEPTED: 'Chấp nhận',
+  REJECTED: 'Từ chối / tranh chấp',
+  DAMAGED: 'Hỏng',
+};
+
 function stockDocumentPath(document: WorkflowDocument) {
   if (document.documentKind === 'CUSTOMER_RETURN') return `/receipts/${encodeURIComponent(document._id)}?kind=CUSTOMER_RETURN`;
   if (document.documentKind === 'CUSTODY_RECEIPT') return '/custody-receipts/' + encodeURIComponent(document._id);
@@ -187,10 +193,30 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
                 { title: 'Số lô', render: (_, line) => line.lotCode || doc.lines?.find(item => item.lotId === line.lotId)?.lotCode || '—' },
                 { title: 'Số lượng', render: (_, line) => quantityLabel(line.qtyBase, line) },
               ]} /> : null}
-              {document.acknowledgements?.map(ack => <div key={ack._id}>
-                Biên nhận {ack.documentNo} · <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag>
-                {ack.lines?.map(line => `${quantityLabel(line.qtyBase, line)} ${line.details?.outcome ?? ''}`.trim()).join(', ')}
-              </div>)}
+              {document.acknowledgements && document.acknowledgements.length > 0 &&
+                <Table rowKey={row => row.line._id} size="small" pagination={false} scroll={{ x: 780 }}
+                  dataSource={document.acknowledgements.flatMap(ack => (ack.lines ?? []).map(line => ({ ack, line })))}
+                  columns={[
+                    { title: 'Biên nhận', width: 205, render: (_, { ack }) => <div className="space-y-1 break-words">
+                      <div>{ack.documentNo}</div>
+                      <Tag color={statusColor(ack.workflowStatus)}>{status(ack.workflowStatus)}</Tag>
+                      <div className="text-xs text-text-secondary">{formatDate(ack.header?.recordedAt || ack.occurredAt, 'Asia/Ho_Chi_Minh') || '—'}</div>
+                    </div> },
+                    { title: 'Dòng phiếu xuất', width: 245, render: (_, { line }) => {
+                      const index = lines?.findIndex(item => item._id === line.details?.dispatchLineId) ?? -1;
+                      const dispatchLine = lines?.[index];
+                      return <div className="space-y-1">
+                        <ReturnProductCell line={dispatchLine ?? line} />
+                        <div className="text-xs text-text-secondary">
+                          {dispatchLine ? `Dòng ${dispatchLine.lineNo ?? index + 1}` : '—'}
+                          {dispatchLine?.lotCode && ` · ${dispatchLine.lotCode}`}
+                        </div>
+                      </div>;
+                    } },
+                    { title: 'Số lượng xác nhận', width: 126, align: 'right', render: (_, { line }) => quantityLabel(line.qtyBase, line) },
+                    { title: 'Kết quả NCC', width: 130, render: (_, { line }) => acknowledgementOutcomes[line.details?.outcome ?? ''] ?? '—' },
+                    { title: 'Ghi chú biên nhận', render: (_, { ack }) => <span className="whitespace-pre-wrap break-words">{ack.note || '—'}</span> },
+                  ]} />}
             </div>,
           }} />
       </div></Card>;

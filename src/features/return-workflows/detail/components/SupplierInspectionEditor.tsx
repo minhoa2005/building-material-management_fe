@@ -93,7 +93,8 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
           const partNumber = fields.slice(0, field.name + 1).filter(part =>
             form.getFieldValue(['parts', part.name, 'lineId']) === line?._id).length;
           return line ? [{ ...line, key: field.key, fieldIndex: field.name, partNumber }] : [];
-        })} pagination={false} bordered size="small" scroll={{ x: 1280 }} columns={[
+        })} pagination={false} bordered size="small" scroll={{ x: 1280 }}
+        className="[&_tbody>tr>td.ant-table-cell]:align-top!" columns={[
         { title: 'STT', width: 42, render: (_, _line, index) => index + 1 },
         { title: 'Mặt hàng', width: 148, render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Số lô', width: 110, render: (_, line) => line.lotCode || '—' },

@@ -195,6 +195,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       <Form.ErrorList errors={errors} />
     </> : supplierQuantityTable ? <>
       <Table rowKey="key" bordered size="small" pagination={false} scroll={{ x: agreement ? 520 : 760, y: 'min(38vh, 320px)' }}
+        className="[&_tbody>tr>td.ant-table-cell]:align-top!"
         locale={{ emptyText: 'Chưa có dòng ghi nhận' }} dataSource={fields} columns={[
           { title: 'Mặt hàng', width: 220, render: (_, { name }) => {
             const line = allLines.find(row => row._id === form.getFieldValue(['lines', name, 'lineId']));

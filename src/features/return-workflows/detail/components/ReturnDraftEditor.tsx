@@ -11,7 +11,7 @@ import { ReturnProductCell } from '../../ReturnProductCell';
 import { InlineReturnItems } from '../../InlineReturnItems';
 
 type SupplierDraftLine = { originLineId?: string; balanceId?: string; defectHoldId?: string; enteredQty?: string; enteredUnit?: string };
-type DraftForm = { lines?: SupplierDraftLine[]; note: string; plannedDate?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
+type DraftForm = { lines?: SupplierDraftLine[]; note: string; cancelReason?: string; plannedDate?: string; customerPhone?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
 export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, onSaved }: {
@@ -65,7 +65,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   });
 
   async function save(action: DraftAction) {
-    const values = action === 'cancel' ? await form.validateFields(['note']).catch(() => undefined)
+    const values = action === 'cancel' ? await form.validateFields(['cancelReason']).catch(() => undefined)
       : await form.validateFields().catch(() => undefined);
     if (!values) return;
     const editedRows = editStockLines && action !== 'cancel' ? values.lines?.map(({ enteredQty, enteredUnit, ...source }, index) => ({
@@ -76,12 +76,12 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
       return;
     }
     const payload = {
-      expectedVersion: doc.version, ...((supplier || action === 'cancel') && { note: values.note }),
+      expectedVersion: doc.version, note: action === 'cancel' ? values.cancelReason?.trim() : values.note.trim(),
       ...(action !== 'cancel' && {
         warehouseId: doc.header?.warehouseId,
         plannedDate: values.plannedDate || null,
         ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? (hasStoreLine ? values.relatedStocktakeId : undefined) : doc.header?.relatedStocktakeId } : {
-          customerName: doc.header?.customerName, customerPhone: doc.header?.customerPhone,
+          customerName: doc.header?.customerName, customerPhone: values.customerPhone?.trim(),
           salesOrderReference: doc.header?.salesOrderReference,
         }),
         lines: editedRows ?? lines.map((line, index) => ({
@@ -111,6 +111,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   return <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
       lines: editStockLines ? initialStockLines : undefined,
       plannedDate: doc.header?.plannedDate ?? '',
+      customerPhone: doc.header?.customerPhone,
       note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
       {failure && <Alert type="error" showIcon message={failure} />}
@@ -132,17 +133,21 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           />
         </div> : <Card className="min-w-0 border-border-divider xl:col-span-8 2xl:col-span-9">
           <h3 className="mb-4 border-b border-border-divider pb-3 text-base font-semibold">Danh sách sản phẩm</h3>
-          <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: 640 }} columns={[
+          <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: supplier ? 640 : 780 }}
+            className={supplier ? undefined : '[&_.ant-table-tbody>tr>td]:align-top'} columns={[
             { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
             { title: 'Lô', dataIndex: 'lotCode', width: 120, className: 'break-words' },
-            { title: 'Số lượng đề nghị', width: 190, render: (_, line, index) => <Form.Item name={['quantities', index]}
+            { title: 'Số lượng đề nghị', width: supplier ? 190 : 220, render: (_, line, index) => <Form.Item name={['quantities', index]}
+              className={supplier ? undefined : 'mb-0!'}
               validateStatus={customerLimits[index]?.exceeded ? 'error' : undefined}
               extra={customerLimits[index]?.exceeded && <div role="alert" className="text-text-error">Tổng các phần vượt lượng còn được đề nghị.</div>}
               rules={[...required, {
               validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
             }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} limit={customerLimits[index]?.available} /></Form.Item> },
-            ...(!supplier ? [{ title: 'Lý do trả', width: 140, render: (_: unknown, _line: Line, index: number) =>
-              <Form.Item name={['reasons', index]} rules={required}><Input aria-label="Lý do trả" /></Form.Item> }] : []),
+            ...(!supplier ? [{ title: 'Lý do trả', width: 260, render: (_: unknown, _line: Line, index: number) =>
+              <Form.Item className="mb-0!" name={['reasons', index]} rules={required}>
+                <Input.TextArea size="small" aria-label="Lý do trả" autoSize={{ minRows: 1, maxRows: 4 }} />
+              </Form.Item> }] : []),
           ]} />
         </Card>}
         <Card className="min-w-0 border-border-divider xl:col-span-4 2xl:col-span-3">
@@ -151,6 +156,9 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           </h3>
           <Form.Item label={supplier ? 'Kho xuất' : 'Kho tiếp nhận'}><Input value={warehouse} readOnly /></Form.Item>
           <Form.Item label={supplier ? 'Nhà cung cấp' : 'Khách hàng'}><Input value={doc.counterpartyName || '—'} readOnly /></Form.Item>
+          {!supplier && <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
+            <Input type="tel" maxLength={30} />
+          </Form.Item>}
           <ReturnPlannedDateField supplier={supplier} existingDate={doc.header?.plannedDate} />
           {supplier && canLinkStocktake && hasStoreLine && (
             <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
@@ -159,8 +167,8 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
                 selectedRow={doc.relatedStocktake && { _id: doc.relatedStocktake.id, documentNo: doc.relatedStocktake.documentNo }} />
             </Form.Item>
           )}
-          <Form.Item name="note" label="Ghi chú / lý do hủy" rules={confirm === 'cancel' || supplier ? required : undefined}>
-            <Input.TextArea />
+          <Form.Item name="note" label={supplier ? 'Lý do / ghi chú chung' : 'Ghi chú chung'} rules={supplier ? required : undefined}>
+            <Input.TextArea maxLength={2000} />
           </Form.Item>
           <div className="grid gap-2 border-t border-border-divider pt-4">
             <Button variant="outline" disabled={exceedsCustomerLimit} onClick={() => void save('edit')}>Lưu chỉnh sửa</Button>
@@ -178,7 +186,9 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
         okText={confirm === 'cancel' ? 'Xác nhận hủy' : 'Xác nhận gửi'}
         okButtonProps={{ disabled: confirm === 'submit' && (review.isFetching || !review.currentData || !!review.error || hasOverage || (hasOverlap && !reviewed)) }}
         onCancel={() => { if (!isLoading) setConfirm(undefined); }} onOk={() => confirm && void save(confirm)}>
-        {confirm === 'cancel' ? 'Nhập lý do trong ô ghi chú trước khi xác nhận hủy.' : <>
+        {confirm === 'cancel' ? <Form.Item name="cancelReason" label="Lý do hủy" rules={required} preserve={false}>
+          <Input.TextArea maxLength={2000} />
+        </Form.Item> : <>
           {review.isFetching && <p>Đang kiểm tra số lượng mới nhất…</p>}
           {review.error && <Alert type="error" showIcon message={errorText(review.error)}
             action={<Button onClick={() => void readReview({ resource, id: doc._id })}>Kiểm tra lại</Button>} />}
