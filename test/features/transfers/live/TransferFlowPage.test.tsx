@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@features/receipts/create/SourceReceiptForm', () => ({ SourceReceiptForm: ({ id, onCancel }: { id: string; onCancel?: () => void }) => <div><p>Form nhận hàng inline {id}</p><button type="button" onClick={onCancel}>Hủy nhận</button></div> }));
-vi.mock('@features/goods-issues/NativeIssueForm', () => ({ TransferIssueForm: ({ id }: { id: string }) => <p>Form tạo phiếu xuất inline {id}</p> }));
+vi.mock('@features/transfers/live/TransferIssueForm', () => ({ TransferIssueForm: ({ id }: { id: string }) => <p>Form tạo phiếu xuất inline {id}</p> }));
 vi.mock('@shared/hooks', () => ({ getCurrentUser: () => ({ id: 'viewer',warehouseIds:mocks.assigned ?? mocks.warehouses }), useHasPermission: (permission:string) => permission==='stock_transfer:approve_variance'?false:permission==='stock_transfer:update' ? mocks.canUpdate : true }));
 vi.mock('@features/transfers/live/api', () => ({
   useLiveTransferQuery: () => ({ data: mocks.transfer, refetch: vi.fn() }),
@@ -158,6 +158,23 @@ it('opens the dispatch form from the bottom-right button instead of the document
   expect(await screen.findByText('Form tạo phiếu xuất inline one')).toBeInTheDocument();
 });
 
+// 01/12/2026 (user request): "Tạo phiếu xuất kho" is hidden once every approved quantity is on a dispatch (draft or posted).
+it('hides "Tạo phiếu xuất kho" when the approved quantity is fully issued and shows it while some is left', () => {
+  const approved = [{ ...pending.lines[0], approvedQtyBase: '180' }];
+  const dispatch = (qtyBase: string, status = 'DRAFT') => [{ id: 'PXĐC-1', documentNo: 'PXĐC-1', status, version: 2, lines: [{ id: 'dl', requestLineId: 'line', qtyBase }] }];
+  mocks.transfer = { ...pending, status: 'APPROVED', lines: approved, dispatches: dispatch('180') };
+  const full = renderDetail();
+  expect(screen.queryByRole('button', { name: /Tạo phiếu xuất kho/ })).not.toBeInTheDocument();
+  full.unmount();
+  mocks.transfer = { ...pending, status: 'APPROVED', lines: approved, dispatches: dispatch('120') };
+  const partial = renderDetail();
+  expect(screen.getByRole('button', { name: /Tạo phiếu xuất kho/ })).toBeInTheDocument();
+  partial.unmount();
+  mocks.transfer = { ...pending, status: 'APPROVED', lines: approved, dispatches: dispatch('180', 'CANCELLED') };
+  renderDetail();
+  expect(screen.getByRole('button', { name: /Tạo phiếu xuất kho/ })).toBeInTheDocument();
+});
+
 it('cancels a draft dispatch from the documents panel, where its number links to the dispatch detail', async () => {
   mocks.transfer = { ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '180' }],
     dispatches: [{ id: 'PXĐC-1', documentNo: 'PXĐC-1', status: 'DRAFT', version: 2, lines: [] }] };
@@ -187,10 +204,10 @@ it('hands over an open pick task from the bottom-right "Bàn giao" button after 
   fireEvent.click(screen.getByRole('button', { name: /^Bàn giao$/ }));
   const dialog = (await screen.findAllByRole('dialog')).find(node => node.textContent?.includes('Bàn giao hàng'))!;
   fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
-  expect(await within(dialog).findByText('Nhập tên người nhận hàng.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Nhập tên người lấy hàng & bàn giao.')).toBeInTheDocument();
   expect(within(dialog).getByText('Nhập biển số xe.')).toBeInTheDocument();
   expect(within(dialog).getByText('Nhập số điện thoại.')).toBeInTheDocument();
-  fireEvent.change(within(dialog).getByLabelText('Tên người nhận hàng'), { target: { value: 'Nguyễn Văn An' } });
+  fireEvent.change(within(dialog).getByLabelText('Người lấy hàng & bàn giao'), { target: { value: 'Nguyễn Văn An' } });
   fireEvent.change(within(dialog).getByLabelText('Biển số xe'), { target: { value: '29C-123.45' } });
   fireEvent.change(within(dialog).getByLabelText('Số điện thoại'), { target: { value: '12345' } });
   fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
@@ -205,6 +222,31 @@ it('hands over an open pick task from the bottom-right "Bàn giao" button after 
   expect(toast).toHaveTextContent('Đã bàn giao hàng');
   expect(document.querySelector('.ant-notification-topRight')).not.toBeNull();
   expect(screen.queryByRole('alert', { name: /Đã bàn giao hàng/ })).not.toBeInTheDocument();
+});
+
+// 01/12/2026 (user request): "Bàn giao" re-confirms the real picked quantity per bin; a short pick needs a reason.
+it('confirms the real picked quantity in the handover dialog and sends the changed bins with the short reason', async () => {
+  mocks.transfer = { ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '180' }],
+    dispatches: [{ id: 'PXĐC-1', documentNo: 'PXĐC-1', status: 'DRAFT', version: 2, lines: [] }],
+    tasks: [{ id: 'TO-1', documentNo: 'TO-1', taskKind: 'PICK', status: 'OPEN', version: 4, lines: [],
+      pickPlan: [{ requestLineId: 'line', productName: 'Gạch', baseUnit: 'Viên', plannedQtyBase: '180',
+        rows: [{ taskLineId: 'tl', sourceBalanceId: 'b1', qtyBase: '180' }], bins: [{ sourceBalanceId: 'b1', locationCode: 'A-01', availableQtyBase: '200' }] }] }] };
+  renderDetail();
+  fireEvent.click(screen.getByRole('button', { name: /^Bàn giao$/ }));
+  const dialog = (await screen.findAllByRole('dialog')).find(node => node.textContent?.includes('Bàn giao hàng'))!;
+  expect(within(dialog).getByText('Số lượng hàng thực tế')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText('Người lấy hàng & bàn giao'), { target: { value: 'Nguyễn Văn An' } });
+  fireEvent.change(within(dialog).getByLabelText('Biển số xe'), { target: { value: '29C-123.45' } });
+  fireEvent.change(within(dialog).getByLabelText('Số điện thoại'), { target: { value: '0912345678' } });
+  fireEvent.change(within(dialog).getByLabelText('Lấy ở ô A-01 (Thùng)'), { target: { value: '29' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
+  expect(await within(dialog).findByText('Nhập lý do lấy thiếu.')).toBeInTheDocument();
+  expect(mocks.confirmTask).not.toHaveBeenCalled();
+  fireEvent.change(within(dialog).getByLabelText('Lý do lấy thiếu'), { target: { value: 'Vỡ 1 thùng' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
+  await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith({ id: 'TO-1', body: expect.objectContaining({
+    expectedVersion: 4, recipientName: 'Nguyễn Văn An', shortReason: 'Vỡ 1 thùng',
+    allocations: [{ requestLineId: 'line', sourceBalanceId: 'b1', qtyBase: '174' }] }) }));
 });
 
 it('shows no "Bàn giao" button without an open pick task', () => {
