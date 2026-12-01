@@ -445,9 +445,10 @@ describe('API return workflow screens', () => {
     };
     state.command.mockReturnValueOnce({ unwrap: async () => ({}) });
     detail('customer-returns');
+    expect(screen.getByText('Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)')).toBeVisible();
     expect(screen.getByText('0901234567')).toBeVisible();
     fireEvent.click(screen.getByRole('link', { name: 'Sửa bản nháp' }));
-    const phone = screen.getByLabelText('Số điện thoại khách (không bắt buộc)');
+    const phone = screen.getByLabelText('Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)');
     expect(phone).toHaveValue('0901234567');
     fireEvent.change(phone, { target: { value: '0907654321' } });
     const note = screen.getByLabelText('Ghi chú chung');

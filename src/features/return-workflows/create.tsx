@@ -299,7 +299,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
               <Form.Item name="customerName" label="Tên khách hàng" rules={required}>
                 <Input disabled={Boolean(orderContact?.customerName || firstSource?.customerName)} />
               </Form.Item>
-              <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
+              <Form.Item name="customerPhone" label="Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)" rules={[{ max: 30 }]}>
                 <Input type="tel" maxLength={30} />
               </Form.Item>
               <p className="text-sm text-text-secondary lg:col-span-2">Thông tin khách hàng được điền từ yêu cầu mua hàng hoặc phiếu xuất đã chọn. Bạn có thể bổ sung thông tin còn thiếu.</p>
