@@ -27,4 +27,19 @@ describe('Excel workbooks', () => {
     expect(rows[0]).not.toHaveProperty('passwordHash');
     expect(flattenExport([{ documentNo: 'GR', totalsByBaseUnit: [{ quantity: '8', unit: 'PIECE' }, { quantity: '2.5', unit: 'KG' }] }])).toHaveLength(2);
   });
+
+  it('writes negative and decimal differenceBase values as numeric Excel cells', async () => {
+    const workbook = await makeWorkbook('Kiem ke', [{ documentNo: 'KK-1', items: [
+      { sku: 'A', bookQtyBase: '12', countedQtyBase: '9', differenceBase: '-3', discrepancyReason: 'Mất/thất lạc' },
+    ] }]);
+    const bytes = await workbook.xlsx.writeBuffer();
+    const reloaded = new ExcelJS.Workbook(); await reloaded.xlsx.load(bytes);
+    const sheet = reloaded.getWorksheet('Du lieu')!;
+    const headers = sheet.getRow(1).values as unknown[];
+    const values = sheet.getRow(2).values as unknown[];
+    expect(headers).toContain('Chênh lệch');
+    expect(headers).toContain('Lý do chênh lệch');
+    expect(values).toContain(-3);
+    expect(values).toContain('Mất/thất lạc');
+  });
 });

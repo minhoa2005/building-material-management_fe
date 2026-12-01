@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildListParams, cutoffRangeError, emptyFilters, filterTags, hasFilters, isFrozen, removeFilter } from '@features/stocktakes/list/liveFilters';
+import { buildListParams, cutoffRangeError, emptyFilters, filterTags, hasFilters, isFrozen, mapStocktakeListExportRows, removeFilter } from '@features/stocktakes/list/liveFilters';
 
 const names = { warehouse: (id: string) => `WH ${id}`, location: (id: string) => `LOC ${id}` };
 
@@ -37,5 +37,19 @@ describe('stocktake list filters', () => {
   it('treats only activated, unfinished sessions as frozen', () => {
     expect(['COUNTING', 'RECONCILING', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS'].every(isFrozen)).toBe(true);
     expect(['PLANNED', 'COMPLETED', 'CANCELLED'].some(isFrozen)).toBe(false);
+  });
+
+  it('maps stocktake list rows for Excel export with warehouse names and Vietnamese status', () => {
+    const mapped = mapStocktakeListExportRows(
+      [{ id: 's1', documentNo: 'KK-1', workflowStatus: 'COUNTING', header: { warehouseId: 'w1', scopeLocationIds: ['l1', 'l2'] } }],
+      id => `Kho ${id}`,
+    );
+    expect(mapped[0]).toMatchObject({
+      documentNo: 'KK-1',
+      warehouse: 'Kho w1',
+      workflowStatus: 'Đang đếm (đóng băng)',
+      locationCount: 2,
+      frozen: true,
+    });
   });
 });

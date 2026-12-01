@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stocktake, StocktakeLine } from '@features/stocktakes/api';
-import { coverage, deltaBreakdown, groupByLocation, isDifferent } from '@features/stocktakes/model';
+import { buildStocktakeExportDocument, coverage, deltaBreakdown, groupByLocation, isDifferent } from '@features/stocktakes/model';
 
 const line = (snapshotId: string, locationId: string, changes: Partial<StocktakeLine> = {}): StocktakeLine => ({
   snapshotId, origin: 'BOOK', locationId, batchId: 'b', productId: 'p', sku: 'SKU', productName: 'Gạch', manufacturerLot: 'L', qualityStatus: 'GOOD', ownerType: 'STORE',
@@ -62,5 +62,58 @@ describe('stocktake model', () => {
   it('groups rows by location in the order of the slip scope', () => {
     const rows = [{ locationId: 'l2' }, { locationId: 'l1' }, { locationId: 'l2' }];
     expect(groupByLocation(rows, ['l1', 'l2', 'l3']).map(group => [group.locationId, group.rows.length])).toEqual([['l1', 1], ['l2', 2]]);
+  });
+
+  it('builds localized Excel export document including warehouse, reasons, and empty locations', () => {
+    const doc = base({
+      workflowStatus: 'RECONCILING',
+      lines: [
+        counted('s1', 'l1', '8', '-4'),
+        line('s2', 'l2', {
+          origin: 'DISCOVERED',
+          bookQtyBase: '0',
+          countedQtyBase: '4',
+          differenceBase: '4',
+          attemptCount: 1,
+          status: 'DIFFERENCE',
+          qualityStatus: 'DAMAGED',
+          ownerType: 'SUPPLIER',
+          countReason: { reasonCode: 'FOUND', setBy: 'u', setAt: '2026-11-13T01:00:00Z' },
+        }),
+      ],
+      counts: [emptyCount('c3', 'l3')],
+    });
+    const exported = buildStocktakeExportDocument(doc, {
+      warehouse: id => `Kho ${id}`,
+      location: id => `Vị trí ${id}`,
+    });
+    expect(exported.warehouse).toBe('Kho w');
+    expect(exported).not.toHaveProperty('workflowStatus');
+    expect(exported).not.toHaveProperty('occurredAt');
+    expect(exported).not.toHaveProperty('updatedAt');
+    expect(exported.items).toHaveLength(3);
+    expect(exported.items[0]).toMatchObject({
+      origin: 'Theo sổ',
+      location: 'Vị trí l1',
+      ownerType: 'Cửa hàng',
+      uomName: 'Viên',
+      discrepancyReason: '—',
+    });
+    expect(exported.items[0]).not.toHaveProperty('qualityStatus');
+    expect(exported.items[0]).not.toHaveProperty('uomCode');
+    expect(exported.items[0]).not.toHaveProperty('lineStatus');
+    expect(exported.items[1]).toMatchObject({
+      origin: 'Phát hiện ngoài sổ',
+      ownerType: 'Nhà cung cấp',
+      discrepancyReason: 'Thừa/tìm thấy',
+    });
+    expect(exported.items[2]).toMatchObject({
+      origin: 'Vị trí trống',
+      location: 'Vị trí l3',
+      bookQtyBase: '0',
+      countedQtyBase: '0',
+      differenceBase: '0',
+      discrepancyReason: 'Đã xác nhận trống',
+    });
   });
 });
