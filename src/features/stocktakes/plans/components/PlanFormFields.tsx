@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { vnToday } from '@shared/lib';
 import { Form, Input, Select } from '@shared/ui';
 import type { PlanningOptions } from '../../api';
 import { requiredRule } from '../../components/formRules';
@@ -12,8 +13,24 @@ export function meaningfulTitle(value?: string): boolean {
 }
 const titleRule = { validator: (_: unknown, value?: string) => meaningfulTitle(value) ? Promise.resolve() : Promise.reject(new Error('Tiêu đề cần có nghĩa: tối thiểu 5 ký tự, có chữ, không lặp một ký tự.')) };
 import { ScopeFields, scopeBody } from '../../components/ScopeFields';
-import type { StocktakePlan } from '../api';
+import type { PlanFrequency, StocktakePlan } from '../api';
 import { frequencyOptions } from '../labels';
+
+const FREQUENCY_MONTHS: Record<PlanFrequency, number> = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 };
+
+/** Calendar day (`YYYY-MM-DD`) of period 2 matching backend `occurrence(startDate, frequency, 1)`. */
+export function secondPeriodDay(startDay?: string, frequency?: PlanFrequency): string | undefined {
+  if (!startDay || !frequency || !(frequency in FREQUENCY_MONTHS)) return undefined;
+  const [y, m, d] = startDay.split('-').map(Number);
+  if (!y || !m || !d) return undefined;
+  const totalMonths = m - 1 + FREQUENCY_MONTHS[frequency];
+  const year = y + Math.floor(totalMonths / 12);
+  const month = totalMonths % 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+}
+
+const formatDayVi = (day: string) => day.split('-').reverse().join('/');
 
 // Dates are picked as a calendar day and sent as a Vietnam-time instant (the API wants an ISO instant with offset).
 const startOfPlanDay = (day: string) => new Date(`${day}T08:00:00+07:00`).toISOString();
@@ -51,10 +68,55 @@ export const planUpdateBody = (v: Record<string, unknown>, plan: StocktakePlan) 
 
 type Props = { options?: PlanningOptions; plan?: StocktakePlan };
 
+/** Rejects calendar days before today in Vietnam time; an unchanged saved date on edit stays valid. */
+const notPastDateRule = (message: string, saved?: string) => ({
+  validator: (_: unknown, value?: string) => {
+    const day = value?.trim();
+    if (!day || (saved && day === saved)) return Promise.resolve();
+    return day >= vnToday() ? Promise.resolve() : Promise.reject(new Error(message));
+  },
+});
+
 /** Plan fields shared by the create form and the update form (which fixes warehouse, frequency and start date). */
 export function PlanFormFields({ options, plan }: Props) {
   const editing = !!plan;
   const form = Form.useFormInstance();
+  const today = vnToday();
+  const startDate = Form.useWatch('startDate', form) as string | undefined;
+  const frequency = (Form.useWatch('frequency', form) as PlanFrequency | undefined) ?? plan?.header.frequency;
+  const savedEnd = toDayInput(plan?.header.endDate);
+  const nextDueDay = toDayInput(plan?.header.nextDueAt);
+  const minCycleDay = !editing
+    ? secondPeriodDay(startDate, frequency)
+    : plan.header.generatedCount === 0
+      ? secondPeriodDay(toDayInput(plan.header.startDate), plan.header.frequency)
+      : undefined;
+  const maxDay = (...days: (string | undefined)[]) => days.filter((d): d is string => !!d).sort().at(-1);
+  const endMin = !editing
+    ? maxDay(today, startDate, minCycleDay)
+    : savedEnd && savedEnd < today
+      ? undefined
+      : maxDay(today, nextDueDay, minCycleDay);
+  const endDateRules = [
+    notPastDateRule('Ngày kết thúc không được ở trong quá khứ', editing ? savedEnd : undefined),
+    {
+      validator: (_: unknown, value?: string) => {
+        const day = value?.trim();
+        if (!day || (editing && savedEnd && day === savedEnd)) return Promise.resolve();
+        if (!editing) {
+          const start = (form.getFieldValue('startDate') as string | undefined)?.trim();
+          if (start && day < start) return Promise.reject(new Error('Ngày kết thúc phải sau ngày bắt đầu'));
+        }
+        if (minCycleDay && day < minCycleDay) {
+          return Promise.reject(new Error(`Ngày kết thúc phải từ kỳ kiểm kê thứ 2 (${formatDayVi(minCycleDay)}) trở đi`));
+        }
+        if (editing && nextDueDay && day < nextDueDay) {
+          return Promise.reject(new Error('Ngày kết thúc phải sau hoặc bằng kỳ kiểm kê kế tiếp'));
+        }
+        return Promise.resolve();
+      },
+    },
+  ];
   return <>
     <div className="grid gap-x-6 lg:grid-cols-2">
       {!editing && <Form.Item name="warehouseId" label="Kho" rules={requiredRule}>
@@ -66,8 +128,14 @@ export function PlanFormFields({ options, plan }: Props) {
       {!editing && <Form.Item name="frequency" label="Tần suất" rules={requiredRule}>
         <Select aria-label="Tần suất" options={frequencyOptions} placeholder="Tháng / Quý / Năm"/>
       </Form.Item>}
-      {!editing && <Form.Item name="startDate" label="Ngày bắt đầu (kỳ đầu tiên)" rules={requiredRule}><Input type="date" aria-label="Ngày bắt đầu"/></Form.Item>}
-      <Form.Item name="endDate" label="Ngày kết thúc (tùy chọn)"><Input type="date" aria-label="Ngày kết thúc"/></Form.Item>
+      {!editing && <Form.Item name="startDate" label="Ngày bắt đầu (kỳ đầu tiên)" rules={[...requiredRule, notPastDateRule('Ngày bắt đầu không được ở trong quá khứ')]}>
+        <Input type="date" aria-label="Ngày bắt đầu" min={today}/>
+      </Form.Item>}
+      <Form.Item name="endDate" label="Ngày kết thúc (tùy chọn)" dependencies={editing ? undefined : ['startDate', 'frequency']}
+        extra={minCycleDay ? `Tối thiểu từ ${formatDayVi(minCycleDay)} (đủ ít nhất đến kỳ 2). Để trống nếu lặp không giới hạn.` : 'Để trống nếu lặp không giới hạn.'}
+        rules={endDateRules}>
+        <Input type="date" aria-label="Ngày kết thúc" min={endMin}/>
+      </Form.Item>
       <Form.Item name="reminderDays" label="Nhắc trước hạn (ngày, 0–90)" rules={[{ pattern: /^(?:[0-9]|[1-8][0-9]|90)$/, message: 'Nhập số nguyên từ 0 đến 90' }]}>
         <Input inputMode="numeric" aria-label="Nhắc trước hạn" suffix="ngày"/>
       </Form.Item>

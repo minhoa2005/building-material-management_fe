@@ -72,7 +72,7 @@ export function StocktakePlansPage() {
               onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={() => { setDraft(applied); setDrawerOpen(true); }}/>
           </div>
           <Button variant="outline" onClick={() => q.refetch()}>Tải lại</Button>
-          <Button variant="outline" to="/stocktakes">Phiếu kiểm kho</Button>
+          {/* <Button variant="outline" to="/stocktakes">Phiếu kiểm kho</Button> */}
           {canCreate && <Button to="/stocktake-plans/create">Lập kế hoạch kiểm kê</Button>}
         </div>
       </div>

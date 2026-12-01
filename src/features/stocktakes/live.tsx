@@ -8,7 +8,7 @@ import { errorText } from '@shared/lib/documentError';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useStocktakeDetailQuery, useStocktakePlanningOptionsQuery } from './api';
 import { useStocktakeLabels } from './labels';
-import { byPlanVersionDesc, coverage, isDifferent, isLegacyStatus, lineStatusLabels, stocktakeStatusLabels } from './model';
+import { buildStocktakeExportDocument, byPlanVersionDesc, coverage, isDifferent, isLegacyStatus, stocktakeStatusLabels } from './model';
 import { CANCELLABLE_STATUSES, CancelStocktake } from './components/CancelStocktake';
 import { CountSheetPrint } from './components/CountSheetPrint';
 import { CountTable } from './components/CountTable';
@@ -97,7 +97,7 @@ export function LiveStocktakePage() {
   const next = nextStep(status, recounting, discrepancy);
   const canCancel = canEditSlip && CANCELLABLE_STATUSES.includes(status) && !hasSettled;
   const showLines = status !== 'PLANNED' && doc.lines.length + progress.total > 0;
-  const exportDocument = { ...doc, items: doc.lines.map(line => ({ ...line, location: labels.location(line.locationId), status: lineStatusLabels[line.status] })) };
+  const exportDocument = buildStocktakeExportDocument(doc, labels);
 
   return <main className={pageClass} style={pageStyle}>
     <BackToList/>

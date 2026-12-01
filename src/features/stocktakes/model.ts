@@ -1,5 +1,6 @@
 import { addDecimal, isNegativeDecimal, isZeroDecimal } from './decimal';
 import type { Count, LineStatus, Plan, Stocktake, StocktakeLine } from './api';
+import type { Labels } from './labels';
 
 /**
  * Status of a stocktake slip (phiếu kiểm kho). `PLANNED` is the slip waiting for activation, not a plan;
@@ -53,7 +54,7 @@ export const actionLabels: Record<string, string> = { DELTA: 'Điều chỉnh t�
 export const reasonLabels: Record<string, string> = {
   DAMAGED: 'Vỡ/hỏng',
   LOST: 'Mất/thất lạc',
-  MISPLACED: 'Để nhầm vị trí/chất lượng',
+  MISPLACED: 'Để nhầm vị trí',
   FOUND: 'Thừa/tìm thấy',
   RECORD_ERROR: 'Sai sót ghi sổ',
   OTHER: 'Khác',
@@ -132,3 +133,48 @@ export function groupByLocation<T extends { locationId: string }>(rows: T[], sco
 }
 
 export const byPlanVersionDesc = (a: Plan, b: Plan) => b.header.planVersion - a.header.planVersion;
+
+/** Formats a stocktake slip with translated labels, line discrepancy reasons and empty-location confirmations for Excel export. */
+export function buildStocktakeExportDocument(doc: Stocktake, labels: Pick<Labels, 'warehouse' | 'location'>) {
+  const lineItems = doc.lines.map(line => ({
+    origin: line.origin === 'DISCOVERED' ? 'Phát hiện ngoài sổ' : 'Theo sổ',
+    location: labels.location(line.locationId),
+    sku: line.sku ?? '',
+    productName: line.productName ?? '',
+    manufacturerLot: line.manufacturerLot ?? '',
+    ownerType: ownerLabels[line.ownerType] ?? line.ownerType,
+    uomName: unitOf(line) ?? '',
+    bookQtyBase: line.bookQtyBase,
+    countedQtyBase: line.countedQtyBase,
+    differenceBase: line.differenceBase,
+    attemptCount: line.attemptCount,
+    discrepancyReason: (line.settlement ? reasonText(line.settlement) : reasonText(line.countReason)) || '—',
+  }));
+  const emptyItems = emptyLocationIds(doc).map(locationId => {
+    const confirmed = latestEmptyCount(doc.counts, locationId);
+    return {
+      origin: 'Vị trí trống',
+      location: labels.location(locationId),
+      sku: '',
+      productName: 'Không có hàng trong phạm vi',
+      manufacturerLot: '',
+      ownerType: '',
+      uomName: '',
+      bookQtyBase: '0',
+      countedQtyBase: confirmed ? '0' : null,
+      differenceBase: confirmed ? '0' : null,
+      attemptCount: confirmed ? confirmed.attemptNo : 0,
+      discrepancyReason: confirmed ? 'Đã xác nhận trống' : 'Chưa xác nhận trống',
+    };
+  });
+  return {
+    documentNo: doc.documentNo,
+    warehouse: labels.warehouse(doc.header.warehouseId),
+    createdAt: doc.createdAt,
+    plannedAt: doc.header.plannedAt,
+    cutoffAt: doc.header.cutoffAt,
+    reason: doc.header.reason,
+    note: doc.note,
+    items: [...lineItems, ...emptyItems],
+  };
+}

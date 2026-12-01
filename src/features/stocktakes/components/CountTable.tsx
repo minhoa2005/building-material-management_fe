@@ -10,7 +10,7 @@ import { emptyLocationIds, groupByLocation, latestEmptyCount, unitOf } from '../
 import { createDraftStore } from './countDrafts';
 import { DiscoveredInlineForm } from './DiscoveredInlineForm';
 import { ProductCell, Quantity } from './LineCells';
-import { LineCountInput, LineDifference, LineMoneyDifference } from './LineCountInput';
+import { LineCountInput, LineDifference } from './LineCountInput';
 import { LineReasonField } from './LineReasonField';
 
 type GroupRow = { kind: 'group'; key: string; locationId: string; counted: number; total: number; collapsed: boolean };
@@ -41,8 +41,6 @@ export function CountTable({ doc, labels, canCount }: Props) {
   const [drafts] = useState(createDraftStore);
   // Unit chosen per line (only lines with several countable units ever write here); the base unit is the default.
   const [units] = useState(createDraftStore);
-  // Unit price typed per line for the display-only money view; never sent to the API.
-  const [prices] = useState(createDraftStore);
   // Last value sent per line (with the attempt count it was sent against): Enter followed by blur must not send the
   // same count twice before the refetch arrives, yet a later identical re-count after a new Owner request is allowed.
   const sent = useRef<Record<string, { value: string; attempts: number }>>({});
@@ -196,19 +194,16 @@ export function CountTable({ doc, labels, canCount }: Props) {
         title: 'Chênh lệch', align: 'right', onCell: row => (row.kind === 'line' ? {} : { colSpan: 0 }),
         render: (_, row) => (row.kind === 'line' ? <div className="space-y-2">
           <LineDifference line={row.line} store={drafts} units={units} choices={choicesByLine.get(row.key) ?? [{ code: '', name: unitOf(row.line) ?? '', factor: '1' }]}/>
-          <LineMoneyDifference line={row.line} store={drafts} units={units} prices={prices}
-            choices={choicesByLine.get(row.key) ?? [{ code: '', name: unitOf(row.line) ?? '', factor: '1' }]} editable={editable(row.line)}/>
           {/* Any unsettled differing line takes a reason, also outside a recount: the reconcile rule covers every one of them. */}
           <LineReasonField key={row.line.latestCountId ?? 'none'} line={row.line} editable={canCount && !row.line.settlement}
             saving={!!reasonSaving[row.key] || !!saving[row.key] || countPending[row.key] === row.line.attemptCount} error={reasonErrors[row.key] ?? ''} onSave={saveReason}/>
         </div> : null),
       },
     ];
-  }, [correctionOf, labels, canCount, recounting, recountAfter, drafts, units, prices, choicesByLine, saving, errors, save, confirmEmpty, toggle, reasonSaving, reasonErrors, saveReason, countPending]);
+  }, [correctionOf, labels, canCount, recounting, recountAfter, drafts, units, choicesByLine, saving, errors, save, confirmEmpty, toggle, reasonSaving, reasonErrors, saveReason, countPending]);
 
   const single = doc.header.scopeLocationIds[0];
   return <div className="min-w-0 space-y-4">
-    <Alert type="info" showIcon message="Đơn giá và chênh lệch tiền chỉ để ước tính tại máy theo đơn vị gốc; không gửi hoặc lưu vào hệ thống."/>
     {recounting && <Alert type="info" showIcon message={`Đang đếm lại ${recountAfter.size} dòng theo yêu cầu của chủ cửa hàng. Chỉ các dòng này nhận kết quả mới; hàng mới tìm thấy ngoài sổ vẫn ghi nhận được.`}/>}
     {failure && <Alert type="error" showIcon message={failure}/>}
     {/* Stock found during a recount is new and accepted by the API, so discovery stays open then too. */}

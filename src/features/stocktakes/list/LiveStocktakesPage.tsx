@@ -10,7 +10,7 @@ import { useStocktakeListQuery, useStocktakeLookupsQuery } from '../api';
 import { useStocktakeLabels } from '../labels';
 import { LiveStocktakeFilterDrawer } from './components/LiveStocktakeFilterDrawer';
 import { LiveStocktakeTable, buildListColumns } from './components/LiveStocktakeTable';
-import { buildListParams, cutoffRangeError, emptyFilters, filterTags, hasFilters, removeFilter, type FilterTagKey, type StocktakeListFilters } from './liveFilters';
+import { buildListParams, cutoffRangeError, emptyFilters, filterTags, hasFilters, mapStocktakeListExportRows, removeFilter, type FilterTagKey, type StocktakeListFilters } from './liveFilters';
 
 const pageClass = 'operations-page w-full min-w-0 space-y-6 p-6';
 const pageStyle = { maxWidth: 'none' } as const;
@@ -56,7 +56,8 @@ export function LiveStocktakesPage() {
               onChange={v => { setSearchText(v); setPage(1); }} onOpenFilter={openDrawer}/>
           </div>
           <Button onClick={() => q.refetch()}>Tải lại</Button>
-          <ExcelExportButton url="/stocktakes" title="Phieu kiem kho" params={buildListParams(1, search, applied)} disabled={q.isFetching || !!q.error} />
+          <ExcelExportButton url="/stocktakes" title="Phieu kiem kho" params={buildListParams(1, search, applied)}
+            filterRows={rows => mapStocktakeListExportRows(rows, labels.warehouse)} disabled={q.isFetching || !!q.error} />
           {canCreate && <Button className="w-full md:w-auto" to="/stocktakes/create">Tạo phiếu kiểm kho</Button>}
         </div>
       </div>

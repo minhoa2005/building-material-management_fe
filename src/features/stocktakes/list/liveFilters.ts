@@ -1,3 +1,4 @@
+import type { ExportRow } from '@shared/lib/excel';
 import type { StocktakeListParams } from '../api';
 import { stocktakeStatusLabels } from '../model';
 
@@ -17,6 +18,26 @@ export const statusOptions = Object.entries(stocktakeStatusLabels).map(([value, 
 /** Sessions whose scope locations are locked (activated and not yet completed or cancelled). */
 const FROZEN_STATUSES = new Set(['COUNTING', 'RECONCILING', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS']);
 export const isFrozen = (status: string) => FROZEN_STATUSES.has(status);
+
+/** Maps raw stocktake list rows from `GET /stocktakes` to readable Vietnamese labels for Excel export. */
+export function mapStocktakeListExportRows(rows: ExportRow[], warehouseLabel: (id: string) => string): ExportRow[] {
+  return rows.map(row => {
+    const header = (row.header ?? {}) as { warehouseId?: string; scopeLocationIds?: string[]; plannedAt?: unknown; cutoffAt?: unknown; reason?: unknown };
+    const status = String(row.workflowStatus ?? '');
+    return {
+      documentNo: row.documentNo,
+      workflowStatus: stocktakeStatusLabels[status] ?? status,
+      warehouse: header.warehouseId ? warehouseLabel(header.warehouseId) : '—',
+      locationCount: header.scopeLocationIds?.length ?? 0,
+      frozen: isFrozen(status),
+      plannedAt: header.plannedAt,
+      cutoffAt: header.cutoffAt,
+      reason: header.reason,
+      createdAt: row.createdAt,
+      note: row.note,
+    };
+  });
+}
 
 export const cutoffRangeError = (f: Pick<StocktakeListFilters, 'cutoffFrom' | 'cutoffTo'>) =>
   f.cutoffFrom && f.cutoffTo && f.cutoffFrom > f.cutoffTo ? 'Ngày bắt đầu cutoff phải trước hoặc bằng ngày kết thúc.' : '';

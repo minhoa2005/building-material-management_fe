@@ -16,7 +16,8 @@ export const exportLabels: Record<string, string> = {
   usableQtyBase: 'Có thể sử dụng', frozen: 'Đang kiểm kê', receivedQtyBase: 'Đã nhận', outstandingQtyBase: 'Còn chờ',
   customerReceivedQtyBase: 'Khách thực nhận', grossIssuedQtyBase: 'Thực xuất', returnedQtyBase: 'Giao thất bại đã về',
   operation: 'Loại giao dịch', occurredAt: 'Thời điểm nghiệp vụ', recordedAt: 'Thời điểm ghi', createdAt: 'Ngày lập',
-  postedAt: 'Ngày ghi sổ', plannedAt: 'Ngày dự kiến', updatedAt: 'Cập nhật lúc', reason: 'Lý do', note: 'Ghi chú',
+  postedAt: 'Ngày ghi sổ', plannedAt: 'Ngày dự kiến', cutoffAt: 'Mốc chốt số sổ', updatedAt: 'Cập nhật lúc', reason: 'Lý do', discrepancyReason: 'Lý do chênh lệch', note: 'Ghi chú',
+  origin: 'Nguồn mốc',
   isActive: 'Đang hoạt động', isPickable: 'Cho phép lấy hàng', identificationStatus: 'Xác minh lô',
   lengthMm: 'Dài (m)', widthMm: 'Rộng (m)', heightMm: 'Cao (m)', nominalSize: 'Kích thước',
   cartonLengthMm: 'Dài thùng (m)', cartonWidthMm: 'Rộng thùng (m)', cartonHeightMm: 'Cao thùng (m)',
@@ -85,7 +86,7 @@ export async function makeWorkbook(title: string, rows: ExportRow[], filters: Re
     sheet.addRow(Object.fromEntries(keys.map(key => {
       const value = metricValue(key, row[key]);
       if (typeof value === 'boolean') return [key, value ? 'Có' : 'Không'];
-      const numeric = /Qty|qty|quantity|Mm[23]?$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
+      const numeric = /Qty|qty|quantity|differenceBase|deltaQty|Mm[23]?$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
       return [key, numeric ? Number(value) : value ?? ''];
     })));
   }
