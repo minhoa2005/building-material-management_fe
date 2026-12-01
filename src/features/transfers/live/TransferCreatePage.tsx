@@ -110,6 +110,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   );
   const retry = useRetryableCommand();
   const [error, setError] = useState('');
+  // The line whose inputs are unlocked for inline editing (one at a time); every other row stays read-only.
   const [editingProductId, setEditingProductId] = useState('');
 
   const products = optionsData?.products ?? [];
@@ -124,10 +125,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     () => (optionsData?.batches ?? []).filter((batch) => batch.productId === form.productId),
     [optionsData, form.productId],
   );
-  const savedLine = lines.find(line => line.productId === editingProductId && line.productId === form.productId);
-  const lotChoices = savedLine?.lotId && !batches.some(batch => batch.id === savedLine.lotId)
-    ? [...batches, { id: savedLine.lotId, manufacturerLot: savedLine.lotLabel ?? 'Lô đã lưu' }]
-    : batches;
+  const lotChoices = batches;
   const selectedBatch = lotChoices.find(batch => batch.id === form.lotId);
   const units = useMemo(() => transferUnitChoices(optionsData, form.productId, form.lotId), [form.productId, form.lotId, optionsData]);
 
@@ -152,7 +150,28 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
   const resetEditor = () => {
     setForm(current => ({ ...current, ...emptyProductFields }));
-    setEditingProductId('');
+  };
+
+  const lineError = (line: DraftLine) => {
+    if (!validQuantity(line.enteredQty)
+      || !transferUnitChoices(optionsData, line.productId, line.lotId).some(unit => unit.code === line.enteredUnit)) {
+      return `Kiểm tra ${line.name}: nhập số lượng lớn hơn 0, tối đa 6 số thập phân và chọn đơn vị còn khả dụng.`;
+    }
+    if (!line.sourceLocations?.length) return '';
+    const stock = lotSources(optionsData, line.productId, line.lotId);
+    const rowProduct = products.find(row => row.id === line.productId);
+    const badLocation = line.sourceLocations.find(row => sourceQuantityError(row, stock.find(candidate => candidate.sourceBalanceId === row.sourceBalanceId), rowProduct?.wholeBaseUnits !== false));
+    const quantity = getRequestedBase(line);
+    if (badLocation || quantity === null || compareDecimal(sourceQuantityTotal(line.sourceLocations), quantity) > 0) {
+      return `${line.name}${badLocation ? `, Ô ${badLocation.locationCode}` : ''}: kiểm tra lại số lượng phân bổ trong dòng hàng.`;
+    }
+    return '';
+  };
+
+  const saveLine = (line: DraftLine) => {
+    const message = lineError(line);
+    setError(message);
+    if (!message) setEditingProductId('');
   };
 
   const setProduct = (productId: string) => {
@@ -167,7 +186,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
 
   const addLine = () => {
     if (!product || !selectedUnit || !canAdd) return;
-    if (lines.some((line) => line.productId === product.id && line.productId !== editingProductId)) {
+    if (lines.some((line) => line.productId === product.id)) {
       setError('Mỗi sản phẩm chỉ được có một dòng trong yêu cầu.');
       return;
     }
@@ -181,9 +200,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       enteredQty: form.enteredQty.trim(),
       baseUnit: baseUnitLabel,
     };
-    setLines(current => editingProductId
-      ? current.map(row => row.productId === editingProductId ? line : row)
-      : [...current, line]);
+    setLines(current => [...current, line]);
     resetEditor();
   };
 
@@ -206,23 +223,15 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
     }
     if (!retry.uncertain) {
       if (form.productId || editingProductId) {
-        setError('Hoàn tất dòng hàng đang nhập hoặc bấm Hủy nhập dòng trước khi lưu đơn.');
-        return;
-      }
-      const invalid = lines.find(line => !validQuantity(line.enteredQty)
-        || !transferUnitChoices(optionsData, line.productId, line.lotId).some(unit => unit.code === line.enteredUnit));
-      if (invalid) {
-        setError(`Kiểm tra ${invalid.name}: nhập số lượng lớn hơn 0, tối đa 6 số thập phân và chọn đơn vị còn khả dụng.`);
+        setError(editingProductId
+          ? 'Bấm Lưu dòng hàng đang sửa trước khi lưu đơn.'
+          : 'Hoàn tất dòng hàng đang nhập hoặc bấm Hủy nhập dòng trước khi lưu đơn.');
         return;
       }
       for (const line of lines) {
-        if (!line.sourceLocations?.length) continue;
-        const stock = lotSources(optionsData, line.productId, line.lotId);
-        const rowProduct = products.find(row => row.id === line.productId);
-        const badLocation = line.sourceLocations.find(row => sourceQuantityError(row, stock.find(candidate => candidate.sourceBalanceId === row.sourceBalanceId), rowProduct?.wholeBaseUnits !== false));
-        const quantity = getRequestedBase(line);
-        if (badLocation || quantity === null || compareDecimal(sourceQuantityTotal(line.sourceLocations), quantity) > 0) {
-          setError(`${line.name}${badLocation ? `, Ô ${badLocation.locationCode}` : ''}: kiểm tra lại số lượng phân bổ trong dòng hàng.`);
+        const message = lineError(line);
+        if (message) {
+          setError(message);
           return;
         }
       }
@@ -300,7 +309,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       key: 'enteredQty',
       align: 'right',
       render: (qty: string, line, index) => <Input aria-label={`Số lượng ${line.name}`} inputMode="decimal" value={qty} aria-invalid={!validQuantity(qty)} status={validQuantity(qty) ? undefined : 'error'}
-        disabled={disabled} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
+        disabled={disabled || line.productId !== editingProductId} className="min-w-24 text-right tabular-nums" onChange={event => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredQty: event.target.value} : row))} />,
     },
     {
       title: 'Đơn vị',
@@ -309,7 +318,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
         const choices = transferUnitChoices(optionsData, line.productId, line.lotId);
         const available = choices.some(unit => unit.code === line.enteredUnit);
         return <Select aria-label={`Đơn vị ${line.name}`} className="w-full min-w-40" value={line.enteredUnit}
-          disabled={disabled || options.isFetching || !choices.length} optionFilterProp="label"
+          disabled={disabled || line.productId !== editingProductId || options.isFetching || !choices.length} optionFilterProp="label"
           options={[...choices.map(unit => ({value: unit.code, label: unit.name === unit.code ? unit.name : `${unit.name} (${unit.code})`, disabled: false})),
             ...(!available ? [{value: line.enteredUnit, label: `${line.enteredUnit} (không còn khả dụng)`, disabled: true}] : [])]}
           onChange={value => setLines(current => current.map((row, rowIndex) => rowIndex === index ? {...row, enteredUnit: value as string, enteredUnitLabel: choices.find(unit => unit.code === value)?.name} : row))} />;
@@ -330,7 +339,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
           <div className="min-w-72">
             <TransferSourceLocations stock={lotSources(optionsData, line.productId, line.lotId)} rows={line.sourceLocations ?? []}
               baseUnit={line.baseUnit ?? rowProduct?.baseUnit ?? ''} baseUnitCode={rowProduct?.baseUnit} unit={unit}
-              wholeBaseUnits={rowWhole} requestedBase={rowRequested} disabled={disabled}
+              wholeBaseUnits={rowWhole} requestedBase={rowRequested} disabled={disabled || line.productId !== editingProductId}
               onChange={sourceLocations => setLines(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, sourceLocations } : row))} />
           </div>
         );
@@ -342,14 +351,14 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
       width: 90,
       align: 'center',
       render: (_val, line, index) => <div className="flex items-center justify-center gap-2">
-        <Button htmlType="button" variant="outline" size="sm" aria-label={`Sửa dòng ${line.name}`} disabled={disabled || !!form.productId}
-          onClick={() => {
-            setError('');
-            setEditingProductId(line.productId);
-            setForm(current => ({ ...current, productId: line.productId, lotId: line.lotId ?? '', enteredUnit: line.enteredUnit,
-              enteredQty: line.enteredQty, sourceLocations: line.sourceLocations ?? [] }));
-            document.getElementById('transfer-product-select')?.focus();
-          }}>Sửa dòng</Button>
+        {line.productId === editingProductId
+          ? <Button htmlType="button" variant="secondary" size="sm" aria-label={`Lưu dòng ${line.name}`} disabled={disabled}
+            leftIcon={<SaveOutlined aria-hidden="true" />} onClick={() => saveLine(line)}>Lưu</Button>
+          : <Button htmlType="button" variant="outline" size="sm" aria-label={`Sửa dòng ${line.name}`} disabled={disabled || !!editingProductId}
+            onClick={() => {
+              setError('');
+              setEditingProductId(line.productId);
+            }}>Sửa dòng</Button>}
         <Button
           htmlType="button"
           variant="danger-outline"
@@ -596,11 +605,11 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
                       htmlType="button"
                       variant="secondary"
                       disabled={disabled || !canAdd}
-                      leftIcon={editingProductId ? <SaveOutlined aria-hidden="true" /> : <PlusOutlined aria-hidden="true" />}
+                      leftIcon={<PlusOutlined aria-hidden="true" />}
                       className="w-full sm:w-auto"
                       onClick={addLine}
                     >
-                      {editingProductId ? 'Cập nhật dòng hàng' : 'Thêm dòng hàng'}
+                      Thêm dòng hàng
                     </Button>
                     {form.productId && <Button htmlType="button" variant="outline" disabled={disabled} onClick={() => {
                       resetEditor();

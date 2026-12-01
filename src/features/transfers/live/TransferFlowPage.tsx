@@ -1,4 +1,3 @@
-import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -37,11 +36,10 @@ import {
 import { getCurrentUser, useHasPermission } from '@shared/hooks';
 import { useMovementFilters } from '@shared/hooks/useMovementFilters';
 import { formatDayVi } from '@shared/lib/format';
-import { TransferIssueForm } from '@features/goods-issues/NativeIssueForm';
+import { addDecimal, compareDecimal } from '@shared/lib/decimal';
+import { TransferIssueForm } from './TransferIssueForm';
 import { SourceReceiptForm } from '@features/receipts/create/SourceReceiptForm';
 import { TransferDifferences } from './TransferDifferences';
-import { PickerNameInput } from './PickerNameInput';
-import { TransferPickConfirm, pickBody, pickError, type PickForm } from './TransferPickConfirm';
 import { packText, stackedQuantity } from './quantityDisplay';
 import { CancelDispatchDialog } from './CancelDispatchDialog';
 import { PutawayDialog } from './PutawayDialog';
@@ -56,7 +54,6 @@ import {
   useTransferOptionsQuery,
   useReviewTransferMutation,
   useCreateRequirementMutation,
-  useConfirmTransferTaskMutation,
   useClosePartialTransferMutation,
   useCancelTransferMutation,
 } from './api';
@@ -129,12 +126,12 @@ export function TransferFlowPage() {
 
   const [review] = useReviewTransferMutation();
   const [requirement] = useCreateRequirementMutation();
-  const [confirm] = useConfirmTransferTaskMutation();
   const [closePartial] = useClosePartialTransferMutation();
   const [cancelTransfer] = useCancelTransferMutation();
 
   const [puttingAway, setPuttingAway] = useState(false);
   const [handingOver, setHandingOver] = useState(false);
+  const [handoverTaskId, setHandoverTaskId] = useState('');
   const [cancellingDispatch, setCancellingDispatch] = useState<{ id: string; documentNo: string; version: number } | null>(null);
   const pendingCommand = useRef<{ operation: string; execute: () => Promise<{ id: string }> } | null>(null);
   const busyRef = useRef(false);
@@ -146,8 +143,6 @@ export function TransferFlowPage() {
   const [rejectError, setRejectError] = useState('');
   const [approveTried, setApproveTried] = useState(false);
   const [approvedEdits, setApprovedEdits] = useState<ApprovedQuantities>({});
-  const [assignees, setAssignees] = useState<Record<string, string | undefined>>({});
-  const [pickForms, setPickForms] = useState<Record<string, PickForm>>({});
   const [panel,setPanel]=useState<'documents'|'tasks'|'reports'|null>(null);
   const [issuing,setIssuing]=useState(false);
   const [receivingId,setReceivingId]=useState('');
@@ -212,8 +207,6 @@ export function TransferFlowPage() {
             ) : undefined
           }
         />
-      <ExcelExportButton url="/warehouse-transfers" title="Chuyen kho" params={controls.query} disabled={controls.invalidDates || list.isFetching || !!list.error} />
-
         <MovementList
           mode="transfer"
           controls={controls}
@@ -296,7 +289,19 @@ export function TransferFlowPage() {
   // Bottom-right actions of the item card (30/11/2026): cancelling the request and creating a dispatch live here.
   const canCancelRequest = canUpdate && transfer.createdBy === getCurrentUser()?.id &&
     ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) && !transfer.dispatches.length;
-  const canCreateDispatch = transfer.status === 'APPROVED' && canDispatch && missingLines.length > 0;
+  // The button stays while some approved quantity is not yet on a dispatch. Draft dispatches count too (they already reserve the goods),
+  // so it hides once every approved line is fully issued, and returns after a cancelled draft or a short pick.
+  const issuedBase = (line: TransferLine) => {
+    const onDispatches = transfer.dispatches
+      .filter((doc) => doc.status !== 'CANCELLED')
+      .flatMap((doc) => doc.lines)
+      .filter((row) => row.requestLineId === line.id)
+      .reduce((sum, row) => addDecimal(sum, row.qtyBase), '0');
+    const posted = transfer.lineProgress?.find((progress) => progress.lineId === line.id)?.dispatchedQtyBase ?? '0';
+    return compareDecimal(onDispatches, posted) >= 0 ? onDispatches : posted;
+  };
+  const fullyIssued = transfer.lines.every((line) => compareDecimal(issuedBase(line), line.approvedQtyBase ?? line.qtyBase) >= 0);
+  const canCreateDispatch = transfer.status === 'APPROVED' && canDispatch && !fullyIssued;
   const cancelRequest = async () => {
     if (!cancelRequestReason.trim()) { setCancelRequestError('Nhập lý do hủy yêu cầu.'); return; }
     setCancelRequestError('');
@@ -526,7 +531,6 @@ export function TransferFlowPage() {
             >
               Làm mới
             </Button>
-            <ExcelDocumentExportButton document={transfer} title={transfer.documentNo} />
           </>
         }
       />
@@ -625,7 +629,7 @@ export function TransferFlowPage() {
                     disabled={commandBusy}
                     leftIcon={<CarOutlined aria-hidden="true" />}
                     className="w-full sm:w-auto"
-                    onClick={() => { setMessage(''); setHandingOver(true); }}
+                    onClick={() => { setMessage(''); setHandoverTaskId(''); setHandingOver(true); }}
                   >
                     Bàn giao
                   </Button>
@@ -790,14 +794,13 @@ export function TransferFlowPage() {
                 <strong className="text-sm text-text-main">{row.documentNo}</strong>
                 <Tag color="default">Chờ lấy hàng</Tag>
               </div>
-              <PickerNameInput value={assignees[row.id]} disabled={commandBusy} onChange={(name) => setAssignees({ ...assignees, [row.id]: name })} />
               <Button
                 variant="primary"
                 disabled={commandBusy}
                 className="w-full sm:w-auto"
                 onClick={() =>
                   void run(`pick-requirement-${row.id}`, (idempotencyKey) =>
-                    requirement({ id: row.id, body: { idempotencyKey, expectedVersion: row.version, ...(assignees[row.id]?.trim() && { pickerName: assignees[row.id]!.trim() }) } }).unwrap(),
+                    requirement({ id: row.id, body: { idempotencyKey, expectedVersion: row.version } }).unwrap(),
                   )
                 }
               >
@@ -817,28 +820,14 @@ export function TransferFlowPage() {
                 <Tag color="blue">{task.taskKind === 'PICK' ? 'Đưa hàng ra ô tập kết' : 'Cất hàng vào ô đích'}</Tag>
                 {task.pickerName && <span className="text-sm text-text-secondary">Người lấy hàng: {task.pickerName}</span>}
               </div>
-              {task.taskKind === 'PICK' && (
-                <TransferPickConfirm task={task} requestLines={transfer.lines} form={pickForms[task.id] ?? {}} disabled={commandBusy}
-                  onChange={(next) => setPickForms({ ...pickForms, [task.id]: next })} />
-              )}
               <Button
                 variant="primary"
-                disabled={commandBusy || (task.taskKind === 'PICK' && Boolean(pickError(task, pickForms[task.id] ?? {})))}
+                disabled={commandBusy}
+                leftIcon={<CarOutlined aria-hidden="true" />}
                 className="w-full sm:w-auto"
-                onClick={() =>
-                  void run(`confirm-task-${task.id}`, (idempotencyKey) =>
-                    confirm({
-                      id: task.id,
-                      body: {
-                        idempotencyKey,
-                        expectedVersion: task.version,
-                        ...(task.taskKind === 'PICK' ? pickBody(task, pickForms[task.id] ?? {}) : {}),
-                      },
-                    }).unwrap(),
-                  )
-                }
+                onClick={() => { setMessage(''); setPanel(null); setHandoverTaskId(task.id); setHandingOver(true); }}
               >
-                {task.taskKind === 'PICK' ? 'Xác nhận lấy hàng & bàn giao' : 'Xác nhận xếp hàng'}
+                Bàn giao
               </Button>
             </div>
           </SectionCard>
@@ -857,8 +846,8 @@ export function TransferFlowPage() {
       </Dialog>
       <PutawayDialog tasks={openPutawayTasks} open={puttingAway} onClose={() => setPuttingAway(false)}
         onDone={() => { setPuttingAway(false); setMessage(''); notification.success({ message: 'Đã cất hàng', placement: 'topRight' }); void detail.refetch(); }} />
-      <HandoverDialog tasks={openPickTasks} open={handingOver} onClose={() => setHandingOver(false)}
-        onDone={() => { setHandingOver(false); setMessage(''); notification.success({ message: 'Đã bàn giao hàng', placement: 'topRight' }); void detail.refetch(); }} />
+      <HandoverDialog tasks={openPickTasks} requestLines={transfer.lines} taskId={handoverTaskId} open={handingOver} onClose={() => { setHandingOver(false); setHandoverTaskId(''); }}
+        onDone={() => { setHandingOver(false); setHandoverTaskId(''); setMessage(''); notification.success({ message: 'Đã bàn giao hàng', placement: 'topRight' }); void detail.refetch(); }} />
       <CancelDispatchDialog dispatch={cancellingDispatch} onClose={() => setCancellingDispatch(null)}
         onDone={() => { setCancellingDispatch(null); setMessage(''); notification.success({ message: 'Đã hủy phiếu xuất nháp', placement: 'topRight' }); void detail.refetch(); }} />
       <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Chênh lệch & hao hụt vận chuyển" width={720}>

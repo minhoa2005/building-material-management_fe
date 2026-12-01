@@ -35,9 +35,8 @@ const shortLines = (task: Task, form: PickForm) => (task.lines ?? []).filter((li
 const shortGroups = (task: Task, form: PickForm) => groupsOf(task).filter((group) => compareDecimal(allocTotal(group, form), group.plannedQtyBase) < 0);
 const isShort = (task: Task, form: PickForm) => (groupsOf(task).length ? shortGroups(task, form).length > 0 : shortLines(task, form).length > 0);
 
-/** Returns a message when the pick cannot be confirmed yet, otherwise ''. */
+/** Returns a message when the picked quantities cannot be confirmed yet, otherwise ''. The handover fields are checked by HandoverDialog. */
 export function pickError(task: Task, form: PickForm) {
-  if (!form.recipientName?.trim()) return 'Nhập tên người nhận bàn giao.';
   const groups = groupsOf(task);
   if (groups.length) {
     for (const group of groups) {
@@ -62,7 +61,7 @@ export function pickError(task: Task, form: PickForm) {
   return '';
 }
 
-/** Request body fields for the confirm call. */
+/** Request body fields for the confirm call: the handover fields plus the real picked quantities. `form.recipientName` must be set. */
 export function pickBody(task: Task, form: PickForm) {
   const trimmed = (value?: string) => value?.trim() || undefined;
   const base = {
@@ -133,17 +132,17 @@ function PickBins({ group, requestLine, form, set, disabled }: { group: PickPlan
   );
 }
 
-export function TransferPickConfirm({ task, requestLines, form, onChange, disabled }: { task: Task; requestLines?: TransferLine[]; form: PickForm; onChange: (next: PickForm) => void; disabled?: boolean }) {
+/**
+ * The "real quantity" part of the handover (BF04 step 6-7): per bin (or per task line) the storekeeper confirms what was actually picked.
+ * Defaults to the planned quantities; a lower total is a short pick and needs a reason.
+ */
+export function PickQuantities({ task, requestLines, form, onChange, disabled }: { task: Task; requestLines?: TransferLine[]; form: PickForm; onChange: (next: PickForm) => void; disabled?: boolean }) {
   const set = (patch: PickForm) => onChange({ ...form, ...patch });
   const groups = groupsOf(task);
   const short = isShort(task, form);
-  const field = (label: string, key: keyof PickForm, required = false, max = 160) => (
-    <label className="block space-y-1"><span className="text-xs font-semibold text-text-main">{label}{required && <span className="text-text-danger"> *</span>}</span>
-      <Input aria-label={label} maxLength={max} disabled={disabled} value={(form[key] as string | undefined) ?? ''} onChange={(event) => set({ [key]: event.target.value })} /></label>
-  );
   return (
     <div className="space-y-3">
-      {groups.length > 0 && groups.map((group) => (
+      {groups.map((group) => (
         <PickBins key={group.requestLineId} group={group} requestLine={requestLines?.find((line) => line.id === group.requestLineId)} form={form} set={set} disabled={disabled} />
       ))}
       {!groups.length && !!task.lines?.length && (
@@ -154,14 +153,15 @@ export function TransferPickConfirm({ task, requestLines, form, onChange, disabl
             value={form.picked?.[row.id] ?? row.qtyBase} onChange={(event) => set({ picked: { ...form.picked, [row.id]: event.target.value } })} /> },
         ]} />
       )}
-      {short && <Alert type="warning" title="Lấy thiếu so với lệnh" description={<div className="space-y-2"><p className="m-0">Phần thiếu được nhả giữ chỗ và phiếu xuất chỉ ghi số đã lấy; yêu cầu vẫn mở để xuất bù hoặc đóng một phần.</p>{field('Lý do lấy thiếu', 'shortReason', true, 500)}</div>} />}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {field('Tên người nhận bàn giao', 'recipientName', true)}
-        {field('Biển số xe', 'vehiclePlate', false, 20)}
-        {field('Tên tài xế', 'driverName')}
-        {field('Số điện thoại tài xế', 'driverPhone', false, 30)}
-      </div>
-      {field('Ghi chú bàn giao', 'note', false, 500)}
+      {short && (
+        <Alert type="warning" title="Lấy thiếu so với lệnh" description={(
+          <div className="space-y-2">
+            <p className="m-0">Phần thiếu được nhả giữ chỗ và phiếu xuất chỉ ghi số đã lấy; yêu cầu vẫn mở để xuất bù hoặc đóng một phần.</p>
+            <label className="block space-y-1"><span className="text-xs font-semibold text-text-main">Lý do lấy thiếu<span className="text-text-danger"> *</span></span>
+              <Input aria-label="Lý do lấy thiếu" maxLength={500} disabled={disabled} value={form.shortReason ?? ''} onChange={(event) => set({ shortReason: event.target.value })} /></label>
+          </div>
+        )} />
+      )}
     </div>
   );
 }
