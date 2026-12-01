@@ -137,9 +137,9 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     const wholeBaseUnits = source.product?.wholeBaseUnits !== false;
     const roundArea = Boolean(wholeBaseUnits && areaMm2 != null && !isBase);
     const allowance = rrLineAllowance(source.approvedQtyBase, otherLinks, wholeBaseUnits, saved?.orderedQtyBase);
-    const remainingBase = isCarton ? allowance.cap : allowance.looseCap;
+    const remainingBase = allowance.looseCap;
     const limit = maxEnteredQtyInGroup(allowance, factor, roundArea, isCarton);
-    // A unit change refills what is still open, not the widest quantity the group rule allows.
+    // A unit change refills what is still open, not the quantity a saved line is allowed to keep.
     const prefill = maxEnteredQty(allowance.remaining, factor, roundArea, isCarton);
     return { limit, prefill, factor, roundArea, isCarton, isBase, wholeBaseUnits, remainingBase, otherLinkedBase, source };
   };

@@ -5,6 +5,7 @@ import { Form } from "@shared/ui";
 import { store } from "@app/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReplenishmentProductTable } from "@features/replenishments/components/ReplenishmentProductTable";
+import { savedFactor } from "@features/replenishments/components/replenishmentUtils";
 
 afterEach(cleanup);
 
@@ -432,5 +433,65 @@ describe("ReplenishmentProductTable", () => {
       expect(screen.getByText("12 Thùng + 2 viên, 50 viên")).toBeInTheDocument();
     });
     expect(onInvalidate).toHaveBeenCalled();
+  });
+
+  it("keeps the saved carton factor on a saved line and uses the current one on a new line", () => {
+    const product = {
+      id: "p-saved",
+      sku: "GAC-SAVED",
+      name: "Gạch đã lưu 60x60",
+      baseUnit: "PIECE",
+      wholeBaseUnits: true,
+      units: [
+        { id: "u1", code: "PIECE", name: "viên", basePerUnit: "1" },
+        { id: "u2", code: "BOX", name: "Thùng", basePerUnit: "5", isCarton: true },
+      ],
+    };
+    const carton = { productId: "p-saved", enteredUnit: "BOX", sourceChoice: "MANUAL_OTHER", enteredQty: "10" };
+    const savedConversion = { productId: "p-saved", enteredUnit: "BOX", factor: "4" };
+    const lines = [
+      { ...carton, _rowKey: "saved", savedConversion },
+      { ...carton, _rowKey: "new" },
+    ];
+
+    function SavedWrapper() {
+      const [form] = Form.useForm();
+      return (
+        <Provider store={store}>
+          <Form form={form} initialValues={{ lines }}>
+            <Form.List name="lines">
+              {(fields, { remove }) => (
+                <ReplenishmentProductTable
+                  fields={fields}
+                  remove={remove}
+                  form={form}
+                  lines={lines}
+                  products={[product]}
+                  sources={[]}
+                  warehouseId="w"
+                  authorized={true}
+                  onInvalidate={vi.fn()}
+                />
+              )}
+            </Form.List>
+          </Form>
+        </Provider>
+      );
+    }
+
+    render(<SavedWrapper />);
+
+    expect(screen.getByText("10 Thùng, 40 viên")).toBeInTheDocument();
+    expect(screen.getByText("10 Thùng, 50 viên")).toBeInTheDocument();
+  });
+
+  it("drops the saved factor once the product, unit or lot changes", () => {
+    const savedConversion = { productId: "p1", enteredUnit: "BOX", factor: "4" };
+    const line = { productId: "p1", enteredUnit: "BOX", savedConversion };
+
+    expect(savedFactor({ ...line, lotId: "" })).toBe("4");
+    expect(savedFactor({ ...line, lotId: "lot" })).toBeUndefined();
+    expect(savedFactor({ ...line, enteredUnit: "PIECE" })).toBeUndefined();
+    expect(savedFactor({ ...line, productId: "p2" })).toBeUndefined();
   });
 });

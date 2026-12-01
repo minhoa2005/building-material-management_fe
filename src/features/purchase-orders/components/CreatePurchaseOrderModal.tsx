@@ -85,8 +85,8 @@ interface LineRowState {
   approvedQtyBase: number;
   linkedQtyBase: number;
   remainingQtyBase: number;
-  /** BR-08 group allowance of the RR line; for carton units `cap` may pass `remaining` thanks to other POs' whole cartons. */
-  allowance: { remaining: number; cap: number; looseCap: number };
+  /** BR-08 allowance of the RR line against every other live PO line. */
+  allowance: { remaining: number; looseCap: number };
   approvedSourceQty: string;
   linkedSourceQty: string;
   remainingSourceQty: string;

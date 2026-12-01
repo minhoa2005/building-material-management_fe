@@ -513,3 +513,11 @@ export interface SubmissionDetailDTO {
   snapshot: SubmissionSnapshot | null;
   approval: ReplenishmentApprovalDTO | null;
 }
+
+/** Conversion stored on a saved draft line; form-only, never sent to the API. */
+export interface SavedLineConversion {
+  productId: string;
+  enteredUnit: string;
+  lotId?: string;
+  factor: string;
+}

@@ -112,6 +112,14 @@ export const ReplenishmentCreatePage: React.FC = () => {
             lotId: l.lotId,
             source: l.sourceInput,
             enteredQty: l.enteredQty,
+            ...(l.conversionSnapshot && {
+              savedConversion: {
+                productId: l.product.id,
+                enteredUnit: l.enteredUnit || l.enteredUom?.code || '',
+                lotId: l.lotId,
+                factor: l.conversionSnapshot,
+              },
+            }),
             reasonNote: l.reasonNote || '',
             ...(l.independentNeedConfirmed ? { independentNeedConfirmed: true } : {}),
             ...(l.independentNeedReason ? { independentNeedReason: l.independentNeedReason } : {}),
