@@ -1,11 +1,11 @@
 import { Form, Input, Select } from '@shared/ui';
 import { splitCartons } from '@shared/components';
 import { formatQuantity } from '@shared/lib/format';
-import { baseToUnitQty } from '@shared/lib/unitQuantity';
-import { normalizeReturnRequestQuantity, returnRequestUnits, type ReturnQuantitySource } from './quantity';
+import { baseToUnitQty, formatScaled6 } from '@shared/lib/unitQuantity';
+import { normalizeReturnRequestQuantity, quantityUnits, returnRequestUnits, type customerReturnQuantityLimits, type ReturnQuantitySource } from './quantity';
 import { required } from './workflow-ui';
 
-type QuantityFieldProps = { index?: number; source?: ReturnQuantitySource; disabled?: boolean; requestLimit?: { available: string; exceeded: boolean } };
+type QuantityFieldProps = { index?: number; source?: ReturnQuantitySource; disabled?: boolean; requestLimit?: ReturnType<typeof customerReturnQuantityLimits>[number] };
 
 export function ReturnQuantityField({ index, source, disabled, requestLimit }: QuantityFieldProps) {
   const form = Form.useFormInstance();
@@ -13,17 +13,19 @@ export function ReturnQuantityField({ index, source, disabled, requestLimit }: Q
   const unitPath = index === undefined ? ['enteredUnit'] : ['lines', index, 'enteredUnit'];
   const normalized = normalizeReturnRequestQuantity(enteredQty, enteredUnit, source);
   const unit = source?.unit || source?.baseUnitSnapshot;
-  const available = requestLimit?.available ?? source?.availableQty;
+  const sourceLimit = quantityUnits(source?.availableQty ?? '');
+  const sourceLeft = sourceLimit === undefined ? undefined : sourceLimit - (quantityUnits(normalized.qtyBase) ?? 0n);
+  const remaining = requestLimit?.remaining ?? (sourceLeft === undefined ? undefined : formatScaled6(sourceLeft > 0n ? sourceLeft : 0n));
   const selectedUnit = returnRequestUnits(source).find(option => option.code === (enteredUnit ?? 'BASE'));
-  const limit = selectedUnit?.isCarton && available != null
-    ? splitCartons(available, selectedUnit.basePerUnit ?? undefined).cartons
-    : selectedUnit?.areaMm2 != null ? baseToUnitQty(available, selectedUnit, undefined, 'down') : available;
+  const displayRemaining = selectedUnit?.isCarton && remaining != null
+    ? splitCartons(remaining, selectedUnit.basePerUnit ?? undefined).cartons
+    : selectedUnit?.areaMm2 != null ? baseToUnitQty(remaining, selectedUnit, undefined, 'down') : remaining;
   return <Form.Item className="mb-0" name={index === undefined ? 'enteredQty' : [index, 'enteredQty']}
     validateStatus={requestLimit?.exceeded ? 'error' : undefined}
-    extra={!disabled && source && available != null && <div className="space-y-1">
+    extra={!disabled && source && remaining != null && <div className="space-y-1">
       {enteredUnit === 'CARTON' && <div>1 thùng = {formatQuantity(source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage, unit)}</div>}
       {enteredUnit && enteredUnit !== 'BASE' && enteredQty && !normalized.error && <div>Quy đổi {formatQuantity(normalized.qtyBase, unit)}</div>}
-      <div className="font-medium text-text-main">Còn đề nghị {formatQuantity(limit, selectedUnit?.name || unit)}</div>
+      <div className="font-medium text-text-main">Còn đề nghị {formatQuantity(displayRemaining, selectedUnit?.name || unit)}</div>
       {requestLimit?.exceeded && <div role="alert" className="text-text-error">Tổng các phần vượt lượng còn được đề nghị.</div>}
     </div>}
     rules={[...required, { validator: async (_, value: string) => {
