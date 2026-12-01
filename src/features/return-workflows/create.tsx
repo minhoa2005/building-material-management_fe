@@ -19,7 +19,7 @@ import {
 } from '@shared/ui';
 import { type LookupFilters, type LookupRow, useWorkflowCommandMutation, useWorkflowLookupQuery, useWorkflowOptionsQuery } from './api';
 import { RecordPicker, recordLabel } from './RecordPicker';
-import { enteredCustomerReturnLimits, normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
+import { enteredCustomerReturnLimits, enteredSupplierReturnLimits, normalizeReturnRequestQuantity, quantityError, quantityUnits } from './quantity';
 import { EvidenceFile, errorText, fileFingerprint, paths, required, ReturnPlannedDateField, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
@@ -94,8 +94,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
   const [balance, setBalance] = useState<LookupRow>(); const [selectedLines, setSelectedLines] = useState<Record<number, LookupRow>>({});
   const [supplierBalances, setSupplierBalances] = useState<Record<string, LookupRow>>({});
   const draftLines = Form.useWatch('lines', form);
-  const customerLimits = resource === 'customer-returns' ? enteredCustomerReturnLimits(draftLines ?? [], selectedLines) : undefined;
-  const exceedsCustomerLimit = Object.values(customerLimits ?? {}).some(limit => limit.exceeded);
+  const requestLimits = resource === 'customer-returns' ? enteredCustomerReturnLimits(draftLines ?? [], selectedLines)
+    : resource === 'supplier-returns' ? enteredSupplierReturnLimits(draftLines ?? [], selectedLines, supplierBalances) : undefined;
+  const exceedsRequestLimit = Object.values(requestLimits ?? {}).some(limit => limit.exceeded);
   const [submitError, setSubmitError] = useState(''); const pending = useRef({ fingerprint: '', key: '' }); const [draftPending, setDraftPending] = useState(false);
   const [review, setReview] = useState<{ values: Values; draft: boolean; quantities: string[] }>();
   const [selectedOrder, setSelectedOrder] = useState(linkedOrderId);
@@ -196,6 +197,8 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
         });
         if (supplierReturn && new Set(values.lines?.map(line => line.originLineId)).size !== values.lines?.length)
           throw new Error('Mỗi dòng chứng từ nguồn chỉ được chọn một lần.');
+        if (supplierReturn && Object.values(enteredSupplierReturnLimits(enteredLines, selectedLines, supplierBalances)).some(limit => limit.exceeded))
+          throw new Error('Tổng lượng đề nghị vượt tồn khả dụng theo lô và vị trí.');
         const checkedSources = new Set<string>();
         for (const selected of Object.values(selectedLines)) {
           const key = `${selected._id}:${selected.lotId || ''}`;
@@ -435,7 +438,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             {supplierReturn && sourceStep && <Alert type="info" showIcon message={sourceStep} />}
             {inlineReturn ? <InlineReturnItems
               key={JSON.stringify([warehouseId, supplierId, balanceId, selectedOrder])}
-              filters={filters} supplier={supplierReturn} selectedLines={selectedLines} customerLimits={customerLimits}
+              filters={filters} supplier={supplierReturn} selectedLines={selectedLines} requestLimits={requestLimits}
               disabled={state.isLoading || !warehouseId || (supplierReturn && !supplierId)}
               onSelect={selectSource} onRemove={removeSource}
               balances={supplierBalances} onSelectBalance={row => setSupplierBalances(previous => ({ ...previous, [row._id]: row }))}
@@ -467,7 +470,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 className="w-full min-[769px]:w-auto"
                 htmlType="submit"
                 loading={state.isLoading}
-                disabled={exceedsCustomerLimit}
+                disabled={exceedsRequestLimit}
               >
                 {resource === 'defects'
                   ? 'Ghi nhận và chặn hàng'
@@ -475,7 +478,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                     ? 'Ghi nhận giao thất bại'
                     : 'Tạo đề nghị'}
               </Button>
-              {inlineReturn && <Button variant="outline" loading={state.isLoading} disabled={exceedsCustomerLimit}
+              {inlineReturn && <Button variant="outline" loading={state.isLoading} disabled={exceedsRequestLimit}
                 onClick={() => void form.validateFields().then(values => submit(values, true), () => undefined)}>
                 Lưu nháp
               </Button>}

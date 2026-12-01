@@ -141,6 +141,7 @@ it.each([
     fireEvent.click(await screen.findByText('Thùng', { exact: true }));
   }
   fireEvent.change(quantityInput, { target: { value: quantity } });
+  if (draftOnly) expect(await dialog.findByText('Còn đề nghị 0 Viên')).toBeInTheDocument();
   fireEvent.click(dialog.getByRole('button', { name: action }));
   if (!draftOnly) fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận gửi' }));
   expect(await screen.findByText('Supplier agreement stage')).toBeInTheDocument();
