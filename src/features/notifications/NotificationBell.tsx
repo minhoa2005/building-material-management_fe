@@ -38,15 +38,24 @@ export function NotificationBell() {
   const [unread, setUnread] = useState(false);
   const [page, setPage] = useState(1);
   const [active, setActive] = useState(() => !document.hidden);
-  const count = api.useInboxCountQuery(undefined, { skip: !allowed, pollingInterval: active ? 30_000 : 0 });
+  const count = api.useInboxCountQuery(undefined, { skip: !allowed, pollingInterval: active ? 15_000 : 0 });
+  const refetchCount = count.refetch;
   const list = api.useInboxQuery({ page, unread }, { skip: !allowed || !open, refetchOnMountOrArgChange: true });
   const [markRead, markState] = api.useMarkNotificationReadMutation();
   const [markAllRead, markAllState] = api.useMarkAllNotificationsReadMutation();
   useEffect(() => {
-    const update = () => setActive(!document.hidden);
+    const update = () => {
+      const visible = !document.hidden;
+      setActive(visible);
+      if (visible && allowed) void refetchCount();
+    };
     document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
+    window.addEventListener('focus', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', update);
+    };
+  }, [allowed, refetchCount]);
   if (!allowed) return null;
 
   function read(id: string) {
