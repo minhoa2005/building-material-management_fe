@@ -31,6 +31,7 @@ export function useReceiptActions(
   const [uncertain, setUncertain] = useState(false);
   const [reverseModalOpen, setReverseModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [postModalOpen, setPostModalOpen] = useState(false);
 
   const pending = useRef<{ action: 'post' | 'cancel'; body: Record<string, unknown> } | null>(null);
 
@@ -100,6 +101,8 @@ export function useReceiptActions(
     setReasonError,
     cancelModalOpen,
     setCancelModalOpen,
+    postModalOpen,
+    setPostModalOpen,
     reverseModalOpen,
     setReverseModalOpen,
   };

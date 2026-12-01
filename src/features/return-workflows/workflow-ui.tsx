@@ -1,14 +1,24 @@
-import { useState } from 'react';
-import { Button, Upload, message } from '@shared/ui';
+import { useRef, useState } from 'react';
+import { Button, Form, Input, Upload, message } from '@shared/ui';
+import { vnToday } from '@shared/lib';
 import { useWorkflowCommandMutation } from './api';
 
 export type Resource = 'defects' | 'customer-returns' | 'supplier-returns' | 'failed-deliveries';
 export const returnPlannedDateLabel = (supplier: boolean) => supplier ? 'Ngày dự kiến bàn giao' : 'Ngày khách dự kiến mang hàng đến';
+export function ReturnPlannedDateField({ supplier, existingDate }: { supplier: boolean; existingDate?: string }) {
+  return <Form.Item name="plannedDate" label={returnPlannedDateLabel(supplier)} rules={[{
+    validator: async (_, value?: string) => {
+      if (value && value !== existingDate && value < vnToday()) throw new Error('Ngày hẹn không được trước hôm nay.');
+    },
+  }]}>
+    <Input type="date" min={vnToday()} />
+  </Form.Item>;
+}
 export const paths: Record<Resource, string> = { defects: '/defective-goods', 'customer-returns': '/returns', 'supplier-returns': '/supplier-returns', 'failed-deliveries': '/failed-deliveries' };
 export const titles: Record<Resource, string> = { defects: 'Hàng lỗi', 'customer-returns': 'Hàng khách trả', 'supplier-returns': 'Trả nhà cung cấp', 'failed-deliveries': 'Giao thất bại, hàng quay về' };
 export const recordNames: Record<Resource, string> = { defects: 'báo cáo hàng lỗi', 'customer-returns': 'đề nghị khách trả hàng', 'supplier-returns': 'đề nghị trả hàng NCC', 'failed-deliveries': 'ghi nhận giao thất bại' };
 export const createLabels: Record<Resource, string> = { defects: 'Lập báo cáo hàng lỗi', 'customer-returns': 'Tạo đề nghị khách trả hàng', 'supplier-returns': 'Tạo đề nghị trả hàng NCC', 'failed-deliveries': 'Ghi nhận giao thất bại' };
-const labels: Record<string, string> = { DRAFT: 'Bản nháp', CANCELLED: 'Đã hủy', OPEN: 'Đang mở', INSPECTED: 'Đã kiểm tra', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', PARTIAL: 'Còn xử lý một phần', RECEIVED: 'Đã nhận', CLOSED: 'Đã đóng', AGREEMENT_PENDING: 'Chờ thỏa thuận NCC', READY: 'Sẵn sàng xuất', DISPATCHED: 'Đã xuất trả', ACKNOWLEDGED: 'Đã ghi biên nhận', COMPLETED: 'Hoàn tất', APPROVED: 'Đã duyệt', SUBMITTED: 'Chờ duyệt', POSTED: 'Đã ghi sổ', REFUSED: 'NCC từ chối', GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn', CASE_REVIEW: 'Đủ thông tin để xét', PENDING: 'Cần bổ sung thông tin', INELIGIBLE: 'Không đủ điều kiện', NONE: 'Không hỏng', CUSTOMER: 'Do khách', SUPPLIER: 'Do NCC', OTHER: 'Nguyên nhân khác', UNKNOWN: 'Chưa rõ', SUPERSEDED: 'Đã được đính chính', RECORDED: 'Đã ghi nhận', VERIFIED: 'Đã xác minh', DISPUTED: 'Đang đối chiếu', SCRAP: 'Hủy hàng', REGRADE: 'Đổi phẩm cấp', RELEASE: 'Giải phóng hàng' };
+const labels: Record<string, string> = { DRAFT: 'Bản nháp', CANCELLED: 'Đã hủy', OPEN: 'Đang mở', INSPECTED: 'Đã kiểm tra', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', PARTIAL: 'Còn xử lý một phần', RECEIVED: 'Đã nhận', CLOSED: 'Đã đóng', AGREEMENT_PENDING: 'Chờ thỏa thuận NCC', READY: 'Sẵn sàng xuất', DISPATCHED: 'Đã xuất trả', ACKNOWLEDGED: 'Đã ghi biên nhận', COMPLETED: 'Hoàn tất', APPROVED: 'Đã duyệt', SUBMITTED: 'Chờ duyệt', POSTED: 'Đã ghi sổ', REFUSED: 'NCC từ chối toàn bộ', GOOD: 'Tốt', DAMAGED: 'Hỏng', BLOCKED: 'Bị chặn', CASE_REVIEW: 'Đủ thông tin để xét', PENDING: 'Cần bổ sung thông tin', INELIGIBLE: 'Không đủ điều kiện', NONE: 'Không hỏng', CUSTOMER: 'Do khách', SUPPLIER: 'Do NCC', OTHER: 'Nguyên nhân khác', UNKNOWN: 'Chưa rõ', SUPERSEDED: 'Đã được đính chính', RECORDED: 'Đã ghi nhận', VERIFIED: 'Đã xác minh', DISPUTED: 'Đang đối chiếu', SCRAP: 'Hủy hàng', REGRADE: 'Đổi phẩm cấp', RELEASE: 'Giải phóng hàng' };
 export const status = (value: string) => labels[value] || value;
 const statusColors: Record<string, string> = {
   OPEN: 'blue',
@@ -65,13 +75,23 @@ export function EvidenceFile({ value, onChange, label = 'Chọn ảnh hoặc PDF
     <Button>{label}</Button><span className="ml-3">PNG, JPEG hoặc PDF, tối đa 5 MB</span>
   </Upload>;
 }
-export function EvidenceUpload({ documentId, onUploaded }: { documentId: string; onUploaded?: (id?: string) => void }) {
+export function useEvidenceCommandVersion(documentVersion: number) {
+  const uploadedVersion = useRef(documentVersion);
+  const commandVersion = () => Math.max(documentVersion, uploadedVersion.current);
+  const recordUpload = (ownerRevision?: number) => {
+    // A gap can contain a business change by another user. Only advance across our own upload.
+    if (ownerRevision === commandVersion()) uploadedVersion.current = ownerRevision + 1;
+  };
+  return { commandVersion, recordUpload };
+}
+
+export function EvidenceUpload({ documentId, onUploaded }: { documentId: string; onUploaded?: (id?: string, ownerRevision?: number) => void }) {
   const [mutate, state] = useWorkflowCommandMutation();
   const [filename, setFilename] = useState('');
   return <div className="space-y-2"><Upload accept="image/png,image/jpeg,application/pdf" showUploadList={false} disabled={state.isLoading} beforeUpload={async file => {
     if (!validFile(file)) return false;
     const body = new FormData(); body.append('file', file);
-    try { const result = await mutate({ path: `return-workflows/${documentId}/evidence`, body }).unwrap(); setFilename(file.name); message.success('Đã lưu chứng cứ'); onUploaded?.(result.data?._id); } catch (error) { message.error(errorText(error)); }
+    try { const result = await mutate({ path: `return-workflows/${documentId}/evidence`, body }).unwrap(); onUploaded?.(result.data?._id, result.data?.ownerRevision); setFilename(file.name); message.success('Đã lưu chứng cứ'); } catch (error) { message.error(errorText(error)); }
     return false;
   }}><Button type="default" loading={state.isLoading}>Thêm chứng cứ</Button></Upload>{filename && <p>Đã lưu: {filename}</p>}</div>;
 }

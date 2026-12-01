@@ -1,19 +1,20 @@
 import { useRef, useState } from 'react';
 import { CheckOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form, Input, Modal, Select, Table } from '@shared/ui';
-import { useWorkflowCommandMutation, type Line, type SupplierInspection, type WorkflowDocument, type WorkflowCommandResult } from '../../api';
+import { useWorkflowCommandMutation, type Line, type SupplierInspection, type SupplierInspectionPart, type WorkflowDocument, type WorkflowCommandResult } from '../../api';
 import { quantityError, quantityUnits } from '../../quantity';
 import { quantityLabel } from '../../WorkflowQuantity';
-import { EvidenceUpload, errorText, required } from '../../workflow-ui';
+import { EvidenceUpload, errorText, required, useEvidenceCommandVersion } from '../../workflow-ui';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
+import { inspectionPackagingOptions, inspectionQualityOptions } from './returnInspectionFields';
 import { compareDecimal } from '@shared/lib/decimal';
 
-type Part = { qtyBase: string; condition: string };
-type Values = { note: string; evidenceIds: string[]; quantities: string[]; conditions: string[]; extraParts?: Part[][] };
+type Part = SupplierInspectionPart & { lineId: string };
+type Values = { note: string; evidenceIds: string[]; parts: Part[] };
 
-function combinedQuantity(parts: Part[]) {
+function combinedQuantity(parts: SupplierInspectionPart[]) {
   const scaled = parts.reduce((total, part) => total + (quantityUnits(part.qtyBase) ?? 0n), 0n);
   const fraction = (scaled % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
   return `${scaled / 1000000n}${fraction ? '.' + fraction : ''}`;
@@ -27,28 +28,31 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
   const [error, setError] = useState('');
   const [review, setReview] = useState<Values>();
   const prior = useRef({ fingerprint: '', key: '' });
+  const { commandVersion, recordUpload } = useEvidenceCommandVersion(doc.version);
   const lines = (doc.lines ?? []).filter(line => Number(line.progress?.remaining || '0') > 0);
   const confirmed = inspection?.status === 'CONFIRMED';
-  const quantities = Form.useWatch('quantities', form);
+  const liveParts = Form.useWatch('parts', form);
   if (!lines.length && !inspection) return null;
 
   async function submit(action: 'draft' | 'confirm' | 'undo' | 'cancel') {
     const inProgress = action === 'draft' || action === 'confirm';
     const values = action === 'confirm' ? review : await form.validateFields(inProgress ? undefined : ['note']).catch(() => undefined);
     if (!values) return;
-    const rows = inProgress ? lines.map((line, index) => {
-      const first = { qtyBase: values.quantities[index], condition: values.conditions[index] };
-      const extra = values.extraParts?.[index] ?? [];
-      if (!extra.length) return { lineId: line._id, ...first };
-      const parts = [first, ...extra];
+    const rows = inProgress ? lines.map(line => {
+      const parts = values.parts.filter(part => part.lineId === line._id).map(({ qtyBase, condition, qualityCode, packagingCondition }) => ({
+        qtyBase, condition: condition?.trim() || inspectionQualityOptions.find(option => option.value === qualityCode)?.label || 'Đã kiểm',
+        qualityCode, packagingCondition,
+      }));
+      const [first] = parts;
+      if (parts.length === 1) return { lineId: line._id, ...first };
       const qtyBase = combinedQuantity(parts);
       if (parts.some(part => quantityError(part.qtyBase, undefined, false, line.wholeBaseUnits)) ||
           quantityError(qtyBase, limit(line), false, line.wholeBaseUnits)) return null;
-      return { lineId: line._id, qtyBase, condition: first.condition, parts };
+      return { lineId: line._id, ...first, qtyBase, parts };
     }) : undefined;
     if (rows?.some(row => row == null)) { setError('Mỗi phần phải lớn hơn 0 và tổng các phần không được vượt giới hạn dòng nguồn.'); return; }
     const payload = {
-      expectedVersion: doc.version, note: values.note,
+      expectedVersion: commandVersion(), note: values.note,
       ...(action === 'draft' && { saveDraft: true }),
       ...(inProgress && { evidenceIds: values.evidenceIds, lines: rows }),
     };
@@ -66,18 +70,31 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
   }
 
   const previous = (line: Line) => inspection?.lines.find(value => value.itemId === line._id);
+  const initialParts = lines.flatMap(line => {
+    const saved = previous(line);
+    return (saved?.parts?.length ? saved.parts : saved ? [saved] : [{
+      qtyBase: '0', condition: '', qualityCode: 'GOOD', packagingCondition: 'UNKNOWN',
+    }]).map(({ qtyBase, condition, qualityCode, packagingCondition }) => ({
+      lineId: line._id, qtyBase, condition, qualityCode, packagingCondition,
+    }));
+  });
   const limit = (line: Line) => line.sourcePhysicalQty !== undefined &&
     compareDecimal(line.sourcePhysicalQty, line.progress?.remaining ?? '0') < 0 ? line.sourcePhysicalQty : line.progress?.remaining;
   return <Form layout="vertical" form={form} className="flex min-w-0 flex-col gap-6" disabled={isLoading} initialValues={{
       note: confirmed ? '' : inspection?.note, evidenceIds: inspection?.evidenceIds,
-      quantities: lines.map(line => previous(line)?.parts?.[0]?.qtyBase ?? previous(line)?.qtyBase),
-      conditions: lines.map(line => previous(line)?.parts?.[0]?.condition ?? previous(line)?.condition),
-      extraParts: lines.map(line => previous(line)?.parts?.slice(1) ?? []),
+      parts: initialParts,
     }}>
       <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier confirmed={confirmed}
-        quantities={quantities ?? lines.map(line => previous(line)?.qtyBase)} lineCount={lines.length} />
+        quantities={(liveParts ?? initialParts).map(part => part.qtyBase)} lineCount={(liveParts ?? initialParts).length} />
       <Card title="Chi tiết kiểm hàng" className="min-w-0">
-      <Table<Line> aria-label="Các dòng kiểm hàng trả" rowKey="_id" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 1048 }} columns={[
+      <Form.List name="parts">{(fields, { add, remove }) => <Table aria-label="Các dòng kiểm hàng trả" rowKey="key"
+        dataSource={fields.flatMap(field => {
+          const line = lines.find(item => item._id === form.getFieldValue(['parts', field.name, 'lineId']));
+          const partNumber = fields.slice(0, field.name + 1).filter(part =>
+            form.getFieldValue(['parts', part.name, 'lineId']) === line?._id).length;
+          return line ? [{ ...line, key: field.key, fieldIndex: field.name, partNumber }] : [];
+        })} pagination={false} bordered size="small" scroll={{ x: 1280 }}
+        className="[&_tbody>tr>td.ant-table-cell]:align-top!" columns={[
         { title: 'STT', width: 42, render: (_, _line, index) => index + 1 },
         { title: 'Mặt hàng', width: 148, render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Số lô', width: 110, render: (_, line) => line.lotCode || '—' },
@@ -92,35 +109,43 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
           <div className="text-sm text-text-secondary">Còn theo thỏa thuận {quantityLabel(line.progress?.remaining, line)}</div>
         </div> },
         { title: 'Lý do trả', width: 104, render: (_, line) => <span className="break-words">{line.details?.reason || doc.note || '—'}</span> },
-        { title: 'Thực kiểm đợt này', width: 185, render: (_, line, index) => <Form.Item className="mb-0" name={['quantities', index]} rules={[...required, {
-          validator: async (_, value) => { const error = quantityError(value, limit(line), true, line.wholeBaseUnits); if (error) throw new Error(error); },
-        }]}><InspectionQuantityInput disabled={confirmed || isLoading} line={line} label="Thực kiểm" index={index} limit={limit(line)} /></Form.Item> },
-        { title: 'Tình trạng', width: 118, render: (_, _line, index) => <Form.Item className="mb-0" name={['conditions', index]} rules={required}>
-          <Input size="small" disabled={confirmed} aria-label="Tình trạng" />
+        { title: 'Thực kiểm đợt này', width: 185, render: (_, line, index) => <>
+          <Form.Item hidden name={[line.fieldIndex, 'lineId']}><Input /></Form.Item>
+          <Form.Item className="mb-0" name={[line.fieldIndex, 'qtyBase']} rules={[...required, {
+            validator: async (_, value) => { const error = quantityError(value, limit(line), true, line.wholeBaseUnits); if (error) throw new Error(error); },
+          }]}><InspectionQuantityInput disabled={confirmed || isLoading} line={line} label={line.partNumber <= 1 ? 'Thực kiểm' : `Thực kiểm phần ${line.partNumber}`} index={index} limit={limit(line)} /></Form.Item>
+        </> },
+        { title: 'Chất lượng', width: 113, render: (_, line) =>
+          <Form.Item className="mb-0" name={[line.fieldIndex, 'qualityCode']}>
+            <Select size="small" disabled={confirmed} aria-label="Chất lượng" options={inspectionQualityOptions} />
+          </Form.Item> },
+        { title: 'Bao bì', width: 126, render: (_, line) =>
+          <Form.Item className="mb-0" name={[line.fieldIndex, 'packagingCondition']}>
+            <Select size="small" disabled={confirmed} aria-label="Bao bì" options={inspectionPackagingOptions} />
+          </Form.Item> },
+        { title: 'Ghi chú', width: 128, render: (_, line) => <Form.Item className="mb-0" name={[line.fieldIndex, 'condition']}>
+          <Input size="small" disabled={confirmed} maxLength={2000} aria-label={line.partNumber <= 1 ? 'Ghi chú' : `Ghi chú phần ${line.partNumber}`} />
         </Form.Item> },
-        { title: 'Thao tác', width: 108, render: (_, line, index) => <Form.List name={['extraParts', index]}>
-          {(parts, { add, remove }) => <div className="space-y-2">
-            {parts.map(part => <div key={part.key} className="space-y-1 border-b border-border-divider pb-2">
-              <Form.Item className="mb-0" name={[part.name, 'qtyBase']} rules={required}>
-                <InspectionQuantityInput disabled={confirmed || isLoading} line={line} label={`Thực kiểm phần ${part.name + 2}`} index={index} stacked />
-              </Form.Item>
-              <Form.Item className="mb-0" name={[part.name, 'condition']} rules={required}>
-                <Input size="small" aria-label={`Tình trạng phần ${part.name + 2}`} disabled={confirmed} />
-              </Form.Item>
-              {!confirmed && <Button variant="ghost" size="small" onClick={() => remove(part.name)}>Bỏ phần</Button>}
-            </div>)}
-            {!confirmed && parts.length < 19 && <Button variant="outline" size="small" onClick={() => add({ qtyBase: '', condition: '' })}>Tách dòng</Button>}
-          </div>}
-        </Form.List> },
-      ]} />
+        { title: 'Thao tác', width: 100, render: (_, line) => {
+          const parts = liveParts ?? initialParts;
+          const first = line.partNumber <= 1;
+          if (confirmed) return '—';
+          if (!first) return <Button variant="ghost" size="small" onClick={() => remove(line.fieldIndex)}>Bỏ phần</Button>;
+          if (parts.filter(part => part.lineId === line._id).length >= 20) return '—';
+          return <Button variant="outline" size="small" onClick={() => add({
+            lineId: line._id, qtyBase: '', condition: '', qualityCode: parts[line.fieldIndex]?.qualityCode, packagingCondition: 'LOOSE',
+          }, parts.map(part => part.lineId).lastIndexOf(line._id) + 1)}>Tách dòng</Button>;
+        } },
+      ]} />}</Form.List>
       </Card>
       <Card title="Chứng cứ và ghi chú" className="min-w-0">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="min-w-0">
-            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng" rules={required}>
+            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng (tùy chọn)">
               <Select mode="multiple" disabled={confirmed} options={doc.evidence?.map(file => ({ value: file._id, label: file.originalName }))} />
             </Form.Item>
-            {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={id => {
+            {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {
+              recordUpload(ownerRevision);
               if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') ?? []), id]);
             }} />}
           </div>
@@ -140,10 +165,9 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       </div>
       <Modal title="Xác nhận chốt kiểm" open={Boolean(review)} confirmLoading={isLoading} okText="Xác nhận chốt kiểm" cancelText="Quay lại"
         onCancel={() => { if (!isLoading) setReview(undefined); }} onOk={() => void submit('confirm')}>
-        {lines.map((line, index) => <p key={line._id}>
+        {lines.map(line => <p key={line._id}>
           {[line.productNameSnapshot, line.lotCode, line.sourceBinCode].filter(Boolean).join(' · ')}
-          {' — '}{review && quantityLabel(combinedQuantity([{ qtyBase: review.quantities[index], condition: review.conditions[index] },
-            ...(review.extraParts?.[index] ?? [])]), line)}
+          {' — '}{review && quantityLabel(combinedQuantity(review.parts.filter(part => part.lineId === line._id)), line)}
         </p>)}
         <p>Lượng kiểm dương được đưa vào phiếu xuất nháp.</p>
         {error && <Alert type="error" message={error} showIcon />}

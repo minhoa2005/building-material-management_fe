@@ -2,6 +2,7 @@ export type ReplenishmentWorkflowStatus =
   | 'DRAFT'
   | 'SUBMITTED'
   | 'APPROVED'
+  | 'CLOSED'
   | 'REJECTED'
   | 'CANCELLED';
 
@@ -92,6 +93,7 @@ export interface ReplenishmentListItem {
   latestDecision: ReplenishmentApprovalDTO | null;
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
+  hasRemainingForPo?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -104,6 +106,7 @@ export interface ListReplenishmentsParams {
   approvalDecision?: ReplenishmentApprovalDecision;
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
+  hasRemainingForPo?: boolean;
   createdFrom?: string;
   createdTo?: string;
 }
@@ -203,6 +206,9 @@ export interface ReplenishmentDetail {
   cancelReason?: string | null;
   cancelledAt?: string | null;
   cancelledBy?: UserReference | null;
+  closureReason?: string | null;
+  closedAt?: string | null;
+  closedBy?: UserReference | null;
   lines: ReplenishmentLineDetail[];
   latestDecision: ReplenishmentApprovalDTO | null;
   approvalHistory: ReplenishmentApprovalDTO[];
@@ -252,10 +258,13 @@ export interface ReplenishmentDetail {
     replenishmentLineId: string;
     purchaseLineId: string;
     linkedQtyBase: string;
+    receivedQtyBase?: string;
+    /** Base units by which this whole-carton line lets the RR line total pass its approval (strictly less); "0" otherwise. */
+    roundingAllowanceQtyBase?: string;
     purchaseOrder: {
       id: string;
       documentKind: string;
-      access: 'READABLE';
+      access: 'READABLE' | 'UNAVAILABLE';
       documentNo?: string;
       workflowStatus?: string;
       version?: number;
@@ -429,6 +438,12 @@ export interface ReplenishmentOptionUnit {
   basePerUnit: string;
 }
 
+export interface ReplenishmentPriceUnit {
+  code: string;
+  name: string;
+  priceUnitsPerBase: string;
+}
+
 export interface ReplenishmentOptionProduct {
   id: string;
   sku: string;
@@ -439,6 +454,9 @@ export interface ReplenishmentOptionProduct {
   widthMm?: string;
   imageUrls?: string[];
   units?: ReplenishmentOptionUnit[];
+  priceUnits?: ReplenishmentPriceUnit[];
+  /** Price unit the backend suggests for a new PO line (area unit when the product has one). */
+  defaultPriceUnit?: string | null;
 }
 
 export interface ReplenishmentOptionsResponse {
@@ -494,4 +512,12 @@ export interface SubmissionDetailDTO {
   availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
   snapshot: SubmissionSnapshot | null;
   approval: ReplenishmentApprovalDTO | null;
+}
+
+/** Conversion stored on a saved draft line; form-only, never sent to the API. */
+export interface SavedLineConversion {
+  productId: string;
+  enteredUnit: string;
+  lotId?: string;
+  factor: string;
 }

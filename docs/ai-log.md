@@ -35,6 +35,16 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-11-30 - Keep saved carton factors on the replenishment edit form (UC-04)
+
+- **Tool and model:** Claude Code (plan: Claude Opus 5.5; implementation: Claude Sonnet 5.5).
+- **Prompt summary:** Show the factor the server keeps on a saved draft line after the carton lookup order changed to lot first.
+- **Result used:** `savedFactor` keeps the stored factor until product, unit or lot changes; used by the quantity breakdown, quantity validation and the warning dialog.
+- **Intervention:** Adopted (pending user review).
+- **Human changes:** The user supplied the business rules.
+- **Files affected:** `src/features/replenishments` (create page, draft editor, product table and its test, utils, types).
+- **Validation:** `npm run typecheck` and ESLint on `src/features/replenishments` passed; Vitest `features/replenishments` and `features/purchase-orders` 164/165 together (one existing case timed out at 15 s), that file alone 9/9. Browser check on an isolated local database: saved line 10 cartons = 40 pieces, new line 50; saving from the UI, denied roles and narrow widths not checked.
+
 ### 2026-11-29 - Make lot selection optional on carton replenishment lines (UC-03, UC-04)
 
 - **Tool and model:** Claude Code (implementation) and Antigravity, Gemini 4 (review and documentation sync).
@@ -42,7 +52,7 @@ Validation performed / not performed:
 - **Result used:** Removed the `required` validation rule on `lotId` for `isCarton` units in `ReplenishmentProductTable.tsx` so carton lines without a lot preview using `basePerUnit` from `GET /api/replenishments/options` and submit with `lotId` omitted. Added a component test covering carton conversion (`3 BOX → 12 Viên`) and `lotId` validation without selecting a lot.
 - **Intervention:** Adopted.
 - **Human changes:** User requested removing the mandatory lot rule on carton RR lines and asked to review and sync documentation.
-- **Files affected:** [ReplenishmentProductTable.tsx](../src/features/replenishments/components/ReplenishmentProductTable.tsx), [ReplenishmentProductTable.test.tsx](../src/features/replenishments/components/ReplenishmentProductTable.test.tsx), and [FE RTM](rtm.md).
+- **Files affected:** [ReplenishmentProductTable.tsx](../src/features/replenishments/components/ReplenishmentProductTable.tsx), [ReplenishmentProductTable.test.tsx](../test/features/replenishments/components/ReplenishmentProductTable.test.tsx), and [FE RTM](rtm.md).
 - **Validation:** `pnpm typecheck` passed, ESLint on both changed files passed with 0 errors/warnings, and `pnpm vitest run src/features/replenishments/components/ReplenishmentProductTable.test.tsx` passed 7/7 tests. Full FE test suite and live browser check were not run.
 
 ### 2026-11-29 - Move loose-goods unit validation inline to the Unit column (UC-37)
@@ -52,7 +62,7 @@ Validation performed / not performed:
 - **Result used:** Extracted `looseUnitError` (also handling missing `baseUnit` when the selected unit is a carton unit), suppressed misleading fractional-carton errors on `LOOSE` rows, rendered inline error state (`status="error"`, `aria-invalid`, `aria-describedby`, `role="alert"`) directly in the **Đơn vị** column with immediate clearing on valid edits, and expanded unit and form tests for create-to-confirm, legacy draft confirmation blocking, and correction blocking.
 - **Intervention:** Adopted.
 - **Human changes:** User approved applying the review recommendations.
-- **Files affected:** [Inspection quantities](../src/features/inspections/components/inspectionQuantities.ts), [inspection quantities tests](../src/features/inspections/components/inspectionQuantities.test.ts), [inspection lines grid](../src/features/inspections/components/InspectionLinesGrid.tsx), [inspection form](../src/features/inspections/detail/InspectionFormPage.tsx), [inspection form tests](../src/features/inspections/detail/InspectionFormPage.test.tsx), and [FE RTM](rtm.md).
+- **Files affected:** [Inspection quantities](../src/features/inspections/components/inspectionQuantities.ts), [inspection quantities tests](../test/features/inspections/components/inspectionQuantities.test.ts), [inspection lines grid](../src/features/inspections/components/InspectionLinesGrid.tsx), [inspection form](../src/features/inspections/detail/InspectionFormPage.tsx), [inspection form tests](../test/features/inspections/detail/InspectionFormPage.test.tsx), and [FE RTM](rtm.md).
 - **Validation:** 33/33 focused inspection tests passed (`inspectionQuantities.test.ts` 5/5, `InspectionFormPage.test.tsx` 28/28), ESLint on changed files passed, `pnpm typecheck` passed, and `impeccable detect` reported 0 findings. `pnpm ui:check` and `ui-visual-test` could not be run because `scripts/ui-check.sh` and the `ui-visual-test` skill do not exist in the workspace; full FE test suite and live browser check were not run.
 
 ### 2026-11-29 - Simplify Goods Inspection choices (UC-37)
@@ -62,7 +72,7 @@ Validation performed / not performed:
 - **Result used:** Reduced the dropdowns to 2 quality, 3 packaging, and 2 decision choices. **Cần xử lý** sets **Tạm giữ** and clears the receiving bay. A legacy **Từ chối** stays visible and requires a new decision before splitting, confirming, or submitting a correction. The form uses the existing API codes.
 - **Intervention:** Edited.
 - **Human changes:** The user approved the option sets and requested the shorter label **Thùng mở/rách** before implementation.
-- **Files affected:** [Inspection line grid](../src/features/inspections/components/InspectionLinesGrid.tsx), [inspection form](../src/features/inspections/detail/InspectionFormPage.tsx), [form tests](../src/features/inspections/detail/InspectionFormPage.test.tsx), and [FE RTM](rtm.md).
+- **Files affected:** [Inspection line grid](../src/features/inspections/components/InspectionLinesGrid.tsx), [inspection form](../src/features/inspections/detail/InspectionFormPage.tsx), [form tests](../test/features/inspections/detail/InspectionFormPage.test.tsx), and [FE RTM](rtm.md).
 - **Validation:** The current inspection suite passed all 31 tests across 2 files. The implementation pass also passed TypeScript, Vite build, and changed-file ESLint. Playwright checked draft save and permissions against mocked APIs at 1440 px and 390 px in that pass. Repository-wide lint reported two existing errors in `roleNavigation.test.ts`. The full FE test suite and a live FE-to-BE browser run were outside this verification.
 
 ### 2026-11-26 — Reconcile sales, return and form-spacing documentation

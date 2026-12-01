@@ -130,10 +130,20 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   const [draftInputs, setDraftInputs] = useState<Record<string, string>>({});
   const [draftErrors, setDraftErrors] = useState<Record<string, string | undefined>>({});
 
-  const linkedQtyForLine = (lineId: string) =>
-    (detailData?.purchaseLineLinks || [])
-      .filter((link) => link.replenishmentLineId === lineId)
-      .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
+  const linePurchaseSummary = (lineId: string) => {
+    const links = (detailData?.purchaseLineLinks || []).filter(
+      (link) => link.replenishmentLineId === lineId,
+    );
+    const linkedBase = links.reduce(
+      (sum, link) => sum + Number(link.linkedQtyBase || 0),
+      0,
+    );
+    const receivedBase = links.reduce(
+      (sum, link) => sum + Number(link.receivedQtyBase || 0),
+      0,
+    );
+    return { linkedBase, receivedBase };
+  };
 
   const activeApproveDecision =
     detailData?.latestDecision?.decision === "APPROVE"
@@ -525,13 +535,43 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
 
         if (line.approvedQtyBase != null) {
           const approvedNum = Number(line.approvedQtyBase);
-          const linkedBase = linkedQtyForLine(line.id);
+          const { linkedBase, receivedBase } = linePurchaseSummary(line.id);
+          const remainingBase = Math.max(0, approvedNum - linkedBase);
           const reductionReason = lineApprovalReason(line);
           const approvedInUnit = baseToUnitQty(
             line.approvedQtyBase,
             unitSpec,
             line.product.wholeBaseUnits,
           );
+          const renderLinePurchaseStatus = () => {
+            if (approvedNum <= 0) return null;
+            if (normalizedStatus !== "APPROVED" && normalizedStatus !== "CLOSED") {
+              return null;
+            }
+            if (linkedBase <= 0) {
+              return normalizedStatus === "CLOSED"
+                ? "Không lập PO (đã đóng)"
+                : "Chờ lập đơn mua";
+            }
+            if (linkedBase >= approvedNum && receivedBase >= approvedNum) {
+              return `Đã nhận đủ (${formatDecimalNumber(receivedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel})`;
+            }
+            const parts = [
+              `Đã lập PO: ${formatDecimalNumber(linkedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel}`,
+            ];
+            if (receivedBase > 0) {
+              parts.push(`Đã nhận: ${formatDecimalNumber(receivedBase)} ${baseUomLabel}`);
+            }
+            if (remainingBase > 0) {
+              parts.push(
+                normalizedStatus === "CLOSED"
+                  ? "Đã đóng phần còn lại"
+                  : `Còn chờ đặt: ${formatDecimalNumber(remainingBase)} ${baseUomLabel}`,
+              );
+            }
+            return parts.join(" · ");
+          };
+          const purchaseStatusText = renderLinePurchaseStatus();
           return (
             <div className="space-y-2 py-1 text-right">
               <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
@@ -552,11 +592,9 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   </>
                 )}
               </div>
-              {normalizedStatus === "APPROVED" && approvedNum > 0 && (
+              {purchaseStatusText && (
                 <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                  {linkedBase > 0
-                    ? `Đã lập PO: ${formatDecimalNumber(linkedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel}`
-                    : "Chờ lập đơn mua"}
+                  {purchaseStatusText}
                 </div>
               )}
               {reductionReason && (

@@ -11,6 +11,7 @@ import type {
   ReplenishmentApprovalDecision,
   ReplenishmentTriggerType,
   ReplenishmentOptionUnit,
+  SavedLineConversion,
 } from '@features/replenishments/replenishmentTypes';
 
 export {
@@ -30,6 +31,7 @@ export const replenishmentStatusLabels: Record<string, string> = {
   DRAFT: 'Bản nháp',
   SUBMITTED: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
+  CLOSED: 'Đã đóng',
   REJECTED: 'Từ chối',
   CANCELLED: 'Đã hủy',
 };
@@ -39,6 +41,7 @@ export const workflowStatusMeta: Record<
   { label: string; color: string; bgClass: string; textClass: string; borderClass: string }
 > = {
   CANCELLED: { label: 'Đã hủy', color: 'default', bgClass: 'bg-bg-neutral', textClass: 'text-text-secondary', borderClass: 'border-border-divider' },
+  CLOSED: { label: 'Đã đóng', color: 'default', bgClass: 'bg-bg-neutral', textClass: 'text-text-secondary', borderClass: 'border-border-divider' },
   DRAFT: {
     label: 'Bản nháp',
     color: 'default',
@@ -142,6 +145,25 @@ export function replenishmentDateInput(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const instant = new Date(value);
   return Number.isNaN(instant.getTime()) ? '' : new Date(instant.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+/**
+ * A saved line keeps its stored factor until product, lot or unit changes (same rule as the BE),
+ * so the form must not recompute it from the current catalogue.
+ */
+export function savedFactor(line?: {
+  productId?: string;
+  enteredUnit?: string;
+  lotId?: string;
+  savedConversion?: SavedLineConversion;
+}): string | undefined {
+  const saved = line?.savedConversion;
+  return saved &&
+    saved.productId === line.productId &&
+    saved.enteredUnit === line.enteredUnit &&
+    (saved.lotId || '') === (line.lotId || '')
+    ? saved.factor
+    : undefined;
 }
 
 /**

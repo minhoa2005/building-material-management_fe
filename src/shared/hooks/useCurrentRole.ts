@@ -63,7 +63,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'stock_transfer:approve_variance', 'sales_order:read', 'issue_request:read',
     'outbound_delivery:read', 'picking_task:read', 'goods_issue:read', 'fulfilment_option:read',
     'delivery_confirmation:read', 'payment_confirmation:read', 'defect:read', 'defect:approve',
-    'customer_return:read', 'customer_return:approve_exception', 'supplier_return:read',
+    'customer_return:read', 'supplier_return:read',
     'stocktake:read', 'stocktake:create', 'stocktake:export', 'stock_adjustment:read',
     'stock_adjustment:approve', 'stock_adjustment:post', 'report:read', 'stock_movement:read',
   ],

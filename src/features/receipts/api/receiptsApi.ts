@@ -29,6 +29,7 @@ export interface ReceiptLineItem {
   productSkuSnapshot?: string;
   productSpec?: ProductSpecInfo | null;
   lotId?: string;
+  inspectionId?: string;
   lotLabelSnapshot?: string;
   lotSpec?: LotSpecInfo | null;
   packagingSnapshot?: PackagingSnapshot;
@@ -101,7 +102,7 @@ type OtherDraft = { reason: string; note?: string; lines: OtherReceiptLine[] };
 type CommandInput = { id: string; expectedVersion: number; operationKey: string };
 type ReceiptList = { items: GenericReceiptDocument[]; total: number; page: number; limit: number };
 type NativeReceipt = Omit<GenericReceiptDocument, 'lines'> & { items?: ReceiptLineItem[]; lines?: ReceiptLineItem[] };
-type Evidence = { _id: string; originalName?: string };
+type Evidence = { _id: string; originalName?: string; ownerRevision?: number };
 type SourceKind = 'CUSTOMER_RETURN' | 'FAILED_DELIVERY';
 export type SourceQuality = 'GOOD' | 'DAMAGED' | 'BLOCKED';
 type SourceReceiptLineInput = { lineId: string; qtyBase: string; locationId: string; qualityCode: SourceQuality;

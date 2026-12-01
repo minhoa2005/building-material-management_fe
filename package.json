@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "test:demo": "vitest run src/features/return-workflows/demo-flows.test.tsx",
+    "test:demo": "vitest run test/features/return-workflows/demo-flows.test.tsx",
     "test:coverage": "vitest run --coverage",
     "ui:check": "bash scripts/ui-check.sh",
     "ui:cleanup": "bash scripts/ui-cleanup.sh"

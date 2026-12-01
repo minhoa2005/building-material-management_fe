@@ -11,4 +11,5 @@ export const DefectsCreatePage = () => <WorkflowCreatePage resource="defects" />
 export const DefectsDetailPage = () => <WorkflowDetailPage resource="defects" />;
 export const SupplierReturnsListPage = () => <WorkflowListPage resource="supplier-returns" />;
 export const SupplierReturnsCreatePage = () => <WorkflowCreatePage resource="supplier-returns" />;
+export const SupplierReturnsEditPage = () => <WorkflowDetailPage resource="supplier-returns" editDraft />;
 export const SupplierReturnsDetailPage = () => <WorkflowDetailPage resource="supplier-returns" />;

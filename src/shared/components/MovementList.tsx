@@ -33,6 +33,10 @@ export const movementStatuses: Record<string, string> = {
   CANCELLED: 'Đã hủy',
   PENDING_APPROVAL: 'Chờ duyệt',
   APPROVED: 'Đã duyệt, Chờ thực hiện',
+  // Display-only state of an approved transfer with goods on the road (30/11/2026).
+  IN_TRANSIT: 'Đang vận chuyển',
+  // Display-only state of an approved transfer whose goods were received at the destination (30/11/2026).
+  RECEIVED: 'Đã nhập kho',
   REJECTED: 'Đã từ chối',
   COMPLETED: 'Đã hoàn thành',
 };

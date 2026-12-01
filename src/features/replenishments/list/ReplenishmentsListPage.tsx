@@ -63,6 +63,8 @@ export const ReplenishmentsListPage: React.FC = () => {
         return "SUBMITTED";
       case "approved":
         return "APPROVED";
+      case "closed":
+        return "CLOSED";
       case "rejected":
         return "REJECTED";
       case "cancelled":
@@ -360,6 +362,7 @@ export const ReplenishmentsListPage: React.FC = () => {
             { key: "all", label: "Tất cả" },
             { key: "submitted", label: "Chờ duyệt" },
             { key: "approved", label: "Đã duyệt" },
+            { key: "closed", label: "Đã đóng" },
             { key: "rejected", label: "Từ chối" },
             { key: "cancelled", label: "Đã hủy" },
             { key: "draft", label: "Bản nháp" },

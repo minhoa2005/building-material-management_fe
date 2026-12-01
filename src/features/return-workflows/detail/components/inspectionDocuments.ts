@@ -1,5 +1,23 @@
 import type { CustomerInspection, SupplierInspection, WorkflowDocument } from '../../api';
 
+export function customerInspectionBatches(doc: WorkflowDocument) {
+  const groups = new Map<number | string, CustomerInspection[]>();
+  for (const record of doc.documentKind === 'CUSTOMER_RETURN' ? doc.inspections ?? [] : []) {
+    const key = record.returnVersion ?? record._id;
+    const batch = groups.get(key) ?? [];
+    batch.push(record);
+    groups.set(key, batch);
+  }
+  const sequences = new Map<number, number>();
+  let next = 0;
+  return [...groups.values()].map(batch => {
+    const first = batch[0];
+    const sequence = sequences.get(first.replacesReturnVersion ?? -1) ?? ++next;
+    if (first.returnVersion != null) sequences.set(first.returnVersion, sequence);
+    return { batch, sequence };
+  });
+}
+
 export function customerInspectionReceipts(doc: WorkflowDocument, batch: CustomerInspection[]) {
   const inspectionIds = new Set(batch.map(record => record._id));
   const batchLineIds = new Set(batch.filter(record =>

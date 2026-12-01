@@ -20,12 +20,14 @@ import type {
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
   ReplenishmentSourceOption,
+  SavedLineConversion,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
   normalizeQuantity,
   quantityBreakdown,
+  savedFactor,
 } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
@@ -38,6 +40,7 @@ interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
   _rowKey?: string;
   sourceChoice?: string;
+  savedConversion?: SavedLineConversion;
   sourceDocInfo?: {
     documentNo: string;
     documentType: "stocktakes" | "sales_orders";
@@ -170,13 +173,20 @@ function QuantityConversionHint({
   const unit = units?.find((u) => u.code === line?.enteredUnit);
   if (!unit || !line?.enteredQty?.trim()) return null;
 
-  const lotPerCarton = line?.lotId ? (lot?.piecesPerCarton ?? null) : undefined;
+  const saved = savedFactor(line);
+  const lotPerCarton =
+    saved && unit.isCarton
+      ? saved
+      : line?.lotId
+        ? (lot?.piecesPerCarton ?? null)
+        : undefined;
   const effectiveFactor =
-    unit.isCarton && line?.lotId
+    saved ??
+    (unit.isCarton && line?.lotId
       ? lot?.piecesPerCarton
         ? String(lot.piecesPerCarton)
         : ""
-      : unit.basePerUnit;
+      : unit.basePerUnit);
   if (!effectiveFactor) return null;
 
   const isBase = baseUnit
@@ -540,10 +550,17 @@ export const ReplenishmentProductTable = ({
                       const unit = product?.units?.find(
                         (u) => u.code === unitCode,
                       );
+                      const saved = savedFactor(
+                        form.getFieldValue(["lines", index]) ?? line,
+                      );
                       const res = normalizeQuantity(
                         String(value),
                         unit
-                          ? { ...unit, isBase: unit.code === product?.baseUnit }
+                          ? {
+                              ...unit,
+                              basePerUnit: saved ?? unit.basePerUnit,
+                              isBase: unit.code === product?.baseUnit,
+                            }
                           : {
                               code: unitCode,
                               isBase: !unitCode || unitCode === product?.baseUnit,
@@ -573,9 +590,16 @@ export const ReplenishmentProductTable = ({
                       (u) => u.code === unitCode,
                     );
                     if (!unit || !raw.trim()) return;
+                    const saved = savedFactor(
+                      form.getFieldValue(["lines", index]) ?? line,
+                    );
                     const res = normalizeQuantity(
                       raw,
-                      { ...unit, isBase: unit.code === product?.baseUnit },
+                      {
+                        ...unit,
+                        basePerUnit: saved ?? unit.basePerUnit,
+                        isBase: unit.code === product?.baseUnit,
+                      },
                       product?.wholeBaseUnits,
                     );
                     if (!res.error && res.enteredQty !== raw) {
@@ -664,24 +688,33 @@ export const ReplenishmentProductTable = ({
               placeholder="Chọn đơn vị"
               disabled={!line?.productId}
               onChange={(nextUnitCode) => {
-                form.setFieldValue(["lines", index, "enteredUnit"], nextUnitCode);
-                const raw = form.getFieldValue(["lines", index, "enteredQty"]);
+                const raw = form.getFieldValue(["lines", field.name, "enteredQty"]);
                 const nextUnit = availableUnits.find(
                   (u) => u.code === nextUnitCode,
                 );
                 if (raw && String(raw).trim() && nextUnit) {
+                  const saved = savedFactor({
+                    ...form.getFieldValue(["lines", field.name]),
+                    enteredUnit: nextUnitCode,
+                  });
                   const res = normalizeQuantity(
                     String(raw),
-                    { ...nextUnit, isBase: nextUnit.code === product?.baseUnit },
+                    {
+                      ...nextUnit,
+                      basePerUnit: saved ?? nextUnit.basePerUnit,
+                      isBase: nextUnit.code === product?.baseUnit,
+                    },
                     product?.wholeBaseUnits,
                   );
-                  if (!res.error) {
+                  if (!res.error && res.enteredQty !== String(raw)) {
                     form.setFieldValue(
-                      ["lines", index, "enteredQty"],
+                      ["lines", field.name, "enteredQty"],
                       res.enteredQty,
                     );
                   }
-                  void form.validateFields([["lines", index, "enteredQty"]]);
+                  queueMicrotask(() => {
+                    void form.validateFields([["lines", field.name, "enteredQty"]]);
+                  });
                 }
                 onInvalidate();
               }}

@@ -44,7 +44,7 @@ export function ReturnReversalDialog({ doc, posting, supplier, onClose, onDone }
         validator: async (_, checked) => { if (!checked) throw new Error('Xác nhận hàng còn tại kho'); },
       }]}><Checkbox>Hàng vẫn tại kho và chưa bàn giao cho NCC</Checkbox></Form.Item>}
       <Form.Item name="note" label="Lý do hoàn tác" rules={required}><Input.TextArea /></Form.Item>
-      <Form.Item name="evidenceIds" label="Chứng cứ" rules={required}><Select mode="multiple"
+      <Form.Item name="evidenceIds" label="Chứng cứ (tùy chọn)"><Select mode="multiple"
         options={doc.evidence?.map(file => ({ value: file._id || file.id, label: file.originalName }))} /></Form.Item>
     </Form>
   </Modal>;

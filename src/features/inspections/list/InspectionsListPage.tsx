@@ -2,7 +2,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -18,27 +18,18 @@ export const InspectionsListPage: React.FC = () => {
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm.trim(), 300);
-  const effectiveSearchTerm = searchTerm.trim() ? debouncedSearchTerm : '';
+  const q = searchTerm.trim() ? debouncedSearchTerm || undefined : undefined;
+  const waitingForSearch = searchTerm.trim() !== (q ?? '');
+  const filters = { limit: 10, status, q };
 
-  const { data, isLoading, isFetching, refetch } = useGetInspectionsQuery({
-    page,
-    limit: 10,
-    status,
-  });
+  const { currentData, isFetching, isError, refetch } = useGetInspectionsQuery(
+    { ...filters, page }, { skip: waitingForSearch },
+  );
+  const result = waitingForSearch ? undefined : currentData?.data;
+  const total = result?.total ?? 0;
+  const items = (result?.items ?? []).filter(Boolean);
+  const loading = waitingForSearch || (isFetching && !result);
 
-  const total = data?.data?.total || 0;
-
-  const filteredItems = React.useMemo(() => {
-    const rawItems = (data?.data?.items ?? []).filter(Boolean);
-    if (!effectiveSearchTerm) return rawItems;
-    const q = effectiveSearchTerm.toLowerCase();
-    return rawItems.filter(
-      (item) =>
-        item.documentNo?.toLowerCase().includes(q) ||
-        item.header?.deliveryReference?.toLowerCase().includes(q) ||
-        item.header?.delivererName?.toLowerCase().includes(q)
-    );
-  }, [data?.data?.items, effectiveSearchTerm]);
 
   const formatDateTime = (isoDate?: string): string => {
     if (!isoDate) return '—';
@@ -170,20 +161,25 @@ export const InspectionsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Kiểm hàng" />
-      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={{ limit: 10, status }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.documentNo, (r.header as Record<string, unknown>)?.deliveryReference, (r.header as Record<string, unknown>)?.delivererName].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isLoading || isFetching} />
+      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
           <Input
             placeholder="Tìm theo số phiếu, người giao..."
+            aria-label="Tìm phiếu kiểm hàng"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            maxLength={100}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             allowClear
             prefix={<SearchOutlined className="text-text-muted" />}
             className="w-72"
           />
-          <span className="text-xs text-text-secondary">
+          <span className="text-xs text-text-secondary" aria-live="polite">
             Tổng số: <strong className="text-text-main font-semibold">{total}</strong> phiếu
           </span>
         </div>
@@ -192,6 +188,7 @@ export const InspectionsListPage: React.FC = () => {
             variant="outline"
             leftIcon={<ReloadOutlined />}
             loading={isFetching}
+            disabled={waitingForSearch}
             onClick={() => void refetch()}
           >
             Làm mới
@@ -225,11 +222,12 @@ export const InspectionsListPage: React.FC = () => {
           ]}
         />
 
+        {!loading && isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu kiểm hàng. Hãy làm mới để thử lại." />}
         <Table<InspectionDocument>
           columns={columns}
-          dataSource={filteredItems}
+          dataSource={items}
           rowKey={(record) => record?._id || ''}
-          loading={isFetching && filteredItems.length > 0}
+          loading={isFetching && items.length > 0}
           scroll={{ x: 1040 }}
           pagination={{
             current: page,
@@ -239,7 +237,7 @@ export const InspectionsListPage: React.FC = () => {
             showSizeChanger: false,
           }}
           locale={{
-            emptyText: isLoading ? (
+            emptyText: loading ? (
               <TableSkeleton
                 rows={5}
                 columns={7}
@@ -247,7 +245,7 @@ export const InspectionsListPage: React.FC = () => {
               />
             ) : (
               <div className="py-8 text-center text-sm text-text-secondary">
-                Chưa có phiếu kiểm hàng nào.
+                {isError ? 'Không có dữ liệu để hiển thị.' : q ? 'Không tìm thấy phiếu kiểm phù hợp.' : 'Chưa có phiếu kiểm hàng nào.'}
               </div>
             ),
           }}

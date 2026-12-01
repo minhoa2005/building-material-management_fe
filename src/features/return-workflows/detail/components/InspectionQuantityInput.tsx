@@ -6,12 +6,13 @@ import { quantityUnits, returnRequestUnits } from '../../quantity';
 import { quantityLabel } from '../../WorkflowQuantity';
 import { formatQuantity } from '@shared/lib/format';
 
-export function InspectionQuantityInput({ line, label, index, limit, value = '', onChange, id, disabled, stacked,
+export function InspectionQuantityInput({ line, label, index, limit, limitLabel, value = '', onChange, id, disabled, stacked,
   'aria-invalid': invalid, 'aria-describedby': description }: {
   line?: Line;
   label: string;
   index: number;
   limit?: string;
+  limitLabel?: string;
   value?: string;
   onChange?: (value: string) => void;
   id?: string;
@@ -63,6 +64,7 @@ export function InspectionQuantityInput({ line, label, index, limit, value = '',
     {perCarton && <div className="text-sm text-text-secondary">1 thùng = {perCarton} {(line?.baseUnitSnapshot || 'đơn vị gốc').toLocaleLowerCase('vi-VN')}</div>}
     {limit !== undefined && <div className="text-sm text-text-secondary tabular-nums">
       {quantityUnits(value) === undefined ? '—' : display(value)} / {display(limit)}
+      {limitLabel && ` ${limitLabel}`}
     </div>}
     {switchError && <div role="status" className="text-sm text-text-secondary">{switchError}</div>}
   </div>;

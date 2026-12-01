@@ -20,6 +20,10 @@ export const salesDeliveryApi = baseApi.injectEndpoints({
     sdSchedules: b.query<Page, ListArgs>({ query: p => ({ url: '/delivery-schedules', params: clean({ limit: 50, ...p }) }), transformResponse: un, providesTags: ['Orders'] }),
     sdDeliveryOrders: b.query<Page, ListArgs>({ query: p => ({ url: '/delivery-orders', params: clean({ limit: 20, ...p }) }), transformResponse: un, providesTags: ['Orders'] }),
     sdDeliveryOrder: b.query<any, string>({ query: id => `/delivery-orders/${enc(id)}`, transformResponse: un, providesTags: ['Orders'] }),
+    sdPickOptions: b.query<any, { scheduleId: string; deliveryId: string }>({
+      query: ({ scheduleId, deliveryId }) => `/delivery-schedules/${enc(scheduleId)}/deliveries/${enc(deliveryId)}/pick-options`,
+      transformResponse: un, keepUnusedDataFor: 0,
+    }),
     sdCreateDo: b.mutation<any, any>({ query: body => ({ url: '/delivery-orders', method: 'POST', body }), transformResponse: un, invalidatesTags: ['Orders'] }),
     sdConfirmIssue: b.mutation<any, { id: string; body: any }>({ query: ({ id, body }) => ({ url: `/delivery-orders/${enc(id)}/confirm-issue`, method: 'POST', body }), transformResponse: un, invalidatesTags: ['Orders'] }),
     sdConfirmHandover: b.mutation<any, { id: string; body: any }>({ query: ({ id, body }) => ({ url: `/delivery-orders/${enc(id)}/confirm-handover`, method: 'POST', body }), transformResponse: un, invalidatesTags: ['Orders'] }),
@@ -33,6 +37,6 @@ export const salesDeliveryApi = baseApi.injectEndpoints({
 
 export const {
   useSdOptionsQuery, useSdOrdersQuery, useSdOrderQuery, useSdUploadEvidenceMutation, useSdCreateOrderMutation, useSdUpdateOrderMutation, useSdCancelOrderMutation,
-  useSdSchedulesQuery, useSdDeliveryOrdersQuery, useSdDeliveryOrderQuery, useSdCreateDoMutation, useSdConfirmIssueMutation, useSdConfirmHandoverMutation,
+  useSdSchedulesQuery, useSdPickOptionsQuery, useSdDeliveryOrdersQuery, useSdDeliveryOrderQuery, useSdCreateDoMutation, useSdConfirmIssueMutation, useSdConfirmHandoverMutation,
   useSdAlternativesQuery, useSdReportIssueMutation,
 } = salesDeliveryApi;

@@ -26,6 +26,7 @@ interface DisplayLine {
   uom: string;
   enteredUnit: string | null;
   note: string | null;
+  priceUnit: string | null;
   unitPurchasePrice: string | null;
   lineAmount: string | null;
   /** "100 M2" when ordered in a non-base unit; other quantities stay in the base unit. */
@@ -102,6 +103,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           uom,
           enteredUnit,
           note: (snapshot?.note as string | null | undefined) ?? line?.note ?? null,
+          priceUnit: snapshot?.priceUnit ?? line?.priceUnit ?? null,
           unitPurchasePrice,
           lineAmount,
           orderUnitQty: orderUnitQuantity(
@@ -136,6 +138,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         uom: line.baseUom?.name ?? line.baseUom?.code ?? '—',
         enteredUnit: line.enteredUnit ?? null,
         note: line.note ?? null,
+        priceUnit: line.priceUnit ?? null,
         unitPurchasePrice: canSeeFinancials ? (line.unitPurchasePrice ?? null) : null,
         lineAmount: canSeeFinancials ? (line.lineAmount ?? null) : null,
         orderUnitQty: orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code),
@@ -288,7 +291,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
                 {r.unitPurchasePrice != null && (
                   <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                     ĐG: {formatCurrency(r.unitPurchasePrice, currency)}
-                    {(r.enteredUnit || r.uom) && r.uom !== '—' ? ` / ${r.enteredUnit || r.uom}` : ''}
+                    {r.priceUnit ? ` / ${r.priceUnit}` : ''}
                   </div>
                 )}
               </div>
