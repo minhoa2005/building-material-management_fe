@@ -93,7 +93,8 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
           const partNumber = fields.slice(0, field.name + 1).filter(part =>
             form.getFieldValue(['parts', part.name, 'lineId']) === line?._id).length;
           return line ? [{ ...line, key: field.key, fieldIndex: field.name, partNumber }] : [];
-        })} pagination={false} bordered size="small" scroll={{ x: 1280 }} columns={[
+        })} pagination={false} bordered size="small" scroll={{ x: 1280 }}
+        className="[&_tbody>tr>td.ant-table-cell]:align-top!" columns={[
         { title: 'STT', width: 42, render: (_, _line, index) => index + 1 },
         { title: 'Mặt hàng', width: 148, render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Số lô', width: 110, render: (_, line) => line.lotCode || '—' },
@@ -140,7 +141,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       <Card title="Chứng cứ và ghi chú" className="min-w-0">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="min-w-0">
-            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng" rules={required}>
+            <Form.Item name="evidenceIds" label="Chứng cứ kiểm hàng (tùy chọn)">
               <Select mode="multiple" disabled={confirmed} options={doc.evidence?.map(file => ({ value: file._id, label: file.originalName }))} />
             </Form.Item>
             {!confirmed && <EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {

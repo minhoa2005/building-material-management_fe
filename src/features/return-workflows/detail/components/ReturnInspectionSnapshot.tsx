@@ -73,27 +73,29 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
           <div className="space-y-4">
             {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
             {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
-            <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small" scroll={{ x: 'max-content' }} columns={[
+            <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small"
+              tableLayout={customer ? undefined : 'fixed'} scroll={{ x: customer ? 'max-content' : 1010 }}
+              className={customer ? undefined : '[&_tbody>tr>td.ant-table-cell]:align-top! [&_tbody>tr>td]:[overflow-wrap:anywhere]'} columns={[
               { title: 'STT', width: 42, render: (_, _row, index) => index + 1 },
-              { title: 'Mặt hàng', render: (_, row) => {
+              { title: 'Mặt hàng', width: customer ? undefined : 175, render: (_, row) => {
                 const item = items.get(row.lineId);
                 return item ? <ReturnProductCell line={item} /> : '—';
               } },
-              { title: 'Số lô', render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
+              { title: 'Số lô', width: customer ? undefined : 115, render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
               ...(!customer ? [
-                { title: 'Nguồn / Vị trí', render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
-                { title: 'NCC đồng ý hiện tại', render: (_: unknown, row: CheckedLine) => {
+                { title: 'Nguồn / Vị trí', width: 102, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
+                { title: 'NCC đồng ý hiện tại', width: 94, render: (_: unknown, row: CheckedLine) => {
                   const item = items.get(row.lineId);
                   return item ? quantityLabel(item.progress?.agreed, item) : '—';
                 } },
-                { title: 'Lý do trả', render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
+                { title: 'Lý do trả', width: 130, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
               ] : []),
-              { title: 'Thực kiểm', align: 'right', render: (_, row) => {
+              { title: 'Thực kiểm', align: 'right', width: customer ? undefined : 84, render: (_, row) => {
                 const item = items.get(row.lineId);
                 return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
               } },
-              { title: 'Chất lượng', render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
-              { title: 'Bao bì', render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },
+              { title: 'Chất lượng', width: customer ? undefined : 86, render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
+              { title: 'Bao bì', width: customer ? undefined : 86, render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },
               ...(customer ? [{ title: 'Quyết định', render: (_: unknown, row: CheckedLine) => row.result || '—' }] : []),
               { title: 'Ghi chú', render: (_, row) => row.note || '—' },
             ]} />

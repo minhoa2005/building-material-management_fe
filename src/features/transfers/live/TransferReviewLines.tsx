@@ -1,4 +1,4 @@
-import { CartonQtyInput } from '@shared/components';
+import { CartonQtyInput, formatCartons } from '@shared/components';
 import { compareDecimal, isNonNegativeDecimal } from '@shared/lib/decimal';
 import type { TransferDetail, TransferLine } from './api';
 
@@ -15,6 +15,10 @@ export const lineBaseUnit = (line: TransferLine) =>
 export const linePackSize = (line: TransferLine) =>
   line.enteredUnit && line.enteredUnit !== line.baseUnit && Number(line.baseUnitsPerUnit) > 1 ? line.baseUnitsPerUnit : undefined;
 
+/** Source free stock in packs (e.g. 31 Thùng), since the approved quantity is entered in packs (01/12/2026). */
+export const sourceFreeLabel = (line: TransferLine, freeQtyBase: string) =>
+  formatCartons(freeQtyBase, linePackSize(line), lineBaseUnit(line), line.enteredUnit || undefined);
+
 /**
  * Returns a message when the approval cannot be sent, otherwise ''. Every line needs a typed quantity
  * (0 declines that line) since 30/11/2026: the owner must enter the approved amount before pressing Duyệt.
@@ -27,7 +31,7 @@ export function reviewLinesError(transfer: TransferDetail, edits: ApprovedQuanti
     if (!isNonNegativeDecimal(value)) return `Lượng duyệt của ${line.productName} không hợp lệ.`;
     if (compareDecimal(value, line.qtyBase) > 0) return `Lượng duyệt của ${line.productName} vượt lượng yêu cầu.`;
     const check = transfer.stockCheck?.find((row) => row.lineId === line.id);
-    if (check && compareDecimal(value, check.sourceFreeQtyBase) > 0) return `${line.productName} chỉ còn ${check.sourceFreeQtyBase} ${lineBaseUnit(line)} khả dụng tại kho nguồn.`;
+    if (check && compareDecimal(value, check.sourceFreeQtyBase) > 0) return `${line.productName} chỉ còn ${sourceFreeLabel(line, check.sourceFreeQtyBase)} khả dụng tại kho nguồn.`;
     if (compareDecimal(value, '0') > 0) any = true;
   }
   return any ? '' : 'Cần duyệt ít nhất một dòng có số lượng lớn hơn 0, hoặc chọn Từ chối.';
@@ -55,7 +59,7 @@ export function ApprovalQtyCell({ transfer, line, edits, onChange, disabled, inv
       />
       {check && (
         <span className={`text-xs tabular-nums ${short ? 'text-text-danger' : 'text-text-secondary'}`}>
-          Khả dụng kho nguồn: {check.sourceFreeQtyBase} {lineBaseUnit(line)}
+          Khả dụng kho nguồn: {sourceFreeLabel(line, check.sourceFreeQtyBase)}
         </span>
       )}
     </div>

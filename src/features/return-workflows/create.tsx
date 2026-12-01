@@ -155,9 +155,12 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
     if (resource !== 'customer-returns') return;
     const nextSource = Object.values(next).at(0);
     if (firstSource?._id === nextSource?._id) return;
+    const currentPhone = form.getFieldValue('customerPhone');
+    const previousPhone = orderContact?.customerPhone || firstSource?.customerPhone;
     form.setFieldsValue({
       customerName: orderContact?.customerName || nextSource?.customerName || (firstSource?.customerName ? undefined : form.getFieldValue('customerName')),
-      customerPhone: orderContact?.customerPhone || nextSource?.customerPhone || (firstSource?.customerPhone ? undefined : form.getFieldValue('customerPhone')),
+      customerPhone: currentPhone === undefined || currentPhone === previousPhone
+        ? orderContact?.customerPhone || nextSource?.customerPhone : currentPhone,
     });
   };
   const selectSource = (index: number, row?: LookupRow) => {
@@ -216,7 +219,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           return resource === 'supplier-returns' ? { originLineId: line.originLineId, balanceId: line.balanceId, qtyBase: line.qtyBase, ...(line.defectHoldId && { defectHoldId: line.defectHoldId }) }
             : { ...(selected.sourceKind === 'HISTORICAL' ? { historicalExternalLineId: line.salesIssueLineId } : { salesIssueLineId: line.salesIssueLineId }), ...(resource === 'customer-returns' && selected.sourceLots && { lotId: line.lotId }), qtyBase: line.qtyBase, ...(resource === 'customer-returns' && { reason: line.reason || values.note }) };
         });
-        const customerPhone = typeof values.customerPhone === 'string' ? values.customerPhone.trim() : '';
+        const customerPhone = typeof values.customerPhone === 'string' ? values.customerPhone.trim() : undefined;
         const overlap = Object.values(selectedLines).some(source => Number(source.returnAllowance?.claimedQty) > 0 ||
           source.sourceLots?.some(lot => lot.lotId === source.lotId && Number(lot.claimedQty) > 0)) ||
           (supplierReturn && enteredLines.some(line => {
@@ -227,7 +230,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
           setReview({ values, draft: saveDraft, quantities: lines.map(line => line.qtyBase) });
           return;
         }
-        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderId && { salesOrderId }), ...(customerPhone && { customerPhone }) }), ...(resource !== 'customer-returns' && { note: values.note }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(hasStoreLine && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
+        const payload = { warehouseId, ...(saveDraft && { saveDraft: true }), idempotencyKey: pending.current.key, lines, note: values.note, ...(inlineReturn && typeof values.plannedDate === 'string' && values.plannedDate && { plannedDate: values.plannedDate }), ...(resource === 'customer-returns' && { customerName: values.customerName, ...(salesOrderId && { salesOrderId }), customerPhone }), ...(resource === 'supplier-returns' && { supplierId, inspectionRequired: true, ...(hasStoreLine && typeof values.stocktakeId === 'string' && { relatedStocktakeId: values.stocktakeId }) }) };
         if (resource === 'failed-deliveries') { if (!file) throw new Error('Chọn chứng cứ giao thất bại trước khi gửi.'); const data = new FormData(); data.append('payload', JSON.stringify(payload)); data.append('file', file); body = data; } else body = payload;
       }
       const result = await mutate({ path: resource, body }).unwrap();
@@ -297,7 +300,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
                 <Input disabled={Boolean(orderContact?.customerName || firstSource?.customerName)} />
               </Form.Item>
               <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
-                <Input maxLength={30} disabled={Boolean(orderContact?.customerPhone || firstSource?.customerPhone)} />
+                <Input type="tel" maxLength={30} />
               </Form.Item>
               <p className="text-sm text-text-secondary lg:col-span-2">Thông tin khách hàng được điền từ yêu cầu mua hàng hoặc phiếu xuất đã chọn. Bạn có thể bổ sung thông tin còn thiếu.</p>
               {linkedOrder && <p className="text-sm text-text-secondary lg:col-span-2">{initialIssue

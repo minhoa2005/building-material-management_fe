@@ -61,6 +61,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const lines = allLines.filter(line => !postingDraftId || savedDispatchLines?.some(saved => saved.sources?.some(link => link.itemId === line._id)))
     .filter(line => !checked || Number(checkedQuantity(line._id) || '0') > 0).filter(line => !['execute', 'dispatch', 'handback', 'proposals', 'acknowledgement'].includes(action) || limit(line) !== '0');
   const lineAction = ['inspect', 'reassess', 'handback', 'receipt', 'agreement', 'dispatch', 'acknowledgement', 'execute', 'decision', 'proposals'].includes(action);
+  const evidenceOptional = resource === 'customer-returns' || supplierReturn;
   const evidenceNeeded = !['decision', 'close', 'short-close'].includes(action);
   const submit = async (values: Values, inspectionDraft?: true | 'cancel' | 'dispatch-draft') => {
     if (busy.current) return;
@@ -126,7 +127,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const dispatch = action === 'dispatch';
   const recipientFields = <Form.Item name="recipientName" label="Người thực nhận bàn giao" rules={required}><Input /></Form.Item>;
   const evidenceFields = evidenceNeeded ? <>
-    <Form.Item name="evidenceIds" label="Bằng chứng của chứng từ" rules={required} className={supplierQuantityTable ? 'mb-2' : undefined}><Select mode="multiple" options={doc.evidence?.map((x, i) => ({ value: x._id || x.id, label: `Ảnh ${i + 1}, ${x.uploadedAt || ''}` }))} /></Form.Item>
+    <Form.Item name="evidenceIds" label={evidenceOptional ? "Chứng cứ (tùy chọn)" : "Bằng chứng của chứng từ"} rules={evidenceOptional ? undefined : required} className={supplierQuantityTable ? 'mb-2' : undefined}><Select mode="multiple" options={doc.evidence?.map((x, i) => ({ value: x._id || x.id, label: `Ảnh ${i + 1}, ${x.uploadedAt || ''}` }))} /></Form.Item>
     {!locked && <div className={supplierQuantityTable ? undefined : 'mb-4'}><EvidenceUpload documentId={doc._id} onUploaded={(id, ownerRevision) => {
       recordUpload(ownerRevision);
       if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') || []), id]);
@@ -194,6 +195,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       <Form.ErrorList errors={errors} />
     </> : supplierQuantityTable ? <>
       <Table rowKey="key" bordered size="small" pagination={false} scroll={{ x: agreement ? 520 : 760, y: 'min(38vh, 320px)' }}
+        className="[&_tbody>tr>td.ant-table-cell]:align-top!"
         locale={{ emptyText: 'Chưa có dòng ghi nhận' }} dataSource={fields} columns={[
           { title: 'Mặt hàng', width: 220, render: (_, { name }) => {
             const line = allLines.find(row => row._id === form.getFieldValue(['lines', name, 'lineId']));

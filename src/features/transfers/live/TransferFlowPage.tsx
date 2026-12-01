@@ -6,6 +6,8 @@ import {
   CloseCircleOutlined,
   EditOutlined,
   CarOutlined,
+  ImportOutlined,
+  InboxOutlined,
   ExportOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -21,7 +23,7 @@ import {
   Steps,
   Table,
   Tag,
-  type ColumnsType, DetailPageSkeleton,
+  type ColumnsType, DetailPageSkeleton, notification,
 } from '@shared/ui';
 import {
   EmptyState,
@@ -40,9 +42,11 @@ import { SourceReceiptForm } from '@features/receipts/create/SourceReceiptForm';
 import { TransferDifferences } from './TransferDifferences';
 import { PickerNameInput } from './PickerNameInput';
 import { TransferPickConfirm, pickBody, pickError, type PickForm } from './TransferPickConfirm';
-import { stackedQuantity } from './quantityDisplay';
+import { packText, stackedQuantity } from './quantityDisplay';
 import { CancelDispatchDialog } from './CancelDispatchDialog';
+import { PutawayDialog } from './PutawayDialog';
 import { HandoverDialog } from './HandoverDialog';
+import { TransferHandoverInfo } from './TransferHandoverInfo';
 import { ApprovalQtyCell, approvedFor, lineBaseUnit, reviewLinesError, type ApprovedQuantities } from './TransferReviewLines';
 import {
   type TransferDetail,
@@ -79,21 +83,24 @@ const baseQuantity = (value: string | null | undefined, line: TransferLine) => {
 
 const dispatchPath = (id: string) => '/goods-issues/' + encodeURIComponent(id) + '?kind=TRANSFER';
 
+const isInTransit = (transfer: TransferDetail) => (transfer.lineProgress ?? []).some((line) => Number(line.transitQtyBase) > 0);
+
 function getTransferStep(transfer: TransferDetail): { current: number; status: 'process' | 'finish' | 'error' } {
   if (transfer.status === 'REJECTED' || transfer.status === 'CANCELLED') {
     return { current: 1, status: 'error' };
   }
   if (transfer.status === 'COMPLETED') {
-    return { current: 4, status: 'finish' };
+    return { current: 5, status: 'finish' };
   }
   if (transfer.status === 'PENDING_APPROVAL' || transfer.status === 'REVISION_REQUIRED') {
     return { current: 1, status: 'process' };
   }
   if (transfer.receipts.some((r) => r.status === 'POSTED')) {
-    return { current: 3, status: 'process' };
+    return { current: 4, status: 'process' };
   }
-  if (transfer.dispatches.length > 0) {
-    return { current: 2, status: 'process' };
+  // After the handover the source step is ticked and the goods are on the road (30/11/2026).
+  if (isInTransit(transfer)) {
+    return { current: 3, status: 'process' };
   }
   return { current: 2, status: 'process' };
 }
@@ -126,6 +133,7 @@ export function TransferFlowPage() {
   const [closePartial] = useClosePartialTransferMutation();
   const [cancelTransfer] = useCancelTransferMutation();
 
+  const [puttingAway, setPuttingAway] = useState(false);
   const [handingOver, setHandingOver] = useState(false);
   const [cancellingDispatch, setCancellingDispatch] = useState<{ id: string; documentNo: string; version: number } | null>(null);
   const pendingCommand = useRef<{ operation: string; execute: () => Promise<{ id: string }> } | null>(null);
@@ -256,7 +264,7 @@ export function TransferFlowPage() {
       Number(transfer.lineProgress?.find((progress) => progress.lineId === line.id)?.dispatchedQtyBase ?? 0) <
       Number(line.approvedQtyBase ?? line.qtyBase),
   );
-  const inTransit = (transfer.lineProgress ?? []).some((line) => Number(line.transitQtyBase) > 0);
+  const inTransit = isInTransit(transfer);
   // Dispatches that still have goods on the road and can be received now.
   const receivableDispatchIds = (transfer.progress ?? []).filter((row) => row.lines.some((line) => Number(line.remainingQtyBase) > 0)).map((row) => row.dispatchId);
   const hasPostedReceipt = transfer.receipts.some((receipt) => receipt.status === 'POSTED');
@@ -435,10 +443,22 @@ export function TransferFlowPage() {
   // 30/11/2026: an open pick task can be handed over from the detail page's bottom-right "Bàn giao" button.
   const canHandover = transfer.status === 'APPROVED' && openPickTasks.length > 0;
   const destinationAssigned=Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+  // 30/11/2026: "Nhận hàng" sits with the other actions at the bottom right of the lines card.
+  const canOpenReceipt = transfer.status === 'APPROVED' && canReceive && destinationAssigned && receivableDispatchIds.length > 0;
+  // 30/11/2026: open putaway tasks are confirmed from a bottom-right "Cất hàng" button and dialog.
+  const openPutawayTasks = transfer.status === 'APPROVED' && canReceive && destinationAssigned
+    ? transfer.tasks.filter((task) => task.taskKind === 'PUTAWAY' && task.status === 'OPEN') : [];
+  const canPutaway = openPutawayTasks.length > 0;
   const openDifferences=(transfer.differences??[]).filter(row=>row.workflowStatus==='OPEN').length;
   const showReports=destinationAssigned && (reportPermission && transfer.status==='APPROVED' || Boolean(transfer.differences?.length)) || reviewReports && destinationAccess && Boolean(transfer.differences?.length);
   const partialReady=transfer.status==='APPROVED'&&(canReceive||canDispatch)&&missingLines.length>0&&!inTransit&&hasPostedReceipt&&!hasUnresolvedDifference&&!draftDispatches.length&&!putawayReceipts.length&&transfer.tasks.every(task=>task.status==='CONFIRMED');
 
+  // Dispatch and receipt lines are shown in cartons like the request; their pack size comes from the request line (30/11/2026).
+  const dispatchLineRequest = new Map(transfer.dispatches.flatMap((doc) => doc.lines.map((line) => [line.id, line.requestLineId])));
+  const requestLineOf = (line: TransferLine) => {
+    const requestLineId = line.requestLineId ?? (line.dispatchLineId ? dispatchLineRequest.get(line.dispatchLineId) : undefined);
+    return transfer.lines.find((row) => row.id === requestLineId) ?? transfer.lines.find((row) => row.productId === line.productId && row.lotId === line.lotId) ?? line;
+  };
   const combinedDocuments = [
     ...transfer.dispatches.map((doc) => ({ ...doc, docKind: 'DISPATCH' as const })),
     ...transfer.receipts.map((doc) => ({ ...doc, docKind: 'RECEIPT' as const })),
@@ -484,7 +504,7 @@ export function TransferFlowPage() {
         subtitle="Chi tiết đơn chuyển kho. Xem bước cần thực hiện và đối chiếu số lượng."
         backTo="/transfers"
         backLabel="Danh sách đơn"
-        status={transfer.status}
+        status={transfer.status !== 'APPROVED' ? transfer.status : inTransit ? 'IN_TRANSIT' : hasPostedReceipt ? 'RECEIVED' : transfer.status}
         actions={
           <>
             {canUpdate && ['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(transfer.status) &&
@@ -498,16 +518,6 @@ export function TransferFlowPage() {
                   Cập nhật yêu cầu
                 </Button>
               )}
-            {transfer.status === 'APPROVED' && canReceive && receivableDispatchIds.length > 0 && (
-              <Button
-                variant="primary"
-                leftIcon={<ExportOutlined />}
-                className="w-full sm:w-auto"
-                onClick={() => setReceivingId(receivableDispatchIds[0])}
-              >
-                Nhận hàng
-              </Button>
-            )}
             <Button
               variant="outline"
               leftIcon={<ReloadOutlined />}
@@ -530,6 +540,7 @@ export function TransferFlowPage() {
             { title: 'Tạo yêu cầu' },
             { title: 'Duyệt yêu cầu' },
             { title: 'Xuất kho nguồn' },
+            { title: 'Đang vận chuyển' },
             { title: 'Nhận & cất hàng' },
             { title: 'Hoàn tất' },
           ]}
@@ -581,7 +592,8 @@ export function TransferFlowPage() {
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }}
           />
-          {(reviewing || canCancelRequest || canCreateDispatch || canHandover) && (
+          <TransferHandoverInfo dispatches={transfer.dispatches} />
+          {(reviewing || canCancelRequest || canCreateDispatch || canHandover || canOpenReceipt || canPutaway) && (
             <div className="mt-4 space-y-3">
               {approvalError && <Alert type="warning" showIcon title={approvalError} />}
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -616,6 +628,26 @@ export function TransferFlowPage() {
                     onClick={() => { setMessage(''); setHandingOver(true); }}
                   >
                     Bàn giao
+                  </Button>
+                )}
+                {canOpenReceipt && (
+                  <Button
+                    variant="primary"
+                    leftIcon={<ImportOutlined aria-hidden="true" />}
+                    className="w-full sm:w-auto"
+                    onClick={() => setReceivingId(receivableDispatchIds[0])}
+                  >
+                    Nhận hàng
+                  </Button>
+                )}
+                {canPutaway && (
+                  <Button
+                    variant="primary"
+                    leftIcon={<InboxOutlined aria-hidden="true" />}
+                    className="w-full sm:w-auto"
+                    onClick={() => setPuttingAway(true)}
+                  >
+                    Cất hàng
                   </Button>
                 )}
                 {reviewing && <><Button
@@ -742,7 +774,7 @@ export function TransferFlowPage() {
                 <Button htmlType="button" variant="danger-outline" className="ml-auto" disabled={commandBusy} leftIcon={<CloseCircleOutlined aria-hidden="true" />}
                   onClick={() => setCancellingDispatch(document)}>Hủy đơn</Button>
               )}</div>
-            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{baseQuantity(line.qtyBase,line)}{line.qualityCode === 'DAMAGED' ? ', Hàng hỏng' : ''}</strong></li>)}</ul>
+            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{packText(line.qtyBase, requestLineOf(line))}{line.qualityCode === 'DAMAGED' ? ', Hàng hỏng' : ''}</strong></li>)}</ul>
           </SectionCard>)}
         </div>
       </Dialog>
@@ -823,10 +855,12 @@ export function TransferFlowPage() {
           </SectionCard>)}
         </div>
       </Dialog>
+      <PutawayDialog tasks={openPutawayTasks} open={puttingAway} onClose={() => setPuttingAway(false)}
+        onDone={() => { setPuttingAway(false); setMessage(''); notification.success({ message: 'Đã cất hàng', placement: 'topRight' }); void detail.refetch(); }} />
       <HandoverDialog tasks={openPickTasks} open={handingOver} onClose={() => setHandingOver(false)}
-        onDone={() => { setHandingOver(false); setMessage('Đã bàn giao hàng.'); void detail.refetch(); }} />
+        onDone={() => { setHandingOver(false); setMessage(''); notification.success({ message: 'Đã bàn giao hàng', placement: 'topRight' }); void detail.refetch(); }} />
       <CancelDispatchDialog dispatch={cancellingDispatch} onClose={() => setCancellingDispatch(null)}
-        onDone={() => { setCancellingDispatch(null); setMessage('Đã hủy phiếu xuất nháp.'); void detail.refetch(); }} />
+        onDone={() => { setCancellingDispatch(null); setMessage(''); notification.success({ message: 'Đã hủy phiếu xuất nháp', placement: 'topRight' }); void detail.refetch(); }} />
       <Dialog open={panel === 'reports'} onClose={() => setPanel(null)} title="Chênh lệch & hao hụt vận chuyển" width={720}>
         <TransferDifferences transfer={transfer} refresh={() => void detail.refetch()} />
       </Dialog>

@@ -29,16 +29,16 @@ src/
                           live/               newer screens wired to the native backend API
                           types.ts, index.ts  domain types and the public exports of the feature
                           *Store.ts           local mock/demo stores (older features)
-                        Tests sit next to the code they cover (*.test.ts / *.test.tsx)
+                        Keep frontend tests in the root test/ folder, mirroring src/ subdirectories.
   shared/
     api/                Cross-feature API slices (document commands, warehouse locations, response envelope)
     components/         Shared business components (PageContainer, PageHeader, SectionCard, MovementList, ...)
     ui/                 Shared UI primitives
     hooks/              Shared hooks (useCurrentRole, useRetryableCommand, useDebounce, ...)
     lib/                apiClient, auth session/token, csrf, decimal and unit quantity, format, excel, download
-  test/msw/             MSW handlers and server for unit tests
-test/                   Vitest setup (setup.ts) and MSW server
-mocks/                  Order mock handlers reused by src/test/msw
+
+test/                   Frontend tests, Vitest and Jest setup, MSW server and handlers
+mocks/                  Design mockups
 openspec/               Spec-driven change proposals (changes/, config.yaml)
 docs/                   SDLC/process documents (test plan, threat model, RTM, release checklist, AI log)
 public/, nginx/         Static assets and the nginx config used by the Docker image

@@ -301,11 +301,17 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const requestMetadata = [
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
     { label: supplierReturn ? 'Kho xuất' : 'Kho tiếp nhận', value: warehouseName },
+    ...(customerReturn ? [{ label: 'Số điện thoại khách', value: doc.header?.customerPhone || '—' }] : []),
     { label: returnPlannedDateLabel(supplierReturn),
       value: doc.header?.plannedDate?.split('-').reverse().join('/') || '—',
       hint: doc.createdAt ? `Ngày tạo: ${formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh')}` : undefined },
+    ...(supplierReturn && doc.header?.agreementReference ? [{ label: 'Căn cứ thỏa thuận NCC', value: doc.header.agreementReference }] : []),
     { label: 'Lý do / chứng từ nguồn', value: <div className="space-y-1">
       {doc.sourceOrders?.length || doc.sourceIssues?.length ? sourceLinks : null}
+      {doc.sourceDocuments?.map(source => <div key={source.id}>
+        <Link to={source.kind === 'PURCHASE' ? `/receipts/${encodeURIComponent(source.id)}?kind=PURCHASE`
+          : `/custody-receipts/${encodeURIComponent(source.id)}`}>{source.documentNo}</Link>
+      </div>)}
       {doc.relatedStocktake && <Link to={'/stocktakes/' + encodeURIComponent(doc.relatedStocktake.id)}>{doc.relatedStocktake.documentNo}</Link>}
       <div className="whitespace-pre-wrap">{doc.note || doc.header?.reason || '—'}</div>
     </div> },
@@ -435,7 +441,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
               },
               { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.itemId)?.baseUnitSnapshot) },
               { title: 'Phiên bản', dataIndex: 'version' },
-              { title: 'Người xác minh', dataIndex: 'verifiedBy' },
+              { title: 'Người xác minh', render: (_, row) => row.verifiedByName || '—' },
               { title: 'Ngày xác minh', dataIndex: 'verifiedAt', render: (value: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
             ]}
           />
@@ -455,6 +461,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
         <Button to={paths[resource]} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button variant="outline" loading={query.isFetching} icon={<ReloadOutlined />} onClick={() => query.refetch()}>Làm mới</Button>
+          {doc.canWithdraw && <ReturnWithdrawAction doc={doc} supplier={supplierReturn} refresh={() => void query.refetch()} />}
           {returns && doc.canEditDraft && <Button type="primary" to={`${parentPath}/edit`}>Sửa bản nháp</Button>}
           {canCreateReceipt && (
             <Button type="primary" to={receiptDraft ? `/receipts/${encodeURIComponent(receiptDraft._id)}?kind=CUSTOMER_RETURN` : `/receipts/create?kind=${receiptKind}&sourceId=${encodeURIComponent(doc._id)}`}>
@@ -472,7 +479,6 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
         </div>
       </div>
 
-      {doc.canWithdraw && <ReturnWithdrawAction doc={doc} supplier={supplierReturn} refresh={() => void query.refetch()} />}
       {doc.shortClosure && <Alert type="info" showIcon message="Đã chốt lượng khách chưa mang đến"
         description={`${formatDate(doc.shortClosure.closedAt, 'Asia/Ho_Chi_Minh')} · ${doc.shortClosure.reason}`} />}
       {doc.withdrawBlock && <Alert type="info" showIcon

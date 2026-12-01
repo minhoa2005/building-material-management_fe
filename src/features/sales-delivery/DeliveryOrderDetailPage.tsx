@@ -7,6 +7,8 @@ import { hasPermission } from '@shared/hooks/useCurrentRole';
 import { useSdAlternativesQuery, useSdConfirmHandoverMutation, useSdConfirmIssueMutation, useSdDeliveryOrderQuery, useSdReportIssueMutation } from './api';
 import { DO_STATUS, StatusTag, errText, fmtDate, fmtDateTime, newKey, num, trimNum } from './helpers';
 
+const SHOW_REPORT_BUTTON = false;
+
 export function DeliveryOrderDetailPage() {
   const { id = '' } = useParams();
   const query = useSdDeliveryOrderQuery(id);
@@ -40,10 +42,12 @@ export function DeliveryOrderDetailPage() {
     if (!reason.trim()) { message.error('Nhập lý do'); return; }
     if (pickedTotal > 0 && Math.abs(pickedTotal - num(shortQty)) > 1e-9) { message.error(`Lấy bù phải đủ ${shortQty} (đang chọn ${trimNum(pickedTotal)}), hoặc bỏ chọn để DO tạm dừng`); return; }
     try {
-      await reportIssue({ id, body: {
-        idempotencyKey: newKey(), expectedVersion: doc.version, lineId: line.id, kind, shortQty: String(shortQty), reason: reason.trim(),
-        picks: Object.entries(picks).filter(([, q]) => num(q) > 0).map(([balanceId, qty]) => ({ balanceId, qty: String(qty) })),
-      } }).unwrap();
+      await reportIssue({
+        id, body: {
+          idempotencyKey: newKey(), expectedVersion: doc.version, lineId: line.id, kind, shortQty: String(shortQty), reason: reason.trim(),
+          picks: Object.entries(picks).filter(([, q]) => num(q) > 0).map(([balanceId, qty]) => ({ balanceId, qty: String(qty) })),
+        }
+      }).unwrap();
       message.success('Đã ghi nhận báo cáo. Trạng thái DO được cập nhật bên dưới.');
       setLine(null);
     } catch (e) { message.error(errText(e)); }
@@ -94,7 +98,7 @@ export function DeliveryOrderDetailPage() {
         { title: 'Vị trí lấy', render: (_: unknown, r: any) => r.details?.locationCode ?? '—' },
         { title: 'Số lượng (đơn vị gốc)', dataIndex: 'qtyBase' },
         {
-          title: 'Thao tác', render: (_: unknown, r: any) => (doc.workflowStatus === 'CREATED' && hasPermission('delivery_order:report_issue')
+          title: 'Thao tác', render: (_: unknown, r: any) => (SHOW_REPORT_BUTTON && doc.workflowStatus === 'CREATED' && hasPermission('delivery_order:report_issue')
             ? <Button size="small" onClick={() => openReport(r)}>Báo cáo thiếu/hỏng</Button> : null),
         },
       ]} />

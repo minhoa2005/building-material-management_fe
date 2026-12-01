@@ -30,6 +30,8 @@ export function SalesDeliveryDetailPage() {
   const entered = (l: any) => trimNum(num(l.qtyBase) / (num(itemOf(l.soLineId)?.baseUnitsPerUnit) || 1));
   const openReports = deliveryOrders.flatMap(d => (d.issueReports ?? []).filter((r: any) => r.status === 'OPEN').map((r: any) => ({ ...r, doNo: d.documentNo, doId: d.id ?? d._id })));
   const canUpdate = order?.workflowStatus === 'OPEN' && hasPermission('sales_order:update');
+  // Sales do not pick locations: warehouse staff choose them when they create the delivery order.
+  const seeLocations = hasPermission('delivery_order:create');
 
   const planOf = (d: any) => ({ id: d.id, plannedOn: d.plannedOn, warehouseId: String(d.warehouseId), lines: d.lines.map((l: any) => ({ lineKey: String(l.soLineId), quantity: entered(l) })) });
 
@@ -128,7 +130,7 @@ export function SalesDeliveryDetailPage() {
           <Table size="small" rowKey={(r: any) => String(r.id ?? r.soLineId)} pagination={false} dataSource={d.lines ?? []} columns={[
             { title: 'Sản phẩm', render: (_: unknown, l: any) => itemOf(l.soLineId)?.productNameSnapshot ?? '—' },
             { title: 'Số lượng (đơn vị gốc)', dataIndex: 'qtyBase' },
-            { title: 'Vị trí lấy hàng', render: (_: unknown, l: any) => (l.allocations ?? []).map((a: any) => `${a.locationCode ?? '?'}: ${a.qtyBase}`).join(' · ') || '—' },
+            ...(seeLocations ? [{ title: 'Vị trí lấy hàng', render: (_: unknown, l: any) => (l.allocations ?? []).map((a: any) => `${a.locationCode ?? '?'}: ${a.qtyBase}`).join(' · ') || '—' }] : []),
           ]} />
         </Card>
       ))}
