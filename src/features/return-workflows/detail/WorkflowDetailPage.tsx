@@ -301,7 +301,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const requestMetadata = [
     { label: counterpartyLabel, value: doc.counterpartyName || '—' },
     { label: supplierReturn ? 'Kho xuất' : 'Kho tiếp nhận', value: warehouseName },
-    ...(customerReturn ? [{ label: 'Số điện thoại khách', value: doc.header?.customerPhone || '—' }] : []),
+    ...(customerReturn ? [{ label: 'Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)', value: doc.header?.customerPhone || '—' }] : []),
     { label: returnPlannedDateLabel(supplierReturn),
       value: doc.header?.plannedDate?.split('-').reverse().join('/') || '—',
       hint: doc.createdAt ? `Ngày tạo: ${formatDate(doc.createdAt, 'Asia/Ho_Chi_Minh')}` : undefined },

@@ -156,7 +156,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           </h3>
           <Form.Item label={supplier ? 'Kho xuất' : 'Kho tiếp nhận'}><Input value={warehouse} readOnly /></Form.Item>
           <Form.Item label={supplier ? 'Nhà cung cấp' : 'Khách hàng'}><Input value={doc.counterpartyName || '—'} readOnly /></Form.Item>
-          {!supplier && <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}>
+          {!supplier && <Form.Item name="customerPhone" label="Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)" rules={[{ max: 30 }]}>
             <Input type="tel" maxLength={30} />
           </Form.Item>}
           <ReturnPlannedDateField supplier={supplier} existingDate={doc.header?.plannedDate} />

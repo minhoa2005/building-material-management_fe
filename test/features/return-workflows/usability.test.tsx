@@ -77,8 +77,8 @@ it('fills and locks the customer name from a Goods Issue snapshot', async () => 
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '2' } });
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách phiếu PX-01'));
   expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toBeDisabled();
-  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toHaveValue('0900000000');
-  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)' })).toHaveValue('0900000000');
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)' })).toBeEnabled();
 });
 it('searches a customer-return source by external order reference and labels the selected PXB', async () => {
   state.sourceRows = [{ _id: 'source', documentNo: 'PXB-K01-000001', referenceNo: 'DEMO-XUAT-TRUNG-01', name: 'Gạch mẫu', manufacturerLot: 'LOT-01', qtyBase: '8', availableQty: '8', unit: 'Viên' }];
@@ -185,7 +185,7 @@ it.each([
     name: 'Gạch mẫu', qtyBase: '10', availableQty: '6', unit: 'Viên', sourceLots: [{ lotId: 'lot', manufacturerLot: 'LOT-01', quantityBase: '10', availableQty: '6' }] }];
   render(<MemoryRouter initialEntries={['/returns/create?' + link]}><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên khách hàng' })).toHaveValue('Khách A'));
-  expect(screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' })).toHaveValue('0901234567');
+  expect(screen.getByRole('textbox', { name: 'Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)' })).toHaveValue('0901234567');
   expect(screen.getByText('ĐBH-01')).toBeVisible();
   if (expectedWarehouse) expect(screen.getByText(expectedWarehouse)).toBeVisible();
   else {
@@ -222,7 +222,7 @@ it('submits two goods issues under the selected purchase request', async () => {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Yêu cầu mua hàng' }));
   fireEvent.click(await screen.findByText('ĐBH-01'));
   const customer = screen.getByRole('textbox', { name: 'Tên khách hàng' });
-  const phone = screen.getByRole('textbox', { name: 'Số điện thoại khách (không bắt buộc)' });
+  const phone = screen.getByRole('textbox', { name: 'Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)' });
   expect(customer).toHaveValue('Khách theo yêu cầu');
   expect(customer).toBeDisabled();
   expect(phone).toHaveValue('0901234567');
