@@ -1,3 +1,5 @@
+import { formatViQty } from '@shared/lib/unitQuantity';
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks';
 import { baseToUnitQty, formatCurrency, normalizeQuantity, vnToday, VND_ONLY } from '@shared/lib';
@@ -44,8 +46,7 @@ import {
   maxEnteredQty,
   maxEnteredQtyInGroup,
   orderedBaseNote,
-  orderedBaseQuantity,
-  parseDecimalToScaled,
+  parsePurchaseDecimal,
   quantityLimitText,
   rrLineAllowance,
   sumLineAmounts,
@@ -82,11 +83,11 @@ interface LineRowState {
   baseUomCode?: string | null;
   baseUomName?: string | null;
   wholeBaseUnits?: boolean;
-  approvedQtyBase: number;
-  linkedQtyBase: number;
-  remainingQtyBase: number;
+  approvedQtyBase: string;
+  linkedQtyBase: string;
+  remainingQtyBase: string;
   /** BR-08 allowance of the RR line against every other live PO line. */
-  allowance: { remaining: number; looseCap: number };
+  allowance: ReturnType<typeof rrLineAllowance>;
   approvedSourceQty: string;
   linkedSourceQty: string;
   remainingSourceQty: string;
@@ -185,9 +186,9 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     const links = activeReplenishment?.purchaseLineLinks || [];
     const rows: LineRowState[] = (activeReplenishment?.lines ?? [])
       .map((line) => {
-        const approvedBase = Number(line.approvedQtyBase || 0);
+        const approvedBase = line.approvedQtyBase ?? '0';
         const lineLinks = links.filter((link) => link.replenishmentLineId === line.id);
-        const linkedBase = lineLinks.reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
+        const linkedBase = lineLinks.reduce((sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)), new ExactDecimal(0)).toFixed();
         const allowance = rrLineAllowance(line.approvedQtyBase, lineLinks, line.product?.wholeBaseUnits !== false);
         const remainingBase = allowance.remaining;
 
@@ -245,13 +246,13 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           approvedSourceQty,
           linkedSourceQty,
           remainingSourceQty,
-          enteredQty: String(prefillQty || ''),
+          enteredQty: prefillQty === '0' ? '' : prefillQty,
           unitPurchasePrice: '',
           note: '',
-          selected: remainingBase > 0,
+          selected: remainingBase !== '0',
         };
       })
-      .filter((row) => row.approvedQtyBase > 0);
+      .filter((row) => exactOrZero(row.approvedQtyBase).gt(0));
 
     setPreviousSource(sourceKey);
     setSubmitAttempted(false);
@@ -289,7 +290,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     const isCarton = Boolean(unit ? unit.isCarton : isSource ? row.sourceIsCarton : false);
     const roundArea = isSource ? row.sourceRoundArea : Boolean(row.wholeBaseUnits !== false && unit?.areaMm2 != null && uomCode !== row.baseUomCode);
     const { exact, packaged } = maxEnteredQty(row.remainingQtyBase, factor, roundArea, isCarton);
-    const enteredQty = String((isCarton ? packaged : exact) || '');
+    const enteredQty = (isCarton ? packaged : exact).replace(/^0$/, '');
     const nextUomName = unit ? formatUomLabel(unit, row.sourceUomName) : row.sourceUomName;
     setLineRows((prev) => prev.map((r) => r.rowKey === row.rowKey ? {
       ...r, uomCode, factor, roundArea, isCarton, enteredQty, uomName: nextUomName,
@@ -305,22 +306,26 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     const isCarton = Boolean(unit ? unit.isCarton : row.isCarton);
     const isBase = row.uomCode === row.baseUomCode;
     const isWhole = isCarton || (isBase && row.wholeBaseUnits !== false);
-    const parsedQty = parseDecimalToScaled(row.enteredQty);
+    const parsedQty = parsePurchaseDecimal(row.enteredQty);
     const showInvalidQty = Boolean(row.touchedQty || submitAttempted);
     const limit = limitsFor(row);
 
     let qtyError: string | undefined;
-    if (parsedQty === null || parsedQty <= 0n) {
+    if (!parsedQty?.gt(0)) {
       if (showInvalidQty) {
         qtyError = 'Số lượng phải lớn hơn 0 (tối đa 6 chữ số thập phân)';
       }
-    } else if (isWhole && parsedQty % 1_000_000n !== 0n) {
+    } else if (isWhole && !parsedQty.isInteger()) {
       qtyError = isCarton ? 'Số thùng phải là số nguyên' : 'Số lượng theo đơn vị gốc phải là số nguyên';
     } else if (exceedsQuantityLimit(parsedQty, limit)) {
       qtyError = quantityLimitText(limit, row.uomName);
-    } else if (row.roundArea) {
-      const ordered = orderedBaseQuantity(row.enteredQty, row.factor, true, row.allowance.looseCap);
-      if (ordered && Number(ordered.over) > 0) {
+    } else {
+      const normalized = normalizeQuantity(row.enteredQty, {
+        basePerUnit: row.factor, isCarton, isBase, areaMm2: row.roundArea ? '1' : null,
+      }, row.wholeBaseUnits !== false);
+      if (normalized.error) {
+        qtyError = normalized.error;
+      } else if (row.roundArea && exactOrZero(normalized.qtyBase).gt(row.allowance.looseCap)) {
         qtyError = quantityLimitText(limit, row.uomName);
       }
     }
@@ -373,7 +378,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         return {
           ...r,
           selected: checked,
-          enteredQty: checked && !r.enteredQty ? String(limitsFor(r).exact || limitsFor(r).packaged || '') : r.enteredQty,
+          enteredQty: checked && !r.enteredQty ? (limitsFor(r).exact === '0' ? limitsFor(r).packaged : limitsFor(r).exact).replace(/^0$/, '') : r.enteredQty,
         };
       }),
     );
@@ -381,7 +386,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
   const handleSelectAll = (checked: boolean) => {
     setLineRows((prev) =>
-      prev.map((r) => (r.remainingQtyBase > 0 ? { ...r, selected: checked } : r)),
+      prev.map((r) => (r.remainingQtyBase !== '0' ? { ...r, selected: checked } : r)),
     );
   };
 
@@ -416,8 +421,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
     for (const line of selectedLines) {
       if (!priceUnitFor(line) || validateUnitPrice(line.unitPurchasePrice)) hasPriceError = true;
-      const parsed = parseDecimalToScaled(line.enteredQty);
-      if (parsed === null || parsed <= 0n) {
+      const parsed = parsePurchaseDecimal(line.enteredQty);
+      if (!parsed?.gt(0)) {
         hasQtyError = true;
       }
       if (validateLineNote(line.note)) {
@@ -524,7 +529,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         <div className="flex items-center justify-center">
           <Checkbox
             aria-label="Chọn tất cả mặt hàng"
-            checked={lineRows.length > 0 && lineRows.every((r) => r.selected || r.remainingQtyBase <= 0)}
+            checked={lineRows.length > 0 && lineRows.every((r) => r.selected || r.remainingQtyBase === '0')}
             onChange={(e) => handleSelectAll(e.target.checked)}
           />
         </div>
@@ -538,7 +543,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           <Checkbox
             aria-label={`Chọn mặt hàng ${row.productSku}`}
             checked={row.selected}
-            disabled={row.remainingQtyBase <= 0}
+            disabled={row.remainingQtyBase === '0'}
             onChange={(e) => handleRowSelect(row.rowKey, e.target.checked)}
           />
         </div>
@@ -579,7 +584,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       className: 'align-top',
       render: (_, row) => {
         const fmt = (val: string | number) =>
-          Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+          formatViQty(val);
         const diffUnit = Boolean(row.sourceUomCode !== row.baseUomCode && row.baseUomName);
         const baseLabel = row.baseUomName || row.sourceUomName;
         return (
@@ -592,7 +597,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 {fmt(row.approvedQtyBase)} {row.baseUomName}
               </div>
             )}
-            {row.linkedQtyBase > 0 && (
+            {exactOrZero(row.linkedQtyBase).gt(0) && (
               <div className="pt-1 mt-1 border-t border-border-divider space-y-0.5 text-(length:--font-size-sm) tabular-nums">
                 <div className="text-text-secondary">
                   Đã đặt:{' '}
@@ -600,8 +605,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                     ? `${fmt(row.linkedSourceQty)} ${row.sourceUomName} (${fmt(row.linkedQtyBase)} ${row.baseUomName})`
                     : `${fmt(row.linkedQtyBase)} ${baseLabel}`}
                 </div>
-                <div className={row.remainingQtyBase > 0 ? 'font-semibold text-brand' : 'font-medium text-text-secondary'}>
-                  {row.remainingQtyBase > 0
+                <div className={row.remainingQtyBase !== '0' ? 'font-semibold text-brand' : 'font-medium text-text-secondary'}>
+                  {row.remainingQtyBase !== '0'
                     ? diffUnit
                       ? `Còn lại: ${fmt(row.remainingSourceQty)} ${row.sourceUomName} (${fmt(row.remainingQtyBase)} ${row.baseUomName})`
                       : `Còn lại: ${fmt(row.remainingQtyBase)} ${baseLabel}`
@@ -654,14 +659,14 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               aria-label={`Số lượng đặt mua ${row.productSku}`}
               type="number"
               min={0.000001}
-              max={Math.max(limit.exact, limit.packaged)}
+              max={ExactDecimal.max(limit.exact, limit.packaged).toFixed()}
               aria-invalid={Boolean(qtyError)}
               aria-describedby={hintId}
               status={qtyError ? 'error' : undefined}
               step="any"
               placeholder="Nhập SL..."
               value={row.enteredQty}
-              disabled={!row.selected || row.remainingQtyBase <= 0}
+              disabled={!row.selected || row.remainingQtyBase === '0'}
               onChange={(e) => handleQtyChange(row.rowKey, e.target.value)}
               onBlur={() => handleQtyBlur(row)}
               className="w-full text-right font-medium tabular-nums"
@@ -671,7 +676,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               id={hintId}
               className={`mt-1 text-(length:--font-size-sm) leading-normal text-right tabular-nums ${qtyError ? 'text-status-danger' : 'text-text-secondary'}`}
             >
-              {row.remainingQtyBase <= 0
+              {row.remainingQtyBase === '0'
                 ? 'Đã lập đủ PO'
                 : qtyError ?? quantityLimitText(limit, row.uomName)}
             </div>
@@ -740,7 +745,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               value={row.note}
               maxLength={MAX_LINE_NOTE_LENGTH}
               placeholder="VD: Lô TA2311..."
-              disabled={!row.selected || row.remainingQtyBase <= 0}
+              disabled={!row.selected || row.remainingQtyBase === '0'}
               onChange={(e) => handleNoteChange(row.rowKey, e.target.value)}
             />
             {noteError && <div className="text-(length:--font-size-sm) text-status-danger mt-1 leading-normal">{noteError}</div>}

@@ -1,3 +1,4 @@
+import { exactOrZero } from "@shared/lib/exactDecimal";
 import React, { useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -98,7 +99,7 @@ function defaultLines(
     const headroom = context.quantities?.find(
       (row) => row && row.lineId === line._id,
     )?.acceptanceHeadroomQtyBase;
-    if (!headroom || Number(headroom) <= 0) return [];
+    if (!exactOrZero(headroom).gt(0)) return [];
     return [
       {
         poLineId: line._id,
@@ -626,7 +627,7 @@ const InspectionFormContent: React.FC = () => {
     const total = sumQuantities(context, matched);
     const hasQty =
       matched.length > 0 &&
-      (total.base > 0 || matched.some((l) => Number(l.enteredQty) > 0));
+      (exactOrZero(total.base).gt(0) || matched.some((l) => exactOrZero(l.enteredQty).gt(0)));
     return { matched, hasQty, text: describeQuantities(total) };
   };
   const acceptedSummary = summarizeDecision("ACCEPT");

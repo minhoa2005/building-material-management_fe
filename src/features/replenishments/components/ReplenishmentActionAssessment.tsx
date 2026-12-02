@@ -1,3 +1,4 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useState } from 'react';
 import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Input, Tag } from '@shared/ui';
@@ -174,7 +175,7 @@ export function ReplenishmentActionAssessment({
                 </div>
                 <p className="text-xs text-text-secondary pl-2 tabular-nums">
                   Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> {line?.baseUom?.code}.
-                  {row.minimumQtyBase != null && Number(row.minimumQtyBase) > 0 ? (
+                  {row.minimumQtyBase != null && exactOrZero(row.minimumQtyBase).gt(0) ? (
                     <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> {line?.baseUom?.code})</>
                   ) : null}
                 </p>
@@ -188,7 +189,7 @@ export function ReplenishmentActionAssessment({
               </div>
             )}
 
-            {Number(row.otherWarehouseAvailableQtyBase || 0) > 0 && (
+            {exactOrZero(row.otherWarehouseAvailableQtyBase).gt(0) && (
               <p className="text-xs text-text-secondary pl-2 pt-1 border-t border-border-divider tabular-nums">
                 Kho khác có sẵn: <strong className="text-brand">{row.otherWarehouseAvailableQtyBase}</strong> {line?.baseUom?.code}.
               </p>

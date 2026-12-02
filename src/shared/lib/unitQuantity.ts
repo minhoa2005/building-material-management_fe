@@ -1,3 +1,6 @@
+import { ExactDecimal, parseExactDecimal } from './exactDecimal';
+import { formatDecimal } from './format';
+
 export interface UnitDescriptor {
   id?: string;
   code?: string | null;
@@ -14,63 +17,32 @@ export interface NormalizeQuantityResult {
   error?: string;
 }
 
-const SCALE_6 = 1_000_000n;
-const SCALE_12 = 1_000_000_000_000n;
-
-function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
-  const quotient = numerator / denominator;
-  const remainder = numerator % denominator;
-  return 2n * remainder >= denominator ? quotient + 1n : quotient;
+function quantity(value: string | number | null | undefined) {
+  if (typeof value === 'number') return parseExactDecimal(value)?.toDecimalPlaces(6);
+  const text = value?.trim().replace(/,/g, '.');
+  return text && /^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/.test(text) ? parseExactDecimal(text) : undefined;
 }
 
-function parseFactorAt12(factor: string | number | null | undefined): bigint | null {
-  if (factor === null || factor === undefined) return null;
-  const raw = String(factor).trim();
-  if (!raw) return null;
-  const decimal = /e/i.test(raw) ? Number(raw).toFixed(12) : raw;
-  const match = /^(\d+)(?:\.(\d{1,12}))?$/.exec(decimal);
-  if (!match) return null;
-  const [, whole, fraction = ''] = match;
-  return BigInt(whole) * SCALE_12 + BigInt(fraction.padEnd(12, '0'));
+function factor(value: UnitDescriptor['basePerUnit']) {
+  const parsed = parseExactDecimal(value);
+  return parsed?.gt(0) && parsed.decimalPlaces() <= 12 ? parsed : undefined;
 }
 
-function parseQtyAt6(raw: string | number | null | undefined): bigint | null {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw === 'number') {
-    if (!Number.isFinite(raw) || raw < 0) return null;
-    return parseQtyAt6(raw.toFixed(6));
-  }
-  const cleaned = raw.trim().replace(/,/g, '.');
-  const match = /^(?:[1-9]\d*|0)(?:\.(\d{1,6}))?$/.exec(cleaned);
-  if (!match) return null;
-  const [whole, fraction = ''] = cleaned.split('.');
-  return BigInt(whole) * SCALE_6 + BigInt(fraction.padEnd(6, '0'));
-}
-
-export function formatScaled6(scaled: bigint): string {
-  const sign = scaled < 0n ? '-' : '';
-  const abs = scaled < 0n ? -scaled : scaled;
-  const intPart = abs / SCALE_6;
-  const fracPart = abs % SCALE_6;
-  if (fracPart === 0n) return `${sign}${intPart}`;
-  const trimmedFrac = fracPart.toString().padStart(6, '0').replace(/0+$/, '');
-  return `${sign}${intPart}.${trimmedFrac}`;
-}
+export const formatScaled6 = (scaled: bigint) => new ExactDecimal(scaled.toString()).div(1_000_000).toFixed();
 
 export function formatViQty(
   value: string | number | null | undefined,
   maxFractionDigits = 6,
 ): string {
   if (value === null || value === undefined || value === '') return '—';
-  const num = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '.'));
-  if (!Number.isFinite(num)) return String(value);
-  return num.toLocaleString('vi-VN', { maximumFractionDigits: maxFractionDigits });
+  const parsed = parseExactDecimal(String(value).replace(/,/g, '.'));
+  return parsed ? formatDecimal(parsed.toDecimalPlaces(maxFractionDigits).toFixed()) : String(value);
 }
 
 function isUnitBase(unit?: UnitDescriptor | null): boolean {
   if (!unit) return false;
   if (unit.isBase !== undefined) return unit.isBase;
-  return !unit.isCarton && unit.areaMm2 == null && Number(unit.basePerUnit ?? 1) === 1;
+  return !unit.isCarton && unit.areaMm2 == null && parseExactDecimal(unit.basePerUnit ?? 1)?.eq(1) === true;
 }
 
 export function isWholeUnit(unit?: UnitDescriptor | null, wholeBaseUnits = true): boolean {
@@ -117,60 +89,38 @@ export function normalizeQuantity(
     return { enteredQty: cleaned, qtyBase: '0', error: 'Nhập số dương, tối đa 6 số lẻ.' };
   }
 
-  const qtyAt6 = parseQtyAt6(cleaned);
-  if (qtyAt6 === null || qtyAt6 <= 0n) {
+  const entered = quantity(cleaned);
+  if (!entered?.gt(0)) {
     return { enteredQty: cleaned, qtyBase: '0', error: 'Số lượng phải lớn hơn 0.' };
   }
 
-  const factorAt12 = parseFactorAt12(unit?.basePerUnit ?? '1');
-  if (factorAt12 === null || factorAt12 <= 0n) {
+  const ratio = factor(unit?.basePerUnit ?? '1');
+  if (!ratio) {
     return { enteredQty: cleaned, qtyBase: '0', error: 'Thiếu hệ số quy đổi.' };
   }
 
+  const product = entered.mul(ratio);
   if (roundsAreaUnit(unit, wholeBaseUnits)) {
-    const rawBaseAt6 = divRoundHalfUp(qtyAt6 * factorAt12, SCALE_12);
-    const baseInt = (rawBaseAt6 + SCALE_6 - 1n) / SCALE_6;
-    const baseAt6 = baseInt * SCALE_6;
-    const normalizedAt6 = divRoundHalfUp(baseAt6 * SCALE_12, factorAt12);
-
-    // Verify reverse conversion matches BE normalizedEnteredQty invariant.
-    const recheckRawAt6 = divRoundHalfUp(normalizedAt6 * factorAt12, SCALE_12);
-    const recheckBaseInt = (recheckRawAt6 + SCALE_6 - 1n) / SCALE_6;
-    if (recheckBaseInt !== baseInt) {
+    const base = product.toDecimalPlaces(6).ceil();
+    const normalized = base.div(ratio).toDecimalPlaces(6);
+    const result = { enteredQty: normalized.toFixed(), qtyBase: base.toFixed() };
+    if (!normalized.mul(ratio).toDecimalPlaces(6).ceil().eq(base)) {
       return {
-        enteredQty: formatScaled6(normalizedAt6),
-        qtyBase: baseInt.toString(),
+        ...result,
         error: 'Số lượng diện tích không thể biểu diễn chính xác lượng gốc với 6 chữ số thập phân',
       };
     }
-
-    return {
-      enteredQty: formatScaled6(normalizedAt6),
-      qtyBase: baseInt.toString(),
-    };
+    return result;
   }
 
-  const prodAt18 = qtyAt6 * factorAt12;
-  const baseAt6 = divRoundHalfUp(prodAt18, SCALE_12);
-  if (wholeBaseUnits !== false && baseAt6 % SCALE_6 !== 0n) {
-    return {
-      enteredQty: formatScaled6(qtyAt6),
-      qtyBase: formatScaled6(baseAt6),
-      error: 'Lượng quy đổi phải là số nguyên đơn vị gốc.',
-    };
+  const result = { enteredQty: entered.toFixed(), qtyBase: product.toDecimalPlaces(6).toFixed() };
+  if (wholeBaseUnits && !product.isInteger()) {
+    return { ...result, error: 'Lượng quy đổi phải là số nguyên đơn vị gốc.' };
   }
-  if (wholeBaseUnits === false && prodAt18 % SCALE_12 !== 0n) {
-    return {
-      enteredQty: formatScaled6(qtyAt6),
-      qtyBase: formatScaled6(baseAt6),
-      error: 'Lượng duyệt theo đơn vị cơ bản vượt 6 số lẻ; hãy điều chỉnh lượng nhập.',
-    };
+  if (!wholeBaseUnits && product.decimalPlaces() > 6) {
+    return { ...result, error: 'Lượng duyệt theo đơn vị cơ bản vượt 6 số lẻ; hãy điều chỉnh lượng nhập.' };
   }
-
-  return {
-    enteredQty: formatScaled6(qtyAt6),
-    qtyBase: formatScaled6(baseAt6),
-  };
+  return result;
 }
 
 /** Converts a base quantity back to the target unit at six decimal places. */
@@ -180,15 +130,11 @@ export function baseToUnitQty(
   _wholeBaseUnits = true,
   rounding: 'nearest' | 'down' = 'nearest',
 ): string {
-  const baseAt6 = parseQtyAt6(qtyBase);
-  if (baseAt6 === null) return '';
-  if (baseAt6 === 0n) return '0';
-  const factorAt12 = parseFactorAt12(unit?.basePerUnit ?? '1');
-  if (factorAt12 === null || factorAt12 <= 0n) return formatScaled6(baseAt6);
-  if (factorAt12 === SCALE_12) return formatScaled6(baseAt6);
-  const numerator = baseAt6 * SCALE_12;
-  const convertedAt6 = rounding === 'down' ? numerator / factorAt12 : divRoundHalfUp(numerator, factorAt12);
-  return formatScaled6(convertedAt6);
+  const base = parseExactDecimal(typeof qtyBase === 'string' ? qtyBase.replace(/,/g, '.') : qtyBase);
+  if (!base || base.lt(0)) return '';
+  const ratio = factor(unit?.basePerUnit ?? '1');
+  const mode = rounding === 'down' ? ExactDecimal.ROUND_DOWN : ExactDecimal.ROUND_HALF_UP;
+  return ratio ? base.div(ratio).toDecimalPlaces(6, mode).toFixed() : base.toFixed();
 }
 
 /**
@@ -201,51 +147,40 @@ export function quantityBreakdown(
   perCarton?: number | string | null,
   wholeBaseUnits = true,
 ): string | null {
-  const baseNum =
-    typeof qtyBase === 'number'
-      ? qtyBase
-      : Number(String(qtyBase ?? '').trim().replace(/,/g, '.'));
-  if (!(baseNum > 0) || !Number.isFinite(baseNum)) return null;
+  const base = parseExactDecimal(String(qtyBase ?? '').replace(/,/g, '.'));
+  if (!base?.gt(0)) return null;
 
-  const baseUnit =
-    units.find((u) => isUnitBase(u)) ??
-    units.find((u) => !u.isCarton && u.areaMm2 == null && Number(u.basePerUnit ?? 1) === 1) ??
-    units[0];
+  const baseUnit = units.find(isUnitBase) ?? units.find(
+    (u) => !u.isCarton && u.areaMm2 == null && parseExactDecimal(u.basePerUnit ?? 1)?.eq(1),
+  ) ?? units[0];
   const baseLabel = baseUnit?.name || baseUnit?.code || 'Viên';
 
   const cartonUnit = units.find((u) => u.isCarton);
-  let cartonFactor = 0;
-  if (perCarton === null) {
-    cartonFactor = 0;
-  } else if (perCarton !== undefined && Number(perCarton) > 0) {
-    cartonFactor = Number(perCarton);
-  } else if (cartonUnit && Number(cartonUnit.basePerUnit) > 0) {
-    cartonFactor = Number(cartonUnit.basePerUnit);
-  }
+  const cartonFactor = perCarton === null ? undefined : factor(perCarton) ?? factor(cartonUnit?.basePerUnit);
   const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Thùng';
 
   const segments: string[] = [];
 
-  if (cartonFactor > 0) {
-    const cartons = Math.floor(baseNum / cartonFactor + 1e-9);
-    const loose = Number((baseNum - cartons * cartonFactor).toFixed(6));
-    if (cartons > 0) {
+  if (cartonFactor) {
+    const cartons = base.divToInt(cartonFactor);
+    const loose = base.mod(cartonFactor);
+    if (cartons.gt(0)) {
       segments.push(
-        loose > 0
-          ? `${formatViQty(cartons)} ${cartonLabel} + ${formatViQty(loose)} ${baseLabel}`
-          : `${formatViQty(cartons)} ${cartonLabel}`,
+        loose.gt(0)
+          ? `${formatViQty(cartons.toFixed())} ${cartonLabel} + ${formatViQty(loose.toFixed())} ${baseLabel}`
+          : `${formatViQty(cartons.toFixed())} ${cartonLabel}`,
       );
     }
   }
 
-  segments.push(`${formatViQty(baseNum)} ${baseLabel}`);
+  segments.push(`${formatViQty(base.toFixed())} ${baseLabel}`);
 
   for (const u of units) {
     if (u === baseUnit || u.isCarton || (baseUnit?.code && u.code === baseUnit.code)) continue;
-    if (!(Number(u.basePerUnit) > 0)) continue;
+    if (!factor(u.basePerUnit)) continue;
     const uQty = baseToUnitQty(qtyBase, u, wholeBaseUnits);
     const uLabel = u.name || u.code || '';
-    if (uQty && Number(uQty) > 0) {
+    if (parseExactDecimal(uQty)?.gt(0)) {
       segments.push(`${formatViQty(uQty)} ${uLabel}`.trim());
     }
   }

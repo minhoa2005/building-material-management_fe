@@ -1,3 +1,4 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckOutlined, CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -200,7 +201,7 @@ export function PurchaseReceiptReview({
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
-            {baseUnit && perPackage != null && Number(perPackage) > 0 && (
+            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
               </div>
@@ -222,7 +223,7 @@ export function PurchaseReceiptReview({
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
               {formatQuantity(line.qtyBase, baseUnit)}
             </div>
-            {baseUnit && perPackage != null && Number(perPackage) > 0 && (
+            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>

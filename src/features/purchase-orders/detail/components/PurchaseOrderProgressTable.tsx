@@ -1,3 +1,5 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
+import { formatViQty } from '@shared/lib/unitQuantity';
 import React from 'react';
 import { Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
@@ -82,9 +84,9 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         const cancelledQty = q.cancelledQtyBase ?? '0';
 
         const isCompleted =
-          Number(outstandingQty) <= 0 &&
-          Number(receivedQty) > 0 &&
-          Number(draftCommitmentQty) <= 0;
+          exactOrZero(outstandingQty).lte(0) &&
+          exactOrZero(receivedQty).gt(0) &&
+          exactOrZero(draftCommitmentQty).lte(0);
 
         const unitPurchasePrice = canSeeFinancials
           ? ((snapshot?.unitPurchasePrice as string | undefined) ?? line?.unitPurchasePrice ?? null)
@@ -147,7 +149,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         draftCommitmentQty: '0',
         outstandingQty,
         cancelledQty: '0',
-        isCompleted: Number(outstandingQty) <= 0 && Number(receivedQty) > 0,
+        isCompleted: exactOrZero(outstandingQty).lte(0) && exactOrZero(receivedQty).gt(0),
         quantityState: line.quantityState,
       };
     });
@@ -192,7 +194,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           <div className="tabular-nums">
             <div className="font-semibold text-text-main">{r.orderUnitQty}</div>
             <div className="text-(length:--font-size-sm) text-text-secondary">
-              = {Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {r.uom}
+              = {formatViQty(val)} {r.uom}
             </div>
           </div>
         ) : (
@@ -212,7 +214,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
-            Number(val) > 0 ? 'text-text-main' : 'text-text-secondary'
+            exactOrZero(val).gt(0) ? 'text-text-main' : 'text-text-secondary'
           }`}
         >
           <span>{val}</span>
@@ -230,7 +232,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       render: (val, r) => (
         <span
           className={`tabular-nums ${
-            Number(val) > 0 ? 'font-medium text-text-main' : 'text-text-secondary'
+            exactOrZero(val).gt(0) ? 'font-medium text-text-main' : 'text-text-secondary'
           }`}
         >
           <span>{val}</span>
@@ -248,7 +250,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       render: (val, r) => (
         <span
           className={`tabular-nums font-semibold ${
-            Number(val) > 0 ? 'text-brand' : 'text-text-secondary'
+            exactOrZero(val).gt(0) ? 'text-brand' : 'text-text-secondary'
           }`}
         >
           <span>{val}</span>
@@ -266,7 +268,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       render: (val, r) => (
         <span
           className={`tabular-nums ${
-            Number(val) > 0 ? 'text-status-danger font-medium' : 'text-text-secondary'
+            exactOrZero(val).gt(0) ? 'text-status-danger font-medium' : 'text-text-secondary'
           }`}
         >
           <span>{val}</span>
@@ -309,16 +311,16 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           return <Tag color="orange" className="text-(length:--font-size-sm) text-text-main!">Chưa đủ căn cứ</Tag>;
         }
         // Nothing left to receive because the remainder was short-closed, fully or after a partial receipt.
-        if (Number(r.cancelledQty) > 0 && Number(r.outstandingQty) <= 0 && Number(r.draftCommitmentQty) <= 0) {
+        if (exactOrZero(r.cancelledQty).gt(0) && exactOrZero(r.outstandingQty).lte(0) && exactOrZero(r.draftCommitmentQty).lte(0)) {
           return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Đã chốt thiếu</Tag>;
         }
         if (r.isCompleted) {
           return <Tag color="green" className="text-(length:--font-size-sm) text-text-main!">Nhập đủ</Tag>;
         }
-        if (Number(r.receivedQty) > 0) {
+        if (exactOrZero(r.receivedQty).gt(0)) {
           return <Tag color="gold" className="text-(length:--font-size-sm) text-text-main!">Nhập 1 phần</Tag>;
         }
-        if (Number(r.draftCommitmentQty) > 0) {
+        if (exactOrZero(r.draftCommitmentQty).gt(0)) {
           return <Tag color="blue" className="text-(length:--font-size-sm) text-text-main!">Đang kiểm</Tag>;
         }
         return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Chưa nhận</Tag>;

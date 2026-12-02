@@ -1,3 +1,4 @@
+import { parseExactDecimal } from '@shared/lib/exactDecimal';
 import React from 'react';
 import { EmptyState, Tag } from '@shared/ui';
 import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
@@ -158,14 +159,9 @@ export const ReplenishmentHistoryTab: React.FC<ReplenishmentHistoryTabProps> = (
                           matchingLine.product?.wholeBaseUnits,
                         )
                       : null;
-                    const requestedBase = matchingLine ? Number(matchingLine.qtyBase || 0) : null;
-                    const approvedBase = l.approvedQtyBase != null ? Number(l.approvedQtyBase) : null;
-                    const isReduced =
-                      requestedBase != null &&
-                      approvedBase != null &&
-                      Number.isFinite(requestedBase) &&
-                      Number.isFinite(approvedBase) &&
-                      approvedBase < requestedBase;
+                    const requested = parseExactDecimal(matchingLine?.qtyBase);
+                    const approved = parseExactDecimal(l.approvedQtyBase);
+                    const isReduced = requested && approved?.lt(requested);
                     const lineReason = l.reason?.trim();
                     const showLineReason = Boolean(
                       lineReason &&

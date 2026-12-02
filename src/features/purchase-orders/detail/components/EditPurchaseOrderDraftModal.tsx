@@ -1,3 +1,5 @@
+import { formatViQty } from '@shared/lib/unitQuantity';
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
@@ -18,8 +20,7 @@ import {
   maxEnteredQty,
   maxEnteredQtyInGroup,
   orderedBaseNote,
-  orderedBaseQuantity,
-  parseDecimalToScaled,
+  parsePurchaseDecimal,
   sumLineAmounts,
   quantityLimitText,
   rrLineAllowance,
@@ -130,7 +131,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     if (!factor) return null;
     const otherLinks = (rrDetailRes?.data?.purchaseLineLinks ?? [])
       .filter((link) => link.replenishmentLineId === source.id && link.purchaseOrder?.id !== order.id);
-    const otherLinkedBase = otherLinks.reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
+    const otherLinkedBase = otherLinks.reduce((sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)), new ExactDecimal(0)).toFixed();
     const areaMm2 = isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
     const isCarton = Boolean(unit ? unit.isCarton : isSource ? source.enteredUom?.isCarton : false);
     const isBase = unitCode === source.baseUom?.code;
@@ -147,7 +148,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const handleUnitChange = (line: DraftLineState, enteredUomCode: string) => {
     const ctx = limitContextFor(line, enteredUomCode);
     if (!ctx) return;
-    const enteredQty = String((ctx.isCarton ? ctx.prefill.packaged : ctx.prefill.exact) || '');
+    const enteredQty = (ctx.isCarton ? ctx.prefill.packaged : ctx.prefill.exact).replace(/^0$/, '');
     setDraftLines((prev) => prev.map((l) => l.localKey === line.localKey ? { ...l, enteredUomCode, enteredQty } : l));
   };
 
@@ -165,28 +166,33 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const getLineValidation = (line: DraftLineState) => {
     const context = limitContextFor(line);
     const limit = context?.limit ?? null;
-    const parsedQty = parseDecimalToScaled(line.enteredQty);
+    const parsedQty = parsePurchaseDecimal(line.enteredQty);
     const showInvalidQty = Boolean(line.touchedQty || submitAttempted);
 
     let qtyError: string | undefined;
-    if (parsedQty === null || parsedQty <= 0n) {
+    if (!parsedQty?.gt(0)) {
       if (showInvalidQty) {
         qtyError = 'Nhập số lượng lớn hơn 0, dùng dấu chấm cho phần thập phân.';
       }
     } else if (
       context &&
       (context.isCarton || (context.isBase && context.wholeBaseUnits)) &&
-      parsedQty % 1_000_000n !== 0n
+      !parsedQty.isInteger()
     ) {
       qtyError = context.isCarton
         ? 'Số thùng phải là số nguyên'
         : 'Số lượng theo đơn vị gốc phải là số nguyên';
     } else if (limit && exceedsQuantityLimit(parsedQty, limit)) {
       qtyError = quantityLimitText(limit, unitNameFor(line));
-    } else if (context?.roundArea) {
-      const ordered = orderedBaseQuantity(line.enteredQty, context.factor, true, context.remainingBase);
-      if (ordered && Number(ordered.over) > 0) {
-        qtyError = limit ? quantityLimitText(limit, unitNameFor(line)) : 'Số lượng đặt mua vượt giới hạn.';
+    } else if (context) {
+      const normalized = normalizeQuantity(line.enteredQty, {
+        basePerUnit: context.factor, isCarton: context.isCarton, isBase: context.isBase,
+        areaMm2: context.roundArea ? '1' : null,
+      }, context.wholeBaseUnits);
+      if (normalized.error) {
+        qtyError = normalized.error;
+      } else if (context.roundArea && exactOrZero(normalized.qtyBase).gt(context.remainingBase)) {
+        qtyError = quantityLimitText(context.limit, unitNameFor(line));
       }
     }
     const priceError = submitAttempted || line.unitPurchasePrice ? validateUnitPrice(line.unitPurchasePrice) : undefined;
@@ -252,8 +258,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       }
 
       const invalidQty = draftLines.some((line) => {
-        const parsed = parseDecimalToScaled(line.enteredQty);
-        return parsed === null || parsed <= 0n;
+        const parsed = parsePurchaseDecimal(line.enteredQty);
+        return !parsed?.gt(0);
       });
       if (invalidQty) {
         setError('Vui lòng kiểm tra lại số lượng đặt mua ở các dòng.');
@@ -606,11 +612,11 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       return (
                         <>
                           {note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums">{note}</div>}
-                          {context.otherLinkedBase > 0 && (
+                          {exactOrZero(context.otherLinkedBase).gt(0) && (
                             <div className="mt-0.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                              Đã duyệt: {Number(context.source.approvedQtyBase || 0).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                              Đã duyệt: {formatViQty(context.source.approvedQtyBase ?? '0')} {baseLabel}
                               {' · '}
-                              Đơn khác đã đặt: {context.otherLinkedBase.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                              Đơn khác đã đặt: {formatViQty(context.otherLinkedBase)} {baseLabel}
                             </div>
                           )}
                         </>

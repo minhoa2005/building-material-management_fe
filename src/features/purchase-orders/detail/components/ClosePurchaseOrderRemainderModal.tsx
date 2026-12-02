@@ -1,3 +1,4 @@
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeftOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
@@ -6,7 +7,7 @@ import {
   type ClosePurchaseOrderRemainderInput,
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
-import { formatScaledDecimal, parseDecimalToScaled } from '../../components/purchaseOrderLineUtils';
+import { parsePurchaseDecimal } from '../../components/purchaseOrderLineUtils';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
 
@@ -16,20 +17,18 @@ export interface ClosePurchaseOrderRemainderModalProps {
 }
 
 /** Remainder the server lets us close: outstanding minus quantity already on draft receipts. */
-function closableScaled(line: PurchaseOrderDetail['lines'][number]): bigint {
-  const outstanding = parseDecimalToScaled(line.outstandingQtyBase ?? '0') ?? 0n;
-  const drafts = parseDecimalToScaled(line.openDraftCommitmentQtyBase ?? '0') ?? 0n;
-  return outstanding > drafts ? outstanding - drafts : 0n;
+function closableQuantity(line: PurchaseOrderDetail['lines'][number]) {
+  return ExactDecimal.max(0, exactOrZero(line.outstandingQtyBase).minus(exactOrZero(line.openDraftCommitmentQtyBase)));
 }
 
 export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurchaseOrderRemainderModalProps) {
   const [close, { isLoading }] = useClosePurchaseOrderRemainderMutation();
   const lines = useMemo(
-    () => order.lines.map(line => ({ line, closable: closableScaled(line) })).filter(row => row.closable > 0n),
+    () => order.lines.map(line => ({ line, closable: closableQuantity(line) })).filter(row => row.closable.gt(0)),
     [order.lines],
   );
   const [quantities, setQuantities] = useState<Record<string, string>>(
-    () => Object.fromEntries(lines.map(({ line, closable }) => [line.lineId, formatScaledDecimal(closable)])),
+    () => Object.fromEntries(lines.map(({ line, closable }) => [line.lineId, closable.toFixed()])),
   );
   const [reason, setReason] = useState('');
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
@@ -41,12 +40,12 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<ClosePurchaseOrderRemainderInput | null>(null);
 
-  const lineError = (lineId: string, closable: bigint) => {
+  const lineError = (lineId: string, closable: ReturnType<typeof closableQuantity>) => {
     const value = quantities[lineId]?.trim() ?? '';
     if (!value) return undefined;
-    const scaled = parseDecimalToScaled(value);
-    if (scaled === null) return 'Nhập số từ 0 trở lên, tối đa 6 chữ số thập phân';
-    if (scaled > closable) return `Tối đa ${formatScaledDecimal(closable)}`;
+    const scaled = parsePurchaseDecimal(value);
+    if (!scaled) return 'Nhập số từ 0 trở lên, tối đa 6 chữ số thập phân';
+    if (scaled.gt(closable)) return `Tối đa ${closable.toFixed()}`;
     return undefined;
   };
 
@@ -57,7 +56,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       if (lines.some(({ line, closable }) => lineError(line.lineId, closable))) return;
       const selected = lines
         .map(({ line }) => ({ poLineId: line.lineId, qtyBase: quantities[line.lineId]?.trim() ?? '' }))
-        .filter(row => (parseDecimalToScaled(row.qtyBase) ?? 0n) > 0n);
+        .filter(row => parsePurchaseDecimal(row.qtyBase)?.gt(0));
       if (!selected.length) {
         setError('Nhập lượng chốt thiếu cho ít nhất một dòng.');
         return;
@@ -123,7 +122,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
                 <div className="sm:col-span-7">
                   <div className="text-sm font-medium text-text-main">{line.product.name ?? line.product.sku ?? line.lineId}</div>
                   <div className="text-sm text-text-secondary tabular-nums">
-                    Đặt {line.orderedQtyBase} {unitText}, Đã nhận {line.receivedQtyBase ?? '0'} {unitText}, Có thể chốt {formatScaledDecimal(closable)} {unitText}
+                    Đặt {line.orderedQtyBase} {unitText}, Đã nhận {line.receivedQtyBase ?? '0'} {unitText}, Có thể chốt {closable.toFixed()} {unitText}
                   </div>
                 </div>
                 <div className="sm:col-span-5">

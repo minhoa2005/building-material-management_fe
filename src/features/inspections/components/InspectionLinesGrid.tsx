@@ -1,3 +1,4 @@
+import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
 import React, { useId, useState } from "react";
 import {
   DeleteOutlined,
@@ -150,7 +151,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       return;
     }
     handleUpdateLine(index, {
-      enteredQty: String(Number((base / factor).toFixed(6))),
+      enteredQty: exactOrZero(base).div(factor).toDecimalPlaces(6).toFixed(),
       enteredUnit: unit,
     });
   };
@@ -158,13 +159,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   // A lot without carton size cannot be counted in cartons, so fall back to base units with the same total.
   const handleLotChange = (index: number, lotId: string) => {
     const current = lines[index];
+    if (!current) return;
     const noCarton = !context?.batches?.find((b) => b?.id === lotId)
       ?.piecesPerCarton;
     const base = lineQuantities(context, current).base;
-    if (current && noCarton && isCartonLine(current) && base !== undefined) {
+    if (noCarton && isCartonLine(current) && base !== undefined) {
       handleUpdateLine(index, {
         lotId,
-        enteredQty: String(Number(base.toFixed(6))),
+        enteredQty: exactOrZero(base).toDecimalPlaces(6).toFixed(),
         enteredUnit: baseUnitOf(current.poLineId),
       });
     } else {
@@ -464,7 +466,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           <div className="space-y-1 text-right">
             {readOnly ? (
               <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
-                {formatQty(Number(line.enteredQty), 6)} {lineUnit(context, line)}
+                {formatQty(line.enteredQty, 6)} {lineUnit(context, line)}
               </span>
             ) : (
               <Input
@@ -501,7 +503,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 </span>
               </div>
             )}
-            {q.sqm !== undefined && q.sqm > 0 && (
+            {exactOrZero(q.sqm).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatQty(q.sqm, 6)} m²
               </div>
@@ -582,7 +584,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               );
               const ordered = poQty?.orderedQtyBase;
               // compareWithPo is only enabled on open drafts and active corrections, so prior posted receipts always apply.
-              const received = Number(poQty?.receivedQtyBase ?? 0) || 0;
+              const received = exactOrZero(poQty?.receivedQtyBase);
               const matchingLines = lines.filter(
                 (l) =>
                   l.poLineId === line.poLineId &&
@@ -593,13 +595,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               )
                 ? sumQuantities(context, matchingLines).base
                 : undefined;
-              const actual = current === undefined ? undefined : received + current;
-              const orderedQty =
-                ordered != null &&
-                ordered.trim() !== "" &&
-                Number.isFinite(Number(ordered))
-                  ? Number(ordered)
-                  : undefined;
+              const actual = current === undefined ? undefined : received.plus(current).toFixed();
+              const orderedQty = parseExactDecimal(ordered)?.toFixed();
               return (
                 <div className={readOnly ? undefined : "flex min-h-8 items-center justify-end"}>
                   <span className="tabular-nums text-(length:--font-size-md) text-text-main">

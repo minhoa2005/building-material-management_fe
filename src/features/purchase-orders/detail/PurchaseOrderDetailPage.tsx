@@ -1,3 +1,4 @@
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -93,10 +94,10 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   const canReceive = canCreateInspection && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const summary = summaryQuery.data?.data;
   const totals = (summary?.quantities ?? []).reduce((sum, line) => ({
-    ordered: sum.ordered + Number(line.orderedQtyBase ?? 0),
-    received: sum.received + Number(line.receivedQtyBase ?? 0),
-  }), { ordered: 0, received: 0 });
-  const progress = totals.ordered > 0 ? Math.min(100, Math.round(100 * totals.received / totals.ordered)) : undefined;
+    ordered: sum.ordered.plus(exactOrZero(line.orderedQtyBase)),
+    received: sum.received.plus(exactOrZero(line.receivedQtyBase)),
+  }), { ordered: new ExactDecimal(0), received: new ExactDecimal(0) });
+  const progress = totals.ordered.gt(0) ? ExactDecimal.min(100, totals.received.div(totals.ordered).mul(100).toDecimalPlaces(0)).toFixed() : undefined;
 
   const tabItems = [
     {

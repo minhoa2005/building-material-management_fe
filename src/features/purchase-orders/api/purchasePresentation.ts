@@ -1,3 +1,4 @@
+import { formatViQty } from '@shared/lib/unitQuantity';
 import type { NativeDocument } from './nativeDocuments';
 import type { PurchaseOrderDetail,PurchaseOrderListItem } from './purchaseOrdersApi';
 /** Keep display labels separate from the persisted model: units have no catalogue ID. */
@@ -9,5 +10,5 @@ export function presentPurchaseOrder(document:NativeDocument):PurchaseOrderDetai
 /** "100 M2" when a line was ordered in a unit other than its base unit; null when they match or are unknown. */
 export function orderUnitQuantity(enteredQty?: string | null, enteredUnit?: string | null, baseUnit?: string | null): string | null {
   if (!enteredUnit || enteredQty == null || enteredQty === '' || enteredUnit === baseUnit) return null;
-  return `${Number(enteredQty).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} ${enteredUnit}`;
+  return `${formatViQty(enteredQty)} ${enteredUnit}`;
 }

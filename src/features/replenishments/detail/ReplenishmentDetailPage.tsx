@@ -1,3 +1,4 @@
+import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -92,9 +93,9 @@ const ReplenishmentDetailContent: React.FC<{
   const [selectedModalLine, setSelectedModalLine] = useState<ReplenishmentLineDetail | null>(null);
   const [sourceModalOpen, setSourceModalOpen] = useState(false);
 
-  const [approvedQtys, setApprovedQtys] = useState<Record<string, number>>(() =>
+  const [approvedQtys, setApprovedQtys] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      (storeOrder?.items || []).map((line) => [line.id, line.approvedQty ?? line.requestedQty]),
+      (storeOrder?.items || []).map((line) => [line.id, String(line.approvedQty ?? line.requestedQty)]),
     ),
   );
   const [notes, setNotes] = useState('');
@@ -243,22 +244,22 @@ const ReplenishmentDetailContent: React.FC<{
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
         const sourceLines = detailData.lines || [];
         const invalidQty = sourceLines.find((line) => {
-          const reqBase = Number(line.qtyBase || 0);
-          const value = approvedQtys[line.id] ?? reqBase;
-          return !Number.isFinite(value) || value < 0 || value > reqBase;
+          const reqBase = line.qtyBase ?? '0';
+          const value = parseExactDecimal(approvedQtys[line.id] ?? reqBase);
+          return !value || value.lt(0) || value.gt(reqBase);
         });
         if (invalidQty) {
           message.error(`Dòng ${invalidQty.lineNo}: nhập lượng duyệt từ 0 đến lượng đề nghị.`);
           return;
         }
         const lines = sourceLines.map((line) => {
-          const reqBase = Number(line.qtyBase || 0);
+          const reqBase = line.qtyBase ?? '0';
           const approvedBase = approvedQtys[line.id] ?? reqBase;
           return {
             lineId: line.id,
-            approvedQtyBase: String(approvedBase),
+            approvedQtyBase: exactOrZero(approvedBase).toFixed(),
             reason:
-              approvedBase < reqBase
+              exactOrZero(approvedBase).lt(reqBase)
                 ? lineReasons[line.id]?.trim() || ''
                 : undefined,
           };
@@ -270,7 +271,7 @@ const ReplenishmentDetailContent: React.FC<{
           );
           return;
         }
-        if (!lines.some((l) => Number(l.approvedQtyBase) > 0)) {
+        if (!lines.some((l) => exactOrZero(l.approvedQtyBase).gt(0))) {
           message.error(
             'Phải có ít nhất một dòng được duyệt số lượng lớn hơn 0. Nếu từ chối toàn bộ, vui lòng dùng nút Từ chối.',
           );
@@ -304,7 +305,10 @@ const ReplenishmentDetailContent: React.FC<{
 
     try {
       if (storeOrder) {
-        ownerStore.approveReplenishment(storeOrder.id, notes.trim(), approvedQtys);
+        const legacyQuantities = Object.fromEntries(
+          Object.entries(approvedQtys).map(([id, qty]) => [id, Number(qty)]),
+        );
+        ownerStore.approveReplenishment(storeOrder.id, notes.trim(), legacyQuantities);
       }
       reloadOrder();
       setApproveOpen(false);
@@ -507,16 +511,16 @@ const ReplenishmentDetailContent: React.FC<{
 
   const handleMatchAll = () => {
     if (detailData?.lines) {
-      const next: Record<string, number> = {};
+      const next: Record<string, string> = {};
       detailData.lines.forEach((l) => {
-        next[l.id] = Number(l.qtyBase || 0);
+        next[l.id] = l.qtyBase ?? '0';
       });
       setApprovedQtys(next);
       message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
     } else if (storeOrder?.items) {
-      const next: Record<string, number> = {};
+      const next: Record<string, string> = {};
       storeOrder.items.forEach((item) => {
-        next[item.id] = item.requestedQty;
+        next[item.id] = String(item.requestedQty);
       });
       setApprovedQtys(next);
       message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
@@ -527,9 +531,9 @@ const ReplenishmentDetailContent: React.FC<{
     const keys = detailData?.lines
       ? detailData.lines.map((l) => l.id)
       : (storeOrder?.items || []).map((i) => i.id);
-    const next: Record<string, number> = {};
+    const next: Record<string, string> = {};
     keys.forEach((k) => {
-      next[k] = 0;
+      next[k] = '0';
     });
     setApprovedQtys(next);
     message.info('Đã đặt toàn bộ số lượng duyệt về 0.');
@@ -572,40 +576,27 @@ const ReplenishmentDetailContent: React.FC<{
 
   const totalLines = detailData?.lines?.length ?? storeOrder?.items?.length ?? 0;
   const totalRequestedQtyBase = detailData?.lines
-    ? detailData.lines.reduce((sum, l) => sum + Number(l.qtyBase || l.enteredQty || 0), 0)
-    : storeOrder?.items
-      ? storeOrder.items.reduce((sum, item) => sum + item.requestedQty * (item.sqmPerBox || 1), 0)
-      : 0;
+    ? detailData.lines.reduce((sum, l) => sum.plus(exactOrZero(l.qtyBase || l.enteredQty)), new ExactDecimal(0)).toFixed()
+    : (storeOrder?.items ?? []).reduce(
+        (sum, item) => sum.plus(exactOrZero(item.requestedQty).mul(item.sqmPerBox || 1)),
+        new ExactDecimal(0),
+      ).toFixed();
 
   const approvedLineBase = (l: ReplenishmentLineDetail) =>
-    approvedQtys[l.id] != null
-      ? Number.isNaN(approvedQtys[l.id])
-        ? 0
-        : approvedQtys[l.id]
-      : Number(
-          l.approvedQtyBase ??
-            (normalizedStatus === 'APPROVED' || canApprove ? l.qtyBase : 0) ??
-            0,
-        );
+    exactOrZero(approvedQtys[l.id] ?? l.approvedQtyBase ??
+      (normalizedStatus === 'APPROVED' || canApprove ? l.qtyBase : '0')).toFixed();
 
   const totalApprovedQtyBase = detailData?.lines
-    ? detailData.lines.reduce((sum, l) => sum + approvedLineBase(l), 0)
-    : storeOrder?.items
-      ? storeOrder.items.reduce((sum, item) => {
-          const approvedVal =
-            approvedQtys[item.id] ??
-            item.approvedQty ??
-            (storeOrder.status === 'approved' ? item.requestedQty : 0);
-          return sum + Number(approvedVal || 0) * (item.sqmPerBox || 1);
-        }, 0)
-      : 0;
+    ? detailData.lines.reduce((sum, l) => sum.plus(approvedLineBase(l)), new ExactDecimal(0)).toFixed()
+    : (storeOrder?.items ?? []).reduce((sum, item) => {
+        const approved = approvedQtys[item.id] ?? item.approvedQty ??
+          (storeOrder?.status === 'approved' ? item.requestedQty : 0);
+        return sum.plus(exactOrZero(approved).mul(item.sqmPerBox || 1));
+      }, new ExactDecimal(0)).toFixed();
 
   const approvedLinesCount = detailData?.lines
-    ? detailData.lines.filter((l) => (approvedQtys[l.id] ?? l.approvedQtyBase ?? 0) > 0).length
-    : storeOrder?.items
-      ? storeOrder.items.filter((item) => (approvedQtys[item.id] ?? item.approvedQty ?? 0) > 0)
-          .length
-      : 0;
+    ? detailData.lines.filter((l) => exactOrZero(approvedQtys[l.id] ?? l.approvedQtyBase).gt(0)).length
+    : (storeOrder?.items ?? []).filter((item) => exactOrZero(approvedQtys[item.id] ?? item.approvedQty).gt(0)).length;
 
   const purchaseOrdersCount =
     detailData?.purchaseReferences?.filter(
@@ -618,13 +609,13 @@ const ReplenishmentDetailContent: React.FC<{
   const detailEligibleLines =
     detailData && normalizedStatus === 'APPROVED'
       ? detailData.lines.filter((line) => {
-          const approvedBase = Number(line.approvedQtyBase || 0);
-          if (approvedBase <= 0) return false;
+          const approvedBase = exactOrZero(line.approvedQtyBase);
+          if (!approvedBase.gt(0)) return false;
           const links = detailData.purchaseLineLinks || [];
           const linkedBase = links
             .filter((link) => link.replenishmentLineId === line.id)
-            .reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
-          return approvedBase - linkedBase > 0;
+            .reduce((sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)), new ExactDecimal(0));
+          return approvedBase.gt(linkedBase);
         })
       : [];
 

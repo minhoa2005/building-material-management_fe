@@ -1,3 +1,4 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckOutlined,
@@ -164,7 +165,7 @@ const checkEvaluationWarnings = (
         : null;
       // No lot data here: a chosen lot skips carton units rather than guess their size, unless the line saved one.
       const enteredQtyConversions =
-        norm && !norm.error && Number(norm.qtyBase) > 0
+        norm && !norm.error && exactOrZero(norm.qtyBase).gt(0)
           ? quantityBreakdown(
               norm.qtyBase,
               product?.units,
@@ -1157,7 +1158,7 @@ export function ReplenishmentDraftEditor({
                           </strong>
                         </p>
                         {item.minimumQtyBase != null &&
-                        Number(item.minimumQtyBase) > 0 ? (
+                        exactOrZero(item.minimumQtyBase).gt(0) ? (
                           <p>
                             Mức tồn tối thiểu:{" "}
                             <strong className="text-text-main">
@@ -1181,7 +1182,7 @@ export function ReplenishmentDraftEditor({
                     </div>
                   )}
 
-                  {Number(item.otherWarehouseAvailableQtyBase || 0) > 0 && (
+                  {exactOrZero(item.otherWarehouseAvailableQtyBase).gt(0) && (
                     <p className="text-text-secondary tabular-nums">
                       Kho khác còn khả dụng:{" "}
                       <strong className="text-text-main">

@@ -1,3 +1,4 @@
+import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import React, { useState } from "react";
 import {
   EyeOutlined,
@@ -97,13 +98,13 @@ export interface ReplenishmentLinesTabProps {
   storeOrder?: ReplenishmentOrder;
   normalizedStatus: ReplenishmentWorkflowStatus;
   canApprove: boolean;
-  approvedQtys: Record<string, number>;
-  setApprovedQtys: React.Dispatch<React.SetStateAction<Record<string, number>>>;
+  approvedQtys: Record<string, string>;
+  setApprovedQtys: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   lineReasons: Record<string, string>;
   setLineReasons: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   productLookupMap: Map<string, ProductLookupEntry>;
   baseUomName: string;
-  approvedLineBase: (line: ReplenishmentLineDetail) => number;
+  approvedLineBase: (line: ReplenishmentLineDetail) => string;
   onMatchAll: () => void;
   onResetAllToZero: () => void;
   onOpenSourceModal: (line: ReplenishmentLineDetail) => void;
@@ -135,12 +136,12 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       (link) => link.replenishmentLineId === lineId,
     );
     const linkedBase = links.reduce(
-      (sum, link) => sum + Number(link.linkedQtyBase || 0),
-      0,
+      (sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)),
+      new ExactDecimal(0),
     );
     const receivedBase = links.reduce(
-      (sum, link) => sum + Number(link.receivedQtyBase || 0),
-      0,
+      (sum, link) => sum.plus(exactOrZero(link.receivedQtyBase)),
+      new ExactDecimal(0),
     );
     return { linkedBase, receivedBase };
   };
@@ -152,10 +153,9 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
 
   const lineApprovalReason = (line: ReplenishmentLineDetail): string | null => {
     if (!activeApproveDecision?.lines || line.approvedQtyBase == null) return null;
-    const requestedBase = Number(line.qtyBase || 0);
-    const approvedBase = Number(line.approvedQtyBase);
-    if (!Number.isFinite(requestedBase) || !Number.isFinite(approvedBase)) return null;
-    if (approvedBase >= requestedBase) return null;
+    const requestedBase = parseExactDecimal(line.qtyBase);
+    const approvedBase = parseExactDecimal(line.approvedQtyBase);
+    if (!requestedBase || !approvedBase?.lt(requestedBase)) return null;
     const matched = activeApproveDecision.lines.find((entry) => entry.lineId === line.id);
     const trimmed = matched?.reason?.trim();
     return trimmed || null;
@@ -321,7 +321,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         const lookupUnits = productLookupMap.get(line.product.id)?.units;
         const unitSpec = getLineUnitSpec(line, lookupUnits);
         const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
-        const perCarton = Number(line.packagingSnapshot?.baseUnitsPerPackage) || undefined;
+        const perCarton = line.packagingSnapshot?.baseUnitsPerPackage || undefined;
         const displayEnteredQty = line.qtyBase
           ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
           : line.enteredQty;
@@ -355,32 +355,30 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         const lookupUnits = productLookupMap.get(line.product.id)?.units;
         const unitSpec = getLineUnitSpec(line, lookupUnits);
         const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
-        const perCarton = Number(line.packagingSnapshot?.baseUnitsPerPackage) || undefined;
+        const perCarton = line.packagingSnapshot?.baseUnitsPerPackage || undefined;
         const baseUomLabel =
           line.baseUom?.name || line.baseUom?.code || "ĐV chuẩn";
         const unitLabel = line.enteredUom?.name || line.enteredUom?.code || "";
 
         if (canApprove) {
-          const reqBase = Number(line.qtyBase || 0);
-          const currentBase = approvedQtys[line.id] ?? reqBase;
+          const reqBase = line.qtyBase ?? '0';
+          const currentBase = parseExactDecimal(approvedQtys[line.id] ?? reqBase);
           const displayReqQty = line.qtyBase
             ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
             : line.enteredQty;
-          const defaultEnteredStr = Number.isNaN(currentBase)
-            ? ""
-            : currentBase === 0
-              ? "0"
-              : baseToUnitQty(currentBase, unitSpec, line.product.wholeBaseUnits);
+          const defaultEnteredStr = currentBase
+            ? baseToUnitQty(currentBase.toFixed(), unitSpec, line.product.wholeBaseUnits)
+            : "";
           const inputValue =
             draftInputs[line.id] !== undefined
               ? draftInputs[line.id]
               : defaultEnteredStr;
           const draftErr = draftErrors[line.id];
-          const isModified = !Number.isNaN(currentBase) && currentBase !== reqBase;
+          const isModified = currentBase && !currentBase.eq(reqBase);
           const approvalBreakdown =
-            !Number.isNaN(currentBase) && currentBase > 0
+            currentBase?.gt(0)
               ? quantityBreakdown(
-                  currentBase,
+                  currentBase.toFixed(),
                   lineUnits,
                   perCarton,
                   line.product.wholeBaseUnits,
@@ -395,12 +393,12 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   min={0}
                   step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
-                  max={Number(displayReqQty || line.enteredQty || 0)}
+                  max={displayReqQty || line.enteredQty || "0"}
                   value={inputValue}
                   status={
                     draftErr ||
-                    Number.isNaN(currentBase) ||
-                    currentBase > reqBase
+                    !currentBase ||
+                    currentBase.gt(reqBase)
                       ? "error"
                       : undefined
                   }
@@ -412,13 +410,13 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                       setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
                       setApprovedQtys((prev) => ({
                         ...prev,
-                        [line.id]: Number.NaN,
+                        [line.id]: "",
                       }));
                       return;
                     }
                     if (/^0(?:\.0+)?$/.test(trimmed)) {
                       setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
-                      setApprovedQtys((prev) => ({ ...prev, [line.id]: 0 }));
+                      setApprovedQtys((prev) => ({ ...prev, [line.id]: "0" }));
                       return;
                     }
                     const norm = normalizeQuantity(
@@ -433,13 +431,13 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                       }));
                       setApprovedQtys((prev) => ({
                         ...prev,
-                        [line.id]: Number.NaN,
+                        [line.id]: "",
                       }));
                     } else {
                       setDraftErrors((prev) => ({ ...prev, [line.id]: undefined }));
                       setApprovedQtys((prev) => ({
                         ...prev,
-                        [line.id]: Number(norm.qtyBase),
+                        [line.id]: norm.qtyBase,
                       }));
                     }
                   }}
@@ -448,7 +446,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     if (raw === undefined) return;
                     const trimmed = raw.trim().replace(/,/g, ".");
                     if (/^0(?:\.0+)?$/.test(trimmed)) {
-                      setApprovedQtys((prev) => ({ ...prev, [line.id]: 0 }));
+                      setApprovedQtys((prev) => ({ ...prev, [line.id]: "0" }));
                       setDraftInputs((prev) => {
                         const next = { ...prev };
                         delete next[line.id];
@@ -469,7 +467,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     if (!norm.error) {
                       setApprovedQtys((prev) => ({
                         ...prev,
-                        [line.id]: Number(norm.qtyBase),
+                        [line.id]: norm.qtyBase,
                       }));
                       setDraftInputs((prev) => {
                         const next = { ...prev };
@@ -503,17 +501,17 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                 <div className="text-(length:--font-size-sm) text-status-danger">
                   {draftErr}
                 </div>
-              ) : Number.isNaN(currentBase) ? (
+              ) : !currentBase ? (
                 <div className="text-(length:--font-size-sm) text-status-danger">
                   Nhập lượng duyệt
                 </div>
               ) : null}
-              {!Number.isNaN(currentBase) && currentBase > reqBase && (
+              {currentBase?.gt(reqBase) && (
                 <div className="text-(length:--font-size-sm) text-status-danger">
                   Không vượt lượng đề nghị
                 </div>
               )}
-              {!Number.isNaN(currentBase) && currentBase < reqBase && (
+              {currentBase?.lt(reqBase) && (
                 <Input
                   size="small"
                   maxLength={2000}
@@ -534,9 +532,9 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         }
 
         if (line.approvedQtyBase != null) {
-          const approvedNum = Number(line.approvedQtyBase);
+          const approved = exactOrZero(line.approvedQtyBase);
           const { linkedBase, receivedBase } = linePurchaseSummary(line.id);
-          const remainingBase = Math.max(0, approvedNum - linkedBase);
+          const remainingBase = ExactDecimal.max(0, approved.minus(linkedBase));
           const reductionReason = lineApprovalReason(line);
           const approvedInUnit = baseToUnitQty(
             line.approvedQtyBase,
@@ -544,29 +542,29 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             line.product.wholeBaseUnits,
           );
           const renderLinePurchaseStatus = () => {
-            if (approvedNum <= 0) return null;
+            if (!approved.gt(0)) return null;
             if (normalizedStatus !== "APPROVED" && normalizedStatus !== "CLOSED") {
               return null;
             }
-            if (linkedBase <= 0) {
+            if (!linkedBase.gt(0)) {
               return normalizedStatus === "CLOSED"
                 ? "Không lập PO (đã đóng)"
                 : "Chờ lập đơn mua";
             }
-            if (linkedBase >= approvedNum && receivedBase >= approvedNum) {
-              return `Đã nhận đủ (${formatDecimalNumber(receivedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel})`;
+            if (linkedBase.gte(approved) && receivedBase.gte(approved)) {
+              return `Đã nhận đủ (${formatDecimalNumber(receivedBase.toFixed())} / ${formatDecimalNumber(approved.toFixed())} ${baseUomLabel})`;
             }
             const parts = [
-              `Đã lập PO: ${formatDecimalNumber(linkedBase)} / ${formatDecimalNumber(approvedNum)} ${baseUomLabel}`,
+              `Đã lập PO: ${formatDecimalNumber(linkedBase.toFixed())} / ${formatDecimalNumber(approved.toFixed())} ${baseUomLabel}`,
             ];
-            if (receivedBase > 0) {
-              parts.push(`Đã nhận: ${formatDecimalNumber(receivedBase)} ${baseUomLabel}`);
+            if (receivedBase.gt(0)) {
+              parts.push(`Đã nhận: ${formatDecimalNumber(receivedBase.toFixed())} ${baseUomLabel}`);
             }
-            if (remainingBase > 0) {
+            if (remainingBase.gt(0)) {
               parts.push(
                 normalizedStatus === "CLOSED"
                   ? "Đã đóng phần còn lại"
-                  : `Còn chờ đặt: ${formatDecimalNumber(remainingBase)} ${baseUomLabel}`,
+                  : `Còn chờ đặt: ${formatDecimalNumber(remainingBase.toFixed())} ${baseUomLabel}`,
               );
             }
             return parts.join(" · ");
@@ -677,14 +675,14 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                 if (Number.isInteger(quantity) && quantity >= 0) {
                   setApprovedQtys((previous) => ({
                     ...previous,
-                    [line.id]: quantity,
+                    [line.id]: String(quantity),
                   }));
                 }
               }}
               className="w-28 font-semibold text-right tabular-nums"
             />
             <div className="text-(length:--font-size-sm) text-text-secondary font-medium tabular-nums">
-              {formatQuantity(line, approvedQtys[line.id] ?? line.requestedQty)}
+              {formatQuantity(line, Number(approvedQtys[line.id] ?? line.requestedQty))}
             </div>
           </div>
         ) : line.approvedQty === undefined ? (
@@ -770,21 +768,12 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             emptyText: <EmptyState description="Chưa có dòng hàng nào" />,
           }}
           summary={(pageData) => {
-            let totalReq = 0;
-            let totalApp = 0;
-            pageData.forEach((l) => {
-              const requestedBase = Number(l.qtyBase || l.enteredQty || 0);
-              totalReq += requestedBase;
-              const lineAppBase =
-                approvedQtys[l.id] !== undefined
-                  ? Number.isNaN(approvedQtys[l.id])
-                    ? 0
-                    : approvedQtys[l.id]
-                  : canApprove
-                    ? requestedBase
-                    : approvedLineBase(l) || 0;
-              totalApp += lineAppBase;
-            });
+            const totalReq = pageData.reduce(
+              (sum, line) => sum.plus(exactOrZero(line.qtyBase || line.enteredQty)), new ExactDecimal(0),
+            ).toFixed();
+            const totalApp = pageData.reduce(
+              (sum, line) => sum.plus(approvedLineBase(line)), new ExactDecimal(0),
+            ).toFixed();
             return (
               <Table.Summary fixed>
                 <Table.Summary.Row className="bg-bg-app font-semibold text-(length:--font-size-md)">
@@ -823,15 +812,11 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
           scroll={{ x: "max-content" }}
           locale={{ emptyText: <EmptyState description="Chưa có dòng hàng" /> }}
           summary={(pageData) => {
-            let totalReq = 0;
-            let totalApp = 0;
-            pageData.forEach((item) => {
-              totalReq += item.requestedQty * (item.sqmPerBox || 1);
-              totalApp +=
-                (approvedQtys[item.id] ??
-                  item.approvedQty ??
-                  item.requestedQty) * (item.sqmPerBox || 1);
-            });
+            const totalReq = pageData.reduce((sum, item) =>
+              sum.plus(exactOrZero(item.requestedQty).mul(item.sqmPerBox || 1)), new ExactDecimal(0)).toFixed();
+            const totalApp = pageData.reduce((sum, item) =>
+              sum.plus(exactOrZero(approvedQtys[item.id] ?? item.approvedQty ?? item.requestedQty).mul(item.sqmPerBox || 1)),
+              new ExactDecimal(0)).toFixed();
             return (
               <Table.Summary fixed>
                 <Table.Summary.Row className="bg-bg-app font-semibold text-(length:--font-size-md)">

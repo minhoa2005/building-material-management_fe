@@ -1,3 +1,4 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useState } from "react";
 import {
   AppstoreOutlined,
@@ -34,7 +35,7 @@ import {
   ReplenishmentSourceSelectModal,
   type SourceSelectionResult,
 } from "./ReplenishmentSourceSelectModal";
-import { formatMetreDimensions } from '@shared/lib/units';
+import { formatMetreDimensions } from "@shared/lib/units";
 
 interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
@@ -104,8 +105,8 @@ function QuantitySuggestionHint({
 
   if (suggestion.suggestedQtyBase === null) return null;
 
-  const numericQty = Number(suggestion.suggestedQtyBase);
-  if (!(numericQty > 0)) {
+  const numericQty = exactOrZero(suggestion.suggestedQtyBase);
+  if (!numericQty.gt(0)) {
     return (
       <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
         Chưa cần nhập thêm
@@ -113,15 +114,20 @@ function QuantitySuggestionHint({
     );
   }
 
-  const baseUnitOption = product?.units?.find((u) => u.code === product.baseUnit);
+  const baseUnitOption = product?.units?.find(
+    (u) => u.code === product.baseUnit,
+  );
   const baseUnitLabel = baseUnitOption?.name || product?.baseUnit || "";
   const formattedQty = formatDecimalNumber(suggestion.suggestedQtyBase);
-  const displayText = baseUnitLabel ? `${formattedQty} ${baseUnitLabel}` : formattedQty;
+  const displayText = baseUnitLabel
+    ? `${formattedQty} ${baseUnitLabel}`
+    : formattedQty;
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1 text-(length:--font-size-sm) text-text-secondary tabular-nums">
       <span>
-        Đề xuất <strong className="font-semibold text-text-main">{displayText}</strong>
+        Đề xuất{" "}
+        <strong className="font-semibold text-text-main">{displayText}</strong>
       </span>
       <span aria-hidden="true">·</span>
       <Button
@@ -191,13 +197,13 @@ function QuantityConversionHint({
 
   const isBase = baseUnit
     ? unit.code === baseUnit
-    : !unit.isCarton && unit.areaMm2 == null && Number(unit.basePerUnit) === 1;
+    : !unit.isCarton && unit.areaMm2 == null && exactOrZero(unit.basePerUnit).eq(1);
   const norm = normalizeQuantity(
     line.enteredQty,
     { ...unit, basePerUnit: effectiveFactor, isBase },
     wholeBaseUnits,
   );
-  if (norm.error || !(Number(norm.qtyBase) > 0)) return null;
+  if (norm.error || !(exactOrZero(norm.qtyBase).gt(0))) return null;
 
   const breakdown = quantityBreakdown(
     norm.qtyBase,
@@ -333,11 +339,7 @@ export const ReplenishmentProductTable = ({
             <Form.Item name={[field.name, "_rowKey"]} noStyle hidden>
               <Input />
             </Form.Item>
-            <Form.Item
-              name={[field.name, "productId"]}
-              noStyle
-              hidden
-            >
+            <Form.Item name={[field.name, "productId"]} noStyle hidden>
               <Input />
             </Form.Item>
             <div className="flex items-start gap-3">
@@ -356,7 +358,11 @@ export const ReplenishmentProductTable = ({
               <div className="min-w-0 flex-1 space-y-1">
                 <div
                   className="font-medium text-text-main leading-normal break-words"
-                  title={product?.sku ? `${product.sku} - ${product?.name || `Mặt hàng ${index + 1}`}` : product?.name}
+                  title={
+                    product?.sku
+                      ? `${product.sku} - ${product?.name || `Mặt hàng ${index + 1}`}`
+                      : product?.name
+                  }
                 >
                   <span>{product?.sku || "---"}</span>
                   {" - "}
@@ -402,9 +408,9 @@ export const ReplenishmentProductTable = ({
         ).split(":");
         const hasChoiceDoc = Boolean(
           choiceDocId &&
-            choiceDocType &&
-            choiceDocType !== "MANUAL_OTHER" &&
-            !choiceDocType.startsWith("MANUAL_"),
+          choiceDocType &&
+          choiceDocType !== "MANUAL_OTHER" &&
+          !choiceDocType.startsWith("MANUAL_"),
         );
 
         const docNo =
@@ -413,24 +419,24 @@ export const ReplenishmentProductTable = ({
           (effectiveLine?.source?.documentId
             ? `CT-${effectiveLine.source.documentId.slice(-6)}`
             : hasChoiceDoc
-            ? `CT-${choiceDocId.slice(-6)}`
-            : undefined);
+              ? `CT-${choiceDocId.slice(-6)}`
+              : undefined);
 
         const hasLinkedDoc =
           Boolean(docNo) ||
           Boolean(
             effectiveLine?.source &&
-              effectiveLine.source.triggerType &&
-              effectiveLine.source.triggerType !== "MANUAL_OTHER" &&
-              effectiveLine.source.documentId,
+            effectiveLine.source.triggerType &&
+            effectiveLine.source.triggerType !== "MANUAL_OTHER" &&
+            effectiveLine.source.documentId,
           ) ||
           hasChoiceDoc;
 
         const isSavedDocumentLine = Boolean(
           (effectiveLine?.id || form.getFieldValue(["lines", index, "id"])) &&
-            (effectiveLine?.source?.documentId ||
-              effectiveLine?.sourceDocInfo?.documentNo ||
-              hasChoiceDoc),
+          (effectiveLine?.source?.documentId ||
+            effectiveLine?.sourceDocInfo?.documentNo ||
+            hasChoiceDoc),
         );
 
         const itemLabel =
@@ -563,7 +569,8 @@ export const ReplenishmentProductTable = ({
                             }
                           : {
                               code: unitCode,
-                              isBase: !unitCode || unitCode === product?.baseUnit,
+                              isBase:
+                                !unitCode || unitCode === product?.baseUnit,
                               basePerUnit: "1",
                             },
                         product?.wholeBaseUnits,
@@ -688,7 +695,11 @@ export const ReplenishmentProductTable = ({
               placeholder="Chọn đơn vị"
               disabled={!line?.productId}
               onChange={(nextUnitCode) => {
-                const raw = form.getFieldValue(["lines", field.name, "enteredQty"]);
+                const raw = form.getFieldValue([
+                  "lines",
+                  field.name,
+                  "enteredQty",
+                ]);
                 const nextUnit = availableUnits.find(
                   (u) => u.code === nextUnitCode,
                 );
@@ -713,7 +724,9 @@ export const ReplenishmentProductTable = ({
                     );
                   }
                   queueMicrotask(() => {
-                    void form.validateFields([["lines", field.name, "enteredQty"]]);
+                    void form.validateFields([
+                      ["lines", field.name, "enteredQty"],
+                    ]);
                   });
                 }
                 onInvalidate();
@@ -731,10 +744,7 @@ export const ReplenishmentProductTable = ({
         const line = lines[index];
         // Optional even for cartons: without a lot the BE uses the product-level, else newest lot, conversion.
         return (
-          <Form.Item
-            name={[field.name, "lotId"]}
-            className="mb-0"
-          >
+          <Form.Item name={[field.name, "lotId"]} className="mb-0">
             <ReplenishmentLotSelect
               aria-label="Lô và quy cách thùng"
               productId={line?.productId}
