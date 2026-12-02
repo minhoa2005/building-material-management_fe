@@ -98,6 +98,27 @@ async function selectOption(field: string, label: string, expectedLabels?: strin
   fireEvent.click(option);
 }
 
+it('keeps errors attached to their own rows when removing one of two splits', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('8')),
+  );
+  renderForm('/inspections/create?poId=po');
+  const first = await screen.findByLabelText('Thực nhận');
+  fireEvent.change(first, { target: { value: '8' } });
+  fireEvent.click(screen.getByTitle('Tách dòng hàng'));
+  const [, second] = screen.getAllByLabelText('Thực nhận');
+  fireEvent.change(second, { target: { value: '4' } });
+  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  expect(first).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
+  expect(second).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
+
+  fireEvent.click(within(first.closest('tr')!).getByTitle('Xóa dòng'));
+  expect(screen.getByLabelText('Thực nhận')).toBe(second);
+  await waitFor(() => expect(second).not.toHaveAttribute('aria-invalid'));
+});
+
 it('uses the reduced inspection options and clears the receiving bay when holding a line', async () => {
   user();
   let createBody: unknown;
@@ -245,9 +266,9 @@ it('blocks a fractional carton count on save before the debounce fires', async (
   expect(screen.getAllByLabelText('Thực nhận')).toHaveLength(1);
   expect(qtyInput).toHaveValue('4');
   fireEvent.change(qtyInput, { target: { value: '2.5' } });
-  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
-  expect(screen.getByText('Giá trị không hợp lệ')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Giá trị không hợp lệ' })).toBeInTheDocument();
   expect(qtyInput).toHaveAccessibleDescription(/Số thùng phải là số nguyên/);
 });
 
@@ -259,22 +280,24 @@ it('shows the detailed quantity error after typing pauses and clears it after a 
   );
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
+  const qtyCell = within(qtyInput.closest('td')!);
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
   fireEvent.change(qtyInput, { target: { value: '3' } });
-  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
 
-  const warning = await screen.findByText('Giá trị không hợp lệ');
-  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
+  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
+  expect(qtyInput).toHaveAccessibleDescription(/Hàng nguyên thùng phải đủ số viên/);
+  const warning = qtyCell.getByRole('button', { name: 'Giá trị không hợp lệ' });
   fireEvent.mouseEnter(warning);
-  expect(await screen.findByRole('tooltip')).toHaveTextContent(/Hàng nguyên thùng phải đủ số viên/);
+  expect(await screen.findByRole('tooltip', {}, { timeout: 3000 })).toHaveTextContent(/Hàng nguyên thùng phải đủ số viên/);
 
   fireEvent.change(qtyInput, { target: { value: '4' } });
-  expect(screen.getByText('Giá trị không hợp lệ')).toBeInTheDocument();
-  await waitFor(() => expect(qtyInput).not.toHaveAttribute('aria-invalid'));
-  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
+  await waitFor(() => expect(qtyInput).not.toHaveAttribute('aria-invalid'), { timeout: 5000 });
+  expect(qtyCell.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
 
   fireEvent.change(qtyInput, { target: { value: '' } });
-  expect(await screen.findByText('Giá trị không hợp lệ')).toBeInTheDocument();
+  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
   expect(qtyInput).toHaveAccessibleDescription(/Nhập số lớn hơn 0/);
 });
 
@@ -302,7 +325,9 @@ it('reloads a saved draft from line details and updates it with its version', as
   expect(await screen.findByDisplayValue('3')).toBeInTheDocument();
   expect(screen.getByDisplayValue('Tài xế B')).toBeInTheDocument();
   expect(screen.getByDisplayValue('0901234567')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  const save = screen.getByRole('button', { name: /Lưu nháp/ });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
   await waitFor(() => expect(body).toMatchObject({
     expectedVersion: 4, expectedPoVersion: 5, deliveredBy: 'Tài xế B - 0901234567',
     lines: [{ id: 'saved-line', poLineId: 'po-line', lotId: 'lot', enteredQty: '3', enteredUnit: 'Thùng', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' }],
@@ -531,7 +556,7 @@ it('blocks confirming loose goods in cartons with inline unit error and confirms
   expect(unitSelect).toHaveAttribute('aria-invalid', 'true');
   expect(unitSelect).toHaveAccessibleDescription('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
   expect(within(unitSelect.closest('td')!).getByRole('alert')).toHaveTextContent('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
-  expect(screen.queryByText('Giá trị không hợp lệ')).not.toBeInTheDocument();
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
 
   fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   expect(saved).toBeUndefined();
@@ -582,7 +607,7 @@ it('blocks confirming a legacy draft with loose cartons and blocks loose cartons
 
   renderForm('/inspections/legacy-loose');
   const legacyUnit = await screen.findByRole('combobox', { name: 'Đơn vị' });
-  expect(legacyUnit).toHaveAttribute('aria-invalid', 'true');
+  await waitFor(() => expect(legacyUnit).toHaveAttribute('aria-invalid', 'true'));
   expect(within(legacyUnit.closest('td')!).getByRole('alert')).toHaveTextContent('Hàng lẻ phải nhập theo đơn vị gốc (Viên)');
   fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   expect(updates).toBe(0);

@@ -1,8 +1,7 @@
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
-import React, { useId, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   DeleteOutlined,
-  ExclamationCircleOutlined,
   PlusOutlined,
   ScissorOutlined,
 } from "@ant-design/icons";
@@ -16,6 +15,7 @@ import {
   message,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui";
+import { FieldError } from "@shared/components/FieldError";
 import { useHasPermission } from "@shared/hooks";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
 import { CreateLotDialog } from "@features/lots";
@@ -27,6 +27,7 @@ import type {
 import {
   cartonUnitOf,
   formatQty,
+  inspectionRowKey,
   lineQuantities,
   lineUnit,
   looseUnitError,
@@ -48,12 +49,14 @@ export interface InspectionLinesGridProps {
   /** Reloads the context so a lot created from the grid shows up in the lot options. */
   refreshContext?: () => Promise<unknown>;
   errors?: InspectionRowErrors;
-  quantityErrors?: Record<number, string>;
+  quantityErrors?: Record<string, string>;
 }
 
 export type InspectionRowErrors = Record<
-  number,
+  string,
   {
+    poLineId?: string;
+    handlingNote?: string;
     lotId?: string;
     enteredUnit?: string;
     destinationLocationId?: string;
@@ -110,11 +113,10 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   quantityErrors,
 }) => {
   const canCreateLot = useHasPermission("product_lot:create");
-  const quantityErrorId = useId();
-  const unitErrorId = useId();
-  const decisionErrorId = useId();
-  const [lotDialogIndex, setLotDialogIndex] = useState<number | null>(null);
-  const [lotMenuRow, setLotMenuRow] = useState<number | null>(null);
+  const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
+  const [lotMenuRow, setLotMenuRow] = useState<string | null>(null);
+  const latestLines = useRef(lines);
+  useEffect(() => { latestLines.current = lines; }, [lines]);
   const receivingLocations = (context?.locations ?? [])
     .filter((location): location is NonNullable<typeof location> =>
       Boolean(location && location.kind === "RECEIVING"),
@@ -211,13 +213,15 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   };
 
   // A new lot always has piecesPerCarton, so the line keeps its unit (no fallback as in handleLotChange).
-  const handleLotCreated = async (index: number, lot: LotListItem) => {
+  const handleLotCreated = async (key: string, poLineId: string, lot: LotListItem) => {
     await refreshContext?.();
-    handleUpdateLine(index, { lotId: lot.id });
-    setLotDialogIndex(null);
-    message.success(
-      `Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`,
-    );
+    const current = latestLines.current;
+    const index = current.findIndex((line, position) => inspectionRowKey(line, position) === key && line.poLineId === poLineId);
+    if (index >= 0) {
+      onChange(current.map((line, position) => position === index ? { ...line, lotId: lot.id } : line));
+      message.success(`Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`);
+    }
+    setLotDialogKey(null);
   };
 
   const handleRemoveLine = (index: number) => {
@@ -234,6 +238,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       ...current,
       id: undefined,
       _id: undefined,
+      uiKey: crypto.randomUUID(),
       enteredQty: "",
       quantityTouched: undefined,
     });
@@ -253,7 +258,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       context.batches?.filter((b) => b.productId === firstPoLine.productId) ||
       [];
 
-    const newLine: InspectionLineItem = {
+    const newLine: InspectionDraftLine = {
+      uiKey: crypto.randomUUID(),
       poLineId: firstPoLine._id,
       // Only an unambiguous lot is preselected; staff pick the printed lot otherwise.
       lotId: availableBatches.length === 1 ? availableBatches[0].id : "",
@@ -268,7 +274,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     onChange([...lines, newLine]);
   };
 
-  const columns: ColumnsType<InspectionLineItem> = [
+  const columns: ColumnsType<InspectionDraftLine> = [
     {
       title: "#",
       key: "index",
@@ -330,7 +336,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
         return (
           <div className="space-y-1">
-            <Select
+            <FieldError error={errors[inspectionRowKey(line, idx)]?.poLineId} compact>{(aria) => <Select
+              {...aria}
+              status={aria["aria-invalid"] ? "error" : undefined}
               aria-label="Chọn mặt hàng"
               disabled={Boolean(line.id)}
               value={line.poLineId}
@@ -361,7 +369,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   label: p.note ? `${titledLabel}, ${p.note}` : titledLabel,
                 };
               })}
-            />
+            />}</FieldError>
             {editSpecParts.length > 0 && (
               <div className="text-(length:--font-size-sm) text-text-secondary leading-normal">
                 {editSpecParts.join(", ")}
@@ -389,7 +397,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           context?.batches?.filter((b) =>
             Boolean(b && b.productId === poLine?.productId),
           ) || [];
-        const lineErr = errors[idx];
+        const lineErr = errors[inspectionRowKey(line, idx)];
 
         if (readOnly) {
           return (
@@ -400,8 +408,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         }
 
         return (
-          <div>
-            <Select
+          <FieldError error={lineErr?.lotId} compact>{(aria) => <Select
+              {...aria}
               aria-label="Chọn số lô"
               size="small"
               value={line.lotId || undefined}
@@ -409,8 +417,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               notFoundContent="Chưa có lô"
               popupMatchSelectWidth={false}
               // Controlled so "Thêm lô mới" can close the menu; focus stays in the Select, so blur never fires.
-              open={lotMenuRow === idx}
-              onOpenChange={(next) => setLotMenuRow(next ? idx : null)}
+              open={lotMenuRow === inspectionRowKey(line, idx)}
+              onOpenChange={(next) => setLotMenuRow(next ? inspectionRowKey(line, idx) : null)}
               onChange={(val) => handleLotChange(idx, val as string)}
               status={lineErr?.lotId ? "error" : undefined}
               className="w-full text-(length:--font-size-md)"
@@ -433,7 +441,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                         className="!justify-start text-(length:--font-size-sm) font-medium text-brand"
                         onClick={() => {
                           setLotMenuRow(null);
-                          setLotDialogIndex(idx);
+                          setLotDialogKey(inspectionRowKey(line, idx));
                         }}
                       >
                         Thêm lô mới
@@ -443,13 +451,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                   {menu}
                 </>
               )}
-            />
-            {lineErr?.lotId && (
-              <span className="block text-(length:--font-size-sm) text-status-danger mt-0.5">
-                {lineErr.lotId}
-              </span>
-            )}
-          </div>
+            />}</FieldError>
         );
       },
     },
@@ -459,8 +461,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 144,
       align: "right",
       render: (_, line, idx) => {
-        const quantityError = readOnly ? undefined : quantityErrors?.[idx];
-        const errorId = `${quantityErrorId}-${idx}`;
+        const quantityError = readOnly ? undefined : quantityErrors?.[inspectionRowKey(line, idx)];
         const q = lineQuantities(context, line);
         return (
           <div className="space-y-1 text-right">
@@ -469,14 +470,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 {formatQty(line.enteredQty, 6)} {lineUnit(context, line)}
               </span>
             ) : (
-              <Input
+              <FieldError error={quantityError} compact>{(aria) => <Input
+                {...aria}
                 aria-label="Thực nhận"
                 inputMode="decimal"
                 size="small"
                 placeholder="0"
                 status={quantityError ? "error" : undefined}
-                aria-invalid={quantityError ? true : undefined}
-                aria-describedby={quantityError ? errorId : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
                 onChange={(e) =>
@@ -485,23 +485,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                     quantityTouched: true,
                   })
                 }
-              />
-            )}
-            {quantityError && (
-              <div>
-                <Tooltip title={quantityError} trigger={["hover", "focus"]}>
-                  <span
-                    tabIndex={0}
-                    className="inline-flex items-center gap-1 whitespace-nowrap text-(length:--font-size-sm) text-status-danger"
-                  >
-                    <ExclamationCircleOutlined aria-hidden="true" />
-                    <span>Giá trị không hợp lệ</span>
-                  </span>
-                </Tooltip>
-                <span id={errorId} hidden>
-                  {quantityError}
-                </span>
-              </div>
+              />}</FieldError>
             )}
             {exactOrZero(q.sqm).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
@@ -522,37 +506,22 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           return <span className="text-(length:--font-size-sm) text-text-main">{unit || "—"}</span>;
         const baseUnit = baseUnitOf(line.poLineId);
         const cartonUnit = cartonUnitOf(context, baseUnit);
-        const unitError = context
-          ? looseUnitError(context, line)
-          : errors[idx]?.enteredUnit;
-        const errorId = `${unitErrorId}-${idx}`;
+        const unitError = looseUnitError(context, line) ?? errors[inspectionRowKey(line, idx)]?.enteredUnit;
         const options = [
           ...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []),
           baseUnit,
         ].map((value) => ({ value, label: value }));
         return (
-          <div>
-            <Select
+          <FieldError error={unitError} compact>{(aria) => <Select
+              {...aria}
               aria-label="Đơn vị"
-              aria-describedby={unitError ? errorId : undefined}
-              aria-invalid={unitError ? true : undefined}
               status={unitError ? "error" : undefined}
               size="small"
               value={unit}
               onChange={(val) => handleUnitChange(idx, val as string)}
               className="w-full text-(length:--font-size-md)"
               options={options}
-            />
-            {unitError && (
-              <span
-                id={errorId}
-                role="alert"
-                className="mt-1 block text-(length:--font-size-sm) leading-normal text-status-danger"
-              >
-                {unitError}
-              </span>
-            )}
-          </div>
+            />}</FieldError>
         );
       },
     },
@@ -680,9 +649,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           line.ownershipDecision === "REJECT" ||
           (line.qualityCode !== "GOOD" && line.ownershipDecision !== "CUSTODY");
         const decisionError = hasInvalidDecision
-          ? errors[idx]?.ownershipDecision
+          ? errors[inspectionRowKey(line, idx)]?.ownershipDecision
           : undefined;
-        const errorId = `${decisionErrorId}-${idx}`;
         const decisionColor = isAccept
           ? "success"
           : line.ownershipDecision === "CUSTODY"
@@ -691,11 +659,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         return readOnly ? (
           <Tag color={decisionColor} className="text-(length:--font-size-sm) text-text-main!">{decisionLabel}</Tag>
         ) : (
-          <div>
-            <Select
+          <FieldError error={decisionError} compact>{(aria) => <Select
+              {...aria}
               aria-label="Quyết định xử lý"
-              aria-describedby={decisionError ? errorId : undefined}
-              aria-invalid={Boolean(decisionError)}
               size="small"
               value={line.ownershipDecision}
               labelRender={({ label }) => label ?? decisionLabel}
@@ -707,13 +673,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               status={decisionError ? "error" : undefined}
               className="w-full text-(length:--font-size-md) font-semibold"
               options={line.qualityCode === "GOOD" ? DECISION_OPTIONS : [CUSTODY_OPTION]}
-            />
-            {decisionError && (
-              <span id={errorId} className="mt-0.5 block text-(length:--font-size-sm) text-status-danger" role="alert">
-                {decisionError}
-              </span>
-            )}
-          </div>
+            />}</FieldError>
         );
       },
     },
@@ -724,7 +684,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       render: (_, line, idx) => {
         const isAccept = line.ownershipDecision === "ACCEPT";
         const isCustody = line.ownershipDecision === "CUSTODY";
-        const lineErr = errors[idx];
+        const lineErr = errors[inspectionRowKey(line, idx)];
 
         return !isAccept ? (
           <div className={readOnly ? undefined : "flex h-8 items-center"}>
@@ -747,8 +707,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               "—"}
           </div>
         ) : (
-          <div>
-            <Select
+          <FieldError error={lineErr?.destinationLocationId} compact>{(aria) => <Select
+              {...aria}
               aria-label="Vị trí tiếp nhận"
               size="small"
               value={line.destinationLocationId || undefined}
@@ -762,13 +722,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               className="w-full text-(length:--font-size-md)"
               options={receivingLocations}
               allowClear
-            />
-            {lineErr?.destinationLocationId && (
-              <span className="block text-(length:--font-size-sm) text-status-danger mt-0.5">
-                {lineErr.destinationLocationId}
-              </span>
-            )}
-          </div>
+            />}</FieldError>
         );
       },
     },
@@ -785,7 +739,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           );
         }
         return (
-          <Input
+          <FieldError error={errors[inspectionRowKey(line, idx)]?.handlingNote} compact>{(aria) => <Input
+            {...aria}
+            status={aria["aria-invalid"] ? "error" : undefined}
             aria-label="Ghi chú dòng kiểm"
             size="small"
             maxLength={2000}
@@ -795,18 +751,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               handleUpdateLine(idx, { handlingNote: e.target.value })
             }
             className="w-full text-(length:--font-size-md)"
-          />
+          />}</FieldError>
         );
       },
     },
   ];
 
-  const lotDialogPoLine =
-    lotDialogIndex === null
-      ? undefined
-      : context?.lines?.find((l) =>
-          Boolean(l && l._id === lines[lotDialogIndex]?.poLineId),
-        );
+  const lotDialogLine = lines.find((line, index) => inspectionRowKey(line, index) === lotDialogKey);
+  const lotDialogPoLine = context?.lines?.find((line) => line?._id === lotDialogLine?.poLineId);
   // Batches come back in insertion order, so the last one is the newest spec for this product.
   const lotDialogDefaults = context?.batches
     ?.filter((b) => b?.productId === lotDialogPoLine?.productId)
@@ -855,11 +807,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   return (
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
-      <Table<InspectionLineItem>
+      <Table<InspectionDraftLine>
         className="inspection-lines-table"
-        rowKey={(record) =>
-          record.id || record._id || `new-${lines.indexOf(record)}`
-        }
+        rowKey={(record) => inspectionRowKey(record, lines.indexOf(record))}
         columns={columns}
         dataSource={lines}
         pagination={false}
@@ -896,7 +846,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         </div>
       )}
 
-      {lotDialogPoLine && lotDialogIndex !== null && (
+      {lotDialogPoLine && lotDialogKey !== null && (
         <CreateLotDialog
           product={{
             id: lotDialogPoLine.productId,
@@ -917,8 +867,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               cartonHeightMm: lotDialogDefaults.cartonHeightMm,
             }
           }
-          onClose={() => setLotDialogIndex(null)}
-          onCreated={(lot) => handleLotCreated(lotDialogIndex, lot)}
+          onClose={() => setLotDialogKey(null)}
+          onCreated={(lot) => handleLotCreated(lotDialogKey, lotDialogPoLine._id, lot)}
         />
       )}
     </div>

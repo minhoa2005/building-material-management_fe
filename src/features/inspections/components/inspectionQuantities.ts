@@ -8,7 +8,11 @@ import type {
 
 export type InspectionDraftLine = InspectionLineItem & {
   quantityTouched?: boolean;
+  uiKey?: string;
 };
+
+export const inspectionRowKey = (line: InspectionDraftLine, index: number) =>
+  line.uiKey ?? line.id ?? line._id ?? String(index);
 
 type Ctx = InspectionContextResponse | undefined;
 type LineRef = Pick<

@@ -1,3 +1,4 @@
+import { FieldError } from '@shared/components/FieldError';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -19,7 +20,7 @@ import type {
 } from '@features/receiving/api/receivingApi';
 import { PurchaseReceiptReverseModal } from './PurchaseReceiptReverseModal';
 import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
-import { getCommandErrorMessage, getQualityTag } from './utils';
+import { getQualityTag } from './utils';
 
 export interface PurchaseReceiptReviewProps {
   receipt: ReceivingDocument;
@@ -313,13 +314,11 @@ export function PurchaseReceiptReview({
 
   const hasAlerts =
     actions.uncertain ||
-    Boolean(actions.error) ||
     Boolean(
       receipt.workflowStatus === 'DRAFT' &&
         (actions.canPost || actions.canCancel) &&
         actions.source.error &&
-        !actions.uncertain &&
-        !actions.error
+        !actions.uncertain
     ) ||
     receipt.workflowStatus === 'CANCELLED' ||
     receipt.workflowStatus === 'REVERSED';
@@ -412,15 +411,12 @@ export function PurchaseReceiptReview({
             />
           )}
 
-          {actions.error && !actions.uncertain && (
-            <Alert type="error" message={getCommandErrorMessage(actions.error)} />
-          )}
 
           {receipt.workflowStatus === 'DRAFT' &&
             (actions.canPost || actions.canCancel) &&
             actions.source.error &&
             !actions.uncertain &&
-            !actions.error && (
+            (
               <Alert
                 type="error"
                 message="Không tải được thông tin đơn mua hàng"
@@ -532,9 +528,7 @@ export function PurchaseReceiptReview({
                 loading={actions.isLoading}
                 disabled={
                   actions.isLoading ||
-                  !actions.source.data ||
-                  actions.source.isFetching ||
-                  Boolean(actions.source.error)
+                  (!actions.uncertain && (!actions.source.data || actions.source.isFetching || Boolean(actions.source.error)))
                 }
                 onClick={async () => {
                   const ok = await actions.run('post');
@@ -566,9 +560,7 @@ export function PurchaseReceiptReview({
                 </strong>
               </div>
             </div>
-            {actions.error && !actions.uncertain && (
-              <Alert type="error" message={getCommandErrorMessage(actions.error)} />
-            )}
+
             {actions.uncertain && (
               <Alert
                 type="warning"
@@ -584,21 +576,21 @@ export function PurchaseReceiptReview({
         <Modal
           open={actions.cancelModalOpen}
           title={`Hủy phiếu nháp ${receipt.documentNo}`}
-          onCancel={() => actions.setCancelModalOpen(false)}
+          onCancel={() => { if (!actions.uncertain && !actions.isLoading) actions.setCancelModalOpen(false); }}
+          closable={!actions.uncertain && !actions.isLoading}
+          keyboard={!actions.uncertain && !actions.isLoading}
+          maskClosable={false}
           footer={
             <div className="flex items-center justify-end gap-2">
-              <Button leftIcon={<CloseOutlined />} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
+              <Button leftIcon={<CloseOutlined />} disabled={actions.uncertain || actions.isLoading} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
               <Button
                 danger
                 type="primary"
                 leftIcon={<CloseOutlined />}
                 loading={actions.isLoading}
                 disabled={
-                  actions.uncertain ||
                   actions.isLoading ||
-                  !actions.source.data ||
-                  actions.source.isFetching ||
-                  Boolean(actions.source.error)
+                  (!actions.uncertain && (!actions.source.data || actions.source.isFetching || Boolean(actions.source.error)))
                 }
                 onClick={async () => {
                   const ok = await actions.run('cancel');
@@ -607,7 +599,7 @@ export function PurchaseReceiptReview({
                   }
                 }}
               >
-                Hủy phiếu
+                {actions.uncertain ? 'Thử lại' : 'Hủy phiếu'}
               </Button>
             </div>
           }
@@ -616,8 +608,10 @@ export function PurchaseReceiptReview({
             <p className="text-sm text-text-secondary">
               Vui lòng nhập lý do hủy phiếu nháp. Thao tác này không thể hoàn tác.
             </p>
+            {actions.uncertain && <Alert type="warning" message="Chưa xác định kết quả hủy. Hãy thử lại cùng lệnh." />}
             <div>
-              <Input
+              <FieldError error={actions.reasonError}>{(aria) => <Input.TextArea
+                {...aria} rows={3}
                 aria-label="Lý do hủy phiếu nháp"
                 maxLength={2000}
                 status={actions.reasonError ? 'error' : undefined}
@@ -628,10 +622,7 @@ export function PurchaseReceiptReview({
                   if (actions.reasonError) actions.setReasonError('');
                 }}
                 placeholder="Nhập lý do hủy phiếu nháp..."
-              />
-              {actions.reasonError && (
-                <span className="mt-1 block text-(length:--font-size-sm) text-status-danger">{actions.reasonError}</span>
-              )}
+              />}</FieldError>
             </div>
           </div>
         </Modal>

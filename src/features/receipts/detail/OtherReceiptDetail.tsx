@@ -4,7 +4,7 @@ import { Alert, Button, Card, Modal, PageContainer, PageHeader, Tag, message } f
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
-import { commandError } from '@shared/lib/commandReceipt';
+import { focusFirstFieldError } from '@shared/components/FieldError';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import {
@@ -26,6 +26,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   const [action, setAction] = useState<keyof typeof titles>();
   const [reverseOpen, setReverseOpen] = useState(false);
   const [postConfirmOpen, setPostConfirmOpen] = useState(false);
+  const [evidenceRequired, setEvidenceRequired] = useState(false);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const command = useCommandAttempt<{ action: 'submit' | 'post'; input: Parameters<typeof post>[0] }>();
   const [retryAction, setRetryAction] = useState<'submit' | 'post'>();
@@ -35,6 +36,12 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
   const base = (operationKey: string) => ({ id: receipt._id, expectedVersion: receipt.version, operationKey });
 
   const run = async (action: 'submit' | 'post') => {
+    if (busy || (!command.retry && !capabilities?.[action])) return;
+    if (!command.retry && action === 'submit' && !evidenceIds?.length) {
+      setEvidenceRequired(true);
+      focusFirstFieldError();
+      return;
+    }
     try {
       await command.run(() => ({ action, input: base(crypto.randomUUID()) }), args =>
         (args.action === 'submit' ? submit(args.input) : post(args.input)).unwrap());
@@ -43,7 +50,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       setRetryAction(undefined);
     } catch (error) {
       setRetryAction(action);
-      message.error(commandError(error, 'Chưa xác định được kết quả thao tác.'));
+      if (error instanceof Error) message.error(error.message);
     }
   };
   return <PageContainer>
@@ -62,7 +69,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
         <Tag color={status.color}>{status.label}</Tag>
         {capabilities?.submit && <div className="mt-3 space-y-2">
-          <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} onBusy={setEvidenceBusy} />
+          <ReceiptEvidence id={receipt._id} disabled={busy || command.retry} onBusy={setEvidenceBusy} requiredError={evidenceRequired && !evidenceIds?.length ? "Đính kèm ít nhất một bằng chứng trước khi gửi duyệt." : undefined} />
           <p className="text-text-secondary">{evidenceIds?.length ?? 0} tệp đính kèm, bắt buộc khi gửi duyệt</p>
         </div>}
       </Card>
@@ -74,7 +81,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
       {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
       {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
         to={`/receipts/create?kind=OTHER&editId=${encodeURIComponent(receipt._id)}`}>Sửa nháp</Button>}
-      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={submitting.isLoading} disabled={busy || !evidenceIds?.length}
+      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={submitting.isLoading} disabled={busy}
         onClick={() => void run('submit')}>Gửi duyệt</Button>}
       {capabilities?.approve && <>
         <Button danger leftIcon={<CloseOutlined />} onClick={() => setAction('reject')}>Từ chối</Button>

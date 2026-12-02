@@ -7,21 +7,16 @@ import {
 } from "@ant-design/icons";
 import {
   Button,
-  Form,
-  type FormInstance,
-  type FormListFieldData,
   Input,
   Select,
   Table,
   type ColumnsType,
 } from "@shared/ui";
 import type {
-  CreateReplenishmentLineInput,
   LineSuggestionState,
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
   ReplenishmentSourceOption,
-  SavedLineConversion,
 } from "../replenishmentTypes";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
@@ -35,28 +30,20 @@ import {
   ReplenishmentSourceSelectModal,
   type SourceSelectionResult,
 } from "./ReplenishmentSourceSelectModal";
+import { FieldError } from "@shared/components/FieldError";
+import type { DraftLine, DraftLineField } from "./ReplenishmentDraftEditor";
 import { formatMetreDimensions } from "@shared/lib/units";
-
-interface DraftLine extends CreateReplenishmentLineInput {
-  id?: string;
-  _rowKey?: string;
-  sourceChoice?: string;
-  savedConversion?: SavedLineConversion;
-  sourceDocInfo?: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
-}
 
 function QuantitySuggestionHint({
   state,
   product,
   onApply,
+  disabled,
 }: {
   state?: LineSuggestionState;
   product?: ReplenishmentOptionProduct;
   onApply: (suggestedQtyBase: string) => void;
+  disabled: boolean;
 }) {
   if (!state) return null;
 
@@ -134,6 +121,7 @@ function QuantitySuggestionHint({
         variant="link"
         size="small"
         htmlType="button"
+        disabled={disabled}
         onClick={() => onApply(suggestion.suggestedQtyBase!)}
         aria-label={`Áp dụng đề xuất ${displayText}`}
         className="h-auto! min-h-0! px-0! py-0! text-(length:--font-size-sm) font-medium text-brand hover:text-brand-hover"
@@ -221,9 +209,6 @@ function QuantityConversionHint({
 }
 
 export interface ReplenishmentProductTableProps {
-  fields: FormListFieldData[];
-  remove: (index: number | number[]) => void;
-  form: FormInstance;
   lines: DraftLine[];
   products: ReplenishmentOptionProduct[];
   sources: ReplenishmentSourceOption[];
@@ -232,13 +217,13 @@ export interface ReplenishmentProductTableProps {
   authorized: boolean;
   invalidLineNos?: number[];
   suggestionsByKey?: Record<string, LineSuggestionState>;
-  onInvalidate: () => void;
+  disabled?: boolean;
+  errors?: Record<string, Partial<Record<DraftLineField, string>>>;
+  onChange: (lines: DraftLine[]) => void;
+  onQtyInteraction?: (key: string) => void;
 }
 
 export const ReplenishmentProductTable = ({
-  fields,
-  remove,
-  form,
   lines,
   products,
   sources,
@@ -247,66 +232,43 @@ export const ReplenishmentProductTable = ({
   authorized,
   invalidLineNos,
   suggestionsByKey,
-  onInvalidate,
+  disabled = false,
+  errors = {},
+  onChange,
+  onQtyInteraction,
 }: ReplenishmentProductTableProps) => {
-  const [selectedLineForModal, setSelectedLineForModal] = useState<
-    number | null
-  >(null);
+  const [selectedRowKey, setSelectedRowKey] = useState<string>();
+  const rowKey = (line: DraftLine, index: number) => line._rowKey ?? line.id ?? String(index);
+  const selectedLine = lines.find((line, index) => rowKey(line, index) === selectedRowKey);
+  const updateLine = (key: string, patch: Partial<DraftLine>) => {
+    if (disabled) return;
+    onChange(lines.map((line, index) => rowKey(line, index) === key ? { ...line, ...patch } : line));
+  };
+  const errorFor = (line: DraftLine, index: number, field: DraftLineField) => errors[rowKey(line, index)]?.[field];
 
   const handleSelectSource = (selection: SourceSelectionResult | null) => {
-    if (selectedLineForModal === null) return;
-    const currentLines = form.getFieldValue("lines") || [];
-    const updated = [...currentLines];
-    if (!selection) {
-      updated[selectedLineForModal] = {
-        ...updated[selectedLineForModal],
-        sourceChoice: "MANUAL_OTHER",
-        source: { triggerType: "MANUAL_OTHER" },
-        sourceDocInfo: undefined,
-      };
-    } else {
-      const choiceKey = `${selection.source.documentType || "stocktakes"}:${selection.source.documentId}:${selection.source.itemId || ""}`;
-      updated[selectedLineForModal] = {
-        ...updated[selectedLineForModal],
-        sourceChoice: choiceKey,
+    if (selectedRowKey === undefined) return;
+    if (selection) {
+      updateLine(selectedRowKey, {
+        sourceChoice: `${selection.source.documentType || "stocktakes"}:${selection.source.documentId}:${selection.source.itemId || ""}`,
         source: selection.source,
         sourceDocInfo: selection.docInfo,
-      };
+      });
+    } else {
+      clearSource(selectedRowKey);
     }
-    form.setFieldsValue({ lines: updated });
-    onInvalidate();
   };
 
-  const handleClearSource = (index: number) => {
-    const currentLines = form.getFieldValue("lines") || [];
-    const updated = [...currentLines];
-    updated[index] = {
-      ...updated[index],
-      sourceChoice: "MANUAL_OTHER",
-      source: { triggerType: "MANUAL_OTHER" },
-      sourceDocInfo: undefined,
-    };
-    form.setFieldsValue({ lines: updated });
-    onInvalidate();
-  };
+  const clearSource = (key: string) => updateLine(key, {
+    sourceChoice: "MANUAL_OTHER",
+    source: { triggerType: "MANUAL_OTHER" },
+    sourceDocInfo: undefined,
+  });
 
-  const handleApplySuggestion = (
-    index: number,
-    suggestedQtyBase: string,
-    product?: ReplenishmentOptionProduct,
-  ) => {
-    form.setFieldValue(["lines", index, "enteredQty"], suggestedQtyBase);
-    if (product?.baseUnit) {
-      form.setFieldValue(["lines", index, "enteredUnit"], product.baseUnit);
-    }
-    void form.validateFields([["lines", index, "enteredQty"]]);
-    onInvalidate();
-  };
-
-  if (fields.length === 0) {
+  if (lines.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border-divider p-8 text-center bg-white">
-        <div className="mx-auto w-10 h-10 rounded-full bg-[#f8f9fc] flex items-center justify-center text-text-tertiary mb-2">
+        <div className="mx-auto w-10 h-10 rounded-full bg-bg-app flex items-center justify-center text-text-tertiary mb-2">
           <AppstoreOutlined className="text-xl" />
         </div>
         <p className="text-sm font-medium text-text-secondary">
@@ -316,7 +278,7 @@ export const ReplenishmentProductTable = ({
     );
   }
 
-  const columns: ColumnsType<FormListFieldData> = [
+  const columns: ColumnsType<DraftLine> = [
     {
       title: (
         <span>
@@ -325,8 +287,7 @@ export const ReplenishmentProductTable = ({
       ),
       key: "product",
       width: 260,
-      render: (_, field, index) => {
-        const line = lines[index];
+      render: (_, line, index) => {
         const product = products.find((p) => p.id === line?.productId);
         const imageUrl = product?.imageUrls?.[0];
         const dimensions =
@@ -336,12 +297,6 @@ export const ReplenishmentProductTable = ({
 
         return (
           <div className="space-y-1">
-            <Form.Item name={[field.name, "_rowKey"]} noStyle hidden>
-              <Input />
-            </Form.Item>
-            <Form.Item name={[field.name, "productId"]} noStyle hidden>
-              <Input />
-            </Form.Item>
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 flex-shrink-0 rounded-sm border border-border-divider overflow-hidden bg-bg-app flex items-center justify-center">
                 {imageUrl ? (
@@ -381,6 +336,7 @@ export const ReplenishmentProductTable = ({
                 </div>
               </div>
             </div>
+            <FieldError error={errorFor(line, index, "productId")} />
           </div>
         );
       },
@@ -393,10 +349,10 @@ export const ReplenishmentProductTable = ({
       ),
       key: "source",
       width: 220,
-      render: (_, field, index) => {
-        const line = lines[index];
-        const formLine = form.getFieldValue(["lines", index]) || {};
-        const effectiveLine = { ...formLine, ...(line || {}) };
+      render: (_, line, index) => {
+        const effectiveLine = line;
+        const key = rowKey(line, index);
+        const error = errorFor(line, index, "source");
         const docInfo = effectiveLine?.sourceDocInfo;
         const matchingPreloadedDoc = sources.find(
           (s) =>
@@ -433,7 +389,7 @@ export const ReplenishmentProductTable = ({
           hasChoiceDoc;
 
         const isSavedDocumentLine = Boolean(
-          (effectiveLine?.id || form.getFieldValue(["lines", index, "id"])) &&
+          effectiveLine?.id &&
           (effectiveLine?.source?.documentId ||
             effectiveLine?.sourceDocInfo?.documentNo ||
             hasChoiceDoc),
@@ -447,26 +403,14 @@ export const ReplenishmentProductTable = ({
 
         return (
           <div className="space-y-1">
-            <Form.Item name={[field.name, "id"]} noStyle hidden>
-              <Input />
-            </Form.Item>
-            <Form.Item
-              name={[field.name, "sourceChoice"]}
-              rules={[{ required: true, message: "Chọn nguồn nhu cầu." }]}
-              className="mb-0"
-              hidden
-            >
-              <Input />
-            </Form.Item>
-
             {hasLinkedDoc && docNo ? (
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Button
                     type="default"
                     size="middle"
-                    disabled={isSavedDocumentLine}
-                    onClick={() => setSelectedLineForModal(index)}
+                    disabled={disabled || isSavedDocumentLine}
+                    onClick={() => setSelectedRowKey(key)}
                     className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-start gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
                     title={
                       isSavedDocumentLine
@@ -483,7 +427,8 @@ export const ReplenishmentProductTable = ({
                       type="default"
                       size="middle"
                       icon={<DeleteOutlined />}
-                      onClick={() => handleClearSource(index)}
+                      disabled={disabled}
+                      onClick={() => clearSource(key)}
                       className="flex-shrink-0 text-text-error border-text-error/30 hover:bg-text-error/10 hover:border-text-error"
                       aria-label="Xóa chứng từ nguồn"
                       title="Xóa liên kết chứng từ (Đặt về thủ công)"
@@ -505,18 +450,20 @@ export const ReplenishmentProductTable = ({
                 )}
               </div>
             ) : (
-              <Button
+              <FieldError error={error} compact>{(aria) => <Button
                 type="dashed"
                 icon={<PlusOutlined />}
                 size="middle"
-                disabled={!line?.productId}
-                onClick={() => setSelectedLineForModal(index)}
+                disabled={disabled || !line?.productId}
+                onClick={() => setSelectedRowKey(key)}
                 className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
+                {...aria}
                 aria-label="Nguồn nhu cầu"
               >
                 Chọn chứng từ
-              </Button>
+              </Button>}</FieldError>
             )}
+            {hasLinkedDoc && docNo && <FieldError error={error} />}
           </div>
         );
       },
@@ -529,97 +476,33 @@ export const ReplenishmentProductTable = ({
       ),
       key: "enteredQty",
       width: 184,
-      render: (_, field, index) => {
-        const line = lines[index];
+      render: (_, line, index) => {
         const product = products.find((p) => p.id === line?.productId);
-        const rowKey = line?._rowKey || line?.id || String(field.key);
-        const suggestionState = suggestionsByKey?.[rowKey];
+        const key = rowKey(line, index);
+        const suggestionState = suggestionsByKey?.[key];
+        const error = errorFor(line, index, "enteredQty");
         return (
           <div>
-            <div>
-              <Form.Item
-                name={[field.name, "enteredQty"]}
-                rules={[
-                  { required: true, message: "Nhập số lượng." },
-                  {
-                    validator: (_, value) => {
-                      if (
-                        value === undefined ||
-                        value === null ||
-                        String(value).trim() === ""
-                      ) {
-                        return Promise.resolve();
-                      }
-                      const unitCode =
-                        form.getFieldValue(["lines", index, "enteredUnit"]) ??
-                        line?.enteredUnit;
-                      const unit = product?.units?.find(
-                        (u) => u.code === unitCode,
-                      );
-                      const saved = savedFactor(
-                        form.getFieldValue(["lines", index]) ?? line,
-                      );
-                      const res = normalizeQuantity(
-                        String(value),
-                        unit
-                          ? {
-                              ...unit,
-                              basePerUnit: saved ?? unit.basePerUnit,
-                              isBase: unit.code === product?.baseUnit,
-                            }
-                          : {
-                              code: unitCode,
-                              isBase:
-                                !unitCode || unitCode === product?.baseUnit,
-                              basePerUnit: "1",
-                            },
-                        product?.wholeBaseUnits,
-                      );
-                      return res.error
-                        ? Promise.reject(new Error(res.error))
-                        : Promise.resolve();
-                    },
-                  },
-                ]}
-                className="mb-0"
-              >
-                <Input
-                  aria-label="Số lượng yêu cầu"
-                  inputMode="decimal"
-                  placeholder="0"
-                  className="w-full"
-                  onBlur={(e) => {
-                    const raw = e.target.value;
-                    const unitCode =
-                      form.getFieldValue(["lines", index, "enteredUnit"]) ??
-                      line?.enteredUnit;
-                    const unit = product?.units?.find(
-                      (u) => u.code === unitCode,
-                    );
-                    if (!unit || !raw.trim()) return;
-                    const saved = savedFactor(
-                      form.getFieldValue(["lines", index]) ?? line,
-                    );
-                    const res = normalizeQuantity(
-                      raw,
-                      {
-                        ...unit,
-                        basePerUnit: saved ?? unit.basePerUnit,
-                        isBase: unit.code === product?.baseUnit,
-                      },
-                      product?.wholeBaseUnits,
-                    );
-                    if (!res.error && res.enteredQty !== raw) {
-                      form.setFieldValue(
-                        ["lines", index, "enteredQty"],
-                        res.enteredQty,
-                      );
-                      onInvalidate();
-                    }
-                  }}
-                />
-              </Form.Item>
-            </div>
+            <FieldError error={error} compact>{(aria) => <Input
+              {...aria}
+              aria-label="Số lượng yêu cầu"
+              inputMode="decimal"
+              placeholder="0"
+              className="w-full"
+              value={line.enteredQty}
+              disabled={disabled}
+              status={error ? "error" : undefined}
+              onChange={(event) => { onQtyInteraction?.(key); updateLine(key, { enteredQty: event.target.value }); }}
+              onBlur={() => {
+                onQtyInteraction?.(key);
+                const unit = product?.units?.find((u) => u.code === line.enteredUnit);
+                if (!unit || !line.enteredQty.trim()) return;
+                const result = normalizeQuantity(line.enteredQty, {
+                  ...unit, basePerUnit: savedFactor(line) ?? (unit.isCarton ? line.selectedLotPiecesPerCarton : undefined) ?? unit.basePerUnit, isBase: unit.code === product?.baseUnit,
+                }, product?.wholeBaseUnits);
+                if (!result.error && result.enteredQty !== line.enteredQty) updateLine(key, { enteredQty: result.enteredQty });
+              }}
+            />}</FieldError>
             <QuantityConversionHint
               line={line}
               baseUnit={product?.baseUnit}
@@ -632,7 +515,8 @@ export const ReplenishmentProductTable = ({
             <QuantitySuggestionHint
               state={suggestionState}
               product={product}
-              onApply={(qty) => handleApplySuggestion(index, qty, product)}
+              disabled={disabled}
+              onApply={(enteredQty) => updateLine(key, { enteredQty, enteredUnit: product?.baseUnit ?? line.enteredUnit })}
             />
           </div>
         );
@@ -646,8 +530,7 @@ export const ReplenishmentProductTable = ({
       ),
       key: "enteredUnit",
       width: 150,
-      render: (_, field, index) => {
-        const line = lines[index];
+      render: (_, line, index) => {
         const product = products.find((p) => p.id === line?.productId);
 
         const availableUnits: ReplenishmentOptionUnit[] = (() => {
@@ -682,57 +565,30 @@ export const ReplenishmentProductTable = ({
           });
         }
 
+        const error = errorFor(line, index, "enteredUnit");
         return (
-          <Form.Item
-            name={[field.name, "enteredUnit"]}
-            rules={[{ required: true, message: "Chọn đơn vị." }]}
-            className="mb-0"
-          >
-            <Select
-              aria-label="Đơn vị nhập"
-              className="w-full"
-              options={unitOptions}
-              placeholder="Chọn đơn vị"
-              disabled={!line?.productId}
-              onChange={(nextUnitCode) => {
-                const raw = form.getFieldValue([
-                  "lines",
-                  field.name,
-                  "enteredQty",
-                ]);
-                const nextUnit = availableUnits.find(
-                  (u) => u.code === nextUnitCode,
-                );
-                if (raw && String(raw).trim() && nextUnit) {
-                  const saved = savedFactor({
-                    ...form.getFieldValue(["lines", field.name]),
-                    enteredUnit: nextUnitCode,
-                  });
-                  const res = normalizeQuantity(
-                    String(raw),
-                    {
-                      ...nextUnit,
-                      basePerUnit: saved ?? nextUnit.basePerUnit,
-                      isBase: nextUnit.code === product?.baseUnit,
-                    },
-                    product?.wholeBaseUnits,
-                  );
-                  if (!res.error && res.enteredQty !== String(raw)) {
-                    form.setFieldValue(
-                      ["lines", field.name, "enteredQty"],
-                      res.enteredQty,
-                    );
-                  }
-                  queueMicrotask(() => {
-                    void form.validateFields([
-                      ["lines", field.name, "enteredQty"],
-                    ]);
-                  });
-                }
-                onInvalidate();
-              }}
-            />
-          </Form.Item>
+          <FieldError error={error} compact>{(aria) => <Select
+            {...aria}
+            aria-label="Đơn vị nhập"
+            className="w-full"
+            options={unitOptions}
+            placeholder="Chọn đơn vị"
+            value={line.enteredUnit || undefined}
+            disabled={disabled || !line.productId}
+            status={error ? "error" : undefined}
+            onChange={(enteredUnit) => {
+              const nextUnit = availableUnits.find((unit) => unit.code === enteredUnit);
+              const next = { ...line, enteredUnit };
+              if (nextUnit && line.enteredQty.trim()) {
+                const result = normalizeQuantity(line.enteredQty, {
+                  ...nextUnit, basePerUnit: savedFactor(next) ?? (nextUnit.isCarton ? line.selectedLotPiecesPerCarton : undefined) ?? nextUnit.basePerUnit,
+                  isBase: nextUnit.code === product?.baseUnit,
+                }, product?.wholeBaseUnits);
+                if (!result.error) next.enteredQty = result.enteredQty;
+              }
+              updateLine(rowKey(line, index), next);
+            }}
+          />}</FieldError>
         );
       },
     },
@@ -740,20 +596,20 @@ export const ReplenishmentProductTable = ({
       title: "Lô / Quy cách",
       key: "lotId",
       width: 180,
-      render: (_, field, index) => {
-        const line = lines[index];
+      render: (_, line, index) => {
         // Optional even for cartons: without a lot the BE uses the product-level, else newest lot, conversion.
         return (
-          <Form.Item name={[field.name, "lotId"]} className="mb-0">
-            <ReplenishmentLotSelect
-              aria-label="Lô và quy cách thùng"
-              productId={line?.productId}
-              warehouseId={warehouseId}
-              requestId={requestId}
-              allowed={authorized}
-              className="w-full text-(length:--font-size-sm)"
-            />
-          </Form.Item>
+          <FieldError error={errorFor(line, index, "lotId")} compact>{(aria) => <ReplenishmentLotSelect
+            {...aria}
+            aria-label="Lô và quy cách thùng"
+            productId={line.productId}
+            warehouseId={warehouseId}
+            requestId={requestId}
+            allowed={authorized && !disabled}
+            className="w-full text-(length:--font-size-sm)"
+            value={line.lotId ?? ""}
+            onChange={(lotId, selectedLotPiecesPerCarton) => updateLine(rowKey(line, index), { lotId, selectedLotPiecesPerCarton })}
+          />}</FieldError>
         );
       },
     },
@@ -761,37 +617,35 @@ export const ReplenishmentProductTable = ({
       title: "Lý do",
       key: "reasonNote",
       minWidth: 200,
-      render: (_, field) => (
-        <Form.Item
-          name={[field.name, "reasonNote"]}
-          rules={[{ max: 2000, message: "Lý do tối đa 2000 ký tự." }]}
-          className="mb-0"
-        >
-          <Input.TextArea
-            aria-label="Lý do cho dòng này"
-            rows={2}
-            maxLength={2000}
-            placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
-            className="text-(length:--font-size-sm)"
-          />
-        </Form.Item>
-      ),
+      render: (_, line, index) => {
+        const error = errorFor(line, index, "reasonNote");
+        return <FieldError error={error} compact>{(aria) => <Input.TextArea
+          {...aria}
+          aria-label="Lý do cho dòng này"
+          rows={2}
+          maxLength={2000}
+          disabled={disabled}
+          value={line.reasonNote ?? ""}
+          status={error ? "error" : undefined}
+          placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
+          className="text-(length:--font-size-sm)"
+          onChange={(event) => updateLine(rowKey(line, index), { reasonNote: event.target.value })}
+        />}</FieldError>;
+      },
     },
     {
       title: "",
       key: "actions",
       width: 60,
       align: "center",
-      render: (_, field, index) => (
+      render: (_, line, index) => (
         <Button
           variant="ghost"
           size="small"
           aria-label={`Xóa mặt hàng ${index + 1}`}
           leftIcon={<DeleteOutlined className="text-text-error" />}
-          onClick={() => {
-            remove(field.name);
-            onInvalidate();
-          }}
+          disabled={disabled}
+          onClick={() => onChange(lines.filter((candidate, rowIndex) => rowKey(candidate, rowIndex) !== rowKey(line, index)))}
           className="hover:bg-error-bg text-text-error p-2"
         >
           <span className="sr-only">Xóa dòng</span>
@@ -803,41 +657,41 @@ export const ReplenishmentProductTable = ({
   return (
     <div className="space-y-1">
       <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
-        <Table<FormListFieldData>
-          dataSource={fields}
+        <Table<DraftLine>
+          dataSource={lines}
           columns={columns}
-          rowKey={(field) => String(field.key)}
+          rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
           pagination={false}
           scroll={{ x: 1144 }}
           className="[&_tbody>tr>td.ant-table-cell]:align-top!"
           rowClassName={(_, index) =>
             invalidLineNos?.includes(index + 1)
-              ? "bg-status-danger-light/70 border-l-4 border-l-red-500"
+              ? "bg-status-danger-light/70 border-l-4 border-status-danger"
               : ""
           }
         />
       </div>
 
       {/* Modal chọn chứng từ nguồn nhu cầu */}
-      {selectedLineForModal !== null && (
+      {selectedLine && (
         <ReplenishmentSourceSelectModal
-          open={selectedLineForModal !== null}
-          onClose={() => setSelectedLineForModal(null)}
-          productId={lines[selectedLineForModal]?.productId || ""}
+          open
+          onClose={() => setSelectedRowKey(undefined)}
+          productId={selectedLine?.productId || ""}
           productName={
             products.find(
-              (p) => p.id === lines[selectedLineForModal]?.productId,
+              (p) => p.id === selectedLine?.productId,
             )?.name || "Sản phẩm"
           }
           productSku={
             products.find(
-              (p) => p.id === lines[selectedLineForModal]?.productId,
+              (p) => p.id === selectedLine?.productId,
             )?.sku
           }
           warehouseId={warehouseId}
           requestId={requestId}
-          currentSource={lines[selectedLineForModal]?.source}
-          currentSourceDocInfo={lines[selectedLineForModal]?.sourceDocInfo}
+          currentSource={selectedLine?.source}
+          currentSourceDocInfo={selectedLine?.sourceDocInfo}
           onSelectSource={handleSelectSource}
         />
       )}

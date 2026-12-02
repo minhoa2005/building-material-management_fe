@@ -9,7 +9,8 @@ import {
 } from '../../api/purchaseOrdersApi';
 import { parsePurchaseDecimal } from '../../components/purchaseOrderLineUtils';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
-import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export interface ClosePurchaseOrderRemainderModalProps {
   order: PurchaseOrderDetail;
@@ -36,7 +37,6 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
   const [version, setVersion] = useState(order.version);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<ClosePurchaseOrderRemainderInput | null>(null);
 
@@ -49,28 +49,29 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
     return undefined;
   };
 
+  const hasSelection = lines.some(({ line }) => parsePurchaseDecimal(quantities[line.lineId] ?? '')?.gt(0));
+  const selectionError = !hasSelection ? 'Nhập lượng chốt thiếu cho ít nhất một dòng.' : undefined;
+  const reasonError = !reason.trim() ? 'Vui lòng nhập lý do chốt thiếu.'
+    : reason.trim().length > 2000 ? 'Lý do tối đa 2.000 ký tự.' : undefined;
+
   const submit = async () => {
-    setSubmitted(true);
+    if (isLoading || evidenceBusy) return;
     let payload = pending.current;
     if (!payload) {
-      if (lines.some(({ line, closable }) => lineError(line.lineId, closable))) return;
+      setSubmitted(true);
+      if (order.hasDraftInspection || selectionError || reasonError ||
+        lines.some(({ line, closable }) => lineError(line.lineId, closable))) {
+        focusFirstFieldError();
+        return;
+      }
       const selected = lines
         .map(({ line }) => ({ poLineId: line.lineId, qtyBase: quantities[line.lineId]?.trim() ?? '' }))
         .filter(row => parsePurchaseDecimal(row.qtyBase)?.gt(0));
-      if (!selected.length) {
-        setError('Nhập lượng chốt thiếu cho ít nhất một dòng.');
-        return;
-      }
-      if (!reason.trim()) {
-        setError('Vui lòng nhập lý do chốt thiếu.');
-        return;
-      }
       payload = {
         id: order.id, expectedVersion: version, operationKey: crypto.randomUUID(), reason: reason.trim(),
         ...(evidenceIds.length > 0 && { evidenceIds }), lines: selected,
       };
     }
-    setError('');
     pending.current = payload;
     try {
       await close(payload).unwrap();
@@ -81,7 +82,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
-      setError(commandErrorMessage(failure));
+      if (failure instanceof Error) message.error(failure.message);
     }
   };
 
@@ -95,7 +96,7 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="outline" leftIcon={<ArrowLeftOutlined />} disabled={locked} onClick={onClose}>Quay lại</Button>
-          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <StopOutlined />} loading={isLoading} disabled={!lines.length || evidenceBusy || blocked} onClick={() => void submit()}>
+          <Button variant="danger" leftIcon={uncertain ? <ReloadOutlined /> : <StopOutlined />} loading={isLoading} disabled={!uncertain && (!lines.length || evidenceBusy || blocked)} onClick={() => void submit()}>
             {uncertain ? 'Thử lại' : 'Chốt thiếu'}
           </Button>
         </div>
@@ -126,34 +127,38 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
                   </div>
                 </div>
                 <div className="sm:col-span-5">
-                  <Input
+                  <FieldError error={fieldError}>{(aria) => <Input
+                    {...aria}
+                    status={fieldError ? "error" : undefined}
                     inputMode="decimal"
                     aria-label={`Lượng chốt thiếu ${line.product.name ?? line.lineId}`}
                     value={quantities[line.lineId] ?? ''}
                     disabled={locked}
                     suffix={unit}
                     onChange={(event) => setQuantities(prev => ({ ...prev, [line.lineId]: event.target.value }))}
-                    className={`tabular-nums ${fieldError ? 'border-status-danger! focus:border-status-danger!' : ''}`}
-                  />
-                  {fieldError && <div className="mt-1 text-xs text-status-danger">{fieldError}</div>}
+                    className="tabular-nums"
+                  />}</FieldError>
                 </div>
               </div>
             );
           })}
         </div>
+        <FieldError error={submitted ? selectionError : undefined} />
         <div>
           <label htmlFor="po-close-reason" className="mb-1 block text-sm font-medium text-text-secondary">
             Lý do chốt thiếu <span aria-hidden>*</span>
           </label>
-          <Input.TextArea
+          <FieldError error={submitted ? reasonError : undefined}>{(aria) => <Input.TextArea
+            {...aria}
+            status={aria["aria-invalid"] ? "error" : undefined}
             id="po-close-reason"
             rows={3}
             maxLength={2000}
             showCount
             value={reason}
             disabled={locked}
-            onChange={(event) => { setReason(event.target.value); setError(''); }}
-          />
+            onChange={(event) => setReason(event.target.value)}
+          />}</FieldError>
         </div>
         <div>
           <PurchaseEvidenceField
@@ -171,7 +176,6 @@ export function ClosePurchaseOrderRemainderModal({ order, onClose }: ClosePurcha
           />
           <p className="mt-1 text-sm text-text-secondary">Không bắt buộc. Nên gắn xác nhận của nhà cung cấp nếu có.</p>
         </div>
-        {error && <Alert type="error" showIcon message={error} />}
         {uncertain && (
           <Alert type="warning" showIcon message="Chưa xác định kết quả chốt thiếu. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />
         )}

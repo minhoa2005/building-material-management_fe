@@ -1,3 +1,4 @@
+import { focusFirstFieldError } from '@shared/components/FieldError';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -99,6 +100,8 @@ const ReplenishmentDetailContent: React.FC<{
     ),
   );
   const [notes, setNotes] = useState('');
+  const [reviewValidated, setReviewValidated] = useState(false);
+  const [submitValidation, setSubmitValidation] = useState(0);
   const [lineReasons, setLineReasons] = useState<Record<string, string>>({});
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
@@ -115,6 +118,7 @@ const ReplenishmentDetailContent: React.FC<{
   const [closeOpen, setCloseOpen] = useState(false);
   const [closeReason, setCloseReason] = useState('');
   const [closeError, setCloseError] = useState('');
+  const [submitAssessmentRequired, setSubmitAssessmentRequired] = useState(false);
   const [actionEvaluations, setActionEvaluations] = useState<EvaluationAcknowledgment[]>([]);
 
   const {
@@ -138,8 +142,8 @@ const ReplenishmentDetailContent: React.FC<{
 
   const reloadOrder = () => {
     if (id) {
-      setStoreOrder(ownerStore.getReplenishmentById(id));
-      refetch();
+      if (isMockStoreId) setStoreOrder(ownerStore.getReplenishmentById(id));
+      else void refetch();
     }
   };
 
@@ -236,6 +240,32 @@ const ReplenishmentDetailContent: React.FC<{
         (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')),
   );
 
+  const reviewErrors = () => {
+    const lines: Record<string, { quantity?: string; reason?: string }> = {};
+    let hasApprovedQuantity = false;
+    for (const line of detailData?.lines ?? []) {
+      const requested = line.qtyBase ?? '0';
+      const quantity = parseExactDecimal(approvedQtys[line.id] ?? requested);
+      if (!quantity || quantity.lt(0) || quantity.gt(requested) || quantity.decimalPlaces() > 6) {
+        lines[line.id] = { quantity: 'Nhập lượng duyệt từ 0 đến lượng đề nghị.' };
+        continue;
+      }
+      if (quantity.gt(0)) hasApprovedQuantity = true;
+      const reason = lineReasons[line.id]?.trim() ?? '';
+      if (quantity.lt(requested) && (!reason || reason.length > 2000)) {
+        lines[line.id] = { reason: 'Nhập lý do duyệt giảm số lượng (tối đa 2.000 ký tự).' };
+      }
+    }
+    return {
+      lines,
+      notes: notes.trim().length > 2000 ? 'Ghi chú tối đa 2.000 ký tự.' : undefined,
+      selection: !hasApprovedQuantity && !Object.keys(lines).length
+        ? 'Duyệt số lượng lớn hơn 0 cho ít nhất một dòng, hoặc chọn Từ chối.'
+        : undefined,
+    };
+  };
+  const reviewFieldErrors = reviewValidated ? reviewErrors() : undefined;
+
   const handleApprove = async () => {
     if (!canApprove) return;
 
@@ -243,14 +273,16 @@ const ReplenishmentDetailContent: React.FC<{
       try {
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
         const sourceLines = detailData.lines || [];
-        const invalidQty = sourceLines.find((line) => {
-          const reqBase = line.qtyBase ?? '0';
-          const value = parseExactDecimal(approvedQtys[line.id] ?? reqBase);
-          return !value || value.lt(0) || value.gt(reqBase);
-        });
-        if (invalidQty) {
-          message.error(`Dòng ${invalidQty.lineNo}: nhập lượng duyệt từ 0 đến lượng đề nghị.`);
-          return;
+        if (pendingKind !== 'review') {
+          setReviewValidated(true);
+          const errors = reviewErrors();
+          if (errors.notes || errors.selection) { focusFirstFieldError(); return; }
+          if (Object.keys(errors.lines).length) {
+            setActiveTab('lines');
+            setApproveOpen(false);
+            focusFirstFieldError(document.body);
+            return;
+          }
         }
         const lines = sourceLines.map((line) => {
           const reqBase = line.qtyBase ?? '0';
@@ -264,20 +296,6 @@ const ReplenishmentDetailContent: React.FC<{
                 : undefined,
           };
         });
-        const missingReason = lines.findIndex((line) => line.reason === '');
-        if (missingReason >= 0) {
-          message.error(
-            `Dòng ${sourceLines[missingReason].lineNo}: nhập lý do duyệt giảm số lượng.`,
-          );
-          return;
-        }
-        if (!lines.some((l) => exactOrZero(l.approvedQtyBase).gt(0))) {
-          message.error(
-            'Phải có ít nhất một dòng được duyệt số lượng lớn hơn 0. Nếu từ chối toàn bộ, vui lòng dùng nút Từ chối.',
-          );
-          return;
-        }
-
         await runStableCommand(
           'review',
           {
@@ -293,12 +311,13 @@ const ReplenishmentDetailContent: React.FC<{
 
         setApproveOpen(false);
         setNotes('');
+        setReviewValidated(false);
         setLineReasons({});
         reloadOrder();
         message.success('Đã duyệt yêu cầu và chuyển cho kế toán lập đơn mua hàng.');
       } catch (cause: unknown) {
-        const apiErr = cause as { data?: { message?: string } };
-        message.error(apiErr?.data?.message || 'Không thể duyệt yêu cầu.');
+        if (cause instanceof Error) message.error(cause.message);
+        if ((cause as { status?: number })?.status === 409) reloadOrder();
       }
       return;
     }
@@ -321,8 +340,9 @@ const ReplenishmentDetailContent: React.FC<{
 
   const handleReject = async () => {
     if (!canApprove) return;
-    if (!rejectionReason.trim()) {
-      setRejectionError('Vui lòng nhập lý do từ chối yêu cầu.');
+    if (!rejectionReason.trim() || rejectionReason.trim().length > 2000) {
+      setRejectionError('Vui lòng nhập lý do từ chối yêu cầu (tối đa 2.000 ký tự).');
+      focusFirstFieldError();
       return;
     }
     setRejectionError('');
@@ -347,8 +367,8 @@ const ReplenishmentDetailContent: React.FC<{
         reloadOrder();
         message.success('Đã từ chối yêu cầu bổ sung.');
       } catch (cause: unknown) {
-        const apiErr = cause as { data?: { message?: string } };
-        message.error(apiErr?.data?.message || 'Không thể từ chối yêu cầu.');
+        if (cause instanceof Error) message.error(cause.message);
+        if ((cause as { status?: number })?.status === 409) reloadOrder();
       }
       return;
     }
@@ -372,6 +392,11 @@ const ReplenishmentDetailContent: React.FC<{
   const handleSubmit = async () => {
     if ((!canEdit && !retrySubmit) || isSubmittingApi) return;
     if (detailData) {
+      if (!retrySubmit && !actionEvaluations.length && submitAssessmentRequired) {
+        setSubmitValidation((count) => count + 1);
+        focusFirstFieldError();
+        return;
+      }
       setSourceConflict('');
       try {
         await runStableCommand(
@@ -402,16 +427,16 @@ const ReplenishmentDetailContent: React.FC<{
             details?: { invalidLines?: Array<{ lineNo: number; message: string; reason?: string }> };
           };
         };
-        const lines = apiErr?.data?.details?.invalidLines
-          ?.map((line) => `Dòng ${line.lineNo}: ${line.message}`)
-          .join('; ');
-        const failure = [apiErr?.data?.message || 'Không thể gửi duyệt.', lines].filter(Boolean).join(', ');
         if (apiErr?.data?.code === 'ERR-RR-409-004' &&
             apiErr.data.details?.invalidLines?.some((line) => line.reason === 'SOURCE_VERSION_CHANGED')) {
-          setSourceConflict(`${apiErr.data.code} — ${failure}`);
+          const affected = apiErr.data.details.invalidLines.map((line) => line.lineNo).join(', ');
+          setSourceConflict(`${apiErr.data.code} — Kiểm tra lại chứng từ nguồn của dòng ${affected}.`);
+          setSubmitAssessmentRequired(false);
+          setSubmitValidation(0);
+          setActionEvaluations([]);
           setSubmitOpen(false);
-        } else {
-          message.error(failure);
+        } else if (cause instanceof Error) {
+          message.error('Chưa nhận được kết quả gửi duyệt hợp lệ. Hãy thử lại.');
         }
         if (apiErr?.status === 409) reloadOrder();
       }
@@ -432,7 +457,7 @@ const ReplenishmentDetailContent: React.FC<{
   };
 
   const handleCloseCancelModal = () => {
-    if (!cancelling) {
+    if (!cancelling && !actionUncertain) {
       setCancelOpen(false);
       setCancelReason('');
       setCancelError('');
@@ -440,10 +465,11 @@ const ReplenishmentDetailContent: React.FC<{
   };
 
   const handleCancelReplenishment = async () => {
-    if (!detailData) return;
+    if (!detailData || cancelling) return;
     const trimmed = cancelReason.trim();
-    if (!trimmed) {
-      setCancelError('Vui lòng nhập lý do hủy đề nghị.');
+    if (!trimmed || trimmed.length > 2000) {
+      setCancelError('Vui lòng nhập lý do hủy đề nghị (tối đa 2.000 ký tự).');
+      focusFirstFieldError();
       return;
     }
     setCancelError('');
@@ -465,13 +491,13 @@ const ReplenishmentDetailContent: React.FC<{
       reloadOrder();
       message.success('Đã hủy đề nghị nhập hàng.');
     } catch (cause) {
-      const failure = cause as { data?: { message?: string } };
-      message.error(failure.data?.message || 'Không thể hủy đề nghị.');
+      if (cause instanceof Error) message.error(cause.message);
+      if ((cause as { status?: number })?.status === 409) reloadOrder();
     }
   };
 
   const handleCloseCloseModal = () => {
-    if (!closing) {
+    if (!closing && !actionUncertain) {
       setCloseOpen(false);
       setCloseReason('');
       setCloseError('');
@@ -479,10 +505,11 @@ const ReplenishmentDetailContent: React.FC<{
   };
 
   const handleCloseReplenishment = async () => {
-    if (!detailData) return;
+    if (!detailData || closing) return;
     const trimmed = closeReason.trim();
-    if (!trimmed) {
-      setCloseError('Vui lòng nhập lý do đóng đề nghị.');
+    if (!trimmed || trimmed.length > 2000) {
+      setCloseError('Vui lòng nhập lý do đóng đề nghị (tối đa 2.000 ký tự).');
+      focusFirstFieldError();
       return;
     }
     setCloseError('');
@@ -504,8 +531,8 @@ const ReplenishmentDetailContent: React.FC<{
       reloadOrder();
       message.success('Đã đóng đề nghị nhập hàng.');
     } catch (cause) {
-      const failure = cause as { data?: { message?: string } };
-      message.error(failure.data?.message || 'Không thể đóng đề nghị.');
+      if (cause instanceof Error) message.error(cause.message);
+      if ((cause as { status?: number })?.status === 409) reloadOrder();
     }
   };
 
@@ -900,6 +927,7 @@ const ReplenishmentDetailContent: React.FC<{
                   normalizedStatus={normalizedStatus}
                   canApprove={canApprove}
                   approvedQtys={approvedQtys}
+                  approvalErrors={reviewFieldErrors?.lines}
                   setApprovedQtys={setApprovedQtys}
                   lineReasons={lineReasons}
                   setLineReasons={setLineReasons}
@@ -973,12 +1001,15 @@ const ReplenishmentDetailContent: React.FC<{
           navigate(`/purchase-orders/${newPoId}`);
         }}
         approveOpen={approveOpen}
-        onCloseApprove={() => setApproveOpen(false)}
+        onCloseApprove={() => { if (!actionUncertain && !isReviewingApi) setApproveOpen(false); }}
         notes={notes}
+        approvalNoteError={reviewFieldErrors?.notes}
+        approvalSelectionError={reviewFieldErrors?.selection}
         onNotesChange={setNotes}
         onApprove={handleApprove}
         rejectOpen={rejectOpen}
         onCloseReject={() => {
+          if (actionUncertain || isReviewingApi) return;
           setRejectOpen(false);
           setRejectionError('');
         }}
@@ -988,8 +1019,16 @@ const ReplenishmentDetailContent: React.FC<{
         onClearRejectionError={() => setRejectionError('')}
         onReject={handleReject}
         submitOpen={submitOpen && !retrySubmit}
-        onCloseSubmit={() => { if (!isSubmittingApi) setSubmitOpen(false); }}
+        onCloseSubmit={() => {
+          if (isSubmittingApi || actionUncertain) return;
+          setSubmitOpen(false);
+          setSubmitAssessmentRequired(false);
+          setSubmitValidation(0);
+          setActionEvaluations([]);
+        }}
         onActionEvaluationsChange={setActionEvaluations}
+        onAssessmentRequired={setSubmitAssessmentRequired}
+        submitValidation={submitValidation}
         onSubmit={handleSubmit}
         cancelOpen={cancelOpen}
         onCloseCancel={handleCloseCancelModal}

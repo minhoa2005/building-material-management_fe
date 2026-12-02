@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { BarcodeOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Form, Input } from '@shared/ui';
+import { Button, Dialog, Input, message } from '@shared/ui';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { vnToday } from '@shared/lib';
 import { useCreateLotMutation, type LotListItem } from '../api/lotsApi';
 import { metreInputPattern, mmToM, mToMm } from '@shared/lib/units';
 
@@ -29,19 +31,57 @@ const CARTON_FIELDS = [
  * Always VERIFIED: receiving only offers verified lots, and the carton spec is read from the delivered packaging.
  */
 export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defaults, onClose, onCreated }) => {
-  const [form] = Form.useForm();
-  const [errorMsg, setErrorMsg] = useState('');
+  const [values, setValues] = useState(() => ({
+    manufacturerLot: '', manufacturedOn: '', tone: '', calibre: '',
+    piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : '',
+    cartonLengthMm: mmToM(defaults?.cartonLengthMm) ?? '',
+    cartonWidthMm: mmToM(defaults?.cartonWidthMm) ?? '',
+    cartonHeightMm: mmToM(defaults?.cartonHeightMm) ?? '',
+  }));
+  type Field = keyof typeof values;
+  const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [createLot] = useCreateLotMutation();
 
-  const handleSubmit = async () => {
-    setErrorMsg('');
-    let values;
-    try {
-      values = await form.validateFields();
-    } catch {
-      return;
+  function validate() {
+    const errors: Partial<Record<Field, string>> = {};
+    const textFields = [
+      ['manufacturerLot', 100, 'Nhập số lô in trên bao bì.'],
+      ['tone', 20, 'Nhập mã tone in trên vỏ hộp.'],
+      ['calibre', 20, 'Nhập mã cỡ gạch thực tế.'],
+    ] as const;
+    for (const [key, max, required] of textFields) {
+      const value = values[key].trim();
+      if (!value) errors[key] = required;
+      else if (value.length > max) errors[key] = `Tối đa ${max} ký tự.`;
     }
+    if (values.manufacturedOn > vnToday()) errors.manufacturedOn = 'Không được sau ngày hôm nay.';
+    if (!/^[1-9]\d*$/.test(values.piecesPerCarton) || !Number.isSafeInteger(Number(values.piecesPerCarton)))
+      errors.piecesPerCarton = 'Nhập số nguyên dương hợp lệ.';
+    for (const [key] of CARTON_FIELDS) {
+      const value = values[key].trim();
+      if (!metreInputPattern(6).test(value) || !mToMm(value) || !(Number(value.replace(',', '.')) > 0))
+        errors[key] = 'Nhập số mét dương, tối đa 6 số lẻ.';
+    }
+    return errors;
+  }
+
+  const errors = submitted ? validate() : {};
+  const input = (key: Field, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+    <div key={key}>
+      <label htmlFor={`lot-${key}`} className="mb-1 block text-sm">{label}</label>
+      <FieldError error={errors[key]}>{(aria) => <Input {...props} {...aria}
+        id={`lot-${key}`} aria-label={label.replace(/ \*$/, "")} aria-required={label.endsWith(" *") || undefined}
+        value={values[key]} disabled={saving}
+        status={errors[key] ? 'error' : undefined}
+        onChange={(event) => setValues({ ...values, [key]: event.target.value })}
+      />}</FieldError>
+    </div>
+  );
+  const handleSubmit = async () => {
+    if (saving) return;
+    setSubmitted(true);
+    if (Object.keys(validate()).length) { focusFirstFieldError(); return; }
     setSaving(true);
     try {
       const res = await createLot({
@@ -58,12 +98,7 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
       }).unwrap();
       await onCreated(res.data);
     } catch (err: unknown) {
-      const apiErr = err as { data?: { message?: string; code?: string } };
-      if (apiErr?.data?.code === 'ERR-CORE-409-002') {
-        form.setFields([{ name: 'manufacturerLot', errors: ['Số lô nhà máy này đã tồn tại cho sản phẩm.'] }]);
-      } else {
-        setErrorMsg(apiErr?.data?.message || 'Không tạo được lô hàng. Vui lòng thử lại.');
-      }
+      if (err instanceof Error) message.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -87,96 +122,24 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
         </div>
       }
     >
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{
-          piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : undefined,
-          cartonLengthMm: mmToM(defaults?.cartonLengthMm) ?? undefined,
-          cartonWidthMm: mmToM(defaults?.cartonWidthMm) ?? undefined,
-          cartonHeightMm: mmToM(defaults?.cartonHeightMm) ?? undefined,
-        }}
-        className="space-y-4 pt-2"
-      >
+      <div className="space-y-4 pt-2">
         <div>
           <div className="text-xs font-medium text-text-secondary">Sản phẩm</div>
           <div className="text-sm font-semibold text-text-main">{product.label}</div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Form.Item
-            name="manufacturerLot"
-            label="Số lô nhà máy"
-            rules={[
-              { required: true, whitespace: true, message: 'Nhập số lô in trên bao bì.' },
-              { max: 100, message: 'Tối đa 100 ký tự.' },
-            ]}
-          >
-            <Input autoFocus placeholder="Ví dụ: L2611-A01" className="font-mono uppercase" />
-          </Form.Item>
-          <Form.Item
-            name="manufacturedOn"
-            label="Ngày sản xuất"
-            rules={[{
-              validator: (_, v) => v && new Date(v) > new Date()
-                ? Promise.reject(new Error('Không được sau ngày hôm nay.'))
-                : Promise.resolve(),
-            }]}
-          >
-            <Input type="date" />
-          </Form.Item>
-          <Form.Item
-            name="tone"
-            label="Tông màu"
-            rules={[
-              { required: true, whitespace: true, message: 'Nhập mã tone in trên vỏ hộp.' },
-              { max: 20, message: 'Tối đa 20 ký tự.' },
-            ]}
-          >
-            <Input placeholder="Ví dụ: B08, A2" className="font-mono uppercase" />
-          </Form.Item>
-          <Form.Item
-            name="calibre"
-            label="Cỡ gạch (Calibre)"
-            rules={[
-              { required: true, whitespace: true, message: 'Nhập mã cỡ gạch thực tế.' },
-              { max: 20, message: 'Tối đa 20 ký tự.' },
-            ]}
-          >
-            <Input placeholder="Ví dụ: C1, C2" className="font-mono uppercase" />
-          </Form.Item>
+          {input('manufacturerLot', 'Số lô nhà máy *', { autoFocus: true, placeholder: 'Ví dụ: L2611-A01', className: 'font-mono uppercase' })}
+          {input('manufacturedOn', 'Ngày sản xuất', { type: 'date', max: vnToday() })}
+          {input('tone', 'Tông màu *', { placeholder: 'Ví dụ: B08, A2', className: 'font-mono uppercase' })}
+          {input('calibre', 'Cỡ gạch (Calibre) *', { placeholder: 'Ví dụ: C1, C2', className: 'font-mono uppercase' })}
         </div>
 
         <div className="space-y-2">
           <div className="text-sm font-semibold text-text-main">Quy cách thùng</div>
           <div className="grid gap-4 sm:grid-cols-4">
-            <Form.Item
-              name="piecesPerCarton"
-              label="Viên / thùng"
-              rules={[
-                { required: true, message: 'Bắt buộc nhập.' },
-                { pattern: /^[1-9]\d*$/, message: 'Số nguyên ≥ 1.' },
-              ]}
-            >
-              <Input inputMode="numeric" placeholder="4" />
-            </Form.Item>
-            {CARTON_FIELDS.map(([name, label]) => (
-              <Form.Item
-                key={name}
-                name={name}
-                label={label}
-                rules={[
-                  { required: true, message: 'Bắt buộc nhập.' },
-                  { pattern: metreInputPattern(6), message: 'Số mét dương, tối đa 6 số lẻ.' },
-                  {
-                    validator: (_, v) =>
-                      v && Number(String(v).replace(',', '.')) <= 0 ? Promise.reject(new Error('Phải lớn hơn 0.')) : Promise.resolve(),
-                  },
-                ]}
-              >
-                <Input inputMode="decimal" placeholder="0,62" />
-              </Form.Item>
-            ))}
+            {input('piecesPerCarton', 'Viên / thùng *', { inputMode: 'numeric', placeholder: '4' })}
+            {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
           </div>
           <p className="text-xs text-text-secondary">
             {defaults
@@ -186,8 +149,7 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
           </p>
         </div>
 
-        {errorMsg && <Alert type="error" message={errorMsg} showIcon />}
-      </Form>
+      </div>
     </Dialog>
   );
 };

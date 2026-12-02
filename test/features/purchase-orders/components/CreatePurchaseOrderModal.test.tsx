@@ -176,7 +176,7 @@ describe('CreatePurchaseOrderModal', () => {
       expect(qty).toHaveAttribute('aria-invalid', 'true');
       fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
       expect(
-        (await screen.findAllByText(enteredQty === '3.5' ? 'Số thùng phải là số nguyên' : /vượt giới hạn/)).length,
+        (await screen.findAllByText(enteredQty === '3.5' ? 'Số thùng phải là số nguyên' : /Tối đa/)).length,
       ).toBeGreaterThan(0);
       expect(payloads).toHaveLength(0);
     }
@@ -186,7 +186,7 @@ describe('CreatePurchaseOrderModal', () => {
     // The purchase price is required; the form never sends a silent 0.
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
-    expect(await screen.findByText('Vui lòng nhập đơn giá mua cho các mặt hàng đã chọn.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveAccessibleDescription(/đơn giá/i);
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000.5' } });

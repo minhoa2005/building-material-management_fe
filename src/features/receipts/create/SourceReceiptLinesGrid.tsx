@@ -1,5 +1,7 @@
+import { FieldError } from '@shared/components/FieldError';
+import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { Input, Select, Table } from '@shared/ui';
-import { CartonQtyInput, formatCartons, ProductSpecificationCell } from '@shared/components';
+import { formatCartons, ProductSpecificationCell } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
 import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
@@ -10,7 +12,7 @@ export type EligibleLine = {
   id: string; productName: string; productImageUrl?: string; productSku?: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
   variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
 };
-export type Entry = { quantity: string; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
+export type Entry = { quantity: string; invalidQuantity?: boolean; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
 export const initialEntry = (line: EligibleLine, blank = false): Entry => ({
   quantity: blank ? '' : line.variants[0].remaining, quality: line.variants[0].quality,
   packaging: line.variants[0].packaging, volume: '', damageReason: '',
@@ -22,9 +24,11 @@ export function allowedLocation(kind: SourceKind, quality: SourceQuality, locati
   return location.kind === 'RECEIVING' || (kind !== 'TRANSFER' && location.kind === 'STORAGE');
 }
 
-export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled }: {
+export type SourceLineErrors = Partial<Record<"quantity" | "quality" | "location" | "packaging" | "volume", string>>;
+
+export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors }: {
   kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;
-  locations: WarehouseLocationOption[]; disabled: boolean;
+  locations: WarehouseLocationOption[]; disabled: boolean; errors?: Record<string, SourceLineErrors>;
 }) {
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [
@@ -36,36 +40,36 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
-        <CartonQtyInput label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
-          value={entry(row).quantity} onChange={quantity => onChange(row.id, { ...entry(row), quantity })} />
+        <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+          value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
         {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
           1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
         </div>}
       </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
-      <Select aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
+      <FieldError error={errors?.[row.id]?.quality} compact>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Chất lượng" className="w-32" value={entry(row).quality} disabled={disabled}
         options={row.variants.map(variant => ({ value: variant.quality, label: qualityLabels[variant.quality] }))}
         onChange={quality => {
           const variant = row.variants.find(variant => variant.quality === quality)!;
-          onChange(row.id, { ...entry(row), quality, quantity: kind === 'CUSTOMER_RETURN' ? '' : variant.remaining, packaging: variant.packaging,
+          onChange(row.id, { ...entry(row), quality, invalidQuantity: false, quantity: kind === 'CUSTOMER_RETURN' ? '' : variant.remaining, packaging: variant.packaging,
             locationId: undefined, volume: '', damageReason: '' });
-        }} /> }]),
+        }} />}</FieldError> }]),
     { title: 'Vị trí nhận', render: (_, row) =>
-      <Select aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
+      <FieldError error={errors?.[row.id]?.location} compact>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
         value={entry(row).locationId} options={locations.filter(loc => allowedLocation(kind, entry(row).quality, loc))
           .map(loc => ({ value: loc.id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
-        onChange={locationId => onChange(row.id, { ...entry(row), locationId })} /> },
+        onChange={locationId => onChange(row.id, { ...entry(row), locationId })} />}</FieldError> },
   ];
   if (kind === 'FAILED_DELIVERY') columns.push({
     title: 'Quy cách thực nhận', render: (_, row) => <div className="space-y-2">
-      <Select aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
-        options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />
-      {entry(row).packaging !== 'SEALED' && <label className="grid gap-1">
-        <span className="text-(length:--font-size-md)">Thể tích thực đo (m³, tùy chọn)</span>
-        <Input placeholder="Để trống = tự ước tính theo lô" inputMode="decimal"
+      <FieldError error={errors?.[row.id]?.packaging} compact>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Quy cách thực nhận" className="w-36" disabled={disabled} value={entry(row).packaging}
+        options={[...receiptPackagingOptions]} onChange={packaging => onChange(row.id, { ...entry(row), packaging })} />}</FieldError>
+      {entry(row).packaging !== 'SEALED' && <div className="grid gap-1">
+        <label htmlFor={`source-volume-${row.id}`} className="text-(length:--font-size-md)">Thể tích thực đo (m³, tùy chọn)</label>
+        <FieldError error={errors?.[row.id]?.volume} compact>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} id={`source-volume-${row.id}`} placeholder="Để trống = tự ước tính theo lô" inputMode="decimal"
           className="min-w-56 text-right tabular-nums" disabled={disabled} value={entry(row).volume}
-          onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />
-      </label>}
+          onChange={e => onChange(row.id, { ...entry(row), volume: e.target.value })} />}</FieldError>
+      </div>}
     </div>,
   });
   return <Table<EligibleLine> rowKey="id" dataSource={rows} columns={columns} pagination={false} scroll={{ x: kind === 'CUSTOMER_RETURN' ? 980 : 'max-content' }} />;

@@ -1,17 +1,22 @@
 import { AuditOutlined, CloseOutlined, ReloadOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, Select } from '@shared/ui';
+import { Button, Card, Input, Select } from '@shared/ui';
+import { FieldError } from '@shared/components/FieldError';
+import type { DraftHeaderField, DraftValues } from './ReplenishmentDraftEditor';
 import { vnToday } from '@shared/lib';
 import type { ReplenishmentOptionWarehouse } from '../replenishmentTypes';
 
 export interface ReplenishmentSidebarInfoProps {
   warehouses: ReplenishmentOptionWarehouse[];
   loadingOptions?: boolean;
+  loadingProduct?: boolean;
   evaluating: boolean;
   saving: boolean;
   uncertain: boolean;
   isInitialData: boolean;
-  /** Saved neededOn (YYYY-MM-DD); an unchanged past date stays editable. */
-  savedNeededOn?: string;
+  values: Pick<DraftValues, DraftHeaderField>;
+  errors?: Partial<Record<DraftHeaderField, string>>;
+  disabled: boolean;
+  onChange: (patch: Partial<Pick<DraftValues, DraftHeaderField>>) => void;
   onSave: (submit: boolean) => void;
   onCancel: () => void;
 }
@@ -19,11 +24,15 @@ export interface ReplenishmentSidebarInfoProps {
 export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> = ({
   warehouses,
   loadingOptions = false,
+  loadingProduct = false,
   evaluating,
   saving,
   uncertain,
   isInitialData,
-  savedNeededOn,
+  values,
+  errors,
+  disabled,
+  onChange,
   onSave,
   onCancel,
 }) => {
@@ -37,63 +46,50 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
       </div>
 
       <div className="space-y-4">
-        <Form.Item
-          name="warehouseId"
-          label="Kho nhận hàng"
-          required
-          rules={[{ required: true, message: 'Chọn kho nhận hàng.' }]}
-        >
-          <Select
-            loading={loadingOptions}
-            disabled={isInitialData}
+        <div>
+          <label htmlFor="warehouseId" className="mb-1 block text-sm"><span>Kho nhận hàng</span> <span aria-hidden="true">*</span></label>
+          <FieldError error={errors?.warehouseId}>{(aria) => <Select
+            {...aria} id="warehouseId" aria-label="Kho nhận hàng" aria-required="true"
+            status={errors?.warehouseId ? 'error' : undefined}
+            className="w-full" value={values.warehouseId || undefined}
+            loading={loadingOptions} disabled={disabled || isInitialData}
             placeholder="Chọn kho nhận hàng..."
-            options={warehouses.map((w) => ({
-              value: w.id,
-              label: `${w.name} (${w.code})`,
-            }))}
-          />
-        </Form.Item>
+            options={warehouses.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))}
+            onChange={(warehouseId) => onChange({ warehouseId })}
+          />}</FieldError>
+        </div>
 
-        <Form.Item
-          name="neededOn"
-          label="Ngày cần hàng"
-          required
-          rules={[
-            { required: true, message: 'Chọn ngày cần hàng.' },
-            {
-              validator: (_, value?: string) => value && value !== savedNeededOn && value < vnToday()
-                ? Promise.reject(new Error('Ngày cần hàng không được trước hôm nay.'))
-                : Promise.resolve(),
-            },
-          ]}
-        >
-          <Input type="date" min={vnToday()} />
-        </Form.Item>
+        <div>
+          <label htmlFor="neededOn" className="mb-1 block text-sm"><span>Ngày cần hàng</span> <span aria-hidden="true">*</span></label>
+          <FieldError error={errors?.neededOn}>{(aria) => <Input
+            {...aria} id="neededOn" aria-label="Ngày cần hàng" aria-required="true" type="date" min={vnToday()}
+            status={errors?.neededOn ? 'error' : undefined}
+            value={values.neededOn} disabled={disabled}
+            onChange={(event) => onChange({ neededOn: event.target.value })}
+          />}</FieldError>
+        </div>
 
-        <Form.Item
-          name="triggerReason"
-          label="Lý do bổ sung chung"
-          required
-          rules={[
-            { required: true, whitespace: true, message: 'Nhập lý do bổ sung.' },
-            { max: 200 },
-          ]}
-        >
-          <Input.TextArea
-            rows={3}
-            maxLength={200}
-            showCount
+        <div>
+          <label htmlFor="triggerReason" className="mb-1 block text-sm"><span>Lý do bổ sung chung</span> <span aria-hidden="true">*</span></label>
+          <FieldError error={errors?.triggerReason}>{(aria) => <Input.TextArea
+            {...aria} id="triggerReason" aria-label="Lý do bổ sung chung" aria-required="true" rows={3} maxLength={200} showCount
+            status={errors?.triggerReason ? 'error' : undefined}
+            value={values.triggerReason} disabled={disabled}
+            onChange={(event) => onChange({ triggerReason: event.target.value })}
             placeholder="Mô tả lý do bổ sung hàng cho đợt này..."
-          />
-        </Form.Item>
+          />}</FieldError>
+        </div>
 
-        <Form.Item name="note" label="Ghi chú nội bộ">
-          <Input.TextArea
-            rows={2}
-            maxLength={2000}
+        <div>
+          <label htmlFor="note" className="mb-1 block text-sm">Ghi chú nội bộ</label>
+          <FieldError error={errors?.note}>{(aria) => <Input.TextArea
+            {...aria} id="note" rows={2} maxLength={2000}
+            status={errors?.note ? 'error' : undefined}
+            value={values.note ?? ''} disabled={disabled}
+            onChange={(event) => onChange({ note: event.target.value })}
             placeholder="Ghi chú thêm (tùy chọn)..."
-          />
-        </Form.Item>
+          />}</FieldError>
+        </div>
       </div>
 
       {/* Trạng thái kiểm tra tồn kho và cảnh báo khi lưu/gửi duyệt */}
@@ -111,7 +107,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           <Button
             className="w-full justify-center bg-brand-primary text-white hover:bg-brand-primary/90"
             leftIcon={<SendOutlined />}
-            disabled={evaluating}
+            disabled={evaluating || loadingProduct}
             loading={saving}
             onClick={() => onSave(true)}
           >
@@ -123,7 +119,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           variant="outline"
           className="w-full justify-center"
           leftIcon={uncertain ? <ReloadOutlined /> : <SaveOutlined />}
-          disabled={evaluating}
+          disabled={evaluating || loadingProduct}
           loading={saving}
           onClick={() => onSave(false)}
         >

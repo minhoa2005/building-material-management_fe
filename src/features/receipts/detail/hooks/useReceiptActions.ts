@@ -1,3 +1,6 @@
+import { focusFirstFieldError } from '@shared/components/FieldError';
+import { uncertainCommand } from '@shared/lib/commandReceipt';
+import { message } from '@shared/ui';
 import { useRef, useState } from 'react';
 import { useHasPermission } from '@shared/hooks';
 import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
@@ -33,51 +36,57 @@ export function useReceiptActions(
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [postModalOpen, setPostModalOpen] = useState(false);
 
+  const busy = useRef(false);
   const pending = useRef<{ action: 'post' | 'cancel'; body: Record<string, unknown> } | null>(null);
 
   const run = async (action: 'post' | 'cancel'): Promise<boolean> => {
-    if (!receipt) return false;
-    if (action === 'post' ? !canPost : !canCancel) return false;
-    if (action === 'cancel' && !reason.trim()) {
-      setReasonError('Vui lòng nhập lý do hủy phiếu nháp.');
-      return false;
+    if (!receipt || busy.current) return false;
+    if (pending.current && pending.current.action !== action) return false;
+    if (!pending.current) {
+      if (action === 'post' ? !canPost : !canCancel) return false;
+      if (source.isFetching || source.isError || !Number.isInteger(source.currentData?.data.version)) return false;
+      const length = reason.trim().length;
+      if (action === 'cancel' && (!length || length > 2000)) {
+        setReasonError(!length ? 'Vui lòng nhập lý do hủy phiếu nháp.' : 'Lý do tối đa 2.000 ký tự.');
+        focusFirstFieldError();
+        return false;
+      }
     }
     setReasonError('');
-    if (pending.current && pending.current.action !== action) return false;
     const payload = pending.current ?? {
       action,
       body: {
         expectedVersion: receipt.version,
-        expectedPoVersion: source.data?.data.version,
+        expectedPoVersion: source.currentData?.data.version,
         operationKey: crypto.randomUUID(),
         ...(action === 'cancel' ? { reason: reason.trim() } : {}),
       },
     };
     pending.current = payload;
+    busy.current = true;
     try {
-      await command({
+      const response = await command({
         url: `/goods-receipts/purchase/${receipt._id}/${action}`,
         method: 'POST',
         body: payload.body,
       }).unwrap();
+      if (!response?.data?.id) throw new Error("Chưa nhận được kết quả thao tác. Hãy thử lại.");
       pending.current = null;
       setUncertain(false);
       onReload?.();
       return true;
     } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'status' in error &&
-        typeof error.status === 'number' &&
-        error.status < 500
-      ) {
-        pending.current = null;
-        setUncertain(false);
-      } else {
-        setUncertain(true);
+      const uncertain = uncertainCommand(error);
+      if (!uncertain) pending.current = null;
+      setUncertain(uncertain);
+      if ((error as { status?: number })?.status === 409) {
+        onReload?.();
+        if (!source.isFetching) void source.refetch();
       }
+      if (error instanceof Error) message.error(error.message);
       return false;
+    } finally {
+      busy.current = false;
     }
   };
 

@@ -523,6 +523,8 @@ Backend UC-01/02 dùng `roleId` đơn hiện tại qua middleware authenticate/c
 ### Implementation family UC-03 — UC-03, UC-04, UC-05
 
 Các ghi chú triển khai sau áp dụng cho nhóm kế thừa, không cấp quyền cho từng UC. Đọc hợp đồng riêng tại Report 3 và crosswalk 30/10/2026.
+
+The new RR form loads warehouse options on entry, searches active products on demand, and adds a line after loading the selected product's units. See the [RR options contract](../be/git_doc/docs/08_api/REPLENISHMENT_COVERAGE.md#sản-phẩm-trên-màn-tạo-mới).
 - **UC-03 Create Replenishment Draft** — Warehouse Staff, Sales Staff: Open the common form and save DRAFT with warehouse/date and typed source lines. MANUAL_OTHER requires its own reason without invented source refs.
 - **UC-04 Update Replenishment Draft or Returned Request** — Warehouse Staff, Sales Staff: Select saved DRAFT or returned version and edit permitted lines with current source/coverage checks. Preserve IDs and entered fields on conflict.
 - **UC-05 Submit Replenishment Request** — Warehouse Staff, Sales Staff: Submit a new or saved valid request atomically as SUBMITTED with actual sender/time and source snapshots. Different Owner reviews in UC-06. Opening or Later persists nothing.

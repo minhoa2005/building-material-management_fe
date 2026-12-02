@@ -4,13 +4,14 @@ import {
   CloseCircleOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Input, Spin, type InputRef } from '@shared/ui';
+import { Button, Input, Spin, type InputRef } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
+import { useSearchReplenishmentProductsQuery } from '../api/replenishmentsApi';
 import type { ReplenishmentOptionProduct } from '../replenishmentTypes';
 import { formatMetreDimensions } from '@shared/lib/units';
 
 export interface ReplenishmentProductSearchProps {
-  products: ReplenishmentOptionProduct[];
+  products?: ReplenishmentOptionProduct[];
   loading?: boolean;
   disabled?: boolean;
   onSelectProduct: (product: ReplenishmentOptionProduct) => void;
@@ -29,10 +30,17 @@ export const ReplenishmentProductSearch = ({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<InputRef>(null);
+  const remote = products === undefined;
+  const term = effectiveSearchTerm.trim();
+  const waitingForDebounce = remote && searchTerm.trim() !== term;
+  const showResults = isOpen && !disabled && Boolean(remote ? searchTerm.trim() : term);
+  const search = useSearchReplenishmentProductsQuery(term, {
+    skip: !remote || !showResults || waitingForDebounce || !term,
+  });
 
   const filteredProducts = useMemo(() => {
     const term = effectiveSearchTerm.trim().toLowerCase();
-    if (!term) {
+    if (!products || !term) {
       return [];
     }
     return products
@@ -45,6 +53,8 @@ export const ReplenishmentProductSearch = ({
       })
       .slice(0, 20);
   }, [products, effectiveSearchTerm]);
+  const results = remote ? search.currentData?.data.items ?? [] : filteredProducts;
+  const loadingResults = remote ? waitingForDebounce || search.isFetching : loading;
 
   // Đóng dropdown khi click ra ngoài
   useEffect(() => {
@@ -67,8 +77,6 @@ export const ReplenishmentProductSearch = ({
     setIsOpen(false);
     inputRef.current?.blur();
   };
-
-  const hasSearchTerm = Boolean(effectiveSearchTerm.trim());
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -101,6 +109,8 @@ export const ReplenishmentProductSearch = ({
             }
           }}
           placeholder="Tìm kiếm sản phẩm theo tên, mã hàng, kích thước để thêm vào bảng..."
+          aria-label="Tìm kiếm sản phẩm"
+          maxLength={remote ? 200 : undefined}
           disabled={disabled}
           prefix={<SearchOutlined className="text-text-tertiary" />}
           suffix={
@@ -123,23 +133,28 @@ export const ReplenishmentProductSearch = ({
         />
       </div>
 
-      {isOpen && hasSearchTerm && (
+      {showResults && (
         <div
           className="absolute left-0 right-0 top-full mt-2 z-30 max-h-80 overflow-y-auto rounded-md border border-border-divider bg-white shadow-lg divide-y divide-border-divider"
           role="listbox"
           aria-label="Danh sách kết quả tìm kiếm sản phẩm"
         >
-          {loading ? (
+          {loadingResults ? (
             <div role="status" className="flex items-center justify-center gap-2 p-4 text-sm text-text-secondary">
               <Spin size="small" />
               <span>Đang tải danh sách sản phẩm...</span>
             </div>
-          ) : filteredProducts.length === 0 ? (
+          ) : remote && search.isError ? (
+            <div className="flex items-center justify-center gap-2 p-4 text-sm text-text-secondary">
+              <span role="status">Không thể tải kết quả tìm kiếm</span>
+              <Button variant="ghost" size="sm" onClick={() => void search.refetch()}>Thử lại</Button>
+            </div>
+          ) : results.length === 0 ? (
             <div className="p-4 text-center text-sm text-text-secondary">
               Không tìm thấy sản phẩm phù hợp
             </div>
           ) : (
-            filteredProducts.map((product) => {
+            results.map((product) => {
               const imageUrl = product.imageUrls?.[0];
               const dimensions =
                 product.lengthMm && product.widthMm

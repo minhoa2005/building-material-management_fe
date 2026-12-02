@@ -1,3 +1,4 @@
+import { FieldError } from '@shared/components/FieldError';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import React, { useState } from "react";
 import {
@@ -99,6 +100,7 @@ export interface ReplenishmentLinesTabProps {
   normalizedStatus: ReplenishmentWorkflowStatus;
   canApprove: boolean;
   approvedQtys: Record<string, string>;
+  approvalErrors?: Record<string, { quantity?: string; reason?: string }>;
   setApprovedQtys: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   lineReasons: Record<string, string>;
   setLineReasons: React.Dispatch<React.SetStateAction<Record<string, string>>>;
@@ -117,6 +119,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   normalizedStatus,
   canApprove,
   approvedQtys,
+  approvalErrors,
   setApprovedQtys,
   lineReasons,
   setLineReasons,
@@ -373,7 +376,9 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
             draftInputs[line.id] !== undefined
               ? draftInputs[line.id]
               : defaultEnteredStr;
-          const draftErr = draftErrors[line.id];
+          const draftErr = draftErrors[line.id] || approvalErrors?.[line.id]?.quantity ||
+            (!currentBase ? "Nhập lượng duyệt" : currentBase.gt(reqBase) ? "Không vượt lượng đề nghị" : undefined);
+          const reasonError = approvalErrors?.[line.id]?.reason;
           const isModified = currentBase && !currentBase.eq(reqBase);
           const approvalBreakdown =
             currentBase?.gt(0)
@@ -388,20 +393,15 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
           return (
             <div className="space-y-2 py-1 flex flex-col items-end">
               <div className="flex items-center justify-end gap-2">
-                <Input
+                <FieldError error={draftErr} compact>{(aria) => <Input
+                  {...aria}
                   type="number"
                   min={0}
                   step="any"
                   aria-label={`Số lượng duyệt ${line.product.sku || productLookupMap.get(line.product.id)?.sku || line.product.name}`}
                   max={displayReqQty || line.enteredQty || "0"}
                   value={inputValue}
-                  status={
-                    draftErr ||
-                    !currentBase ||
-                    currentBase.gt(reqBase)
-                      ? "error"
-                      : undefined
-                  }
+                  status={draftErr ? "error" : undefined}
                   onChange={(e) => {
                     const raw = e.target.value;
                     setDraftInputs((prev) => ({ ...prev, [line.id]: raw }));
@@ -482,7 +482,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     }
                   }}
                   className="w-28 font-semibold text-right tabular-nums"
-                />
+                />}</FieldError>
                 <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
                   {unitLabel}
                 </span>
@@ -497,35 +497,22 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   Khác đề xuất ({formatDecimalNumber(displayReqQty)} {unitLabel})
                 </div>
               )}
-              {draftErr ? (
-                <div className="text-(length:--font-size-sm) text-status-danger">
-                  {draftErr}
-                </div>
-              ) : !currentBase ? (
-                <div className="text-(length:--font-size-sm) text-status-danger">
-                  Nhập lượng duyệt
-                </div>
-              ) : null}
-              {currentBase?.gt(reqBase) && (
-                <div className="text-(length:--font-size-sm) text-status-danger">
-                  Không vượt lượng đề nghị
-                </div>
-              )}
               {currentBase?.lt(reqBase) && (
-                <Input
+                <FieldError error={reasonError} compact>{(aria) => <Input
+                  {...aria}
                   size="small"
                   maxLength={2000}
                   placeholder="Lý do duyệt giảm (bắt buộc)"
                   aria-label={`Lý do duyệt giảm dòng ${line.lineNo}`}
                   value={lineReasons[line.id] ?? ""}
-                  status={lineReasons[line.id]?.trim() ? undefined : "error"}
+                  status={reasonError ? "error" : undefined}
                   onChange={(e) =>
                     setLineReasons((prev) => ({
                       ...prev,
                       [line.id]: e.target.value,
                     }))
                   }
-                />
+                />}</FieldError>
               )}
             </div>
           );
