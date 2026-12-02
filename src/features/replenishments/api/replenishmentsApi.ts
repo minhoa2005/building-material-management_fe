@@ -8,6 +8,7 @@ import type {
   UpdateReplenishmentInput,
   SubmitReplenishmentInput,
   ReviewReplenishmentInput,
+  ReplenishmentOptionProduct,
   ReplenishmentOptionsResponse,
   SubmissionItemDTO,
   SubmissionDetailDTO,
@@ -128,12 +129,21 @@ export const replenishmentsApi = baseApi.injectEndpoints({
 
     getReplenishmentOptions: builder.query<
       ApiResponse<ReplenishmentOptionsResponse>,
-      { mode: 'CREATE' | 'FILTER'; requestId?: string; includePriceUnits?: true } | void
+      { mode: 'CREATE' | 'FILTER'; requestId?: string; includePriceUnits?: true; warehousesOnly?: true } | void
     >({
       query: (params) => ({
         url: '/replenishments/options',
         params: params || {},
       }),
+    }),
+    searchReplenishmentProducts: builder.query<
+      ApiResponse<{ items: Pick<ReplenishmentOptionProduct, 'id' | 'sku' | 'name' | 'baseUnit' | 'lengthMm' | 'widthMm' | 'imageUrls'>[] }>,
+      string
+    >({
+      query: (q) => ({ url: '/replenishments/options/products', params: { q } }),
+    }),
+    getReplenishmentProductOptions: builder.query<ApiResponse<ReplenishmentOptionProduct>, string>({
+      query: (productId) => `/replenishments/options/products/${productId}`,
     }),
     getReplenishmentSourceOptions: builder.query<
       ApiResponse<ReplenishmentSourceOptionsResponse>,
@@ -277,6 +287,8 @@ export const {
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
+  useSearchReplenishmentProductsQuery,
+  useLazyGetReplenishmentProductOptionsQuery,
   useGetReplenishmentSourceOptionsQuery,
   useLazyGetReplenishmentSourceOptionsQuery,
   useGetReplenishmentLotOptionsInfiniteQuery,

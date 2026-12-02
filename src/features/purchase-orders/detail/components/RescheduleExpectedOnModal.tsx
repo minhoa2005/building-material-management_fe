@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { CalendarOutlined, CheckOutlined, CloseOutlined, ExclamationCircleOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import { vnToday } from '@shared/lib';
 import {
   useReschedulePurchaseOrderExpectedOnMutation,
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
-import { commandErrorMessage } from './purchaseOrderCommandErrors';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { useRetryableCommand } from '@shared/hooks';
 import { formatDayVi } from '@shared/lib/format';
 
 export interface RescheduleExpectedOnModalProps {
@@ -27,61 +28,45 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
 }) => {
   const [reschedule, { isLoading }] = useReschedulePurchaseOrderExpectedOnMutation();
   const initialDate = order.expectedOn
-    ? new Date(order.expectedOn).toLocaleDateString('en-CA')
+    ? new Date(order.expectedOn).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
     : '';
 
   const [expectedDate, setExpectedDate] = useState<string>(initialDate);
   const [reason, setReason] = useState<string>('');
-  const [error, setError] = useState<string>('');
+  const [submitted, setSubmitted] = useState(false);
+  const command = useRetryableCommand();
+  const locked = isLoading || command.uncertain;
   const [isConflict, setIsConflict] = useState<boolean>(false);
 
   const currentDateDisplay = order.expectedOn
     ? formatDayVi(order.expectedOn)
     : 'Chưa có';
 
+  const dateError = !expectedDate ? 'Vui lòng chọn ngày dự kiến giao mới.'
+    : expectedDate < vnToday() ? 'Ngày dự kiến giao mới không được trước hôm nay.' : undefined;
+  const reasonError = !reason.trim() ? 'Vui lòng nhập lý do đổi ngày dự kiến.'
+    : reason.trim().length > 2000 ? 'Lý do không được vượt quá 2.000 ký tự.' : undefined;
   const handleSubmit = async () => {
-    if (!expectedDate) {
-      setError('Vui lòng chọn ngày dự kiến giao mới.');
-      return;
+    if (isLoading) return;
+    if (!command.uncertain) {
+      setSubmitted(true);
+      if (dateError || reasonError) { focusFirstFieldError(); return; }
     }
-    if (expectedDate < vnToday()) {
-      setError('Ngày dự kiến giao mới không được trước hôm nay.');
-      return;
-    }
-    const trimmedReason = reason.trim();
-    if (!trimmedReason) {
-      setError('Vui lòng nhập lý do đổi ngày dự kiến.');
-      return;
-    }
-    if (trimmedReason.length > 2000) {
-      setError('Lý do không được vượt quá 2.000 ký tự.');
-      return;
-    }
-
-    setError('');
     setIsConflict(false);
-
     try {
-      const isoOffsetDate = formatDateToIsoOffset(expectedDate);
-      await reschedule({
+      await command.run('reschedule', () => ({
         id: order.id,
         expectedVersion: order.version,
-        expectedOn: isoOffsetDate,
-        reason: trimmedReason,
-      }).unwrap();
-
+        expectedOn: formatDateToIsoOffset(expectedDate),
+        reason: reason.trim(),
+        operationKey: crypto.randomUUID(),
+      }), (payload) => reschedule(payload).unwrap());
       message.success('Đã cập nhật ngày dự kiến giao hàng thành công.');
       onSuccess?.();
       onClose();
-    } catch (failure: unknown) {
-      if (failure && typeof failure === 'object' && 'status' in failure && failure.status === 409) {
-        setIsConflict(true);
-        setError(
-          'Đơn mua hàng đã thay đổi bởi thao tác khác. Vui lòng tải lại trước khi thử lại.'
-        );
-      } else {
-        setError(commandErrorMessage(failure));
-      }
+    } catch (failure) {
+      if (failure && typeof failure === 'object' && 'status' in failure && failure.status === 409) setIsConflict(true);
+      if (failure instanceof Error) message.error(failure.message);
     }
   };
 
@@ -95,11 +80,11 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
         </div>
       }
       onClose={() => {
-        if (!isLoading) onClose();
+        if (!locked) onClose();
       }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" leftIcon={<CloseOutlined />} disabled={isLoading} onClick={onClose}>
+          <Button variant="outline" leftIcon={<CloseOutlined />} disabled={locked} onClick={onClose}>
             Hủy
           </Button>
           <Button
@@ -108,7 +93,7 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
             loading={isLoading}
             onClick={() => void handleSubmit()}
           >
-            Lưu
+            {command.uncertain ? 'Thử lại' : 'Lưu'}
           </Button>
         </div>
       }
@@ -130,16 +115,15 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
           >
             Ngày dự kiến giao mới <span className="text-status-danger">*</span>
           </label>
-          <Input
+          <FieldError error={submitted ? dateError : undefined}>{(aria) => <Input
+            {...aria} disabled={locked}
+            status={aria["aria-invalid"] ? "error" : undefined}
             id="expected-on-input"
             type="date"
             value={expectedDate}
             min={vnToday()}
-            onChange={(e) => {
-              setExpectedDate(e.target.value);
-              setError('');
-            }}
-          />
+            onChange={(e) => setExpectedDate(e.target.value)}
+          />}</FieldError>
           <span className="text-(length:--font-size-sm) text-text-secondary mt-1 block">
             Ngày nhà cung cấp hẹn lại thời điểm giao hàng (được gửi kèm múi giờ hệ thống).
           </span>
@@ -153,31 +137,26 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
           >
             Lý do đổi ngày <span className="text-status-danger">*</span>
           </label>
-          <Input.TextArea
+          <FieldError error={submitted ? reasonError : undefined}>{(aria) => <Input.TextArea
+            {...aria} disabled={locked}
+            status={aria["aria-invalid"] ? "error" : undefined}
             id="reschedule-reason-input"
             rows={3}
             placeholder="Nhập lý do nhà cung cấp đổi lịch hoặc yêu cầu hoãn ngày..."
             value={reason}
             maxLength={2000}
             showCount
-            onChange={(e) => {
-              setReason(e.target.value);
-              setError('');
-            }}
-          />
+            onChange={(e) => setReason(e.target.value)}
+          />}</FieldError>
           <span className="text-(length:--font-size-sm) text-text-secondary mt-1 block">
             Bắt buộc, tối đa 2.000 ký tự. Sẽ được lưu vào nhật ký sự kiện của đơn mua.
           </span>
         </div>
 
-        {error && (
-          <Alert
-            type={isConflict ? 'warning' : 'error'}
-            showIcon
-            icon={isConflict ? <ReloadOutlined /> : <ExclamationCircleOutlined />}
-            message={error}
-          />
-        )}
+        {isConflict && <Alert type="warning" showIcon icon={<ReloadOutlined />}
+          message="Đơn mua hàng đã thay đổi. Quay lại chi tiết để tải dữ liệu mới." />}
+        {command.uncertain && <Alert type="warning" showIcon
+          message="Chưa xác định kết quả đổi ngày. Hãy thử lại cùng yêu cầu." />}
       </div>
     </Dialog>
   );

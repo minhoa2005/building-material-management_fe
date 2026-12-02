@@ -1,6 +1,9 @@
+import { formatViQty } from '@shared/lib/unitQuantity';
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Form, Input, Select, Tag, message } from '@shared/ui';
+import { Alert, Button, Dialog, Input, Select, Tag, message } from '@shared/ui';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { formatCurrency, normalizeQuantity, vnToday, VND_ONLY } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery, useGetReplenishmentOptionsQuery } from '@features/replenishments';
@@ -18,8 +21,7 @@ import {
   maxEnteredQty,
   maxEnteredQtyInGroup,
   orderedBaseNote,
-  orderedBaseQuantity,
-  parseDecimalToScaled,
+  parsePurchaseDecimal,
   sumLineAmounts,
   quantityLimitText,
   rrLineAllowance,
@@ -56,7 +58,9 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   order: PurchaseOrderDetail;
   onClose: () => void;
 }) {
-  const [form] = Form.useForm<HeaderValues>();
+  const formRef = useRef<HTMLDivElement>(null);
+  const initialDate = dateInput(order.expectedOn);
+  const [values, setValues] = useState<HeaderValues>(() => ({ supplierId: order.supplier?.id ?? '', expectedOn: initialDate }));
   const [update, { isLoading }] = useUpdatePurchaseOrderMutation();
   const suppliers = useGetSupplierNamesQuery();
   const { data: rrDetailRes } = useGetReplenishmentByIdQuery(order.replenishmentRequestId ?? '', {
@@ -88,13 +92,18 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
 
   const [draftLines, setDraftLines] = useState<DraftLineState[]>(initialLines);
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<UpdatePurchaseOrderInput | null>(null);
   const submitting = useRef(false);
 
-  const missingSource = !draftLines.length || draftLines.some((line) => !line.rrLineId || !line.approvalId);
-  const initialDate = dateInput(order.expectedOn);
+  const missingSource = !order.warehouse?.id || !draftLines.length ||
+    draftLines.some((line) => !line.rrLineId || !line.approvalId);
+  const validateHeader = () => ({
+    supplier: !values.supplierId ? 'Chọn nhà cung cấp.' : undefined,
+    date: values.expectedOn && values.expectedOn !== initialDate && values.expectedOn < vnToday()
+      ? 'Không được trước hôm nay.' : undefined,
+  });
+  const headerErrors = submitAttempted ? validateHeader() : undefined;
   const options = suppliers.data?.data.map((supplier) => ({ value: supplier.id, label: supplier.name })) ?? [];
   if (order.supplier && !options.some((option) => option.value === order.supplier?.id)) {
     options.unshift({ value: order.supplier.id, label: order.supplier.name });
@@ -130,7 +139,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     if (!factor) return null;
     const otherLinks = (rrDetailRes?.data?.purchaseLineLinks ?? [])
       .filter((link) => link.replenishmentLineId === source.id && link.purchaseOrder?.id !== order.id);
-    const otherLinkedBase = otherLinks.reduce((sum, link) => sum + Number(link.linkedQtyBase || 0), 0);
+    const otherLinkedBase = otherLinks.reduce((sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)), new ExactDecimal(0)).toFixed();
     const areaMm2 = isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
     const isCarton = Boolean(unit ? unit.isCarton : isSource ? source.enteredUom?.isCarton : false);
     const isBase = unitCode === source.baseUom?.code;
@@ -147,7 +156,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const handleUnitChange = (line: DraftLineState, enteredUomCode: string) => {
     const ctx = limitContextFor(line, enteredUomCode);
     if (!ctx) return;
-    const enteredQty = String((ctx.isCarton ? ctx.prefill.packaged : ctx.prefill.exact) || '');
+    const enteredQty = (ctx.isCarton ? ctx.prefill.packaged : ctx.prefill.exact).replace(/^0$/, '');
     setDraftLines((prev) => prev.map((l) => l.localKey === line.localKey ? { ...l, enteredUomCode, enteredQty } : l));
   };
 
@@ -162,35 +171,46 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
     return positions;
   }, [draftLines]);
 
-  const getLineValidation = (line: DraftLineState) => {
+  const getLineValidation = (line: DraftLineState, submit = submitAttempted) => {
     const context = limitContextFor(line);
     const limit = context?.limit ?? null;
-    const parsedQty = parseDecimalToScaled(line.enteredQty);
-    const showInvalidQty = Boolean(line.touchedQty || submitAttempted);
+    const parsedQty = parsePurchaseDecimal(line.enteredQty);
+    const showInvalidQty = Boolean(line.touchedQty || submit);
 
     let qtyError: string | undefined;
-    if (parsedQty === null || parsedQty <= 0n) {
+    if (!parsedQty?.gt(0)) {
       if (showInvalidQty) {
         qtyError = 'Nhập số lượng lớn hơn 0, dùng dấu chấm cho phần thập phân.';
       }
     } else if (
       context &&
       (context.isCarton || (context.isBase && context.wholeBaseUnits)) &&
-      parsedQty % 1_000_000n !== 0n
+      !parsedQty.isInteger()
     ) {
       qtyError = context.isCarton
         ? 'Số thùng phải là số nguyên'
         : 'Số lượng theo đơn vị gốc phải là số nguyên';
     } else if (limit && exceedsQuantityLimit(parsedQty, limit)) {
       qtyError = quantityLimitText(limit, unitNameFor(line));
-    } else if (context?.roundArea) {
-      const ordered = orderedBaseQuantity(line.enteredQty, context.factor, true, context.remainingBase);
-      if (ordered && Number(ordered.over) > 0) {
-        qtyError = limit ? quantityLimitText(limit, unitNameFor(line)) : 'Số lượng đặt mua vượt giới hạn.';
+    } else if (context) {
+      const normalized = normalizeQuantity(line.enteredQty, {
+        basePerUnit: context.factor, isCarton: context.isCarton, isBase: context.isBase,
+        areaMm2: context.roundArea ? '1' : null,
+      }, context.wholeBaseUnits);
+      if (normalized.error) {
+        qtyError = normalized.error;
+      } else if (context.roundArea && exactOrZero(normalized.qtyBase).gt(context.remainingBase)) {
+        qtyError = quantityLimitText(context.limit, unitNameFor(line));
       }
     }
-    const priceError = submitAttempted || line.unitPurchasePrice ? validateUnitPrice(line.unitPurchasePrice) : undefined;
-    return { qtyError, noteError: validateLineNote(line.note), priceError };
+    const priceError = submit || line.unitPurchasePrice ? validateUnitPrice(line.unitPurchasePrice) : undefined;
+    const priceUnitError = (submit || unitOptions.isSuccess) && !priceUnitFor(line)
+      ? 'Chọn đơn vị tính giá hiện hành và nhập lại đơn giá.' : undefined;
+    const orderUnitError = submit && (!unitCodeFor(line) || (rrDetailRes?.data && !context))
+      ? 'Chọn đơn vị đặt có quy đổi.' : undefined;
+    const sourceError = submit && (linePositionMap.get(line.localKey) ?? 0) > 1
+      ? 'Mỗi dòng đề nghị chỉ có một dòng đơn mua. Xóa dòng thừa và gộp số lượng vào dòng đầu.' : undefined;
+    return { qtyError, noteError: validateLineNote(line.note), priceError, priceUnitError, orderUnitError, sourceError };
   };
 
   const handlePriceChange = (localKey: string, unitPurchasePrice: string) => {
@@ -239,51 +259,13 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
   const save = async () => {
     if (submitting.current || missingSource) return;
     submitting.current = true;
-    setError('');
-    setSubmitAttempted(true);
     let payload = pending.current;
     if (!payload) {
-      let values: HeaderValues;
-      try {
-        values = await form.validateFields();
-      } catch {
+      setSubmitAttempted(true);
+      if (Object.values(validateHeader()).some(Boolean) ||
+        draftLines.some((line) => Object.values(getLineValidation(line, true)).some(Boolean))) {
         submitting.current = false;
-        return;
-      }
-
-      const invalidQty = draftLines.some((line) => {
-        const parsed = parseDecimalToScaled(line.enteredQty);
-        return parsed === null || parsed <= 0n;
-      });
-      if (invalidQty) {
-        setError('Vui lòng kiểm tra lại số lượng đặt mua ở các dòng.');
-        submitting.current = false;
-        return;
-      }
-
-      if (draftLines.some((line) => !priceUnitFor(line) || Boolean(validateUnitPrice(line.unitPurchasePrice)))) {
-        setError('Vui lòng nhập đơn giá mua cho từng dòng.');
-        submitting.current = false;
-        return;
-      }
-
-      const invalidNote = draftLines.some((line) => Boolean(validateLineNote(line.note)));
-      if (invalidNote) {
-        setError(`Ghi chú dòng tối đa ${MAX_LINE_NOTE_LENGTH} ký tự.`);
-        submitting.current = false;
-        return;
-      }
-
-      // One PO line per RR line; lots are split at inspection and receipt. Older drafts may still hold split lines.
-      if (new Set(draftLines.map((line) => line.rrLineId)).size !== draftLines.length) {
-        setError('Mỗi dòng đề nghị chỉ có một dòng đơn mua. Hãy xóa dòng thừa và gộp số lượng vào dòng đầu.');
-        submitting.current = false;
-        return;
-      }
-
-      if (draftLines.some((line) => getLineValidation(line).qtyError)) {
-        setError('Số lượng đặt mua vượt giới hạn của một hoặc nhiều dòng.');
-        submitting.current = false;
+        focusFirstFieldError(formRef.current);
         return;
       }
 
@@ -338,7 +320,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
-      setError(commandErrorMessage(failure));
+      if (failure instanceof Error) message.error(commandErrorMessage(failure));
     } finally {
       submitting.current = false;
     }
@@ -362,7 +344,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             type="primary"
             leftIcon={uncertain ? <ReloadOutlined /> : <CheckOutlined />}
             loading={isLoading}
-            disabled={missingSource || (!uncertain && draftLines.some((line) => !priceUnitFor(line)))}
+            disabled={missingSource || (!uncertain && unitOptions.isFetching)}
             aria-label={uncertain ? 'Thử lại' : 'Lưu'}
             onClick={() => void save()}
           >
@@ -371,7 +353,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
         </div>
       }
     >
-      <div className="space-y-4 py-4">
+      <div className="space-y-4 py-4" ref={formRef}>
         <p>
           Kho nhận: <strong>{order.warehouse?.name}</strong>. Lưu thay đổi vẫn giữ đơn mua ở trạng thái Nháp.
         </p>
@@ -382,7 +364,6 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             message="Thiếu liên kết đề nghị nhập hàng. Đóng cửa sổ và tải lại đơn mua."
           />
         )}
-        {error && <Alert type="error" showIcon message={error} />}
         {uncertain && (
           <Alert
             type="warning"
@@ -390,35 +371,27 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             message="Chưa xác định kết quả lưu. Thử lại cùng yêu cầu trước khi sửa tiếp hoặc đóng form."
           />
         )}
-        <Form
-          form={form}
-          layout="vertical"
-          disabled={locked}
-          initialValues={{
-            supplierId: order.supplier?.id,
-            expectedOn: initialDate,
-          }}
-        >
-          <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-            <Form.Item
-              name="supplierId"
-              label="Nhà cung cấp"
-              rules={[{ required: true, message: 'Chọn nhà cung cấp.' }]}
-            >
-              <Select loading={suppliers.isFetching} options={options} showSearch optionFilterProp="label" />
-            </Form.Item>
-            <Form.Item
-              name="expectedOn"
-              label="Ngày dự kiến giao"
-              rules={[{
-                // A saved date stays as is; a newly chosen one may not be in the past.
-                validator: (_, value?: string) => value && value !== initialDate && value < vnToday()
-                  ? Promise.reject(new Error('Không được trước hôm nay.'))
-                  : Promise.resolve(),
-              }]}
-            >
-              <Input type="date" min={vnToday()} />
-            </Form.Item>
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="po-draft-supplier" className="mb-1 block text-sm">Nhà cung cấp *</label>
+              <FieldError error={headerErrors?.supplier}>{(aria) => <Select
+                {...aria} id="po-draft-supplier" aria-required="true"
+                status={headerErrors?.supplier ? 'error' : undefined}
+                className="w-full" loading={suppliers.isFetching} options={options} showSearch optionFilterProp="label"
+                disabled={locked} value={values.supplierId || undefined}
+                onChange={(supplierId) => setValues({ ...values, supplierId })}
+              />}</FieldError>
+            </div>
+            <div>
+              <label htmlFor="po-draft-date" className="mb-1 block text-sm">Ngày dự kiến giao</label>
+              <FieldError error={headerErrors?.date}>{(aria) => <Input
+                {...aria} id="po-draft-date" type="date" min={vnToday()}
+                status={headerErrors?.date ? 'error' : undefined}
+                disabled={locked} value={values.expectedOn}
+                onChange={(event) => setValues({ ...values, expectedOn: event.target.value })}
+              />}</FieldError>
+            </div>
           </div>
           {suppliers.isError && (
             <Alert
@@ -427,7 +400,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
               action={<Button icon={<ReloadOutlined />} onClick={() => void suppliers.refetch()}>Thử lại</Button>}
             />
           )}
-        </Form>
+        </div>
 
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold text-text-main m-0">Số lượng, đơn giá &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
@@ -478,7 +451,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
             const limit = limitFor(line);
             const priceUnit = priceUnitFor(line);
             const priceUnitLabel = formatUomLabel(priceUnit, line.priceUnit);
-            const { qtyError, noteError, priceError } = getLineValidation(line);
+            const { qtyError, noteError, priceError, priceUnitError, orderUnitError, sourceError } = getLineValidation(line);
             const qtyAria =
               pos > 1 ? `Số lượng đặt mua ${line.productLabel} (dòng ${pos})` : `Số lượng đặt mua ${line.productLabel}`;
             const noteAria =
@@ -516,10 +489,13 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                   </div>
                 </div>
 
+                <FieldError error={sourceError} />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <div className="mb-1 text-sm font-medium text-text-secondary">Đơn vị đặt</div>
-                    <Select
+                    <FieldError error={orderUnitError}>{(aria) => <Select
+                      {...aria}
+                      status={orderUnitError ? "error" : undefined}
                       aria-label={`Đơn vị đặt ${line.productLabel}`}
                       className="w-full"
                       value={unitCode}
@@ -527,7 +503,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       loading={unitOptions.isFetching}
                       disabled={locked || !sourceFor(line)}
                       onChange={(value) => handleUnitChange(line, value)}
-                    />
+                    />}</FieldError>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-text-secondary mb-1">
@@ -542,8 +518,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       priceDisabled={locked || !priceUnit}
                       unitDisabled={locked}
                       loading={unitOptions.isFetching}
-                      priceStatus={priceError ? 'error' : undefined}
-                      unitStatus={!unitOptions.isFetching && unitOptions.isSuccess && !priceUnit ? 'error' : undefined}
+                      priceError={priceError}
+                      unitError={priceUnitError}
                       onPriceChange={(val) => handlePriceChange(line.localKey, val)}
                       onPriceUnitChange={(priceUnit) =>
                         setDraftLines((prev) =>
@@ -553,12 +529,7 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                         )
                       }
                     />
-                    {!unitOptions.isFetching && unitOptions.isSuccess && !priceUnit && (
-                      <div className="text-sm text-status-danger mt-1">Chọn đơn vị tính giá hiện hành và nhập lại đơn giá.</div>
-                    )}
-                    {priceError ? (
-                      <div className="text-xs text-status-danger mt-1">{priceError}</div>
-                    ) : (() => {
+                    {!priceError && !priceUnitError && (() => {
                       const ctx = limitContextFor(line);
                       const pricing = {
                         enteredQty: line.enteredQty, factor: ctx?.factor, roundArea: ctx?.roundArea,
@@ -577,11 +548,11 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     <label className="block text-xs font-medium text-text-secondary mb-1">
                       Số lượng ({unitName})
                     </label>
-                    <Input
+                    <FieldError error={qtyError}>{(aria) => <Input
+                      {...aria}
                       inputMode="decimal"
                       aria-label={qtyAria}
-                      aria-invalid={Boolean(qtyError)}
-                      aria-describedby={qtyError || limit ? hintId : undefined}
+                      aria-describedby={aria["aria-describedby"] ?? (limit ? hintId : undefined)}
                       status={qtyError ? 'error' : undefined}
                       placeholder="Nhập số lượng..."
                       value={line.enteredQty}
@@ -589,10 +560,8 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       onChange={(e) => handleQtyChange(line.localKey, e.target.value)}
                       onBlur={() => handleQtyBlur(line)}
                       className="tabular-nums"
-                    />
-                    {qtyError ? (
-                      <div id={hintId} className="mt-1 text-sm text-status-danger">{qtyError}</div>
-                    ) : limit && (
+                    />}</FieldError>
+                    {!qtyError && limit && (
                       <div id={hintId} className="mt-1 text-sm text-text-secondary">{quantityLimitText(limit, unitName)}</div>
                     )}
                     {!qtyError && (() => {
@@ -606,11 +575,11 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                       return (
                         <>
                           {note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums">{note}</div>}
-                          {context.otherLinkedBase > 0 && (
+                          {exactOrZero(context.otherLinkedBase).gt(0) && (
                             <div className="mt-0.5 text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                              Đã duyệt: {Number(context.source.approvedQtyBase || 0).toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                              Đã duyệt: {formatViQty(context.source.approvedQtyBase ?? '0')} {baseLabel}
                               {' · '}
-                              Đơn khác đã đặt: {context.otherLinkedBase.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} {baseLabel}
+                              Đơn khác đã đặt: {formatViQty(context.otherLinkedBase)} {baseLabel}
                             </div>
                           )}
                         </>
@@ -621,16 +590,16 @@ export function EditPurchaseOrderDraftModal({ order, onClose }: {
                     <label className="block text-xs font-medium text-text-secondary mb-1">
                       Ghi chú (tùy chọn)
                     </label>
-                    <Input
+                    <FieldError error={noteError}>{(aria) => <Input
+                      {...aria}
+                      status={noteError ? "error" : undefined}
                       aria-label={noteAria}
                       placeholder="VD: Lô TA2311..."
                       maxLength={MAX_LINE_NOTE_LENGTH}
                       value={line.note}
                       disabled={locked}
                       onChange={(e) => handleNoteChange(line.localKey, e.target.value)}
-                      className={noteError ? 'border-status-danger! focus:border-status-danger!' : ''}
-                    />
-                    {noteError && <div className="text-xs text-status-danger mt-1">{noteError}</div>}
+                    />}</FieldError>
                   </div>
                 </div>
               </div>

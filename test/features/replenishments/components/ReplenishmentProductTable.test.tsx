@@ -1,10 +1,10 @@
-import { useEffect, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { Form } from "@shared/ui";
 import { store } from "@app/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReplenishmentProductTable } from "@features/replenishments/components/ReplenishmentProductTable";
+import { normalizedDraftQuantity } from "@features/replenishments/components/ReplenishmentDraftEditor";
 import { savedFactor } from "@features/replenishments/components/replenishmentUtils";
 
 afterEach(cleanup);
@@ -19,27 +19,18 @@ const mockProduct = {
 };
 
 function Wrapper({ lines = [] }: { lines?: ComponentProps<typeof ReplenishmentProductTable>['lines'] }) {
-  const [form] = Form.useForm();
+
   return (
     <Provider store={store}>
-      <Form form={form} initialValues={{ lines }}>
-        <Form.List name="lines">
-          {(fields, { remove }) => (
-            <ReplenishmentProductTable
-              fields={fields}
-              remove={remove}
-              form={form}
-              lines={lines}
-              products={[mockProduct]}
-              sources={[]}
-              warehouseId="w"
-              requestId="rr"
-              authorized={true}
-              onInvalidate={vi.fn()}
-            />
-          )}
-        </Form.List>
-      </Form>
+      <ReplenishmentProductTable
+        lines={lines}
+        products={[mockProduct]}
+        sources={[]}
+        warehouseId="w"
+        requestId="rr"
+        authorized={true}
+        onChange={vi.fn()}
+      />
     </Provider>
   );
 }
@@ -104,35 +95,19 @@ describe("ReplenishmentProductTable", () => {
     };
 
     function CustomWrapper() {
-      const [form] = Form.useForm();
+
       return (
         <Provider store={store}>
-          <Form
-            form={form}
-            initialValues={{
-              lines: [
-                { productId: "p2", enteredUnit: "PIECE", enteredQty: "5" },
-              ],
-            }}
-          >
-            <Form.List name="lines">
-              {(fields, { remove }) => (
-                <ReplenishmentProductTable
-                  fields={fields}
-                  remove={remove}
-                  form={form}
-                  lines={[
-                    { productId: "p2", enteredUnit: "PIECE", enteredQty: "5" },
-                  ]}
-                  products={[productWithUnits]}
-                  sources={[]}
-                  warehouseId="w"
-                  authorized={true}
-                  onInvalidate={vi.fn()}
-                />
-              )}
-            </Form.List>
-          </Form>
+          <ReplenishmentProductTable
+            lines={[
+            { productId: "p2", enteredUnit: "PIECE", enteredQty: "5" },
+            ]}
+            products={[productWithUnits]}
+            sources={[]}
+            warehouseId="w"
+            authorized={true}
+            onChange={vi.fn()}
+          />
         </Provider>
       );
     }
@@ -209,34 +184,20 @@ describe("ReplenishmentProductTable", () => {
       initialUnit?: string;
       onInvalidate?: () => void;
     }) {
-      const [form] = Form.useForm();
-      const watchedLines = Form.useWatch("lines", form) || [
+      const [watchedLines, setLines] = useState([
         { productId: "p-area", enteredUnit: initialUnit, enteredQty: initialEnteredQty },
-      ];
+      ]);
       return (
         <Provider store={store}>
-          <Form
-            form={form}
-            initialValues={{
-              lines: [{ productId: "p-area", enteredUnit: initialUnit, enteredQty: initialEnteredQty }],
-            }}
-          >
-            <Form.List name="lines">
-              {(fields, { remove }) => (
-                <ReplenishmentProductTable
-                  fields={fields}
-                  remove={remove}
-                  form={form}
-                  lines={watchedLines}
-                  products={[areaProduct]}
-                  sources={[]}
-                  warehouseId="w"
-                  authorized={true}
-                  onInvalidate={onInvalidate}
-                />
-              )}
-            </Form.List>
-          </Form>
+          <ReplenishmentProductTable
+            lines={watchedLines}
+            products={[areaProduct]}
+            errors={{ "0": { enteredQty: normalizedDraftQuantity(watchedLines[0], areaProduct).error } }}
+            sources={[]}
+            warehouseId="w"
+            authorized={true}
+            onChange={(next) => { setLines(next as typeof watchedLines); onInvalidate(); }}
+          />
         </Provider>
       );
     }
@@ -282,35 +243,25 @@ describe("ReplenishmentProductTable", () => {
     const onForm = vi.fn();
 
     function CartonWrapper() {
-      const [form] = Form.useForm();
-      useEffect(() => onForm(form), [form]);
+      const [values, setValues] = useState(lines);
+      onForm(values);
       return (
         <Provider store={store}>
-          <Form form={form} initialValues={{ lines }}>
-            <Form.List name="lines">
-              {(fields, { remove }) => (
-                <ReplenishmentProductTable
-                  fields={fields}
-                  remove={remove}
-                  form={form}
-                  lines={lines}
-                  products={[cartonProduct]}
-                  sources={[]}
-                  warehouseId="w"
-                  authorized={true}
-                  onInvalidate={vi.fn()}
-                />
-              )}
-            </Form.List>
-          </Form>
+          <ReplenishmentProductTable
+            lines={values}
+            products={[cartonProduct]}
+            sources={[]}
+            warehouseId="w"
+            authorized={true}
+            onChange={(next) => setValues(next as typeof lines)}
+          />
         </Provider>
       );
     }
 
     render(<CartonWrapper />);
     expect(screen.getByText(/12 Viên/)).toBeInTheDocument();
-    const form = onForm.mock.calls[0][0];
-    await expect(form.validateFields([["lines", 0, "lotId"]])).resolves.toBeDefined();
+    expect(onForm.mock.calls.at(-1)?.[0][0].lotId).toBeUndefined();
     expect(screen.queryByText("Chọn lô để xác định số viên mỗi thùng.")).not.toBeInTheDocument();
   });
 
@@ -390,28 +341,18 @@ describe("ReplenishmentProductTable", () => {
     const onInvalidate = vi.fn();
 
     function SuggestionWrapper() {
-      const [form] = Form.useForm();
-      const watchedLines = Form.useWatch("lines", form) || initialLines;
+      const [watchedLines, setLines] = useState(initialLines);
       return (
         <Provider store={store}>
-          <Form form={form} initialValues={{ lines: initialLines }}>
-            <Form.List name="lines">
-              {(fields, { remove }) => (
-                <ReplenishmentProductTable
-                  fields={fields}
-                  remove={remove}
-                  form={form}
-                  lines={watchedLines}
-                  products={[productWithUnits]}
-                  sources={[]}
-                  warehouseId="w"
-                  authorized={true}
-                  suggestionsByKey={suggestionsByKey}
-                  onInvalidate={onInvalidate}
-                />
-              )}
-            </Form.List>
-          </Form>
+          <ReplenishmentProductTable
+            lines={watchedLines}
+            products={[productWithUnits]}
+            sources={[]}
+            warehouseId="w"
+            authorized={true}
+            suggestionsByKey={suggestionsByKey}
+            onChange={(next) => { setLines(next as typeof watchedLines); onInvalidate(); }}
+          />
         </Provider>
       );
     }
@@ -455,26 +396,17 @@ describe("ReplenishmentProductTable", () => {
     ];
 
     function SavedWrapper() {
-      const [form] = Form.useForm();
+
       return (
         <Provider store={store}>
-          <Form form={form} initialValues={{ lines }}>
-            <Form.List name="lines">
-              {(fields, { remove }) => (
-                <ReplenishmentProductTable
-                  fields={fields}
-                  remove={remove}
-                  form={form}
-                  lines={lines}
-                  products={[product]}
-                  sources={[]}
-                  warehouseId="w"
-                  authorized={true}
-                  onInvalidate={vi.fn()}
-                />
-              )}
-            </Form.List>
-          </Form>
+          <ReplenishmentProductTable
+            lines={lines}
+            products={[product]}
+            sources={[]}
+            warehouseId="w"
+            authorized={true}
+            onChange={vi.fn()}
+          />
         </Provider>
       );
     }

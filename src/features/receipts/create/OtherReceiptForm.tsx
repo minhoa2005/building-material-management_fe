@@ -1,34 +1,35 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloseOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { useNavigateBack } from '@shared/hooks';
-import { CartonQtyInput } from '@shared/components';
-import { commandError } from '@shared/lib/commandReceipt';
+import { CartonQtyField } from '@shared/components/CartonQtyInput';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
 import { quantityError } from '@features/return-workflows/quantity';
 import { type GenericReceiptDocument, type OtherReceiptLine, useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation } from '../api/receiptsApi';
 
-type FormLine = OtherReceiptLine & { key: string };
+type FormLine = OtherReceiptLine & { key: string; invalidQuantity?: boolean };
+type LineErrors = Partial<Record<keyof OtherReceiptLine, string>>;
 const qualities = [{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hư hỏng' }, { value: 'PENDING', label: 'Chờ kiểm' }, { value: 'BLOCKED', label: 'Cách ly' }];
 
-function LotSelect({ row, onChange, disabled }: { row: FormLine; onChange: (id: string) => void; disabled: boolean }) {
+function LotSelect({ row, onChange, disabled, error }: { row: FormLine; onChange: (id: string) => void; disabled: boolean; error?: string }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
-  return <Select aria-label="Số lô" showSearch={{ optionFilterProp: 'label' }} className="min-w-36"
+  return <FieldError error={error} compact>{(aria) => <Select {...aria} status={error ? "error" : undefined} aria-label="Số lô" showSearch={{ optionFilterProp: 'label' }} className="min-w-36"
     value={row.lotId || undefined} placeholder="Chọn lô" disabled={disabled || !row.productId} loading={lots.isFetching}
     options={(lots.currentData?.data.items ?? []).map(lot => ({ value: lot.id, label: lot.manufacturerLot }))}
-    onChange={onChange} />;
+    onChange={onChange} />}</FieldError>;
 }
 
 // Same query args as LotSelect, so RTK Query serves the cached lot list and exposes the lot's carton size.
-function QtyCell({ row, onChange, disabled }: { row: FormLine; onChange: (qty: string) => void; disabled: boolean }) {
+function QtyCell({ row, onChange, disabled, error }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; disabled: boolean; error?: string }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
-  return <CartonQtyInput label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
-    disabled={disabled} onChange={onChange} />;
+  return <FieldError error={error} compact>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
+    disabled={disabled} onChange={onChange} />}</FieldError>;
 }
 
 export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument }) {
@@ -36,6 +37,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
   const [warehouseId, setWarehouseId] = useState(receipt?.header.warehouseId ?? '');
   const [reason, setReason] = useState(receipt?.header.reason ?? '');
   const [note, setNote] = useState(receipt?.note ?? '');
+  const formRef = useRef<HTMLDivElement>(null);
+  const [validated, setValidated] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [lines, setLines] = useState<FormLine[]>(() => (receipt?.lines ?? []).map((row, i) => ({
     key: row._id ?? String(i), productId: row.productId, lotId: row.lotId ?? '',
@@ -61,22 +64,51 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
   const cancelTo = receipt ? `/receipts/${encodeURIComponent(receipt._id)}?kind=OTHER` : '/receipts';
   const goBack = useNavigateBack(cancelTo);
 
+  function validate() {
+    const lineErrors: Record<string, LineErrors> = {};
+    for (const row of lines) {
+      const errors: LineErrors = {};
+      if (!row.productId) errors.productId = 'Chọn mặt hàng.';
+      if (!row.lotId) errors.lotId = 'Chọn lô.';
+      if (!row.enteredUnit?.trim() || row.enteredUnit.trim().length > 60) errors.enteredUnit = 'Thiếu đơn vị nhập hợp lệ.';
+      const qtyError = quantityError(row.enteredQty, undefined, false,
+        products.find((product) => product.id === row.productId)?.wholeBaseUnits);
+      if (row.invalidQuantity || qtyError) errors.enteredQty = qtyError ?? 'Nhập số lượng hợp lệ.';
+      if (!qualities.some((item) => item.value === row.qualityCode)) errors.qualityCode = 'Chọn chất lượng.';
+      if (!row.destinationLocationId || (!locationQuery.isFetching && !locationQuery.isError && !locations.some(
+        (loc) => loc.id === row.destinationLocationId && loc.kind === (row.qualityCode === 'GOOD' ? 'RECEIVING' : 'QUARANTINE'),
+      ))) errors.destinationLocationId = 'Chọn vị trí nhận phù hợp.';
+      if (Object.keys(errors).length) lineErrors[row.key] = errors;
+    }
+    return {
+      warehouse: !warehouseId ? 'Chọn kho nhập.' : undefined,
+      reason: !reason.trim() ? 'Nhập lý do nhập.' : reason.trim().length > 2000 ? 'Lý do tối đa 2.000 ký tự.' : undefined,
+      note: note.trim().length > 2000 ? 'Ghi chú tối đa 2.000 ký tự.' : undefined,
+      selection: !lines.length ? 'Thêm ít nhất một dòng hàng hóa.' : lines.length > 100 ? 'Tối đa 100 dòng hàng.' : undefined,
+      lineErrors,
+    };
+  }
+  const errors = validated ? validate() : undefined;
   const save = async () => {
-    if (!command.retry && (!warehouseId || !reason.trim() || !lines.length || lines.some(row =>
-      !row.productId || !row.lotId || !row.enteredUnit || !row.destinationLocationId || quantityError(row.enteredQty)))) {
-      message.error('Chọn kho, nhập lý do và điền đủ thông tin hàng hóa.');
-      return;
+    if (busy) return;
+    if (!command.retry) {
+      setValidated(true);
+      const { lineErrors, ...fields } = validate();
+      if (Object.keys(lineErrors).length || Object.values(fields).some(Boolean)) {
+        focusFirstFieldError(formRef.current);
+        return;
+      }
     }
     try {
       const { data } = await command.run(() => {
         const draft = { operationKey: crypto.randomUUID(), reason: reason.trim(), note: note.trim(),
-          lines: lines.map(({ key: _key, ...row }) => row) };
+          lines: lines.map(({ key: _key, invalidQuantity: _invalid, ...row }) => row) };
         return receipt ? { ...draft, id: receipt._id, expectedVersion: receipt.version } : { ...draft, warehouseId };
       }, body => ('id' in body ? update(body) : create(body)).unwrap());
       message.success('Đã lưu nháp');
       navigate(`/receipts/${encodeURIComponent(data.id)}?kind=OTHER`, { replace: true });
     } catch (error) {
-      message.error(commandError(error, 'Chưa lưu được phiếu nhập khác'));
+      if (error instanceof Error) message.error(error.message);
     }
   };
 
@@ -86,7 +118,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       key: 'product',
       width: 220,
       render: (_, row) => (
-        <Select
+        <FieldError error={errors?.lineErrors[row.key]?.productId} compact>{(aria) => <Select
+          {...aria} status={aria["aria-invalid"] ? "error" : undefined}
           aria-label="Mặt hàng"
           className="w-full min-w-48"
           placeholder="Tìm sản phẩm"
@@ -107,7 +140,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
             });
             setProductSearch('');
           }}
-        />
+        />}</FieldError>
       ),
     },
     {
@@ -115,27 +148,28 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       key: 'lot',
       width: 170,
       render: (_, row) => (
-        <LotSelect row={row} disabled={locked} onChange={(lotId) => patch(row.key, { lotId })} />
+        <LotSelect row={row} disabled={locked} error={errors?.lineErrors[row.key]?.lotId} onChange={(lotId) => patch(row.key, { lotId })} />
       ),
     },
     {
       title: 'Đơn vị nhập',
       key: 'uom',
       width: 90,
-      render: (_, row) => row.enteredUnit || '—',
+      render: (_, row) => <>{row.enteredUnit || '—'}<FieldError error={errors?.lineErrors[row.key]?.enteredUnit} /></>,
     },
     {
       title: 'Số lượng',
       key: 'qty',
       width: 230,
-      render: (_, row) => <QtyCell row={row} disabled={locked} onChange={(enteredQty) => patch(row.key, { enteredQty })} />,
+      render: (_, row) => <QtyCell row={row} disabled={locked} error={errors?.lineErrors[row.key]?.enteredQty} onChange={(enteredQty, invalidQuantity) => patch(row.key, { enteredQty, invalidQuantity })} />,
     },
     {
       title: 'Chất lượng',
       key: 'quality',
       width: 120,
       render: (_, row) => (
-        <Select
+        <FieldError error={errors?.lineErrors[row.key]?.qualityCode} compact>{(aria) => <Select
+          {...aria} status={aria["aria-invalid"] ? "error" : undefined}
           aria-label="Chất lượng"
           className="w-full min-w-28"
           options={qualities}
@@ -144,7 +178,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
           onChange={(qualityCode) =>
             patch(row.key, { qualityCode, destinationLocationId: '' })
           }
-        />
+        />}</FieldError>
       ),
     },
     {
@@ -152,7 +186,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       key: 'location',
       width: 170,
       render: (_, row) => (
-        <Select
+        <FieldError error={errors?.lineErrors[row.key]?.destinationLocationId} compact>{(aria) => <Select
+          {...aria} status={aria["aria-invalid"] ? "error" : undefined}
           aria-label="Vị trí nhận"
           className="w-full min-w-36"
           placeholder="Chọn vị trí"
@@ -172,7 +207,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
           onChange={(destinationLocationId) =>
             patch(row.key, { destinationLocationId })
           }
-        />
+        />}</FieldError>
       ),
     },
     {
@@ -191,22 +226,36 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     },
   ];
 
-  return <>
+  return <div ref={formRef} className="space-y-6">
     <div className="grid gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label>Kho nhập *<Select aria-label="Kho nhập" placeholder="Chọn kho" className="mt-1 w-full" value={warehouseId || undefined}
-            loading={warehouseQuery.isFetching} disabled={locked || Boolean(receipt)}
-            options={warehouses.map(row => ({ value: row.id, label: row.name }))}
-            onChange={value => { setWarehouseId(value); setLines(rows => rows.map(row => ({ ...row, destinationLocationId: '' }))); }} /></label>
-          <label>Lý do nhập *<Input className="mt-1" value={reason} disabled={locked} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>
-          <label>Ghi chú<Input className="mt-1" value={note} disabled={locked} maxLength={2000} onChange={e => setNote(e.target.value)} /></label>
+          <div>
+            <label htmlFor="other-receipt-warehouse" className="mb-1 block">Kho nhập *</label>
+            <FieldError error={errors?.warehouse}>{(aria) => <Select {...aria} id="other-receipt-warehouse" aria-label="Kho nhập"
+              status={errors?.warehouse ? "error" : undefined} placeholder="Chọn kho" className="w-full" value={warehouseId || undefined}
+              loading={warehouseQuery.isFetching} disabled={locked || Boolean(receipt)}
+              options={warehouses.map(row => ({ value: row.id, label: row.name }))}
+              onChange={value => { setWarehouseId(value); setLines(rows => rows.map(row => ({ ...row, destinationLocationId: '' }))); }}
+            />}</FieldError>
+          </div>
+          <div>
+            <label htmlFor="other-receipt-reason" className="mb-1 block">Lý do nhập *</label>
+            <FieldError error={errors?.reason}>{(aria) => <Input {...aria} id="other-receipt-reason"
+              status={errors?.reason ? "error" : undefined} value={reason} disabled={locked} maxLength={2000} onChange={e => setReason(e.target.value)} />}</FieldError>
+          </div>
+          <div>
+            <label htmlFor="other-receipt-note" className="mb-1 block">Ghi chú</label>
+            <FieldError error={errors?.note}>{(aria) => <Input {...aria} id="other-receipt-note"
+              status={errors?.note ? "error" : undefined} value={note} disabled={locked} maxLength={2000} onChange={e => setNote(e.target.value)} />}</FieldError>
+          </div>
         </div>
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4"><Tag color="warning">Bản nháp</Tag></Card>
     </div>
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí kho" />}
     <Card title="Hàng hóa">
+      <FieldError error={errors?.selection} />
       <div className="space-y-4">
         <Table<FormLine>
           dataSource={lines}
@@ -216,12 +265,13 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
           scroll={{ x: 850 }}
           size="small"
         />
-        <Button leftIcon={<PlusOutlined />} disabled={locked} onClick={addLine}>Thêm dòng</Button>
+        <Button leftIcon={<PlusOutlined />} disabled={locked || lines.length >= 100} onClick={addLine}>Thêm dòng</Button>
       </div>
     </Card>
+    {command.retry && <Alert type="warning" message="Chưa xác định kết quả lưu nháp. Hãy thử lại cùng lệnh." />}
     <div className="flex flex-wrap items-center justify-end gap-2 py-3">
       <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={locked}>Hủy</Button>
       <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>
-  </>;
+  </div>;
 }

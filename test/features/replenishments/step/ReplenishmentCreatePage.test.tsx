@@ -7,6 +7,7 @@ import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { baseApi } from '@shared/lib';
 import { ReplenishmentCreatePage } from '@features/replenishments/step/ReplenishmentCreatePage';
+import type { ReplenishmentOptionProduct } from '@features/replenishments/replenishmentTypes';
 
 function renderCreatePage(role: string, permissions: string[] = []) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions, name: 'Nhân viên kho' }));
@@ -17,6 +18,23 @@ function renderCreatePage(role: string, permissions: string[] = []) {
       </MemoryRouter>
     </Provider>,
   );
+}
+
+function createProductOptionHandlers(products: ReplenishmentOptionProduct[]) {
+  return [
+    http.get('*/replenishments/options', () => HttpResponse.json({ success: true, data: {
+      warehouses: [{ id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true }],
+    } })),
+    http.get('*/replenishments/options/products', ({ request }) => {
+      const q = new URL(request.url).searchParams.get('q') ?? '';
+      const items = products.filter(product => product.sku.includes(q))
+        .map(({ id, sku, name, baseUnit }) => ({ id, sku, name, baseUnit }));
+      return HttpResponse.json({ success: true, data: { items } });
+    }),
+    http.get('*/replenishments/options/products/:productId', ({ params }) =>
+      HttpResponse.json({ success: true, data: products.find(product => product.id === params.productId) }),
+    ),
+  ];
 }
 
 describe('ReplenishmentCreatePage', () => {
@@ -54,6 +72,32 @@ describe('ReplenishmentCreatePage', () => {
     const neededOnInput = document.querySelector('input[type="date"]') as HTMLInputElement | null;
     expect(neededOnInput).not.toBeNull();
     expect(neededOnInput?.value).toBe('');
+  });
+
+  it('shows all invalid draft fields and stops before evaluate or save', async () => {
+    const evaluate = vi.fn();
+    const save = vi.fn();
+    server.use(
+      http.get('*/replenishments/options', () => HttpResponse.json({ data: {
+        warehouses: [{ id: 'warehouse', name: 'Kho A', code: 'WH' }], products: [], sources: [],
+      } })),
+      http.post('*/replenishments/evaluate', () => { evaluate(); return HttpResponse.json({ data: [] }); }),
+      http.post('*/replenishments', () => { save(); return HttpResponse.json({ data: {} }); }),
+    );
+    renderCreatePage('warehouse', ['replenishment_request:create']);
+    const reason = await screen.findByLabelText('Lý do bổ sung chung');
+    fireEvent.change(reason, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
+
+    expect(screen.getByLabelText('Ngày cần hàng')).toHaveAccessibleDescription('Chọn ngày cần hàng.');
+    expect(reason).toHaveAccessibleDescription('Nhập lý do bổ sung.');
+    expect(reason).toHaveValue('   ');
+    expect(screen.getByText('Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu.')).toBeInTheDocument();
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(reason, { target: { value: 'Bổ sung hàng' } });
+    expect(reason).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('Ngày cần hàng')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('renders creation form for sales role', async () => {
@@ -306,18 +350,7 @@ describe('ReplenishmentCreatePage', () => {
     ];
 
     server.use(
-      http.get('*/replenishments/options', () =>
-        HttpResponse.json({
-          success: true,
-          data: {
-            warehouses: [
-              { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true },
-            ],
-            products: optionsProducts,
-            sources: [],
-          },
-        }),
-      ),
+      ...createProductOptionHandlers(optionsProducts),
       http.get('*/replenishments/options/sources', () =>
         HttpResponse.json({
           success: true,
@@ -421,35 +454,24 @@ describe('ReplenishmentCreatePage', () => {
     });
 
     server.use(
-      http.get('*/replenishments/options', () =>
-        HttpResponse.json({
-          success: true,
-          data: {
-            warehouses: [
-              { id: '671e00000000000000000011', code: 'WH-HN', name: 'Kho Hà Nội', isActive: true },
-            ],
-            products: [
-              {
-                id: '671e00000000000000000041',
-                sku: 'TILE-A',
-                name: 'Gạch A',
-                baseUnit: 'PIECE',
-                wholeBaseUnits: true,
-                units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
-              },
-              {
-                id: '671e00000000000000000042',
-                sku: 'TILE-B',
-                name: 'Gạch B',
-                baseUnit: 'PIECE',
-                wholeBaseUnits: true,
-                units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
-              },
-            ],
-            sources: [],
-          },
-        }),
-      ),
+      ...createProductOptionHandlers([
+        {
+          id: '671e00000000000000000041',
+          sku: 'TILE-A',
+          name: 'Gạch A',
+          baseUnit: 'PIECE',
+          wholeBaseUnits: true,
+          units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+        },
+        {
+          id: '671e00000000000000000042',
+          sku: 'TILE-B',
+          name: 'Gạch B',
+          baseUnit: 'PIECE',
+          wholeBaseUnits: true,
+          units: [{ id: 'u1', code: 'PIECE', name: 'viên', basePerUnit: '1' }],
+        },
+      ]),
       http.post('*/replenishments/suggestions', async ({ request }) => {
         const body = (await request.json()) as { lines: Array<{ productId: string }> };
         await inFlightGate;
@@ -475,10 +497,12 @@ describe('ReplenishmentCreatePage', () => {
     fireEvent.change(searchInput, { target: { value: 'TILE-A' } });
     fireEvent.keyDown(searchInput, { key: 'Enter' });
     fireEvent.click(await screen.findByText(/TILE-A - Gạch A/));
+    await screen.findByText('Gạch A');
 
     fireEvent.change(searchInput, { target: { value: 'TILE-B' } });
     fireEvent.keyDown(searchInput, { key: 'Enter' });
     fireEvent.click(await screen.findByText(/TILE-B - Gạch B/));
+    await screen.findByText('Gạch B');
 
     // Wait for debounced request to be dispatched and in-flight
     await new Promise((r) => setTimeout(r, 260));

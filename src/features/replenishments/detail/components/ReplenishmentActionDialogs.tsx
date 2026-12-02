@@ -1,3 +1,4 @@
+import { FieldError } from '@shared/components/FieldError';
 import React from 'react';
 import {
   CheckCircleOutlined,
@@ -45,6 +46,8 @@ export interface ReplenishmentActionDialogsProps {
   approveOpen: boolean;
   onCloseApprove: () => void;
   notes: string;
+  approvalNoteError?: string;
+  approvalSelectionError?: string;
   onNotesChange: (value: string) => void;
   onApprove: () => void;
 
@@ -58,6 +61,8 @@ export interface ReplenishmentActionDialogsProps {
 
   submitOpen: boolean;
   onCloseSubmit: () => void;
+  submitValidation: number;
+  onAssessmentRequired: (required: boolean) => void;
   onActionEvaluationsChange: (value: EvaluationAcknowledgment[]) => void;
   onSubmit: () => void;
 
@@ -103,6 +108,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   approveOpen,
   onCloseApprove,
   notes,
+  approvalNoteError,
+  approvalSelectionError,
   onNotesChange,
   onApprove,
   rejectOpen,
@@ -115,6 +122,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   submitOpen,
   onCloseSubmit,
   onActionEvaluationsChange,
+  onAssessmentRequired,
+  submitValidation,
   onSubmit,
   cancelOpen,
   onCloseCancel,
@@ -190,7 +199,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             <label className="block text-xs font-semibold text-text-main mb-2">
               Ghi chú / Lý do duyệt:
             </label>
-            <Input.TextArea
+            <FieldError error={approvalNoteError}>{(aria) => <Input.TextArea
+              {...aria} maxLength={2000} status={approvalNoteError ? "error" : undefined}
               disabled={actionUncertain}
               aria-label="Ghi chú phê duyệt"
               value={notes}
@@ -198,8 +208,9 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               rows={3}
               placeholder="Nhập ghi chú cho kế toán / người lập (hoặc duyệt theo đề xuất)..."
               className="text-sm"
-            />
+            />}</FieldError>
           </div>
+          <FieldError error={approvalSelectionError} />
           {detailData && (
             <ReplenishmentActionAssessment
               disabled={actionUncertain}
@@ -239,7 +250,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             <label className="block text-xs font-semibold text-text-main mb-2">
               Lý do từ chối <span className="text-status-danger">*</span>:
             </label>
-            <Input.TextArea
+            <FieldError error={rejectionError}>{(aria) => <Input.TextArea
+              {...aria}
               disabled={actionUncertain}
               aria-label="Lý do từ chối"
               value={rejectionReason}
@@ -249,13 +261,10 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               }}
               status={rejectionError ? 'error' : undefined}
               rows={3}
-              maxLength={500}
+              maxLength={2000}
               placeholder="Lý do từ chối..."
               className="text-sm"
-            />
-            {rejectionError && (
-              <span className="mt-1 block text-xs text-status-danger">{rejectionError}</span>
-            )}
+            />}</FieldError>
           </div>
         </div>
       </Dialog>
@@ -290,6 +299,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             key={`submit:${detailData.id}:${submitOpen}`}
             request={detailData}
             onConfirmed={onActionEvaluationsChange}
+            onAssessmentRequired={onAssessmentRequired}
+            validationRequest={submitValidation}
           />
         )}
       </Dialog>
@@ -312,7 +323,6 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               variant="danger"
               leftIcon={<CloseCircleOutlined />}
               loading={cancelling}
-              disabled={!cancelReason.trim()}
               onClick={onCancelReplenishment}
             >
               Xác nhận hủy
@@ -342,11 +352,12 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             >
               Lý do hủy đề nghị <span className="text-status-danger">*</span>:
             </label>
-            <Input.TextArea
+            <FieldError error={cancelError}>{(aria) => <Input.TextArea
+              {...aria}
               id="replenishment-cancel-reason"
               disabled={actionUncertain || cancelling}
               rows={3}
-              maxLength={500}
+              maxLength={2000}
               showCount
               value={cancelReason}
               onChange={(event) => {
@@ -356,10 +367,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               status={cancelError ? 'error' : undefined}
               placeholder="Ví dụ: Đã cân đối đủ tồn từ nguồn khác, thay đổi kế hoạch kinh doanh, sai thông tin sản phẩm..."
               className="text-sm"
-            />
-            {cancelError && (
-              <span className="mt-1 block text-xs text-status-danger">{cancelError}</span>
-            )}
+            />}</FieldError>
           </div>
         </div>
       </Dialog>
@@ -382,7 +390,6 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               type="primary"
               leftIcon={<LockOutlined />}
               loading={closing}
-              disabled={!closeReason.trim()}
               onClick={onCloseReplenishment}
             >
               Xác nhận đóng
@@ -415,7 +422,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             >
               Lý do đóng đề nghị <span className="text-status-danger">*</span>:
             </label>
-            <Input.TextArea
+            <FieldError error={closeError}>{(aria) => <Input.TextArea
+              {...aria}
               id="replenishment-close-reason"
               disabled={actionUncertain || closing}
               rows={3}
@@ -429,10 +437,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               status={closeError ? 'error' : undefined}
               placeholder="Ví dụ: Đã đặt đủ nhu cầu thực tế, không cần mua thêm phần còn lại..."
               className="text-(length:--font-size-md)"
-            />
-            {closeError && (
-              <span className="mt-1 block text-(length:--font-size-sm) text-status-danger">{closeError}</span>
-            )}
+            />}</FieldError>
           </div>
         </div>
       </Dialog>

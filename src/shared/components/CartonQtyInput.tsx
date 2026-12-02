@@ -65,7 +65,21 @@ export interface CartonQtyInputProps {
 }
 
 /** Two-field quantity entry (cartons + loose pieces) that always reports the total in base units. */
-export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly, allowFractionalCartons = false }: CartonQtyInputProps) {
+export function CartonQtyInput(props: CartonQtyInputProps) {
+  return <CartonQtyField {...props} />;
+}
+
+type CartonQtyFieldProps = Omit<CartonQtyInputProps, 'onChange'> & {
+  onChange: (qtyBase: string, invalidText: boolean) => void;
+  'aria-describedby'?: string;
+  'aria-invalid'?: true;
+};
+
+/** Exposes invalid typed parts separately from a cleared quantity. */
+export function CartonQtyField({
+  value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly,
+  allowFractionalCartons = false, ...aria
+}: CartonQtyFieldProps) {
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);
@@ -84,19 +98,19 @@ export function CartonQtyInput({ value, perCarton, baseUnit, cartonUnit = 'Thùn
     setParts(next);
     const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton, allowFractionalCartons) : next.loose;
     emitted.current = total;
-    onChange(total);
+    onChange(total, total === "" && Boolean(next.cartons.trim() || next.loose.trim()));
   };
 
   return (
     <div className="flex items-center gap-2">
       {hasCarton && (
-        <Input aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size="small" disabled={disabled}
-          status={invalid ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
+        <Input {...aria} aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size="small" disabled={disabled}
+          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
           value={parts.cartons} onChange={e => update({ ...parts, cartons: e.target.value })} />
       )}
       {!(cartonOnly && hasCarton && (parts.loose === '' || parts.loose === '0')) && (
-        <Input aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size="small" disabled={disabled}
-          status={invalid ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{baseUnit}</span>}
+        <Input {...aria} aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size="small" disabled={disabled}
+          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{baseUnit}</span>}
           value={parts.loose} onChange={e => update({ ...parts, loose: e.target.value })} />
       )}
     </div>

@@ -7,11 +7,13 @@ export interface ReplenishmentLotSelectProps {
   requestId?: string;
   allowed: boolean;
   value?: string;
-  onChange?: (value?: string) => void;
+  onChange?: (value?: string, piecesPerCarton?: string | null) => void;
   id?: string;
   placeholder?: string;
   className?: string;
   "aria-label"?: string;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
 }
 
 export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
@@ -21,6 +23,7 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   allowed,
   placeholder = "Chưa chỉ định lô",
   className,
+  onChange,
   "aria-label": ariaLabel = "Lô và quy cách thùng",
   ...field
 }) => {
@@ -34,16 +37,13 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
     { skip },
   );
 
-  const lotOptions =
-    (lots.currentData ?? lots.data)?.pages?.flatMap(
-      (page) =>
-        page?.data?.items?.map((lot) => ({
-          value: lot.id,
-          label: lot.piecesPerCarton
-            ? `${lot.manufacturerLot} (${lot.piecesPerCarton} viên/thùng)`
-            : lot.manufacturerLot,
-        })) ?? [],
-    ) ?? [];
+  const items = lots.currentData?.pages?.flatMap((page) => page?.data?.items ?? []) ?? [];
+  const lotOptions = items.map((lot) => ({
+    value: lot.id,
+    label: lot.piecesPerCarton
+      ? `${lot.manufacturerLot} (${lot.piecesPerCarton} viên/thùng)`
+      : lot.manufacturerLot,
+  }));
 
   // Thuật ngữ chuyên ngành quản lý kho: khi chưa chọn lô cụ thể hoặc để trống, chọn "Chưa chỉ định lô"
   const options = [{ value: "", label: "Chưa chỉ định lô" }, ...lotOptions];
@@ -61,8 +61,11 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
       disabled={isDisabled}
       loading={lots.isFetching}
       options={options}
-      defaultValue={""}
-      status={lots.isError ? "error" : undefined}
+      status={field["aria-invalid"] || lots.isError ? "error" : undefined}
+      onChange={(id?: string) => {
+        const lot = items.find((item) => item.id === id);
+        onChange?.(id, lot ? lot.piecesPerCarton ? String(lot.piecesPerCarton) : null : undefined);
+      }}
       notFoundContent={
         !warehouseId
           ? "Vui lòng chọn kho nhận hàng để tải danh sách lô"

@@ -1,3 +1,4 @@
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { ExcelExportButton } from "@shared/components/ExcelExportButton";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -194,7 +195,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
                           {line.orderedQtyBase}{" "}
                           {line.baseUom?.name ?? line.baseUom?.code}
                           {line.outstandingQtyBase &&
-                            Number(line.outstandingQtyBase) > 0 && (
+                            exactOrZero(line.outstandingQtyBase).gt(0) && (
                               <span className="text-text-main font-semibold ml-1">
                                 (Còn {formatQuantity(line.outstandingQtyBase, line.baseUom?.name ?? line.baseUom?.code)})
                               </span>

@@ -342,6 +342,43 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     ).not.toHaveProperty('approvedEnteredQty');
   });
 
+  it('preserves a one-millionth reduction in the approval payload for a large decimal quantity', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    const line = mockReplenishmentDetail.lines[0];
+    const requestId = '671e00000000000000000098';
+    let review: unknown;
+    server.use(
+      http.get('*/replenishments/:id', () => HttpResponse.json({
+        success: true,
+        data: { ...mockReplenishmentDetail, id: requestId, lines: [{
+          ...line,
+          product: { ...line.product, sku: 'DEC-01', wholeBaseUnits: false },
+          qtyBase: '99999999999999.000002',
+          enteredQty: '99999999999999.000002',
+          enteredUnit: 'M2',
+          enteredUom: { code: 'M2', name: 'm²' },
+          baseUom: { code: 'M2', name: 'm²' },
+          conversionSnapshot: '1',
+        }] },
+      })),
+      http.post('*/replenishments/:id/review', async ({ request }) => {
+        review = await request.json();
+        return HttpResponse.json({ success: true, data: { id: requestId, workflowStatus: 'APPROVED' } });
+      }),
+    );
+    renderApiDetail(requestId, 'owner', ['replenishment_request:approve']);
+    const input = await screen.findByRole('spinbutton', { name: 'Số lượng duyệt DEC-01' });
+    fireEvent.change(input, { target: { value: '99999999999999.000001' } });
+    fireEvent.blur(input);
+    fireEvent.change(screen.getByLabelText('Lý do duyệt giảm dòng 1'), { target: { value: 'Giảm theo lượng cần' } });
+    fireEvent.click(screen.getByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Duyệt/ }));
+    await waitFor(() => expect(review).toMatchObject({
+      lines: [{ approvedQtyBase: '99999999999999.000001', reason: 'Giảm theo lượng cần' }],
+    }));
+  });
+
   it('supports match-all and reset-all-to-zero approval buttons', async () => {
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(

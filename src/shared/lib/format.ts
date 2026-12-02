@@ -1,3 +1,4 @@
+import { ExactDecimal, parseExactDecimal } from './exactDecimal';
 import { formatSquareMetres } from './units';
 const CURRENCY_LABELS: Record<string, string> = { VND: 'VNĐ' };
 
@@ -30,9 +31,8 @@ export const VND_ONLY = { defaultCurrency: 'VND' } as const;
 export function formatCurrency(amount?: number | string | null, currencyCode?: string | null, options?: { defaultCurrency?: string }): string {
   const label = currencyLabel(currencyCode, options?.defaultCurrency);
   if (amount === undefined || amount === null || amount === '') return `0 ${label}`;
-  const amountNumber = typeof amount === 'number' ? amount : Number(amount);
-  if (Number.isNaN(amountNumber)) return `0 ${label}`;
-  return `${amountNumber.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} ${label}`;
+  const value = parseExactDecimal(amount);
+  return (value ? formatDecimal(value.toDecimalPlaces(6).toFixed()) : '0') + ' ' + label;
 }
 
 const DECIMAL_TEXT = /^([+-]?)(\d+)(?:\.(\d+))?$/;
@@ -87,34 +87,19 @@ export function formatDate(dateInput?: string | number | Date | null, timeZone?:
 /** Formats a decimal string or number in Vietnamese locale without trailing noise. */
 export function formatViNumber(val?: string | number | null, maximumFractionDigits = 6): string {
   if (val === undefined || val === null || val === '') return '—';
-  const num = typeof val === 'number' ? val : Number(val);
-  if (!Number.isFinite(num)) return String(val);
-  return num.toLocaleString('vi-VN', { maximumFractionDigits });
+  const value = parseExactDecimal(val);
+  return value ? formatDecimal(value.toDecimalPlaces(maximumFractionDigits).toFixed()) : String(val);
 }
 
 /** Sums decimal string amounts safely up to 6 decimal places without binary float drift. */
 export function sumDecimalValues(values: ReadonlyArray<string | number | null | undefined>): string {
-  const SCALE = 1_000_000n;
-  let total = 0n;
-  for (const raw of values) {
-    if (raw === undefined || raw === null || raw === '') continue;
-    const str = String(raw).trim();
-    const match = str.match(/^(-?)(\d+)(?:\.(\d+))?$/);
-    if (!match) {
-      const n = Number(str);
-      if (Number.isFinite(n)) total += BigInt(Math.round(n * 1_000_000));
-      continue;
-    }
-    const sign = match[1] === '-' ? -1n : 1n;
-    const whole = BigInt(match[2]) * SCALE;
-    const frac = BigInt((match[3] ?? '').slice(0, 6).padEnd(6, '0'));
-    total += sign * (whole + frac);
-  }
-  const negative = total < 0n;
-  const abs = negative ? -total : total;
-  const whole = abs / SCALE;
-  const frac = (abs % SCALE).toString().padStart(6, '0').replace(/0+$/, '');
-  return `${negative ? '-' : ''}${whole}${frac ? `.${frac}` : ''}`;
+  return values.reduce<InstanceType<typeof ExactDecimal>>((total, raw) => {
+    const value = parseExactDecimal(raw);
+    if (!value) return total;
+    const mode = /^-?\d+(?:\.\d+)?$/.test(String(raw).trim())
+      ? ExactDecimal.ROUND_DOWN : ExactDecimal.ROUND_HALF_CEIL;
+    return total.plus(value.toDecimalPlaces(6, mode));
+  }, new ExactDecimal(0)).toFixed();
 }
 
 /** Groups and sums line quantities by unit label cleanly for table footers. */

@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 
 import { useCurrentRole } from '@shared/hooks';
-import { Alert, Button, Dialog, Form, Input, Select, Table, Tag } from '@shared/ui';
+import { Button, Dialog, Input, Select, Table, Tag, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, VND_ONLY } from '@shared/lib/format';
-import { ownerStore } from '@shared/lib';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { ownerStore, vnToday } from '@shared/lib';
 import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
 import type { ReplenishmentItem, ReplenishmentOrder } from '@features/replenishments/types';
 import type { PurchaseOrder } from '@features/purchase-orders/purchaseOrderTypes';
@@ -26,19 +27,17 @@ interface Props {
 export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props) {
   const role = useCurrentRole();
   const navigate = useNavigate();
-  const [form] = Form.useForm<PurchaseFormValues>();
   const [suppliers] = useState(() => ownerStore.getSuppliers().filter((supplier) => supplier.status === 'active'));
   const eligibleLines = eligiblePurchaseLines(order);
   const [selectedIds, setSelectedIds] = useState<React.Key[]>(() => eligibleLines.map((line) => line.id));
-  const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const [createdOrders, setCreatedOrders] = useState<PurchaseOrder[]>([]);
   const [saving, setSaving] = useState(false);
-  const initialLines = Object.fromEntries(eligibleLines.map((line) => [line.id, {
+  const [lineValues, setLineValues] = useState<PurchaseFormValues["lines"]>(() => Object.fromEntries(eligibleLines.map((line) => [line.id, {
     supplierId: suppliers.find((supplier) => supplier.id === line.supplierId)?.id || suppliers.find((supplier) => supplier.name === line.supplierName)?.id || suppliers.find((supplier) => supplier.name === ownerStore.getProductById(line.productId)?.defaultSupplier)?.id,
     unitPrice: String(line.estUnitPrice || ''),
-  }]));
-  const watchedLines = Form.useWatch('lines', form) as PurchaseFormValues['lines'] | undefined;
-  const lineValues = watchedLines || initialLines;
+  }])));
+  const [groupValues, setGroupValues] = useState<PurchaseFormValues['groups']>({});
   const selectedLines = eligibleLines.filter((line) => selectedIds.includes(line.id));
   const groupedLines = new Map<string, ReplenishmentItem[]>();
   selectedLines.forEach((line) => {
@@ -46,48 +45,51 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
     if (supplierId) groupedLines.set(supplierId, [...(groupedLines.get(supplierId) || []), line]);
   });
 
-  const handleConfirm = async () => {
+  const groupValue = (supplierId: string) => groupValues[supplierId] ?? {
+    expectedDeliveryDate: '',
+    paymentTerms: suppliers.find((item) => item.id === supplierId)?.paymentTerms || 'Thanh toán trong 30 ngày',
+  };
+  const lineError = (line: ReplenishmentItem) => {
+    if (!selectedIds.includes(line.id)) return {};
+    const value = lineValues[line.id];
+    return {
+      supplier: !value?.supplierId ? 'Vui lòng chọn nhà cung cấp.' : undefined,
+      price: !Number.isFinite(Number(value?.unitPrice)) || !(Number(value?.unitPrice) > 0) ? 'Đơn giá phải lớn hơn 0.' : undefined,
+    };
+  };
+  const groupError = (supplierId: string) => {
+    const value = groupValue(supplierId);
+    return {
+      date: !value.expectedDeliveryDate ? 'Chọn ngày giao dự kiến.'
+        : value.expectedDeliveryDate < vnToday() ? 'Ngày giao dự kiến không được trước hôm nay.' : undefined,
+      terms: !value.paymentTerms.trim() ? 'Nhập điều khoản thanh toán.'
+        : value.paymentTerms.trim().length > 500 ? 'Điều khoản thanh toán tối đa 500 ký tự.' : undefined,
+    };
+  };
+  const selectionError = !selectedLines.length ? 'Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.' : undefined;
+  const handleConfirm = () => {
     if (role !== 'accountant' || saving || createdOrders.length > 0) return;
-    setError('');
-    if (selectedLines.length === 0) {
-      setError('Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.');
+    setSubmitted(true);
+    if (selectionError || selectedLines.some((line) => Object.values(lineError(line)).some(Boolean)) ||
+      Array.from(groupedLines.keys()).some((id) => Object.values(groupError(id)).some(Boolean))) {
+      focusFirstFieldError();
       return;
     }
     try {
-      const values = await form.validateFields();
-      let hasLineError = false;
-      const lines = selectedLines.map((line) => {
-        const val = values.lines?.[line.id];
-        const supplierId = val?.supplierId || '';
-        const unitPrice = Number(val?.unitPrice);
-        if (!supplierId) {
-          form.setFields([{ name: ['lines', line.id, 'supplierId'], errors: ['Vui lòng chọn nhà cung cấp.'] }]);
-          hasLineError = true;
-        }
-        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-          form.setFields([{ name: ['lines', line.id, 'unitPrice'], errors: ['Đơn giá phải lớn hơn 0.'] }]);
-          hasLineError = true;
-        }
-        return {
-          lineId: line.id,
-          supplierId,
-          unitPrice,
-        };
-      });
-      if (hasLineError) {
-        return;
-      }
-      const groups = Array.from(new Set(lines.map((line) => line.supplierId))).map((supplierId) => ({
+      const lines = selectedLines.map((line) => ({
+        lineId: line.id, supplierId: lineValues[line.id].supplierId!, unitPrice: Number(lineValues[line.id].unitPrice),
+      }));
+      const groups = Array.from(groupedLines.keys()).map((supplierId) => ({
         supplierId,
-        expectedDeliveryDate: values.groups?.[supplierId]?.expectedDeliveryDate || '',
-        paymentTerms: values.groups?.[supplierId]?.paymentTerms || '',
+        expectedDeliveryDate: groupValue(supplierId).expectedDeliveryDate,
+        paymentTerms: groupValue(supplierId).paymentTerms.trim(),
       }));
       setSaving(true);
       const results = purchaseOrderStore.createFromReplenishment(order.id, lines, groups);
       setCreatedOrders(results);
       onCreated();
     } catch (cause) {
-      if (cause instanceof Error) setError(cause.message);
+      if (cause instanceof Error) message.error(cause.message);
     } finally {
       setSaving(false);
     }
@@ -96,8 +98,21 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
   const columns: ColumnsType<ReplenishmentItem> = [
     { title: 'Sản phẩm', key: 'product', width: 240, render: (_, line) => <div><strong>{line.productSku}</strong><div className="text-text-secondary">{line.productName}</div></div> },
     { title: 'SL đã duyệt', key: 'quantity', width: 180, align: 'right', className: 'tabular-nums', render: (_, line) => formatQuantity(line, line.approvedQty || 0) },
-    { title: 'Nhà cung cấp', key: 'supplier', width: 260, render: (_, line) => <Form.Item name={['lines', line.id, 'supplierId']} className="mb-0!"><Select aria-label={`Nhà cung cấp ${line.productSku}`} placeholder="Chọn nhà cung cấp" className="w-full" options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} /></Form.Item> },
-    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => <Form.Item name={['lines', line.id, 'unitPrice']} className="mb-0!"><Input aria-label={`Đơn giá ${line.productSku}`} type="number" min={1} step="1" className="text-right tabular-nums" /></Form.Item> },
+    { title: 'Nhà cung cấp', key: 'supplier', width: 260, render: (_, line) => (
+      <FieldError error={submitted ? lineError(line).supplier : undefined} compact>{(aria) => <Select
+        {...aria} status={aria["aria-invalid"] ? 'error' : undefined} aria-label={`Nhà cung cấp ${line.productSku}`}
+        placeholder="Chọn nhà cung cấp" className="w-full" value={lineValues[line.id]?.supplierId}
+        options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))}
+        onChange={(supplierId) => setLineValues({ ...lineValues, [line.id]: { ...lineValues[line.id], supplierId } })}
+      />}</FieldError>
+    ) },
+    { title: 'Đơn giá (đ/m²)', key: 'price', width: 180, render: (_, line) => (
+      <FieldError error={submitted ? lineError(line).price : undefined} compact>{(aria) => <Input
+        {...aria} status={aria["aria-invalid"] ? 'error' : undefined} aria-label={`Đơn giá ${line.productSku}`}
+        type="number" min={1} step="1" className="text-right tabular-nums" value={lineValues[line.id]?.unitPrice ?? ''}
+        onChange={(event) => setLineValues({ ...lineValues, [line.id]: { ...lineValues[line.id], unitPrice: event.target.value } })}
+      />}</FieldError>
+    ) },
   ];
 
   return (
@@ -108,9 +123,9 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
           <div className="flex flex-wrap gap-4">{createdOrders.map((purchaseOrder) => <Button key={purchaseOrder.id} variant="outline" onClick={() => navigate(`/purchase-orders/${purchaseOrder.id}`)}>{purchaseOrder.code}, Nháp</Button>)}</div>
         </div>
       ) : (
-        <Form form={form} layout="vertical" initialValues={{ lines: initialLines }} className="space-y-6 py-4">
+        <div className="space-y-6 py-4">
           <p className="text-text-secondary">Chọn các mặt hàng chưa lập đơn mua. Mỗi nhà cung cấp sẽ được lập một đơn mua hàng riêng.</p>
-          {error && <Alert type="error" message={error} showIcon />}
+          <FieldError error={submitted ? selectionError : undefined} />
           <div className="min-w-0 overflow-hidden">
             <Table columns={columns} dataSource={eligibleLines} rowKey="id" pagination={false} scroll={{ x: 860 }} rowSelection={{ selectedRowKeys: selectedIds, onChange: setSelectedIds }} />
           </div>
@@ -123,14 +138,29 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
                 <div key={supplierId} className="rounded-md bg-bg-neutral p-6">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-4"><strong>{supplier?.name}</strong><Tag>Nháp, {lines.length} dòng, {formatCurrency(total, undefined, VND_ONLY)}</Tag></div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Form.Item name={['groups', supplierId, 'expectedDeliveryDate']} label="Ngày giao dự kiến" rules={[{ required: true, message: 'Chọn ngày giao dự kiến.' }]}><Input type="date" aria-label={`Ngày giao dự kiến ${supplier?.name}`} min={new Date().toISOString().slice(0, 10)} /></Form.Item>
-                    <Form.Item name={['groups', supplierId, 'paymentTerms']} label="Điều khoản thanh toán" initialValue={supplier?.paymentTerms || 'Thanh toán trong 30 ngày'} rules={[{ required: true, whitespace: true, message: 'Nhập điều khoản thanh toán.' }]}><Input maxLength={500} /></Form.Item>
+                    <div>
+                      <label className="mb-1 block text-sm" htmlFor={`legacy-po-date-${supplierId}`}>Ngày giao dự kiến</label>
+                      <FieldError error={submitted ? groupError(supplierId).date : undefined}>{(aria) => <Input
+                        {...aria} status={aria["aria-invalid"] ? 'error' : undefined} id={`legacy-po-date-${supplierId}`}
+                        type="date" aria-label={`Ngày giao dự kiến ${supplier?.name}`} min={vnToday()}
+                        value={groupValue(supplierId).expectedDeliveryDate}
+                        onChange={(event) => setGroupValues({ ...groupValues, [supplierId]: { ...groupValue(supplierId), expectedDeliveryDate: event.target.value } })}
+                      />}</FieldError>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-sm" htmlFor={`legacy-po-terms-${supplierId}`}>Điều khoản thanh toán</label>
+                      <FieldError error={submitted ? groupError(supplierId).terms : undefined}>{(aria) => <Input
+                        {...aria} status={aria["aria-invalid"] ? 'error' : undefined} id={`legacy-po-terms-${supplierId}`}
+                        maxLength={500} value={groupValue(supplierId).paymentTerms}
+                        onChange={(event) => setGroupValues({ ...groupValues, [supplierId]: { ...groupValue(supplierId), paymentTerms: event.target.value } })}
+                      />}</FieldError>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </Form>
+        </div>
       )}
     </Dialog>
   );

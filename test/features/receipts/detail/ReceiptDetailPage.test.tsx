@@ -340,7 +340,8 @@ it('drives an OTHER receipt from its capabilities and submits with the current v
     header: { warehouseName: 'Kho A', reason: 'Kiểm kê thừa' }, items: [], capabilities: { edit: true, submit: true, cancel: true } };
   server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: other })));
   const view = renderWithStore(<ReceiptDetailPage />, '/receipts/other-1');
-  expect(await screen.findByRole('button', { name: /Gửi duyệt/ })).toBeDisabled();
+  fireEvent.click(await screen.findByRole('button', { name: /Gửi duyệt/ }));
+  expect(screen.getByRole('button', { name: /Đính kèm/ })).toHaveAccessibleDescription('Đính kèm ít nhất một bằng chứng trước khi gửi duyệt.');
   expect(screen.getByRole('link', { name: /Sửa nháp/ })).toHaveAttribute('href', '/receipts/create?kind=OTHER&editId=other-1');
   expect(screen.queryByRole('button', { name: /Duyệt|Nhập kho/ })).not.toBeInTheDocument();
   view.unmount();

@@ -1,4 +1,6 @@
-﻿import {
+import { formatViQty } from '@shared/lib/unitQuantity';
+import { exactOrZero } from '@shared/lib/exactDecimal';
+import {
   baseToUnitQty,
   isWholeUnit,
   normalizeQuantity,
@@ -135,9 +137,7 @@ export function formatDate(dateStr?: string | null): string {
 
 export function formatDecimalNumber(value?: string | number | null): string {
   if (value == null || value === '') return '-';
-  const num = Number(value);
-  if (isNaN(num)) return String(value);
-  return num.toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+  return formatViQty(value);
 }
 
 
@@ -186,13 +186,13 @@ export function quantityConversions(
         : ''
       : unit.basePerUnit;
   if (!effectiveFactor) return null;
-  const isBase = !unit.isCarton && unit.areaMm2 == null && Number(unit.basePerUnit) === 1;
+  const isBase = !unit.isCarton && unit.areaMm2 == null && exactOrZero(unit.basePerUnit).eq(1);
   const norm = normalizeQuantity(
     enteredQty,
     { ...unit, basePerUnit: effectiveFactor, isBase },
     wholeBaseUnits,
   );
-  if (norm.error || !(Number(norm.qtyBase) > 0)) return null;
+  if (norm.error || !(exactOrZero(norm.qtyBase).gt(0))) return null;
   const perCarton = lot ? (lot.piecesPerCarton ?? null) : undefined;
   return quantityBreakdown(norm.qtyBase, units, perCarton, wholeBaseUnits);
 }

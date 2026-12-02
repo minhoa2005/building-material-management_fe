@@ -1,10 +1,11 @@
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { message } from '@shared/ui';
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircleOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useRetryableCommand } from '@shared/hooks';
-import { commandError } from '@shared/lib/commandReceipt';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import {
   useReplaceInspectionMutation,
@@ -235,39 +236,41 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const [attachedVersion, setAttachedVersion] = useState(0);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const [runtimeBlockers, setRuntimeBlockers] = useState<CorrectionBlocker[]>([]);
   const { run, uncertain } = useRetryableCommand();
   const [replaceInspection, { isLoading }] = useReplaceInspectionMutation();
 
   const expectedVersion = Math.max(inspectionVersion, attachedVersion);
   const hasRuntimeBlockers = runtimeBlockers.length > 0;
+  const reasonError = !reason.trim() || reason.trim().length > 2000 ? 'Vui lòng nhập lý do sửa kết quả kiểm (tối đa 2.000 ký tự).' : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formSnapshot || isLoading || evidenceBusy || (!uncertain && hasRuntimeBlockers)) return;
-    setErrorMsg('');
-
-    const trimmedReason = reason.trim();
-    if (!trimmedReason || trimmedReason.length > 2000) {
-      setErrorMsg('Vui lòng nhập lý do sửa kết quả kiểm (tối đa 2.000 ký tự).');
-      return;
+    if (!uncertain) {
+      setSubmitted(true);
+      if (reasonError) { focusFirstFieldError(); return; }
     }
 
     try {
       const response = (await run(
         'replace-inspection',
-        {
+        () => ({
           id: inspectionId,
           body: {
             ...formSnapshot,
             expectedVersion,
             operationKey: crypto.randomUUID(),
-            reason: trimmedReason,
+            reason: reason.trim(),
             ...(evidenceIds.length > 0 ? { evidenceIds } : {}),
           },
+        }),
+        async (request) => {
+          const response = await replaceInspection(request).unwrap();
+          if (!response?.data?.id) throw new Error("Chưa nhận được kết quả sửa phiếu kiểm. Hãy thử lại.");
+          return response;
         },
-        (request) => replaceInspection(request).unwrap(),
       )) as Awaited<ReturnType<ReturnType<typeof replaceInspection>['unwrap']>>;
 
       onSuccess(response.data.id);
@@ -276,20 +279,15 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
       if (blockers.length > 0) {
         setRuntimeBlockers(blockers);
       }
-      setErrorMsg(
-        commandError(
-          error,
-          uncertain ? 'Chưa xác định kết quả. Hãy thử lại.' : 'Không thể sửa kết quả kiểm.',
-        ),
-      );
+      if (error instanceof Error) message.error(error.message);
     }
   };
 
   return (
     <Modal
       open={open}
-      onCancel={onClose}
-      closable={!isLoading && !uncertain}
+      onCancel={() => { if (!isLoading && !uncertain && !evidenceBusy) onClose(); }}
+      closable={!isLoading && !uncertain && !evidenceBusy}
       maskClosable={false}
       keyboard={!isLoading && !uncertain}
       title="Xác nhận sửa kết quả kiểm"
@@ -299,9 +297,7 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4 pt-2">
         {hasRuntimeBlockers && <CorrectionBlockersContent blockers={runtimeBlockers} />}
 
-        {errorMsg && (
-          <Alert type={uncertain ? 'warning' : 'error'} showIcon message={errorMsg} />
-        )}
+        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả sửa phiếu kiểm. Hãy thử lại cùng lệnh." />}
 
         <div>
           <label
@@ -310,18 +306,15 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
           >
             Lý do sửa kết quả kiểm <span className="text-status-danger">*</span>
           </label>
-          <Input.TextArea
-            id={reasonId}
+          <FieldError error={submitted ? reasonError : undefined}>{(aria) => <Input.TextArea
+            {...aria} status={aria["aria-invalid"] ? "error" : undefined} id={reasonId}
             rows={3}
             maxLength={2000}
             value={reason}
             disabled={isLoading || uncertain || hasRuntimeBlockers}
             placeholder="Nhập lý do chi tiết (VD: Nhầm số thùng kiểm nhận, cần sửa lại số lượng thực tế...)"
-            onChange={(e) => {
-              setReason(e.target.value);
-              if (errorMsg) setErrorMsg('');
-            }}
-          />
+            onChange={(e) => setReason(e.target.value)}
+          />}</FieldError>
         </div>
 
         {open && (
@@ -346,7 +339,7 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
             variant="outline"
             leftIcon={<CloseOutlined />}
             onClick={onClose}
-            disabled={isLoading || uncertain}
+            disabled={isLoading || uncertain || evidenceBusy}
           >
             Đóng
           </Button>
@@ -355,7 +348,7 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
             htmlType="submit"
             leftIcon={uncertain ? <ReloadOutlined /> : <CheckCircleOutlined />}
             loading={isLoading}
-            disabled={evidenceBusy || (!uncertain && (hasRuntimeBlockers || !reason.trim()))}
+            disabled={evidenceBusy || (!uncertain && hasRuntimeBlockers)}
           >
             {uncertain ? 'Thử lại' : 'Xác nhận'}
           </Button>

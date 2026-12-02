@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { PaperClipOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Select, Upload } from '@shared/ui';
+import { FieldError } from '@shared/components/FieldError';
+import { Alert, Button, Select, Upload, message } from '@shared/ui';
+import { uncertainCommand } from '@shared/lib/commandReceipt';
 import { useRetryableCommand } from '@shared/hooks';
 import {
   useAttachPurchaseEvidenceMutation,
@@ -9,6 +11,11 @@ import {
 } from '../api/receivingApi';
 
 export const MAX_EVIDENCE_FILES = 5;
+export const PURCHASE_EVIDENCE_TYPES = ['image/png', 'image/jpeg', 'application/pdf'];
+export function receiptEvidenceFileError(file: File) {
+  return !PURCHASE_EVIDENCE_TYPES.includes(file.type) || !file.size || file.size > 5 * 1024 * 1024
+    ? 'Chọn ảnh PNG, JPEG hoặc PDF tối đa 5 MB.' : undefined;
+}
 
 interface Props {
   documentId: string;
@@ -50,37 +57,42 @@ export function PurchaseEvidenceField({
 
   const attachFile = async (picked?: File) => {
     const targetFile = picked;
-    if (!canAttach || disabled || busy || (!targetFile && !uploadedId) || (!retry.uncertain && limitReached)) return;
+    if ((!canAttach && !retry.uncertain) || disabled || busy || (!targetFile && !uploadedId) || (!retry.uncertain && limitReached)) return;
     if (picked) {
+      const invalidFile = receiptEvidenceFileError(picked);
+      setError(invalidFile ?? '');
+      if (invalidFile) return;
       setUploadedId(undefined);
       setPickingName(picked.name);
     }
     onBusy(true);
     setError('');
+    let attachmentId = picked ? undefined : uploadedId;
+    let pendingAttachment = false;
     try {
-      let attachmentId = picked ? undefined : uploadedId;
       let fileName = picked?.name ?? pickingName;
       if (!attachmentId && targetFile) {
-        if (targetFile.size > 5 * 1024 * 1024) throw new Error('Tệp đính kèm phải từ 5 MB trở xuống.');
         attachmentId = (await upload({ id: documentId, file: targetFile }).unwrap()).data.attachmentId;
         setUploadedId(attachmentId);
         fileName = targetFile.name;
       }
-      if (!attachmentId) return;
+      if (!attachmentId) throw new Error("Chưa nhận được mã tệp tải lên.");
+      const selectedAttachmentId = attachmentId;
       if (fileName) {
-        setLocalLabels(prev => ({ ...prev, [attachmentId]: fileName }));
+        setLocalLabels(prev => ({ ...prev, [selectedAttachmentId]: fileName }));
       }
-      await retry.run('attach', { id: documentId, attachmentId, expectedVersion: version, operationKey: crypto.randomUUID() }, async request => {
+      await retry.run('attach', () => ({ id: documentId, attachmentId: selectedAttachmentId, expectedVersion: version, operationKey: crypto.randomUUID() }), async request => {
         const response = await attach(request).unwrap();
+        if (!Number.isInteger(response?.data?.version)) throw new Error("Chưa nhận được kết quả gắn tệp. Hãy thử lại.");
         onAttached(request.attachmentId, response.data.version);
       });
       setPickingName('');
       setUploadedId(undefined);
     } catch (cause) {
-      const message = (cause as { data?: { message?: string } }).data?.message;
-      setError(message ?? (cause instanceof Error ? cause.message : 'Không thể xác nhận đã gắn tệp. Kiểm tra và thử lại.'));
+      pendingAttachment = Boolean(attachmentId) && uncertainCommand(cause);
+      if (cause instanceof Error) message.error(cause.message);
     } finally {
-      onBusy(false);
+      onBusy(pendingAttachment);
     }
   };
 
@@ -105,19 +117,19 @@ export function PurchaseEvidenceField({
       maxCount={maxFiles}
       allowClear
       value={value}
-      onChange={ids => onChange((ids ?? []).slice(0, maxFiles))}
+      onChange={ids => { setError(""); onChange((ids ?? []).slice(0, maxFiles)); }}
       options={options}
       loading={evidence.isFetching}
       disabled={disabled || busy || retry.uncertain}
       placeholder={`Chọn tối đa ${maxFiles} tệp đính kèm`}
       className="w-full"
     />
-    {canAttach && <div className="flex flex-wrap items-center gap-2">
-      <Upload accept="image/jpeg,image/png,application/pdf" showUploadList={false} maxCount={1}
+    {canAttach && <FieldError error={error}>{(aria) => <div className="flex flex-wrap items-center gap-2">
+      <Upload accept={PURCHASE_EVIDENCE_TYPES.join(",")} showUploadList={false} maxCount={1}
         disabled={disabled || busy || retry.uncertain || limitReached}
         beforeUpload={picked => { void attachFile(picked); return false; }}>
         <Button size="small" htmlType="button" variant="outline" loading={busy} leftIcon={<PaperClipOutlined aria-hidden />}
-          aria-label="Chọn tệp đính kèm mới" disabled={disabled || busy || retry.uncertain || limitReached}>
+          {...aria} aria-label="Chọn tệp đính kèm mới" disabled={disabled || busy || retry.uncertain || limitReached}>
           Chọn tệp
         </Button>
       </Upload>
@@ -128,21 +140,11 @@ export function PurchaseEvidenceField({
             ? `Đã chọn tối đa ${maxFiles} tệp`
             : `JPEG, PNG hoặc PDF tối đa 5 MB (tối đa ${maxFiles} tệp)`}
       </span>
-    </div>}
+    </div>}</FieldError>}
     {evidence.isError && <Alert type="error" showIcon message="Không thể tải danh sách tệp đính kèm." />}
-    {error && (
-      <Alert
-        type={retry.uncertain ? 'warning' : 'error'}
-        showIcon
-        message={error}
-        action={
-          retry.uncertain ? (
-            <Button size="small" htmlType="button" icon={<ReloadOutlined />} loading={busy} onClick={() => void attachFile()}>
-              Thử lại
-            </Button>
-          ) : undefined
-        }
-      />
+    {uploadedId && !busy && (
+      <Alert type="warning" showIcon message="Tệp đã tải lên. Hãy thử lại bước gắn tệp."
+        action={<Button size="small" htmlType="button" icon={<ReloadOutlined />} onClick={() => void attachFile()}>Thử lại</Button>} />
     )}
   </div>;
 }

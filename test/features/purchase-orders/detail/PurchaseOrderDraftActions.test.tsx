@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { errorMiddleware } from '@app/errorMiddleware';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -42,7 +43,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 
 function mount(role = 'accountant', permissions = ['purchase_order:update', 'supplier:read', 'purchase_order:read']) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions }));
-  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) });
+  const store = configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware, errorMiddleware) });
   return render(<Provider store={store}><MemoryRouter initialEntries={[`/purchase-orders/${poId}`]}><Routes>
     <Route path="/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
   </Routes></MemoryRouter></Provider>);
@@ -120,7 +121,8 @@ describe('API-backed PO draft actions', () => {
     fireEvent.change(input, { target: { value: '80' } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
-    await screen.findByText('PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.');
+    expect(await screen.findAllByText('PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.')).toHaveLength(1);
+    expect(within(screen.getByRole('dialog')).queryByText('PO đã thay đổi. Tải lại để kiểm tra phiên bản mới.')).not.toBeInTheDocument();
     expect(input).toHaveValue('80');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -422,7 +424,8 @@ describe('API-backed PO draft actions', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Mở lại đơn/ }));
 
     await waitFor(() => expect(payloads).toHaveLength(1));
-    expect(await within(dialog).findByText('Đơn mua đã thay đổi. Vui lòng tải lại trang.')).toBeInTheDocument();
+    expect(await screen.findAllByText('Đơn mua đã thay đổi. Vui lòng tải lại trang.')).toHaveLength(1);
+    expect(within(dialog).queryByText('Đơn mua đã thay đổi. Vui lòng tải lại trang.')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(reasonInput).toHaveValue('Mở lại sau hoàn tác');
   });

@@ -8,7 +8,7 @@ import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { CancelPurchaseOrderModal } from './CancelPurchaseOrderModal';
 import { ClosePurchaseOrderRemainderModal } from './ClosePurchaseOrderRemainderModal';
 import { ReopenPurchaseOrderModal } from './ReopenPurchaseOrderModal';
-import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
+import { commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
   const role = useCurrentRole();
@@ -21,7 +21,6 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
-  const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
   const submitting = useRef(false);
@@ -36,11 +35,6 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
 
   const openConfirm = (event: MouseEvent<HTMLElement>) => {
     confirmTrigger.current = event.currentTarget;
-    if (pending.current?.expectedVersion !== order.version) {
-      pending.current = null;
-      setUncertain(false);
-    }
-    setError('');
     setConfirming(order);
   };
 
@@ -53,7 +47,6 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const handleConfirm = async () => {
     if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
     submitting.current = true;
-    setError('');
     const payload = pending.current ?? { id: confirming.id, expectedVersion: confirming.version, operationKey: crypto.randomUUID() };
     pending.current = payload;
     try {
@@ -66,13 +59,13 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
-      setError(commandErrorMessage(failure));
+      if (failure instanceof Error) message.error(failure.message);
     } finally { submitting.current = false; }
   };
 
   return <>
     {canManage && <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
-      {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming} onClick={() => setEditing(order)}>Sửa nháp</Button>}
+      {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming || uncertain} onClick={() => setEditing(order)}>Sửa nháp</Button>}
       <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={openConfirm}>Mở đơn</Button>
     </div>}
     {canReschedule && (
@@ -91,7 +84,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
         {canReopen && <Button className="w-full md:w-auto" variant="outline" leftIcon={<ReloadOutlined aria-hidden />} onClick={() => setReopening(true)}>Mở lại đơn</Button>}
         {canClose && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<StopOutlined aria-hidden />} onClick={() => setClosing(true)}>Chốt thiếu</Button>}
-        {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming} onClick={() => setCancelling(true)}>Hủy đơn</Button>}
+        {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming || uncertain} onClick={() => setCancelling(true)}>Hủy đơn</Button>}
       </div>
     )}
     {canCancel && cancelling && <CancelPurchaseOrderModal order={order} onClose={() => setCancelling(false)} />}
@@ -117,8 +110,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         <p>Nhà cung cấp: <strong>{confirming.supplier?.name}</strong></p>
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
         <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, mọi thay đổi phải theo quy trình điều chỉnh. Thao tác này chưa tăng tồn kho.</p>
-        {error && <Alert type="error" showIcon message={error} />}
-        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Bạn có thể thử lại hoặc quay lại chi tiết đơn." />}
+        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Hãy thử lại cùng yêu cầu." />}
       </div>
     </Dialog>}
   </>;

@@ -1,6 +1,8 @@
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useState } from 'react';
 import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Input, Tag } from '@shared/ui';
+import { Alert, Button, Checkbox, Input, Tag, message } from '@shared/ui';
 import type { EvaluationAcknowledgment, ReplenishmentDetail, ReplenishmentEvaluation, ReplenishmentSourceInput } from '../replenishmentTypes';
 import { useEvaluateReplenishmentMutation } from '../api/replenishmentsApi';
 import { formatQuantity } from '@shared/lib/format';
@@ -9,22 +11,26 @@ import { replenishmentDateInput } from './replenishmentUtils';
 export function ReplenishmentActionAssessment({
   request,
   onConfirmed,
+  onAssessmentRequired,
+  validationRequest = 0,
   disabled = false,
   mode = 'submit',
 }: {
   disabled?: boolean;
   request: ReplenishmentDetail;
+  validationRequest?: number;
+  onAssessmentRequired?: (required: boolean) => void;
   onConfirmed?: (value: EvaluationAcknowledgment[]) => void;
   mode?: 'submit' | 'review';
 }) {
   const [evaluate, { isLoading }] = useEvaluateReplenishmentMutation();
   const [rows, setRows] = useState<ReplenishmentEvaluation[]>([]);
-  const [error, setError] = useState('');
+  const [validated, setValidated] = useState(false);
   const [acknowledgments, setAcknowledgments] = useState<Record<number, { confirmed?: boolean; reason?: string }>>({});
   const [confirmed, setConfirmed] = useState(false);
 
   const check = async () => {
-    setError('');
+    setValidated(false);
     setConfirmed(false);
     onConfirmed?.([]);
     try {
@@ -52,23 +58,27 @@ export function ReplenishmentActionAssessment({
           };
         }),
       }).unwrap();
+      if (!Array.isArray(result?.data)) throw new Error("Chưa nhận được kết quả kiểm tra nguồn.");
       setRows(result.data);
+      onAssessmentRequired?.(result.data.some((row) => row.warningRequired));
       setAcknowledgments({});
     } catch (cause) {
-      const failure = cause as { data?: { message?: string } };
-      setError(failure.data?.message || 'Chưa kiểm tra được nguồn. Hãy thử lại.');
+      if (cause instanceof Error) message.error(cause.message);
     }
   };
 
+  const errorsFor = (row: ReplenishmentEvaluation, index: number) => {
+    if (!row.warningRequired) return {};
+    const reason = acknowledgments[index]?.reason?.trim() ?? '';
+    return {
+      confirmation: !acknowledgments[index]?.confirmed ? 'Xác nhận nhu cầu độc lập.' : undefined,
+      reason: !reason ? 'Nhập lý do giải trình.' : reason.length > 2000 ? 'Lý do tối đa 2.000 ký tự.' : undefined,
+    };
+  };
   const confirm = () => {
-    if (
-      rows.some(
-        (row, index) =>
-          row.warningRequired &&
-          (!acknowledgments[index]?.confirmed || !acknowledgments[index]?.reason?.trim()),
-      )
-    ) {
-      setError('Xác nhận và giải trình từng nhu cầu độc lập trước khi tiếp tục.');
+    setValidated(true);
+    if (rows.some((row, index) => Object.values(errorsFor(row, index)).some(Boolean))) {
+      focusFirstFieldError();
       return;
     }
     onConfirmed?.(
@@ -81,7 +91,7 @@ export function ReplenishmentActionAssessment({
       })),
     );
     setConfirmed(true);
-    setError('');
+    setValidated(false);
   };
 
   const workflowStatusLabel = (st?: string) => {
@@ -103,10 +113,10 @@ export function ReplenishmentActionAssessment({
       <Button variant="outline" leftIcon={<ReloadOutlined />} disabled={disabled} loading={isLoading} onClick={() => void check()}>
         Kiểm tra
       </Button>
-      {error && <Alert type="error" showIcon message={error} />}
 
       {rows.map((row, index) => {
         const line = request.lines[index];
+        const errors = validated || validationRequest > 0 ? errorsFor(row, index) : {};
         const hasOpenRequest = row.warnings?.includes('OPEN_REQUEST');
         const hasIncomingPo = row.warnings?.includes('INCOMING_PO');
         const hasStockSufficient = row.warnings?.includes('STOCK_SUFFICIENT');
@@ -174,7 +184,7 @@ export function ReplenishmentActionAssessment({
                 </div>
                 <p className="text-xs text-text-secondary pl-2 tabular-nums">
                   Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> {line?.baseUom?.code}.
-                  {row.minimumQtyBase != null && Number(row.minimumQtyBase) > 0 ? (
+                  {row.minimumQtyBase != null && exactOrZero(row.minimumQtyBase).gt(0) ? (
                     <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> {line?.baseUom?.code})</>
                   ) : null}
                 </p>
@@ -188,7 +198,7 @@ export function ReplenishmentActionAssessment({
               </div>
             )}
 
-            {Number(row.otherWarehouseAvailableQtyBase || 0) > 0 && (
+            {exactOrZero(row.otherWarehouseAvailableQtyBase).gt(0) && (
               <p className="text-xs text-text-secondary pl-2 pt-1 border-t border-border-divider tabular-nums">
                 Kho khác có sẵn: <strong className="text-brand">{row.otherWarehouseAvailableQtyBase}</strong> {line?.baseUom?.code}.
               </p>
@@ -198,7 +208,8 @@ export function ReplenishmentActionAssessment({
             {mode === 'submit' && row.warningRequired && (
               <div className="rounded-md border border-status-warning-border bg-status-warning-light p-3 space-y-2 mt-2">
                 <Alert type="warning" showIcon message="Có cảnh báo hệ thống cùng kho/sản phẩm. Cần xác nhận nhu cầu độc lập." />
-                <Checkbox
+                <FieldError error={errors.confirmation}>{(aria) => <Checkbox
+                  {...aria}
                   disabled={disabled}
                   checked={acknowledgments[index]?.confirmed || false}
                   onChange={(event) => {
@@ -211,8 +222,9 @@ export function ReplenishmentActionAssessment({
                   }}
                 >
                   <span className="text-xs font-medium">Đây là nhu cầu độc lập</span>
-                </Checkbox>
-                <Input.TextArea
+                </Checkbox>}</FieldError>
+                <FieldError error={errors.reason}>{(aria) => <Input.TextArea
+                  {...aria} status={errors.reason ? "error" : undefined}
                   disabled={disabled}
                   aria-label={`Giải trình nhu cầu độc lập dòng ${row.lineNo}`}
                   value={acknowledgments[index]?.reason || ''}
@@ -228,13 +240,16 @@ export function ReplenishmentActionAssessment({
                     setConfirmed(false);
                     onConfirmed?.([]);
                   }}
-                />
+                />}</FieldError>
               </div>
             )}
           </div>
         );
       })}
 
+      <FieldError error={mode === 'submit' && validationRequest > 0 && !confirmed && rows.length > 0 &&
+        rows.every((row, index) => Object.values(errorsFor(row, index)).every((error) => !error))
+          ? 'Bấm Xác nhận nhu cầu độc lập trước khi gửi duyệt.' : undefined} />
       {mode === 'submit' && rows.length > 0 && (
         <Button variant="outline" leftIcon={<CheckCircleOutlined />} disabled={confirmed || disabled} onClick={confirm}>
           {confirmed ? 'Đã xác nhận' : 'Xác nhận'}

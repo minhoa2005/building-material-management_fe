@@ -6,7 +6,8 @@ import {
   type CancelPurchaseOrderInput,
   type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
-import { commandErrorMessage, commandResultUncertain } from './purchaseOrderCommandErrors';
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
+import { commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export interface CancelPurchaseOrderModalProps {
   order: PurchaseOrderDetail;
@@ -16,18 +17,21 @@ export interface CancelPurchaseOrderModalProps {
 export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrderModalProps) {
   const [cancel, { isLoading }] = useCancelPurchaseOrderMutation();
   const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
+  const [validated, setValidated] = useState(false);
+  const validateReason = () => !reason.trim() ? 'Vui lòng nhập lý do hủy đơn mua hàng.'
+    : reason.trim().length > 2000 ? 'Lý do tối đa 2.000 ký tự.' : undefined;
+  const error = validated ? validateReason() : undefined;
   const [uncertain, setUncertain] = useState(false);
   // An uncertain result is retried with the same operation key.
   const pending = useRef<CancelPurchaseOrderInput | null>(null);
 
   const submit = async () => {
     const trimmed = reason.trim();
-    if (!pending.current && !trimmed) {
-      setError('Vui lòng nhập lý do hủy đơn mua hàng.');
-      return;
+    if (isLoading) return;
+    if (!pending.current) {
+      setValidated(true);
+      if (validateReason()) { focusFirstFieldError(); return; }
     }
-    setError('');
     const payload = pending.current
       ?? { id: order.id, expectedVersion: order.version, operationKey: crypto.randomUUID(), reason: trimmed };
     pending.current = payload;
@@ -40,7 +44,7 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
-      setError(commandErrorMessage(failure));
+      if (failure instanceof Error) message.error(failure.message);
     }
   };
 
@@ -72,17 +76,19 @@ export function CancelPurchaseOrderModal({ order, onClose }: CancelPurchaseOrder
           <label htmlFor="po-cancel-reason" className="mb-1 block text-sm font-medium text-text-secondary">
             Lý do hủy <span aria-hidden>*</span>
           </label>
-          <Input.TextArea
+          <FieldError error={error}>{(aria) => <Input.TextArea
+            {...aria}
             id="po-cancel-reason"
+            status={error ? "error" : undefined}
+            aria-required="true"
             rows={3}
             maxLength={2000}
             showCount
             value={reason}
             disabled={locked}
-            onChange={(event) => { setReason(event.target.value); setError(''); }}
-          />
+            onChange={(event) => setReason(event.target.value)}
+          />}</FieldError>
         </div>
-        {error && <Alert type="error" showIcon message={error} />}
         {uncertain && (
           <Alert type="warning" showIcon message="Chưa xác định kết quả hủy. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />
         )}

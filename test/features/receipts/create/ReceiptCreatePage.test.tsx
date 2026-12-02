@@ -207,7 +207,7 @@ it('merges dispatch lines by lot, receives in cartons and splits good and damage
 
   fireEvent.change(good, { target: { value: '25' } });
   fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
-  expect(await screen.findByText('Chọn vị trí nhận cho Gạch men.')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Vị trí nhận' })).toHaveAccessibleDescription('Chọn vị trí nhận hàng.');
   await choose('Vị trí nhận', 'RCV-1');
 
   fireEvent.click(screen.getByRole('button', { name: /Thêm dòng hư hỏng/ }));
@@ -252,7 +252,7 @@ it('refuses damaged transfer goods beyond what is left to receive', async () => 
   fireEvent.change(screen.getByLabelText('SL hư hỏng'), { target: { value: '1' } });
   await choose('Vị trí cách ly', 'QA-1');
   fireEvent.click(screen.getByRole('button', { name: /Nhập kho/ }));
-  expect(await screen.findByText('Gạch men, Tổng số lượng tốt và hư hỏng vượt số còn được nhập.')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'SL hư hỏng' })).toHaveAccessibleDescription('Tổng số lượng tốt và hư hỏng vượt số còn được nhập.');
 });
 
 it('refuses a receipt kind the user cannot create', async () => {

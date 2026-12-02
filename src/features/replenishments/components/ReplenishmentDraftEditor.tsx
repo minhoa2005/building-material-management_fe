@@ -1,3 +1,4 @@
+import { exactOrZero } from "@shared/lib/exactDecimal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckOutlined,
@@ -5,6 +6,11 @@ import {
   InfoCircleOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
+import {
+  FieldError,
+  focusFirstFieldError,
+} from "@shared/components/FieldError";
+import { vnToday } from "@shared/lib";
 import { useHasPermission } from "@shared/hooks";
 import { uncertainCommand } from "@shared/lib/commandReceipt";
 import {
@@ -13,7 +19,6 @@ import {
   Card,
   Checkbox,
   Dialog,
-  Form,
   Input,
   TableSkeleton,
   message,
@@ -24,6 +29,7 @@ import {
   useEvaluateReplenishmentMutation,
   useGetReplenishmentLotOptionsInfiniteQuery,
   useGetReplenishmentOptionsQuery,
+  useLazyGetReplenishmentProductOptionsQuery,
   useSuggestReplenishmentMutation,
   useUpdateReplenishmentMutation,
 } from "../api/replenishmentsApi";
@@ -49,11 +55,17 @@ import { ReplenishmentProductSearch } from "./ReplenishmentProductSearch";
 import { ReplenishmentProductTable } from "./ReplenishmentProductTable";
 import { ReplenishmentSidebarInfo } from "./ReplenishmentSidebarInfo";
 
-interface DraftLine extends CreateReplenishmentLineInput {
+export interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
   _rowKey?: string;
   sourceChoice?: string;
   savedConversion?: SavedLineConversion;
+  selectedLotPiecesPerCarton?: string | null;
+  sourceDocInfo?: {
+    documentNo: string;
+    documentType: "stocktakes" | "sales_orders";
+    itemLabel?: string;
+  };
 }
 
 interface StoredSuggestionEntry {
@@ -69,7 +81,7 @@ interface SuggestionTarget {
   signature: string;
 }
 
-interface DraftValues {
+export interface DraftValues {
   warehouseId: string;
   neededOn: string;
   triggerReason: string;
@@ -136,6 +148,21 @@ export interface EvaluationWarningItem {
   enteredQtyConversions?: string | null;
 }
 
+function independentNeedErrors(item: EvaluationWarningItem) {
+  if (!item.warningRequired) return {};
+  const reason = item.independentNeedReason?.trim() ?? "";
+  return {
+    confirmed: item.independentNeedConfirmed
+      ? undefined
+      : "Xác nhận nhu cầu độc lập.",
+    reason: !reason
+      ? "Nhập lý do giải trình."
+      : reason.length > 2000
+        ? "Lý do tối đa 2.000 ký tự."
+        : undefined,
+  };
+}
+
 const checkEvaluationWarnings = (
   currentLines: DraftLine[],
   currentEvaluations: ReplenishmentEvaluation[],
@@ -164,7 +191,7 @@ const checkEvaluationWarnings = (
         : null;
       // No lot data here: a chosen lot skips carton units rather than guess their size, unless the line saved one.
       const enteredQtyConversions =
-        norm && !norm.error && Number(norm.qtyBase) > 0
+        norm && !norm.error && exactOrZero(norm.qtyBase).gt(0)
           ? quantityBreakdown(
               norm.qtyBase,
               product?.units,
@@ -236,6 +263,128 @@ const sourceFor = (line: DraftLine): ReplenishmentSourceInput | undefined => {
   return undefined;
 };
 
+export type DraftHeaderField =
+  | "warehouseId"
+  | "neededOn"
+  | "triggerReason"
+  | "note";
+export type DraftLineField =
+  | "productId"
+  | "source"
+  | "enteredUnit"
+  | "enteredQty"
+  | "lotId"
+  | "reasonNote";
+type DraftLineErrors = Partial<Record<DraftLineField, string>>;
+type DraftErrors = {
+  header: Partial<Record<DraftHeaderField, string>>;
+  lines: Record<string, DraftLineErrors>;
+  selection?: string;
+};
+
+function initialDraft(initialData: Props["initialData"]): DraftValues {
+  if (!initialData)
+    return { warehouseId: "", triggerReason: "", neededOn: "", lines: [] };
+  return {
+    ...initialData,
+    neededOn: replenishmentDateInput(initialData.neededOn),
+    lines: initialData.lines.map((line, index) => {
+      const source = line.source as
+        | (ReplenishmentSourceInput & {
+            references?: Array<{ document?: { documentNo?: string } }>;
+            documentNo?: string;
+          })
+        | undefined;
+      const docNo =
+        source?.references?.[0]?.document?.documentNo ||
+        source?.documentNo ||
+        (source?.documentId ? `CT-${source.documentId.slice(-6)}` : undefined);
+      const documentType =
+        source?.triggerType === "SALES_SHORTAGE"
+          ? "sales_orders"
+          : "stocktakes";
+      return {
+        ...line,
+        _rowKey: line.id || `init-${index}`,
+        sourceChoice: sourceChoice(line.source),
+        sourceDocInfo: docNo ? { documentNo: docNo, documentType } : undefined,
+      };
+    }),
+  };
+}
+
+export function normalizedDraftQuantity(
+  line: DraftLine,
+  product?: ReplenishmentOptionProduct,
+) {
+  const unit = product?.units?.find((item) => item.code === line.enteredUnit);
+  return normalizeQuantity(
+    line.enteredQty,
+    {
+      ...unit,
+      code: line.enteredUnit,
+      basePerUnit:
+        savedFactor(line) ??
+        (unit?.isCarton ? line.selectedLotPiecesPerCarton : undefined) ??
+        unit?.basePerUnit ??
+        "1",
+      isBase: product?.baseUnit ? line.enteredUnit === product.baseUnit : !unit,
+    },
+    product?.wholeBaseUnits,
+  );
+}
+
+function validateDraft(
+  values: DraftValues,
+  products: ReplenishmentOptionProduct[],
+  savedDate?: string,
+): DraftErrors {
+  const header: DraftErrors["header"] = {};
+  const lines: DraftErrors["lines"] = {};
+  if (!values.warehouseId) header.warehouseId = "Chọn kho nhận hàng.";
+  if (!values.neededOn) header.neededOn = "Chọn ngày cần hàng.";
+  else if (values.neededOn !== savedDate && values.neededOn < vnToday())
+    header.neededOn = "Ngày cần hàng không được trước hôm nay.";
+  if (!values.triggerReason.trim())
+    header.triggerReason = "Nhập lý do bổ sung.";
+  else if (values.triggerReason.trim().length > 200)
+    header.triggerReason = "Lý do bổ sung tối đa 200 ký tự.";
+  if ((values.note?.trim().length ?? 0) > 2000)
+    header.note = "Ghi chú tối đa 2.000 ký tự.";
+
+  values.lines.forEach((line, index) => {
+    const errors: DraftLineErrors = {};
+    const product = products.find((item) => item.id === line.productId);
+    const unit = product?.units?.find((item) => item.code === line.enteredUnit);
+    if (!line.productId) errors.productId = "Chọn sản phẩm.";
+    if (!sourceFor(line)) errors.source = "Chọn lại chứng từ nguồn.";
+    if (!line.enteredUnit?.trim()) errors.enteredUnit = "Chọn đơn vị.";
+    else if (line.enteredUnit.trim().length > 60)
+      errors.enteredUnit = "Đơn vị tối đa 60 ký tự.";
+    if (
+      line.lotId &&
+      unit?.isCarton &&
+      line.selectedLotPiecesPerCarton === null &&
+      !savedFactor(line)
+    )
+      errors.lotId = "Lô đã chọn thiếu quy cách thùng.";
+    const quantityError = !line.enteredQty?.trim()
+      ? "Nhập số lượng."
+      : normalizedDraftQuantity(line, product).error;
+    if (quantityError) errors.enteredQty = quantityError;
+    if ((line.reasonNote?.trim().length ?? 0) > 2000)
+      errors.reasonNote = "Lý do tối đa 2.000 ký tự.";
+    if (Object.keys(errors).length)
+      lines[line._rowKey ?? String(index)] = errors;
+  });
+  const selection = !values.lines.length
+    ? "Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu."
+    : values.lines.length > 100
+      ? "Một yêu cầu tối đa 100 dòng hàng."
+      : undefined;
+  return { header, lines, selection };
+}
+
 export function ReplenishmentDraftEditor({
   initialData,
   onSaved,
@@ -249,8 +398,14 @@ export function ReplenishmentDraftEditor({
   const canRead = useHasPermission("replenishment_request:read");
   const canEvaluate = authorized && (!initialData || canRead);
 
-  const [form] = Form.useForm<DraftValues>();
-  const [error, setError] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<DraftValues>(() =>
+    initialDraft(initialData),
+  );
+  const [hasValidated, setHasValidated] = useState(false);
+  const [touchedQuantities, setTouchedQuantities] = useState<
+    Record<string, boolean>
+  >({});
   const [uncertain, setUncertain] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [submitWarnings, setSubmitWarnings] = useState<EvaluationWarningItem[]>(
@@ -261,10 +416,16 @@ export function ReplenishmentDraftEditor({
     evaluations: ReplenishmentEvaluation[];
     submit: boolean;
   } | null>(null);
-  const [dialogError, setDialogError] = useState("");
+  const [dialogValidated, setDialogValidated] = useState(false);
   const [invalidLineNos, setInvalidLineNos] = useState<number[]>([]);
   const pending = useRef<PendingSave | null>(null);
   const busy = useRef(false);
+  const productLookupPending = useRef(false);
+  const [loadingProduct, setLoadingProduct] = useState(false);
+  const [failedProductId, setFailedProductId] = useState<string>();
+  const [selectedProducts, setSelectedProducts] = useState<
+    Record<string, ReplenishmentOptionProduct>
+  >({});
 
   // Pre-query for lot options to ensure hook subscription and skip initial state
   useGetReplenishmentLotOptionsInfiniteQuery(
@@ -274,9 +435,12 @@ export function ReplenishmentDraftEditor({
 
   const { data: options, isLoading: loadingOptions } =
     useGetReplenishmentOptionsQuery(
-      { mode: "CREATE", requestId: initialData?.id },
+      initialData
+        ? { mode: "CREATE", requestId: initialData.id }
+        : { mode: "CREATE", warehousesOnly: true },
       { skip: !authorized },
     );
+  const [loadProduct] = useLazyGetReplenishmentProductOptionsQuery();
 
   const [create, { isLoading: creating }] = useCreateReplenishmentMutation();
   const [update, { isLoading: updating }] = useUpdateReplenishmentMutation();
@@ -293,7 +457,9 @@ export function ReplenishmentDraftEditor({
   const requestedSignaturesRef = useRef<Map<string, string>>(new Map());
   const latestTargetsRef = useRef<SuggestionTarget[]>([]);
 
-  const products = options?.data?.products || [];
+  const products = initialData
+    ? (options?.data?.products ?? [])
+    : Object.values(selectedProducts);
   const sources = useMemo(
     () => options?.data?.sources || [],
     [options?.data?.sources],
@@ -301,28 +467,37 @@ export function ReplenishmentDraftEditor({
   const warehouses = options?.data?.warehouses || [];
 
   const defaultWarehouseId = warehouses[0]?.id;
-  // Initialize the warehouse only when options arrive and the field is still empty.
-  useEffect(() => {
-    if (
-      !initialData &&
-      defaultWarehouseId &&
-      !form.getFieldValue("warehouseId")
-    ) {
-      form.setFieldsValue({ warehouseId: defaultWarehouseId });
-    }
-  }, [defaultWarehouseId, form, initialData]);
+  const { lines } = draft;
+  const effectiveWarehouseId =
+    draft.warehouseId || (!initialData ? defaultWarehouseId : undefined);
+  const values = { ...draft, warehouseId: effectiveWarehouseId ?? "" };
+  const savedNeededOn = initialData
+    ? replenishmentDateInput(initialData.neededOn)
+    : undefined;
+  const errors = hasValidated
+    ? validateDraft(values, products, savedNeededOn)
+    : undefined;
+  const lineErrors =
+    errors?.lines ??
+    Object.fromEntries(
+      lines.flatMap((line) => {
+        if (!line._rowKey || !touchedQuantities[line._rowKey]) return [];
+        const error = normalizedDraftQuantity(
+          line,
+          products.find((product) => product.id === line.productId),
+        ).error;
+        return error ? [[line._rowKey, { enteredQty: error }]] : [];
+      }),
+    );
 
-  const watchedLines: DraftLine[] | undefined = Form.useWatch("lines", form);
-  const lines: DraftLine[] = useMemo(() => {
-    const storeLines: DraftLine[] = form.getFieldValue("lines") || [];
-    if (!watchedLines) return storeLines;
-    return watchedLines.map((line, index) => ({
-      ...(storeLines[index] || {}),
-      ...(line || {}),
-    }));
-  }, [form, watchedLines]);
-  const warehouseId = Form.useWatch("warehouseId", form);
-  const effectiveWarehouseId = warehouseId || form.getFieldValue("warehouseId");
+  const latestDraft = useRef(draft);
+  const changeDraft = (next: DraftValues) => {
+    if (busy.current || uncertain || confirmSubmitOpen) return;
+    latestDraft.current = next;
+    setDraft(next);
+    setInvalidLineNos([]);
+  };
+  const locked = saving || uncertain || evaluating || confirmSubmitOpen;
 
   const validSuggestionTargets = useMemo<SuggestionTarget[]>(() => {
     if (!effectiveWarehouseId) return [];
@@ -475,21 +650,12 @@ export function ReplenishmentDraftEditor({
     validSuggestionTargets,
   ]);
 
-  const invalidateEvaluation = useCallback(
-    () => setInvalidLineNos((prev) => (prev.length ? [] : prev)),
-    [],
-  );
-
   const captureError = useCallback((cause: unknown) => {
-    if (!cause || typeof cause !== "object" || "errorFields" in cause) {
+    if (!cause || typeof cause !== "object") {
       return {} as RequestError;
     }
     const failure = cause as RequestError;
     if ("status" in failure || "data" in failure) {
-      setError(
-        failure.data?.message ||
-          "Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.",
-      );
       const invalid = failure.data?.details?.invalidLines;
       if (invalid?.length) {
         setInvalidLineNos(invalid.map((item) => item.lineNo));
@@ -504,7 +670,7 @@ export function ReplenishmentDraftEditor({
       ? await update(request.payload as UpdateReplenishmentInput).unwrap()
       : await create(request.payload as CreateReplenishmentInput).unwrap();
     if (!response?.data?.id || !response.data.workflowStatus) {
-      throw new Error("Invalid replenishment save receipt");
+      throw new Error("Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại.");
     }
     pending.current = null;
     setUncertain(false);
@@ -589,49 +755,41 @@ export function ReplenishmentDraftEditor({
   };
 
   const handleSave = async (submit: boolean) => {
-    if (!canEvaluate || busy.current) return;
+    if (!canEvaluate || busy.current || productLookupPending.current) return;
     busy.current = true;
-    setError("");
-    setDialogError("");
+    setDialogValidated(false);
     setInvalidLineNos([]);
     try {
       if (!pending.current) {
-        const validated = await form.validateFields();
-        if (!validated.lines?.length) {
-          setError("Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu.");
+        const errors = validateDraft(values, products, savedNeededOn);
+        setHasValidated(true);
+        if (
+          errors.selection ||
+          Object.keys(errors.header).length ||
+          Object.keys(errors.lines).length
+        ) {
+          focusFirstFieldError(editorRef.current);
           return;
         }
-        // validateFields omits unregistered metadata such as the selected source.
-        const storedLines: DraftLine[] = form.getFieldValue("lines") || [];
-        const linesByKey = new Map(
-          storedLines.map((line) => [line.id || line._rowKey, line]),
-        );
-        const invalidSources: number[] = [];
-        const values = {
-          ...validated,
-          lines: validated.lines.map((line, index) => {
-            const key = line.id || line._rowKey;
-            const stored = key && linesByKey.get(key);
-            const snapshot = { ...(stored || {}), ...line };
-            const source = stored ? sourceFor(snapshot) : undefined;
-            if (!source) invalidSources.push(index + 1);
-            return { ...snapshot, source };
-          }),
+        const snapshot = {
+          ...values,
+          lines: values.lines.map((line) => ({
+            ...line,
+            enteredQty: normalizedDraftQuantity(
+              line,
+              products.find((product) => product.id === line.productId),
+            ).enteredQty,
+            source: sourceFor(line),
+          })),
         };
-        if (invalidSources.length) {
-          setInvalidLineNos(invalidSources);
-          setError(
-            `Kiểm tra lại chứng từ nguồn ở dòng ${invalidSources.join(", ")}.`,
-          );
-          return;
-        }
+        const checkedDraft = latestDraft.current;
 
         // Evaluate once per save: the form is complete here, so no half-filled line can fail the batch.
         const { data: activeEvaluations } = await evaluate({
-          warehouseId: values.warehouseId,
-          neededOn: values.neededOn,
+          warehouseId: snapshot.warehouseId,
+          neededOn: snapshot.neededOn,
           ...(initialData && { requestId: initialData.id }),
-          lines: values.lines.map((line) => ({
+          lines: snapshot.lines.map((line) => ({
             productId: line.productId,
             source: line.source,
             ...(line.id && { id: line.id }),
@@ -645,18 +803,22 @@ export function ReplenishmentDraftEditor({
               : {}),
           })),
         }).unwrap();
+        if (!Array.isArray(activeEvaluations))
+          throw new Error("Chưa nhận được kết quả kiểm tra yêu cầu.");
+
+        if (latestDraft.current !== checkedDraft) return;
 
         // Khi người dùng gửi hoặc lưu, nếu có yêu cầu mở trước đó hay nguồn vẫn còn theo logic API
         // thì hiển thị Dialog thông báo, yêu cầu xác nhận mới gửi hoặc lưu đi được.
         const warnings = checkEvaluationWarnings(
-          values.lines,
+          snapshot.lines,
           activeEvaluations,
           products,
         );
         if (warnings.length > 0) {
           setSubmitWarnings(warnings);
           setPendingSubmitData({
-            values,
+            values: snapshot,
             evaluations: activeEvaluations,
             submit,
           });
@@ -664,34 +826,14 @@ export function ReplenishmentDraftEditor({
           return;
         }
 
-        // Nếu không có cảnh báo nào, kiểm tra giải trình độc lập (nếu có warningRequired)
-        for (let i = 0; i < values.lines.length; i++) {
-          const line = values.lines[i];
-          const evaluation = activeEvaluations[i];
-          if (
-            evaluation?.warningRequired &&
-            (!line.independentNeedConfirmed ||
-              !line.independentNeedReason?.trim())
-          ) {
-            throw new Error(
-              `Dòng ${i + 1}: cần xác nhận nhu cầu độc lập và giải trình.`,
-            );
-          }
-        }
-
-        await executeSave(values, submit, activeEvaluations);
+        await executeSave(snapshot, submit, activeEvaluations);
       } else {
         await sendPendingSave(pending.current);
       }
     } catch (cause) {
-      if (cause && typeof cause === "object" && "errorFields" in cause) {
-        // Lỗi kiểm tra form từ Ant Design Form (nhập thiếu hoặc sai trường dữ liệu).
-        // Form.Item đã tự hiển thị thông báo lỗi bên dưới từng ô nhập.
-        return;
-      }
       if (cause instanceof Error) {
         setUncertain(pending.current !== null);
-        setError(
+        message.error(
           pending.current
             ? "Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại."
             : cause.message,
@@ -743,35 +885,39 @@ export function ReplenishmentDraftEditor({
       });
     }
 
-    form.setFieldValue(
-      ["lines", lineIndex, "independentNeedConfirmed"],
-      confirmed,
-    );
-    form.setFieldValue(["lines", lineIndex, "independentNeedReason"], reason);
+    const next = {
+      ...draft,
+      lines: draft.lines.map((line, index) =>
+        index === lineIndex
+          ? {
+              ...line,
+              independentNeedConfirmed: confirmed,
+              independentNeedReason: reason,
+            }
+          : line,
+      ),
+    };
+    latestDraft.current = next;
+    setDraft(next);
   };
 
   const handleConfirmSubmitFromDialog = async () => {
     if (!pendingSubmitData || busy.current) return;
-    setDialogError("");
+    setDialogValidated(false);
     setInvalidLineNos([]);
 
-    // Kiểm tra các dòng yêu cầu giải trình nhu cầu độc lập
-    for (const item of submitWarnings) {
-      if (item.warningRequired) {
-        if (
-          !item.independentNeedConfirmed ||
-          !item.independentNeedReason?.trim()
-        ) {
-          setDialogError(
-            `Dòng ${item.lineIndex + 1} (${item.productName}): Vui lòng xác nhận nhu cầu độc lập và nhập lý do giải trình.`,
-          );
-          return;
-        }
-      }
+    setDialogValidated(true);
+    if (
+      !pending.current &&
+      submitWarnings.some((item) =>
+        Object.values(independentNeedErrors(item)).some(Boolean),
+      )
+    ) {
+      focusFirstFieldError();
+      return;
     }
 
     busy.current = true;
-    setError("");
     try {
       if (pending.current) {
         await sendPendingSave(pending.current);
@@ -784,27 +930,19 @@ export function ReplenishmentDraftEditor({
       }
       setConfirmSubmitOpen(false);
       setPendingSubmitData(null);
-      setDialogError("");
+      setDialogValidated(false);
     } catch (cause) {
-      if (cause && typeof cause === "object" && "errorFields" in cause) {
-        return;
-      }
       if (cause instanceof Error) {
         setUncertain(pending.current !== null);
         const failure = pending.current
           ? "Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại."
           : cause.message;
-        setError(failure);
-        setDialogError(failure);
+        message.error(failure);
       } else {
         const failure = captureError(cause);
         const unknownOutcome = uncertainCommand(failure);
         setUncertain(unknownOutcome && pending.current !== null);
         if (!unknownOutcome) pending.current = null;
-        setDialogError(
-          failure.data?.message ||
-            "Không thể xử lý yêu cầu. Kiểm tra kết nối và thử lại.",
-        );
       }
     } finally {
       busy.current = false;
@@ -815,20 +953,32 @@ export function ReplenishmentDraftEditor({
     if (busy.current || uncertain) return;
     setConfirmSubmitOpen(false);
     setPendingSubmitData(null);
-    setDialogError("");
+    setDialogValidated(false);
   };
 
-  const handleAddProduct = (product: ReplenishmentOptionProduct) => {
-    const currentLines: DraftLine[] = form.getFieldValue("lines") || [];
+  const canAddProduct = (productId: string) => {
+    if (
+      busy.current ||
+      uncertain ||
+      confirmSubmitOpen ||
+      productLookupPending.current
+    )
+      return false;
+    const currentLines = latestDraft.current.lines;
     if (currentLines.length >= 100) {
       message.warning("Một yêu cầu tối đa 100 dòng hàng.");
-      return;
+      return false;
     }
-    if (currentLines.some((line) => line.productId === product.id)) {
+    if (currentLines.some((line) => line.productId === productId)) {
       message.warning("Sản phẩm đã có trong danh sách yêu cầu.");
-      return;
+      return false;
     }
-    // If the only line in the table is an unassigned empty placeholder, replace it
+    return true;
+  };
+
+  const addProductToDraft = (product: ReplenishmentOptionProduct) => {
+    const currentDraft = latestDraft.current;
+    const currentLines = currentDraft.lines;
     const isSingleEmptyLine =
       currentLines.length === 1 && !currentLines[0]?.productId;
 
@@ -843,13 +993,26 @@ export function ReplenishmentDraftEditor({
       reasonNote: "",
     };
 
-    if (isSingleEmptyLine) {
-      form.setFieldsValue({ lines: [newLine] });
-    } else {
-      form.setFieldsValue({ lines: [...currentLines, newLine] });
-    }
-    if (!form.getFieldValue("warehouseId") && warehouses.length > 0) {
-      form.setFieldsValue({ warehouseId: warehouses[0].id });
+    changeDraft({
+      ...currentDraft,
+      lines: isSingleEmptyLine ? [newLine] : [...currentLines, newLine],
+    });
+  };
+
+  const loadSelectedProduct = async (productId: string) => {
+    if (!canAddProduct(productId)) return;
+    productLookupPending.current = true;
+    setLoadingProduct(true);
+    setFailedProductId(undefined);
+    try {
+      const { data } = await loadProduct(productId).unwrap();
+      setSelectedProducts((products) => ({ ...products, [productId]: data }));
+      addProductToDraft(data);
+    } catch {
+      setFailedProductId(productId);
+    } finally {
+      productLookupPending.current = false;
+      setLoadingProduct(false);
     }
   };
 
@@ -865,58 +1028,7 @@ export function ReplenishmentDraftEditor({
 
   return (
     <>
-      <Form
-        form={form}
-        layout="vertical"
-        disabled={saving || uncertain}
-        initialValues={
-          initialData
-            ? {
-                ...initialData,
-                neededOn: replenishmentDateInput(initialData.neededOn),
-                lines: initialData.lines.map((line, index) => {
-                  const srcRecord = line.source as
-                    | Record<string, unknown>
-                    | undefined;
-                  const docNo =
-                    (
-                      srcRecord?.references as Array<{
-                        document?: { documentNo?: string };
-                      }>
-                    )?.[0]?.document?.documentNo ||
-                    (typeof srcRecord?.documentNo === "string"
-                      ? srcRecord.documentNo
-                      : undefined) ||
-                    (line.source?.documentId
-                      ? `CT-${line.source.documentId.slice(-6)}`
-                      : undefined);
-                  const docType =
-                    line.source?.documentType ||
-                    (line.source?.triggerType === "SALES_SHORTAGE"
-                      ? "sales_orders"
-                      : "stocktakes");
-                  return {
-                    ...line,
-                    _rowKey: line.id || `init-${index}`,
-                    sourceChoice: sourceChoice(line.source),
-                    sourceDocInfo: docNo
-                      ? {
-                          documentNo: docNo,
-                          documentType: docType,
-                        }
-                      : undefined,
-                  };
-                }),
-              }
-            : {
-                warehouseId: warehouses[0]?.id,
-                neededOn: "",
-                lines: [],
-              }
-        }
-        className="space-y-6"
-      >
-        {error && <Alert type="error" message={error} showIcon />}
+      <div ref={editorRef} className="space-y-6">
         {uncertain && (
           <Alert
             type="warning"
@@ -939,38 +1051,63 @@ export function ReplenishmentDraftEditor({
               <div className="space-y-4">
                 {/* Thanh tìm kiếm sản phẩm phía trên */}
                 <ReplenishmentProductSearch
-                  products={products}
+                  products={initialData ? products : undefined}
                   loading={loadingOptions}
-                  disabled={saving || uncertain}
-                  onSelectProduct={handleAddProduct}
+                  disabled={
+                    initialData ? saving || uncertain : locked || loadingProduct
+                  }
+                  onSelectProduct={(product) => {
+                    if (!initialData) void loadSelectedProduct(product.id);
+                    else if (canAddProduct(product.id))
+                      addProductToDraft(product);
+                  }}
                 />
+                {loadingProduct && (
+                  <p role="status" className="text-sm text-text-secondary">
+                    Đang tải thông tin sản phẩm…
+                  </p>
+                )}
+                {failedProductId && (
+                  <div className="flex items-center gap-2 text-sm text-text-secondary">
+                    <span role="status">Không thể thêm sản phẩm</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={locked}
+                      onClick={() => void loadSelectedProduct(failedProductId)}
+                    >
+                      Thử lại
+                    </Button>
+                  </div>
+                )}
 
+                <FieldError error={errors?.selection} />
                 {/* Bảng sản phẩm với Double Scroll (cuộn ngang kép) và cuộn dọc */}
-                {loadingOptions && products.length === 0 ? (
+                {initialData && loadingOptions && products.length === 0 ? (
                   <TableSkeleton
                     rows={4}
                     columns={5}
                     ariaLabel="Đang tải danh mục sản phẩm và kho"
                   />
                 ) : (
-                  <Form.List name="lines">
-                    {(fields, { remove }) => (
-                      <ReplenishmentProductTable
-                        fields={fields}
-                        remove={remove}
-                        form={form}
-                        lines={lines}
-                        products={products}
-                        sources={sources}
-                        warehouseId={effectiveWarehouseId}
-                        requestId={initialData?.id}
-                        authorized={authorized}
-                        invalidLineNos={invalidLineNos}
-                        suggestionsByKey={suggestionsByKey}
-                        onInvalidate={invalidateEvaluation}
-                      />
-                    )}
-                  </Form.List>
+                  <ReplenishmentProductTable
+                    lines={lines}
+                    products={products}
+                    sources={sources}
+                    warehouseId={effectiveWarehouseId}
+                    requestId={initialData?.id}
+                    authorized={authorized}
+                    disabled={locked}
+                    invalidLineNos={invalidLineNos}
+                    suggestionsByKey={suggestionsByKey}
+                    errors={lineErrors}
+                    onQtyInteraction={(key) =>
+                      setTouchedQuantities((state) =>
+                        state[key] ? state : { ...state, [key]: true },
+                      )
+                    }
+                    onChange={(next) => changeDraft({ ...draft, lines: next })}
+                  />
                 )}
               </div>
             </Card>
@@ -981,21 +1118,21 @@ export function ReplenishmentDraftEditor({
             <ReplenishmentSidebarInfo
               warehouses={warehouses}
               loadingOptions={loadingOptions}
+              loadingProduct={loadingProduct}
               evaluating={evaluating}
               saving={saving}
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
-              savedNeededOn={
-                initialData
-                  ? replenishmentDateInput(initialData.neededOn)
-                  : undefined
-              }
+              values={values}
+              errors={errors?.header}
+              disabled={locked}
+              onChange={(patch) => changeDraft({ ...draft, ...patch })}
               onSave={(submit) => void handleSave(submit)}
               onCancel={onCancel}
             />
           </aside>
         </div>
-      </Form>
+      </div>
 
       {/* Dialog xác nhận khi gửi hoặc lưu nếu có yêu cầu mở trước đó hoặc nguồn vẫn còn */}
       <Dialog
@@ -1041,17 +1178,23 @@ export function ReplenishmentDraftEditor({
       >
         <div className="py-2">
           <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-1">
+            {uncertain && (
+              <Alert
+                type="warning"
+                showIcon
+                message="Chưa xác định được kết quả lưu. Hãy thử lại cùng lần gửi."
+              />
+            )}
             <Alert
               type="warning"
               showIcon
               message="Một số mặt hàng có thể đã đủ tồn kho hoặc đã có nguồn bổ sung."
             />
 
-            {dialogError && (
-              <Alert type="error" message={dialogError} showIcon />
-            )}
-
             {submitWarnings.map((item) => {
+              const { confirmed, reason } = dialogValidated
+                ? independentNeedErrors(item)
+                : {};
               const hasOpenRequest = item.warnings?.includes("OPEN_REQUEST");
               const hasIncomingPo = item.warnings?.includes("INCOMING_PO");
               const hasStockSufficient =
@@ -1157,7 +1300,7 @@ export function ReplenishmentDraftEditor({
                           </strong>
                         </p>
                         {item.minimumQtyBase != null &&
-                        Number(item.minimumQtyBase) > 0 ? (
+                        exactOrZero(item.minimumQtyBase).gt(0) ? (
                           <p>
                             Mức tồn tối thiểu:{" "}
                             <strong className="text-text-main">
@@ -1181,7 +1324,7 @@ export function ReplenishmentDraftEditor({
                     </div>
                   )}
 
-                  {Number(item.otherWarehouseAvailableQtyBase || 0) > 0 && (
+                  {exactOrZero(item.otherWarehouseAvailableQtyBase).gt(0) && (
                     <p className="text-text-secondary tabular-nums">
                       Kho khác còn khả dụng:{" "}
                       <strong className="text-text-main">
@@ -1192,40 +1335,52 @@ export function ReplenishmentDraftEditor({
 
                   {item.warningRequired && (
                     <div className="rounded-md border border-warning-border bg-warning-bg/40 p-4 space-y-3">
-                      <Checkbox
-                        disabled={saving || uncertain}
-                        checked={Boolean(item.independentNeedConfirmed)}
-                        onChange={(e) =>
-                          handleUpdateIndependentNeed(
-                            item.lineIndex,
-                            e.target.checked,
-                            item.independentNeedReason || "",
-                          )
-                        }
-                      >
-                        <span className="font-medium">
-                          Tôi xác nhận đây là nhu cầu bổ sung độc lập
-                        </span>
-                      </Checkbox>
+                      <FieldError error={confirmed}>
+                        {(aria) => (
+                          <Checkbox
+                            {...aria}
+                            disabled={saving || uncertain}
+                            checked={Boolean(item.independentNeedConfirmed)}
+                            onChange={(e) =>
+                              handleUpdateIndependentNeed(
+                                item.lineIndex,
+                                e.target.checked,
+                                item.independentNeedReason || "",
+                              )
+                            }
+                          >
+                            <span className="font-medium">
+                              Tôi xác nhận đây là nhu cầu bổ sung độc lập
+                            </span>
+                          </Checkbox>
+                        )}
+                      </FieldError>
                       <div className="space-y-1">
                         <label className="block text-sm text-text-secondary">
                           Lý do bổ sung{" "}
                           <span className="text-text-error">*</span>
                         </label>
-                        <Input.TextArea
-                          disabled={saving || uncertain}
-                          rows={2}
-                          maxLength={2000}
-                          value={item.independentNeedReason || ""}
-                          onChange={(e) =>
-                            handleUpdateIndependentNeed(
-                              item.lineIndex,
-                              Boolean(item.independentNeedConfirmed),
-                              e.target.value,
-                            )
-                          }
-                          placeholder="Ví dụ: có đơn hàng mới của khách, tồn hiện tại đã được giữ chỗ..."
-                        />
+                        <FieldError error={reason}>
+                          {(aria) => (
+                            <Input.TextArea
+                              {...aria}
+                              aria-label="Lý do bổ sung độc lập"
+                              status={reason ? "error" : undefined}
+                              disabled={saving || uncertain}
+                              rows={2}
+                              maxLength={2000}
+                              value={item.independentNeedReason || ""}
+                              onChange={(e) =>
+                                handleUpdateIndependentNeed(
+                                  item.lineIndex,
+                                  Boolean(item.independentNeedConfirmed),
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Ví dụ: có đơn hàng mới của khách, tồn hiện tại đã được giữ chỗ..."
+                            />
+                          )}
+                        </FieldError>
                       </div>
                     </div>
                   )}

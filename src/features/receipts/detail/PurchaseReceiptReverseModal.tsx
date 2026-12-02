@@ -1,8 +1,9 @@
+import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import React, { useId, useState } from 'react';
 import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
-import { Modal, Input, Alert, Button } from '@shared/ui';
+import { Modal, Input, Alert, Button, message } from '@shared/ui';
 import {
   useReversePurchaseReceiptMutation,
   useReversalPreflightQuery,
@@ -26,7 +27,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
 }) => {
   const reasonId = useId();
   const [reason, setReason] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [validated, setValidated] = useState(false);
   const { run, uncertain } = useRetryableCommand();
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const [attachedVersion, setAttachedVersion] = useState(0);
@@ -34,7 +35,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
   const expectedVersion = Math.max(receipt.version, attachedVersion);
   const canAttach = useHasPermission('goods_receipt_inspection:update');
 
-  const { data: preflightData, isFetching: isCheckingPreflight, isError: preflightFailed } = useReversalPreflightQuery(
+  const { data: preflightData, isFetching: isCheckingPreflight, isError: preflightFailed, refetch } = useReversalPreflightQuery(
     receipt._id,
     { skip: !open }
   );
@@ -44,62 +45,48 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
   const preflight = preflightData?.data;
   const isEligible = !isCheckingPreflight && !preflightFailed && preflight?.eligible === true && preflight.receiptVersion === expectedVersion;
 
+  const reasonError = !reason.trim() || reason.trim().length > 2000 ? 'Vui lòng nhập lý do hoàn tác (tối đa 2.000 ký tự).' : undefined;
+  const locked = isReversing || uncertain || evidenceBusy;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
-    if (evidenceBusy || (!uncertain && !isEligible)) return;
-
-    const trimmedReason = reason.trim();
-    if (!trimmedReason || trimmedReason.length > 2000) {
-      setErrorMsg('Vui lòng nhập lý do hoàn tác (tối đa 2.000 ký tự).');
-      return;
-    }
-
-    if (poVersion === undefined) {
-      setErrorMsg('Chưa tải được thông tin đơn mua hàng. Vui lòng tải lại trang.');
-      return;
+    if (isReversing || evidenceBusy || (!uncertain && (!isEligible || poVersion === undefined))) return;
+    if (!uncertain) {
+      setValidated(true);
+      if (reasonError) { focusFirstFieldError(); return; }
     }
 
     try {
-      await run('reverse', {
+      await run('reverse', () => ({
         receiptId: receipt._id,
         body: {
           expectedVersion,
-          expectedPoVersion: poVersion,
+          expectedPoVersion: poVersion!,
           operationKey: crypto.randomUUID(),
           ...(evidenceIds.length > 0 ? { evidenceIds } : {}),
-          reason: trimmedReason,
+          reason: reason.trim(),
         },
-      }, request => reverseReceipt(request).unwrap());
+      }), request => reverseReceipt(request).unwrap());
 
       onReversed();
       onClose();
     } catch (err: unknown) {
-      if (
-        err &&
-        typeof err === 'object' &&
-        'status' in err &&
-        typeof (err as { status: unknown }).status === 'number' &&
-        (err as { status: number }).status < 500
-      ) {
-        const errorData = (err as { data?: { message?: string } }).data;
-        setErrorMsg(errorData?.message || 'Không thể hoàn tác phiếu nhập kho.');
-      } else {
-        setErrorMsg('Lỗi mạng khi hoàn tác phiếu nhập. Bấm "Thử lại" để tiếp tục.');
-      }
+      if ((err as { status?: number })?.status === 409) void refetch();
+      if (err instanceof Error) message.error(err.message);
     }
   };
 
   return (
     <Modal
       open={open}
-      onCancel={onClose}
+      onCancel={() => { if (!locked) onClose(); }}
+      closable={!locked} keyboard={!locked} maskClosable={false}
       title={`Hoàn tác phiếu nhập: ${receipt.documentNo}`}
       footer={null}
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-2">
         {/* Preflight warning */}
-        {preflightFailed && <Alert type="error" showIcon message="Không thể kiểm tra điều kiện hoàn tác." />}
+        {preflightFailed && <Alert type="error" showIcon message="Không thể kiểm tra điều kiện hoàn tác."
+          action={<Button onClick={() => void refetch()}>Thử lại kiểm tra</Button>} />}
         {preflight?.eligible === false && (
           <Alert
             type="error"
@@ -112,7 +99,8 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
           />
         )}
 
-        {errorMsg && <Alert type={uncertain ? 'warning' : 'error'} showIcon message={errorMsg} />}
+        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả hoàn tác. Hãy thử lại cùng lệnh." />}
+        {!uncertain && poVersion === undefined && <Alert type="warning" message="Chưa tải được đơn mua. Tải lại chi tiết để tiếp tục." />}
 
         <p className="text-(length:--font-size-md) text-text-secondary">
           Thao tác hoàn tác sẽ <strong className="text-status-danger">trừ lại toàn bộ số lượng tồn kho</strong> đã
@@ -128,18 +116,15 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
           <label htmlFor={reasonId} className="block text-(length:--font-size-sm) font-semibold text-text-secondary mb-1">
             Lý do hoàn tác <span className="text-status-danger">*</span>
           </label>
-          <Input.TextArea
-            id={reasonId}
+          <FieldError error={validated ? reasonError : undefined}>{(aria) => <Input.TextArea
+            {...aria} status={aria["aria-invalid"] ? "error" : undefined} id={reasonId}
             value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              if (errorMsg) setErrorMsg('');
-            }}
+            onChange={(e) => setReason(e.target.value)}
             placeholder="Nhập lý do chi tiết (VD: Nhập nhầm kho, sai lô gạch thực tế giao...)"
             rows={3}
             maxLength={2000}
-            disabled={isReversing || !isEligible}
-          />
+            disabled={locked || !isEligible}
+          />}</FieldError>
         </div>
 
         {open && <PurchaseEvidenceField documentId={receipt._id} version={expectedVersion}
@@ -151,7 +136,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
           }} />}
 
         <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
-          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isReversing}>
+          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={locked}>
             Hủy
           </Button>
           <Button
