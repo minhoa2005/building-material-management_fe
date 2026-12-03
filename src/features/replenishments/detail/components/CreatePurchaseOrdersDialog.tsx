@@ -9,8 +9,8 @@ import { formatCurrency, VND_ONLY } from '@shared/lib/format';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { ownerStore, vnToday } from '@shared/lib';
 import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
-import type { ReplenishmentItem, ReplenishmentOrder } from '@features/replenishments/types';
-import type { PurchaseOrder } from '@features/purchase-orders/purchaseOrderTypes';
+import type { ReplenishmentItem, ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
+import type { PurchaseOrder } from '@shared/types/purchase-orders/purchase-order-legacy.types';
 import { eligiblePurchaseLines, formatQuantity } from '../../components/replenishmentUtils';
 
 interface PurchaseFormValues {

@@ -14,8 +14,17 @@ import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceive
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import { useReceiveReturnSourceMutation } from '../api/receiptsApi';
 import type { SourceReceiptInput } from '@shared/types/receipts/receipt.types';
-import { allowedLocation, initialEntry, SourceReceiptLinesGrid, type SourceLineErrors, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
-import { TransferDamageSection, TransferGoodsTable, transferGroups, transferReceiptLines, type TransferErrors, type DamageRow, type TransferGood } from './TransferReceiptLines';
+import type {
+  DamageRow,
+  EligibleLine,
+  Entry,
+  SourceKind,
+  SourceLineErrors,
+  TransferErrors,
+  TransferGood,
+} from '@shared/types/receipts/receipt-form.types';
+import { allowedLocation, initialEntry, SourceReceiptLinesGrid } from './SourceReceiptLinesGrid';
+import { TransferDamageSection, TransferGoodsTable, transferGroups, transferReceiptLines } from './TransferReceiptLines';
 
 const sources = {
   CUSTOMER_RETURN: { resource: 'customer-returns', status: 'ACCEPTED,PARTIAL', label: 'Phiếu khách trả', party: 'Khách hàng' },

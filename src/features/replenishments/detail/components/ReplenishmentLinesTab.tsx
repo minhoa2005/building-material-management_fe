@@ -14,7 +14,7 @@ import type { UnitDescriptor } from "@shared/lib";
 import type {
   ReplenishmentItem,
   ReplenishmentOrder,
-} from "@features/replenishments/types";
+} from "@shared/types/replenishments/replenishment-legacy.types";
 import type {
   ReplenishmentDetail,
   ReplenishmentLineDetail,

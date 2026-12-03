@@ -7,7 +7,7 @@ import {
   quantityBreakdown,
   roundsAreaUnit,
 } from '@shared/lib';
-import type { ReplenishmentItem, ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentItem, ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import type {
   ReplenishmentWorkflowStatus,
   ReplenishmentApprovalDecision,

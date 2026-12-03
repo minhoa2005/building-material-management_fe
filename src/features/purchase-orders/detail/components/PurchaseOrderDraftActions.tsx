@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { ArrowLeftOutlined, CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
 import { useConfirmPurchaseOrderMutation } from '../../api/purchaseOrdersApi';
@@ -12,6 +12,7 @@ import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { CancelPurchaseOrderModal } from './CancelPurchaseOrderModal';
 import { ClosePurchaseOrderRemainderModal } from './ClosePurchaseOrderRemainderModal';
 import { ReopenPurchaseOrderModal } from './ReopenPurchaseOrderModal';
+import { ReturnPurchaseOrderToDraftModal } from './ReturnPurchaseOrderToDraftModal';
 import { commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
@@ -24,6 +25,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const [cancelling, setCancelling] = useState(false);
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [confirm, { isLoading }] = useConfirmPurchaseOrderMutation();
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
@@ -36,6 +38,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const canCancel = isAccountant && order.cancellable === true;
   const canClose = isAccountant && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const canReopen = isAccountant && order.reopenable === true;
+  const canReturnToDraft = isAccountant && order.returnableToDraft === true;
 
   const openConfirm = (event: MouseEvent<HTMLElement>) => {
     confirmTrigger.current = event.currentTarget;
@@ -84,14 +87,16 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         </Button>
       </div>
     )}
-    {(canCancel || canClose || canReopen) && (
+    {(canCancel || canClose || canReopen || canReturnToDraft) && (
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
         {canReopen && <Button className="w-full md:w-auto" variant="outline" leftIcon={<ReloadOutlined aria-hidden />} onClick={() => setReopening(true)}>Mở lại đơn</Button>}
+        {canReturnToDraft && <Button className="w-full md:w-auto" variant="outline" leftIcon={<RollbackOutlined aria-hidden />} onClick={() => setReturning(true)}>Đưa về nháp</Button>}
         {canClose && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<StopOutlined aria-hidden />} onClick={() => setClosing(true)}>Chốt thiếu</Button>}
         {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming || uncertain} onClick={() => setCancelling(true)}>Hủy đơn</Button>}
       </div>
     )}
     {canCancel && cancelling && <CancelPurchaseOrderModal order={order} onClose={() => setCancelling(false)} />}
+    {canReturnToDraft && returning && <ReturnPurchaseOrderToDraftModal order={order} onClose={() => setReturning(false)} />}
     {canClose && closing && <ClosePurchaseOrderRemainderModal order={order} onClose={() => setClosing(false)} />}
     {canReopen && reopening && <ReopenPurchaseOrderModal order={order} onClose={() => setReopening(false)} />}
     {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
@@ -113,7 +118,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       <div className="space-y-4 py-4">
         <p>Nhà cung cấp: <strong>{confirming.supplier?.name}</strong></p>
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
-        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, mọi thay đổi phải theo quy trình điều chỉnh. Thao tác này chưa tăng tồn kho.</p>
+        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, chỉ đưa về nháp để sửa được khi chưa có hàng đến. Thao tác này chưa tăng tồn kho.</p>
         {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Hãy thử lại cùng yêu cầu." />}
       </div>
     </Dialog>}

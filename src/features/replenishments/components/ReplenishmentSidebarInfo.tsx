@@ -16,6 +16,8 @@ export interface ReplenishmentSidebarInfoProps {
   saving: boolean;
   uncertain: boolean;
   isInitialData: boolean;
+  /** Saving an edit of a waiting request also sends it again. */
+  resubmit?: boolean;
   values: Pick<DraftValues, DraftHeaderField>;
   errors?: Partial<Record<DraftHeaderField, string>>;
   disabled: boolean;
@@ -32,6 +34,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
   saving,
   uncertain,
   isInitialData,
+  resubmit = false,
   values,
   errors,
   disabled,
@@ -129,7 +132,9 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           {uncertain
             ? 'Thử lại'
             : isInitialData
-            ? 'Lưu'
+            ? resubmit
+              ? 'Lưu và gửi lại'
+              : 'Lưu'
             : 'Lưu nháp'}
         </Button>
 

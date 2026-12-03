@@ -71,7 +71,7 @@ interface SuggestionTarget {
 }
 
 interface Props {
-  initialData?: DraftValues & { id: string; version: number };
+  initialData?: DraftValues & { id: string; version: number; resubmit?: boolean };
   onSaved: (result: { id: string; status: string }) => void;
   onCancel: () => void;
 }
@@ -645,7 +645,9 @@ export function ReplenishmentDraftEditor({
     message.success(
       request.submit
         ? "Đã gửi duyệt yêu cầu bổ sung."
-        : "Đã lưu yêu cầu bổ sung.",
+        : initialData?.resubmit
+          ? "Đã lưu và gửi lại yêu cầu bổ sung."
+          : "Đã lưu yêu cầu bổ sung.",
     );
     onSaved({ id: response.data.id, status: response.data.workflowStatus });
   };
@@ -1091,6 +1093,7 @@ export function ReplenishmentDraftEditor({
               saving={saving}
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
+              resubmit={initialData?.resubmit}
               values={values}
               errors={errors?.header}
               disabled={locked}
@@ -1138,7 +1141,9 @@ export function ReplenishmentDraftEditor({
                 : pendingSubmitData?.submit
                   ? "Gửi duyệt"
                   : initialData
-                    ? "Lưu"
+                    ? initialData.resubmit
+                      ? "Lưu và gửi lại"
+                      : "Lưu"
                     : "Lưu nháp"}
             </Button>
           </div>

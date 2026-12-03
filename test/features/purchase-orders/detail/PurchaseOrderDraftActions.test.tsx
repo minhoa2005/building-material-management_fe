@@ -279,11 +279,40 @@ describe('API-backed PO draft actions', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Hủy đơn/ })).not.toBeInTheDocument());
   });
 
-  it('hides cancel once the PO has linked documents but still offers closing the remainder', async () => {
-    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, cancellable: false };
+  it('returns an issued PO to draft after a required reason and then offers draft editing', async () => {
+    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, returnableToDraft: true };
+    const draftLines = [{ id: lineId, rrLineId: 'rr-line', approvalId: 'approval-a', enteredQty: '70', enteredUomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '15000' }];
+    server.use(http.post('*/purchase-orders/:id/return-to-draft', async ({ request }) => {
+      payloads.push(await request.json() as Record<string, unknown>);
+      order = { ...order, version: 5, workflowStatus: 'DRAFT', returnableToDraft: false, draftEdit: { lines: draftLines } };
+      return HttpResponse.json({ success: true, data: { id: poId, version: 5, workflowStatus: 'DRAFT' } });
+    }));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /Đưa về nháp/ }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đưa về nháp/ }));
+    expect(await within(dialog).findByText('Vui lòng nhập lý do đưa đơn về nháp.')).toBeInTheDocument();
+    expect(payloads).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText(/Lý do đưa về nháp/), { target: { value: 'Đổi đơn giá' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đưa về nháp/ }));
+    await waitFor(() => expect(payloads).toHaveLength(1));
+    expect(payloads[0]).toMatchObject({ expectedVersion: 4, reason: 'Đổi đơn giá' });
+    expect(await screen.findByRole('button', { name: 'Sửa nháp' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đưa về nháp/ })).not.toBeInTheDocument();
+  });
+
+  it('hides cancel and return-to-draft once the PO has linked documents, and hides return-to-draft for non-accountants', async () => {
+    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, cancellable: false, returnableToDraft: false };
     mount();
     expect(await screen.findByRole('button', { name: /Chốt thiếu/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hủy đơn/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đưa về nháp/ })).not.toBeInTheDocument();
+
+    cleanup();
+    order = { ...order, workflowStatus: 'OPEN', draftEdit: null, returnableToDraft: true };
+    mount('owner', ['purchase_order:read', 'purchase_order:update']);
+    await screen.findByText('Chờ nhận hàng');
+    expect(screen.queryByRole('button', { name: /Đưa về nháp/ })).not.toBeInTheDocument();
   });
 
   it('closes the remainder in one step, capped by draft receipts, without requiring evidence', async () => {

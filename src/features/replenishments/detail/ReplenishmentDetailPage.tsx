@@ -36,7 +36,7 @@ import {
   Tabs,
   message,
 } from '@shared/ui';
-import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import {
   useCancelReplenishmentMutation,
   useCloseReplenishmentMutation,
@@ -107,6 +107,8 @@ const ReplenishmentDetailContent: React.FC<{
   const [rejectionError, setRejectionError] = useState('');
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
+  // The same dialog serves "Từ chối" and "Yêu cầu sửa".
+  const [rejectDecision, setRejectDecision] = useState<'REJECT' | 'REVISE'>('REJECT');
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const { run: runStableCommand, uncertain: actionUncertain, pendingKind } = useRetryableCommand();
@@ -215,6 +217,14 @@ const ReplenishmentDetailContent: React.FC<{
     isWarehouseOrSales &&
     (hasUpdate || isMockStoreId) &&
     (normalizedStatus === 'DRAFT' || storeOrder?.status === 'draft');
+  // The creator may still edit a request that waits for approval; saving sends it again.
+  const canEditSubmitted = Boolean(
+    isWarehouseOrSales &&
+      hasUpdate &&
+      normalizedStatus === 'SUBMITTED' &&
+      currentUserId &&
+      detailData?.createdBy?.id === currentUserId,
+  );
   const hasActivePurchaseOrder = Boolean(
     detailData?.purchaseReferences?.some(
       (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
@@ -340,8 +350,9 @@ const ReplenishmentDetailContent: React.FC<{
 
   const handleReject = async () => {
     if (!canApprove) return;
+    const revise = rejectDecision === 'REVISE';
     if (!rejectionReason.trim() || rejectionReason.trim().length > 2000) {
-      setRejectionError('Vui lòng nhập lý do từ chối yêu cầu (tối đa 2.000 ký tự).');
+      setRejectionError(`Vui lòng nhập lý do ${revise ? 'yêu cầu sửa' : 'từ chối yêu cầu'} (tối đa 2.000 ký tự).`);
       focusFirstFieldError();
       return;
     }
@@ -355,7 +366,7 @@ const ReplenishmentDetailContent: React.FC<{
             id: detailData.id,
             expectedVersion: detailData.version,
             operationKey: crypto.randomUUID(),
-            decision: 'REJECT' as const,
+            decision: rejectDecision,
             reason: rejectionReason.trim(),
           },
           (value) => reviewReplenishmentMutation(value).unwrap(),
@@ -365,7 +376,7 @@ const ReplenishmentDetailContent: React.FC<{
         setRejectionReason('');
         setRejectionError('');
         reloadOrder();
-        message.success('Đã từ chối yêu cầu bổ sung.');
+        message.success(revise ? 'Đã trả đề nghị về để người lập sửa.' : 'Đã từ chối yêu cầu bổ sung.');
       } catch (cause: unknown) {
         if (cause instanceof Error) message.error(cause.message);
         if ((cause as { status?: number })?.status === 409) reloadOrder();
@@ -655,6 +666,10 @@ const ReplenishmentDetailContent: React.FC<{
   const rejectionDecision =
     normalizedStatus === 'REJECTED' ? detailData?.latestDecision : null;
   const decisionAlertReason = rejectionDecision?.reason || storeOrder?.rejectionReason;
+  const revisionDecision =
+    normalizedStatus === 'DRAFT' && detailData?.latestDecision?.decision === 'REVISE'
+      ? detailData.latestDecision
+      : null;
 
   const editTargetId = detailData?.id || id;
   const handleGoToEdit = () => {
@@ -712,32 +727,47 @@ const ReplenishmentDetailContent: React.FC<{
               Hủy phiếu
             </Button>
           )}
+          {(canEdit || canEditSubmitted) && !retrySubmit && (
+            <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
+              Sửa
+            </Button>
+          )}
           {canEdit && !retrySubmit && (
-            <>
-              <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
-                Sửa
-              </Button>
-              <Button
-                type="primary"
-                icon={<SendOutlined />}
-                onClick={() => {
-                  setActionEvaluations([]);
-                  setSubmitOpen(true);
-                }}
-              >
-                Gửi duyệt
-              </Button>
-            </>
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              onClick={() => {
+                setActionEvaluations([]);
+                setSubmitOpen(true);
+              }}
+            >
+              Gửi duyệt
+            </Button>
           )}
           {canApprove && (
             <>
               <Button
                 variant="danger-outline"
                 icon={<CloseCircleOutlined />}
-                onClick={() => setRejectOpen(true)}
+                onClick={() => {
+                  setRejectDecision('REJECT');
+                  setRejectOpen(true);
+                }}
               >
                 Từ chối
               </Button>
+              {detailData && (
+                <Button
+                  variant="outline"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setRejectDecision('REVISE');
+                    setRejectOpen(true);
+                  }}
+                >
+                  Yêu cầu sửa
+                </Button>
+              )}
               <Button
                 type="primary"
                 icon={<CheckCircleOutlined />}
@@ -851,6 +881,23 @@ const ReplenishmentDetailContent: React.FC<{
                   {detailData?.cancelledAt ? `, ${formatDateTime(detailData.cancelledAt)}` : ''}
                 </div>
               )}
+            </div>
+          }
+        />
+      )}
+
+      {revisionDecision && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Chủ cửa hàng yêu cầu sửa đề nghị"
+          description={
+            <div className="space-y-1 text-(length:--font-size-md) text-text-main">
+              <div>{revisionDecision.reason}</div>
+              <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                Người yêu cầu: {revisionDecision.decidedBy?.fullName || 'Chủ cửa hàng'},{' '}
+                {formatDateTime(revisionDecision.decidedAt)}
+              </div>
             </div>
           }
         />
@@ -1013,6 +1060,7 @@ const ReplenishmentDetailContent: React.FC<{
           setRejectOpen(false);
           setRejectionError('');
         }}
+        rejectDecision={rejectDecision}
         rejectionReason={rejectionReason}
         onRejectionReasonChange={setRejectionReason}
         rejectionError={rejectionError}

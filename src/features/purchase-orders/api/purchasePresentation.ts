@@ -1,5 +1,5 @@
 import { formatViQty } from '@shared/lib/unitQuantity';
-import type { NativeDocument } from './nativeDocuments';
+import type { NativeDocument } from '@shared/types/purchase-orders/purchase-order-native.types';
 import type { PurchaseOrderDetail, PurchaseOrderListItem } from '@shared/types/purchase-orders/purchase-order.types';
 /** Keep display labels separate from the persisted model: units have no catalogue ID. */
 export function presentPurchaseOrder(document:NativeDocument):PurchaseOrderDetail & PurchaseOrderListItem {

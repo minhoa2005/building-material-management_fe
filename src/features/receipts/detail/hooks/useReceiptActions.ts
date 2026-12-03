@@ -116,5 +116,3 @@ export function useReceiptActions(
     setReverseModalOpen,
   };
 }
-
-export type UseReceiptActionsReturn = ReturnType<typeof useReceiptActions>;

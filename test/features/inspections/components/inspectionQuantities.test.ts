@@ -59,6 +59,12 @@ describe('inspection quantity conversion', () => {
     expect(describeVariance(quantityVariance(sumQuantities(withDue, [{ ...line, enteredQty: '9', enteredUnit: 'Viên' }]), due), true, false)).toBe('Thiếu 1 Viên');
     expect(describeVariance(quantityVariance(sumQuantities(withDue, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]), due))).toBe('Khớp PO');
   });
+  // QĐ-02: totals read in cartons and pieces only; m² is no longer shown.
+  it('describes totals without m²', () => {
+    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]))).toBe('2 Thùng + 2 Viên = 10 Viên');
+    expect(describeQuantities(sumQuantities(context, [line]))).toBe('2 Thùng = 8 Viên');
+    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '4002', enteredUnit: 'Viên' }]))).toBe('1.000 Thùng + 2 Viên = 4.002 Viên');
+  });
   it('sums mixed units into one base amount', () => {
     expect(sumQuantities(context, [line, { ...line, enteredQty: '3', enteredUnit: 'Viên' }]).base).toBe('11');
   });

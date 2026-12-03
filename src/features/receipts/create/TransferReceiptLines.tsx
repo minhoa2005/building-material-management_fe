@@ -8,17 +8,13 @@ import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
 import { quantityUnits } from '@features/return-workflows/quantity';
 import type { DispatchReceiptSource } from '@features/transfers/live/api';
-
-// 30/11/2026: a transfer receipt shows one row per product and lot (dispatch lines from several bins are merged),
-// quantities in cartons, and damaged goods in a separate expandable section.
-export type TransferGroup = {
-  key: string; productId: string; productName: string; lot: string; unit: string; perPackage?: string;
-  lines: { id: string; remaining: string }[]; remaining: string;
-};
-export type TransferGood = { quantity: string; invalidQuantity?: boolean; locationId?: string };
-export type DamageUnit = 'CARTON' | 'PIECE';
-export type DamageRow = { key: string; productId?: string; groupKey?: string; amount: string; unit: DamageUnit; locationId?: string; note: string };
-export type TransferReceiptLine = { dispatchLineId: string; qtyBase: string; qualityCode: 'GOOD' | 'DAMAGED'; locationId: string; damageReason?: string };
+import type {
+  DamageRow,
+  TransferErrors,
+  TransferGood,
+  TransferGroup,
+  TransferReceiptLine,
+} from '@shared/types/receipts/receipt-form.types';
 
 const SCALE = 1_000_000n;
 const fromUnits = (units: bigint) => {
@@ -54,14 +50,6 @@ export function damageQty(row: DamageRow, group?: TransferGroup): string {
   return quantityUnits(amount) === undefined ? '' : joinCartons('', amount, group.perPackage);
 }
 
-type GoodErrors = Partial<Record<'quantity' | 'location', string>>;
-type DamageErrors = Partial<Record<'product' | 'lot' | 'quantity' | 'location' | 'note', string>>;
-export type TransferErrors = {
-  good: Record<string, GoodErrors>;
-  damage: Record<string, DamageErrors>;
-  selection?: string;
-};
-
 /** Validates each entry before allocating good and damaged quantities to dispatch lines. */
 export function transferReceiptLines(
   groups: TransferGroup[], good: Record<string, TransferGood>, damage: DamageRow[], locations: WarehouseLocationOption[],
@@ -75,7 +63,7 @@ export function transferReceiptLines(
   for (const group of groups) {
     const entry = good[group.key] ?? { quantity: group.remaining };
     const units = entry.quantity.trim() ? quantityUnits(entry.quantity.trim()) : 0n;
-    const fields: GoodErrors = {};
+    const fields: TransferErrors['good'][string] = {};
     if (units === undefined || entry.invalidQuantity) fields.quantity = 'Số lượng nhận không hợp lệ.';
     else {
       goodUnitsByKey.set(group.key, units);
@@ -88,7 +76,7 @@ export function transferReceiptLines(
 
   for (const row of damage) {
     const group = groups.find((item) => item.key === row.groupKey && item.productId === row.productId);
-    const fields: DamageErrors = {};
+    const fields: TransferErrors['damage'][string] = {};
     if (!row.productId || !groups.some((item) => item.productId === row.productId)) fields.product = 'Chọn mặt hàng hư hỏng.';
     if (!group) fields.lot = 'Chọn lô hàng hư hỏng.';
     const units = quantityUnits(damageQty(row, group));

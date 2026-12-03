@@ -1,7 +1,7 @@
 ﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ownerStore } from '@shared/lib';
 import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
-import type { PurchaseOrderGroup, PurchaseOrderSourceLine } from '@features/purchase-orders/purchaseOrderTypes';
+import type { PurchaseOrderGroup, PurchaseOrderSourceLine } from '@shared/types/purchase-orders/purchase-order-legacy.types';
 
 const requestId = 'rep-01';
 const lines: PurchaseOrderSourceLine[] = [

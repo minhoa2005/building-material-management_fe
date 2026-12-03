@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { ownerStore } from '@shared/lib';
-import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import { ReplenishmentDetailPage } from '@features/replenishments/detail/ReplenishmentDetailPage';
 import { ReplenishmentsListPage } from '@features/replenishments/list/ReplenishmentsListPage';
 
@@ -41,40 +41,13 @@ describe('replenishment role actions', () => {
     expect(screen.queryByRole('button', { name: /Tạo đơn/ })).not.toBeInTheDocument();
   });
 
-  it('allows owner approval and quantity adjustment on pending requests', async () => {
+  // 03/12/2026: the owner only approves, rejects or requests changes; no accepted-quantity input.
+  it('allows owner approval on pending requests without quantity inputs', async () => {
     const request = ownerStore.getReplenishments().find((order) => order.status === 'pending')!;
     renderDetail('owner', request);
     expect(await screen.findByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Từ chối/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('spinbutton')).toHaveLength(request.items.length);
-  });
-
-  it('resets approval quantities when navigating to another request', async () => {
-    const first = ownerStore.getReplenishments().find((order) => order.status === 'pending')!;
-    const second: ReplenishmentOrder = {
-      ...first,
-      id: 'rep-navigation-test',
-      code: 'RR-NAVIGATION-TEST',
-      items: [{ ...first.items[0], approvedQty: 3 }],
-    };
-    localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'owner' }));
-    vi.spyOn(ownerStore, 'getReplenishmentById').mockImplementation((id) =>
-      id === second.id ? second : first,
-    );
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={[`/replenishments/${first.id}`]}>
-          <Link to={`/replenishments/${second.id}`}>Mở phiếu tiếp theo</Link>
-          <Routes>
-            <Route path="/replenishments/:id" element={<ReplenishmentDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>,
-    );
-    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '7' } });
-    fireEvent.click(screen.getByRole('link', { name: 'Mở phiếu tiếp theo' }));
-    expect(await screen.findByRole('heading', { name: second.code })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton')).toHaveValue(3);
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 
   it('offers warehouse draft editing and submission', async () => {
@@ -225,6 +198,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       decision: 'APPROVE',
     });
     expect(capturedReviewBody).not.toHaveProperty('evaluations');
+    expect(capturedReviewBody).not.toHaveProperty('lines');
   });
 
   it('navigates back to the previous page or falls back to /replenishments when opened directly', async () => {
@@ -263,7 +237,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
 
-  it('shows the rounded approval total on load, overwrites m2 on blur, and submits approvedQtyBase only', async () => {
+  it('shows requested quantities read-only and approves without line quantities', async () => {
     let capturedReviewBody: Record<string, unknown> | null = null;
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(
@@ -308,119 +282,19 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
 
     expect(await screen.findByText('100,08 m²')).toBeInTheDocument();
-    expect(screen.getAllByText('278 Viên, 100,08 m²').length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
-    const approvalInput = screen.getByRole('spinbutton', { name: 'Số lượng duyệt GAC-60' });
-    expect(approvalInput).toHaveValue(100.08);
-    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: /Số lượng duyệt/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Lý do duyệt giảm dòng/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tổng duyệt:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đặt về 0/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duyệt gợi ý/ })).not.toBeInTheDocument();
 
-    fireEvent.change(approvalInput, { target: { value: '10' } });
-    expect(screen.getByText('Tổng duyệt: 28 Viên')).toBeInTheDocument();
-    fireEvent.blur(approvalInput);
-    await waitFor(() => expect(approvalInput).toHaveValue(10.08));
-
-    fireEvent.change(screen.getByLabelText('Lý do duyệt giảm dòng 1'), {
-      target: { value: 'Giảm theo tồn kho' },
-    });
     fireEvent.click(screen.getByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /Duyệt/ }));
 
     await waitFor(() => expect(capturedReviewBody).not.toBeNull());
-    expect(capturedReviewBody).toMatchObject({
-      decision: 'APPROVE',
-      lines: [
-        {
-          lineId: 'line-area-1',
-          approvedQtyBase: '28',
-          reason: 'Giảm theo tồn kho',
-        },
-      ],
-    });
-    expect(
-      ((capturedReviewBody as Record<string, unknown> | null)?.lines as Array<Record<string, unknown>>)?.[0],
-    ).not.toHaveProperty('approvedEnteredQty');
-  });
-
-  it('preserves a one-millionth reduction in the approval payload for a large decimal quantity', async () => {
-    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
-    const line = mockReplenishmentDetail.lines[0];
-    const requestId = '671e00000000000000000098';
-    let review: unknown;
-    server.use(
-      http.get('*/replenishments/:id', () => HttpResponse.json({
-        success: true,
-        data: { ...mockReplenishmentDetail, id: requestId, lines: [{
-          ...line,
-          product: { ...line.product, sku: 'DEC-01', wholeBaseUnits: false },
-          qtyBase: '99999999999999.000002',
-          enteredQty: '99999999999999.000002',
-          enteredUnit: 'M2',
-          enteredUom: { code: 'M2', name: 'm²' },
-          baseUom: { code: 'M2', name: 'm²' },
-          conversionSnapshot: '1',
-        }] },
-      })),
-      http.post('*/replenishments/:id/review', async ({ request }) => {
-        review = await request.json();
-        return HttpResponse.json({ success: true, data: { id: requestId, workflowStatus: 'APPROVED' } });
-      }),
-    );
-    renderApiDetail(requestId, 'owner', ['replenishment_request:approve']);
-    const input = await screen.findByRole('spinbutton', { name: 'Số lượng duyệt DEC-01' });
-    fireEvent.change(input, { target: { value: '99999999999999.000001' } });
-    fireEvent.blur(input);
-    fireEvent.change(screen.getByLabelText('Lý do duyệt giảm dòng 1'), { target: { value: 'Giảm theo lượng cần' } });
-    fireEvent.click(screen.getByRole('button', { name: /(?:check-circle\s+)?Duyệt$/ }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: /Duyệt/ }));
-    await waitFor(() => expect(review).toMatchObject({
-      lines: [{ approvedQtyBase: '99999999999999.000001', reason: 'Giảm theo lượng cần' }],
-    }));
-  });
-
-  it('supports match-all and reset-all-to-zero approval buttons', async () => {
-    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
-    server.use(
-      http.get('*/replenishments/:id', () =>
-        HttpResponse.json({
-          success: true,
-          data: {
-            ...mockReplenishmentDetail,
-            id: '671e00000000000000000099',
-            documentNo: 'RR-AREA-001',
-            lines: [
-              {
-                ...mockReplenishmentDetail.lines[0],
-                id: 'line-area-1',
-                product: {
-                  id: 'prod-area-1',
-                  sku: 'GAC-60',
-                  name: 'Gạch lát 60x60',
-                  isActive: true,
-                  wholeBaseUnits: true,
-                },
-                enteredQty: '100.08',
-                enteredUnit: 'M2',
-                enteredUom: { id: 'uom-m2', code: 'M2', name: 'm²', areaMm2: '1000000' },
-                conversionSnapshot: '2.777777777778',
-                qtyBase: '278',
-                baseUom: { id: 'uom-piece', code: 'PIECE', name: 'Viên' },
-              },
-            ],
-          },
-        }),
-      ),
-    );
-
-    renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
-    expect(await screen.findByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Đặt về 0/ }));
-    expect(screen.getByText('Tổng duyệt: 0 Viên')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Duyệt gợi ý/ }));
-    expect(screen.getByText('Tổng duyệt: 278 Viên')).toBeInTheDocument();
+    expect(capturedReviewBody).toMatchObject({ decision: 'APPROVE', expectedVersion: expect.any(Number) });
+    expect(capturedReviewBody).not.toHaveProperty('lines');
   });
 
   it('displays rejection reason alert banner at the top when API status is REJECTED', async () => {
@@ -457,6 +331,69 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       screen.getByText('Kho còn đủ hàng tồn thực tế, chưa cần nhập thêm'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Trần Chủ Cửa Hàng/)).toBeInTheDocument();
+  });
+
+  it('returns a pending request for changes with the REVISE decision', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.post('*/replenishments/:id/review', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ success: true, data: { id: '671e00000000000000000001', workflowStatus: 'DRAFT' } });
+      }),
+    );
+    renderApiDetail('671e00000000000000000001', 'owner', ['replenishment_request:approve']);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Yêu cầu sửa/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Gửi yêu cầu sửa/ }));
+    expect(await within(dialog).findByText(/Vui lòng nhập lý do yêu cầu sửa/)).toBeInTheDocument();
+    expect(body).toBeNull();
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung cần sửa' }), { target: { value: 'Giảm số lượng' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Gửi yêu cầu sửa/ }));
+
+    await waitFor(() => expect(body).toMatchObject({ decision: 'REVISE', reason: 'Giảm số lượng' }));
+  });
+
+  it('lets only the creator edit a pending request and shows why a draft was returned', async () => {
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    const detail = (id: string, patch: object) =>
+      HttpResponse.json({ success: true, data: { ...mockReplenishmentDetail, id, createdBy: { id: 'u-creator', fullName: 'Kho A' }, ...patch } });
+    server.use(
+      http.get('*/replenishments/:id', ({ params }) =>
+        params.id === '671e00000000000000000904'
+          ? detail(String(params.id), { workflowStatus: 'SUBMITTED' })
+          : detail(String(params.id), {
+              workflowStatus: 'DRAFT',
+              latestDecision: { id: 'dec-1', decision: 'REVISE', reason: 'Giảm số lượng', decidedBy: { id: 'o1', fullName: 'Chủ A' }, decidedAt: '2026-12-02T10:00:00.000Z' },
+            }),
+      ),
+    );
+    const renderAs = (userId: string, id: string) => {
+      localStorage.setItem('tile_erp_user', JSON.stringify({ id: userId, role: 'warehouse', permissions: ['replenishment_request:read', 'replenishment_request:update'] }));
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={[`/replenishments/${id}`]}>
+            <Routes><Route path="/replenishments/:id" element={<ReplenishmentDetailPage />} /></Routes>
+          </MemoryRouter>
+        </Provider>,
+      );
+    };
+
+    renderAs('u-creator', '671e00000000000000000904');
+    expect(await screen.findByRole('button', { name: /Sửa$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gửi duyệt/ })).not.toBeInTheDocument();
+    cleanup();
+
+    renderAs('u-other', '671e00000000000000000904');
+    await screen.findByRole('heading', { name: 'RR-20261027-0001' });
+    expect(screen.queryByRole('button', { name: /Sửa$/ })).not.toBeInTheDocument();
+    cleanup();
+
+    renderAs('u-creator', '671e00000000000000000905');
+    expect(await screen.findByText('Chủ cửa hàng yêu cầu sửa đề nghị')).toBeInTheDocument();
+    expect(screen.getByText('Giảm số lượng')).toBeInTheDocument();
+    expect(screen.getByText(/Chủ A/)).toBeInTheDocument();
   });
 
   it('shows PO linked progress per line for APPROVED requests', async () => {

@@ -25,6 +25,7 @@ import { useCurrentRole } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
+  decisionMeta,
   formatDate,
   formatDecimalNumber,
 } from "../components/replenishmentUtils";
@@ -181,12 +182,19 @@ export const ReplenishmentsListPage: React.FC = () => {
       dataIndex: "workflowStatus",
       key: "workflowStatus",
       width: 130,
-      render: (status: ReplenishmentWorkflowStatus) => {
+      render: (status: ReplenishmentWorkflowStatus, row) => {
         const meta = workflowStatusMeta[status] || {
           label: status,
           color: "default",
         };
-        return <Tag color={meta.color} className="text-(length:--font-size-sm) text-text-main!">{meta.label}</Tag>;
+        return (
+          <>
+            <Tag color={meta.color} className="text-(length:--font-size-sm) text-text-main!">{meta.label}</Tag>
+            {row.needsRevision && (
+              <Tag color={decisionMeta.REVISE.color} className="text-(length:--font-size-sm) text-text-main!">Cần sửa</Tag>
+            )}
+          </>
+        );
       },
     },
     {

@@ -66,6 +66,8 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
   /** DRAFT, or OPEN with no arrival/receipt/closure yet (server-computed). */
   cancellable?: boolean;
+  /** OPEN with no live arrival, receipt or closure, and an approved source request (server-computed). */
+  returnableToDraft?: boolean;
   /** CLOSED with outstanding unreceived quantity after a receipt reversal (server-computed). */
   reopenable?: boolean;
   /** A draft inspection or draft receipt is still open on this PO (server-computed). */

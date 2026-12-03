@@ -2,7 +2,10 @@ import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { server } from '@test/msw/server';
 import { store } from '@app/store';
+import { baseApi } from '@shared/lib';
 import { ReplenishmentsListPage } from '@features/replenishments/list/ReplenishmentsListPage';
 
 function renderListPage(role = 'owner') {
@@ -97,5 +100,50 @@ describe('UC-01 View replenishment request list (ReplenishmentsListPage)', () =>
     await waitFor(() => {
       expect(screen.getByText('RR-20261027-0001')).toBeInTheDocument();
     });
+  });
+
+  // QĐ-05: a draft returned via "Yêu cầu sửa" displays a "Cần sửa" tag in the list.
+  it('shows the "Cần sửa" tag only for draft requests returned for revision', async () => {
+    store.dispatch(baseApi.util.resetApiState());
+    server.use(
+      http.get('*/replenishments', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            items: [
+              {
+                _id: '671e00000000000000000801',
+                documentNo: 'RR-REVISE-01',
+                workflowStatus: 'DRAFT',
+                version: 2,
+                createdBy: 'w1',
+                createdAt: '2026-12-02T08:00:00.000Z',
+                header: { warehouseId: 'wh-1', neededOn: '2026-12-05', triggerReason: 'Bổ sung', latestDecisionId: 'dec-1' },
+                items: [],
+              },
+              {
+                _id: '671e00000000000000000802',
+                documentNo: 'RR-PLAIN-DRAFT-02',
+                workflowStatus: 'DRAFT',
+                version: 1,
+                createdBy: 'w1',
+                createdAt: '2026-12-02T09:00:00.000Z',
+                header: { warehouseId: 'wh-1', neededOn: '2026-12-05', triggerReason: 'Bổ sung mới' },
+                items: [],
+              },
+            ],
+            total: 2,
+            page: 1,
+            limit: 10,
+          },
+        }),
+      ),
+    );
+    renderListPage('warehouse');
+
+    const revisedRow = (await screen.findByText('RR-REVISE-01')).closest('tr')!;
+    const plainDraftRow = screen.getByText('RR-PLAIN-DRAFT-02').closest('tr')!;
+    expect(within(revisedRow).getByText('Cần sửa')).toBeInTheDocument();
+    expect(within(plainDraftRow).queryByText('Cần sửa')).not.toBeInTheDocument();
   });
 });

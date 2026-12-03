@@ -6,7 +6,6 @@ export type ReplenishmentWorkflowStatus =
   | 'REJECTED'
   | 'CANCELLED';
 
-// REVISE stays only to display approval history recorded before 22/11/2026.
 export type ReplenishmentApprovalDecision =
   | 'APPROVE'
   | 'REJECT'
@@ -94,6 +93,8 @@ export interface ReplenishmentListItem {
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
   hasRemainingForPo?: boolean;
+  /** Draft returned by the reviewer with "request changes". */
+  needsRevision?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -409,7 +410,7 @@ export interface ReviewReplenishmentInput {
   id: string;
   expectedVersion: number;
   operationKey: string;
-  decision: 'APPROVE' | 'REJECT';
+  decision: 'APPROVE' | 'REJECT' | 'REVISE';
   reason: string;
   lines?: ReviewReplenishmentLineInput[];
 }

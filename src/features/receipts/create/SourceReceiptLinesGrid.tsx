@@ -4,15 +4,10 @@ import { Input, Select, Table } from '@shared/ui';
 import { formatCartons, ProductSpecificationCell } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
-import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
-import type { GoodsReceiptKind, SourceQuality } from '@shared/types/receipts/receipt.types';
+import { receiptPackagingOptions } from '@features/return-workflows/quantity';
+import type { EligibleLine, Entry, SourceKind, SourceLineErrors } from '@shared/types/receipts/receipt-form.types';
+import type { SourceQuality } from '@shared/types/receipts/receipt.types';
 
-export type SourceKind = Exclude<GoodsReceiptKind, 'PURCHASE' | 'OTHER'>;
-export type EligibleLine = {
-  id: string; productName: string; productImageUrl?: string; productSku?: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
-  variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
-};
-export type Entry = { quantity: string; invalidQuantity?: boolean; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
 export const initialEntry = (line: EligibleLine, blank = false): Entry => ({
   quantity: blank ? '' : line.variants[0].remaining, quality: line.variants[0].quality,
   packaging: line.variants[0].packaging, volume: '', damageReason: '',
@@ -23,8 +18,6 @@ export function allowedLocation(kind: SourceKind, quality: SourceQuality, locati
   if (quality !== 'GOOD') return location.kind === 'QUARANTINE';
   return location.kind === 'RECEIVING' || (kind !== 'TRANSFER' && location.kind === 'STORAGE');
 }
-
-export type SourceLineErrors = Partial<Record<"quantity" | "quality" | "location" | "packaging" | "volume", string>>;
 
 export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors }: {
   kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;

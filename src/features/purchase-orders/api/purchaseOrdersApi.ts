@@ -140,6 +140,10 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/cancel`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
     }),
+    returnPurchaseOrderToDraft: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, CancelPurchaseOrderInput>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/return-to-draft`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
+    }),
     closePurchaseOrderRemainder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, ClosePurchaseOrderRemainderInput>({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/close-remainder`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
@@ -274,6 +278,7 @@ export const {
   useUpdatePurchaseOrderMutation,
   useConfirmPurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
+  useReturnPurchaseOrderToDraftMutation,
   useClosePurchaseOrderRemainderMutation,
   useReopenPurchaseOrderMutation,
   useReschedulePurchaseOrderExpectedOnMutation,

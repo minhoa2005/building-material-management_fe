@@ -29,4 +29,19 @@ describe('PurchaseOrderProgressTable', () => {
     expect(rows.find(row => row.includes('Gạch C'))).toContain('Nhập đủ');
     expect(rows.find(row => row.includes('Gạch D'))).toContain('Chưa nhận');
   });
+
+  // QĐ-02: quantities read "X Thùng + Y Viên" by the line's carton snapshot, else the newest lot in use; never m².
+  it('shows ordered quantities in cartons and loose pieces from the snapshot or the fallback carton', () => {
+    const order = { lines: [
+      { ...line('a', 'Gạch A'), orderedQtyBase: '26', packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '5' }, fallbackPiecesPerCarton: 4 },
+      { ...line('b', 'Gạch B'), orderedQtyBase: '26', packagingSnapshot: null, fallbackPiecesPerCarton: 4 },
+      { ...line('c', 'Gạch C'), orderedQtyBase: '26', packagingSnapshot: null },
+    ] } as unknown as PurchaseOrderDetail;
+    render(<PurchaseOrderProgressTable order={order} quantities={[]} />);
+    const rows = screen.getAllByRole('row').slice(1).map(row => row.textContent ?? '');
+    expect(rows.find(row => row.includes('Gạch A'))).toContain('5 Thùng + 1 Viên');
+    expect(rows.find(row => row.includes('Gạch B'))).toContain('6 Thùng + 2 Viên');
+    expect(rows.find(row => row.includes('Gạch C'))).toContain('26 Viên');
+    expect(rows.join(' ')).not.toContain('m²');
+  });
 });

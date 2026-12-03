@@ -1,6 +1,6 @@
 import type { PackagingLevel, TileProductDetail } from '@features/products/types';
 import type { TileLot } from '@features/lots/types';
-import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import type { SupplierReturnOrder, SupplierReturnItem } from '@features/supplier-returns/types';
 import type { Warehouse, WarehouseLocation } from '@features/warehouses/types';
 import type { StockTransfer, TransferItem } from '@features/transfers/types';
