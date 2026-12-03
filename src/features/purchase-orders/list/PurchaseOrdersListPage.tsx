@@ -28,8 +28,8 @@ import { formatQuantity } from "@shared/lib/format";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
-  type PurchaseOrderListItem,
 } from "@features/purchase-orders/api/purchaseOrdersApi";
+import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purchase-order.types";
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
 import { orderUnitQuantity } from "../api/purchasePresentation";
 

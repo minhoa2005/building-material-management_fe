@@ -5,7 +5,7 @@ import { formatCartons, ProductSpecificationCell } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
 import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
-import type { GoodsReceiptKind, SourceQuality } from '../api/receiptsApi';
+import type { GoodsReceiptKind, SourceQuality } from '@shared/types/receipts/receipt.types';
 
 export type SourceKind = Exclude<GoodsReceiptKind, 'PURCHASE' | 'OTHER'>;
 export type EligibleLine = {

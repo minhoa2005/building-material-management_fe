@@ -3,7 +3,8 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, DetailPageSkeleton, PageContainer, PageHeader, SectionCard, Select } from '@shared/ui';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
-import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery, type GoodsReceiptKind } from '../api/receiptsApi';
+import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetGenericReceiptDetailQuery } from '../api/receiptsApi';
+import type { GoodsReceiptKind } from '@shared/types/receipts/receipt.types';
 import { OtherReceiptForm } from './OtherReceiptForm';
 import { SourceReceiptForm, SourceReceiptPicker } from './SourceReceiptForm';
 

@@ -17,7 +17,10 @@ import type {
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
   ReplenishmentSourceOption,
-} from "../replenishmentTypes";
+  SourceSelectionResult,
+  DraftLine,
+  DraftLineField,
+} from "@shared/types/replenishments/replenishment.types";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
@@ -28,10 +31,8 @@ import {
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import {
   ReplenishmentSourceSelectModal,
-  type SourceSelectionResult,
 } from "./ReplenishmentSourceSelectModal";
 import { FieldError } from "@shared/components/FieldError";
-import type { DraftLine, DraftLineField } from "./ReplenishmentDraftEditor";
 import { formatMetreDimensions } from "@shared/lib/units";
 
 function QuantitySuggestionHint({

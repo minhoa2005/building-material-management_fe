@@ -8,8 +8,8 @@ import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetInspectionsQuery,
-  type InspectionDocument,
 } from '../api/inspectionsApi';
+import type { InspectionDocument } from '@shared/types/inspections/inspection.types';
 
 export const InspectionsListPage: React.FC = () => {
   const navigate = useNavigate();

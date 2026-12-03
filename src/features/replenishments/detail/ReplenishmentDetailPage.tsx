@@ -51,7 +51,7 @@ import type {
   ReplenishmentLineDetail,
   ReplenishmentOptionUnit,
   ReplenishmentWorkflowStatus,
-} from '@features/replenishments/replenishmentTypes';
+} from '@shared/types/replenishments/replenishment.types';
 import {
   eligiblePurchaseLines,
   formatDate,

@@ -2,7 +2,11 @@ import { useRef, useState, type MouseEvent } from 'react';
 import { ArrowLeftOutlined, CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
-import { useConfirmPurchaseOrderMutation, type PurchaseOrderCommandInput, type PurchaseOrderDetail } from '../../api/purchaseOrdersApi';
+import { useConfirmPurchaseOrderMutation } from '../../api/purchaseOrdersApi';
+import type {
+  PurchaseOrderCommandInput,
+  PurchaseOrderDetail,
+} from '@shared/types/purchase-orders/purchase-order.types';
 import { EditPurchaseOrderDraftModal } from './EditPurchaseOrderDraftModal';
 import { RescheduleExpectedOnModal } from './RescheduleExpectedOnModal';
 import { CancelPurchaseOrderModal } from './CancelPurchaseOrderModal';

@@ -12,7 +12,8 @@ import { quantityError, quantityUnits, receiptPortions, volumeError } from '@fea
 import { useEvidenceCommandVersion } from '@features/return-workflows/workflow-ui';
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
-import { useReceiveReturnSourceMutation, type SourceReceiptInput } from '../api/receiptsApi';
+import { useReceiveReturnSourceMutation } from '../api/receiptsApi';
+import type { SourceReceiptInput } from '@shared/types/receipts/receipt.types';
 import { allowedLocation, initialEntry, SourceReceiptLinesGrid, type SourceLineErrors, type EligibleLine, type Entry, type SourceKind } from './SourceReceiptLinesGrid';
 import { TransferDamageSection, TransferGoodsTable, transferGroups, transferReceiptLines, type TransferErrors, type DamageRow, type TransferGood } from './TransferReceiptLines';
 

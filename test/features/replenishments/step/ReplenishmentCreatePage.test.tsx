@@ -7,7 +7,7 @@ import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { baseApi } from '@shared/lib';
 import { ReplenishmentCreatePage } from '@features/replenishments/step/ReplenishmentCreatePage';
-import type { ReplenishmentOptionProduct } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentOptionProduct } from '@shared/types/replenishments/replenishment.types';
 
 function renderCreatePage(role: string, permissions: string[] = []) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions, name: 'Nhân viên kho' }));

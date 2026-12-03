@@ -35,15 +35,17 @@ import {
 } from "../api/replenishmentsApi";
 import type {
   CreateReplenishmentInput,
-  CreateReplenishmentLineInput,
   LineSuggestionState,
   ReplenishmentEvaluation,
   ReplenishmentLineSuggestion,
   ReplenishmentOptionProduct,
   ReplenishmentSourceInput,
-  SavedLineConversion,
   UpdateReplenishmentInput,
-} from "../replenishmentTypes";
+  DraftLine,
+  DraftValues,
+  DraftHeaderField,
+  DraftLineField,
+} from "@shared/types/replenishments/replenishment.types";
 import {
   formatDecimalNumber,
   normalizeQuantity,
@@ -54,19 +56,6 @@ import {
 import { ReplenishmentProductSearch } from "./ReplenishmentProductSearch";
 import { ReplenishmentProductTable } from "./ReplenishmentProductTable";
 import { ReplenishmentSidebarInfo } from "./ReplenishmentSidebarInfo";
-
-export interface DraftLine extends CreateReplenishmentLineInput {
-  id?: string;
-  _rowKey?: string;
-  sourceChoice?: string;
-  savedConversion?: SavedLineConversion;
-  selectedLotPiecesPerCarton?: string | null;
-  sourceDocInfo?: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
-}
 
 interface StoredSuggestionEntry {
   signature: string;
@@ -79,14 +68,6 @@ interface SuggestionTarget {
   productId: string;
   source: ReplenishmentSourceInput;
   signature: string;
-}
-
-export interface DraftValues {
-  warehouseId: string;
-  neededOn: string;
-  triggerReason: string;
-  note?: string;
-  lines: DraftLine[];
 }
 
 interface Props {
@@ -262,19 +243,6 @@ const sourceFor = (line: DraftLine): ReplenishmentSourceInput | undefined => {
   }
   return undefined;
 };
-
-export type DraftHeaderField =
-  | "warehouseId"
-  | "neededOn"
-  | "triggerReason"
-  | "note";
-export type DraftLineField =
-  | "productId"
-  | "source"
-  | "enteredUnit"
-  | "enteredQty"
-  | "lotId"
-  | "reasonNote";
 type DraftLineErrors = Partial<Record<DraftLineField, string>>;
 type DraftErrors = {
   header: Partial<Record<DraftHeaderField, string>>;

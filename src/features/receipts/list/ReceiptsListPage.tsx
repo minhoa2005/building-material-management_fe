@@ -9,7 +9,8 @@ import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { formatDate } from '@shared/lib';
 import { getReceiptStatusTag } from '../detail/utils';
-import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery, type GenericReceiptDocument } from '../api/receiptsApi';
+import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery } from '../api/receiptsApi';
+import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
 
 const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => isDocumentKindVisible(item.value));
 const statuses = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED', 'REVERSED', 'CANCELLED'];

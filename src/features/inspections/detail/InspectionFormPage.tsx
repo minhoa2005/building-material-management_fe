@@ -40,8 +40,16 @@ import { CancelDraftModal } from "../components/CancelDraftModal";
 import {
   CorrectionBlockersModal,
   CorrectionSubmitModal,
-  type CorrectionFormSnapshot,
 } from "../components/InspectionCorrectionModals";
+import type {
+  CorrectionFormSnapshot,
+  CorrectionBlocker,
+  InspectionCommandLinePayload,
+  InspectionContextResponse,
+  InspectionLineItem,
+  InspectionRowErrors,
+  InspectionDraftLine,
+} from "@shared/types/inspections/inspection.types";
 import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrdersQuery,
@@ -54,16 +62,11 @@ import {
   useGetInspectionDetailQuery,
   useLazyGetCorrectionPreflightQuery,
   useLazyGetInspectionDetailQuery,
-  type CorrectionBlocker,
-  type InspectionCommandLinePayload,
-  type InspectionContextResponse,
   useUpdateInspectionMutation,
-  type InspectionLineItem,
 } from "../api/inspectionsApi";
 import {
   InspectionLinesGrid,
   MAX_INSPECTION_LINES,
-  type InspectionRowErrors,
 } from "../components/InspectionLinesGrid";
 import {
   describeQuantities,
@@ -73,7 +76,6 @@ import {
   unitFactor,
   looseUnitError,
   sumQuantities,
-  type InspectionDraftLine,
 } from "../components/inspectionQuantities";
 
 type FormErrors = {

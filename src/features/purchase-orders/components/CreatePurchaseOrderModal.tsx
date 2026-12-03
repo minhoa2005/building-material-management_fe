@@ -36,7 +36,7 @@ import {
   useGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
 } from '@features/replenishments';
-import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentDetail } from '@shared/types/replenishments/replenishment.types';
 import {
   exceedsQuantityLimit,
   formatLineAmount,

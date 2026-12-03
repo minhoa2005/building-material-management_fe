@@ -7,11 +7,11 @@ import { Alert, Button, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useRetryableCommand } from '@shared/hooks';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
-import {
-  useReplaceInspectionMutation,
-  type CorrectionBlocker,
-  type InspectionCommandLinePayload,
-} from '../api/inspectionsApi';
+import { useReplaceInspectionMutation } from '../api/inspectionsApi';
+import type {
+  CorrectionBlocker,
+  CorrectionFormSnapshot,
+} from '@shared/types/inspections/inspection.types';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   goods_receipts: 'Phiếu nhập kho',
@@ -203,14 +203,6 @@ export const CorrectionBlockersModal: React.FC<CorrectionBlockersModalProps> = (
     </div>
   </Modal>
 );
-
-export interface CorrectionFormSnapshot {
-  expectedPoVersion: number;
-  arrivedAt: string;
-  deliveryReference?: string;
-  deliveredBy?: string;
-  lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
-}
 
 interface CorrectionSubmitModalProps {
   open: boolean;

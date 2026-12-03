@@ -16,53 +16,11 @@ import type {
   ReplenishmentLineSuggestion,
   ReplenishmentSourceInput,
   SuggestReplenishmentInput,
-} from '../replenishmentTypes';
-
-export interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  code?: string;
-  fieldErrors?: Array<{ field: string; message: string }>;
-  details?: Record<string, unknown>;
-}
-
-export interface ReplenishmentLotOption {
-  id: string;
-  manufacturerLot: string;
-  piecesPerCarton: number;
-}
-
-export interface GetReplenishmentSourceOptionsParams {
-  type: 'stocktakes' | 'saleorders';
-  productId?: string;
-  warehouseId?: string;
-  requestId?: string;
-  page?: number;
-  limit?: number;
-}
-
-export interface ReplenishmentSourceDocItem {
-  id?: string;
-  productId: string;
-  label: string;
-}
-
-export interface ReplenishmentSourceDocument {
-  id: string;
-  documentNo: string;
-  documentType: 'stocktakes' | 'sales_orders';
-  version: number;
-  warehouseId?: string;
-  items: ReplenishmentSourceDocItem[];
-}
-
-export interface ReplenishmentSourceOptionsResponse {
-  items: ReplenishmentSourceDocument[];
-  total: number;
-  page: number;
-  limit: number;
-}
+  ReplenishmentLotOption,
+  GetReplenishmentSourceOptionsParams,
+  ReplenishmentSourceOptionsResponse,
+} from '@shared/types/replenishments/replenishment.types';
+import type { ApiResponse } from '@shared/api/apiResponse';
 
 export const replenishmentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({

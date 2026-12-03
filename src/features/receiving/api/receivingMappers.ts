@@ -1,20 +1,9 @@
 import type { ApiResponse } from '@shared/api/apiResponse';
-import type { IntakeLine, ReceivingContext, ReceivingDocument, ReceivingDocumentLine } from './receivingApi';
-
-export type NativeReceivingDocument = ReceivingDocument & {
-  arrival?: {
-    header?: { arrivedAt?: string; deliveredBy?: string; deliveryReference?: string; purchaseOrderId?: string };
-    items?: Array<{ _id: string; purchaseOrderItemId: string }>;
-  };
-  receipts?: Array<{ _id: string }>;
-  custodyReceipts?: Array<{ _id: string }>;
-  items?: Array<Omit<ReceivingDocumentLine, 'details'> & {
-    purchaseOrderItemId?: string;
-    destinationLocationId?: string;
-    inspectionResult?: { qualityCode?: IntakeLine['qualityCode']; packagingCondition?: IntakeLine['packagingCondition']; handlingNote?: string };
-    details?: Partial<ReceivingDocumentLine['details']> & { inspectedSourceLineId?: string };
-  }>;
-};
+import type {
+  ReceivingContext,
+  ReceivingDocument,
+  NativeReceivingDocument,
+} from '@shared/types/receiving/receiving.types';
 
 export function receivingDocumentDto(document: NativeReceivingDocument): ReceivingDocument {
   if (!document) return document;

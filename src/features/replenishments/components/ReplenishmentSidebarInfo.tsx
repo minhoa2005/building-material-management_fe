@@ -1,9 +1,12 @@
 import { AuditOutlined, CloseOutlined, ReloadOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Input, Select } from '@shared/ui';
 import { FieldError } from '@shared/components/FieldError';
-import type { DraftHeaderField, DraftValues } from './ReplenishmentDraftEditor';
+import type {
+  DraftHeaderField,
+  DraftValues,
+  ReplenishmentOptionWarehouse,
+} from '@shared/types/replenishments/replenishment.types';
 import { vnToday } from '@shared/lib';
-import type { ReplenishmentOptionWarehouse } from '../replenishmentTypes';
 
 export interface ReplenishmentSidebarInfoProps {
   warehouses: ReplenishmentOptionWarehouse[];

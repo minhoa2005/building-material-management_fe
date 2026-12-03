@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
+import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto } from '@features/receiving/api/receivingMappers';
+import type { NativeReceivingDocument } from '@shared/types/receiving/receiving.types';
 
 describe('receiving mappers', () => {
   it('joins inspection lines to the arrival and reads command products from related documents', () => {

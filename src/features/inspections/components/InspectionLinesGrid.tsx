@@ -23,7 +23,9 @@ import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
   InspectionContextResponse,
   InspectionLineItem,
-} from "../api/inspectionsApi";
+  InspectionDraftLine,
+  InspectionRowErrors,
+} from "@shared/types/inspections/inspection.types";
 import {
   cartonUnitOf,
   formatQty,
@@ -33,7 +35,6 @@ import {
   looseUnitError,
   sumQuantities,
   unitFactor,
-  type InspectionDraftLine,
 } from "./inspectionQuantities";
 
 /** API limit for one inspection record. */
@@ -51,18 +52,6 @@ export interface InspectionLinesGridProps {
   errors?: InspectionRowErrors;
   quantityErrors?: Record<string, string>;
 }
-
-export type InspectionRowErrors = Record<
-  string,
-  {
-    poLineId?: string;
-    handlingNote?: string;
-    lotId?: string;
-    enteredUnit?: string;
-    destinationLocationId?: string;
-    ownershipDecision?: string;
-  }
->;
 
 const QUALITY_LABELS: Record<InspectionLineItem["qualityCode"], string> = {
   GOOD: "Đạt chuẩn",

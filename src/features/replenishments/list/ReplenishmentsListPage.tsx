@@ -32,7 +32,7 @@ import { useGetReplenishmentsQuery } from "@features/replenishments/api/replenis
 import type {
   ReplenishmentListItem,
   ReplenishmentWorkflowStatus,
-} from "@features/replenishments/replenishmentTypes";
+} from "@shared/types/replenishments/replenishment.types";
 
 export const ReplenishmentsListPage: React.FC = () => {
   const navigate = useNavigate();

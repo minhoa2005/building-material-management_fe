@@ -14,7 +14,7 @@ import type {
   ReplenishmentTriggerType,
   ReplenishmentOptionUnit,
   SavedLineConversion,
-} from '@features/replenishments/replenishmentTypes';
+} from '@shared/types/replenishments/replenishment.types';
 
 export {
   baseToUnitQty,

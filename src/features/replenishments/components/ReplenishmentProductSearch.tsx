@@ -7,7 +7,7 @@ import {
 import { Button, Input, Spin, type InputRef } from '@shared/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useSearchReplenishmentProductsQuery } from '../api/replenishmentsApi';
-import type { ReplenishmentOptionProduct } from '../replenishmentTypes';
+import type { ReplenishmentOptionProduct } from '@shared/types/replenishments/replenishment.types';
 import { formatMetreDimensions } from '@shared/lib/units';
 
 export interface ReplenishmentProductSearchProps {

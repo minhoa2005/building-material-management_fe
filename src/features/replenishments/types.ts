@@ -1,6 +1,6 @@
 import type { PurchaseOrder } from '@features/purchase-orders/purchaseOrderTypes';
 
-export * from './replenishmentTypes';
+export type * from '@shared/types/replenishments/replenishment.types';
 
 export interface ReplenishmentItem {
   id: string;

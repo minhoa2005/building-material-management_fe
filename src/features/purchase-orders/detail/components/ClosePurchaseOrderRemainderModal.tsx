@@ -4,9 +4,11 @@ import { ArrowLeftOutlined, ReloadOutlined, StopOutlined } from '@ant-design/ico
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import {
   useClosePurchaseOrderRemainderMutation,
-  type ClosePurchaseOrderRemainderInput,
-  type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
+import type {
+  ClosePurchaseOrderRemainderInput,
+  PurchaseOrderDetail,
+} from '@shared/types/purchase-orders/purchase-order.types';
 import { parsePurchaseDecimal } from '../../components/purchaseOrderLineUtils';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';

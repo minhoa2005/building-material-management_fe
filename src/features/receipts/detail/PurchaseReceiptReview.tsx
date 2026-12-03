@@ -13,11 +13,8 @@ import {
   formatCartons,
   useProductSpecLookup,
 } from '@shared/components';
-import type { PurchaseOrderLinePreview } from '@features/purchase-orders/api/purchaseOrdersApi';
-import type {
-  ReceivingDocument,
-  ReceivingDocumentLine,
-} from '@features/receiving/api/receivingApi';
+import type { PurchaseOrderLinePreview } from '@shared/types/purchase-orders/purchase-order.types';
+import type { ReceivingDocument, ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 import { PurchaseReceiptReverseModal } from './PurchaseReceiptReverseModal';
 import type { UseReceiptActionsReturn } from './hooks/useReceiptActions';
 import { getQualityTag } from './utils';

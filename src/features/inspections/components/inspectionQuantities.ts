@@ -4,12 +4,8 @@ import { quantityError } from "@features/return-workflows/quantity";
 import type {
   InspectionContextResponse,
   InspectionLineItem,
-} from "../api/inspectionsApi";
-
-export type InspectionDraftLine = InspectionLineItem & {
-  quantityTouched?: boolean;
-  uiKey?: string;
-};
+  InspectionDraftLine,
+} from "@shared/types/inspections/inspection.types";
 
 export const inspectionRowKey = (line: InspectionDraftLine, index: number) =>
   line.uiKey ?? line.id ?? line._id ?? String(index);

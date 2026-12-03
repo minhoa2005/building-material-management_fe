@@ -6,10 +6,7 @@ import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, sumDecimalValues } from '@shared/lib';
 import { useCurrentRole } from '@shared/hooks';
 import { ProductSpecificationCell, type ProductSpecInfo } from '@shared/components';
-import type {
-  PurchaseOrderDetail,
-  ReceivingSummaryQuantity,
-} from '../../api/purchaseOrdersApi';
+import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
 import { orderUnitQuantity } from '../../api/purchasePresentation';
 
 export interface PurchaseOrderProgressTableProps {

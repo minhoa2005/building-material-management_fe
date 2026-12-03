@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { InspectionContextResponse } from '@features/inspections/api/inspectionsApi';
+import type { InspectionContextResponse } from '@shared/types/inspections/inspection.types';
 import {
   describeQuantities, describeVariance, inspectionQuantityErrors, lineQuantities, looseUnitError, outstandingLines, quantityVariance, sumQuantities,
 } from '@features/inspections/components/inspectionQuantities';

@@ -8,7 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { baseApi } from '@shared/lib';
 import { server } from '@test/msw/server';
 import { PurchaseOrderDetailPage } from '@features/purchase-orders/detail/PurchaseOrderDetailPage';
-import type { PurchaseOrderDetail } from '@features/purchase-orders/api/purchaseOrdersApi';
+import type { PurchaseOrderDetail } from '@shared/types/purchase-orders/purchase-order.types';
 
 let order: PurchaseOrderDetail;
 const payloads: Array<Record<string, unknown>> = [];

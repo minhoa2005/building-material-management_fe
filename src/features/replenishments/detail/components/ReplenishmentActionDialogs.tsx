@@ -13,12 +13,12 @@ import type { ReplenishmentOrder } from '@features/replenishments/types';
 import type {
   EvaluationAcknowledgment,
   ReplenishmentDetail,
-} from '@features/replenishments/replenishmentTypes';
+  ReplenishmentLineDetail,
+} from '@shared/types/replenishments/replenishment.types';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders';
 import { ReplenishmentActionAssessment } from '../../components/ReplenishmentActionAssessment';
 import { ReplenishmentSourceModal } from '../../components/ReplenishmentSourceModal';
 import { CreatePurchaseOrdersDialog } from './CreatePurchaseOrdersDialog';
-import type { ReplenishmentLineDetail } from '@features/replenishments/replenishmentTypes';
 
 export interface ReplenishmentActionDialogsProps {
   detailData: ReplenishmentDetail | null;

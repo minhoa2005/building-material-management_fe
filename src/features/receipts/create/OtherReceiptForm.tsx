@@ -10,7 +10,8 @@ import { FieldError, focusFirstFieldError } from '@shared/components/FieldError'
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
 import { quantityError } from '@features/return-workflows/quantity';
-import { type GenericReceiptDocument, type OtherReceiptLine, useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation } from '../api/receiptsApi';
+import { useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation } from '../api/receiptsApi';
+import type { GenericReceiptDocument, OtherReceiptLine } from '@shared/types/receipts/receipt.types';
 
 type FormLine = OtherReceiptLine & { key: string; invalidQuantity?: boolean };
 type LineErrors = Partial<Record<keyof OtherReceiptLine, string>>;

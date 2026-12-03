@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PurchaseOrderProgressTable } from '@features/purchase-orders/detail/components/PurchaseOrderProgressTable';
-import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@features/purchase-orders/api/purchaseOrdersApi';
+import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
 
 const line = (lineId: string, name: string) => ({
   lineId, lineNo: 1, product: { id: lineId, name, sku: null }, baseUom: { id: 'v', code: 'Viên', name: 'Viên' },

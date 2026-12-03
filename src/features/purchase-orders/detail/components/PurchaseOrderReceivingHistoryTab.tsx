@@ -5,8 +5,8 @@ import { Button, Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import {
   useReceivingTripsQuery,
-  type ReceivingDocument,
 } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 
 export interface PurchaseOrderReceivingHistoryTabProps {
   poId: string;

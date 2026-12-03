@@ -7,7 +7,7 @@ import { server } from '@test/msw/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders/components/CreatePurchaseOrderModal';
 import { mockApprovedReplenishmentDetail } from '@test/msw/handlers';
-import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentDetail } from '@shared/types/replenishments/replenishment.types';
 
 function renderModal(props: React.ComponentProps<typeof CreatePurchaseOrderModal>) {
   const testStore = configureStore({

@@ -3,9 +3,8 @@ import { ArrowLeftOutlined, CloseCircleOutlined, ReloadOutlined } from '@ant-des
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import {
   useCancelPurchaseOrderMutation,
-  type CancelPurchaseOrderInput,
-  type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
+import type { CancelPurchaseOrderInput, PurchaseOrderDetail } from '@shared/types/purchase-orders/purchase-order.types';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { commandResultUncertain } from './purchaseOrderCommandErrors';
 

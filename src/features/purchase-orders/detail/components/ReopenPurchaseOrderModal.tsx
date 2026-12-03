@@ -3,9 +3,8 @@ import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import {
   useReopenPurchaseOrderMutation,
-  type PurchaseOrderDetail,
-  type ReopenPurchaseOrderInput,
 } from '../../api/purchaseOrdersApi';
+import type { PurchaseOrderDetail, ReopenPurchaseOrderInput } from '@shared/types/purchase-orders/purchase-order.types';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { commandResultUncertain } from './purchaseOrderCommandErrors';
 

@@ -9,9 +9,8 @@ import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery, useGetReplenishmentOptionsQuery } from '@features/replenishments';
 import {
   useUpdatePurchaseOrderMutation,
-  type PurchaseOrderDetail,
-  type UpdatePurchaseOrderInput,
 } from '../../api/purchaseOrdersApi';
+import type { PurchaseOrderDetail, UpdatePurchaseOrderInput } from '@shared/types/purchase-orders/purchase-order.types';
 import {
   exceedsQuantityLimit,
   formatLineAmount,

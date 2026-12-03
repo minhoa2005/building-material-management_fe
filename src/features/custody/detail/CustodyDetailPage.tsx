@@ -9,7 +9,7 @@ import { commandError } from '@shared/lib/commandReceipt';
 import { formatQuantity } from '@shared/lib/format';
 import { volumeError } from '@features/return-workflows/quantity';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
-import type { ReceivingDocumentLine } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 import { useCancelCustodyReceiptMutation, useGetCustodyReceiptQuery, usePostCustodyReceiptMutation } from '../api/custodyApi';
 import { CustodyReverseModal } from './CustodyReverseModal';
 import { CustodySupplierReturnAction } from './CustodySupplierReturnAction';

@@ -6,8 +6,8 @@ import { useHasPermission } from '@shared/hooks';
 import { useGetPurchaseOrderQuery } from '@features/purchase-orders/api/purchaseOrdersApi';
 import {
   useReceivingCommandMutation,
-  type ReceivingDocument,
 } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 
 export function useReceiptActions(
   receipt?: ReceivingDocument,

@@ -3,7 +3,12 @@ import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useState } from 'react';
 import { WarningOutlined, InfoCircleOutlined, CheckCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Input, Tag, message } from '@shared/ui';
-import type { EvaluationAcknowledgment, ReplenishmentDetail, ReplenishmentEvaluation, ReplenishmentSourceInput } from '../replenishmentTypes';
+import type {
+  EvaluationAcknowledgment,
+  ReplenishmentDetail,
+  ReplenishmentEvaluation,
+  ReplenishmentSourceInput,
+} from '@shared/types/replenishments/replenishment.types';
 import { useEvaluateReplenishmentMutation } from '../api/replenishmentsApi';
 import { formatQuantity } from '@shared/lib/format';
 import { replenishmentDateInput } from './replenishmentUtils';

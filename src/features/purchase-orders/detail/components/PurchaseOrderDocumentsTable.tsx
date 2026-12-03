@@ -8,7 +8,7 @@ import { ProductSpecificationCell } from '@shared/components';
 import type {
   ReceivingSummaryDocument,
   ReceivingSummaryQuantity,
-} from '../../api/purchaseOrdersApi';
+} from '@shared/types/purchase-orders/purchase-order.types';
 
 export interface PurchaseOrderDocumentsTableProps {
   documents: ReceivingSummaryDocument[];

@@ -4,7 +4,7 @@ import type {
   ReplenishmentListItem,
   ReplenishmentSourceInput,
   ReplenishmentWorkflowStatus,
-} from "../replenishmentTypes";
+} from "@shared/types/replenishments/replenishment.types";
 interface NativeItem {
   _id: string;
   productId: string;

@@ -6,7 +6,7 @@ import {
   InfoCircleOutlined,
 } from '@ant-design/icons';
 import { Modal, Tag } from '@shared/ui';
-import type { ReplenishmentLineDetail } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentLineDetail } from '@shared/types/replenishments/replenishment.types';
 import {
   formatDateTime,
   formatDecimalNumber,

@@ -3,7 +3,7 @@ import { CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/ico
 import { Alert, Button, Input, Modal } from '@shared/ui';
 import { useHasPermission, useRetryableCommand } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
-import type { ReceivingDocument } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import {
   useGetCustodyReversalPreflightQuery,

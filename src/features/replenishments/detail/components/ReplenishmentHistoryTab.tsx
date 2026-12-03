@@ -1,7 +1,7 @@
 import { parseExactDecimal } from '@shared/lib/exactDecimal';
 import React from 'react';
 import { EmptyState, Tag } from '@shared/ui';
-import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentDetail } from '@shared/types/replenishments/replenishment.types';
 import {
   baseToUnitQty,
   decisionMeta,

@@ -1,5 +1,5 @@
 import { formatQuantity } from '@shared/lib/format';
-import type { ReceivingDocumentLine } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 
 export function CustodyStockSummary({ line, unit }: { line: ReceivingDocumentLine; unit?: string | null }) {
   if (line.custodyBalanceQty == null) return null;

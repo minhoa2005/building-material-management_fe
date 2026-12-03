@@ -1,74 +1,15 @@
 import { baseApi } from '@shared/lib';
-import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
-import type { ReceivingContext, ReceivingDocument } from '@features/receiving/api/receivingApi';
-import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
-import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
-
-export interface InspectionLineItem {
-  id?: string;
-  _id?: string;
-  poLineId: string;
-  lotId: string;
-  enteredQty: string;
-  enteredUnit?: string;
-  qtyBase?: string;
-  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-  ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
-  destinationLocationId?: string;
-  handlingNote?: string;
-  productSkuSnapshot?: string;
-  productNameSnapshot?: string;
-  productSpec?: ProductSpecInfo | null;
-  lotSpec?: LotSpecInfo | null;
-  packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
-  baseUnitSnapshot?: string;
-  enteredUomCodeSnapshot?: string;
-  lotLabelSnapshot?: string;
-}
-
-export type InspectionDocument = ReceivingDocument;
-
-export interface InspectionListParams {
-  page?: number;
-  limit?: number;
-  status?: string;
-  purchaseOrderId?: string;
-  warehouseId?: string;
-  q?: string;
-}
-
-export type InspectionContextResponse = ReceivingContext;
-
-export interface CorrectionBlocker {
-  documentType: string;
-  documentId: string;
-  documentNo: string;
-  workflowStatus: string;
-  action: string | null;
-  message: string;
-}
-
-export interface CorrectionPreflight {
-  eligible: boolean;
-  blockers: CorrectionBlocker[];
-  inspectionVersion: number;
-  reason?: string;
-}
-
-export interface InspectionCommandLinePayload {
-  id?: string;
-  poLineId: string;
-  lotId: string;
-  enteredQty: string;
-  enteredUnit?: string;
-  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-  ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
-  handlingNote?: string;
-  receivingLocationId?: string;
-}
+import type { NativeReceivingDocument } from '@shared/types/receiving/receiving.types';
+import { inspectionContextDto, receivingDocumentDto, receivingDocumentListDto } from '@features/receiving/api/receivingMappers';
+import type { ApiResponse } from '@shared/api/apiResponse';
+import type {
+  InspectionDocument,
+  InspectionListParams,
+  InspectionContextResponse,
+  CorrectionPreflight,
+  InspectionCommandLinePayload,
+} from '@shared/types/inspections/inspection.types';
 
 export const inspectionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
