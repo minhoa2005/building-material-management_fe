@@ -4,6 +4,7 @@ import { useHasPermission } from '@shared/hooks';
 import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
 
 export interface ProductSpecInfo {
+  wholeBaseUnits?: boolean;
   sku?: string | null;
   name?: string | null;
   manufacturerCode?: string | null;

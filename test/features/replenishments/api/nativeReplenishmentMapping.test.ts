@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptReplenishmentDetail } from '@features/replenishments/api/nativeReplenishmentMapping';
+import { adaptReplenishmentDetail, adaptReplenishmentListItem } from '@features/replenishments/api/nativeReplenishmentMapping';
 
 describe('native RR detail mapping', () => {
   it('preserves source identity and the full saved coverage snapshot without granting linked-document access', () => {
@@ -208,5 +208,28 @@ describe('native RR detail mapping', () => {
 
     expect(detail.purchaseReferences[0].access).toBe('UNAVAILABLE');
     expect(detail.purchaseLineLinks[0].purchaseOrder?.access).toBe('UNAVAILABLE');
+  });
+
+  it('marks needsRevision only on a DRAFT list item that carries a latestDecisionId', () => {
+    const base = {
+      _id: 'rr-1',
+      documentNo: 'RR-1',
+      version: 2,
+      createdBy: 'worker-1',
+      createdAt: '2026-12-02T08:00:00.000Z',
+      header: { warehouseId: 'wh-1', neededOn: '2026-12-05', triggerReason: 'Bổ sung' },
+      items: [],
+    };
+    expect(adaptReplenishmentListItem({
+      ...base,
+      workflowStatus: 'DRAFT',
+      header: { ...base.header, latestDecisionId: 'dec-1' },
+    }).needsRevision).toBe(true);
+    expect(adaptReplenishmentListItem({ ...base, workflowStatus: 'DRAFT' }).needsRevision).toBe(false);
+    expect(adaptReplenishmentListItem({
+      ...base,
+      workflowStatus: 'SUBMITTED',
+      header: { ...base.header, latestDecisionId: 'dec-1' },
+    }).needsRevision).toBe(false);
   });
 });

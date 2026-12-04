@@ -8,7 +8,7 @@ import {
   LockOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
-import type { ReplenishmentWorkflowStatus } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentWorkflowStatus } from '@shared/types/replenishments/replenishment.types';
 
 interface ReplenishmentStatusRibbonProps {
   status: ReplenishmentWorkflowStatus;

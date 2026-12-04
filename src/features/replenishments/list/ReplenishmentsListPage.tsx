@@ -1,6 +1,6 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState, useMemo } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   EyeOutlined,
   PlusOutlined,
@@ -21,10 +21,11 @@ import {
   Tag,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { useCurrentRole } from "@shared/hooks";
+import { useCurrentRole, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
+  decisionMeta,
   formatDate,
   formatDecimalNumber,
 } from "../components/replenishmentUtils";
@@ -32,19 +33,25 @@ import { useGetReplenishmentsQuery } from "@features/replenishments/api/replenis
 import type {
   ReplenishmentListItem,
   ReplenishmentWorkflowStatus,
-} from "@features/replenishments/replenishmentTypes";
+} from "@shared/types/replenishments/replenishment.types";
+
+const REPLENISHMENT_STATUS_TABS: readonly StatusTabDefinition<ReplenishmentWorkflowStatus>[] = [
+  { key: "all", label: "Tất cả" },
+  { key: "submitted", label: "Chờ duyệt", status: "SUBMITTED", aliases: ["pending"] },
+  { key: "approved", label: "Đã duyệt", status: "APPROVED" },
+  { key: "closed", label: "Đã đóng", status: "CLOSED" },
+  { key: "rejected", label: "Từ chối", status: "REJECTED" },
+  { key: "cancelled", label: "Đã hủy", status: "CANCELLED" },
+  { key: "draft", label: "Bản nháp", status: "DRAFT" },
+];
 
 export const ReplenishmentsListPage: React.FC = () => {
   const navigate = useNavigate();
   const role = useCurrentRole();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   // Default tab based on role
   const isAccountant = role === "accountant";
   const defaultTab = isAccountant ? "approved" : "all";
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    return searchParams.get("status") || defaultTab;
-  });
 
   // Pagination & filter state
   const [page, setPage] = useState<number>(1);
@@ -55,27 +62,16 @@ export const ReplenishmentsListPage: React.FC = () => {
   const [createdFrom, setCreatedFrom] = useState<string>("");
   const [createdTo, setCreatedTo] = useState<string>("");
 
-  // Map tab key to backend workflowStatus
-  const statusParam: ReplenishmentWorkflowStatus | undefined = useMemo(() => {
-    switch (activeTab) {
-      case "submitted":
-      case "pending":
-        return "SUBMITTED";
-      case "approved":
-        return "APPROVED";
-      case "closed":
-        return "CLOSED";
-      case "rejected":
-        return "REJECTED";
-      case "cancelled":
-        return "CANCELLED";
-      case "draft":
-        return "DRAFT";
-      case "all":
-      default:
-        return undefined;
-    }
-  }, [activeTab]);
+  const {
+    activeKey: activeTab,
+    statusParam,
+    tabItems,
+    handleTabChange,
+  } = useStatusTabParam({
+    tabs: REPLENISHMENT_STATUS_TABS,
+    defaultKey: defaultTab,
+    onChangeTab: () => setPage(1),
+  });
 
   // Construct query arguments for backend
   const queryArgs = useMemo(() => {
@@ -128,17 +124,6 @@ export const ReplenishmentsListPage: React.FC = () => {
     setPage(1);
   };
 
-  const handleTabChange = (key: string) => {
-    setActiveTab(key);
-    setPage(1);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (key === "all") next.delete("status");
-      else next.set("status", key);
-      return next;
-    });
-  };
-
   // Table columns definition
   const columns: ColumnsType<ReplenishmentListItem> = [
     {
@@ -181,12 +166,19 @@ export const ReplenishmentsListPage: React.FC = () => {
       dataIndex: "workflowStatus",
       key: "workflowStatus",
       width: 130,
-      render: (status: ReplenishmentWorkflowStatus) => {
+      render: (status: ReplenishmentWorkflowStatus, row) => {
         const meta = workflowStatusMeta[status] || {
           label: status,
           color: "default",
         };
-        return <Tag color={meta.color} className="text-(length:--font-size-sm) text-text-main!">{meta.label}</Tag>;
+        return (
+          <>
+            <Tag color={meta.color} className="text-(length:--font-size-sm) text-text-main!">{meta.label}</Tag>
+            {row.needsRevision && (
+              <Tag color={decisionMeta.REVISE.color} className="text-(length:--font-size-sm) text-text-main!">Cần sửa</Tag>
+            )}
+          </>
+        );
       },
     },
     {
@@ -358,15 +350,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           activeKey={activeTab}
           className="[&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
-          items={[
-            { key: "all", label: "Tất cả" },
-            { key: "submitted", label: "Chờ duyệt" },
-            { key: "approved", label: "Đã duyệt" },
-            { key: "closed", label: "Đã đóng" },
-            { key: "rejected", label: "Từ chối" },
-            { key: "cancelled", label: "Đã hủy" },
-            { key: "draft", label: "Bản nháp" },
-          ]}
+          items={tabItems}
         />
 
         {/* Error notice */}

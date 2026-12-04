@@ -17,6 +17,32 @@ export interface NormalizeQuantityResult {
   error?: string;
 }
 
+export const DOCUMENT_DECIMAL_LIMIT = '100000000000000';
+
+export function isDocumentDecimal(value: ExactDecimalValue): boolean {
+  return value.gte(0) && value.lt(DOCUMENT_DECIMAL_LIMIT) && value.decimalPlaces() <= 6;
+}
+
+type ExactDecimalValue = InstanceType<typeof ExactDecimal>;
+
+export function readDocumentDecimal(
+  raw: string | number | null | undefined,
+  { allowZero = false, optional = false, whole = false } = {},
+) {
+  const text = String(raw ?? '').trim();
+  if (!text) return optional ? {} : { error: 'Nhập số lượng.' };
+  if (!/^\d+(?:[.,]\d+)?$/.test(text)) {
+    return { error: 'Nhập số dương, tối đa 6 số lẻ.' };
+  }
+  const value = new ExactDecimal(text.replace(',', '.'));
+  if (!isDocumentDecimal(value)) {
+    return { error: 'Nhập số nhỏ hơn 100000000000000, tối đa 6 số lẻ.' };
+  }
+  if (!allowZero && !value.gt(0)) return { error: 'Số lượng phải lớn hơn 0.' };
+  if (whole && !value.isInteger()) return { error: 'Số lượng theo đơn vị gốc phải là số nguyên' };
+  return { value };
+}
+
 function quantity(value: string | number | null | undefined) {
   if (typeof value === 'number') return parseExactDecimal(value)?.toDecimalPlaces(6);
   const text = value?.trim().replace(/,/g, '.');
@@ -65,6 +91,7 @@ export function normalizeQuantity(
   rawQty: string | number | null | undefined,
   unit?: UnitDescriptor | null,
   wholeBaseUnits = true,
+  { legacy = false } = {},
 ): NormalizeQuantityResult {
   const cleaned = String(rawQty ?? '').trim().replace(/,/g, '.');
   if (!cleaned) {
@@ -85,11 +112,13 @@ export function normalizeQuantity(
     };
   }
 
-  if (!/^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/.test(cleaned)) {
+  if (legacy && !/^(?:[1-9]\d*|0)(?:\.\d{1,6})?$/.test(cleaned)) {
     return { enteredQty: cleaned, qtyBase: '0', error: 'Nhập số dương, tối đa 6 số lẻ.' };
   }
 
-  const entered = quantity(cleaned);
+  const parsed = legacy ? { value: quantity(cleaned), error: undefined } : readDocumentDecimal(rawQty);
+  if (parsed.error) return { enteredQty: cleaned, qtyBase: '0', error: parsed.error };
+  const entered = parsed.value;
   if (!entered?.gt(0)) {
     return { enteredQty: cleaned, qtyBase: '0', error: 'Số lượng phải lớn hơn 0.' };
   }
@@ -104,6 +133,9 @@ export function normalizeQuantity(
     const base = product.toDecimalPlaces(6).ceil();
     const normalized = base.div(ratio).toDecimalPlaces(6);
     const result = { enteredQty: normalized.toFixed(), qtyBase: base.toFixed() };
+    if (!legacy && (!isDocumentDecimal(base) || !isDocumentDecimal(normalized))) {
+      return { ...result, error: 'Lượng sau quy đổi phải nhỏ hơn 100000000000000.' };
+    }
     if (!normalized.mul(ratio).toDecimalPlaces(6).ceil().eq(base)) {
       return {
         ...result,
@@ -114,6 +146,9 @@ export function normalizeQuantity(
   }
 
   const result = { enteredQty: entered.toFixed(), qtyBase: product.toDecimalPlaces(6).toFixed() };
+  if (!legacy && product.gte(DOCUMENT_DECIMAL_LIMIT)) {
+    return { ...result, error: 'Lượng sau quy đổi phải nhỏ hơn 100000000000000.' };
+  }
   if (wholeBaseUnits && !product.isInteger()) {
     return { ...result, error: 'Lượng quy đổi phải là số nguyên đơn vị gốc.' };
   }

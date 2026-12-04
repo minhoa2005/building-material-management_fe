@@ -1,12 +1,14 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { store } from '@app/store';
 import { baseApi } from '@shared/lib';
 import { server } from '@test/msw/server';
 import { InspectionsListPage } from '@features/inspections/list/InspectionsListPage';
+
+afterEach(() => cleanup());
 
 it('searches the full inspection list on page one and retains a status filter', async () => {
   store.dispatch(baseApi.util.resetApiState());
@@ -34,4 +36,24 @@ it('searches the full inspection list on page one and retains a status filter', 
   fireEvent.click(screen.getByRole('tab', { name: 'Đã hủy' }));
   expect(await screen.findByText('Không tìm thấy phiếu kiểm phù hợp.')).toBeVisible();
   expect(requests.at(-1)).toEqual({ q: 'pkn-old', page: '1', status: 'CANCELLED' });
+});
+
+it('reads initial status tab from URL query param', async () => {
+  store.dispatch(baseApi.util.resetApiState());
+  const requests: Array<string | null> = [];
+  server.use(http.get('*/goods-inspections', ({ request }) => {
+    requests.push(new URL(request.url).searchParams.get('status'));
+    return HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } });
+  }));
+
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/inspections?status=draft']}>
+        <InspectionsListPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  expect(screen.getByRole('tab', { name: 'Bản nháp' })).toHaveAttribute('aria-selected', 'true');
+  await waitFor(() => expect(requests).toContain('DRAFT'));
 });

@@ -7,3 +7,4 @@ export * from './useCurrentRole';
 export * from './useNavigateBack';
 
 export { useRetryableCommand } from './useRetryableCommand';
+export { useStatusTabParam, type StatusTabDefinition, type UseStatusTabParamOptions } from './useStatusTabParam';

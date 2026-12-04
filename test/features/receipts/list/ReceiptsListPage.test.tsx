@@ -60,3 +60,26 @@ it('links Tạo phiếu directly to /receipts/create without a kind dropdown, or
   const inspectionLink = await screen.findByRole('link', { name: /Kiểm hàng mua/ });
   expect(inspectionLink).toHaveAttribute('href', '/inspections/create');
 });
+
+it('filters receipts via status tabs while preserving kind query parameter', async () => {
+  const requests: URL[] = [];
+  server.use(http.get('*/goods-receipts', ({ request }) => {
+    requests.push(new URL(request.url));
+    return HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } });
+  }));
+
+  renderList('/receipts?kind=CUSTOMER_RETURN');
+  expect(screen.queryByRole('combobox', { name: 'Trạng thái' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Tất cả' })).toHaveAttribute('aria-selected', 'true');
+
+  const postedTab = screen.getByRole('tab', { name: 'Đã nhập kho' });
+  fireEvent.click(postedTab);
+  expect(postedTab).toHaveAttribute('aria-selected', 'true');
+
+  await waitFor(() => {
+    const latest = requests.at(-1);
+    expect(latest?.searchParams.get('status')).toBe('POSTED');
+    expect(latest?.searchParams.get('kind')).toBe('CUSTOMER_RETURN');
+    expect(latest?.searchParams.get('page')).toBe('1');
+  });
+});

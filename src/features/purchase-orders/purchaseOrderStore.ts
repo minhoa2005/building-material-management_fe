@@ -1,6 +1,6 @@
 ﻿import { getCurrentUser } from '@shared/hooks';
 import { ownerStore } from '@shared/lib';
-import type { PurchaseOrder, PurchaseOrderGroup, PurchaseOrderHistoryEntry, PurchaseOrderSourceLine } from '@features/purchase-orders/purchaseOrderTypes';
+import type { PurchaseOrder, PurchaseOrderGroup, PurchaseOrderHistoryEntry, PurchaseOrderSourceLine } from '@shared/types/purchase-orders/purchase-order-legacy.types';
 
 const OVERRIDES_STORAGE_KEY = 'tile_erp_purchase_orders_overrides';
 

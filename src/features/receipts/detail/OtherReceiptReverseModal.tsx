@@ -5,7 +5,8 @@ import { FieldError, focusFirstFieldError } from '@shared/components/FieldError'
 import { message } from '@shared/ui';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
-import { useOtherReversalPreflightQuery, useReverseOtherReceiptMutation, type GenericReceiptDocument } from '../api/receiptsApi';
+import { useOtherReversalPreflightQuery, useReverseOtherReceiptMutation } from '../api/receiptsApi';
+import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
 
 type Props = { receipt: GenericReceiptDocument; onClose: () => void };
 

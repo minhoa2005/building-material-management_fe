@@ -12,7 +12,7 @@ import {
 } from "@shared/components/FieldError";
 import { vnToday } from "@shared/lib";
 import { useHasPermission } from "@shared/hooks";
-import { uncertainCommand } from "@shared/lib/commandReceipt";
+import { commandConflict, uncertainCommand } from "@shared/lib/commandReceipt";
 import {
   Alert,
   Button,
@@ -35,18 +35,21 @@ import {
 } from "../api/replenishmentsApi";
 import type {
   CreateReplenishmentInput,
-  CreateReplenishmentLineInput,
   LineSuggestionState,
   ReplenishmentEvaluation,
   ReplenishmentLineSuggestion,
   ReplenishmentOptionProduct,
   ReplenishmentSourceInput,
-  SavedLineConversion,
   UpdateReplenishmentInput,
-} from "../replenishmentTypes";
+  DraftLine,
+  DraftValues,
+  DraftHeaderField,
+  DraftLineField,
+} from "@shared/types/replenishments/replenishment.types";
 import {
   formatDecimalNumber,
   normalizeQuantity,
+  normalizedDraftQuantity,
   quantityBreakdown,
   savedFactor,
   replenishmentDateInput,
@@ -54,19 +57,6 @@ import {
 import { ReplenishmentProductSearch } from "./ReplenishmentProductSearch";
 import { ReplenishmentProductTable } from "./ReplenishmentProductTable";
 import { ReplenishmentSidebarInfo } from "./ReplenishmentSidebarInfo";
-
-export interface DraftLine extends CreateReplenishmentLineInput {
-  id?: string;
-  _rowKey?: string;
-  sourceChoice?: string;
-  savedConversion?: SavedLineConversion;
-  selectedLotPiecesPerCarton?: string | null;
-  sourceDocInfo?: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
-}
 
 interface StoredSuggestionEntry {
   signature: string;
@@ -81,16 +71,9 @@ interface SuggestionTarget {
   signature: string;
 }
 
-export interface DraftValues {
-  warehouseId: string;
-  neededOn: string;
-  triggerReason: string;
-  note?: string;
-  lines: DraftLine[];
-}
-
 interface Props {
-  initialData?: DraftValues & { id: string; version: number };
+  onVersionConflict?: () => void;
+  initialData?: DraftValues & { id: string; version: number; resubmit?: boolean };
   onSaved: (result: { id: string; status: string }) => void;
   onCancel: () => void;
 }
@@ -262,19 +245,6 @@ const sourceFor = (line: DraftLine): ReplenishmentSourceInput | undefined => {
   }
   return undefined;
 };
-
-export type DraftHeaderField =
-  | "warehouseId"
-  | "neededOn"
-  | "triggerReason"
-  | "note";
-export type DraftLineField =
-  | "productId"
-  | "source"
-  | "enteredUnit"
-  | "enteredQty"
-  | "lotId"
-  | "reasonNote";
 type DraftLineErrors = Partial<Record<DraftLineField, string>>;
 type DraftErrors = {
   header: Partial<Record<DraftHeaderField, string>>;
@@ -313,26 +283,7 @@ function initialDraft(initialData: Props["initialData"]): DraftValues {
   };
 }
 
-export function normalizedDraftQuantity(
-  line: DraftLine,
-  product?: ReplenishmentOptionProduct,
-) {
-  const unit = product?.units?.find((item) => item.code === line.enteredUnit);
-  return normalizeQuantity(
-    line.enteredQty,
-    {
-      ...unit,
-      code: line.enteredUnit,
-      basePerUnit:
-        savedFactor(line) ??
-        (unit?.isCarton ? line.selectedLotPiecesPerCarton : undefined) ??
-        unit?.basePerUnit ??
-        "1",
-      isBase: product?.baseUnit ? line.enteredUnit === product.baseUnit : !unit,
-    },
-    product?.wholeBaseUnits,
-  );
-}
+export { normalizedDraftQuantity } from "./replenishmentUtils";
 
 function validateDraft(
   values: DraftValues,
@@ -375,7 +326,7 @@ function validateDraft(
     if ((line.reasonNote?.trim().length ?? 0) > 2000)
       errors.reasonNote = "Lý do tối đa 2.000 ký tự.";
     if (Object.keys(errors).length)
-      lines[line._rowKey ?? String(index)] = errors;
+      lines[line._rowKey ?? line.id ?? String(index)] = errors;
   });
   const selection = !values.lines.length
     ? "Vui lòng thêm ít nhất một sản phẩm vào danh sách yêu cầu."
@@ -387,6 +338,7 @@ function validateDraft(
 
 export function ReplenishmentDraftEditor({
   initialData,
+  onVersionConflict,
   onSaved,
   onCancel,
 }: Props) {
@@ -477,18 +429,16 @@ export function ReplenishmentDraftEditor({
   const errors = hasValidated
     ? validateDraft(values, products, savedNeededOn)
     : undefined;
-  const lineErrors =
-    errors?.lines ??
-    Object.fromEntries(
-      lines.flatMap((line) => {
-        if (!line._rowKey || !touchedQuantities[line._rowKey]) return [];
-        const error = normalizedDraftQuantity(
-          line,
-          products.find((product) => product.id === line.productId),
-        ).error;
-        return error ? [[line._rowKey, { enteredQty: error }]] : [];
-      }),
-    );
+  const lineErrors = Object.fromEntries(lines.flatMap((line, index) => {
+    const key = line._rowKey ?? line.id ?? String(index);
+    const fields = { ...errors?.lines[key] };
+    if (touchedQuantities[key]) {
+      fields.enteredQty = normalizedDraftQuantity(line, products.find(product => product.id === line.productId)).error;
+    } else {
+      delete fields.enteredQty;
+    }
+    return Object.values(fields).some(Boolean) ? [[key, fields]] : [];
+  }));
 
   const latestDraft = useRef(draft);
   const changeDraft = (next: DraftValues) => {
@@ -677,7 +627,9 @@ export function ReplenishmentDraftEditor({
     message.success(
       request.submit
         ? "Đã gửi duyệt yêu cầu bổ sung."
-        : "Đã lưu yêu cầu bổ sung.",
+        : initialData?.resubmit
+          ? "Đã lưu và gửi lại yêu cầu bổ sung."
+          : "Đã lưu yêu cầu bổ sung.",
     );
     onSaved({ id: response.data.id, status: response.data.workflowStatus });
   };
@@ -763,6 +715,9 @@ export function ReplenishmentDraftEditor({
       if (!pending.current) {
         const errors = validateDraft(values, products, savedNeededOn);
         setHasValidated(true);
+        setTouchedQuantities(Object.fromEntries(Object.entries(errors.lines).flatMap(([key, fields]) =>
+          fields.enteredQty ? [[key, true]] : [],
+        )));
         if (
           errors.selection ||
           Object.keys(errors.header).length ||
@@ -843,6 +798,12 @@ export function ReplenishmentDraftEditor({
         const unknownOutcome = uncertainCommand(failure);
         setUncertain(unknownOutcome && pending.current !== null);
         if (!unknownOutcome) pending.current = null;
+        if (commandConflict(failure)) {
+          setConfirmSubmitOpen(false);
+          setPendingSubmitData(null);
+          onVersionConflict?.();
+          message.warning("Đề nghị đã thay đổi. Kiểm tra lại dữ liệu nguồn trước khi lưu.");
+        }
       }
     } finally {
       busy.current = false;
@@ -943,6 +904,12 @@ export function ReplenishmentDraftEditor({
         const unknownOutcome = uncertainCommand(failure);
         setUncertain(unknownOutcome && pending.current !== null);
         if (!unknownOutcome) pending.current = null;
+        if (commandConflict(failure)) {
+          setConfirmSubmitOpen(false);
+          setPendingSubmitData(null);
+          onVersionConflict?.();
+          message.warning("Đề nghị đã thay đổi. Kiểm tra lại dữ liệu nguồn trước khi lưu.");
+        }
       }
     } finally {
       busy.current = false;
@@ -1101,12 +1068,23 @@ export function ReplenishmentDraftEditor({
                     invalidLineNos={invalidLineNos}
                     suggestionsByKey={suggestionsByKey}
                     errors={lineErrors}
-                    onQtyInteraction={(key) =>
-                      setTouchedQuantities((state) =>
-                        state[key] ? state : { ...state, [key]: true },
-                      )
-                    }
-                    onChange={(next) => changeDraft({ ...draft, lines: next })}
+                    onQtyBlur={(key) => {
+                      const line = lines.find((item, index) => (item._rowKey ?? item.id ?? String(index)) === key);
+                      const product = products.find((item) => item.id === line?.productId);
+                      setTouchedQuantities((state) => ({
+                        ...state,
+                        [key]: Boolean(line && normalizedDraftQuantity(line, product).error),
+                      }));
+                    }}
+                    onChange={(next) => {
+                      setTouchedQuantities(state => Object.fromEntries(next.flatMap((line, index) => {
+                        const key = line._rowKey ?? line.id ?? String(index);
+                        const wasTouched = state[key] &&
+                          normalizedDraftQuantity(line, products.find(product => product.id === line.productId)).error;
+                        return wasTouched ? [[key, true]] : [];
+                      })));
+                      changeDraft({ ...draft, lines: next });
+                    }}
                   />
                 )}
               </div>
@@ -1123,6 +1101,7 @@ export function ReplenishmentDraftEditor({
               saving={saving}
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
+              resubmit={initialData?.resubmit}
               values={values}
               errors={errors?.header}
               disabled={locked}
@@ -1170,7 +1149,9 @@ export function ReplenishmentDraftEditor({
                 : pendingSubmitData?.submit
                   ? "Gửi duyệt"
                   : initialData
-                    ? "Lưu"
+                    ? initialData.resubmit
+                      ? "Lưu và gửi lại"
+                      : "Lưu"
                     : "Lưu nháp"}
             </Button>
           </div>

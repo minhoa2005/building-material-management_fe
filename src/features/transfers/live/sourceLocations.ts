@@ -27,7 +27,7 @@ export function requestQuantityBase(enteredQty: string, factor: string, baseUnit
   const unit = { basePerUnit: factor, isBase: baseUnit === enteredUnit, areaMm2 };
   const input = addDecimal(enteredQty.trim(), '0');
   if (roundsAreaUnit(unit, wholeBaseUnits)) {
-    const quantity = normalizeQuantity(input, unit, wholeBaseUnits);
+    const quantity = normalizeQuantity(input, unit, wholeBaseUnits, { legacy: true });
     return quantity.error || !validQuantity(quantity.qtyBase) ? null : quantity.qtyBase;
   }
   const quantity = mulDecimal(input, factor);

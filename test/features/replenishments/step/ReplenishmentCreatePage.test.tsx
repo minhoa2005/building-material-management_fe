@@ -7,7 +7,7 @@ import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { baseApi } from '@shared/lib';
 import { ReplenishmentCreatePage } from '@features/replenishments/step/ReplenishmentCreatePage';
-import type { ReplenishmentOptionProduct } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentOptionProduct } from '@shared/types/replenishments/replenishment.types';
 
 function renderCreatePage(role: string, permissions: string[] = []) {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role, permissions, name: 'Nhân viên kho' }));
@@ -536,5 +536,115 @@ describe('ReplenishmentCreatePage', () => {
     expect(qtyInput).not.toBeDisabled();
     fireEvent.change(qtyInput, { target: { value: '22' } });
     expect(qtyInput).toHaveValue('22');
+  });
+
+  // QĐ-06: the creator may edit a SUBMITTED request; saving calls PUT only with "Lưu và gửi lại".
+  it('lets only the creator edit a SUBMITTED request and saves via PUT "Lưu và gửi lại"', async () => {
+    const requestId = '671e00000000000000000906';
+    const warehouseId = '671e00000000000000000011';
+    const productId = '671e00000000000000000041';
+    let putBody: Record<string, unknown> | null = null;
+    let submitCalled = false;
+
+    server.use(
+      ...createProductOptionHandlers([
+        {
+          id: productId,
+          sku: 'TILE-A',
+          name: 'Gạch A',
+          baseUnit: 'PIECE',
+          wholeBaseUnits: true,
+          units: [{ id: 'u1', code: 'PIECE', name: 'Viên', basePerUnit: '1' }],
+        },
+      ]),
+      http.get(`*/replenishments/${requestId}`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            _id: requestId,
+            documentNo: 'RR-SUBMITTED-01',
+            workflowStatus: 'SUBMITTED',
+            version: 3,
+            createdBy: 'u-creator',
+            createdByUser: { id: 'u-creator', fullName: 'Kho A' },
+            createdAt: '2026-12-02T08:00:00.000Z',
+            header: {
+              warehouseId,
+              neededOn: '2026-12-10',
+              triggerReason: 'Bổ sung tồn kho',
+            },
+            items: [
+              {
+                _id: 'line-1',
+                lineNo: 1,
+                productId,
+                productNameSnapshot: 'Gạch A',
+                enteredUnit: 'PIECE',
+                enteredQty: '10',
+                qtyBase: '10',
+                baseUnitSnapshot: 'PIECE',
+                baseUnitsPerUnit: '1',
+                details: { triggerType: 'MANUAL_OTHER', source: { triggerType: 'MANUAL_OTHER' } },
+              },
+            ],
+          },
+        }),
+      ),
+      http.post('*/replenishments/evaluate', () =>
+        HttpResponse.json({
+          success: true,
+          data: [{ lineNo: 1, warnings: [], requiresIndependentConfirmation: false }],
+        }),
+      ),
+      http.put(`*/replenishments/${requestId}`, async ({ request }) => {
+        putBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ success: true, data: { id: requestId, workflowStatus: 'SUBMITTED', version: 4 } });
+      }),
+      http.post(`*/replenishments/${requestId}/submit`, () => {
+        submitCalled = true;
+        return HttpResponse.json({ success: true, data: { id: requestId, workflowStatus: 'SUBMITTED' } });
+      }),
+    );
+
+    const renderEditAs = (userId: string) => {
+      store.dispatch(baseApi.util.resetApiState());
+      localStorage.setItem(
+        'tile_erp_user',
+        JSON.stringify({ id: userId, role: 'warehouse', permissions: ['replenishment_request:read', 'replenishment_request:update'] }),
+      );
+      return render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={[`/replenishments/${requestId}/edit`]}>
+            <Routes>
+              <Route path="/replenishments/:id/edit" element={<ReplenishmentCreatePage />} />
+              <Route path="/replenishments/:id" element={<div>Detail {requestId}</div>} />
+            </Routes>
+          </MemoryRouter>
+        </Provider>,
+      );
+    };
+
+    // Non-creator is blocked with 403.
+    renderEditAs('u-other');
+    expect(await screen.findByText('Không thể chỉnh sửa đề nghị này')).toBeInTheDocument();
+    cleanup();
+
+    // Creator can edit and sees "Lưu và gửi lại" instead of "Lưu nháp"/"Gửi duyệt".
+    renderEditAs('u-creator');
+    const resubmitBtn = await screen.findByRole('button', { name: /Lưu và gửi lại/ });
+    expect(resubmitBtn).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gửi duyệt$/ })).not.toBeInTheDocument();
+
+    const qtyInput = await screen.findByLabelText('Số lượng yêu cầu');
+    fireEvent.change(qtyInput, { target: { value: '15' } });
+    fireEvent.click(resubmitBtn);
+
+    await waitFor(() => expect(putBody).not.toBeNull());
+    expect(putBody).toMatchObject({
+      expectedVersion: 3,
+      lines: [expect.objectContaining({ id: 'line-1', enteredQty: '15' })],
+    });
+    expect(submitCalled).toBe(false);
+    expect(await screen.findByText(`Detail ${requestId}`)).toBeInTheDocument();
   });
 });

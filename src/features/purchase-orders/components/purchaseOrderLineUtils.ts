@@ -1,12 +1,11 @@
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
+import { DOCUMENT_DECIMAL_LIMIT, normalizeQuantity, readDocumentDecimal } from '@shared/lib/unitQuantity';
 import { formatDecimal } from '@shared/lib/format';
 
 export const MAX_LINE_NOTE_LENGTH = 2000;
 
-const DECIMAL_PATTERN = /^\d+(?:\.\d{1,6})?$/;
-
 export function parsePurchaseDecimal(raw: string) {
-  return DECIMAL_PATTERN.test(raw.trim()) ? parseExactDecimal(raw) : undefined;
+  return readDocumentDecimal(raw, { allowZero: true }).value;
 }
 
 function parseFactor(factor: string | number) {
@@ -51,6 +50,34 @@ export function rrLineAllowance(
     looseCap = ExactDecimal.max(remaining, ExactDecimal.min(saved, cap));
   }
   return { remaining: ExactDecimal.max(0, remaining).toFixed(), looseCap: ExactDecimal.max(0, looseCap).toFixed() };
+}
+
+export function exceedsPurchaseBaseAllowance(
+  qtyBase: string,
+  approvedBase: string,
+  links: readonly { linkedQtyBase: string; roundingAllowanceQtyBase?: string }[],
+  factor: string,
+  isCarton: boolean,
+  savedQtyBase?: string,
+) {
+  const remaining = exactOrZero(approvedBase).minus(
+    links.reduce((sum, link) => sum.plus(link.linkedQtyBase), new ExactDecimal(0)),
+  );
+  const amount = exactOrZero(qtyBase);
+  if (!savedQtyBase && !remaining.gt(0)) return true;
+  if (amount.lte(remaining)) return false;
+
+  const ownCarton = isCarton ? exactOrZero(factor) : new ExactDecimal(0);
+  if ((!savedQtyBase || amount.gt(savedQtyBase)) && amount.minus(ownCarton).gte(remaining)) return true;
+
+  let looseTotal = isCarton ? new ExactDecimal(0) : amount;
+  let largestCarton = ownCarton;
+  for (const link of links) {
+    const carton = exactOrZero(link.roundingAllowanceQtyBase);
+    if (carton.gt(0)) largestCarton = ExactDecimal.max(largestCarton, carton);
+    else looseTotal = looseTotal.plus(link.linkedQtyBase);
+  }
+  return looseTotal.gte(approvedBase) || amount.minus(largestCarton).gte(remaining);
 }
 
 export function maxEnteredQtyInGroup(
@@ -102,7 +129,7 @@ export function quantityLimitText({ exact, packaged }: ReturnType<typeof maxEnte
 /** Required unit purchase price: non-negative, up to 6 decimals (BE decimalStringSchema). */
 export function validateUnitPrice(raw: string): string | undefined {
   return !parsePurchaseDecimal(raw)
-    ? 'Nhập đơn giá từ 0 trở lên, tối đa 6 chữ số thập phân'
+    ? 'Nhập đơn giá từ 0 trở lên, nhỏ hơn 100000000000000 và tối đa 6 chữ số thập phân'
     : undefined;
 }
 
@@ -121,22 +148,47 @@ export function formatUomLabel(
 
 interface PricingQuantity {
   enteredQty: string;
+  qtyBase?: string;
   factor?: string | number;
   roundArea?: boolean;
   priceUnitsPerBase?: string;
 }
 
 function pricingQuantity(line: PricingQuantity) {
-  if (!line.factor || !line.priceUnitsPerBase) return undefined;
-  const qty = orderedBaseQuantity(line.enteredQty, line.factor, Boolean(line.roundArea), '0');
+  if (!line.priceUnitsPerBase) return undefined;
+  const qtyBase = line.qtyBase ?? (line.factor
+    ? orderedBaseQuantity(line.enteredQty, line.factor, Boolean(line.roundArea), '0')?.ordered : undefined);
   const priceFactor = parseFactor(line.priceUnitsPerBase);
-  return qty && priceFactor ? exactOrZero(qty.ordered).mul(priceFactor) : undefined;
+  return qtyBase && priceFactor ? exactOrZero(qtyBase).mul(priceFactor) : undefined;
 }
 
 function lineAmount(line: PricingQuantity, unitPrice: string) {
   const price = parsePurchaseDecimal(unitPrice);
   const qty = pricingQuantity(line);
   return price && qty ? price.mul(qty).toDecimalPlaces(6) : undefined;
+}
+
+export const PURCHASE_TOTAL_ERROR = 'Tổng tiền phải nhỏ hơn 100000000000000.';
+
+export function purchaseLineAmountError(line: PricingQuantity, unitPrice: string) {
+  return lineAmount(line, unitPrice)?.gte(DOCUMENT_DECIMAL_LIMIT)
+    ? 'Thành tiền phải nhỏ hơn 100000000000000.'
+    : undefined;
+}
+
+export function purchaseTotalError(total: string) {
+  return exactOrZero(total).gte(DOCUMENT_DECIMAL_LIMIT) ? PURCHASE_TOTAL_ERROR : undefined;
+}
+
+export function normalizePurchaseQuantity(enteredQty: string, options: {
+  factor: string | number; roundArea: boolean; isCarton: boolean; isBase: boolean; wholeBaseUnits: boolean;
+}) {
+  return normalizeQuantity(enteredQty, {
+    basePerUnit: options.factor,
+    areaMm2: options.roundArea ? '1' : null,
+    isCarton: options.isCarton,
+    isBase: options.isBase,
+  }, options.wholeBaseUnits);
 }
 
 export function formatPricingQuantity(line: PricingQuantity): string | null {

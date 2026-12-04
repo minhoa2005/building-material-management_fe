@@ -1,5 +1,5 @@
 import { mockStore } from '@shared/lib';
-import type { ReplenishmentOrder } from './types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 
 export const replenishmentsStore = {
   getReplenishments(): ReplenishmentOrder[] {

@@ -1,16 +1,15 @@
 import { baseApi } from '@shared/lib';
-import type { LotSpecInfo, ProductSpecInfo } from '@shared/components';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
-import { receivingDocumentDto, type NativeReceivingDocument } from '@features/receiving/api/receivingMappers';
-import type { PackagingSnapshot, ReceivingDocument } from '@features/receiving/api/receivingApi';
-import type { ApiResponse } from '@features/purchase-orders/api/purchaseOrdersApi';
-
-export type GoodsReceiptKind =
-  | 'PURCHASE'
-  | 'CUSTOMER_RETURN'
-  | 'FAILED_DELIVERY'
-  | 'TRANSFER'
-  | 'OTHER';
+import { receivingDocumentDto } from '@features/receiving/api/receivingMappers';
+import type { NativeReceivingDocument } from '@shared/types/receiving/receiving.types';
+import type { ApiResponse } from '@shared/api/apiResponse';
+import type {
+  GoodsReceiptKind,
+  ReceiptLineItem,
+  GenericReceiptDocument,
+  OtherReceiptLine,
+  SourceReceiptInput,
+} from '@shared/types/receipts/receipt.types';
 
 export const GOODS_RECEIPT_KINDS: Array<{ value: GoodsReceiptKind; label: string }> = [
   { value: 'PURCHASE', label: 'Nhập mua hàng' },
@@ -20,96 +19,12 @@ export const GOODS_RECEIPT_KINDS: Array<{ value: GoodsReceiptKind; label: string
   { value: 'OTHER', label: 'Nhập khác' },
 ];
 
-export interface ReceiptLineItem {
-  _id?: string;
-  id?: string;
-  lineNo?: number;
-  productId: string;
-  productNameSnapshot?: string;
-  productSkuSnapshot?: string;
-  productSpec?: ProductSpecInfo | null;
-  lotId?: string;
-  inspectionId?: string;
-  lotLabelSnapshot?: string;
-  lotSpec?: LotSpecInfo | null;
-  packagingSnapshot?: PackagingSnapshot;
-  enteredQty: string;
-  qtyBase?: string;
-  enteredUomCodeSnapshot?: string;
-  enteredUnit?: string;
-  baseUnitSnapshot?: string;
-  note?: string;
-  details?: { qualityCode?: string; receivingLocationId?: string };
-  destinationLocationId?: string;
-  destinationLocationCode?: string;
-  destinationLocationName?: string | null;
-  qualityCode?: string;
-}
-
-export interface GenericReceiptDocument {
-  _id: string;
-  documentNo: string;
-  documentKind: GoodsReceiptKind;
-  workflowStatus: string;
-  version: number;
-  createdAt?: string;
-  occurredAt?: string;
-  note?: string;
-  evidenceIds?: string[];
-  lineCount?: number;
-  totalQtyBase?: string;
-  totalsByBaseUnit?: Array<{ unit: string | null; quantity: string }>;
-  updatedAt?: string;
-  capabilities?: {
-    edit?: boolean;
-    submit?: boolean;
-    cancel?: boolean;
-    approve?: boolean;
-    post?: boolean;
-    reverse?: boolean;
-  };
-  header: {
-    warehouseId?: string;
-    warehouseName?: string;
-    purchaseOrderId?: string;
-    supplierId?: string;
-    supplierName?: string;
-    returnId?: string;
-    failedDeliveryId?: string;
-    goodsIssueId?: string;
-    dispatchId?: string;
-    transferRequestId?: string;
-    reason?: string;
-    receivedAt?: string;
-    postedAt?: string;
-    delivererName?: string;
-  };
-  lines?: ReceiptLineItem[];
-  purchase?: ReceivingDocument;
-}
-
 export { receiptCreatePermission } from './receiptPermissions';
-
-export interface OtherReceiptLine {
-  productId: string;
-  lotId: string;
-  enteredUnit: string;
-  enteredQty: string;
-  destinationLocationId: string;
-  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-}
 type OtherDraft = { reason: string; note?: string; lines: OtherReceiptLine[] };
 type CommandInput = { id: string; expectedVersion: number; operationKey: string };
 type ReceiptList = { items: GenericReceiptDocument[]; total: number; page: number; limit: number };
 type NativeReceipt = Omit<GenericReceiptDocument, 'lines'> & { items?: ReceiptLineItem[]; lines?: ReceiptLineItem[] };
 type Evidence = { _id: string; originalName?: string; ownerRevision?: number };
-type SourceKind = 'CUSTOMER_RETURN' | 'FAILED_DELIVERY';
-export type SourceQuality = 'GOOD' | 'DAMAGED' | 'BLOCKED';
-type SourceReceiptLineInput = { lineId: string; qtyBase: string; locationId: string; qualityCode: SourceQuality;
-  portions?: Array<{ packagingState: 'OPEN' | 'LOOSE'; quantityBase: string; measuredVolumeMm3?: string }> };
-export type SourceReceiptInput = { kind: SourceKind; id: string; body: {
-  expectedVersion: number; idempotencyKey: string; note?: string; evidenceIds: string[]; lines: SourceReceiptLineInput[];
-} };
 
 export const receiptsApi = baseApi.injectEndpoints({
   endpoints: builder => ({

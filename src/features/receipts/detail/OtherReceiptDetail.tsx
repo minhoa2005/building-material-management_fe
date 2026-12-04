@@ -8,9 +8,12 @@ import { focusFirstFieldError } from '@shared/components/FieldError';
 import { CancelDraftModal } from '@features/inspections/components/CancelDraftModal';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
 import {
-  type GenericReceiptDocument, useApproveOtherReceiptMutation, useCancelOtherReceiptMutation,
-  usePostOtherReceiptMutation, useSubmitOtherReceiptMutation,
+  useApproveOtherReceiptMutation,
+  useCancelOtherReceiptMutation,
+  usePostOtherReceiptMutation,
+  useSubmitOtherReceiptMutation,
 } from '../api/receiptsApi';
+import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
 import { ReceiptLinesTable } from './ReceiptLinesTable';
 import { OtherReceiptReverseModal } from './OtherReceiptReverseModal';
 import { getReceiptStatusTag } from './utils';

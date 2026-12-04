@@ -9,16 +9,16 @@ import {
   SendOutlined,
 } from '@ant-design/icons';
 import { Button, Dialog, Input } from '@shared/ui';
-import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import type {
   EvaluationAcknowledgment,
   ReplenishmentDetail,
-} from '@features/replenishments/replenishmentTypes';
+  ReplenishmentLineDetail,
+} from '@shared/types/replenishments/replenishment.types';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders';
 import { ReplenishmentActionAssessment } from '../../components/ReplenishmentActionAssessment';
 import { ReplenishmentSourceModal } from '../../components/ReplenishmentSourceModal';
 import { CreatePurchaseOrdersDialog } from './CreatePurchaseOrdersDialog';
-import type { ReplenishmentLineDetail } from '@features/replenishments/replenishmentTypes';
 
 export interface ReplenishmentActionDialogsProps {
   detailData: ReplenishmentDetail | null;
@@ -47,12 +47,12 @@ export interface ReplenishmentActionDialogsProps {
   onCloseApprove: () => void;
   notes: string;
   approvalNoteError?: string;
-  approvalSelectionError?: string;
   onNotesChange: (value: string) => void;
   onApprove: () => void;
 
   rejectOpen: boolean;
   onCloseReject: () => void;
+  rejectDecision: 'REJECT' | 'REVISE';
   rejectionReason: string;
   onRejectionReasonChange: (value: string) => void;
   rejectionError: string;
@@ -109,11 +109,11 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   onCloseApprove,
   notes,
   approvalNoteError,
-  approvalSelectionError,
   onNotesChange,
   onApprove,
   rejectOpen,
   onCloseReject,
+  rejectDecision,
   rejectionReason,
   onRejectionReasonChange,
   rejectionError,
@@ -210,7 +210,6 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               className="text-sm"
             />}</FieldError>
           </div>
-          <FieldError error={approvalSelectionError} />
           {detailData && (
             <ReplenishmentActionAssessment
               disabled={actionUncertain}
@@ -225,35 +224,38 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
       <Dialog
         open={canApprove && rejectOpen}
         onClose={onCloseReject}
-        title="Từ chối đề nghị"
+        title={rejectDecision === 'REVISE' ? 'Yêu cầu sửa đề nghị' : 'Từ chối đề nghị'}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseReject}>
               Hủy
             </Button>
             <Button
-              variant="danger"
-              leftIcon={<CloseCircleOutlined />}
+              {...(rejectDecision === 'REVISE'
+                ? { type: 'primary' as const, leftIcon: <SendOutlined /> }
+                : { variant: 'danger' as const, leftIcon: <CloseCircleOutlined /> })}
               loading={isReviewingApi}
               onClick={onReject}
             >
-              Từ chối
+              {rejectDecision === 'REVISE' ? 'Gửi yêu cầu sửa' : 'Từ chối'}
             </Button>
           </div>
         }
       >
         <div className="space-y-4 py-3">
           <p className="text-sm text-text-secondary">
-            Nhập lý do từ chối để người tạo nắm rõ và sửa lại nếu cần.
+            {rejectDecision === 'REVISE'
+              ? 'Đề nghị sẽ về trạng thái Bản nháp để người lập sửa và gửi lại.'
+              : 'Nhập lý do từ chối để người tạo nắm rõ và sửa lại nếu cần.'}
           </p>
           <div>
             <label className="block text-xs font-semibold text-text-main mb-2">
-              Lý do từ chối <span className="text-status-danger">*</span>:
+              {rejectDecision === 'REVISE' ? 'Nội dung cần sửa' : 'Lý do từ chối'} <span className="text-status-danger">*</span>:
             </label>
             <FieldError error={rejectionError}>{(aria) => <Input.TextArea
               {...aria}
               disabled={actionUncertain}
-              aria-label="Lý do từ chối"
+              aria-label={rejectDecision === 'REVISE' ? 'Nội dung cần sửa' : 'Lý do từ chối'}
               value={rejectionReason}
               onChange={(event) => {
                 onRejectionReasonChange(event.target.value);
@@ -262,7 +264,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               status={rejectionError ? 'error' : undefined}
               rows={3}
               maxLength={2000}
-              placeholder="Lý do từ chối..."
+              placeholder={rejectDecision === 'REVISE' ? 'Nội dung cần sửa...' : 'Lý do từ chối...'}
               className="text-sm"
             />}</FieldError>
           </div>

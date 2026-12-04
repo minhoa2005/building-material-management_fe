@@ -6,7 +6,6 @@ export type ReplenishmentWorkflowStatus =
   | 'REJECTED'
   | 'CANCELLED';
 
-// REVISE stays only to display approval history recorded before 22/11/2026.
 export type ReplenishmentApprovalDecision =
   | 'APPROVE'
   | 'REJECT'
@@ -94,6 +93,8 @@ export interface ReplenishmentListItem {
   hasPurchaseOrder?: boolean;
   poCreated?: boolean;
   hasRemainingForPo?: boolean;
+  /** Draft returned by the reviewer with "request changes". */
+  needsRevision?: boolean;
 }
 
 export interface ListReplenishmentsParams {
@@ -409,7 +410,7 @@ export interface ReviewReplenishmentInput {
   id: string;
   expectedVersion: number;
   operationKey: string;
-  decision: 'APPROVE' | 'REJECT';
+  decision: 'APPROVE' | 'REJECT' | 'REVISE';
   reason: string;
   lines?: ReviewReplenishmentLineInput[];
 }
@@ -520,4 +521,85 @@ export interface SavedLineConversion {
   enteredUnit: string;
   lotId?: string;
   factor: string;
+}
+
+export interface ReplenishmentLotOption {
+  id: string;
+  manufacturerLot: string;
+  piecesPerCarton: number;
+}
+
+export interface GetReplenishmentSourceOptionsParams {
+  type: 'stocktakes' | 'saleorders';
+  productId?: string;
+  warehouseId?: string;
+  requestId?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ReplenishmentSourceDocItem {
+  id?: string;
+  productId: string;
+  label: string;
+}
+
+export interface ReplenishmentSourceDocument {
+  id: string;
+  documentNo: string;
+  documentType: 'stocktakes' | 'sales_orders';
+  version: number;
+  warehouseId?: string;
+  items: ReplenishmentSourceDocItem[];
+}
+
+export interface ReplenishmentSourceOptionsResponse {
+  items: ReplenishmentSourceDocument[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface DraftLine extends CreateReplenishmentLineInput {
+  id?: string;
+  _rowKey?: string;
+  sourceChoice?: string;
+  savedConversion?: SavedLineConversion;
+  selectedLotPiecesPerCarton?: string | null;
+  sourceDocInfo?: {
+    documentNo: string;
+    documentType: "stocktakes" | "sales_orders";
+    itemLabel?: string;
+  };
+}
+
+export interface DraftValues {
+  warehouseId: string;
+  neededOn: string;
+  triggerReason: string;
+  note?: string;
+  lines: DraftLine[];
+}
+
+export type DraftHeaderField =
+  | "warehouseId"
+  | "neededOn"
+  | "triggerReason"
+  | "note";
+
+export type DraftLineField =
+  | "productId"
+  | "source"
+  | "enteredUnit"
+  | "enteredQty"
+  | "lotId"
+  | "reasonNote";
+
+export interface SourceSelectionResult {
+  source: ReplenishmentSourceInput;
+  docInfo: {
+    documentNo: string;
+    documentType: "stocktakes" | "sales_orders";
+    itemLabel?: string;
+  };
 }

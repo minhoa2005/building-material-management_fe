@@ -1,4 +1,4 @@
-import type { GoodsReceiptKind } from './receiptsApi';
+import type { GoodsReceiptKind } from '@shared/types/receipts/receipt.types';
 
 export const receiptReadPermissions = ['goods_receipt_inspection:read', 'customer_return:read', 'failed_delivery:read', 'stock_transfer:read', 'goods_receipt_other:read'];
 export const receiptCreatePermission: Record<GoodsReceiptKind, string> = {

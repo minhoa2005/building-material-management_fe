@@ -4,8 +4,8 @@ import { Alert, Button, Dialog, Input, message } from '@shared/ui';
 import { vnToday } from '@shared/lib';
 import {
   useReschedulePurchaseOrderExpectedOnMutation,
-  type PurchaseOrderDetail,
 } from '../../api/purchaseOrdersApi';
+import type { PurchaseOrderDetail } from '@shared/types/purchase-orders/purchase-order.types';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useRetryableCommand } from '@shared/hooks';
 import { formatDayVi } from '@shared/lib/format';

@@ -24,6 +24,14 @@ describe('carton quantity helpers', () => {
     expect(formatCartons('0', 40, 'Viên')).toBe('0 Viên');
     expect(formatCartons('435', undefined, 'Viên')).toBe('435 Viên');
   });
+
+  // QĐ-02: one shared "X Thùng + Y Viên" text, with Vietnamese digit grouping.
+  it('groups thousands in both parts and in the base-unit fallback', () => {
+    expect(formatCartons('43500', 40, 'Viên')).toBe('1.087 Thùng + 20 Viên');
+    expect(formatCartons('48000', 40, 'Viên')).toBe('1.200 Thùng');
+    expect(formatCartons('12345', undefined, 'Viên')).toBe('12.345 Viên');
+    expect(formatCartons('2.5', 6, 'Viên')).toBe('2,5 Viên');
+  });
 });
 
 function Harness({ perCarton }: { perCarton?: number }) {

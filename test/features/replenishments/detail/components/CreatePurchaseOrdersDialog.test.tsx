@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ownerStore } from '@shared/lib';
 import { purchaseOrderStore } from '@features/purchase-orders/purchaseOrderStore';
-import type { ReplenishmentOrder } from '@features/replenishments/types';
+import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import { CreatePurchaseOrdersDialog } from '@features/replenishments/detail/components/CreatePurchaseOrdersDialog';
 
 function makeRequest(): ReplenishmentOrder {

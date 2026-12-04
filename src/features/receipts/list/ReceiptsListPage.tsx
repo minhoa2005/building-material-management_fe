@@ -3,16 +3,25 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, CollapsibleFilters, Input, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
-import { useSessionPermissions } from '@shared/hooks';
+import { Alert, Button, CollapsibleFilters, EmptyState, Input, PageContainer, PageHeader, Select, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { useSessionPermissions, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { formatDate } from '@shared/lib';
 import { getReceiptStatusTag } from '../detail/utils';
-import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery, type GenericReceiptDocument } from '../api/receiptsApi';
+import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery } from '../api/receiptsApi';
+import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
 
 const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => isDocumentKindVisible(item.value));
-const statuses = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED', 'REVERSED', 'CANCELLED'];
+const RECEIPT_STATUS_TABS: readonly StatusTabDefinition[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'pending_approval', label: getReceiptStatusTag('PENDING_APPROVAL').label, status: 'PENDING_APPROVAL' },
+  { key: 'approved', label: getReceiptStatusTag('APPROVED').label, status: 'APPROVED' },
+  { key: 'posted', label: getReceiptStatusTag('POSTED').label, status: 'POSTED' },
+  { key: 'reversed', label: getReceiptStatusTag('REVERSED').label, status: 'REVERSED' },
+  { key: 'cancelled', label: getReceiptStatusTag('CANCELLED').label, status: 'CANCELLED' },
+  { key: 'draft', label: getReceiptStatusTag('DRAFT').label, status: 'DRAFT' },
+];
 
 /** Last 24 months as "MM/YYYY" options; replaces the native month input that rendered "---------- ----" (25/11/2026). */
 const MONTH_OPTIONS = Array.from({ length: 24 }, (_, i) => {
@@ -36,7 +45,10 @@ export function ReceiptsListPage() {
   const [params] = useSearchParams();
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<string>();
+  const { activeKey: activeTab, statusParam: status, tabItems, handleTabChange } = useStatusTabParam({
+    tabs: RECEIPT_STATUS_TABS,
+    onChangeTab: () => setPage(1),
+  });
   const [kind, setKind] = useState(() => visibleKinds.find(kind => kind.value === params.get('kind'))?.value);
   const [search, setSearch] = useState('');
   const [month, setMonth] = useState('');
@@ -49,19 +61,16 @@ export function ReceiptsListPage() {
     item => item.value !== 'PURCHASE' && permissions.includes(receiptCreatePermission[item.value]),
   );
   const canCreatePurchase = permissions.includes(receiptCreatePermission.PURCHASE);
+  const hasToolbarFilters = Boolean(kind || warehouseId || month || search);
+  const hasActiveFilters = Boolean(kind || status || warehouseId || month || q);
 
   return <PageContainer>
     <PageHeader title="Phiếu nhập kho" />
-      <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.documentKind))} disabled={query.isFetching || query.isError} />
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-      <CollapsibleFilters activeCount={[kind, status, warehouseId, month, search].filter(Boolean).length} className="flex flex-wrap items-end gap-4">
+      <CollapsibleFilters activeCount={[kind, warehouseId, month, search].filter(Boolean).length} className="flex flex-wrap items-end gap-4">
         <label className="space-y-1"><span className="block text-xs text-text-secondary">Loại phiếu</span>
           <Select aria-label="Loại phiếu" allowClear className="w-48" placeholder="Tất cả loại phiếu" options={visibleKinds}
             value={kind} onChange={value => { setKind(value); setPage(1); }} /></label>
-        <label className="space-y-1"><span className="block text-xs text-text-secondary">Trạng thái</span>
-          <Select aria-label="Trạng thái" allowClear className="w-40" placeholder="Tất cả trạng thái" value={status}
-            options={statuses.map(value => ({ value, label: getReceiptStatusTag(value).label }))}
-            onChange={value => { setStatus(value); setPage(1); }} /></label>
         {canListWarehouses && <label className="space-y-1"><span className="block text-xs text-text-secondary">Kho nhập</span>
           <Select aria-label="Kho nhập" allowClear className="w-44" placeholder="Tất cả kho" value={warehouseId}
             loading={warehouses.isFetching}
@@ -71,8 +80,8 @@ export function ReceiptsListPage() {
           <Select<string> aria-label="Tháng lập phiếu" allowClear showSearch optionFilterProp="label" placeholder="Tất cả các tháng" className="w-full" value={month || undefined} options={MONTH_OPTIONS} onChange={v => { setMonth(v ?? ''); setPage(1); }} /></label>
         <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-52" value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />
-        {(kind || status || warehouseId || month || search) && <Button icon={<ClearOutlined />} onClick={() => {
-          setKind(undefined); setStatus(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
+        {hasToolbarFilters && <Button icon={<ClearOutlined />} onClick={() => {
+          setKind(undefined); setWarehouseId(undefined); setMonth(''); setSearch(''); setPage(1);
         }}>Xóa lọc</Button>}
       </CollapsibleFilters>
       <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full max-[768px]:[&>a]:w-full">
@@ -86,13 +95,20 @@ export function ReceiptsListPage() {
             Kiểm hàng mua
           </Button>
         ) : null}
+        <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.documentKind))} disabled={query.isFetching || query.isError} />
       </div>
     </div>
-    {query.isError && <Alert type="error" message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
-    <div className="rounded-md border border-border-divider bg-white p-6 space-y-4">
-      <Table<GenericReceiptDocument> rowKey="_id" loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind))}
+    <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+      <Tabs
+        activeKey={activeTab}
+        className="[&_.ant-tabs-nav]:mb-0"
+        onChange={handleTabChange}
+        items={tabItems}
+      />
+      {query.isError && <Alert type="error" showIcon message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
+      <Table<GenericReceiptDocument> rowKey="_id" scroll={{ x: 'max-content' }} loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind))}
         pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
-        locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : 'Chưa có phiếu nhập kho phù hợp.' }}
+        locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : <div className="py-6"><EmptyState description={hasActiveFilters ? 'Chưa có phiếu nhập kho phù hợp.' : 'Chưa có phiếu nhập kho nào.'} /></div> }}
         columns={[
           { title: 'Số phiếu', dataIndex: 'documentNo', render: (number: string, row) =>
             <Link className="font-semibold text-brand hover:underline" to={`/receipts/${encodeURIComponent(row._id)}?kind=${row.documentKind}`}>{number}</Link> },

@@ -8,18 +8,18 @@ import {
   ClearOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { useHasPermission } from "@shared/hooks";
+import { useHasPermission, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   Alert,
   Button,
-  Card,
   Input,
   PageContainer,
   PageHeader,
   Select,
   Table,
   TableSkeleton,
+  Tabs,
   Tag,
   EmptyState,
 } from "@shared/ui";
@@ -28,10 +28,20 @@ import { formatQuantity } from "@shared/lib/format";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
-  type PurchaseOrderListItem,
 } from "@features/purchase-orders/api/purchaseOrdersApi";
+import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purchase-order.types";
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
 import { orderUnitQuantity } from "../api/purchasePresentation";
+
+const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
+  { key: "all", label: "Tất cả" },
+  { key: "open", label: "Chờ nhận", status: "OPEN" },
+  { key: "partial", label: "Nhận một phần", status: "PARTIAL" },
+  { key: "completed", label: "Đã nhận đủ", status: "COMPLETED" },
+  { key: "closed", label: "Đã đóng", status: "CLOSED" },
+  { key: "cancelled", label: "Đã hủy", status: "CANCELLED" },
+  { key: "draft", label: "Bản nháp", status: "DRAFT" },
+];
 
 export const PurchaseOrdersListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -47,9 +57,15 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const debouncedSearch = useDebounce(search.trim(), 300);
   const effectiveSearch = search.trim() ? debouncedSearch : "";
   const [supplierId, setSupplierId] = useState<string | undefined>(undefined);
-  const [statusFilter, setStatusFilter] = useState<string | undefined>(
-    undefined,
-  );
+  const {
+    activeKey: activeTab,
+    statusParam,
+    tabItems,
+    handleTabChange,
+  } = useStatusTabParam({
+    tabs: PURCHASE_ORDER_STATUS_TABS,
+    onChangeTab: () => setPage(1),
+  });
   const [outstandingFilter, setOutstandingFilter] = useState<
     "YES" | "NO" | "UNKNOWN" | undefined
   >(undefined);
@@ -69,7 +85,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         limit,
         search: effectiveSearch || undefined,
         supplierId,
-        status: statusFilter,
+        status: statusParam,
         outstanding: outstandingFilter,
         createdFrom: createdFrom || undefined,
         createdTo: createdTo || undefined,
@@ -79,11 +95,18 @@ export const PurchaseOrdersListPage: React.FC = () => {
 
   const orders = data?.data?.items || [];
   const total = data?.data?.total || 0;
+  const hasActiveFilters = Boolean(
+    effectiveSearch ||
+      supplierId ||
+      statusParam ||
+      outstandingFilter ||
+      createdFrom ||
+      createdTo,
+  );
 
   const handleClearFilters = () => {
     setSearch("");
     setSupplierId(undefined);
-    setStatusFilter(undefined);
     setOutstandingFilter(undefined);
     setCreatedFrom("");
     setCreatedTo("");
@@ -249,33 +272,6 @@ export const PurchaseOrdersListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Đơn mua hàng" icon={<ShoppingOutlined />} />
-      <ExcelExportButton
-        url="/purchase-orders"
-        title="Don mua hang"
-        params={{
-          limit,
-          search: effectiveSearch || undefined,
-          supplierId,
-          status: statusFilter,
-          outstanding: outstandingFilter,
-          createdFrom: createdFrom || undefined,
-          createdTo: createdTo || undefined,
-        }}
-        disabled={!!error || isFetching}
-      />
-
-      {error ? (
-        <Alert
-          type="error"
-          message="Không thể tải danh sách đơn mua hàng"
-          description="Vui lòng kiểm tra quyền truy cập kho hoặc làm mới lại trang."
-          action={
-            <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
-              Thử lại
-            </Button>
-          }
-        />
-      ) : null}
 
       {/* Filter & Action Bar */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
@@ -347,16 +343,52 @@ export const PurchaseOrdersListPage: React.FC = () => {
               Tạo đơn
             </Button>
           ) : null}
+          <ExcelExportButton
+            url="/purchase-orders"
+            title="Don mua hang"
+            params={{
+              limit,
+              search: effectiveSearch || undefined,
+              supplierId,
+              status: statusParam,
+              outstanding: outstandingFilter,
+              createdFrom: createdFrom || undefined,
+              createdTo: createdTo || undefined,
+            }}
+            disabled={!!error || isFetching}
+          />
         </div>
       </div>
 
-      {/* Main Table */}
-      <Card>
+      {/* Main card with status tabs and table */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+        <Tabs
+          activeKey={activeTab}
+          className="[&_.ant-tabs-nav]:mb-0"
+          onChange={handleTabChange}
+          items={tabItems}
+        />
+
+        {error ? (
+          <Alert
+            type="error"
+            showIcon
+            message="Không thể tải danh sách đơn mua hàng"
+            description="Vui lòng kiểm tra quyền truy cập kho hoặc làm mới lại trang."
+            action={
+              <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
+                Thử lại
+              </Button>
+            }
+          />
+        ) : null}
+
         <Table
           columns={columns}
           dataSource={orders}
           rowKey="id"
           loading={isFetching && orders.length > 0}
+          scroll={{ x: "max-content" }}
           pagination={{
             current: page,
             pageSize: limit,
@@ -375,11 +407,19 @@ export const PurchaseOrdersListPage: React.FC = () => {
                 ariaLabel="Đang tải danh sách đơn mua hàng"
               />
             ) : (
-              <EmptyState description="Không có đơn mua hàng phù hợp" />
+              <div className="py-6">
+                <EmptyState
+                  description={
+                    hasActiveFilters
+                      ? "Không có đơn mua hàng phù hợp với điều kiện lọc hiện tại."
+                      : "Chưa có đơn mua hàng nào."
+                  }
+                />
+              </div>
             ),
           }}
         />
-      </Card>
+      </div>
 
       {canCreate && canReadSuppliers && canReadRequests && createModalOpen && (
         <CreatePurchaseOrderModal

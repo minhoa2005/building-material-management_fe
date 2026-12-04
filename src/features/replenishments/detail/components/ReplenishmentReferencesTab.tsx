@@ -5,7 +5,7 @@ import {
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { EmptyState, Tag } from '@shared/ui';
-import type { ReplenishmentDetail } from '@features/replenishments/replenishmentTypes';
+import type { ReplenishmentDetail } from '@shared/types/replenishments/replenishment.types';
 import { formatDecimalNumber } from '../../components/replenishmentUtils';
 
 export interface ReplenishmentReferencesTabProps {

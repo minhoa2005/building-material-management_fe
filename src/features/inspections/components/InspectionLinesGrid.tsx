@@ -18,12 +18,14 @@ import type { ColumnsType } from "@shared/ui";
 import { FieldError } from "@shared/components/FieldError";
 import { useHasPermission } from "@shared/hooks";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
-import { CreateLotDialog } from "@features/lots";
+import { LotPickerModal } from "./LotPickerModal";
 import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
   InspectionContextResponse,
   InspectionLineItem,
-} from "../api/inspectionsApi";
+  InspectionDraftLine,
+  InspectionRowErrors,
+} from "@shared/types/inspections/inspection.types";
 import {
   cartonUnitOf,
   formatQty,
@@ -33,7 +35,6 @@ import {
   looseUnitError,
   sumQuantities,
   unitFactor,
-  type InspectionDraftLine,
 } from "./inspectionQuantities";
 
 /** API limit for one inspection record. */
@@ -51,18 +52,6 @@ export interface InspectionLinesGridProps {
   errors?: InspectionRowErrors;
   quantityErrors?: Record<string, string>;
 }
-
-export type InspectionRowErrors = Record<
-  string,
-  {
-    poLineId?: string;
-    handlingNote?: string;
-    lotId?: string;
-    enteredUnit?: string;
-    destinationLocationId?: string;
-    ownershipDecision?: string;
-  }
->;
 
 const QUALITY_LABELS: Record<InspectionLineItem["qualityCode"], string> = {
   GOOD: "Đạt chuẩn",
@@ -114,7 +103,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 }) => {
   const canCreateLot = useHasPermission("product_lot:create");
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
-  const [lotMenuRow, setLotMenuRow] = useState<string | null>(null);
   const latestLines = useRef(lines);
   useEffect(() => { latestLines.current = lines; }, [lines]);
   const receivingLocations = (context?.locations ?? [])
@@ -254,15 +242,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     )
       return;
     const firstPoLine = context.lines[0];
-    const availableBatches =
-      context.batches?.filter((b) => b.productId === firstPoLine.productId) ||
-      [];
 
     const newLine: InspectionDraftLine = {
       uiKey: crypto.randomUUID(),
       poLineId: firstPoLine._id,
-      // Only an unambiguous lot is preselected; staff pick the printed lot otherwise.
-      lotId: availableBatches.length === 1 ? availableBatches[0].id : "",
+      // QĐ-01: no lot until the worker confirms the number printed on the carton.
+      lotId: "",
       enteredQty: "",
       enteredUnit: baseUnitOf(firstPoLine._id),
       qualityCode: "GOOD",
@@ -345,16 +330,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               size="small"
               className="w-full text-(length:--font-size-sm) font-medium"
               onChange={(newPoLineId) => {
-                const newPoLine = context?.lines?.find((l) =>
-                  Boolean(l && l._id === newPoLineId),
-                );
-                const batches =
-                  context?.batches?.filter((b) =>
-                    Boolean(b && b.productId === newPoLine?.productId),
-                  ) || [];
                 handleUpdateLine(idx, {
                   poLineId: newPoLineId as string,
-                  lotId: batches.length === 1 ? batches[0].id : "",
+                  lotId: "",
                   enteredUnit: baseUnitOf(newPoLineId as string),
                 });
               }}
@@ -390,15 +368,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       key: "lotId",
       width: 150,
       render: (_, line, idx) => {
-        const poLine = context?.lines?.find((l) =>
-          Boolean(l && l._id === line.poLineId),
-        );
-        const productBatches =
-          context?.batches?.filter((b) =>
-            Boolean(b && b.productId === poLine?.productId),
-          ) || [];
-        const lineErr = errors[inspectionRowKey(line, idx)];
-
         if (readOnly) {
           return (
             <span className="text-text-main text-(length:--font-size-md)">
@@ -407,51 +376,22 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           );
         }
 
+        const batch = context?.batches?.find((b) => b?.id === line.lotId);
+        const lotErr = errors[inspectionRowKey(line, idx)]?.lotId;
         return (
-          <FieldError error={lineErr?.lotId} compact>{(aria) => <Select
-              {...aria}
-              aria-label="Chọn số lô"
-              size="small"
-              value={line.lotId || undefined}
-              placeholder="Chọn số lô..."
-              notFoundContent="Chưa có lô"
-              popupMatchSelectWidth={false}
-              // Controlled so "Thêm lô mới" can close the menu; focus stays in the Select, so blur never fires.
-              open={lotMenuRow === inspectionRowKey(line, idx)}
-              onOpenChange={(next) => setLotMenuRow(next ? inspectionRowKey(line, idx) : null)}
-              onChange={(val) => handleLotChange(idx, val as string)}
-              status={lineErr?.lotId ? "error" : undefined}
-              className="w-full text-(length:--font-size-md)"
-              options={productBatches.map((b) => ({
-                value: b.id,
-                label: `${b.manufacturerLot} (${b.piecesPerCarton}/thùng)`,
-              }))}
-              popupRender={(menu) => (
-                <>
-                  {canCreateLot && poLine && (
-                    <div
-                      className="border-b border-border-divider p-1"
-                      onMouseDown={(e) => e.preventDefault()}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        block
-                        leftIcon={<PlusOutlined />}
-                        className="!justify-start text-(length:--font-size-sm) font-medium text-brand"
-                        onClick={() => {
-                          setLotMenuRow(null);
-                          setLotDialogKey(inspectionRowKey(line, idx));
-                        }}
-                      >
-                        Thêm lô mới
-                      </Button>
-                    </div>
-                  )}
-                  {menu}
-                </>
-              )}
-            />}</FieldError>
+          <FieldError error={lotErr} compact>{(aria) => <Button
+            {...aria}
+            size="small"
+            variant="outline"
+            block
+            danger={Boolean(lotErr)}
+            className="!justify-start text-(length:--font-size-md)"
+            onClick={() => setLotDialogKey(inspectionRowKey(line, idx))}
+          >
+            {batch
+              ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/thùng)`
+              : (line.lotId && line.lotLabelSnapshot) || "Chọn số lô..."}
+          </Button>}</FieldError>
         );
       },
     },
@@ -479,10 +419,10 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 status={quantityError ? "error" : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
+                onBlur={() => handleUpdateLine(idx, { quantityTouched: true })}
                 onChange={(e) =>
                   handleUpdateLine(idx, {
                     enteredQty: e.target.value,
-                    quantityTouched: true,
                   })
                 }
               />}</FieldError>
@@ -760,9 +700,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   const lotDialogLine = lines.find((line, index) => inspectionRowKey(line, index) === lotDialogKey);
   const lotDialogPoLine = context?.lines?.find((line) => line?._id === lotDialogLine?.poLineId);
   // Batches come back in insertion order, so the last one is the newest spec for this product.
-  const lotDialogDefaults = context?.batches
-    ?.filter((b) => b?.productId === lotDialogPoLine?.productId)
-    .at(-1);
+  const lotDialogBatches =
+    context?.batches?.filter((b) => b?.productId === lotDialogPoLine?.productId) ?? [];
 
   if (!readOnly) {
     columns.push({
@@ -847,7 +786,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       )}
 
       {lotDialogPoLine && lotDialogKey !== null && (
-        <CreateLotDialog
+        <LotPickerModal
           product={{
             id: lotDialogPoLine.productId,
             label:
@@ -858,15 +797,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 .filter(Boolean)
                 .join(", ") || lotDialogPoLine.productId,
           }}
-          defaults={
-            lotDialogDefaults && {
-              fromLot: lotDialogDefaults.manufacturerLot,
-              piecesPerCarton: lotDialogDefaults.piecesPerCarton,
-              cartonLengthMm: lotDialogDefaults.cartonLengthMm,
-              cartonWidthMm: lotDialogDefaults.cartonWidthMm,
-              cartonHeightMm: lotDialogDefaults.cartonHeightMm,
-            }
-          }
+          batches={lotDialogBatches}
+          canCreate={canCreateLot}
+          onSelect={(lotId) => {
+            const index = lines.findIndex((line, position) => inspectionRowKey(line, position) === lotDialogKey);
+            handleLotChange(index, lotId);
+            setLotDialogKey(null);
+          }}
           onClose={() => setLotDialogKey(null)}
           onCreated={(lot) => handleLotCreated(lotDialogKey, lotDialogPoLine._id, lot)}
         />

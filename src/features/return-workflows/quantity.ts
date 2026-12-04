@@ -1,6 +1,7 @@
 import { m3ToMm3 } from '@shared/lib/units';
 import { formatScaled6, normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
 import type { LookupRow } from './api';
+import type { ReceiptPackaging } from '@shared/types/receipts/receipt-form.types';
 
 // Match the API's six-decimal quantity contract without floating-point rounding.
 export function quantityUnits(value: string): bigint | undefined {
@@ -20,8 +21,7 @@ export const receiptPackagingOptions = [
   { value: 'SEALED', label: 'Thùng nguyên' },
   { value: 'OPEN', label: 'Thùng đã mở' },
   { value: 'LOOSE', label: 'Hàng lẻ' },
-] as const;
-export type ReceiptPackaging = typeof receiptPackagingOptions[number]['value'];
+] as const satisfies ReadonlyArray<{ value: ReceiptPackaging; label: string }>;
 
 /** Measured volume is entered in m³ (29/11/2026); the API keeps mm³ with six decimals. */
 export function volumeError(valueM3: string | undefined): string | undefined {
@@ -56,7 +56,7 @@ export function returnRequestUnits(source?: ReturnQuantitySource): (UnitDescript
 export function normalizeReturnRequestQuantity(value: string | undefined, unitCode: string | undefined, source?: ReturnQuantitySource) {
   const unit = returnRequestUnits(source).find(entry => entry.code === (unitCode ?? 'BASE'));
   if (!unit) return { qtyBase: '', error: 'Chọn đơn vị của dòng chứng từ nguồn.' };
-  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false);
+  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false, { legacy: true });
   return {
     qtyBase: normalized.qtyBase,
     error: normalized.error || quantityError(normalized.qtyBase, source?.availableQty ?? undefined, false, source?.wholeBaseUnits),

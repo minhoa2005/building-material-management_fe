@@ -48,6 +48,7 @@ it('preserves quality and decision when splitting and confirms both accepted lin
   </Routes></MemoryRouter></Provider>);
   const initialInput = await screen.findByLabelText('Thực nhận');
   expect(initialInput).toHaveValue('');
+  await pickLot('lô a');
   fireEvent.change(initialInput, { target: { value: '8' } });
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
   const qtyInputs = screen.getAllByLabelText('Thực nhận');
@@ -63,11 +64,24 @@ it('preserves quality and decision when splitting and confirms both accepted lin
     ],
   }));
   expect(createBody).toMatchObject({ lines: [
-    { enteredQty: '8', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
-    { enteredQty: '8', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+    { lotId: 'lot', enteredQty: '8', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
+    { lotId: 'lot', enteredQty: '8', enteredUnit: 'Viên', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', receivingLocationId: 'yard' },
   ] });
   expect(await screen.findByText('/receipts/receipt?kind=PURCHASE')).toBeInTheDocument();
 });
+
+// QĐ-01 (02/12/2026): the lot cell is a button that opens a picker keyed by the lot number printed on the carton.
+async function openLotPicker(row = 0) {
+  fireEvent.click((await screen.findAllByRole('button', { name: /Chọn số lô/ }))[row]);
+  const dialog = await screen.findByRole('dialog');
+  return { dialog, lotNo: within(dialog).getByRole('textbox', { name: 'Số lô in trên thùng' }) };
+}
+async function pickLot(printed: string, row = 0) {
+  const { dialog, lotNo } = await openLotPicker(row);
+  fireEvent.change(lotNo, { target: { value: printed } });
+  fireEvent.click(await within(dialog).findByRole('button', { name: /Chọn lô này/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+}
 
 const user = () => localStorage.setItem('tile_erp_user', JSON.stringify({
   role: 'warehouse', permissions: ['goods_receipt_inspection:create', 'goods_receipt_inspection:update'],
@@ -110,7 +124,7 @@ it('keeps errors attached to their own rows when removing one of two splits', as
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
   const [, second] = screen.getAllByLabelText('Thực nhận');
   fireEvent.change(second, { target: { value: '4' } });
-  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   expect(first).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
   expect(second).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
 
@@ -134,6 +148,7 @@ it('uses the reduced inspection options and clears the receiving bay when holdin
     }),
   );
   renderForm('/inspections/create?poId=po');
+  await pickLot('lô a');
   fireEvent.change(await screen.findByLabelText('Thực nhận'), { target: { value: '5' } });
   await selectOption('Vị trí tiếp nhận', 'YARD-OTHER');
   await selectOption('Quyết định xử lý', 'Tạm giữ', ['Nhận hàng', 'Tạm giữ']);
@@ -241,6 +256,7 @@ it('retries an uncertain draft save with the same creation key, then opens the s
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
   expect(qtyInput).toHaveValue('');
+  await pickLot('lô a');
   fireEvent.change(qtyInput, { target: { value: '16' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   fireEvent.click(await screen.findByRole('button', { name: /Thử lại/ }));
@@ -258,6 +274,7 @@ it('blocks a fractional carton count on save before the debounce fires', async (
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
   expect(qtyInput).toHaveValue('');
+  await pickLot('lô a');
   fireEvent.change(qtyInput, { target: { value: '16' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị' }));
   const unitOptions = await screen.findAllByText('Thùng');
@@ -272,7 +289,7 @@ it('blocks a fractional carton count on save before the debounce fires', async (
   expect(qtyInput).toHaveAccessibleDescription(/Số thùng phải là số nguyên/);
 });
 
-it('shows the detailed quantity error after typing pauses and clears it after a valid edit', async () => {
+it('shows the detailed quantity error after leaving the quantity field and clears it after a valid edit', async () => {
   user();
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
@@ -281,23 +298,26 @@ it('shows the detailed quantity error after typing pauses and clears it after a 
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
   const qtyCell = within(qtyInput.closest('td')!);
+  await pickLot('lô a');
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
   fireEvent.change(qtyInput, { target: { value: '3' } });
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
 
-  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
+  fireEvent.blur(qtyInput);
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
   expect(qtyInput).toHaveAccessibleDescription(/Hàng nguyên thùng phải đủ số viên/);
   const warning = qtyCell.getByRole('button', { name: 'Giá trị không hợp lệ' });
   fireEvent.mouseEnter(warning);
   expect(await screen.findByRole('tooltip', {}, { timeout: 3000 })).toHaveTextContent(/Hàng nguyên thùng phải đủ số viên/);
 
   fireEvent.change(qtyInput, { target: { value: '4' } });
-  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
-  await waitFor(() => expect(qtyInput).not.toHaveAttribute('aria-invalid'), { timeout: 5000 });
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
   expect(qtyCell.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
 
   fireEvent.change(qtyInput, { target: { value: '' } });
-  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
+  fireEvent.blur(qtyInput);
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
   expect(qtyInput).toHaveAccessibleDescription(/Nhập số lớn hơn 0/);
 });
 
@@ -548,6 +568,7 @@ it('blocks confirming loose goods in cartons with inline unit error and confirms
     </Provider>,
   );
   const qtyInput = await screen.findByLabelText('Thực nhận');
+  await pickLot('lô a');
   const unitSelect = screen.getByRole('combobox', { name: 'Đơn vị' });
   fireEvent.change(qtyInput, { target: { value: '4' } });
   await selectOption('Đơn vị', 'Thùng');
@@ -688,7 +709,7 @@ it('shows custody and rejected totals only when lines have non-zero quantities',
   expect(screen.getByText('Từ chối:')).toBeInTheDocument();
 });
 
-it('creates a lot from the lot selector, reloads the context and selects the new lot on that line', async () => {
+it('creates a lot in the picker when the printed lot number is new, reloads the context and selects it', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: [
     'goods_receipt_inspection:create', 'goods_receipt_inspection:update', 'product_lot:create',
   ] }));
@@ -711,38 +732,112 @@ it('creates a lot from the lot selector, reloads the context and selects the new
   );
   renderForm('/inspections/create?poId=po');
 
-  const lotSelect = await screen.findByRole('combobox', { name: 'Chọn số lô' });
-  fireEvent.mouseDown(lotSelect);
-  fireEvent.click(await screen.findByRole('button', { name: /Thêm lô mới/ }));
+  const { dialog, lotNo } = await openLotPicker();
+  fireEvent.change(lotNo, { target: { value: '  L-NEW ' } });
+  // No lot of this product matches, so the lot fields open right below with the newest carton spec prefilled.
+  expect(within(dialog).queryByRole('button', { name: /Chọn lô này/ })).not.toBeInTheDocument();
+  expect(await within(dialog).findByLabelText('Dài (m)')).toHaveValue('0.62');
+  fireEvent.change(within(dialog).getByLabelText('Viên / thùng'), { target: { value: '6' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Lưu/ }));
+  // Tone and calibre are required for a verified lot.
+  expect(await within(dialog).findAllByRole('alert')).not.toHaveLength(0);
+  expect(created).toBeUndefined();
+  fireEvent.change(within(dialog).getByLabelText('Tông màu'), { target: { value: ' B08 ' } });
+  fireEvent.change(within(dialog).getByLabelText('Cỡ gạch (Calibre)'), { target: { value: 'C2' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Lưu/ }));
 
-  expect(await screen.findByText('Gạch 600', { selector: '.ant-modal *' })).toBeInTheDocument();
-  // Carton spec is prefilled from the newest lot of the same product.
-  expect(screen.getByLabelText('Dài (m)')).toHaveValue('0.62');
-  fireEvent.change(screen.getByLabelText('Số lô nhà máy'), { target: { value: ' L-NEW ' } });
-  fireEvent.change(screen.getByLabelText('Tông màu'), { target: { value: ' B08 ' } });
-  fireEvent.change(screen.getByLabelText('Cỡ gạch (Calibre)'), { target: { value: 'C2' } });
-  fireEvent.change(screen.getByLabelText('Viên / thùng'), { target: { value: '6' } });
-  fireEvent.click(screen.getByRole('button', { name: /Chọn lô/ }));
-
-  await waitFor(() => expect(lotSelect.closest('.ant-select-content')).toHaveTextContent('L-NEW (6/thùng)'));
-  expect(created).toEqual({
+  await waitFor(() => expect(created).toEqual({
     productId: 'product', manufacturerLot: 'L-NEW', identificationStatus: 'VERIFIED', tone: 'B08', calibre: 'C2', piecesPerCarton: 6,
     cartonLengthMm: '620', cartonWidthMm: '620', cartonHeightMm: '90',
-  });
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Chọn lô/ })).not.toBeInTheDocument());
+  }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(await screen.findByRole('button', { name: /L-NEW/ })).toBeInTheDocument();
 });
 
-it('hides "Thêm lô mới" without product_lot:create', async () => {
+it('matches an existing lot ignoring case and extra spaces, shows its spec and selects it', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => wrap({
+      purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
+      quantities: [{ lineId: 'po-line', acceptanceHeadroomQtyBase: '10' }],
+      locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+      batches: [
+        { id: 'lot', productId: 'product', manufacturerLot: 'AB  12', tone: 'B08', calibre: 'C2', piecesPerCarton: 4 },
+        { id: 'other-product-lot', productId: 'other', manufacturerLot: 'XY 9', tone: 'Z1', calibre: 'C9', piecesPerCarton: 9 },
+      ],
+      products: [{ id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' }], cartonUnits: ['Thùng'],
+    })),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const { dialog, lotNo } = await openLotPicker();
+  fireEvent.change(lotNo, { target: { value: ' ab 12 ' } });
+  expect(await within(dialog).findByText('B08')).toBeInTheDocument();
+  expect(within(dialog).getByText('C2')).toBeInTheDocument();
+  expect(within(dialog).getByText(/4/)).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Chọn lô này/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const selectedButton = screen.getByRole('button', { name: /AB\s+12/ });
+  expect(selectedButton).toBeInTheDocument();
+
+  // A lot of another product on the PO never matches this line.
+  fireEvent.click(selectedButton);
+  const reopenedDialog = await screen.findByRole('dialog');
+  const reopenedLotNo = within(reopenedDialog).getByRole('textbox', { name: 'Số lô in trên thùng' });
+  fireEvent.change(reopenedLotNo, { target: { value: 'xy 9' } });
+  await waitFor(() => expect(within(reopenedDialog).queryByRole('button', { name: /Chọn lô này/ })).not.toBeInTheDocument());
+});
+
+it('does not choose the only lot of a product until the worker confirms it', async () => {
   user();
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
     http.get('*/purchase-orders/po/inspection-context', () => context('10')),
   );
   renderForm('/inspections/create?poId=po');
+  const button = (await screen.findAllByRole('button', { name: /Chọn số lô/ }))[0];
+  expect(button).not.toHaveTextContent('Lô A');
+});
 
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Chọn số lô' }));
-  expect(await screen.findByText('Lô A (4/thùng)', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Thêm lô mới/ })).not.toBeInTheDocument();
+it('shows the server message when the new lot already exists and keeps the picker open', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: [
+    'goods_receipt_inspection:create', 'goods_receipt_inspection:update', 'product_lot:create',
+  ] }));
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+    http.post('*/lots', () => HttpResponse.json(
+      { success: false, message: 'Lô nhà máy này đã tồn tại cho sản phẩm' }, { status: 409 },
+    )),
+  );
+  renderForm('/inspections/create?poId=po');
+  const { dialog, lotNo } = await openLotPicker();
+  fireEvent.change(lotNo, { target: { value: 'L-UNKNOWN' } });
+  fireEvent.change(await within(dialog).findByLabelText('Tông màu'), { target: { value: 'B08' } });
+  fireEvent.change(within(dialog).getByLabelText('Cỡ gạch (Calibre)'), { target: { value: 'C2' } });
+  fireEvent.change(within(dialog).getByLabelText('Viên / thùng'), { target: { value: '4' } });
+  fireEvent.change(within(dialog).getByLabelText('Dài (m)'), { target: { value: '0.62' } });
+  fireEvent.change(within(dialog).getByLabelText('Rộng (m)'), { target: { value: '0.62' } });
+  fireEvent.change(within(dialog).getByLabelText('Cao (m)'), { target: { value: '0.09' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Lưu/ }));
+  expect(await screen.findByText(/Lô nhà máy này đã tồn tại/)).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('offers no lot creation without product_lot:create', async () => {
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+  );
+  renderForm('/inspections/create?poId=po');
+  const { dialog, lotNo } = await openLotPicker();
+  fireEvent.change(lotNo, { target: { value: 'L-UNKNOWN' } });
+  await waitFor(() => expect(within(dialog).queryByLabelText('Tông màu')).not.toBeInTheDocument());
+  expect(within(dialog).queryByRole('button', { name: /^Lưu/ })).not.toBeInTheDocument();
+  fireEvent.change(lotNo, { target: { value: 'lô a' } });
+  expect(await within(dialog).findByRole('button', { name: /Chọn lô này/ })).toBeInTheDocument();
 });
 
 it('shows correction blockers with document links and locks submit when preflight is blocked', async () => {
@@ -1159,3 +1254,74 @@ it('uses the reduced quality, packaging and custody options when correcting a co
   });
   expect((correctionBody as { lines: Array<Record<string, unknown>> }).lines[0]).not.toHaveProperty('receivingLocationId');
 });
+
+// QĐ-08 (02/12/2026): a confirmed inspection whose receipts are still drafts is reopened for editing.
+const confirmedInspection = (capabilities: Record<string, boolean>, workflowStatus = 'CONFIRMED') => wrap({
+  _id: 'confirmed', documentNo: 'GIN-CONFIRMED', version: 8, workflowStatus, capabilities,
+  header: { warehouseId: 'wh', purchaseOrderId: 'po', arrivedAt: '2026-11-12T01:00:00.000Z' },
+  items: [{
+    _id: 'item-1', lineNo: 1, lotId: 'lot', enteredQty: '2', enteredUnit: 'Thùng', baseUnitSnapshot: 'Viên', qtyBase: '8',
+    details: { poLineId: 'po-line', qualityCode: 'GOOD', ownershipDecision: 'ACCEPT', packagingCondition: 'SEALED', receivingLocationId: 'yard' },
+  }],
+});
+
+it('reopens a confirmed inspection with a reason and returns to draft editing', async () => {
+  user();
+  let reopened = false;
+  let body: Record<string, unknown> | undefined;
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => reopened
+      ? confirmedInspection({ edit: true, confirm: true }, 'DRAFT')
+      : confirmedInspection({ reopen: true, correct: false })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+    http.post('*/goods-inspections/confirmed/reopen', async ({ request }) => {
+      body = await request.json() as Record<string, unknown>;
+      reopened = true;
+      return wrap({ id: 'confirmed', version: 9, workflowStatus: 'DRAFT' });
+    }),
+  );
+  renderForm('/inspections/confirmed');
+  expect(screen.queryByRole('button', { name: /Sửa kết quả kiểm/ })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: /Mở lại phiếu kiểm/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+  expect(await within(dialog).findByText('Vui lòng nhập lý do.')).toBeInTheDocument();
+  expect(body).toBeUndefined();
+  fireEvent.change(within(dialog).getByLabelText('Lý do *'), { target: { value: ' Đếm sai số thùng ' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận/ }));
+
+  await waitFor(() => expect(body).toMatchObject({ expectedVersion: 8, expectedPoVersion: 5, reason: 'Đếm sai số thùng' }));
+  expect(body?.operationKey).toEqual(expect.any(String));
+  expect(await screen.findByLabelText('Thực nhận')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Mở lại phiếu kiểm/ })).not.toBeInTheDocument();
+});
+
+it('offers only "Sửa kết quả kiểm" when the server allows correction but not reopening', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => confirmedInspection({ reopen: false, correct: true })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+  );
+  renderForm('/inspections/confirmed');
+  expect(await screen.findByRole('button', { name: /Sửa kết quả kiểm/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Mở lại phiếu kiểm/ })).not.toBeInTheDocument();
+});
+
+it('hides both reopen and correction actions when a receipt is posted', async () => {
+  user();
+  server.use(
+    http.get('*/goods-inspections/confirmed', () => confirmedInspection({ reopen: false, correct: false })),
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('16')),
+    http.get('*/purchase-documents/confirmed/evidence', () => wrap({ items: [] })),
+  );
+  renderForm('/inspections/confirmed');
+  expect(await screen.findByText('GIN-CONFIRMED')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Mở lại phiếu kiểm/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Sửa kết quả kiểm/ })).not.toBeInTheDocument();
+});
+

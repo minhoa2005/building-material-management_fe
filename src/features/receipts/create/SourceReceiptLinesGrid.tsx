@@ -4,15 +4,10 @@ import { Input, Select, Table } from '@shared/ui';
 import { formatCartons, ProductSpecificationCell } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
-import { receiptPackagingOptions, type ReceiptPackaging } from '@features/return-workflows/quantity';
-import type { GoodsReceiptKind, SourceQuality } from '../api/receiptsApi';
+import { receiptPackagingOptions } from '@features/return-workflows/quantity';
+import type { EligibleLine, Entry, SourceKind, SourceLineErrors } from '@shared/types/receipts/receipt-form.types';
+import type { SourceQuality } from '@shared/types/receipts/receipt.types';
 
-export type SourceKind = Exclude<GoodsReceiptKind, 'PURCHASE' | 'OTHER'>;
-export type EligibleLine = {
-  id: string; productName: string; productImageUrl?: string; productSku?: string; lot: string; unit?: string; whole?: boolean; perPackage?: string;
-  variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
-};
-export type Entry = { quantity: string; invalidQuantity?: boolean; quality: SourceQuality; locationId?: string; packaging: ReceiptPackaging; volume: string; damageReason: string };
 export const initialEntry = (line: EligibleLine, blank = false): Entry => ({
   quantity: blank ? '' : line.variants[0].remaining, quality: line.variants[0].quality,
   packaging: line.variants[0].packaging, volume: '', damageReason: '',
@@ -24,10 +19,9 @@ export function allowedLocation(kind: SourceKind, quality: SourceQuality, locati
   return location.kind === 'RECEIVING' || (kind !== 'TRANSFER' && location.kind === 'STORAGE');
 }
 
-export type SourceLineErrors = Partial<Record<"quantity" | "quality" | "location" | "packaging" | "volume", string>>;
-
-export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors }: {
+export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors, onQuantityBlur }: {
   kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;
+  onQuantityBlur: (id: string) => void;
   locations: WarehouseLocationOption[]; disabled: boolean; errors?: Record<string, SourceLineErrors>;
 }) {
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
@@ -41,7 +35,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
         <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
-          value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
+          documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
         {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
           1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
         </div>}

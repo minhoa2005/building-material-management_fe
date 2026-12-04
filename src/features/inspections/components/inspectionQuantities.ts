@@ -1,15 +1,10 @@
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
-import { formatViQty } from '@shared/lib/unitQuantity';
-import { quantityError } from "@features/return-workflows/quantity";
+import { formatViQty, normalizeQuantity, readDocumentDecimal } from '@shared/lib/unitQuantity';
 import type {
   InspectionContextResponse,
   InspectionLineItem,
-} from "../api/inspectionsApi";
-
-export type InspectionDraftLine = InspectionLineItem & {
-  quantityTouched?: boolean;
-  uiKey?: string;
-};
+  InspectionDraftLine,
+} from "@shared/types/inspections/inspection.types";
 
 export const inspectionRowKey = (line: InspectionDraftLine, index: number) =>
   line.uiKey ?? line.id ?? line._id ?? String(index);
@@ -18,7 +13,7 @@ type Ctx = InspectionContextResponse | undefined;
 type LineRef = Pick<
   InspectionLineItem,
   "poLineId" | "lotId" | "enteredQty" | "enteredUnit"
->;
+> & Pick<InspectionDraftLine, "savedConversion">;
 
 const poLineOf = (context: Ctx, poLineId: string) =>
   context?.lines?.find((row) => row?._id === poLineId);
@@ -48,13 +43,17 @@ export function lineUnit(
 /** Base units per one `unit` for this line, or undefined when the ratio is not known to the UI. */
 export function unitFactor(
   context: Ctx,
-  line: Pick<LineRef, "poLineId" | "lotId">,
+  line: Pick<LineRef, "poLineId" | "lotId" | "savedConversion">,
   unit: string,
 ) {
   const poLine = poLineOf(context, line.poLineId);
   const baseUnit = productOf(context, poLine?.productId)?.baseUnit ?? poLine?.baseUnitSnapshot;
   if (!unit) return undefined;
   if (unit === baseUnit) return new ExactDecimal(1);
+  const saved = line.savedConversion;
+  if (saved && saved.lotId === line.lotId && saved.enteredUnit === unit) {
+    return parseExactDecimal(saved.baseUnitsPerUnit);
+  }
   const ratio = context?.cartonUnits?.includes(unit)
     ? context.batches?.find((row) => row?.id === line.lotId)?.piecesPerCarton
     : unit === (poLine?.enteredUomCodeSnapshot ?? poLine?.enteredUnit)
@@ -64,18 +63,26 @@ export function unitFactor(
   return factor?.gt(0) ? factor : undefined;
 }
 
+function packagingFactor(context: Ctx, line: LineRef) {
+  const saved = line.savedConversion;
+  if (saved && saved.lotId === line.lotId && saved.enteredUnit === lineUnit(context, line)) {
+    return parseExactDecimal(saved.piecesPerCarton);
+  }
+  return parseExactDecimal(context?.batches?.find((row) => row?.id === line.lotId)?.piecesPerCarton);
+}
+
 /** Base-unit and m² equivalents of a counted quantity. */
 export function lineQuantities(context: Ctx, line: LineRef) {
   const poLine = poLineOf(context, line.poLineId);
   const product = productOf(context, poLine?.productId);
   const factor = unitFactor(context, line, lineUnit(context, line));
-  const entered = parseExactDecimal(line.enteredQty.trim() || "0");
+  const entered = readDocumentDecimal(line.enteredQty.trim() || "0", { allowZero: true }).value;
   const base = factor && entered?.mul(factor);
   const pieceArea = product?.baseUnit === "M2"
     ? new ExactDecimal(1)
     : exactOrZero(product?.lengthMm).mul(exactOrZero(product?.widthMm)).div(1_000_000);
   const baseUnit = product?.baseUnit ?? poLine?.baseUnitSnapshot ?? "";
-  const perCarton = parseExactDecimal(context?.batches?.find((row) => row?.id === line.lotId)?.piecesPerCarton);
+  const perCarton = packagingFactor(context, line);
   const cartonUnit = cartonUnitOf(context, baseUnit);
   const hasPackaging = Boolean(cartonUnit) && perCarton?.gt(0);
   return {
@@ -114,47 +121,60 @@ export function looseUnitError(
   return undefined;
 }
 
+function inspectionLineQuantity(context: InspectionContextResponse, row: InspectionDraftLine) {
+  const poLine = poLineOf(context, row.poLineId);
+  const product = productOf(context, poLine?.productId);
+  const baseUnit = product?.baseUnit ?? poLine?.baseUnitSnapshot;
+  const unit = lineUnit(context, row);
+  const isCarton = unit !== baseUnit && context.cartonUnits?.includes(unit) === true;
+  const ratio = unitFactor(context, row, unit);
+  const result = normalizeQuantity(row.enteredQty, {
+    basePerUnit: ratio?.toFixed(),
+    isBase: unit === baseUnit,
+    isCarton,
+  }, (product?.wholeBaseUnits ?? poLine?.productSpec?.wholeBaseUnits) === true);
+  if (result.error) {
+    return { ...result, error: row.enteredQty.trim() ? result.error : "Nhập số lớn hơn 0." };
+  }
+  if (baseUnit && unit !== baseUnit && !isCarton) {
+    return { ...result, error: "Kiểm hàng đếm theo thùng hoặc đơn vị gốc" };
+  }
+  if (isCarton && !ratio && row.lotId) return { ...result, error: "Thiếu hệ số quy đổi." };
+  const packaging = packagingFactor(context, row);
+  const error = (row.packagingCondition === "SEALED" && packaging?.gt(0) &&
+      !exactOrZero(result.qtyBase).mod(packaging).isZero()
+      ? "Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
+      : undefined);
+  return { ...result, error };
+}
+
 export function inspectionQuantityErrors(
   context: InspectionContextResponse,
   lines: InspectionDraftLine[],
   includeUntouched = true,
+  confirm = true,
 ) {
-  const quantities = lines.map((row) => lineQuantities(context, row));
   const accepted = new Map<string, InstanceType<typeof ExactDecimal>>();
-  lines.forEach((row, index) => {
-    if (row.ownershipDecision !== "ACCEPT") return;
-    accepted.set(
-      row.poLineId,
-      (accepted.get(row.poLineId) ?? new ExactDecimal(0)).plus(quantities[index].base ?? 0),
-    );
-  });
-
+  const validAccepted: { index: number; poLineId: string }[] = [];
   const errors: Record<number, string> = {};
   lines.forEach((row, index) => {
-    if (!includeUntouched && !row.enteredQty && !row.quantityTouched) return;
-    const { cartonUnit, loose } = quantities[index];
-    const hasLooseUnitError = Boolean(looseUnitError(context, row));
-    const headroom = exactOrZero(
-      context.quantities?.find((quantity) => quantity?.lineId === row.poLineId)
-        ?.acceptanceHeadroomQtyBase ?? 0,
-    );
-    const error =
-      quantityError(row.enteredQty) ??
-      (!hasLooseUnitError &&
-      cartonUnit &&
-      row.enteredUnit === cartonUnit &&
-      !parseExactDecimal(row.enteredQty)?.isInteger()
-        ? "Số thùng phải là số nguyên, nhập phần lẻ ở dòng riêng"
-        : undefined) ??
-      (row.packagingCondition === "SEALED" && loose !== "0"
-        ? "Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
-        : undefined) ??
-      (row.ownershipDecision === "ACCEPT" &&
-      accepted.get(row.poLineId)?.gt(headroom)
-        ? "Tổng nhận vượt số lượng đơn mua còn lại"
-        : undefined);
-    if (error) errors[index] = error;
+    if (looseUnitError(context, row)) return; // The unit field owns this error.
+    const quantity = inspectionLineQuantity(context, row);
+    if (quantity.error) {
+      if (includeUntouched || row.quantityTouched) errors[index] = quantity.error;
+      return;
+    }
+    if (!confirm || row.ownershipDecision !== "ACCEPT") return;
+    accepted.set(row.poLineId, (accepted.get(row.poLineId) ?? new ExactDecimal(0)).plus(quantity.qtyBase));
+    validAccepted.push({ index, poLineId: row.poLineId });
   });
+
+  for (const { index, poLineId } of validAccepted) {
+    const headroom = context.quantities?.find((quantity) => quantity?.lineId === poLineId)?.acceptanceHeadroomQtyBase;
+    if (headroom != null && accepted.get(poLineId)?.gt(headroom)) {
+      errors[index] = "Tổng nhận vượt số lượng đơn mua còn lại";
+    }
+  }
   return errors;
 }
 

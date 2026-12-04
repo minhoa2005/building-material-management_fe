@@ -20,21 +20,15 @@ import {
 } from "@shared/ui";
 import {
   useGetReplenishmentSourceOptionsQuery,
-  type ReplenishmentSourceDocument,
-  type ReplenishmentSourceDocItem,
 } from "../api/replenishmentsApi";
-import type { ReplenishmentSourceInput } from "../replenishmentTypes";
+import type {
+  ReplenishmentSourceDocument,
+  ReplenishmentSourceDocItem,
+  ReplenishmentSourceInput,
+  SourceSelectionResult,
+} from "@shared/types/replenishments/replenishment.types";
 
 export type SourceDocType = "stocktakes" | "saleorders";
-
-export interface SourceSelectionResult {
-  source: ReplenishmentSourceInput;
-  docInfo: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
-}
 
 export interface ReplenishmentSourceSelectModalProps {
   open: boolean;

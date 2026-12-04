@@ -14,6 +14,13 @@ export function refOf(
     ?.documentId;
 }
 
+export function commandConflict(error: unknown) {
+  return Boolean(error && typeof error === "object" && (
+    ("status" in error && error.status === 409) ||
+    ("originalStatus" in error && error.originalStatus === 409)
+  ));
+}
+
 export function uncertainCommand(error: unknown) {
   if (!error || typeof error !== "object" || !("status" in error)) return true;
   const status =

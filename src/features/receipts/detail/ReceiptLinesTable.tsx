@@ -3,7 +3,7 @@ import { Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatQuantity, summarizeQuantitiesByUnit } from '@shared/lib';
 import { ProductSpecificationCell, formatCartons, useProductSpecLookup } from '@shared/components';
-import type { ReceiptLineItem } from '../api/receiptsApi';
+import type { ReceiptLineItem } from '@shared/types/receipts/receipt.types';
 import { getQualityTag } from './utils';
 
 export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {

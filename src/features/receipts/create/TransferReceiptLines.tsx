@@ -3,28 +3,20 @@ import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { useState } from 'react';
 import { DeleteOutlined, DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, Card, Input, Select, Table } from '@shared/ui';
-import { formatCartons, joinCartons } from '@shared/components';
+import { formatCartons } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
-import { quantityUnits } from '@features/return-workflows/quantity';
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
+import { isDocumentDecimal, readDocumentDecimal } from '@shared/lib/unitQuantity';
 import type { DispatchReceiptSource } from '@features/transfers/live/api';
+import type {
+  DamageRow,
+  TransferErrors,
+  TransferGood,
+  TransferGroup,
+  TransferReceiptLine,
+} from '@shared/types/receipts/receipt-form.types';
 
-// 30/11/2026: a transfer receipt shows one row per product and lot (dispatch lines from several bins are merged),
-// quantities in cartons, and damaged goods in a separate expandable section.
-export type TransferGroup = {
-  key: string; productId: string; productName: string; lot: string; unit: string; perPackage?: string;
-  lines: { id: string; remaining: string }[]; remaining: string;
-};
-export type TransferGood = { quantity: string; invalidQuantity?: boolean; locationId?: string };
-export type DamageUnit = 'CARTON' | 'PIECE';
-export type DamageRow = { key: string; productId?: string; groupKey?: string; amount: string; unit: DamageUnit; locationId?: string; note: string };
-export type TransferReceiptLine = { dispatchLineId: string; qtyBase: string; qualityCode: 'GOOD' | 'DAMAGED'; locationId: string; damageReason?: string };
-
-const SCALE = 1_000_000n;
-const fromUnits = (units: bigint) => {
-  const fraction = (units % SCALE).toString().padStart(6, '0').replace(/0+$/, '');
-  return `${units / SCALE}${fraction ? `.${fraction}` : ''}`;
-};
 const locationLabel = (loc: WarehouseLocationOption) => (loc.name ? `${loc.code}, ${loc.name}` : loc.code);
 export const DEFAULT_DAMAGE_REASON = 'Hư hỏng khi nhận hàng điều chuyển';
 
@@ -32,113 +24,141 @@ export function transferGroups(source?: DispatchReceiptSource): TransferGroup[] 
   const groups = new Map<string, TransferGroup>();
   for (const item of source?.items ?? []) {
     const available = source?.receivableLines?.find(line => line.lineId === item._id);
-    if (!available || Number(available.remainingQtyBase) <= 0) continue;
+    if (!available || !exactOrZero(available.remainingQtyBase).gt(0)) continue;
     const key = `${item.productId}:${item.lotId ?? ''}`;
     const group = groups.get(key) ?? {
       key, productId: item.productId, productName: item.productNameSnapshot ?? item.productId,
       lot: item.lotLabel ?? item.lotLabelSnapshot ?? '—', unit: item.baseUnitSnapshot ?? 'Viên', perPackage: item.piecesPerCarton,
-      lines: [], remaining: '0',
+      wholeBaseUnits: item.wholeBaseUnits, lines: [], remaining: '0',
     };
     group.lines.push({ id: item._id, remaining: available.remainingQtyBase });
-    group.remaining = fromUnits((quantityUnits(group.remaining) ?? 0n) + (quantityUnits(available.remainingQtyBase) ?? 0n));
+    group.remaining = exactOrZero(group.remaining).plus(available.remainingQtyBase).toFixed();
     groups.set(key, group);
   }
   return [...groups.values()];
 }
 
-/** Damaged quantity in base units from the chosen unit; '' when invalid. */
-export function damageQty(row: DamageRow, group?: TransferGroup): string {
-  const amount = row.amount.trim();
-  if (!amount || !group) return '';
-  if (row.unit === 'CARTON') return /^\d+$/.test(amount) && group.perPackage ? joinCartons(amount, '', group.perPackage) : '';
-  return quantityUnits(amount) === undefined ? '' : joinCartons('', amount, group.perPackage);
+const optionalQuantity = { allowZero: true, optional: true };
+
+function readingGood(entry: TransferGood, group: TransferGroup) {
+  const result = readDocumentDecimal(entry.quantity, { ...optionalQuantity, whole: group.wholeBaseUnits });
+  return { ...result, error: result.error ?? (entry.invalidQuantity ? 'Số lượng nhận không hợp lệ.' : undefined) };
 }
 
-type GoodErrors = Partial<Record<'quantity' | 'location', string>>;
-type DamageErrors = Partial<Record<'product' | 'lot' | 'quantity' | 'location' | 'note', string>>;
-export type TransferErrors = {
-  good: Record<string, GoodErrors>;
-  damage: Record<string, DamageErrors>;
-  selection?: string;
-};
+function readingDamage(row: DamageRow, group?: TransferGroup) {
+  const carton = row.unit === 'CARTON';
+  const parsed = readDocumentDecimal(row.amount, { ...optionalQuantity, whole: carton || group?.wholeBaseUnits });
+  if (!parsed.value?.gt(0) || !group || !carton) return parsed;
+  const factor = exactOrZero(group.perPackage);
+  if (!factor.gt(0)) return { error: 'Thiếu quy cách thùng.' };
+  const value = parsed.value.mul(factor);
+  if (!isDocumentDecimal(value) || (group.wholeBaseUnits && !value.isInteger())) {
+    return { error: 'Số lượng hư hỏng sau quy đổi không hợp lệ.' };
+  }
+  return { value };
+}
+
+/** Damaged quantity in base units from the chosen unit. */
+export function damageQty(row: DamageRow, group?: TransferGroup): string {
+  return group ? readingDamage(row, group).value?.toFixed() ?? '' : '';
+}
 
 /** Validates each entry before allocating good and damaged quantities to dispatch lines. */
 export function transferReceiptLines(
   groups: TransferGroup[], good: Record<string, TransferGood>, damage: DamageRow[], locations: WarehouseLocationOption[],
 ): { lines: TransferReceiptLine[] } | { errors: TransferErrors } {
   const errors: TransferErrors = { good: {}, damage: {} };
-  const goodUnitsByKey = new Map<string, bigint>();
-  const damageUnitsByKey = new Map<string, bigint>();
-  const totalByGroup = new Map<string, bigint>();
-  const add = (key: string, units: bigint) => totalByGroup.set(key, (totalByGroup.get(key) ?? 0n) + units);
+  const goodUnitsByKey = new Map<string, InstanceType<typeof ExactDecimal>>();
+  const damageUnitsByKey = new Map<string, InstanceType<typeof ExactDecimal>>();
+  const totalByGroup = new Map<string, InstanceType<typeof ExactDecimal>>();
+  const add = (key: string, units: InstanceType<typeof ExactDecimal>) =>
+    totalByGroup.set(key, (totalByGroup.get(key) ?? new ExactDecimal(0)).plus(units));
 
+  for (const [key, entry] of Object.entries(good)) {
+    if (!groups.some(group => group.key === key) && (entry.invalidQuantity || (entry.quantity.trim() &&
+      readDocumentDecimal(entry.quantity, optionalQuantity).value?.isZero() !== true))) {
+      errors.selection = 'Dòng đã nhập số lượng không còn được nhận từ phiếu xuất.';
+    }
+  }
   for (const group of groups) {
     const entry = good[group.key] ?? { quantity: group.remaining };
-    const units = entry.quantity.trim() ? quantityUnits(entry.quantity.trim()) : 0n;
-    const fields: GoodErrors = {};
-    if (units === undefined || entry.invalidQuantity) fields.quantity = 'Số lượng nhận không hợp lệ.';
-    else {
-      goodUnitsByKey.set(group.key, units);
-      add(group.key, units);
-      if (units > 0n && !locations.some((loc) => loc.id === entry.locationId && loc.kind === 'RECEIVING'))
+    const { value, error } = readingGood(entry, group);
+    const fields: TransferErrors['good'][string] = {};
+    if (error) fields.quantity = error;
+    else if (value?.gt(0)) {
+      goodUnitsByKey.set(group.key, value);
+      add(group.key, value);
+      if (!locations.some(loc => loc.id === entry.locationId && loc.kind === 'RECEIVING'))
         fields.location = 'Chọn vị trí nhận hàng.';
     }
     if (Object.keys(fields).length) errors.good[group.key] = fields;
   }
 
   for (const row of damage) {
-    const group = groups.find((item) => item.key === row.groupKey && item.productId === row.productId);
-    const fields: DamageErrors = {};
-    if (!row.productId || !groups.some((item) => item.productId === row.productId)) fields.product = 'Chọn mặt hàng hư hỏng.';
+    const group = groups.find(item => item.key === row.groupKey && item.productId === row.productId);
+    const { value, error } = readingDamage(row, group);
+    if (!error && !value?.gt(0)) continue;
+    const fields: TransferErrors['damage'][string] = {};
+    if (!row.productId || !groups.some(item => item.productId === row.productId)) fields.product = 'Chọn mặt hàng hư hỏng.';
     if (!group) fields.lot = 'Chọn lô hàng hư hỏng.';
-    const units = quantityUnits(damageQty(row, group));
-    if (!row.amount.trim() || (group && !units)) fields.quantity = 'Số lượng hư hỏng phải lớn hơn 0 và đúng đơn vị.';
-    if (group && units) {
-      damageUnitsByKey.set(row.key, units);
-      add(group.key, units);
+    if (error) fields.quantity = error;
+    if (group && value) {
+      damageUnitsByKey.set(row.key, value);
+      add(group.key, value);
     }
-    if (!locations.some((loc) => loc.id === row.locationId && loc.kind === 'QUARANTINE')) fields.location = 'Chọn vị trí cách ly.';
+    if (!locations.some(loc => loc.id === row.locationId && loc.kind === 'QUARANTINE')) fields.location = 'Chọn vị trí cách ly.';
     if (row.note.trim().length > 1000) fields.note = 'Ghi chú tối đa 1.000 ký tự.';
     if (Object.keys(fields).length) errors.damage[row.key] = fields;
   }
 
   for (const group of groups) {
-    if ((totalByGroup.get(group.key) ?? 0n) > (quantityUnits(group.remaining) ?? 0n)) {
+    if (totalByGroup.get(group.key)?.gt(group.remaining)) {
       const error = 'Tổng số lượng tốt và hư hỏng vượt số còn được nhập.';
       errors.good[group.key] = { ...errors.good[group.key], quantity: errors.good[group.key]?.quantity ?? error };
-      for (const row of damage.filter((item) => item.groupKey === group.key && damageUnitsByKey.has(item.key)))
+      for (const row of damage.filter(item => item.groupKey === group.key && damageUnitsByKey.has(item.key)))
         errors.damage[row.key] = { ...errors.damage[row.key], quantity: error };
     }
   }
-  if (Object.keys(errors.good).length || Object.keys(errors.damage).length) return { errors };
-  if (![...totalByGroup.values()].some((units) => units > 0n)) {
+  if (errors.selection || Object.keys(errors.good).length || Object.keys(errors.damage).length) return { errors };
+  if (!totalByGroup.size) {
     errors.selection = 'Nhập số lượng nhận cho ít nhất một dòng.';
     return { errors };
   }
 
   const lines: TransferReceiptLine[] = [];
   for (const group of groups) {
-    const entry = good[group.key] ?? { quantity: group.remaining };
-    const capacity = group.lines.map(line => quantityUnits(line.remaining) ?? 0n);
-    const take = (units: bigint, make: (id: string, qty: string) => TransferReceiptLine) => {
+    const entry = good[group.key];
+    const capacity = group.lines.map(line => exactOrZero(line.remaining));
+    const take = (units: InstanceType<typeof ExactDecimal> | undefined, make: (id: string, qty: string) => TransferReceiptLine) => {
+      if (!units) return true;
       let left = units;
-      group.lines.forEach((line, index) => {
-        const part = left < capacity[index] ? left : capacity[index];
-        if (part <= 0n) return;
-        capacity[index] -= part;
-        left -= part;
-        lines.push(make(line.id, fromUnits(part)));
-      });
+      for (const [index, line] of group.lines.entries()) {
+        const part = ExactDecimal.min(left, capacity[index]);
+        if (!part.gt(0)) continue;
+        if (!isDocumentDecimal(part) || (group.wholeBaseUnits && !part.isInteger())) return false;
+        capacity[index] = capacity[index].minus(part);
+        left = left.minus(part);
+        lines.push(make(line.id, part.toFixed()));
+        if (left.isZero()) return true;
+      }
+      return false;
     };
-    take(goodUnitsByKey.get(group.key) ?? 0n, (id, qtyBase) =>
-      ({ dispatchLineId: id, qtyBase, qualityCode: 'GOOD', locationId: entry.locationId! }));
+    if (!take(goodUnitsByKey.get(group.key), (id, qtyBase) =>
+      ({ dispatchLineId: id, qtyBase, qualityCode: 'GOOD', locationId: entry.locationId! }))) {
+      errors.good[group.key] = { quantity: 'Số lượng phân bổ về dòng xuất không hợp lệ.' };
+      return { errors };
+    }
     for (const row of damage.filter(item => item.groupKey === group.key)) {
-      take(damageUnitsByKey.get(row.key) ?? 0n, (id, qtyBase) => ({
+      if (!take(damageUnitsByKey.get(row.key), (id, qtyBase) => ({
         dispatchLineId: id, qtyBase, qualityCode: 'DAMAGED', locationId: row.locationId!,
         damageReason: row.note.trim() || DEFAULT_DAMAGE_REASON,
-      }));
+      }))) {
+        errors.damage[row.key] = { quantity: 'Số lượng phân bổ về dòng xuất không hợp lệ.' };
+        return { errors };
+      }
     }
   }
+  if (lines.length > 100) return { errors: { ...errors, selection: 'Tối đa 100 dòng sau khi phân bổ về dòng xuất.' } };
   return { lines };
 }
 
@@ -154,9 +174,17 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
     { title: 'Đơn vị', render: (_, group) => (group.perPackage ? 'Thùng' : group.unit) },
     { title: 'Còn được nhập', align: 'right', render: (_, group) =>
       <span className="tabular-nums">{formatCartons(group.remaining, group.perPackage, group.unit)}</span> },
-    { title: 'SL nhận', align: 'right', render: (_, group) =>
-      <FieldError error={errors?.[group.key]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={group.unit} cartonOnly disabled={disabled}
-        value={entry(group).quantity} onChange={(quantity, invalidQuantity) => onChange(group.key, { ...entry(group), quantity, invalidQuantity })} />}</FieldError> },
+    { title: 'SL nhận', align: 'right', render: (_, group) => {
+      const current = entry(group);
+      const quantityError = errors?.[group.key]?.quantity ?? (current.quantityTouched ? readingGood(current, group).error : undefined);
+      return <FieldError error={quantityError} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={group.unit} cartonOnly disabled={disabled}
+        documentQuantity={{ whole: group.wholeBaseUnits }} value={current.quantity}
+        onQuantityBlur={() => onChange(group.key, { ...current, quantityTouched: Boolean(readingGood(current, group).error) })}
+        onChange={(quantity, invalidQuantity) => {
+          const next = { ...current, quantity, invalidQuantity };
+          onChange(group.key, { ...next, quantityTouched: Boolean(quantityError && readingGood(next, group).error) });
+        }} />}</FieldError>;
+    } },
     { title: 'Vị trí nhận hàng', render: (_, group) =>
       <FieldError error={errors?.[group.key]?.location} compact>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Vị trí nhận" className="min-w-40" placeholder="Chọn vị trí" disabled={disabled}
         value={entry(group).locationId} options={locations.filter(loc => loc.kind === 'RECEIVING').map(loc => ({ value: loc.id, label: locationLabel(loc) }))}
@@ -192,9 +220,14 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
         onChange={groupKey => update(row.key, { groupKey })} />}</FieldError> },
     { title: 'Số lượng', render: (_, row) => {
       const group = groups.find(item => item.key === row.groupKey);
+      const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group).error : undefined);
       return <div className="flex items-center gap-2">
-        <FieldError error={errors?.[row.key]?.quantity} compact>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="SL hư hỏng" inputMode="decimal" size="small" className="w-24 text-right tabular-nums" disabled={disabled}
-          value={row.amount} onChange={e => update(row.key, { amount: e.target.value })} />}</FieldError>
+        <FieldError error={quantityError} compact>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="SL hư hỏng" inputMode="decimal" size="small" className="w-24 text-right tabular-nums" disabled={disabled}
+          value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group).error) })}
+          onChange={e => {
+            const amount = e.target.value;
+            update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group).error) });
+          }} />}</FieldError>
         <Select aria-label="Đơn vị hư hỏng" size="small" className="w-24" disabled={disabled} value={row.unit}
           options={[{ value: 'CARTON', label: 'Thùng', disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
           onChange={unit => update(row.key, { unit })} />

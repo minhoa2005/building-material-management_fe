@@ -1,4 +1,3 @@
-import { exactOrZero } from '@shared/lib/exactDecimal';
 import React from 'react';
 import {
   CalendarOutlined,
@@ -13,8 +12,6 @@ import { formatDecimalNumber } from '../../components/replenishmentUtils';
 export interface ReplenishmentSmartCardsProps {
   totalLines: number;
   totalRequestedQtyBase: string;
-  totalApprovedQtyBase: string;
-  approvedLinesCount: number;
   purchaseOrdersCount: number;
   baseUomName?: string;
   onViewPurchaseOrders?: () => void;
@@ -30,8 +27,6 @@ export interface ReplenishmentSmartCardsProps {
 export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = ({
   totalLines,
   totalRequestedQtyBase,
-  totalApprovedQtyBase,
-  approvedLinesCount,
   purchaseOrdersCount,
   baseUomName = 'm²',
   onViewPurchaseOrders,
@@ -43,13 +38,6 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
   triggerReason,
   note,
 }) => {
-  const requested = exactOrZero(totalRequestedQtyBase);
-  const approved = exactOrZero(totalApprovedQtyBase);
-  const approvalPercent =
-    requested.gt(0)
-      ? approved.div(requested).mul(100).toDecimalPlaces(0).toNumber()
-      : 0;
-
   const hasMetadata = Boolean(warehouseDisplay || neededOnFormatted || createdByName);
 
   const kpiCells = (
@@ -72,39 +60,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
         </div>
       </div>
 
-      <div className="bg-bg-card p-4 sm:p-5 flex flex-col justify-between gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-text-secondary">Tổng lượng đã duyệt</span>
-          <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-sm border tabular-nums ${
-              approved.gt(0)
-                ? 'bg-status-success-light text-status-success border-status-success-border'
-                : 'bg-neutral-bg text-neutral-text border-neutral-border'
-            }`}
-          >
-            {approvalPercent}%
-          </span>
-        </div>
-        <div>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span
-              className={`text-xl font-bold tabular-nums ${
-                approved.gt(0) ? 'text-status-success' : 'text-text-main'
-              }`}
-            >
-              {formatDecimalNumber(totalApprovedQtyBase)}
-            </span>
-            <span className="text-xs text-text-secondary">{baseUomName}</span>
-          </div>
-          <div className="text-xs text-text-secondary mt-1 tabular-nums">
-            {approved.gt(0)
-              ? `${approvedLinesCount}/${totalLines} dòng được duyệt`
-              : 'Chưa có dòng nào được duyệt'}
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-bg-card p-4 sm:p-5 flex flex-col justify-between gap-2">
+      <div className="col-span-2 bg-bg-card p-4 sm:p-5 flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-text-secondary">Đơn mua hàng (PO)</span>
           {onViewPurchaseOrders && (

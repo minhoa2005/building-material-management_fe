@@ -94,4 +94,36 @@ describe('PurchaseOrdersListPage', () => {
     await screen.findByRole('link', { name: 'PO-202610-001' });
     expect(screen.queryByRole('button', { name: /Tạo đơn mua hàng/i })).not.toBeInTheDocument();
   });
+
+  it('switches status tabs, syncs URL query, and sends status filter to API', async () => {
+    const requests: Array<{ status: string | null; page: string | null }> = [];
+    server.use(
+      http.get('*/purchase-orders', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push({ status: params.get('status'), page: params.get('page') });
+        return HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } });
+      }),
+    );
+    store.dispatch(baseApi.util.resetApiState());
+    renderPage('/purchase-orders?status=open');
+
+    expect(screen.getByRole('tab', { name: 'Tất cả' })).toBeInTheDocument();
+    const openTab = screen.getByRole('tab', { name: 'Chờ nhận' });
+    expect(openTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Nhận một phần' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Đã nhận đủ' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Đã đóng' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Đã hủy' })).toBeInTheDocument();
+    const draftTab = screen.getByRole('tab', { name: 'Bản nháp' });
+    expect(draftTab).toBeInTheDocument();
+
+    await vi.waitFor(() => expect(requests.some((r) => r.status === 'OPEN')).toBe(true));
+
+    await userEvent.click(draftTab);
+    expect(draftTab).toHaveAttribute('aria-selected', 'true');
+    await vi.waitFor(() => expect(requests.at(-1)).toEqual({ status: 'DRAFT', page: '1' }));
+
+    await userEvent.click(screen.getByRole('button', { name: /Xóa lọc/i }));
+    expect(draftTab).toHaveAttribute('aria-selected', 'true');
+  });
 });

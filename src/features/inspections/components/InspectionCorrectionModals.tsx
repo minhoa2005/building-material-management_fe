@@ -1,3 +1,4 @@
+import { commandConflict } from "@shared/lib/commandReceipt";
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { message } from '@shared/ui';
 import React, { useId, useState } from 'react';
@@ -7,11 +8,11 @@ import { Alert, Button, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useRetryableCommand } from '@shared/hooks';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
-import {
-  useReplaceInspectionMutation,
-  type CorrectionBlocker,
-  type InspectionCommandLinePayload,
-} from '../api/inspectionsApi';
+import { useReplaceInspectionMutation } from '../api/inspectionsApi';
+import type {
+  CorrectionBlocker,
+  CorrectionFormSnapshot,
+} from '@shared/types/inspections/inspection.types';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   goods_receipts: 'Phiếu nhập kho',
@@ -204,20 +205,14 @@ export const CorrectionBlockersModal: React.FC<CorrectionBlockersModalProps> = (
   </Modal>
 );
 
-export interface CorrectionFormSnapshot {
-  expectedPoVersion: number;
-  arrivedAt: string;
-  deliveryReference?: string;
-  deliveredBy?: string;
-  lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
-}
-
 interface CorrectionSubmitModalProps {
   open: boolean;
   inspectionId: string;
   inspectionVersion: number;
   canAttachEvidence: boolean;
   formSnapshot: CorrectionFormSnapshot | null;
+  refreshFormSnapshot: () => Promise<CorrectionFormSnapshot | null>;
+  onVersionConflict: () => void;
   onClose: () => void;
   onSuccess: (newInspectionId: string) => void;
 }
@@ -228,6 +223,8 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
   inspectionVersion,
   canAttachEvidence,
   formSnapshot,
+  refreshFormSnapshot,
+  onVersionConflict,
   onClose,
   onSuccess,
 }) => {
@@ -235,11 +232,13 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
   const [reason, setReason] = useState('');
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const [attachedVersion, setAttachedVersion] = useState(0);
+  const [checking, setChecking] = useState(false);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [runtimeBlockers, setRuntimeBlockers] = useState<CorrectionBlocker[]>([]);
   const { run, uncertain } = useRetryableCommand();
-  const [replaceInspection, { isLoading }] = useReplaceInspectionMutation();
+  const [replaceInspection, { isLoading: replacing }] = useReplaceInspectionMutation();
+  const isLoading = replacing || checking;
 
   const expectedVersion = Math.max(inspectionVersion, attachedVersion);
   const hasRuntimeBlockers = runtimeBlockers.length > 0;
@@ -254,12 +253,15 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
     }
 
     try {
+      setChecking(true);
+      const current = uncertain ? formSnapshot : await refreshFormSnapshot();
+      if (!current) { onClose(); return; }
       const response = (await run(
         'replace-inspection',
         () => ({
           id: inspectionId,
           body: {
-            ...formSnapshot,
+            ...current,
             expectedVersion,
             operationKey: crypto.randomUUID(),
             reason: reason.trim(),
@@ -279,7 +281,13 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
       if (blockers.length > 0) {
         setRuntimeBlockers(blockers);
       }
+      if (!blockers.length && commandConflict(error)) {
+        onVersionConflict();
+        message.warning("Phiếu kiểm đã thay đổi. Kiểm tra lại dữ liệu trước khi lưu.");
+      }
       if (error instanceof Error) message.error(error.message);
+    } finally {
+      setChecking(false);
     }
   };
 

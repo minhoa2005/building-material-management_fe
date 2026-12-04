@@ -1,37 +1,31 @@
-import { exactOrZero } from '@shared/lib/exactDecimal';
+import { exactOrZero } from "@shared/lib/exactDecimal";
 import { useState } from "react";
 import {
   AppstoreOutlined,
   DeleteOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import {
-  Button,
-  Input,
-  Select,
-  Table,
-  type ColumnsType,
-} from "@shared/ui";
+import { Button, Input, Select, Table, type ColumnsType } from "@shared/ui";
 import type {
   LineSuggestionState,
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
   ReplenishmentSourceOption,
-} from "../replenishmentTypes";
+  SourceSelectionResult,
+  DraftLine,
+  DraftLineField,
+} from "@shared/types/replenishments/replenishment.types";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
   normalizeQuantity,
+  normalizedDraftQuantity,
   quantityBreakdown,
   savedFactor,
 } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
-import {
-  ReplenishmentSourceSelectModal,
-  type SourceSelectionResult,
-} from "./ReplenishmentSourceSelectModal";
+import { ReplenishmentSourceSelectModal } from "./ReplenishmentSourceSelectModal";
 import { FieldError } from "@shared/components/FieldError";
-import type { DraftLine, DraftLineField } from "./ReplenishmentDraftEditor";
 import { formatMetreDimensions } from "@shared/lib/units";
 
 function QuantitySuggestionHint({
@@ -185,13 +179,15 @@ function QuantityConversionHint({
 
   const isBase = baseUnit
     ? unit.code === baseUnit
-    : !unit.isCarton && unit.areaMm2 == null && exactOrZero(unit.basePerUnit).eq(1);
+    : !unit.isCarton &&
+      unit.areaMm2 == null &&
+      exactOrZero(unit.basePerUnit).eq(1);
   const norm = normalizeQuantity(
     line.enteredQty,
     { ...unit, basePerUnit: effectiveFactor, isBase },
     wholeBaseUnits,
   );
-  if (norm.error || !(exactOrZero(norm.qtyBase).gt(0))) return null;
+  if (norm.error || !exactOrZero(norm.qtyBase).gt(0)) return null;
 
   const breakdown = quantityBreakdown(
     norm.qtyBase,
@@ -220,7 +216,7 @@ export interface ReplenishmentProductTableProps {
   disabled?: boolean;
   errors?: Record<string, Partial<Record<DraftLineField, string>>>;
   onChange: (lines: DraftLine[]) => void;
-  onQtyInteraction?: (key: string) => void;
+  onQtyBlur?: (key: string) => void;
 }
 
 export const ReplenishmentProductTable = ({
@@ -235,16 +231,24 @@ export const ReplenishmentProductTable = ({
   disabled = false,
   errors = {},
   onChange,
-  onQtyInteraction,
+  onQtyBlur,
 }: ReplenishmentProductTableProps) => {
   const [selectedRowKey, setSelectedRowKey] = useState<string>();
-  const rowKey = (line: DraftLine, index: number) => line._rowKey ?? line.id ?? String(index);
-  const selectedLine = lines.find((line, index) => rowKey(line, index) === selectedRowKey);
+  const rowKey = (line: DraftLine, index: number) =>
+    line._rowKey ?? line.id ?? String(index);
+  const selectedLine = lines.find(
+    (line, index) => rowKey(line, index) === selectedRowKey,
+  );
   const updateLine = (key: string, patch: Partial<DraftLine>) => {
     if (disabled) return;
-    onChange(lines.map((line, index) => rowKey(line, index) === key ? { ...line, ...patch } : line));
+    onChange(
+      lines.map((line, index) =>
+        rowKey(line, index) === key ? { ...line, ...patch } : line,
+      ),
+    );
   };
-  const errorFor = (line: DraftLine, index: number, field: DraftLineField) => errors[rowKey(line, index)]?.[field];
+  const errorFor = (line: DraftLine, index: number, field: DraftLineField) =>
+    errors[rowKey(line, index)]?.[field];
 
   const handleSelectSource = (selection: SourceSelectionResult | null) => {
     if (selectedRowKey === undefined) return;
@@ -259,11 +263,12 @@ export const ReplenishmentProductTable = ({
     }
   };
 
-  const clearSource = (key: string) => updateLine(key, {
-    sourceChoice: "MANUAL_OTHER",
-    source: { triggerType: "MANUAL_OTHER" },
-    sourceDocInfo: undefined,
-  });
+  const clearSource = (key: string) =>
+    updateLine(key, {
+      sourceChoice: "MANUAL_OTHER",
+      source: { triggerType: "MANUAL_OTHER" },
+      sourceDocInfo: undefined,
+    });
 
   if (lines.length === 0) {
     return (
@@ -450,18 +455,22 @@ export const ReplenishmentProductTable = ({
                 )}
               </div>
             ) : (
-              <FieldError error={error} compact>{(aria) => <Button
-                type="dashed"
-                icon={<PlusOutlined />}
-                size="middle"
-                disabled={disabled || !line?.productId}
-                onClick={() => setSelectedRowKey(key)}
-                className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
-                {...aria}
-                aria-label="Nguồn nhu cầu"
-              >
-                Chọn chứng từ
-              </Button>}</FieldError>
+              <FieldError error={error} compact>
+                {(aria) => (
+                  <Button
+                    type="dashed"
+                    icon={<PlusOutlined />}
+                    size="middle"
+                    disabled={disabled || !line?.productId}
+                    onClick={() => setSelectedRowKey(key)}
+                    className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
+                    {...aria}
+                    aria-label="Nguồn nhu cầu"
+                  >
+                    Chọn chứng từ
+                  </Button>
+                )}
+              </FieldError>
             )}
             {hasLinkedDoc && docNo && <FieldError error={error} />}
           </div>
@@ -483,26 +492,29 @@ export const ReplenishmentProductTable = ({
         const error = errorFor(line, index, "enteredQty");
         return (
           <div>
-            <FieldError error={error} compact>{(aria) => <Input
-              {...aria}
-              aria-label="Số lượng yêu cầu"
-              inputMode="decimal"
-              placeholder="0"
-              className="w-full"
-              value={line.enteredQty}
-              disabled={disabled}
-              status={error ? "error" : undefined}
-              onChange={(event) => { onQtyInteraction?.(key); updateLine(key, { enteredQty: event.target.value }); }}
-              onBlur={() => {
-                onQtyInteraction?.(key);
-                const unit = product?.units?.find((u) => u.code === line.enteredUnit);
-                if (!unit || !line.enteredQty.trim()) return;
-                const result = normalizeQuantity(line.enteredQty, {
-                  ...unit, basePerUnit: savedFactor(line) ?? (unit.isCarton ? line.selectedLotPiecesPerCarton : undefined) ?? unit.basePerUnit, isBase: unit.code === product?.baseUnit,
-                }, product?.wholeBaseUnits);
-                if (!result.error && result.enteredQty !== line.enteredQty) updateLine(key, { enteredQty: result.enteredQty });
-              }}
-            />}</FieldError>
+            <FieldError error={error} compact>
+              {(aria) => (
+                <Input
+                  {...aria}
+                  aria-label="Số lượng yêu cầu"
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="w-full"
+                  value={line.enteredQty}
+                  disabled={disabled}
+                  status={error ? "error" : undefined}
+                  onChange={(event) => {
+                    updateLine(key, { enteredQty: event.target.value });
+                  }}
+                  onBlur={() => {
+                    onQtyBlur?.(key);
+                    const result = normalizedDraftQuantity(line, product);
+                    if (!result.error && result.enteredQty !== line.enteredQty)
+                      updateLine(key, { enteredQty: result.enteredQty });
+                  }}
+                />
+              )}
+            </FieldError>
             <QuantityConversionHint
               line={line}
               baseUnit={product?.baseUnit}
@@ -516,7 +528,12 @@ export const ReplenishmentProductTable = ({
               state={suggestionState}
               product={product}
               disabled={disabled}
-              onApply={(enteredQty) => updateLine(key, { enteredQty, enteredUnit: product?.baseUnit ?? line.enteredUnit })}
+              onApply={(enteredQty) =>
+                updateLine(key, {
+                  enteredQty,
+                  enteredUnit: product?.baseUnit ?? line.enteredUnit,
+                })
+              }
             />
           </div>
         );
@@ -567,28 +584,26 @@ export const ReplenishmentProductTable = ({
 
         const error = errorFor(line, index, "enteredUnit");
         return (
-          <FieldError error={error} compact>{(aria) => <Select
-            {...aria}
-            aria-label="Đơn vị nhập"
-            className="w-full"
-            options={unitOptions}
-            placeholder="Chọn đơn vị"
-            value={line.enteredUnit || undefined}
-            disabled={disabled || !line.productId}
-            status={error ? "error" : undefined}
-            onChange={(enteredUnit) => {
-              const nextUnit = availableUnits.find((unit) => unit.code === enteredUnit);
-              const next = { ...line, enteredUnit };
-              if (nextUnit && line.enteredQty.trim()) {
-                const result = normalizeQuantity(line.enteredQty, {
-                  ...nextUnit, basePerUnit: savedFactor(next) ?? (nextUnit.isCarton ? line.selectedLotPiecesPerCarton : undefined) ?? nextUnit.basePerUnit,
-                  isBase: nextUnit.code === product?.baseUnit,
-                }, product?.wholeBaseUnits);
-                if (!result.error) next.enteredQty = result.enteredQty;
-              }
-              updateLine(rowKey(line, index), next);
-            }}
-          />}</FieldError>
+          <FieldError error={error} compact>
+            {(aria) => (
+              <Select
+                {...aria}
+                aria-label="Đơn vị nhập"
+                className="w-full"
+                options={unitOptions}
+                placeholder="Chọn đơn vị"
+                value={line.enteredUnit || undefined}
+                disabled={disabled || !line.productId}
+                status={error ? "error" : undefined}
+                onChange={(enteredUnit) => {
+                  const next = { ...line, enteredUnit };
+                  const result = normalizedDraftQuantity(next, product);
+                  if (!result.error) next.enteredQty = result.enteredQty;
+                  updateLine(rowKey(line, index), next);
+                }}
+              />
+            )}
+          </FieldError>
         );
       },
     },
@@ -599,17 +614,26 @@ export const ReplenishmentProductTable = ({
       render: (_, line, index) => {
         // Optional even for cartons: without a lot the BE uses the product-level, else newest lot, conversion.
         return (
-          <FieldError error={errorFor(line, index, "lotId")} compact>{(aria) => <ReplenishmentLotSelect
-            {...aria}
-            aria-label="Lô và quy cách thùng"
-            productId={line.productId}
-            warehouseId={warehouseId}
-            requestId={requestId}
-            allowed={authorized && !disabled}
-            className="w-full text-(length:--font-size-sm)"
-            value={line.lotId ?? ""}
-            onChange={(lotId, selectedLotPiecesPerCarton) => updateLine(rowKey(line, index), { lotId, selectedLotPiecesPerCarton })}
-          />}</FieldError>
+          <FieldError error={errorFor(line, index, "lotId")} compact>
+            {(aria) => (
+              <ReplenishmentLotSelect
+                {...aria}
+                aria-label="Lô và quy cách thùng"
+                productId={line.productId}
+                warehouseId={warehouseId}
+                requestId={requestId}
+                allowed={authorized && !disabled}
+                className="w-full text-(length:--font-size-sm)"
+                value={line.lotId ?? ""}
+                onChange={(lotId, selectedLotPiecesPerCarton) =>
+                  updateLine(rowKey(line, index), {
+                    lotId,
+                    selectedLotPiecesPerCarton,
+                  })
+                }
+              />
+            )}
+          </FieldError>
         );
       },
     },
@@ -619,18 +643,28 @@ export const ReplenishmentProductTable = ({
       minWidth: 200,
       render: (_, line, index) => {
         const error = errorFor(line, index, "reasonNote");
-        return <FieldError error={error} compact>{(aria) => <Input.TextArea
-          {...aria}
-          aria-label="Lý do cho dòng này"
-          rows={2}
-          maxLength={2000}
-          disabled={disabled}
-          value={line.reasonNote ?? ""}
-          status={error ? "error" : undefined}
-          placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
-          className="text-(length:--font-size-sm)"
-          onChange={(event) => updateLine(rowKey(line, index), { reasonNote: event.target.value })}
-        />}</FieldError>;
+        return (
+          <FieldError error={error} compact>
+            {(aria) => (
+              <Input.TextArea
+                {...aria}
+                aria-label="Lý do cho dòng này"
+                rows={2}
+                maxLength={2000}
+                disabled={disabled}
+                value={line.reasonNote ?? ""}
+                status={error ? "error" : undefined}
+                placeholder="Lý do yêu cầu bổ sung (tùy chọn)..."
+                className="text-(length:--font-size-sm)"
+                onChange={(event) =>
+                  updateLine(rowKey(line, index), {
+                    reasonNote: event.target.value,
+                  })
+                }
+              />
+            )}
+          </FieldError>
+        );
       },
     },
     {
@@ -645,7 +679,14 @@ export const ReplenishmentProductTable = ({
           aria-label={`Xóa mặt hàng ${index + 1}`}
           leftIcon={<DeleteOutlined className="text-text-error" />}
           disabled={disabled}
-          onClick={() => onChange(lines.filter((candidate, rowIndex) => rowKey(candidate, rowIndex) !== rowKey(line, index)))}
+          onClick={() =>
+            onChange(
+              lines.filter(
+                (candidate, rowIndex) =>
+                  rowKey(candidate, rowIndex) !== rowKey(line, index),
+              ),
+            )
+          }
           className="hover:bg-error-bg text-text-error p-2"
         >
           <span className="sr-only">Xóa dòng</span>
@@ -679,14 +720,11 @@ export const ReplenishmentProductTable = ({
           onClose={() => setSelectedRowKey(undefined)}
           productId={selectedLine?.productId || ""}
           productName={
-            products.find(
-              (p) => p.id === selectedLine?.productId,
-            )?.name || "Sản phẩm"
+            products.find((p) => p.id === selectedLine?.productId)?.name ||
+            "Sản phẩm"
           }
           productSku={
-            products.find(
-              (p) => p.id === selectedLine?.productId,
-            )?.sku
+            products.find((p) => p.id === selectedLine?.productId)?.sku
           }
           warehouseId={warehouseId}
           requestId={requestId}

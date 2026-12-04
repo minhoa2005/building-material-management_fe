@@ -4,7 +4,7 @@ import type {
   ReplenishmentListItem,
   ReplenishmentSourceInput,
   ReplenishmentWorkflowStatus,
-} from "../replenishmentTypes";
+} from "@shared/types/replenishments/replenishment.types";
 interface NativeItem {
   _id: string;
   productId: string;
@@ -446,6 +446,8 @@ export function adaptReplenishmentListItem(
     lineCount: detail.lines.length,
     linePreview: detail.lines,
     latestDecision: detail.latestDecision,
+    // A draft carries a decision only after "request changes"; the list has no approval history.
+    needsRevision: detail.workflowStatus === "DRAFT" && Boolean(value.header.latestDecisionId),
     hasPurchaseOrder,
     hasRemainingForPo:
       value.hasRemainingForPo ??

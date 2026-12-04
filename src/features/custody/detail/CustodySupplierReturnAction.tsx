@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RollbackOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input, Modal, Table } from '@shared/ui';
-import type { ReceivingDocument, ReceivingDocumentLine } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocument, ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 import { useWorkflowCommandMutation } from '@features/return-workflows/api';
 import { errorText, ReturnPlannedDateField } from '@features/return-workflows/workflow-ui';
 import { CustodyStockSummary } from './CustodyStockSummary';

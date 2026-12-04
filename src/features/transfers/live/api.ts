@@ -29,7 +29,7 @@ export type TransferDetail = { stockCheck?: TransferStockCheck[]; neededOn?: str
 export type DispatchReceiptSource = {
   _id: string; documentNo: string; workflowStatus: string; version: number;
   header?: Record<string, string>;
-  items?: { _id: string; productId: string; productNameSnapshot?: string; lotId?: string; baseUnitSnapshot?: string; lotLabelSnapshot?: string; lotLabel?: string; piecesPerCarton?: string }[];
+  items?: { _id: string; productId: string; productNameSnapshot?: string; lotId?: string; baseUnitSnapshot?: string; lotLabelSnapshot?: string; lotLabel?: string; piecesPerCarton?: string; wholeBaseUnits?: boolean }[];
   sourceWarehouse?: { name: string }; destinationWarehouse?: { name: string };
   receivableLines?: { lineId: string; remainingQtyBase: string }[];
 };

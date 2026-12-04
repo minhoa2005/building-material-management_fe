@@ -7,8 +7,8 @@ import { Modal, Input, Alert, Button, message } from '@shared/ui';
 import {
   useReversePurchaseReceiptMutation,
   useReversalPreflightQuery,
-  type ReceivingDocument,
 } from '@features/receiving/api/receivingApi';
+import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 
 interface PurchaseReceiptReverseModalProps {
   open: boolean;
