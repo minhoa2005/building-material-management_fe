@@ -145,6 +145,26 @@ export const inspectionsApi = baseApi.injectEndpoints({
       invalidatesTags: ['PurchaseOrders'],
     }),
 
+    reopenInspection: builder.mutation<
+      ApiResponse<CommandReceipt>,
+      {
+        id: string;
+        body: {
+          expectedVersion: number;
+          expectedPoVersion: number;
+          operationKey: string;
+          reason: string;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/goods-inspections/${id}/reopen`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['PurchaseOrders'],
+    }),
+
     getCorrectionPreflight: builder.query<ApiResponse<CorrectionPreflight>, string>({
       query: (id) => `/goods-inspections/${id}/correction-preflight`,
       providesTags: ['PurchaseOrders'],
@@ -186,6 +206,7 @@ export const {
   useUpdateInspectionMutation,
   useConfirmInspectionMutation,
   useCancelInspectionMutation,
+  useReopenInspectionMutation,
   useGetCorrectionPreflightQuery,
   useLazyGetCorrectionPreflightQuery,
   useReplaceInspectionMutation,

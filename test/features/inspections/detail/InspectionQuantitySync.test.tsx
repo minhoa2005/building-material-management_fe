@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -38,6 +38,15 @@ function renderInspectionCreate(poId = 'po-1') {
       </MemoryRouter>
     </Provider>,
   );
+}
+
+// QĐ-01: no lot is preselected; confirm the printed number in the picker.
+async function pickLot(printed: string) {
+  fireEvent.click(screen.getByRole('button', { name: /Chọn số lô/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Số lô in trên thùng' }), { target: { value: printed } });
+  fireEvent.click(within(dialog).getByRole('button', { name: /Chọn lô này/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 }
 
 describe('Inspection quantity FE/BE sync', () => {
@@ -193,6 +202,7 @@ describe('Inspection quantity FE/BE sync', () => {
     renderInspectionCreate('po-1');
 
     const qtyInput = await screen.findByLabelText('Thực nhận');
+    await pickLot('lô a');
     // Typing "1," must not immediately mark invalid before blur.
     fireEvent.change(qtyInput, { target: { value: '1,' } });
     expect(qtyInput).not.toHaveAttribute('aria-invalid', 'true');
@@ -254,6 +264,7 @@ describe('Inspection quantity FE/BE sync', () => {
 
     renderInspectionCreate();
     const input = await screen.findByLabelText('Thực nhận');
+    await pickLot('lô a');
     fireEvent.change(input, { target: { value: '04,0000000' } });
     fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
     await waitFor(() => expect(screen.getByLabelText('Thực nhận')).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại'));

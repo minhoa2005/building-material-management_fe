@@ -54,11 +54,33 @@ it('displays CANCELLED and REVERSED status labels and filters by them', async ()
     </Provider>,
   );
 
-  expect(await screen.findByText('Đã hủy')).toBeInTheDocument();
-  expect(screen.getByText('Đã đảo')).toBeInTheDocument();
+  expect(await screen.findByText('Đã hủy', { selector: '.ant-tag' })).toBeInTheDocument();
+  expect(screen.getByText('Đã đảo', { selector: '.ant-tag' })).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Trạng thái phiếu tạm giữ' })).not.toBeInTheDocument();
 
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Trạng thái phiếu tạm giữ' }));
-  fireEvent.click(await screen.findByText('Đã đảo', { selector: '.ant-select-item-option-content' }));
+  const reversedTab = screen.getByRole('tab', { name: 'Đã đảo' });
+  fireEvent.click(reversedTab);
+  expect(reversedTab).toHaveAttribute('aria-selected', 'true');
 
   await waitFor(() => expect(requests.some(url => url.searchParams.get('status') === 'REVERSED')).toBe(true));
+});
+
+it('reads initial status tab from URL query param', async () => {
+  localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_inspection:read'] }));
+  const requests: URL[] = [];
+  server.use(http.get('*/custody-receipts', ({ request }) => {
+    requests.push(new URL(request.url));
+    return HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } });
+  }));
+
+  render(
+    <Provider store={configureStore({ reducer: { [baseApi.reducerPath]: baseApi.reducer }, middleware: g => g().concat(baseApi.middleware) })}>
+      <MemoryRouter initialEntries={['/custody-receipts?status=draft']}>
+        <CustodyListPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  expect(screen.getByRole('tab', { name: 'Chờ cất giữ' })).toHaveAttribute('aria-selected', 'true');
+  await waitFor(() => expect(requests.some(url => url.searchParams.get('status') === 'DRAFT')).toBe(true));
 });

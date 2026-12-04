@@ -2,20 +2,30 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useHasPermission } from '@shared/hooks';
+import { useHasPermission, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetInspectionsQuery,
 } from '../api/inspectionsApi';
 import type { InspectionDocument } from '@shared/types/inspections/inspection.types';
 
+const INSPECTION_STATUS_TABS: readonly StatusTabDefinition[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'confirmed', label: 'Đã chốt kiểm', status: 'CONFIRMED' },
+  { key: 'cancelled', label: 'Đã hủy', status: 'CANCELLED' },
+  { key: 'draft', label: 'Bản nháp', status: 'DRAFT' },
+];
+
 export const InspectionsListPage: React.FC = () => {
   const navigate = useNavigate();
   const canCreate = useHasPermission('goods_receipt_inspection:create');
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const { activeKey: activeTab, statusParam: status, tabItems, handleTabChange } = useStatusTabParam({
+    tabs: INSPECTION_STATUS_TABS,
+    onChangeTab: () => setPage(1),
+  });
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm.trim(), 300);
   const q = searchTerm.trim() ? debouncedSearchTerm || undefined : undefined;
@@ -161,7 +171,6 @@ export const InspectionsListPage: React.FC = () => {
   return (
     <PageContainer>
       <PageHeader title="Kiểm hàng" />
-      <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -183,7 +192,7 @@ export const InspectionsListPage: React.FC = () => {
             Tổng số: <strong className="text-text-main font-semibold">{total}</strong> phiếu
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             leftIcon={<ReloadOutlined />}
@@ -202,24 +211,17 @@ export const InspectionsListPage: React.FC = () => {
               Kiểm hàng
             </Button>
           )}
+          <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
         </div>
       </div>
 
       <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
         {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
         <Tabs
-          activeKey={status ?? 'ALL'}
+          activeKey={activeTab}
           className="[&_.ant-tabs-nav]:mb-0"
-          onChange={(key) => {
-            setStatus(key === 'ALL' ? undefined : key);
-            setPage(1);
-          }}
-          items={[
-            { key: 'ALL', label: 'Tất cả' },
-            { key: 'DRAFT', label: 'Bản nháp' },
-            { key: 'CONFIRMED', label: 'Đã chốt kiểm' },
-            { key: 'CANCELLED', label: 'Đã hủy' },
-          ]}
+          onChange={handleTabChange}
+          items={tabItems}
         />
 
         {!loading && isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu kiểm hàng. Hãy làm mới để thử lại." />}
@@ -228,7 +230,7 @@ export const InspectionsListPage: React.FC = () => {
           dataSource={items}
           rowKey={(record) => record?._id || ''}
           loading={isFetching && items.length > 0}
-          scroll={{ x: 1040 }}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize: 10,
@@ -244,8 +246,16 @@ export const InspectionsListPage: React.FC = () => {
                 ariaLabel="Đang tải danh sách phiếu kiểm hàng"
               />
             ) : (
-              <div className="py-8 text-center text-sm text-text-secondary">
-                {isError ? 'Không có dữ liệu để hiển thị.' : q ? 'Không tìm thấy phiếu kiểm phù hợp.' : 'Chưa có phiếu kiểm hàng nào.'}
+              <div className="py-6">
+                <EmptyState
+                  description={
+                    isError
+                      ? 'Không có dữ liệu để hiển thị.'
+                      : q || status
+                        ? 'Không tìm thấy phiếu kiểm phù hợp.'
+                        : 'Chưa có phiếu kiểm hàng nào.'
+                  }
+                />
               </div>
             ),
           }}

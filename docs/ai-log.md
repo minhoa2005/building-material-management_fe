@@ -35,6 +35,20 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-12-04 - Lot picker at inspection and reopening a confirmed inspection (UC-26, UC-37)
+
+- **Tool and model:** Claude Code (Claude Sonnet 5.5, then Claude Opus 5.5 for the follow-up analysis).
+- **Prompt summary (sanitized):** Implement phases 3 and 4 of the 02/12/2026 purchasing decision plan (QĐ-01, QĐ-08) after checking that the prepared tests are ready; later explain the remaining red tests and discuss duplicate receiving.
+- **Result used:**
+  - `LotPickerModal` on each inspection line: the worker types the lot number printed on the carton, confirms a matching lot after comparing tone, calibre and pieces per carton, or registers a new lot with tone and calibre required. No line has a lot preselected, even when the product has one lot.
+  - `LotFormFields` replaces `CreateLotDialog`; command errors show inline instead of being lost.
+  - `InspectionFormPage` shows **Mở lại phiếu kiểm** when `capabilities.reopen` is true and calls `useReopenInspectionMutation`; **Sửa kết quả kiểm** follows `capabilities.correct`, which now needs a posted and reversed receipt.
+  - The duplicate receiving analysis led to decision QĐ-09 (handling labels on confirmed inspections and blocking a new inspection while one needs re-inspection). It is recorded in BE `git_doc` and not implemented in the FE.
+- **Intervention:** Adopted (pending user review).
+- **Human changes:** The user supplied the plan and decisions. Existing inspection tests that relied on an automatic lot were given an explicit lot-picking step.
+- **Files affected:** `src/features/inspections/components/LotPickerModal.tsx` (new), `src/features/inspections/components/InspectionLinesGrid.tsx`, `src/features/inspections/detail/InspectionFormPage.tsx`, `src/features/inspections/api/inspectionsApi.ts`, `src/features/lots/components/LotFormFields.tsx` (new), `src/features/lots/components/CreateLotDialog.tsx` (deleted), `src/features/lots/components/index.ts`, `src/shared/types/receiving/receiving.types.ts`, `test/features/inspections/detail/InspectionFormPage.test.tsx`, `test/features/inspections/detail/InspectionQuantitySync.test.tsx`, [FE RTM](rtm.md).
+- **Validation:** `npx vitest run test/features/inspections test/features/custody test/features/lots --testTimeout=60000` passed 57/58; the remaining case is the phase 5 m² display test (`describes totals without m²`), written ahead of that phase. `tsc --noEmit` and ESLint on the changed files passed. Local browser run on an isolated database: created a lot, confirmed the inspection, reopened it and confirmed it again, getting a new receipt. Not checked in the browser: picking an existing lot and the duplicate-lot error.
+
 ### 2026-11-30 - Keep saved carton factors on the replenishment edit form (UC-04)
 
 - **Tool and model:** Claude Code (plan: Claude Opus 5.5; implementation: Claude Sonnet 5.5).

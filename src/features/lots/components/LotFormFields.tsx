@@ -1,22 +1,25 @@
 import React, { useState } from 'react';
-import { BarcodeOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
-import { Button, Dialog, Input, message } from '@shared/ui';
+import { Alert, Button, Input } from '@shared/ui';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { vnToday } from '@shared/lib';
+import { commandError } from '@shared/lib/commandReceipt';
 import { useCreateLotMutation, type LotListItem } from '../api/lotsApi';
 import { metreInputPattern, mmToM, mToMm } from '@shared/lib/units';
 
-export interface CreateLotDialogProps {
-  product: { id: string; label: string };
+export interface LotFormFieldsProps {
+  productId: string;
+  /** Lot number printed on the carton, typed in the picker above this form. */
+  manufacturerLot: string;
   /** Carton spec copied from an earlier lot of the same product; the user can still edit it. */
   defaults?: {
-    fromLot: string;
+    manufacturerLot: string;
     piecesPerCarton?: number;
     cartonLengthMm?: string;
     cartonWidthMm?: string;
     cartonHeightMm?: string;
   };
-  onClose: () => void;
+  saving: boolean;
+  onSavingChange: (saving: boolean) => void;
   onCreated: (lot: LotListItem) => Promise<unknown> | void;
 }
 
@@ -30,9 +33,9 @@ const CARTON_FIELDS = [
  * Registers a lot for one product without leaving the current document.
  * Always VERIFIED: receiving only offers verified lots, and the carton spec is read from the delivered packaging.
  */
-export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defaults, onClose, onCreated }) => {
+export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufacturerLot, defaults, saving, onSavingChange, onCreated }) => {
   const [values, setValues] = useState(() => ({
-    manufacturerLot: '', manufacturedOn: '', tone: '', calibre: '',
+    manufacturedOn: '', tone: '', calibre: '',
     piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : '',
     cartonLengthMm: mmToM(defaults?.cartonLengthMm) ?? '',
     cartonWidthMm: mmToM(defaults?.cartonWidthMm) ?? '',
@@ -40,13 +43,12 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
   }));
   type Field = keyof typeof values;
   const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
   const [createLot] = useCreateLotMutation();
 
   function validate() {
     const errors: Partial<Record<Field, string>> = {};
     const textFields = [
-      ['manufacturerLot', 100, 'Nhập số lô in trên bao bì.'],
       ['tone', 20, 'Nhập mã tone in trên vỏ hộp.'],
       ['calibre', 20, 'Nhập mã cỡ gạch thực tế.'],
     ] as const;
@@ -82,11 +84,12 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
     if (saving) return;
     setSubmitted(true);
     if (Object.keys(validate()).length) { focusFirstFieldError(); return; }
-    setSaving(true);
+    onSavingChange(true);
+    setSaveError(undefined);
     try {
       const res = await createLot({
-        productId: product.id,
-        manufacturerLot: values.manufacturerLot.trim(),
+        productId,
+        manufacturerLot,
         identificationStatus: 'VERIFIED',
         tone: values.tone.trim(),
         calibre: values.calibre.trim(),
@@ -98,58 +101,40 @@ export const CreateLotDialog: React.FC<CreateLotDialogProps> = ({ product, defau
       }).unwrap();
       await onCreated(res.data);
     } catch (err: unknown) {
-      if (err instanceof Error) message.error(err.message);
+      setSaveError(commandError(err, 'Không tạo được lô. Hãy thử lại.'));
     } finally {
-      setSaving(false);
+      onSavingChange(false);
     }
   };
 
   return (
-    <Dialog
-      open
-      onClose={saving ? () => undefined : onClose}
-      title="Thêm lô mới"
-      icon={<BarcodeOutlined />}
-      width={640} // --size-modal-md; Dialog only accepts a number.
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onClose} disabled={saving}>
-            Hủy
-          </Button>
-          <Button type="primary" leftIcon={<CheckOutlined />} loading={saving} onClick={handleSubmit}>
-            Chọn lô
-          </Button>
-        </div>
-      }
-    >
-      <div className="space-y-4 pt-2">
-        <div>
-          <div className="text-xs font-medium text-text-secondary">Sản phẩm</div>
-          <div className="text-sm font-semibold text-text-main">{product.label}</div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          {input('manufacturerLot', 'Số lô nhà máy *', { autoFocus: true, placeholder: 'Ví dụ: L2611-A01', className: 'font-mono uppercase' })}
-          {input('manufacturedOn', 'Ngày sản xuất', { type: 'date', max: vnToday() })}
-          {input('tone', 'Tông màu *', { placeholder: 'Ví dụ: B08, A2', className: 'font-mono uppercase' })}
-          {input('calibre', 'Cỡ gạch (Calibre) *', { placeholder: 'Ví dụ: C1, C2', className: 'font-mono uppercase' })}
-        </div>
-
-        <div className="space-y-2">
-          <div className="text-sm font-semibold text-text-main">Quy cách thùng</div>
-          <div className="grid gap-4 sm:grid-cols-4">
-            {input('piecesPerCarton', 'Viên / thùng *', { inputMode: 'numeric', placeholder: '4' })}
-            {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
-          </div>
-          <p className="text-xs text-text-secondary">
-            {defaults
-              ? `Đã điền sẵn theo lô ${defaults.fromLot}, sửa nếu bao bì thực nhận khác. `
-              : ''}
-            Lô được đăng ký ở trạng thái đã xác minh theo bao bì thực nhận.
-          </p>
-        </div>
-
+    <div className="space-y-4">
+      {saveError && <Alert type="error" showIcon message={saveError} />}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {input('tone', 'Tông màu *', { placeholder: 'Ví dụ: B08, A2', className: 'font-mono uppercase' })}
+        {input('calibre', 'Cỡ gạch (Calibre) *', { placeholder: 'Ví dụ: C1, C2', className: 'font-mono uppercase' })}
+        {input('manufacturedOn', 'Ngày sản xuất', { type: 'date', max: vnToday() })}
       </div>
-    </Dialog>
+
+      <div className="space-y-2">
+        <div className="text-sm font-semibold text-text-main">Quy cách thùng</div>
+        <div className="grid gap-4 sm:grid-cols-4">
+          {input('piecesPerCarton', 'Viên / thùng *', { inputMode: 'numeric', placeholder: '4' })}
+          {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
+        </div>
+        <p className="text-xs text-text-secondary">
+          {defaults
+            ? `Đã điền sẵn theo lô ${defaults.manufacturerLot}, sửa nếu bao bì thực nhận khác. `
+            : ''}
+          Lô được đăng ký ở trạng thái đã xác minh theo bao bì thực nhận.
+        </p>
+      </div>
+
+      <div className="flex justify-end">
+        <Button type="primary" loading={saving} onClick={handleSubmit}>
+          Lưu lô và chọn
+        </Button>
+      </div>
+    </div>
   );
 };

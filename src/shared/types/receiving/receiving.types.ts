@@ -69,6 +69,7 @@ export interface ReceivingDocumentCapabilities {
   edit?: boolean;
   confirm?: boolean;
   correct?: boolean;
+  reopen?: boolean;
   post?: boolean;
   cancel?: boolean;
   reversePreflight?: boolean;

@@ -10,6 +10,7 @@ import {
   FileAddOutlined,
   SaveOutlined,
   SafetyCertificateOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
 import {
   Alert,
@@ -57,6 +58,7 @@ import {
 } from "@features/purchase-orders/api/purchaseOrdersApi";
 import {
   useCancelInspectionMutation,
+  useReopenInspectionMutation,
   useConfirmInspectionMutation,
   useCreateInspectionMutation,
   useGetInspectionContextQuery,
@@ -233,13 +235,7 @@ function defaultLines(
       {
         uiKey: `po:${line._id}`,
         poLineId: line._id,
-        lotId: (() => {
-          const lots =
-            context.batches?.filter(
-              (row) => row && row.productId === line.productId,
-            ) ?? [];
-          return lots.length === 1 ? lots[0].id : "";
-        })(),
+        lotId: "",
         enteredQty: "",
         enteredUnit:
           context.products?.find((row) => row.id === line.productId)
@@ -354,6 +350,8 @@ const InspectionFormContent: React.FC = () => {
   const [updateInspection] = useUpdateInspectionMutation();
   const [confirmInspection] = useConfirmInspectionMutation();
   const [cancelInspection] = useCancelInspectionMutation();
+  const [reopenInspection] = useReopenInspectionMutation();
+  const [reopenOpen, setReopenOpen] = useState(false);
   const [triggerCorrectionPreflight, preflightState] =
     useLazyGetCorrectionPreflightQuery();
   const [initialDate] = useState(() => toLocalInputValue(new Date()));
@@ -493,6 +491,9 @@ const InspectionFormContent: React.FC = () => {
   const isCancelled = inspectionDoc?.workflowStatus === "CANCELLED";
   const canCorrect = Boolean(
     !isCreate && isConfirmed && inspectionDoc?.capabilities?.correct,
+  );
+  const canReopen = Boolean(
+    !isCreate && isConfirmed && inspectionDoc?.capabilities?.reopen && context,
   );
   const readOnly = isCreate
     ? !canCreate
@@ -879,6 +880,15 @@ const InspectionFormContent: React.FC = () => {
                 document={inspectionDoc}
                 title={inspectionDoc.documentNo}
               />
+            )}
+            {canReopen && !retry && !working && (
+              <Button
+                variant="outline"
+                leftIcon={<UnlockOutlined />}
+                onClick={() => setReopenOpen(true)}
+              >
+                Mở lại phiếu kiểm
+              </Button>
             )}
             {canCorrect && !correctionActive && !retry && !working && (
               <Button
@@ -1343,6 +1353,36 @@ const InspectionFormContent: React.FC = () => {
               }).unwrap();
               message.success("Đã hủy phiếu");
               void inspectionDetailQuery.refetch();
+            }}
+          />
+        )}
+
+        {reopenOpen && inspectionDoc && context && (
+          <CancelDraftModal
+            title="Mở lại phiếu kiểm"
+            onClose={() => setReopenOpen(false)}
+            submit={async (reason, operationKey) => {
+              try {
+                await reopenInspection({
+                  id: inspectionDoc._id,
+                  body: {
+                    expectedVersion: inspectionDoc.version,
+                    expectedPoVersion: context.purchaseOrder.version,
+                    operationKey,
+                    reason,
+                  },
+                }).unwrap();
+              } catch (error) {
+                // A refusal usually means the page is stale; reload before the next attempt.
+                void inspectionDetailQuery.refetch();
+                void contextQuery.refetch();
+                throw error;
+              }
+              setFormErrors(undefined);
+              setOverride(undefined);
+              message.success("Đã mở lại phiếu kiểm. Phiếu nhập nháp liên quan đã bị hủy.");
+              void inspectionDetailQuery.refetch();
+              void contextQuery.refetch();
             }}
           />
         )}

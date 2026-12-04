@@ -2,8 +2,8 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, PageContainer, PageHeader, Select, Table, TableSkeleton, Tag } from '@shared/ui';
-import { useHasPermission } from '@shared/hooks';
+import { Alert, Button, EmptyState, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { useHasPermission, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 import { useListCustodyReceiptsQuery } from '../api/custodyApi';
 import { formatDateTimeVi } from '@shared/lib/format';
@@ -16,7 +16,13 @@ const labels: Record<string, string> = {
   REVERSED: 'Đã đảo',
 };
 
-const filterStatuses = ['DRAFT', 'POSTED', 'CANCELLED', 'REVERSED'] as const;
+const CUSTODY_STATUS_TABS: readonly StatusTabDefinition[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'posted', label: labels.POSTED, status: 'POSTED' },
+  { key: 'reversed', label: labels.REVERSED, status: 'REVERSED' },
+  { key: 'cancelled', label: labels.CANCELLED, status: 'CANCELLED' },
+  { key: 'draft', label: labels.DRAFT, status: 'DRAFT' },
+];
 
 function statusColor(status: string) {
   if (status === 'DRAFT') return 'warning';
@@ -28,27 +34,31 @@ function statusColor(status: string) {
 export function CustodyListPage() {
   const canInspect = useHasPermission('goods_receipt_inspection:create');
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<string>();
+  const { activeKey: activeTab, statusParam: status, tabItems, handleTabChange } = useStatusTabParam({
+    tabs: CUSTODY_STATUS_TABS,
+    onChangeTab: () => setPage(1),
+  });
   const { data, isLoading, isFetching, isError, refetch } = useListCustodyReceiptsQuery({ page, limit: 10, status });
   const items = data?.data.items ?? [];
   const total = data?.data.total;
   return <PageContainer>
     <PageHeader title="Hàng tạm giữ" />
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button variant="outline" leftIcon={<ReloadOutlined />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
+      {canInspect && <Button type="primary" leftIcon={<PlusOutlined />} to="/inspections/create">Kiểm hàng</Button>}
       <ExcelExportButton url="/custody-receipts" title="Hang tam giu" params={{ limit: 10, status }} disabled={isFetching || isError} />
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <Select aria-label="Trạng thái phiếu tạm giữ" allowClear placeholder="Trạng thái" className="w-52"
-        value={status} options={filterStatuses.map(value => ({ value, label: labels[value] }))}
-        onChange={value => { setStatus(value); setPage(1); }} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" leftIcon={<ReloadOutlined />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
-        {canInspect && <Button type="primary" leftIcon={<PlusOutlined />} to="/inspections/create">Kiểm hàng</Button>}
-      </div>
     </div>
-    {isError && <Alert type="error" message="Không tải được danh sách phiếu tạm giữ" />}
-    <div className="rounded-md border border-border-divider bg-white p-6 space-y-4">
-      <Table<ReceivingDocument> rowKey="_id" loading={isFetching && items.length > 0} dataSource={items}
+    <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+      <Tabs
+        activeKey={activeTab}
+        className="[&_.ant-tabs-nav]:mb-0"
+        onChange={handleTabChange}
+        items={tabItems}
+      />
+      {isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu tạm giữ" />}
+      <Table<ReceivingDocument> rowKey="_id" scroll={{ x: 'max-content' }} loading={isFetching && items.length > 0} dataSource={items}
         pagination={{ current: page, pageSize: 10, total, onChange: setPage, showSizeChanger: false }}
-        locale={{ emptyText: isLoading ? <TableSkeleton rows={5} columns={7} ariaLabel="Đang tải danh sách phiếu tạm giữ" /> : undefined }}
+        locale={{ emptyText: isLoading ? <TableSkeleton rows={5} columns={7} ariaLabel="Đang tải danh sách phiếu tạm giữ" /> : <div className="py-6"><EmptyState description={status ? 'Không tìm thấy phiếu tạm giữ phù hợp.' : 'Chưa có phiếu tạm giữ nào.'} /></div> }}
         columns={[
           { title: 'Số phiếu', dataIndex: 'documentNo', render: (name: string, row) => <Link className="font-semibold text-brand hover:underline" to={`/custody-receipts/${encodeURIComponent(row._id)}`}>{name}</Link> },
           { title: 'Đơn mua hàng', render: (_, row) => row.header.purchaseOrderNo ?? row.header.purchaseOrderId ?? '—' },

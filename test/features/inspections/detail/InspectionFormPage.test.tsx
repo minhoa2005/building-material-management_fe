@@ -298,6 +298,7 @@ it('shows the detailed quantity error after leaving the quantity field and clear
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
   const qtyCell = within(qtyInput.closest('td')!);
+  await pickLot('lô a');
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
   fireEvent.change(qtyInput, { target: { value: '3' } });
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
